@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://btrvproawriwh"
-path="res://.godot/imported/scene.gltf-c303cf31ceb5f2e81432ac05437ef0b2.scn"
+uid="uid://bk3slvo64odch"
+path="res://.godot/imported/scene.gltf-035a81f4403711030fcf2dc9adec0c59.scn"
 
 [deps]
 
-source_file="res://assets/vehicles/rocket/scene.gltf"
-dest_files=["res://.godot/imported/scene.gltf-c303cf31ceb5f2e81432ac05437ef0b2.scn"]
+source_file="res://assets/vehicles/spacecraft/scene.gltf"
+dest_files=["res://.godot/imported/scene.gltf-035a81f4403711030fcf2dc9adec0c59.scn"]
 
 [params]
 

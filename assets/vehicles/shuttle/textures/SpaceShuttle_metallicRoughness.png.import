@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfe57ug8l2s8b"
-path="res://.godot/imported/Material_50_normal.png-177e3cb0b6ead5930395aa868d5a4b31.ctex"
+uid="uid://4yplntgs5ahu"
+path="res://.godot/imported/SpaceShuttle_metallicRoughness.png-0776962196aea171e514264eafda5922.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vehicles/rocket/textures/Material_50_normal.png"
-dest_files=["res://.godot/imported/Material_50_normal.png-177e3cb0b6ead5930395aa868d5a4b31.ctex"]
+source_file="res://assets/vehicles/shuttle/textures/SpaceShuttle_metallicRoughness.png"
+dest_files=["res://.godot/imported/SpaceShuttle_metallicRoughness.png-0776962196aea171e514264eafda5922.ctex"]
 
 [params]
 
