@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_bank_vault.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_parking_garage.tscn" id="3_hero"]
+
+[node name="DistrictDowntown" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "downtown"
+district_name = "Downtown Financial Core"
+district_radius = 210.0
+district_color = Color(0.25, 0.72, 0.96, 1)
+district_seed = 1001
+architectural_style = "downtown"
+building_count = 34
+ground_y = 1.5
+
+[node name="HeroBankVault" parent="." instance=ExtResource("2_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34, 0, -28)
+
+[node name="HeroParkingGarage" parent="." instance=ExtResource("3_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 0, 30)

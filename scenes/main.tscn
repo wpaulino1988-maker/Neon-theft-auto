@@ -1,6 +1,67 @@
-[gd_scene format=3 uid="uid://dng8b6qtdo2k5"]
+[gd_scene load_steps=16 format=3]
 
-[ext_resource type="Script" uid="uid://clbvpbjd08md6" path="res://scripts/game.gd" id="1_game"]
+[ext_resource type="Script" path="res://core/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/world/base_island_world.tscn" id="2_world"]
+[ext_resource type="PackedScene" path="res://core/player/player_controller.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://core/camera/camera_rig.tscn" id="4_cam"]
+[ext_resource type="Script" path="res://core/ai/traffic_manager.gd" id="5_traffic"]
+[ext_resource type="Script" path="res://core/ai/pedestrian_manager.gd" id="6_peds"]
+[ext_resource type="Script" path="res://modules/combat/combat_module.gd" id="7_combat"]
+[ext_resource type="Script" path="res://modules/police/police_module.gd" id="8_police"]
+[ext_resource type="Script" path="res://modules/racing/racing_module.gd" id="9_racing"]
+[ext_resource type="Script" path="res://modules/flight_suit/flight_suit_module.gd" id="10_suit"]
+[ext_resource type="Script" path="res://core/ui/core_hud.gd" id="11_hud"]
+[ext_resource type="Script" path="res://core/ui/world_map_screen.gd" id="12_map"]
+[ext_resource type="Script" path="res://core/ui/pause_settings_menu.gd" id="13_pause"]
+[ext_resource type="Script" path="res://core/ui/sandbox_quick_menu.gd" id="14_sandbox"]
+[ext_resource type="Script" path="res://core/ui/touch_hud.gd" id="15_touch"]
 
-[node name="Main" type="Node3D" unique_id=979541059]
-script = ExtResource("1_game")
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="BaseIslandWorld" parent="." instance=ExtResource("2_world")]
+
+[node name="PlayerController" parent="." instance=ExtResource("3_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.0, 14)
+
+[node name="CameraRig" parent="." instance=ExtResource("4_cam")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 18)
+
+[node name="Vehicles" type="Node3D" parent="."]
+
+[node name="TrafficManager" type="Node3D" parent="."]
+script = ExtResource("5_traffic")
+
+[node name="PedestrianManager" type="Node3D" parent="."]
+script = ExtResource("6_peds")
+
+[node name="Modules" type="Node3D" parent="."]
+
+[node name="CombatModule" type="Node3D" parent="Modules"]
+script = ExtResource("7_combat")
+
+[node name="PoliceModule" type="Node3D" parent="Modules"]
+script = ExtResource("8_police")
+
+[node name="RacingModule" type="Node3D" parent="Modules"]
+script = ExtResource("9_racing")
+
+[node name="FlightSuitModule" type="Node3D" parent="Modules"]
+script = ExtResource("10_suit")
+
+[node name="UI" type="Node" parent="."]
+
+[node name="CoreHUD" type="CanvasLayer" parent="UI"]
+script = ExtResource("11_hud")
+
+[node name="WorldMapScreen" type="CanvasLayer" parent="UI"]
+script = ExtResource("12_map")
+
+[node name="PauseSettingsMenu" type="CanvasLayer" parent="UI"]
+script = ExtResource("13_pause")
+
+[node name="SandboxQuickMenu" type="CanvasLayer" parent="UI"]
+script = ExtResource("14_sandbox")
+
+[node name="TouchHUD" type="CanvasLayer" parent="UI"]
+script = ExtResource("15_touch")

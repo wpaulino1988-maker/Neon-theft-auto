@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_police_precinct.tscn" id="2_hero"]
+
+[node name="DistrictCivicOldTown" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "civic_oldtown"
+district_name = "Civic & Old Town"
+district_radius = 185.0
+district_color = Color(0.32, 0.58, 0.98, 1)
+district_seed = 1004
+architectural_style = "civic"
+building_count = 26
+ground_y = 2.0
+
+[node name="HeroPolicePrecinct" parent="." instance=ExtResource("2_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0, -28)

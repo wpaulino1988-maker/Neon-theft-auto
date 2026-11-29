@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_safehouse_villa.tscn" id="2_hero"]
+
+[node name="DistrictEstatesWest" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "estates_west"
+district_name = "Westside Hillside Estates"
+district_radius = 185.0
+district_color = Color(0.28, 0.92, 0.72, 1)
+district_seed = 1008
+architectural_style = "estates"
+building_count = 20
+ground_y = 12.0
+
+[node name="HeroSafehouseVilla" parent="." instance=ExtResource("2_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 32, 0, -26)

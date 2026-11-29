@@ -10,32 +10,40 @@ config_version=5
 
 [application]
 
-config/name="Open Theft Auto"
-config/description="Open Theft Auto — a GTA-style open-world sandbox built in Godot 4."
+config/name="FreeRoam Base World"
+config/description="Modular Godot 4.7 Jolt 3D open-world base game & 2.4km city/island map for driving, shooter/heist, and life-sim games."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
-GameState="*res://scripts/autoload/game_state.gd"
-Forbes="*res://scripts/autoload/forbes.gd"
-Ventures="*res://scripts/autoload/ventures.gd"
-InputConfig="*res://scripts/autoload/input_config.gd"
-AudioFX="*res://scripts/autoload/audio_fx.gd"
-Gamepad="*res://scripts/autoload/gamepad.gd"
-StockMarket="*res://scripts/autoload/stock_market.gd"
-Garage="*res://scripts/autoload/garage.gd"
-RaceManager="*res://scripts/autoload/race_manager.gd"
-SaveGame="*res://scripts/autoload/save_game.gd"
+SettingsManager="*res://core/autoload/settings_manager.gd"
+GameSession="*res://core/autoload/game_session.gd"
+WorldRegistry="*res://core/autoload/world_registry.gd"
+Gamepad="*res://core/autoload/gamepad.gd"
+InputManager="*res://core/autoload/input_manager.gd"
+AudioManager="*res://core/autoload/audio_manager.gd"
+SaveSystem="*res://core/autoload/save_system.gd"
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
-window/size/mode=4
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/mode=0
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[layer_names]
+
+3d_physics/layer_1="world_terrain"
+3d_physics/layer_2="world_static"
+3d_physics/layer_3="player"
+3d_physics/layer_4="vehicle"
+3d_physics/layer_5="npc"
+3d_physics/layer_6="prop_dynamic"
+3d_physics/layer_7="water_volume"
+3d_physics/layer_8="interactable"
 
 [physics]
 
@@ -50,3 +58,10 @@ anti_aliasing/quality/msaa_3d.mobile=0
 renderer/rendering_method.android="mobile"
 scaling_3d/scale.mobile=0.65
 anti_aliasing/quality/screen_space_aa.mobile=0
+
+[shader_globals]
+
+world_night={
+"type": "float",
+"value": 0.0
+}

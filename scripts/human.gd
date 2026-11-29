@@ -25,10 +25,21 @@ const FEMALE: PackedScene = preload("res://assets/characters/ubc/female.gltf")
 const HAIR_MALE: PackedScene = preload("res://assets/characters/ubc/hair_male.gltf")
 const HAIR_FEMALE: PackedScene = preload("res://assets/characters/ubc/hair_female.gltf")
 
-const VIP_SUIT_SCENE: PackedScene = preload("res://assets/characters/vip_suit/scene.gltf")
-const GUARD_SUIT_SCENE: PackedScene = preload("res://assets/characters/guard_suit/scene.gltf")
-const NATHAN_SCENE: PackedScene = preload("res://assets/characters/nathan/scene.gltf")
-const PETER_SCENE: PackedScene = preload("res://assets/characters/peter/scene.gltf")
+const SCENE_PATHS := {
+	"vip_suit": "res://assets/characters/vip_suit/scene.gltf",
+	"guard_suit": "res://assets/characters/guard_suit/scene.gltf",
+	"nathan": "res://assets/characters/nathan/scene.gltf",
+	"peter": "res://assets/characters/peter/scene.gltf",
+}
+static var _scene_cache: Dictionary = {}
+
+static func _get_lazy_scene(kind: String) -> PackedScene:
+	if not SCENE_PATHS.has(kind):
+		return null
+	if not _scene_cache.has(kind):
+		var path: String = SCENE_PATHS[kind]
+		_scene_cache[kind] = load(path) if ResourceLoader.exists(path) else null
+	return _scene_cache[kind]
 
 const HEIGHT_SCALE := 1.05        # raw model ~1.82u tall → ~1.91u
 const FACE_OFFSET := 0.0          # model already faces +Z (the game's forward)
@@ -50,77 +61,41 @@ const _Z := Vector3(0, 0, 1)      # skeleton-space forward axis (arms down)
 const DEFAULT_KIND := "ubc"
 
 ## The character catalog. Each entry:
-##   scene         PackedScene to instantiate (null for "ubc", which picks
-##                 MALE/FEMALE at build time instead).
-##   height_scale  uniform scale so the model reads ~1.9u tall in-game (probed
-##                 via each model's AABB — these two imports come in at
-##                 non-human raw scales, see the report for the numbers).
-##   face_offset   extra rotation.y (radians) so the rig walks toward +Z, this
-##                 game's forward. Both Sketchfab imports already face +Z after
-##                 their baked-in axis-conversion nodes (verified by comparing
-##                 each rig's Left/RightHand rest-pose span against the known-
-##                 good "ubc" rig), so both are 0.0 — kept as explicit fields
-##                 (not folded into a shared constant) so a future model that
-##                 DOES need correcting is a one-line catalog edit, not a code
-##                 change.
-##   clothed       true = model ships its own suit/skin textures — skip the UBC
-##                 skin/shirt tint and hair-mesh swap so the real materials show.
-##   bones         logical bone name -> a case-insensitive SUBSTRING to find it
-##                 by, since Mixamo / Blender / RPM importers all name bones
-##                 differently (and Godot may append de-dupe suffixes on top).
+##   height_scale  uniform scale so the model reads ~1.9u tall in-game.
+##   face_offset   extra rotation.y (radians) so the rig walks toward +Z.
+##   clothed       true = model ships its own suit/skin textures.
+##   bones         logical bone name -> a case-insensitive SUBSTRING to find it by.
 const MODELS := {
 	"ubc": {
-		"scene": null, "height_scale": HEIGHT_SCALE, "face_offset": FACE_OFFSET, "clothed": false,
+		"height_scale": HEIGHT_SCALE, "face_offset": FACE_OFFSET, "clothed": false,
 		"bones": {
 			"thigh_l": "thigh_l", "thigh_r": "thigh_r",
 			"upperarm_l": "upperarm_l", "upperarm_r": "upperarm_r", "hand_r": "hand_r",
 		},
 	},
-	# "Indian Man in suit" (Mixamo/RPM rig) — VIPs. Raw AABB probed at 3.316u
-	# tall; 1.91 / 3.316 ≈ 0.576. Bone names come through as e.g. "RightArm_039"
-	# (importer-appended index suffix) — substrings still land on the base
-	# bone because it precedes its own finger children in bone index order.
 	"vip_suit": {
-		"scene": VIP_SUIT_SCENE, "height_scale": 0.576, "face_offset": 0.0, "clothed": true,
+		"height_scale": 0.576, "face_offset": 0.0, "clothed": true,
 		"bones": {
 			"thigh_l": "leftupleg", "thigh_r": "rightupleg",
 			"upperarm_l": "leftarm", "upperarm_r": "rightarm", "hand_r": "righthand",
 		},
 	},
-	# "Man Dressed In Suit" (Blender/Rigify rig) — bodyguards. Raw AABB probed
-	# at 17.451u tall; 1.91 / 17.451 ≈ 0.1095.
 	"guard_suit": {
-		"scene": GUARD_SUIT_SCENE, "height_scale": 0.1095, "face_offset": 0.0, "clothed": true,
+		"height_scale": 0.1095, "face_offset": 0.0, "clothed": true,
 		"bones": {
 			"thigh_l": "thigh.l", "thigh_r": "thigh.r",
 			"upperarm_l": "upper_arm.l", "upperarm_r": "upper_arm.r", "hand_r": "hand.r",
 		},
 	},
-	# "Nathan" (Renderpeople free CC-BY, photo-scanned, RP rig) — a realistic
-	# casual pedestrian. Model is authored ~186.9u tall; 1.91 / 186.9 ≈ 0.0102.
-	# Ships a baked "Take 001" walk clip on an AnimationPlayer — unlike the other
-	# three rigs, animate() plays THAT instead of procedurally posing the bones
-	# (see the "anim_player" meta in build_model / animate()); the bones/bonemap
-	# below are still resolved and used for the weapon-hand marker, sit(), and
-	# the idle rest pose. Bone names come through prefixed
-	# "rp_nathan_animated_003_walking_*" so match by the distinctive tail:
-	# "upperleg_l" lands on upperleg_l_074 (not upperleg_twist_l).
 	"nathan": {
-		"scene": NATHAN_SCENE, "height_scale": 0.0102, "face_offset": 0.0, "clothed": true,
+		"height_scale": 0.0102, "face_offset": 0.0, "clothed": true,
 		"bones": {
 			"thigh_l": "upperleg_l", "thigh_r": "upperleg_r",
 			"upperarm_l": "upperarm_l", "upperarm_r": "upperarm_r", "hand_r": "hand_r",
 		},
 	},
-	# "Spider-Man Peter Parker (the photographer)" (CC-BY, Unreal-mannequin rig) —
-	# a clothed, smart-casual civilian used as the PLAYER model (not in the
-	# civilian mix). Skinned-mesh AABB collapses to a bind bbox, so scale is off
-	# the skeleton extent instead (~1.846u raw → ~1.9u at 1.03). UE bone names:
-	# "thigh_l"/"upperarm_l" land on the real bones, not their *_twist_* children
-	# (those read "thigh_twist"/"upperarm_twist" — no "thigh_l"/"upperarm_l"
-	# substring). Arm-down is auto-measured from the rest pose like the others.
 	"peter": {
-		"scene": PETER_SCENE, "height_scale": 1.03, "face_offset": 0.0, "clothed": true,
+		"height_scale": 1.03, "face_offset": 0.0, "clothed": true,
 		"bones": {
 			"thigh_l": "thigh_l", "thigh_r": "thigh_r",
 			"upperarm_l": "upperarm_l", "upperarm_r": "upperarm_r", "hand_r": "hand_r",
@@ -128,11 +103,6 @@ const MODELS := {
 	},
 }
 
-## Civilians pick from this list so the street shows a mix of clothed looks
-## instead of one repeated body — weighted so the tinted UBC body (which has
-## the widest skin/shirt/pants/hair randomisation) is still the majority, with
-## suits sprinkled in as if a few office workers were out and about. Add more
-## Sketchfab model ids here (plus a MODELS entry) to widen the mix further.
 const CIVILIAN_KINDS := ["ubc", "ubc", "ubc", "nathan", "nathan", "vip_suit", "guard_suit"]
 
 
@@ -141,14 +111,13 @@ static func build(skin: int, shirt: int, pants := 0x2a2a3a, hair := 0x2a1a08, ha
 	return build_model(DEFAULT_KIND, skin, shirt, pants, hair, hat, female)
 
 
-## The general entry point: `kind` selects a MODELS catalog entry. skin/shirt/
-## pants/hair/hat are only used by models with clothed == false (currently
-## just "ubc") — clothed models ignore them and show their own baked textures.
+## The general entry point: `kind` selects a MODELS catalog entry.
 static func build_model(kind: String, skin := -1, shirt := -1, pants := 0x2a2a3a, hair := 0x2a1a08, hat := -1, female := false) -> Node3D:
 	var cfg: Dictionary = MODELS.get(kind, MODELS[DEFAULT_KIND])
 	var g := Node3D.new()
 
-	var model: Node3D = ((FEMALE if female else MALE) if cfg.scene == null else cfg.scene).instantiate()
+	var lazy_scene: PackedScene = _get_lazy_scene(kind)
+	var model: Node3D = ((FEMALE if female else MALE) if lazy_scene == null else lazy_scene).instantiate()
 	model.scale = Vector3(cfg.height_scale, cfg.height_scale, cfg.height_scale)
 	model.rotation.y = cfg.face_offset
 	g.add_child(model)

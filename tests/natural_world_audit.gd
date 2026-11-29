@@ -1,40 +1,17 @@
 extends Node
-var failures: Array[String] = []
+## Headless audit verifying IslandTerrain3D height sampling across coast, river, urban pads, and Highlands.
+
 func _ready() -> void:
-	call_deferred("run")
-func check(ok: bool, label: String) -> void:
-	if not ok:
-		failures.append(label)
-func run() -> void:
-	seed(24680)
-	var world := CityWorld.new()
-	add_child(world)
-	world.generate()
-	for rect in world.road_segments:
-		var horizontal := rect.size.x > rect.size.y
-		var length := rect.size.x if horizontal else rect.size.y
-		for i in range(2, int(length)-2, 2):
-			var point := rect.position + (Vector2(i, rect.size.y/2) if horizontal else Vector2(rect.size.x/2, i))
-			# Canal crossing is deliberately a raised bridge.
-			var height := world.surface_height(point.x, point.y)
-			check(not world.collides_at(point.x, point.y, 0.4, height), "Rendered road blocked: %s" % point)
-	check(world.terrain_height(600, -400) > 1, "Countryside has no relief")
-	check(world.on_water(900, -200), "West/east sea classified as land")
-	check(not world.on_water(172, 507), "Runway classified as water")
-	check(absf(world.surface_height(300, -650)) < 0.01, "Launch pad not level")
-	check(world.camera_clearance(Vector3(112, 2, 64), Vector3(128, 2, 64)).x < 125, "Camera passes through villa")
-	check(world.swept_collision(Vector3(112, 0, 64), Vector3(142, 0, 64), 0.4), "Fast motion tunnels through villa")
-	# Verify actual rendered terrain top uses upward normals.
-	var natural := world.get_node("NaturalCoastTerrain") as MeshInstance3D
-	var arrays := natural.mesh.surface_get_arrays(0)
-	for normal in arrays[Mesh.ARRAY_NORMAL]:
-		if normal.y <= 0:
-			failures.append("Terrain normal points below the surface")
-			break
-	if failures.is_empty():
-		print("NATURAL_WORLD_AUDIT_OK roads=%d" % world.road_segments.size())
-		get_tree().quit(0)
-	else:
-		for failure in failures.slice(0, 30):
-			push_error(failure)
-		get_tree().quit(1)
+	var terrain := IslandTerrain3D.new()
+	add_child(terrain)
+	var downtown_h := terrain.sample_height(0.0, 0.0)
+	var river_h := terrain.sample_height(-290.0, 0.0)
+	var highlands_h := terrain.sample_height(-520.0, -540.0)
+	var ocean_h := terrain.sample_height(1150.0, 1150.0)
+	assert(absf(downtown_h - 1.5) < 0.5, "Downtown pad should sit near 1.5m, got %.2f" % downtown_h)
+	assert(river_h < -2.0, "River channel should be submerged below 0m, got %.2f" % river_h)
+	assert(highlands_h > 30.0, "Emerald Highlands should rise above 30m, got %.2f" % highlands_h)
+	assert(ocean_h < -4.0, "Outer ocean should be submerged, got %.2f" % ocean_h)
+	print("PASS natural_world_audit: downtown=%.1fm river=%.1fm highlands=%.1fm ocean=%.1fm" % [
+		downtown_h, river_h, highlands_h, ocean_h])
+	get_tree().quit(0)

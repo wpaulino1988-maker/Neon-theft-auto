@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_corner_market.tscn" id="2_hero"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_city_diner.tscn" id="3_hero"]
+
+[node name="DistrictMidtown" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "midtown"
+district_name = "Midtown Commercial"
+district_radius = 185.0
+district_color = Color(0.95, 0.72, 0.28, 1)
+district_seed = 1002
+architectural_style = "midtown"
+building_count = 28
+ground_y = 1.5
+
+[node name="HeroCornerMarket" parent="." instance=ExtResource("2_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0, 26)
+
+[node name="HeroCityDiner" parent="." instance=ExtResource("3_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0, -26)

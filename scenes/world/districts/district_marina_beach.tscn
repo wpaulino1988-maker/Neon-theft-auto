@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="Script" path="res://core/world/poi_marker_3d.gd" id="2_poi"]
+
+[node name="DistrictMarinaBeach" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "marina_beach"
+district_name = "Marina & South Beach"
+district_radius = 175.0
+district_color = Color(0.18, 0.86, 0.92, 1)
+district_seed = 1006
+architectural_style = "marina"
+building_count = 18
+ground_y = 0.9
+
+[node name="MarinaBoardwalkPoi" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 2, 36)
+script = ExtResource("2_poi")
+poi_id = "marina_boardwalk"
+display_name = "Marina & Boat Docks"
+category = "marina"
+marker_color = Color(0.18, 0.88, 0.96, 1)

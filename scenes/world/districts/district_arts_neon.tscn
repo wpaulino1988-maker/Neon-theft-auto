@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_nightclub_lounge.tscn" id="2_hero"]
+
+[node name="DistrictArtsNeon" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "arts_neon"
+district_name = "Arts & Neon Strip"
+district_radius = 185.0
+district_color = Color(0.96, 0.24, 0.82, 1)
+district_seed = 1003
+architectural_style = "neon"
+building_count = 30
+ground_y = 1.5
+
+[node name="HeroNightclubLounge" parent="." instance=ExtResource("2_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -28)

@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="PackedScene" path="res://prefabs/buildings/hero_airport_hangar.tscn" id="2_hero"]
+
+[node name="DistrictAirfield" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "airfield"
+district_name = "Horizon Regional Airfield"
+district_radius = 235.0
+district_color = Color(0.36, 0.78, 0.98, 1)
+district_seed = 1010
+architectural_style = "airfield"
+building_count = 0
+ground_y = 2.0
+
+[node name="HeroAirportHangar" parent="." instance=ExtResource("2_hero")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -56)

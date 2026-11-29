@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://core/world/district_chunk_3d.gd" id="1_dist"]
+[ext_resource type="Script" path="res://core/world/poi_marker_3d.gd" id="2_poi"]
+
+[node name="DistrictSuburbsEast" type="Node3D"]
+script = ExtResource("1_dist")
+district_id = "suburbs_east"
+district_name = "Eastside Suburbs"
+district_radius = 185.0
+district_color = Color(0.36, 0.84, 0.44, 1)
+district_seed = 1007
+architectural_style = "suburbs"
+building_count = 32
+ground_y = 4.0
+
+[node name="EastsideParkPoi" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+script = ExtResource("2_poi")
+poi_id = "eastside_park"
+display_name = "Eastside Park Plaza"
+category = "landmark"
+marker_color = Color(0.38, 0.88, 0.46, 1)

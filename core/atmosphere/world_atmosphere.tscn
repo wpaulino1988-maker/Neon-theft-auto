@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/atmosphere/world_atmosphere.gd" id="1_atmo"]
+
+[node name="WorldAtmosphere" type="Node3D"]
+script = ExtResource("1_atmo")
+preview_time_hours = 11.5
+preview_weather = "clear"

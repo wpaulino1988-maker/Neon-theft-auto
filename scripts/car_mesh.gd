@@ -8,11 +8,8 @@ class_name CarMesh
 
 const STYLES := ["sedan", "coupe", "sports", "suv", "hyper", "f1", "bike", "tank"]
 
-## The Formula 1 car is a real, fully-liveried McLaren MCL35M glTF model
-## (chwashere123, CC-BY-4.0 — see README credits) rather than procedural boxes.
-## Instanced and reshaped to game space in _build_f1.
-const MCLAREN_SCENE: PackedScene = preload(
-	"res://assets/vehicles/mclaren_mcl35m/scene.gltf")
+const MCLAREN_PATH := "res://assets/vehicles/mclaren_mcl35m/scene.gltf"
+static var _mclaren_scene: PackedScene = null
 
 ## Model → game-space fit, measured from the imported mesh AABB: the raw model
 ## is Y-up with the nose already pointing +Z. Scaling by 32 makes it ~5.96 m
@@ -193,9 +190,13 @@ static func build(color: int, style := "sedan", open_hood := false,
 ## space: nose points +Z, tyres rest on y = 0, centred on the origin so the car
 ## yaws about its middle like every other vehicle. `_color` is accepted to match
 ## build()'s signature but ignored — the model carries its own baked livery.
-static func _build_f1(_color: int) -> Node3D:
+static func _build_f1(color: int) -> Node3D:
+	if _mclaren_scene == null and ResourceLoader.exists(MCLAREN_PATH):
+		_mclaren_scene = load(MCLAREN_PATH) as PackedScene
+	if _mclaren_scene == null:
+		return build("hyper", color)
 	var g := Node3D.new()
-	var model := MCLAREN_SCENE.instantiate()
+	var model := _mclaren_scene.instantiate()
 	model.scale = Vector3(F1_SCALE, F1_SCALE, F1_SCALE)
 	model.position = Vector3(
 		-F1_MODEL_CENTER_X * F1_SCALE,

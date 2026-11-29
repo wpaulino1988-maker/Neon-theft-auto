@@ -1,0 +1,64 @@
+[gd_scene load_steps=15 format=3]
+
+[ext_resource type="Script" path="res://core/world/base_island_world.gd" id="1_world"]
+[ext_resource type="PackedScene" path="res://core/atmosphere/world_atmosphere.tscn" id="2_atmo"]
+[ext_resource type="Script" path="res://core/world/island_terrain_3d.gd" id="3_terrain"]
+[ext_resource type="Script" path="res://core/world/water_volume_3d.gd" id="4_water"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_downtown.tscn" id="5_d1"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_midtown.tscn" id="6_d2"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_arts_neon.tscn" id="7_d3"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_civic_oldtown.tscn" id="8_d4"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_harbor_industrial.tscn" id="9_d5"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_marina_beach.tscn" id="10_d6"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_suburbs_east.tscn" id="11_d7"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_estates_west.tscn" id="12_d8"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_highlands.tscn" id="13_d9"]
+[ext_resource type="PackedScene" path="res://scenes/world/districts/district_airfield.tscn" id="14_d10"]
+
+[node name="BaseIslandWorld" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldAtmosphere" parent="." instance=ExtResource("2_atmo")]
+
+[node name="IslandTerrain3D" type="Node3D" parent="."]
+script = ExtResource("3_terrain")
+terrain_seed = 4219
+
+[node name="OceanWaterVolume" type="Area3D" parent="."]
+script = ExtResource("4_water")
+volume_size = Vector3(5200, 30, 5200)
+surface_y = 0.0
+water_color = Color(0.05, 0.28, 0.44, 0.88)
+render_surface = true
+
+[node name="Districts" type="Node3D" parent="."]
+
+[node name="DistrictDowntown" parent="Districts" instance=ExtResource("5_d1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="DistrictMidtown" parent="Districts" instance=ExtResource("6_d2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -360)
+
+[node name="DistrictArtsNeon" parent="Districts" instance=ExtResource("7_d3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 340, 1.5, -180)
+
+[node name="DistrictCivicOldTown" parent="Districts" instance=ExtResource("8_d4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 340, 2.0, 200)
+
+[node name="DistrictHarborIndustrial" parent="Districts" instance=ExtResource("9_d5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50, 1.0, 440)
+
+[node name="DistrictMarinaBeach" parent="Districts" instance=ExtResource("10_d6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 440, 0.9, 520)
+
+[node name="DistrictSuburbsEast" parent="Districts" instance=ExtResource("11_d7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 640, 4.0, -80)
+
+[node name="DistrictEstatesWest" parent="Districts" instance=ExtResource("12_d8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -560, 12.0, -60)
+
+[node name="DistrictHighlands" parent="Districts" instance=ExtResource("13_d9")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -520, 42.0, -540)
+
+[node name="DistrictAirfield" parent="Districts" instance=ExtResource("14_d10")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -560, 2.0, 460)
