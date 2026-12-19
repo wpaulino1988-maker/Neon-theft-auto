@@ -339,9 +339,97 @@ func _build_arterial_roads() -> void:
 		if anchor.distance_to(end_pt) > 25.0:
 			_add_spline(str(sp[0]), [anchor, end_pt], 9.5, 18.0, false, false, 10.0, true, 7.2)
 
+	_build_district_cross_streets()
+
 	if not Engine.is_editor_hint():
 		_build_road_graph()
 		_trim_district_sidewalks()
+
+## Real, visible cross streets through each district (east-west and north-south
+## through the district centre, in the corridor the district builder keeps free of
+## buildings). They replace the old invisible "ghost" lanes: those were flat 14 m
+## collider slabs at the district's base height with no road drawn on top, so cars
+## hit invisible ledges or floated over dips, and traffic, pedestrians, the map and
+## vehicle recovery all followed them across lawns, beaches and water.
+## Only dry-land stretches become roads; stretches that would run along an existing
+## arterial are skipped so decks never overlap lengthwise.
+const DISTRICT_STREET_WIDTH := 12.0
+const DISTRICT_STREET_SPEED := 16.0
+const DISTRICT_STREET_STEP := 8.0
+const DISTRICT_STREET_MIN_RUN := 40.0
+const DISTRICT_STREET_DRY_Y := 0.75 # same dry-land line the road carver uses (>= 0.70)
+
+func _build_district_cross_streets() -> void:
+	var districts_node := get_node_or_null("Districts")
+	if districts_node == null:
+		return
+	var arterials: Array[RoadSpline3D] = []
+	for ch in _roads_root.get_children():
+		if ch is RoadSpline3D:
+			arterials.append(ch as RoadSpline3D)
+	for ch in districts_node.get_children():
+		if not (ch is DistrictChunk3D):
+			continue
+		var dc := ch as DistrictChunk3D
+		if dc.architectural_style == "highlands" or dc.architectural_style == "airfield" or dc.district_id == "downtown":
+			continue
+		var half := dc.district_radius * 1.48 * 0.48
+		for axis: String in ["ew", "ns"]:
+			var a_local := Vector3(-half, 0.0, 0.0) if axis == "ew" else Vector3(0.0, 0.0, -half)
+			var b_local := Vector3(half, 0.0, 0.0) if axis == "ew" else Vector3(0.0, 0.0, half)
+			var a_w := dc.to_global(a_local)
+			var b_w := dc.to_global(b_local)
+			var dir2 := Vector2(b_w.x - a_w.x, b_w.z - a_w.z).normalized()
+			var steps := maxi(2, int(ceil(a_w.distance_to(b_w) / DISTRICT_STREET_STEP)))
+			var run: Array[Vector2] = []
+			var run_idx := 0
+			for s in range(steps + 1):
+				var t := float(s) / float(steps)
+				var p2 := Vector2(lerpf(a_w.x, b_w.x, t), lerpf(a_w.z, b_w.z, t))
+				if _is_district_street_spot_ok(p2, dir2, arterials):
+					run.append(p2)
+					continue
+				if _emit_district_street(dc.district_id, axis, run_idx, run):
+					run_idx += 1
+				run.clear()
+			if _emit_district_street(dc.district_id, axis, run_idx, run):
+				run_idx += 1
+
+func _is_district_street_spot_ok(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpline3D]) -> bool:
+	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	if terrain != null and terrain.sample_height(p2.x, p2.y) < DISTRICT_STREET_DRY_Y:
+		return false # beach edge, harbour basin or sea
+	var river_x := -290.0 + sin(p2.y * 0.0042) * 32.0
+	if absf(p2.x - river_x) < 70.0:
+		return false
+	# Skip stretches that would lie along (not across) an existing arterial.
+	for rs in arterials:
+		var pts := rs.baked_surface_pts
+		var reach := rs.road_width * 0.5 + DISTRICT_STREET_WIDTH * 0.5 + 3.0
+		for j in range(pts.size() - 1):
+			var a := Vector2(pts[j].x, pts[j].z)
+			var b := Vector2(pts[j + 1].x, pts[j + 1].z)
+			var ab := b - a
+			var len_sq := ab.length_squared()
+			if len_sq < 0.0001:
+				continue
+			var t := clampf((p2 - a).dot(ab) / len_sq, 0.0, 1.0)
+			if p2.distance_to(a + ab * t) > reach:
+				continue
+			if absf(dir2.dot(ab / sqrt(len_sq))) > 0.6:
+				return false
+	return true
+
+func _emit_district_street(district_id: String, axis: String, run_idx: int, run: Array[Vector2]) -> bool:
+	if run.size() < 2:
+		return false
+	if run[0].distance_to(run[run.size() - 1]) < DISTRICT_STREET_MIN_RUN:
+		return false
+	var road_id := "%s_%s" % [district_id, axis]
+	if run_idx > 0:
+		road_id += "_%d" % (run_idx + 1)
+	_add_spline(road_id, _pts_from_2d(run, 1.5), DISTRICT_STREET_WIDTH, DISTRICT_STREET_SPEED, false, false, 7.5)
+	return true
 
 func _trim_district_sidewalks() -> void:
 	var districts_node := get_node_or_null("Districts")
@@ -365,43 +453,9 @@ func _build_road_graph() -> void:
 		if ch is RoadSpline3D:
 			splines.append(ch)
 
+	# District cross streets are real RoadSpline3D roads now (_build_district_cross_streets),
+	# so they are already in `splines`; no graph-only lanes are added any more.
 	var district_descs: Array[Dictionary] = []
-	var districts_node := get_node_or_null("Districts")
-	if districts_node != null:
-		for ch in districts_node.get_children():
-			if not (ch is DistrictChunk3D):
-				continue
-			var dc := ch as DistrictChunk3D
-			if dc.architectural_style == "highlands" or dc.architectural_style == "airfield" or dc.district_id == "downtown":
-				continue
-			var half := dc.district_radius * 1.48 * 0.48
-			var steps := maxi(4, int(ceil((half * 2.0) / 10.0)))
-			if steps % 2 != 0:
-				steps += 1
-			var ew_pts := PackedVector3Array()
-			var ns_pts := PackedVector3Array()
-			for s in range(steps + 1):
-				var t := float(s) / float(steps)
-				var coord := lerpf(-half, half, t)
-				ew_pts.append(dc.to_global(Vector3(coord, 0.15, 0.0)))
-				ns_pts.append(dc.to_global(Vector3(0.0, 0.15, coord)))
-			district_descs.append({
-				"road_id": StringName(dc.district_id + "_ew"),
-				"points": ew_pts,
-				"road_width": 13.0,
-				"speed_limit_mps": 16.0,
-				"closed_loop": false,
-				"one_way": false,
-			})
-			district_descs.append({
-				"road_id": StringName(dc.district_id + "_ns"),
-				"points": ns_pts,
-				"road_width": 13.0,
-				"speed_limit_mps": 16.0,
-				"closed_loop": false,
-				"one_way": false,
-			})
-
 	var graph := RoadGraph.new()
 	graph.build_from_world_roads(splines, district_descs)
 	WorldRegistry.road_graph = graph

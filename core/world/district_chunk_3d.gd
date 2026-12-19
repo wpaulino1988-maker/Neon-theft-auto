@@ -336,16 +336,9 @@ func _build_district_streets() -> void:
 	var arm_len := maxf(4.0, half_span - inter_edge)
 	var arm_mid := inter_edge + arm_len * 0.5
 
-	# Keep invisible backup Jolt asphalt colliders under district cross-lanes so RoadGraph
-	# district_descs lanes remain drivable & pass demo_audit road probes without drawing
-	# duplicate unstriped flat-grey boxes across beaches, water, or RoadSpline3D highways.
-	# Top sits at local y=0.09 (5cm below RoadSpline3D y=0.14) to prevent z-fighting.
-	var ew_col := Build.static_box_body(Vector3(span, 0.22, 14.0), Vector3(0.0, -0.02, 0.0))
-	ew_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-	_gen_root.add_child(ew_col)
-	var ns_col := Build.static_box_body(Vector3(14.0, 0.22, span), Vector3(0.0, -0.02, 0.0))
-	ns_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-	_gen_root.add_child(ns_col)
+	# (The flat invisible collider slabs that used to sit under the district cross
+	# streets are gone: they were the "invisible boxes". BaseIslandWorld now builds the
+	# cross streets as real RoadSpline3D roads, outside downtown.)
 
 	var unit_box := _get_unit_box_mesh()
 	var empty_mats: Array[Material] = []
@@ -472,25 +465,6 @@ func _build_district_streets() -> void:
 			t_pos += d_step
 			t_idx += 1
 
-	# Register local district street lanes for ambient traffic
-	if not Engine.is_editor_hint():
-		var wr: Node = get_node_or_null("/root/WorldRegistry")
-		if wr != null:
-			var half := span * 0.48
-			wr.call("register_road_lane", {
-				"id": district_id + "_ew_fwd",
-				"points": PackedVector3Array([to_global(Vector3(-half, 0.15, 3.4)), to_global(Vector3(half, 0.15, 3.4))]),
-				"closed": false,
-				"speed_limit": 16.0,
-				"width": 6.5,
-			})
-			wr.call("register_road_lane", {
-				"id": district_id + "_ns_fwd",
-				"points": PackedVector3Array([to_global(Vector3(-3.4, 0.15, -half)), to_global(Vector3(-3.4, 0.15, half))]),
-				"closed": false,
-				"speed_limit": 16.0,
-				"width": 6.5,
-			})
 
 func _find_arterial_roads_node() -> Node:
 	var p := get_parent()
