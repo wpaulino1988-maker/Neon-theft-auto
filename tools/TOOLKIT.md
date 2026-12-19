@@ -38,6 +38,8 @@ Run each command separately in order. Read its output and `$LASTEXITCODE` before
 .\tools\demo_audit.cmd -Stage Roads -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\fps60-roads"
 .\tools\demo_audit.cmd -Stage Vehicles -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\fps60-vehicles"
 .\tools\visual_test.cmd -OutDir "$PWD\build\fps60-visual" -TimeoutSec 420
+.\tools\fps_gate.cmd                 # windowed, V-Sync off, Low 1600x900 (P1.2 benchmark); -Quality own for saved settings
+.\tools\fps_ab.cmd                   # same gate on origin/main and the branch head, alternating, commit printed per run
 ```
 
 - Check-only and the full 8-audit suite (movement, natural world, performance `< 480,000` tris, road graph, systems, visual, world collision) all PASS at `d68dcde`. Expect `35` unique playable vehicles (`30` imported + `5` `BUILTIN_FLEET`), zero retired models.

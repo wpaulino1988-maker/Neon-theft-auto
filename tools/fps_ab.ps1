@@ -1,0 +1,72 @@
+<#
+.SYNOPSIS
+Branch vs main frame-rate comparison with the same FPS gate and the same settings.
+Runs tests/fps_gate.tscn on origin/main and on the branch head, alternating
+(main, branch, branch, main by default), and prints the exact commit before each run.
+The gate files are copied from the branch, so main is measured with the same tool.
+Needs a clean working tree. Returns to the branch you started on when done.
+  .\tools\fps_ab.cmd                         # Low, 1600x900 (the P1.2 benchmark)
+  .\tools\fps_ab.cmd -Quality own            # your own saved settings
+Output is also saved to build\fps_ab.log.
+#>
+param(
+    [string]$GodotPath = $env:GODOT,
+    [string]$Quality = "low",
+    [string]$Res = "1600x900",
+    [string]$Branch = "cleanup/remove-unused-addons-and-dead-code",
+    [int]$Rounds = 2
+)
+$ErrorActionPreference = "Stop"
+. "$PSScriptRoot\_env.ps1"
+$GodotExe = Resolve-GodotConsole $GodotPath
+if (-not $GodotExe) { Write-Error "Godot console executable not found. Set `$env:GODOT."; exit 1 }
+$root = $script:RepoRoot
+Push-Location $root
+$log = New-Object System.Collections.Generic.List[string]
+function Say([string]$s) { Write-Host $s; $log.Add($s) }
+$start = (git rev-parse --abbrev-ref HEAD).Trim()
+try {
+    if (git status --porcelain --untracked-files=no) {
+        Say "FPS_AB stop: the working tree has changes. Run 'git checkout -- .' and try again."
+        exit 1
+    }
+    git fetch --quiet origin main $Branch
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "nta_fps_ab"
+    [void][IO.Directory]::CreateDirectory($tmp)
+    foreach ($f in @("fps_gate.gd", "fps_gate.tscn")) {
+        $text = (git show "origin/${Branch}:tests/$f") -join "`n"
+        [IO.File]::WriteAllText((Join-Path $tmp $f), $text + "`n", (New-Object System.Text.UTF8Encoding($false)))
+    }
+    $order = @()
+    for ($i = 1; $i -le $Rounds; $i++) {
+        if ($i % 2 -eq 1) { $order += @("main", "branch") } else { $order += @("branch", "main") }
+    }
+    $n = 0
+    foreach ($which in $order) {
+        $n++
+        $ref = if ($which -eq "main") { "origin/main" } else { "origin/$Branch" }
+        git checkout --quiet --detach $ref
+        $created = @()
+        foreach ($f in @("fps_gate.gd", "fps_gate.tscn")) {
+            $dst = Join-Path $root "tests\$f"
+            if (-not (git ls-files "tests/$f")) {
+                Copy-Item -LiteralPath (Join-Path $tmp $f) -Destination $dst -Force
+                $created += $dst
+            }
+        }
+        $commit = (git rev-parse --short HEAD).Trim()
+        Say ""
+        Say "FPS_AB run $n of $($order.Count): $which commit=$commit quality=$Quality res=$Res"
+        $r = Invoke-FpsGate $GodotExe $root $Quality $Res 300
+        $r.lines | ForEach-Object { Say "  [$which $commit] $_" }
+        foreach ($c in $created) { Remove-Item -LiteralPath $c -Force -ErrorAction SilentlyContinue }
+    }
+} finally {
+    git checkout --quiet $start
+    $buildDir = Join-Path $root "build"
+    [void][IO.Directory]::CreateDirectory($buildDir)
+    [IO.File]::WriteAllLines((Join-Path $buildDir "fps_ab.log"), $log)
+    Say ""
+    Say "FPS_AB done, back on $start. Log: build\fps_ab.log"
+    Pop-Location
+}

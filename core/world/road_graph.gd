@@ -162,8 +162,10 @@ func build_from_road_descriptors(descriptors: Array[Dictionary]) -> void:
 			var seg_len: float = _polyline_length(sub_pts)
 			if seg_len < 1.0:
 				continue
-			var start_node: RoadNode = _get_or_create_node(sub_pts[0])
-			var end_node: RoadNode = _get_or_create_node(sub_pts[sub_pts.size() - 1])
+			# Split positions carry the shared crossing point where two roads cross, so
+			# both roads land on one node even when their nearest vertices are apart.
+			var start_node: RoadNode = _get_or_create_node(split_sets[i].get(i0, sub_pts[0]) as Vector3)
+			var end_node: RoadNode = _get_or_create_node(split_sets[i].get(i1, sub_pts[sub_pts.size() - 1]) as Vector3)
 			sub_pts[0] = start_node.position
 			sub_pts[sub_pts.size() - 1] = end_node.position
 
@@ -556,6 +558,34 @@ func compute_connectivity_stats() -> Dictionary:
 # Internal Graph Construction Helpers
 # ------------------------------------------------------------------------------
 
+## Node ids in the largest connected part of the network (empty when there are no nodes).
+func main_component_node_ids() -> Dictionary:
+	var visited: Dictionary = {}
+	var best: Dictionary = {}
+	for nid_var: Variant in nodes.keys():
+		var start: StringName = StringName(nid_var)
+		if visited.has(start):
+			continue
+		var comp: Dictionary = {start: true}
+		visited[start] = true
+		var queue: Array[StringName] = [start]
+		while not queue.is_empty():
+			var cur: StringName = StringName(queue.pop_back())
+			var cur_node: RoadNode = nodes[cur] as RoadNode
+			for eid_str: String in cur_node.connected_edge_ids:
+				var e: RoadEdge = edges.get(StringName(eid_str), null) as RoadEdge
+				if e == null:
+					continue
+				var nxt: StringName = e.end_node_id if e.start_node_id == cur else e.start_node_id
+				if not visited.has(nxt):
+					visited[nxt] = true
+					comp[nxt] = true
+					queue.append(nxt)
+		if comp.size() > best.size():
+			best = comp
+	return best
+
+
 func _get_or_create_node(pos: Vector3) -> RoadNode:
 	for node_var: Variant in nodes.values():
 		var n: RoadNode = node_var as RoadNode
@@ -783,8 +813,15 @@ func _find_interior_crossings(
 				continue # Bridge/overpass clearance — do NOT split.
 			var snap_a: int = ia if ta < 0.5 else ia + 1
 			var snap_b: int = ib if tb < 0.5 else ib + 1
-			splits_a[snap_a] = pts_a[snap_a]
-			splits_b[snap_b] = pts_b[snap_b]
+			# Both roads meet at the real crossing point. Snapping each road to its own
+			# nearest vertex could leave the two nodes more than the merge tolerance
+			# apart, which split the network into islands.
+			var cross: Vector3 = a0.lerp(a1, ta)
+			cross.y = (ya + yb) * 0.5
+			if not splits_a.has(snap_a):
+				splits_a[snap_a] = cross
+			if not splits_b.has(snap_b):
+				splits_b[snap_b] = cross
 
 
 func _index_edge(edge: RoadEdge) -> void:

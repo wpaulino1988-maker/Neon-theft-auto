@@ -1,13 +1,18 @@
 <#
 .SYNOPSIS
-Windowed FPS gate on your own graphics settings (tests/fps_gate.tscn).
-Close the Godot editor and other heavy programs, plug in the charger, then:
-  .\tools\fps_gate.cmd
-Prints one FPS_GATE line per spot and exits 0 (PASS) or 1 (FAIL).
+Windowed FPS gate (tests/fps_gate.tscn). Close the Godot editor and other heavy
+programs, plug in the charger, then:
+  .\tools\fps_gate.cmd                    # P1.2 benchmark settings: Low, 1600x900
+  .\tools\fps_gate.cmd -Quality own       # your own saved settings
+  .\tools\fps_gate.cmd -Quality medium -Res 1920x1080
+Prints the commit, then one FPS_GATE line per spot, and exits 0 (PASS) or 1 (FAIL).
+V-Sync is off and settings.json is never changed.
 #>
 param(
     [string]$GodotPath = $env:GODOT,
-    [int]$TimeoutSec = 240
+    [string]$Quality = "low",
+    [string]$Res = "1600x900",
+    [int]$TimeoutSec = 300
 )
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\_env.ps1"
@@ -16,21 +21,11 @@ if (-not $GodotExe) {
     Write-Error "Godot console executable not found. Set `$env:GODOT to Godot_*_console.exe."
     exit 1
 }
-$psi = New-Object System.Diagnostics.ProcessStartInfo
-$psi.FileName = $GodotExe
-$psi.Arguments = "--path `"$($script:RepoRoot)`" res://tests/fps_gate.tscn"
-$psi.WorkingDirectory = $script:RepoRoot
-$psi.UseShellExecute = $false
-$psi.RedirectStandardOutput = $true
-$psi.RedirectStandardError = $true
-$proc = [System.Diagnostics.Process]::Start($psi)
-$outTask = $proc.StandardOutput.ReadToEndAsync()
-$errTask = $proc.StandardError.ReadToEndAsync()
-if (-not $proc.WaitForExit($TimeoutSec * 1000)) {
-    try { $proc.Kill() } catch {}
-    Write-Host "FPS_GATE FAIL: timeout after ${TimeoutSec}s"
-    exit 1
-}
-$lines = ($outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult()) -split "\r?\n"
-$lines | Where-Object { $_ -match "^FPS_GATE|SCRIPT ERROR|Parse Error" } | ForEach-Object { Write-Host $_ }
-exit $proc.ExitCode
+Push-Location $script:RepoRoot
+$commit = (git rev-parse --short HEAD 2>$null)
+$branch = (git rev-parse --abbrev-ref HEAD 2>$null)
+Pop-Location
+Write-Host "FPS_GATE commit=$commit ref=$branch quality=$Quality res=$Res"
+$r = Invoke-FpsGate $GodotExe $script:RepoRoot $Quality $Res $TimeoutSec
+$r.lines | ForEach-Object { Write-Host $_ }
+exit $r.code

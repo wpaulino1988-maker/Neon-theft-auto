@@ -1,10 +1,19 @@
 extends Node
-## Windowed FPS gate on the player's own graphics settings (run with tools\fps_gate.cmd,
-## never headless). Boots the real game, then stands the player in three busy spots
-## (downtown, midtown, Estates) and measures 10 s at each after a 5 s warm-up.
+## Windowed FPS gate (run with tools\fps_gate.cmd or tools\fps_ab.cmd, never headless).
+## Boots the real game, stands the player in three busy spots (downtown, midtown,
+## Estates) and measures 10 s at each after a 5 s warm-up.
+##
+## Settings are forced, never read from or saved to the player's settings.json,
+## so two checkouts measure exactly the same thing. User args (after "--"):
+##   --gate-quality=low|medium|high|own   default low (own = the player's saved settings)
+##   --gate-res=1600x900                  default 1600x900 (ignored for own)
+## V-Sync is off and the frame cap is 0, so the numbers show what a frame really
+## costs. The defaults match the P1.2 benchmark (Low, 1600x900, 3D scale 0.65).
+##
 ## Pass: every spot averages >= MIN_AVG_FPS and its 95th-percentile frame is
-## <= MAX_P95_MS (with V-Sync on, a frame that misses 16.7 ms shows for 33 ms, so the
-## p95 matters as much as the average). Saves go to a throwaway folder.
+## <= MAX_P95_MS. Each spot also prints the GPU and CPU render time the engine
+## measured, which is the figure the P1.2 benchmark quoted (gpu_ms), next to the
+## real frame time, which includes game code and physics.
 
 const MIN_AVG_FPS := 55.0
 const MAX_P95_MS := 20.0
@@ -24,18 +33,43 @@ var _frames: PackedFloat32Array = PackedFloat32Array()
 var _last_us := 0
 var _draws := 0
 var _tris := 0
+var _gpu_ms := 0.0
+var _cpu_ms := 0.0
+var _proc_ms := 0.0
+var _phys_ms := 0.0
 var _samples := 0
 var _all_ok := true
+var _vp_rid := RID()
 
 func _ready() -> void:
 	SaveSystem.save_dir = OS.get_user_data_dir().path_join("fps_gate_saves")
+	var quality := "low"
+	var res := Vector2i(1600, 900)
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--gate-quality="):
+			quality = arg.get_slice("=", 1).to_lower()
+		elif arg.begins_with("--gate-res="):
+			var parts := arg.get_slice("=", 1).to_lower().split("x")
+			if parts.size() == 2 and int(parts[0]) > 0 and int(parts[1]) > 0:
+				res = Vector2i(int(parts[0]), int(parts[1]))
+	if quality != "own":
+		# In memory only: save_settings() is never called, so settings.json is untouched.
+		SettingsManager.graphics_quality = quality if quality in ["low", "medium", "high"] else "low"
+		SettingsManager.window_mode = "windowed"
+		SettingsManager.apply_all()
+		DisplayServer.window_set_size(res)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	var scene := load("res://scenes/main.tscn") as PackedScene
 	_main = scene.instantiate()
 	add_child(_main)
 	var vp := get_viewport()
-	print("FPS_GATE setup: quality=%s window=%s scale3d=%.2f vsync=%d max_fps=%d" % [
-		SettingsManager.get_effective_quality(), str(DisplayServer.window_get_size()),
-		vp.scaling_3d_scale, DisplayServer.window_get_vsync_mode(), Engine.max_fps])
+	_vp_rid = vp.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
+	print("FPS_GATE setup: mode=%s quality=%s window=%s scale3d=%.2f vsync=%d max_fps=%d adapter=%s" % [
+		quality, SettingsManager.get_effective_quality(), str(DisplayServer.window_get_size()),
+		vp.scaling_3d_scale, DisplayServer.window_get_vsync_mode(), Engine.max_fps,
+		RenderingServer.get_video_adapter_name()])
 	_next_spot()
 
 func _next_spot() -> void:
@@ -55,6 +89,10 @@ func _next_spot() -> void:
 	_frames.clear()
 	_draws = 0
 	_tris = 0
+	_gpu_ms = 0.0
+	_cpu_ms = 0.0
+	_proc_ms = 0.0
+	_phys_ms = 0.0
 	_samples = 0
 	_last_us = Time.get_ticks_usec()
 
@@ -73,6 +111,10 @@ func _process(delta: float) -> void:
 	_frames.append(frame_ms)
 	_draws += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	_tris += int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
+	_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(_vp_rid)
+	_proc_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_phys_ms += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	_samples += 1
 	if _t >= MEASURE_SEC:
 		_report_spot()
@@ -100,6 +142,8 @@ func _report_spot() -> void:
 	var ok := avg_fps >= MIN_AVG_FPS and p95 <= MAX_P95_MS
 	if not ok:
 		_all_ok = false
-	print("FPS_GATE %s %s: avg %.1f fps (%.2f ms), p95 %.2f ms, worst %.1f ms, >17ms %d, >33ms %d, draws %d, tris %d" % [
+	var s := float(maxi(1, _samples))
+	print("FPS_GATE %s %s: avg %.1f fps (%.2f ms), p95 %.2f ms, worst %.1f ms, >17ms %d, >33ms %d, gpu %.2f ms, render_cpu %.2f ms, process %.2f ms, physics %.2f ms, draws %d, tris %d" % [
 		"ok  " if ok else "SLOW", SPOTS[_spot][0], avg_fps, avg_ms, p95, worst, over17, over33,
+		_gpu_ms / s, _cpu_ms / s, _proc_ms / s, _phys_ms / s,
 		_draws / maxi(1, _samples), _tris / maxi(1, _samples)])

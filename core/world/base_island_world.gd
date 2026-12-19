@@ -383,25 +383,40 @@ func _build_district_cross_streets() -> void:
 			var steps := maxi(2, int(ceil(a_w.distance_to(b_w) / DISTRICT_STREET_STEP)))
 			var run: Array[Vector2] = []
 			var run_idx := 0
+			# Where a run starts or stops because an arterial runs alongside, the street
+			# is joined onto that arterial, so it becomes part of the network instead of
+			# a dead stub (a stub with no junction is an island traffic can never reach).
+			var pending_join := Vector2.INF
 			for s in range(steps + 1):
 				var t := float(s) / float(steps)
 				var p2 := Vector2(lerpf(a_w.x, b_w.x, t), lerpf(a_w.z, b_w.z, t))
-				if _is_district_street_spot_ok(p2, dir2, arterials):
+				var spot := _district_street_spot(p2, dir2, arterials)
+				if bool(spot["ok"]):
+					if run.is_empty() and pending_join != Vector2.INF:
+						run.append(pending_join)
+					pending_join = Vector2.INF
 					run.append(p2)
 					continue
+				var join: Vector2 = spot["join"]
+				if not run.is_empty() and join != Vector2.INF:
+					run.append(join)
 				if _emit_district_street(dc.district_id, axis, run_idx, run):
 					run_idx += 1
 				run.clear()
+				pending_join = join
 			if _emit_district_street(dc.district_id, axis, run_idx, run):
 				run_idx += 1
 
-func _is_district_street_spot_ok(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpline3D]) -> bool:
+## {ok: bool, join: Vector2}. join is the nearest point on an arterial that runs
+## alongside this spot (Vector2.INF when the spot is blocked by water or the river).
+func _district_street_spot(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpline3D]) -> Dictionary:
+	var blocked := {"ok": false, "join": Vector2.INF}
 	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
 	if terrain != null and terrain.sample_height(p2.x, p2.y) < DISTRICT_STREET_DRY_Y:
-		return false # beach edge, harbour basin or sea
+		return blocked # beach edge, harbour basin or sea
 	var river_x := -290.0 + sin(p2.y * 0.0042) * 32.0
 	if absf(p2.x - river_x) < 70.0:
-		return false
+		return blocked
 	# Skip stretches that would lie along (not across) an existing arterial.
 	for rs in arterials:
 		var pts := rs.baked_surface_pts
@@ -414,11 +429,12 @@ func _is_district_street_spot_ok(p2: Vector2, dir2: Vector2, arterials: Array[Ro
 			if len_sq < 0.0001:
 				continue
 			var t := clampf((p2 - a).dot(ab) / len_sq, 0.0, 1.0)
-			if p2.distance_to(a + ab * t) > reach:
+			var q := a + ab * t
+			if p2.distance_to(q) > reach:
 				continue
 			if absf(dir2.dot(ab / sqrt(len_sq))) > 0.6:
-				return false
-	return true
+				return {"ok": false, "join": q}
+	return {"ok": true, "join": Vector2.INF}
 
 func _emit_district_street(district_id: String, axis: String, run_idx: int, run: Array[Vector2]) -> bool:
 	if run.size() < 2:
@@ -429,7 +445,40 @@ func _emit_district_street(district_id: String, axis: String, run_idx: int, run:
 	if run_idx > 0:
 		road_id += "_%d" % (run_idx + 1)
 	_add_spline(road_id, _pts_from_2d(run, 1.5), DISTRICT_STREET_WIDTH, DISTRICT_STREET_SPEED, false, false, 7.5)
+	var rs := _roads_root.get_node_or_null("Road_" + road_id)
+	if rs != null:
+		rs.set_meta(&"district_street", true)
 	return true
+
+## Takes out district streets that still meet no other road (a run cut off by
+## water at both ends, say). Runs before the terrain carves under the roads, so
+## no flattened strip is left behind. Returns how many were removed.
+func _prune_unconnected_district_streets(graph: RoadGraph) -> int:
+	var main_nodes := graph.main_component_node_ids()
+	if main_nodes.is_empty():
+		return 0
+	var connected: Dictionary = {}
+	for e_var: Variant in graph.edges.values():
+		var edge := e_var as RoadGraph.RoadEdge
+		if edge != null and main_nodes.has(edge.start_node_id):
+			connected[String(edge.source_road_id)] = true
+	var removed := 0
+	for ch in _roads_root.get_children():
+		var rs := ch as RoadSpline3D
+		if rs == null or not rs.has_meta(&"district_street"):
+			continue
+		if connected.has(rs.road_id):
+			continue
+		var lane_ids := [rs.road_id + "_fwd", rs.road_id + "_rev"]
+		var kept: Array[Dictionary] = []
+		for lane: Dictionary in WorldRegistry.road_lanes:
+			if not lane_ids.has(str(lane.get("id", ""))):
+				kept.append(lane)
+		WorldRegistry.road_lanes = kept
+		_roads_root.remove_child(rs)
+		rs.queue_free()
+		removed += 1
+	return removed
 
 func _trim_district_sidewalks() -> void:
 	var districts_node := get_node_or_null("Districts")
@@ -458,6 +507,13 @@ func _build_road_graph() -> void:
 	var district_descs: Array[Dictionary] = []
 	var graph := RoadGraph.new()
 	graph.build_from_world_roads(splines, district_descs)
+	if _prune_unconnected_district_streets(graph) > 0:
+		splines.clear()
+		for ch in _roads_root.get_children():
+			if ch is RoadSpline3D:
+				splines.append(ch)
+		graph = RoadGraph.new()
+		graph.build_from_world_roads(splines, district_descs)
 	WorldRegistry.road_graph = graph
 
 	var jb := _roads_root.get_node_or_null("RoadJunctions") as RoadJunctionBuilder

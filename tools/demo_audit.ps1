@@ -119,7 +119,7 @@ function Invoke-AuditStage {
     $profileDir = Join-Path $dir "userdata"
     [void][IO.Directory]::CreateDirectory($profileDir)
     $result = [ordered]@{
-        name = $Name; status = "INCOMPLETE"; seconds = 0; exitCode = $null; errors = @()
+        name = $Name; status = "INCOMPLETE"; seconds = 0; exitCode = $null; errors = @(); warnings = @()
         checks = $null; details = ""; images = @()
     }
     $run.stages += $result
@@ -184,7 +184,12 @@ function Invoke-AuditStage {
                 $result.errors += "No completion marker for $marker"
             }
             $pattern = '(?i)(^\s*FAIL\b|(?:^|\s)(?:ERROR:|SCRIPT ERROR:|PARSE ERROR:|COMPILE ERROR:|FATAL:|Assertion failed|Failed to load|Failed loading resource|Invalid call|Invalid assignment|Invalid get index|Invalid set index|VkResult|ERR_FILE_CORRUPT|Embedded window only supports Windowed mode)|\[QA FAIL\]|VISUAL_TEST_FAIL|glTF: Couldn.t load image|Program crashed|CrashHandlerException)'
-            $result.errors += @($log -split '\r?\n' | Where-Object { $_ -match $pattern } | Select-Object -Unique -First 12)
+            # Godot's shutdown report of leftover resources is not a test failure: the
+            # stage's own checks already passed or failed above. Keep it visible as a warning.
+            $leakPattern = '(?i)(resources? still in use at exit|ObjectDB instances leaked at exit|instances of .* leaked at exit)'
+            $lines = @($log -split '\r?\n')
+            $result.warnings = @($lines | Where-Object { $_ -match $leakPattern } | Select-Object -Unique -First 4)
+            $result.errors += @($lines | Where-Object { $_ -match $pattern -and $_ -notmatch $leakPattern } | Select-Object -Unique -First 12)
             Confirm-StageEvidence $result $dir $Probe $Resolution
         }
     } catch {
@@ -201,6 +206,7 @@ function Invoke-AuditStage {
         $result.status = if ($result.errors.Count) { "FAIL" } else { "PASS" }
         Write-Host "$($result.status) $Name ($($result.seconds)s)"
         $result.errors | Select-Object -First 5 | ForEach-Object { Write-Host "  $_" }
+        $result.warnings | ForEach-Object { Write-Host "  WARN (shutdown) $_" }
         Write-RunReport
     }
 }

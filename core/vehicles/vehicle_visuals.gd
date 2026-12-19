@@ -46,6 +46,8 @@ const BACKWARDS_MODELS := [
 	# bmw_e36_m3 removed 2026-12-19: playtest shows its GLB already faces +Z.
 	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus",
 	"lamborghini_countach", "toyota_ae86", "toyota_celica",
+	# audi_r8_v10 added 2026-12-19: demo_audit vehicle.taillights found its red lamps at the front.
+	"audi_r8_v10",
 	"scooter",
 ]
 

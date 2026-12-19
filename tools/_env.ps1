@@ -55,3 +55,24 @@ function Resolve-RealPython {
     }
     return $null
 }
+
+# Runs tests/fps_gate.tscn once and returns @{ code; lines } (FPS_GATE and error lines).
+function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [int]$Timeout) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Exe
+    $psi.Arguments = "--path `"$Root`" res://tests/fps_gate.tscn -- --gate-quality=$Q --gate-res=$R"
+    $psi.WorkingDirectory = $Root
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $proc.StandardOutput.ReadToEndAsync()
+    $errTask = $proc.StandardError.ReadToEndAsync()
+    if (-not $proc.WaitForExit($Timeout * 1000)) {
+        try { $proc.Kill() } catch {}
+        return @{ code = 1; lines = @("FPS_GATE FAIL: timeout after ${Timeout}s") }
+    }
+    $all = ($outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult()) -split "\r?\n"
+    $keep = @($all | Where-Object { $_ -match "^FPS_GATE|SCRIPT ERROR|Parse Error|resources? still in use" })
+    return @{ code = $proc.ExitCode; lines = $keep }
+}

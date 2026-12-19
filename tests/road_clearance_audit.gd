@@ -21,6 +21,14 @@ var _graph: RoadGraph = null
 var _offenders: Dictionary = {}
 var _invisible: Dictionary = {}
 var _vis_grid: Dictionary = {} # Vector2i -> Array[AABB]
+# Headless runs use Godot's dummy renderer, which does not keep MultiMesh
+# instance transforms (get_instance_transform returns identity). Buildings, roadside
+# stops and district prop batches are all MultiMeshes, so their visuals cannot be
+# located here. Colliders that share a batch root with such a MultiMesh are counted
+# as "not verifiable" instead of being reported as invisible.
+var _unreadable_roots: Dictionary = {} # Node -> true
+var _unreadable_batches := 0
+var _unverifiable := 0
 
 func _ready() -> void:
 	var world_scene := load("res://scenes/world/base_island_world.tscn") as PackedScene
@@ -52,6 +60,9 @@ func _ready() -> void:
 			var cs := c as CollisionShape3D
 			if cs == null or cs.disabled or cs.shape == null:
 				continue
+			if _under_unreadable_batch(body):
+				_unverifiable += 1
+				continue
 			vis_checked += 1
 			_check_visible(body, cs)
 	var paths := _offenders.keys()
@@ -63,8 +74,8 @@ func _ready() -> void:
 	for p in inv:
 		print("INVISIBLE COLLIDER: %s at %s" % [p, str(_invisible[p])])
 	var ok := paths.is_empty() and inv.is_empty()
-	print("%s road_clearance_audit: %d solid bodies checked, %d on a road; %d shapes checked, %d invisible" % [
-		"PASS" if ok else "FAIL", bodies, paths.size(), vis_checked, inv.size()])
+	print("%s road_clearance_audit: %d solid bodies checked, %d on a road; %d shapes checked, %d invisible, %d under %d MultiMesh batches not verifiable headless" % [
+		"PASS" if ok else "FAIL", bodies, paths.size(), vis_checked, inv.size(), _unverifiable, _unreadable_batches])
 	assert(paths.is_empty(), "%d buildings or props stand on a road (see ROAD OVERLAP lines)" % paths.size())
 	assert(inv.is_empty(), "%d solid colliders have nothing visible on them (see INVISIBLE COLLIDER lines)" % inv.size())
 	get_tree().quit(0)
@@ -102,10 +113,72 @@ func _index_visuals(root: Node) -> void:
 				continue
 			var maabb := mm.mesh.get_aabb()
 			var count := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
-			for i in count:
-				_add_visual(gi.global_transform * mm.get_instance_transform(i) * maabb)
+			var xforms := _multimesh_transforms(mm, count)
+			if xforms.is_empty():
+				_unreadable_batches += 1
+				_unreadable_roots[_batch_root_of(gi)] = true
+				continue
+			for t in xforms:
+				_add_visual(gi.global_transform * t * maabb)
 		else:
 			_add_visual(gi.global_transform * gi.get_aabb())
+
+
+## Instance transforms of a MultiMesh, or an empty array when they cannot be read
+## (every one comes back as identity, which is what the dummy renderer returns).
+func _multimesh_transforms(mm: MultiMesh, count: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var all_identity := true
+	for i in count:
+		var t := mm.get_instance_transform(i)
+		if t != Transform3D.IDENTITY:
+			all_identity = false
+		out.append(t)
+	if count < 2 or not all_identity:
+		return out
+	# Fall back to the raw buffer: 12 floats per transform (row-major 3x4),
+	# then 4 for colour and 4 for custom data when those are on.
+	out.clear()
+	var buf := mm.buffer
+	var stride := 12 + (4 if mm.use_colors else 0) + (4 if mm.use_custom_data else 0)
+	if buf.size() < stride * count:
+		return out
+	all_identity = true
+	for i in count:
+		var o := i * stride
+		var t := Transform3D(
+			Vector3(buf[o], buf[o + 4], buf[o + 8]),
+			Vector3(buf[o + 1], buf[o + 5], buf[o + 9]),
+			Vector3(buf[o + 2], buf[o + 6], buf[o + 10]),
+			Vector3(buf[o + 3], buf[o + 7], buf[o + 11]))
+		if t != Transform3D.IDENTITY and t.basis.determinant() != 0.0:
+			all_identity = false
+		out.append(t)
+	if all_identity:
+		out.clear()
+	return out
+
+
+## The node that holds a batch together with its colliders: the building architect
+## for building chunks, otherwise the batch's own parent (stop and prop batches).
+func _batch_root_of(gi: Node) -> Node:
+	var a: Node = gi.get_parent()
+	while a != null:
+		if a is BuildingArchitect:
+			return a
+		a = a.get_parent()
+	return gi.get_parent()
+
+
+func _under_unreadable_batch(body: Node) -> bool:
+	if _unreadable_roots.is_empty():
+		return false
+	var a: Node = body.get_parent()
+	while a != null:
+		if _unreadable_roots.has(a):
+			return true
+		a = a.get_parent()
+	return false
 
 
 func _add_visual(box: AABB) -> void:
