@@ -34,6 +34,7 @@ func _ready() -> void:
 
 	var prev_mods := [sm.module_combat, sm.module_police, sm.module_racing, sm.module_flight_suit]
 	var main := await _audit_modules_off_boot(gs, sm)
+	_audit_single_systems(main)
 	var save_ok := await _audit_save_roundtrip(gs, ss)
 	var wr := get_node("/root/WorldRegistry")
 	_audit_wanted_rules()
@@ -176,6 +177,43 @@ func _audit_modules_off_boot(gs: Node, sm: Node) -> Node:
 		_check(hud.is_debug_overlay_visible(), "F3 overlay failed to show")
 		hud.set_debug_overlay(false)
 	return main
+
+# ------------------------------------------------- (b2) one copy of each system
+## Two copies of a system running at once (two HUDs, two police systems, two
+## garages, two money sources) made the game feel broken. Exactly one of each
+## must exist after boot, and the merged-away nodes must stay gone.
+const SINGLE_SYSTEMS := [
+	"CoreHUD", "NeonRadar", "PoliceModule", "GarageModule", "SpeedShopMenu",
+	"PlayerEconomy", "JobDirector", "TrafficDirector", "PedestrianManager",
+	"WildlifeManager", "IntersectionController", "WeatherDirector", "CameraRig", "PlayerController",
+]
+const REMOVED_SYSTEMS := ["PursuitDirector", "PursuitCar3D", "JobHUD", "GarageUpgradeStation", "TrafficManager"]
+
+func _audit_single_systems(main: Node) -> void:
+	if not is_instance_valid(main):
+		_check(false, "single_systems: main.tscn did not boot")
+		return
+	var counts := {}
+	var stack: Array[Node] = [main]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var key := String(n.name)
+		var scr := n.get_script() as Script
+		if scr != null and scr.get_global_name() != &"":
+			key = String(scr.get_global_name())
+		counts[key] = int(counts.get(key, 0)) + 1
+		for c in n.get_children():
+			stack.append(c)
+	for sys: String in SINGLE_SYSTEMS:
+		_check(int(counts.get(sys, 0)) == 1, "single_systems: expected exactly one %s, found %d" % [sys, int(counts.get(sys, 0))])
+	for sys: String in REMOVED_SYSTEMS:
+		_check(int(counts.get(sys, 0)) == 0, "single_systems: %s was merged away but %d exist" % [sys, int(counts.get(sys, 0))])
+	# One cash readout: only CoreHUD's stats label may show the balance.
+	var cash_labels := 0
+	for lbl in main.find_children("*", "Label", true, false):
+		if (lbl as Label).text.contains(GameSession.format_money(GameSession.cash)) and (lbl as Label).is_visible_in_tree():
+			cash_labels += 1
+	_check(cash_labels <= 1, "single_systems: %d visible labels show the cash balance" % cash_labels)
 
 # ------------------------------------------------- (c) save roundtrip
 func _audit_save_roundtrip(gs: Node, ss: Node) -> String:

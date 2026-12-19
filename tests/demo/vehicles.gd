@@ -181,6 +181,7 @@ func _drive(main: MainBootstrapper, model_id: String, kind: String, route: Strin
 	var nose := visual_forward(body, model_id)
 	_report.check(nose.dot(direction) > 0.98, "vehicle.visual_forward", _case + " imported nose vs requested heading", {"dot": nose.dot(direction)})
 	_check_landmarks(body, direction, hull.size.z)
+	_check_taillights(body, direction, hull.size.z)
 	var tires := _wheels(vehicle, kind)
 	var player := main.player
 	var tree := main.get_tree()
@@ -267,6 +268,54 @@ func _check_landmarks(body: Node3D, direction: Vector3, length_m: float) -> void
 		var offset := (mi.to_global(mi.get_aabb().get_center()) - body.global_position).dot(direction)
 		if absf(offset) > 0.25 * length_m:
 			_report.check(front == (offset > 0.0), "vehicle.landmark", _case + "/" + str(mi.name), {"forward_m": offset})
+
+
+## visual_forward() trusts the same BACKWARDS_MODELS list the game uses, so it can
+## never catch a model on the wrong list (the BMW E36 drove backwards and passed).
+## Independent check: small red surfaces (tail lights, brake lights) must sit at the
+## back. Large red surfaces (red paint) and models without red lights give no verdict.
+func _check_taillights(body: Node3D, direction: Vector3, length_m: float) -> void:
+	var sum := 0.0
+	var weight := 0.0
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		for surf in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(surf) as BaseMaterial3D
+			if mat == null:
+				continue
+			var col := mat.albedo_color
+			if mat.emission_enabled and mat.emission.r > col.r:
+				col = mat.emission
+			if not (col.r > 0.45 and col.g < 0.22 and col.b < 0.22):
+				continue
+			var arrays := mi.mesh.surface_get_arrays(surf)
+			if arrays.is_empty() or not arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+				continue
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			if verts.is_empty():
+				continue
+			var lo := INF
+			var hi := -INF
+			var acc := 0.0
+			for v: Vector3 in verts:
+				var d := (mi.global_transform * v - body.global_position).dot(direction)
+				lo = minf(lo, d)
+				hi = maxf(hi, d)
+				acc += d
+			if hi - lo > 0.3 * length_m:
+				continue # body paint, not a lamp
+			sum += acc
+			weight += float(verts.size())
+	if weight <= 0.0:
+		_report.metric(_case + "/taillights", {"verdict": "no red lamp surfaces"})
+		return
+	var offset := sum / weight
+	if absf(offset) < 0.2 * length_m:
+		_report.metric(_case + "/taillights", {"verdict": "ambiguous", "offset_m": offset})
+		return
+	_report.check(offset < 0.0, "vehicle.taillights", _case + " red tail lights are at the front: model faces backwards", {"offset_m": offset})
 
 
 static func _bounds(root: Node3D, reference: Node3D) -> AABB:

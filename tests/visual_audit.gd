@@ -94,8 +94,13 @@ func _ready() -> void:
 	pm.report_crime(3, player.global_position)
 	pm._spawn_officer(player.global_position)
 	pm._spawn_cruiser(player.global_position)
+	pm._spawn_cruiser(player.global_position + Vector3(40.0, 0.0, -30.0))
 	for _i in 3:
 		await get_tree().physics_frame
+	# Police cars must never appear inside buildings or walls.
+	for cr: Node in pm.call("get_active_cruisers"):
+		if cr is CollisionObject3D and is_instance_valid(cr):
+			assert(not _overlaps_static(cr as CollisionObject3D), "Police cruiser spawned inside a wall at %s" % str((cr as Node3D).global_position))
 	pm.clear_wanted()
 	assert(int(pm.wanted_stars) == 0, "Failed to clear wanted level")
 
@@ -150,5 +155,34 @@ func _ready() -> void:
 		var fm_mat := Build.facade(Color.WHITE, fs) as StandardMaterial3D
 		assert(fm_mat != null and fm_mat.albedo_texture != null and fm_mat.uv1_triplanar, "Hero facade style '%s' missing PBR texture" % fs)
 
+	# Ambient traffic must never sit inside buildings or walls.
+	var td_active: Variant = td.get("_active")
+	var traffic_checked := 0
+	if td_active is Array:
+		for car: Variant in (td_active as Array):
+			if car is CollisionObject3D and is_instance_valid(car) and (car as Node3D).visible:
+				traffic_checked += 1
+				assert(not _overlaps_static(car as CollisionObject3D), "Traffic car inside a wall at %s" % str((car as Node3D).global_position))
+	print("[SPAWN] traffic cars checked for walls: %d" % traffic_checked)
+
 	print("PASS visual_audit: full runtime integration + PBR texture binding verified.")
 	get_tree().quit(0)
+
+
+## True if any of the body's own collision shapes overlaps a building, wall or other static solid.
+func _overlaps_static(body: CollisionObject3D) -> bool:
+	var space := body.get_world_3d().direct_space_state
+	for c in body.get_children():
+		var cs := c as CollisionShape3D
+		if cs == null or cs.disabled or cs.shape == null:
+			continue
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = cs.shape
+		# Shrink slightly so touching the ground or a kerb is not an overlap.
+		q.transform = cs.global_transform.scaled_local(Vector3(0.85, 0.7, 0.85)).translated(Vector3(0.0, 0.25, 0.0))
+		q.collision_mask = PhysicsLayers.STATIC
+		q.collide_with_areas = false
+		q.exclude = [body.get_rid()]
+		if not space.intersect_shape(q, 1).is_empty():
+			return true
+	return false

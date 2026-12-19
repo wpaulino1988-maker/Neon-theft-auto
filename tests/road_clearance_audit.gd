@@ -3,14 +3,24 @@ extends Node
 ## Loads the island, then checks every StaticBody3D collision shape that is not
 ## part of a road, junction, driveway, terrain or water against the road graph.
 ## Prints every offender with its node path and position, then fails if any.
+## Second check: no invisible solid geometry. Every StaticBody3D collision shape
+## (outside roads, junctions, terrain and water) must have visible geometry
+## within 1 m of most of its surface. The old district "ghost street" slabs were
+## exactly this: drivable colliders with nothing drawn on them.
 ## Run: .\tools\check.cmd -Scene res://tests/road_clearance_audit.tscn
 
 const INSIDE_MARGIN_M := 0.5   # must reach this far inside the carriageway edge
 const MAX_HEIGHT_GAP_M := 5.0  # ignore things well above/below the road (bridges)
 const MAX_SAMPLES_PER_SHAPE := 400
+const VIS_CELL_M := 16.0
+const VIS_MAX_EXTENT_M := 450.0  # bigger visuals (terrain, ocean) cover nothing useful
+const VIS_PAD_M := 1.0
+const INVISIBLE_FRACTION := 0.6  # flag a shape when this share of its samples has no visual
 
 var _graph: RoadGraph = null
 var _offenders: Dictionary = {}
+var _invisible: Dictionary = {}
+var _vis_grid: Dictionary = {} # Vector2i -> Array[AABB]
 
 func _ready() -> void:
 	var world_scene := load("res://scenes/world/base_island_world.tscn") as PackedScene
@@ -32,14 +42,132 @@ func _ready() -> void:
 			if cs == null or cs.disabled or cs.shape == null:
 				continue
 			_check_shape(body, cs)
+	_index_visuals(world)
+	var vis_checked := 0
+	for n in world.find_children("*", "StaticBody3D", true, false):
+		var body := n as StaticBody3D
+		if _skip_invisible_check(body):
+			continue
+		for c in body.get_children():
+			var cs := c as CollisionShape3D
+			if cs == null or cs.disabled or cs.shape == null:
+				continue
+			vis_checked += 1
+			_check_visible(body, cs)
 	var paths := _offenders.keys()
 	paths.sort()
 	for p in paths:
 		print("ROAD OVERLAP: %s at %s" % [p, str(_offenders[p])])
-	print("%s road_clearance_audit: %d solid bodies checked, %d on a road" % [
-		"PASS" if paths.is_empty() else "FAIL", bodies, paths.size()])
+	var inv := _invisible.keys()
+	inv.sort()
+	for p in inv:
+		print("INVISIBLE COLLIDER: %s at %s" % [p, str(_invisible[p])])
+	var ok := paths.is_empty() and inv.is_empty()
+	print("%s road_clearance_audit: %d solid bodies checked, %d on a road; %d shapes checked, %d invisible" % [
+		"PASS" if ok else "FAIL", bodies, paths.size(), vis_checked, inv.size()])
 	assert(paths.is_empty(), "%d buildings or props stand on a road (see ROAD OVERLAP lines)" % paths.size())
+	assert(inv.is_empty(), "%d solid colliders have nothing visible on them (see INVISIBLE COLLIDER lines)" % inv.size())
 	get_tree().quit(0)
+
+
+func _skip_invisible_check(body: StaticBody3D) -> bool:
+	# Unlike _skip, asphalt-tagged bodies ARE checked: the ghost slabs were asphalt.
+	if (body.collision_layer & (PhysicsLayers.TERRAIN | PhysicsLayers.WATER)) != 0 and (body.collision_layer & PhysicsLayers.STATIC) == 0:
+		return true
+	var a: Node = body
+	while a != null:
+		if a is RoadSpline3D or a is RoadJunctionBuilder or a is IslandTerrain3D:
+			return true
+		a = a.get_parent()
+	return false
+
+
+func _index_visuals(root: Node) -> void:
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if not gi.is_visible_in_tree():
+			continue
+		var skip := false
+		var a: Node = gi
+		while a != null:
+			if a is IslandTerrain3D:
+				skip = true
+				break
+			a = a.get_parent()
+		if skip:
+			continue
+		if gi is MultiMeshInstance3D:
+			var mm := (gi as MultiMeshInstance3D).multimesh
+			if mm == null or mm.mesh == null:
+				continue
+			var maabb := mm.mesh.get_aabb()
+			var count := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+			for i in count:
+				_add_visual(gi.global_transform * mm.get_instance_transform(i) * maabb)
+		else:
+			_add_visual(gi.global_transform * gi.get_aabb())
+
+
+func _add_visual(box: AABB) -> void:
+	if not box.position.is_finite() or box.size.x > VIS_MAX_EXTENT_M or box.size.z > VIS_MAX_EXTENT_M:
+		return
+	var g := box.grow(VIS_PAD_M)
+	var c0 := Vector2i(floori(g.position.x / VIS_CELL_M), floori(g.position.z / VIS_CELL_M))
+	var c1 := Vector2i(floori(g.end.x / VIS_CELL_M), floori(g.end.z / VIS_CELL_M))
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			var key := Vector2i(cx, cz)
+			if not _vis_grid.has(key):
+				_vis_grid[key] = [] as Array[AABB]
+			(_vis_grid[key] as Array[AABB]).append(g)
+
+
+func _is_covered(p: Vector3) -> bool:
+	var key := Vector2i(floori(p.x / VIS_CELL_M), floori(p.z / VIS_CELL_M))
+	var list: Variant = _vis_grid.get(key, null)
+	if list == null:
+		return false
+	for box: AABB in (list as Array[AABB]):
+		if box.has_point(p):
+			return true
+	return false
+
+
+func _check_visible(body: StaticBody3D, cs: CollisionShape3D) -> void:
+	var xf := cs.global_transform
+	var shape := cs.shape
+	var pts := PackedVector3Array()
+	if shape is HeightMapShape3D or shape is WorldBoundaryShape3D:
+		return
+	if shape is BoxShape3D:
+		var h := (shape as BoxShape3D).size * 0.5
+		for ix in 4:
+			for iz in 4:
+				pts.append(xf * Vector3(lerpf(-h.x, h.x, (ix + 0.5) / 4.0), h.y, lerpf(-h.z, h.z, (iz + 0.5) / 4.0)))
+	elif shape is ConcavePolygonShape3D:
+		var faces := (shape as ConcavePolygonShape3D).get_faces()
+		var stride := maxi(1, int(faces.size() / 3 / 60))
+		var i := 0
+		while i + 2 < faces.size():
+			pts.append(xf * ((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0))
+			i += 3 * stride
+	elif shape is ConvexPolygonShape3D:
+		for p in (shape as ConvexPolygonShape3D).points:
+			pts.append(xf * p)
+	else:
+		pts.append(xf.origin)
+	if pts.size() < 1:
+		return
+	var uncovered := 0
+	var first := Vector3.ZERO
+	for p in pts:
+		if not _is_covered(p):
+			if uncovered == 0:
+				first = p
+			uncovered += 1
+	if float(uncovered) / float(pts.size()) >= INVISIBLE_FRACTION:
+		var key := "%s/%s" % [str(body.get_path()), str(cs.name)]
+		_invisible[key] = Vector3(roundf(first.x), roundf(first.y), roundf(first.z))
 
 
 func _skip(body: StaticBody3D) -> bool:

@@ -9,14 +9,28 @@ For a Claude Code session on Will's PC ("Envy", `C:\Dev\Neon-theft-auto`, Godot 
 - Cars have a top-speed governor; traffic slows for turns and honks when blocked.
 - Low quality vehicle LOD bias is back to 0.5 (the 60 FPS setting); only the car the player drives gets 2.0.
 
+## What the checks catch (added 2026-12-19)
+
+| Problem Will hit | Caught by |
+| --- | --- |
+| Parse or type errors only Godot finds, in any script | `compile_audit` (new, in `-Audit`): loads every .gd and .tscn; `check.cmd` alone only boots main.tscn |
+| Invisible colliders / slabs ("invisible boxes") | `road_clearance_audit` (extended): every solid collider must have visible geometry within 1 m |
+| Buildings, props, stops on roads | `road_clearance_audit` (existing) |
+| Cars facing backwards | `demo_audit -Stage Vehicles` new `vehicle.taillights` check (red lamps must be at the back; the old nose check trusted the same list as the game, so the BMW E36 passed) |
+| Wheels misplaced | `demo_audit -Stage Vehicles` (existing `vehicle.tire_fit`, `vehicle.wheels`) |
+| Police or traffic inside walls | `visual_audit` (extended): every cruiser and active traffic car is checked against static geometry |
+| Pedestrians off sidewalks | `demo_audit -Stage Population` (existing walk-zone checks) |
+| Two copies of a system | `systems_audit` (extended): exactly one CoreHUD, NeonRadar, PoliceModule, GarageModule, PlayerEconomy, JobDirector, TrafficDirector...; none of PursuitDirector, JobHUD, GarageUpgradeStation, TrafficManager; one cash readout |
+| Below ~60 FPS on Will's settings | `tools\fps_gate.cmd` (new): windowed, his own settings, downtown / midtown / Estates, PASS = avg >= 55 fps and p95 <= 20 ms at every spot |
+
 ## Steps
 
-0. **Setup.** Charger plugged in, CPU near idle, Godot editor closed. `git fetch` then `git checkout cleanup/remove-unused-addons-and-dead-code` and `git pull`. Confirm `git log -1 --oneline` matches the branch head on GitHub and that `tools\check.cmd` exists (if it doesn't, the folder is not on this branch). All check scripts live in `tools\`.
+0. **Setup.** Charger plugged in, CPU near idle (close browsers and other AI apps), Godot editor closed. `git fetch`, `git checkout cleanup/remove-unused-addons-and-dead-code`, `git pull`. Confirm `git log -1 --oneline` matches the branch head on GitHub and that `tools\check.cmd` exists (if it doesn't, the folder is not on this branch). All check scripts live in `tools\`.
 1. **Refresh caches.** `.\tools\rebuild_indexes.cmd` (rewrites the class cache: three classes were deleted).
-2. **Compile.** `.\tools\check.cmd`. Must be zero parse/type errors. This branch was only syntax-checked in the cloud, so type errors are possible: fix each in place, commit with a clear message, push to the branch.
-3. **Audits.** `.\tools\check.cmd -Audit`. Expect all pass, including `road_clearance_audit`. `road_graph_audit` node/edge counts will be higher than 108/152 (new district streets); it must still say one component, 10/10 districts, 16/16 stops.
-4. **FPS A/B** (the 22:30 run showed 27 FPS). Run `godot --path . --quit-after 1800` four times, alternating: branch, `main`, branch, `main` (`git checkout main` / back). Read the `[PERF] FPS=… draw_calls=… tris=…` lines after the first 30 s. Target on the branch: about 60 FPS and tris near 180k-200k, no worse than `main` by more than 2 FPS. If the branch is still slow, check Settings shows Low quality, then press F3 in a run and note which counts (traffic, peds, police) are high.
-5. **Road and vehicle stages.** `.\tools\demo_audit.cmd -Stage Roads -Seed 41729` and `.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729`. Note any failing road id (new ones are named like `estates_west_ew`, `suburbs_east_ns_2`).
+2. **Compile.** `.\tools\check.cmd`, then `.\tools\check.cmd -Scene res://tests/compile_audit.tscn`. Zero errors required. The branch was only syntax-checked in the cloud, so type errors are possible: fix each in place, commit with a clear message, push to the branch.
+3. **Audits.** `.\tools\check.cmd -Audit`. All must pass. If `road_clearance_audit` lists `INVISIBLE COLLIDER` or `ROAD OVERLAP` lines, open two or three of them in the editor before changing anything: a real invisible slab gets removed; a false alarm (a collider whose mesh is elsewhere by design) gets the audit's skip rule adjusted, with the reason in the commit. `road_graph_audit` node/edge counts will be higher than 108/152 (new district streets); it must still show one component, 10/10 districts, 16/16 stops.
+4. **FPS gate.** `.\tools\fps_gate.cmd` (about 1.5 minutes, opens a game window). Must print `FPS_GATE PASS`. If it fails, say which spot and its numbers, then run `godot --path . --quit-after 1800` twice on this branch and twice on `main`, alternating, and compare the `[PERF]` lines to see whether the branch is slower than main.
+5. **Road, vehicle and population stages.** `.\tools\demo_audit.cmd -Stage Roads -Seed 41729`, `-Stage Vehicles -Seed 41729`, `-Stage Population -Seed 41729`. Note any failing road id (new ones look like `estates_west_ew`, `suburbs_east_ns_2`) and any `vehicle.taillights` failure (that model is facing backwards: fix its entry in `BACKWARDS_MODELS` in `core/vehicles/vehicle_visuals.gd` and `SOURCE_MINUS_Z` in `tests/demo/vehicles.gd`).
 6. **Visual test.** `.\tools\visual_test.cmd -OutDir build\overhaul-visual`. Look at `07_job_and_pursuit.png` (one HUD, police bar under the stats, no overlapping text) and the road shots.
 7. **Report** to Will in a few lines: pass/fail per step with the numbers, what you fixed (commit ids), anything left.
 
