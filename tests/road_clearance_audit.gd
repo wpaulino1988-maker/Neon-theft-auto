@@ -134,7 +134,8 @@ func _multimesh_transforms(mm: MultiMesh, count: int) -> Array[Transform3D]:
 		if t != Transform3D.IDENTITY:
 			all_identity = false
 		out.append(t)
-	if count < 2 or not all_identity:
+	# A lone identity transform is only trusted when a real renderer is running.
+	if not all_identity or count == 0 or (count == 1 and DisplayServer.get_name() != "headless"):
 		return out
 	# Fall back to the raw buffer: 12 floats per transform (row-major 3x4),
 	# then 4 for colour and 4 for custom data when those are on.
@@ -249,7 +250,9 @@ func _skip(body: StaticBody3D) -> bool:
 	if (body.collision_layer & (PhysicsLayers.TERRAIN | PhysicsLayers.WATER)) != 0 and (body.collision_layer & PhysicsLayers.STATIC) == 0:
 		return true
 	var a: Node = body
-	while a != null:
+	# Stop at this audit node: its own name starts with "Road", which used to skip
+	# every body in the world, so the overlap check silently checked nothing.
+	while a != null and a != self:
 		if a is RoadSpline3D or a is RoadJunctionBuilder:
 			return true
 		var nm := String(a.name)

@@ -26,12 +26,13 @@ For a Claude Code session on Will's PC ("Envy", `C:\Dev\Neon-theft-auto`, Godot 
 
 ## Steps
 
-0. **Setup.** Charger plugged in, CPU near idle (close browsers and other AI apps), Godot editor closed. `git checkout -- .` (drops leftover regenerated files such as `CODE_INDEX.tsv`), `git checkout cleanup/remove-unused-addons-and-dead-code`, `git pull`. Confirm `git log -1 --oneline` matches the branch head on GitHub. All check scripts live in `tools\`.
-1. **Compile.** `.\tools\check.cmd -Scene res://tests/compile_audit.tscn`. Zero errors required; fix any in place, commit, push to the branch.
-2. **Audits.** `.\tools\check.cmd -Audit`. All must pass. `road_graph_audit` must show one component, 10/10 districts, 16/16 stops; note its node and edge counts. `road_clearance_audit` prints how many colliders were not verifiable headless; note that number. If an `INVISIBLE COLLIDER` line remains, open two or three in the editor before changing anything.
-3. **FPS A/B.** `.\tools\fps_ab.cmd` (about 5 minutes, opens a game window four times). It runs the same gate on `origin/main` and the branch head, alternating, at Low 1600x900 with V-Sync off, and prints the commit before each run. Report every `FPS_AB` and `FPS_GATE` line. Then once: `.\tools\fps_gate.cmd -Quality own` (Will's saved settings) and report its lines.
-4. **Stages.** `.\tools\demo_audit.cmd -Stage Roads -Seed 41729`, then `-Stage Vehicles`, then `-Stage Population`. Report PASS/FAIL and any failing rule; `WARN (shutdown)` lines are information only.
-5. **Report** to Will in a few lines: pass/fail per step with the numbers, what you fixed (commit ids), anything left. Don't run `rebuild_indexes.cmd` unless a check asks for it, and never commit a regenerated `CODE_INDEX.tsv` without a code change.
+Most checks now run in the cloud (Godot 4.7.2 Linux, headless, no art files): compile audit, road graph, road clearance, systems, natural world, perf, visual (minus texture binding), world collision (minus vehicle models), demo Roads. The PC only runs what needs the art files or a real window.
+
+0. **Setup.** Charger plugged in, Godot editor closed. `git checkout -- .` (drops leftover regenerated files such as `CODE_INDEX.tsv`), `git checkout cleanup/remove-unused-addons-and-dead-code`, `git pull`. Confirm `git log -1 --oneline` matches the commit in the message.
+1. **Audits with art files.** `.\tools\check.cmd -Audit`. All must pass (texture binding and vehicle models are only checked here).
+2. **FPS A/B.** `.\tools\fps_ab.cmd` (about 5 minutes, opens a game window four times): the same gate on `origin/main` and the branch head, alternating, Low 1600x900, V-Sync off, commit printed before each run. Then once `.\tools\fps_gate.cmd -Quality own`. Report every `FPS_AB` and `FPS_GATE` line.
+3. **Vehicles.** `.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729`. Report PASS/FAIL and any failing rule.
+4. **Report** in a few lines with the numbers and any commit ids. Don't commit a regenerated `CODE_INDEX.tsv` on its own.
 
 ## 5-minute play check for Will (human)
 

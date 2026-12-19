@@ -21,6 +21,9 @@ extends Path3D
 @export var speed_limit_mps := 26.0
 @export var closed_loop := false
 @export var add_guardrails := false
+## Leave this much of each end without a guardrail, so a junction mouth at a bridge
+## end stays open (a side road met the rail there and pinned turning traffic).
+@export var guardrail_end_trim_m: float = 0.0
 @export var register_traffic_lanes := true
 @export var surface_y_offset := 0.14
 @export var conform_to_terrain := true
@@ -550,7 +553,24 @@ func _emit_post_box(st: SurfaceTool, center: Vector3, right: Vector3, fwd: Vecto
 	_emit_quad(st, b10, t10, t11, b11, right, false)
 	_emit_quad(st, b01, t01, t00, b00, -right, false)
 
-func _build_guardrails(pts: Array[Vector3], rights: Array[Vector3], half_w: float) -> void:
+func _build_guardrails(pts_in: Array[Vector3], rights_in: Array[Vector3], half_w: float) -> void:
+	var pts := pts_in
+	var rights := rights_in
+	if guardrail_end_trim_m > 0.0 and pts_in.size() > 2:
+		var total := 0.0
+		for i in range(1, pts_in.size()):
+			total += pts_in[i].distance_to(pts_in[i - 1])
+		pts = []
+		rights = []
+		var d := 0.0
+		for i in pts_in.size():
+			if i > 0:
+				d += pts_in[i].distance_to(pts_in[i - 1])
+			if d >= guardrail_end_trim_m and d <= total - guardrail_end_trim_m:
+				pts.append(pts_in[i])
+				rights.append(rights_in[i])
+		if pts.size() < 2:
+			return
 	var concrete_mat := Build.matte(Color(0.84, 0.86, 0.89), 0.78).duplicate() as StandardMaterial3D
 	concrete_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var steel_mat := Build.metal(Color(0.24, 0.28, 0.34), 0.72, 0.32).duplicate() as StandardMaterial3D

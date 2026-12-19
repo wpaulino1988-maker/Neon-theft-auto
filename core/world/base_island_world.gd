@@ -301,7 +301,7 @@ func _build_arterial_roads() -> void:
 
 	# 7) Scenic Coastal Landmark Access Spurs from nearest Coastal Ring point
 	const COAST_SPUR_TARGETS := [
-		["spur_mystery_pier", 910.0, 195.0],
+		["spur_mystery_pier", 900.0, 195.0], # ends short of the pier railings (pier deck starts at x~909, 2 m higher)
 		["spur_shipwreck_cove", 140.0, 860.0],
 		["spur_thunder_arch", -410.0, 765.0],
 		["spur_smuggler_cave", -815.0, 395.0],
@@ -433,7 +433,13 @@ func _district_street_spot(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpli
 			if p2.distance_to(q) > reach:
 				continue
 			if absf(dir2.dot(ab / sqrt(len_sq))) > 0.6:
-				return {"ok": false, "join": q}
+				# Join only where it keeps the street straight: at the arterial's end
+				# (connectors end on the district hub, on this axis) or where the
+				# arterial lies on the axis itself. A sideways join would put a
+				# diagonal of asphalt across the sidewalk corridor.
+				var at_end := (j == 0 and t <= 0.0) or (j == pts.size() - 2 and t >= 1.0)
+				var lateral := absf(dir2.x * (q.y - p2.y) - dir2.y * (q.x - p2.x))
+				return {"ok": false, "join": q if (at_end or lateral <= 3.0) else Vector2.INF}
 	return {"ok": true, "join": Vector2.INF}
 
 func _emit_district_street(district_id: String, axis: String, run_idx: int, run: Array[Vector2]) -> bool:
@@ -552,6 +558,8 @@ func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 			rs.level_turns = [Vector3(0, 0, -552)]
 		"river_bridge_1", "river_bridge_2":
 			rs.level_turns = [pts[-1]]
+	if id.begins_with("river_bridge_"):
+		rs.guardrail_end_trim_m = 14.0
 	var refs: Array = []
 	for ch in _roads_root.get_children():
 		if ch is RoadSpline3D:
