@@ -27,6 +27,10 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 - **To build:** move one-shots from `AmbientOneshotSpawner` (random points around the camera) onto their owners: `WildlifeManager` species, police/pursuit cars, `TrafficDirector` agents, `SurfaceTireAudio` splashes. Add frog and seagull models where the world has none.
 - Will is sourcing real recordings. The slot list, search terms and these rules live in **[docs/SOUND_LIST.md](docs/SOUND_LIST.md), the source of truth**; his "Neon Theft Auto sound shopping list" page and the copy in the project folder must match it, so update the repo file first.
 
+## World feel
+
+Ideas for animals, everyday objects and routines, by area, with easy wins first: **[docs/IMMERSION_LIST.md](docs/IMMERSION_LIST.md)** (source of truth; Will's "Neon Theft Auto immersion list" page matches it).
+
 ## Priority order
 
 1. **Verify the cleanup branch** `cleanup/remove-unused-addons-and-dead-code` on Will's PC: `check.cmd`, playtest, `check.cmd -Audit`, `visual_test.cmd`. Merge only on his yes.

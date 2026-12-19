@@ -61,7 +61,7 @@ These replace the AJ Labs pack, which is also computer-generated.
 
 | Slot | How many | Attached to | Search terms | Length |
 |---|---|---|---|---|
-| seagull | 3 different | Seagull models over beaches and marina | seagull call, gull cry single | 1 to 3 s |
+| seagull | 3 different | The coastal seagull flock over beaches, marina and waterfalls | seagull call, gull cry single | 1 to 3 s |
 
 ## 5. City (one-shots)
 
@@ -78,7 +78,7 @@ These replace the AJ Labs pack, which is also computer-generated.
 
 ## 7. Extra: animals already in the game
 
-The game has these animal models but no sounds for them yet. Two or three of each is plenty. There are no frog or seagull models yet, so those calls play from their spots until models are added.
+The game has these animal models but no sounds for them yet. Two or three of each is plenty. There are no frog models yet, so frog calls play from pond spots until models are added. Seagulls already fly as a coastal flock.
 
 | Animal | Attached to | Search terms | Length |
 |---|---|---|---|
