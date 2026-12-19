@@ -8,6 +8,17 @@ Build an original Windows PC open world with the weight, responsiveness and atte
 
 The first complete playtest starts on foot downtown. Walk through a busy neighborhood, enter a parked car, merge into traffic, cross a bridge and take the coastal highway as the weather changes. Complete a delivery. Trigger a pursuit, break sight in the canyon, get back to the garage and buy an upgrade. Reload and confirm the money and upgrade persist. Repeat at night and in rain. Record the first moment controls, camera, traffic or the world break immersion.
 
+## Visual target (set by Will, 2026-12-19)
+
+The bar for every visual and realism change is **Red Dead Redemption 2 / GTA VI quality: lifelike and realistic**. His laptop (AMD Radeon integrated, `quality=low`) must keep ~60 FPS, so every feature ships behind the Low / Medium / High presets in `SettingsManager` + `WorldAtmosphere._apply_quality_preset()`. Realism track, in order of visible impact:
+
+1. **Image & lighting (L1, after P0.3):** FSR 2 upscaling in place of bilinear `scaling_3d_scale=0.65` (sharper image plus temporal AA); retune sun, sky and AgX exposure for day/night; half-res SSAO + SSIL on Medium/High; SDFGI on High only; `ReflectionProbe`s downtown, marina and garage for car paint and glass; contact-hardening shadows on High.
+2. **Materials (L2):** one PBR standard across the mixed free assets (albedo brightness, roughness and normal ranges), clear-coat car paint with flakes, grime/wear decals, wet-road puddles and reflections.
+3. **Atmosphere & weather (Sprint 09):** time-of-day volumetric fog and light shafts, smooth rain transitions, wet surfaces, splashes and spray.
+4. **Camera & motion (Sprint 05):** weighty chase camera, speed effects, camera shake and per-object motion blur on Medium/High.
+5. **Characters & animation (Sprint 06):** realistic rigged people and blended locomotion; the biggest step toward "lifelike" after lighting.
+6. **World density (Sprints 07 & 09):** foliage with wind, street clutter, crowds, paid for with LOD, HLOD and impostors.
+
 ## Delivery order
 
 | Sprint | Scope | Status | Evidence / Next Gate |
