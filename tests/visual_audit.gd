@@ -159,10 +159,10 @@ func _ready() -> void:
 	var td_active: Variant = td.get("_active")
 	var traffic_checked := 0
 	if td_active is Array:
-		for car: Variant in (td_active as Array):
-			if car is CollisionObject3D and is_instance_valid(car) and (car as Node3D).visible:
+		for tcar: Variant in (td_active as Array):
+			if tcar is CollisionObject3D and is_instance_valid(tcar) and (tcar as Node3D).visible:
 				traffic_checked += 1
-				assert(not _overlaps_static(car as CollisionObject3D), "Traffic car inside a wall at %s" % str((car as Node3D).global_position))
+				assert(not _overlaps_static(tcar as CollisionObject3D), "Traffic car inside a wall at %s" % str((tcar as Node3D).global_position))
 	print("[SPAWN] traffic cars checked for walls: %d" % traffic_checked)
 
 	print("PASS visual_audit: full runtime integration + PBR texture binding verified.")
