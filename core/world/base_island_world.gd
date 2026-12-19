@@ -465,6 +465,117 @@ func _build_roadside_stops() -> void:
 		stop.position = Vector3(sx, _sample_y(sx, sz), sz)
 		stop.rotation.y = _yaw_toward_nearest_road(Vector2(sx, sz))
 		stops_root.add_child(stop)
+	_batch_roadside_stop_meshes(stops_root)
+
+func _is_low_quality() -> bool:
+	if Engine.is_editor_hint():
+		return false
+	var sm := get_node_or_null("/root/SettingsManager")
+	if sm != null and sm.has_method("get_effective_quality"):
+		return str(sm.call("get_effective_quality")) == "low"
+	return false
+
+func _transform_relative_to(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+func _batch_roadside_stop_meshes(stops_root: Node3D) -> void:
+	var unit_box := BoxMesh.new()
+	unit_box.size = Vector3.ONE
+	var cyl_templates: Dictionary = {}
+	var batches: Dictionary = {}
+	var to_free: Array[MeshInstance3D] = []
+
+	var stack: Array[Node] = [stops_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		for ch in cur.get_children():
+			stack.append(ch)
+		if cur is MeshInstance3D and not (cur is MultiMeshInstance3D):
+			var mi := cur as MeshInstance3D
+			if not mi.visible or mi.mesh == null:
+				continue
+			if mi.mesh.get_surface_count() != 1:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				continue
+			var mat: Material = mi.material_override
+			if mat == null and mi.get_surface_override_material_count() > 0:
+				mat = mi.get_surface_override_material(0)
+			if mat == null:
+				mat = mi.mesh.surface_get_material(0)
+			var mat_id := mat.get_instance_id() if mat != null else 0
+			var xf := _transform_relative_to(mi, stops_root)
+			var key := ""
+			var batch_mesh: Mesh = null
+			var inst_xf := xf
+			if mi.mesh is BoxMesh and mat != null:
+				var bm := mi.mesh as BoxMesh
+				key = "box:%d" % mat_id
+				batch_mesh = unit_box
+				inst_xf = xf * Transform3D(Basis.from_scale(bm.size), Vector3.ZERO)
+			elif mi.mesh is CylinderMesh and mat != null and is_equal_approx((mi.mesh as CylinderMesh).top_radius, (mi.mesh as CylinderMesh).bottom_radius):
+				var cm := mi.mesh as CylinderMesh
+				var segs := cm.radial_segments
+				var ckey := "%d:%d" % [segs, cm.rings]
+				if not cyl_templates.has(ckey):
+					var uc := CylinderMesh.new()
+					uc.top_radius = 1.0
+					uc.bottom_radius = 1.0
+					uc.height = 1.0
+					uc.radial_segments = segs
+					uc.rings = cm.rings
+					cyl_templates[ckey] = uc
+				key = "cyl:%s:%d" % [ckey, mat_id]
+				batch_mesh = cyl_templates[ckey] as Mesh
+				inst_xf = xf * Transform3D(Basis.from_scale(Vector3(cm.top_radius, cm.height, cm.top_radius)), Vector3.ZERO)
+			else:
+				key = "mesh:%d:%d" % [mi.mesh.get_instance_id(), mat_id]
+				batch_mesh = mi.mesh
+			if not batches.has(key):
+				batches[key] = {"mesh": batch_mesh, "mat": mat, "transforms": []}
+			(batches[key]["transforms"] as Array).append(inst_xf)
+			to_free.append(mi)
+
+	var base_cull := 180.0 if _is_low_quality() else 240.0
+	var batch_idx := 0
+	for entry_var: Variant in batches.values():
+		var entry := entry_var as Dictionary
+		var batch_mesh := entry["mesh"] as Mesh
+		var batch_mat := entry["mat"] as Material
+		var xforms := entry["transforms"] as Array
+		if xforms.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = batch_mesh
+		mm.instance_count = xforms.size()
+		var mesh_aabb := batch_mesh.get_aabb()
+		var combined_aabb := AABB()
+		for i in xforms.size():
+			var t: Transform3D = xforms[i] as Transform3D
+			mm.set_instance_transform(i, t)
+			var inst_aabb := t * mesh_aabb
+			combined_aabb = inst_aabb if i == 0 else combined_aabb.merge(inst_aabb)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "StopBatch_%d" % batch_idx
+		mmi.multimesh = mm
+		mmi.custom_aabb = combined_aabb
+		if batch_mat != null:
+			mmi.material_override = batch_mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = base_cull + combined_aabb.size.length() * 0.5
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		stops_root.add_child(mmi)
+		batch_idx += 1
+
+	for mi in to_free:
+		if is_instance_valid(mi):
+			mi.free()
 
 func _yaw_toward_nearest_road(pos2d: Vector2) -> float:
 	var best_d := 1e12

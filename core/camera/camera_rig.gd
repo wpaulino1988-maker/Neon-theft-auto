@@ -7,11 +7,11 @@ extends Node3D
 ## - Dynamic speed FOV and trauma-based screen shake.
 
 @export_group("Dynamic Driving Camera")
-@export var max_speed_fov_boost: float = 12.0
+@export var max_speed_fov_boost: float = 14.0
 @export var fov_max_speed_mps: float = 55.0
 @export var look_ahead_distance: float = 1.8
 @export var look_ahead_speed_mps: float = 40.0
-@export var yaw_follow_stiffness: float = 5.2
+@export var yaw_follow_stiffness: float = 6.0
 @export var reverse_lookback_delay: float = 0.6
 @export var reverse_lookback_offset: float = 1.4
 
@@ -201,6 +201,7 @@ func _process(delta: float) -> void:
 			elif horiz_speed_mps > 2.0 and fwd_speed > 0.5:
 				var speed_t := clampf(horiz_speed_mps / maxf(look_ahead_speed_mps, 1.0), 0.0, 1.0)
 				desired_look_ahead = horiz_vel.normalized() * (speed_t * look_ahead_distance)
+			desired_arm += clampf(horiz_speed_mps / maxf(fov_max_speed_mps, 1.0), 0.0, 1.0) * 1.15
 
 			# Smooth velocity-aligned yaw-follow spring after 1.2s of no manual orbit
 			if _orbit_idle_timer > 1.2 and fwd_speed > 2.0:
@@ -256,16 +257,18 @@ func _process(delta: float) -> void:
 	if global_position.distance_squared_to(target_pos) > 100.0:
 		global_position = target_pos
 	else:
-		global_position = global_position.lerp(target_pos, 1.0 - exp(-30.0 * dt))
+		var follow_rate := 22.0 if (is_vehicle and not first_person) else 30.0
+		global_position = global_position.lerp(target_pos, 1.0 - exp(-follow_rate * dt))
 	rotation = Vector3(pitch, yaw, 0.0)
-	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, desired_arm, 1.0 - exp(-14.0 * dt))
+	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, desired_arm, 1.0 - exp(-10.0 * dt))
 
 	# Dynamic speed FOV / ADS Scope Zoom (base_fov -> base_fov + max_speed_fov_boost)
 	var base_fov := SettingsManager.base_fov
 	var fov_speed := horiz_speed_mps if is_vehicle else speed_mps
-	var speed_fov := clampf(fov_speed / maxf(fov_max_speed_mps, 1.0), 0.0, 1.0) * max_speed_fov_boost
+	var fov_t := clampf(fov_speed / maxf(fov_max_speed_mps, 1.0), 0.0, 1.0)
+	var speed_fov := lerpf(fov_t, fov_t * fov_t, 0.35) * max_speed_fov_boost
 	var target_fov := aim_fov_override if aim_fov_override > 1.0 else (base_fov + speed_fov)
-	var fov_rate := 16.0 if aim_fov_override > 1.0 else 8.0
+	var fov_rate := 16.0 if aim_fov_override > 1.0 else 5.5
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-fov_rate * dt))
 
 	# Trauma screen shake

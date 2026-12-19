@@ -33,11 +33,17 @@ var _phase := 0.0
 var _flee_timer := 0.0
 var _flee_from := Vector3.ZERO
 var _visual: Node3D = null
+var _primary_shadow_mesh: MeshInstance3D = null
+var _shadow_enabled: bool = true
 var _col: CollisionShape3D = null
 var _anim_tick := 0
 var _pooled: bool = false
 var _ai_lod: int = 0
 var _lod_accum: float = 0.0
+var _avoid_accum: float = 0.0
+var _cached_avoid_vec: Vector3 = Vector3.ZERO
+var _cw_accum: float = 0.0
+var _cw_blocked: bool = false
 
 var _state: PedState = PedState.PATROL
 var _tumble_vel: Vector3 = Vector3.ZERO
@@ -72,9 +78,44 @@ func _ready() -> void:
 		chosen_kind = Human.GUARD_KIND if not is_civilian else Human.CIVILIAN_KINDS[randi() % Human.CIVILIAN_KINDS.size()]
 	_visual = Human.build_model(chosen_kind, skins[randi() % skins.size()], shirt_hex, pants_hex, 0x2a1a08, hat_hex, female)
 	add_child(_visual)
+	_apply_npc_shadow_hierarchy(_visual)
 
 	_home = global_position
 	_pick_next_target()
+
+
+func _apply_npc_shadow_hierarchy(root: Node) -> void:
+	_primary_shadow_mesh = null
+	if root == null:
+		return
+	var meshes: Array[MeshInstance3D] = []
+	var best_vol: float = -1.0
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			meshes.append(mi)
+			var vol: float = mi.mesh.get_aabb().get_volume() if mi.mesh != null else 0.0
+			if vol > best_vol:
+				best_vol = vol
+				_primary_shadow_mesh = mi
+		for c in n.get_children():
+			stack.append(c)
+	# Secondary sub-meshes (eyes, teeth, glasses, hair, shoes) never cast shadows on NPCs
+	for mi in meshes:
+		if mi == _primary_shadow_mesh:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadow_enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func set_primary_shadow_enabled(enabled: bool) -> void:
+	if _shadow_enabled == enabled:
+		return
+	_shadow_enabled = enabled
+	if _primary_shadow_mesh != null and is_instance_valid(_primary_shadow_mesh):
+		_primary_shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func set_ai_lod(tier: int) -> void:
@@ -104,6 +145,10 @@ func reset_pooled_state() -> void:
 	_dodge_dir = Vector3.ZERO
 	_threat_accum = 0.0
 	_crosswalk_wait_t = 0.0
+	_avoid_accum = 0.0
+	_cached_avoid_vec = Vector3.ZERO
+	_cw_accum = 0.0
+	_cw_blocked = false
 	_flee_timer = 0.0
 	_flee_from = Vector3.ZERO
 	has_pursuit_target = false
@@ -434,7 +479,8 @@ func _physics_process(delta: float) -> void:
 
 	if _ai_lod == 1:
 		_lod_accum += delta
-		if _lod_accum < 0.1:
+		var lod_step: float = 0.2 if SettingsManager.get_effective_quality() == "low" else 0.1
+		if _lod_accum < lod_step:
 			return
 		var dt: float = _lod_accum
 		_lod_accum = 0.0
@@ -503,27 +549,37 @@ func _physics_process(delta: float) -> void:
 		dir.y = 0.0
 		if dir.length() < 2.0:
 			_crosswalk_wait_t = 0.0
+			_cw_blocked = false
 			_pick_next_target()
 		elif WorldRegistry.intersection_controller != null and WorldRegistry.road_graph != null:
-			var step_ahead := global_position + dir.normalized() * 1.4
-			if WorldRegistry.is_point_on_road(step_ahead, 0.4) and not WorldRegistry.is_point_on_road(global_position, 0.2):
-				var cw: Dictionary = WorldRegistry.road_graph.call("find_nearest_crosswalk", global_position, 14.0) as Dictionary
-				if not cw.is_empty():
-					var walkable: bool = bool(WorldRegistry.intersection_controller.call("is_crosswalk_walkable", cw["node_id"], int(cw["crosswalk_idx"])))
-					if not walkable:
-						spd = 0.0
-						_crosswalk_wait_t += delta
-						if _crosswalk_wait_t > 3.5:
-							_crosswalk_wait_t = 0.0
-							_pick_next_target()
-					else:
-						_crosswalk_wait_t = 0.0
+			_cw_accum += delta
+			if _cw_accum >= 0.15:
+				_cw_accum = 0.0
+				_cw_blocked = false
+				var step_ahead := global_position + dir.normalized() * 1.4
+				if WorldRegistry.is_point_on_road(step_ahead, 0.4) and not WorldRegistry.is_point_on_road(global_position, 0.2):
+					var cw: Dictionary = WorldRegistry.road_graph.call("find_nearest_crosswalk", global_position, 14.0) as Dictionary
+					if not cw.is_empty():
+						var walkable: bool = bool(WorldRegistry.intersection_controller.call("is_crosswalk_walkable", cw["node_id"], int(cw["crosswalk_idx"])))
+						_cw_blocked = not walkable
+			if _cw_blocked:
+				spd = 0.0
+				_crosswalk_wait_t += delta
+				if _crosswalk_wait_t > 3.5:
+					_crosswalk_wait_t = 0.0
+					_cw_blocked = false
+					_pick_next_target()
+			else:
+				_crosswalk_wait_t = 0.0
 
 	if dir.length_squared() > 0.01:
 		dir = dir.normalized()
-		var avoid_vec: Vector3 = _compute_parked_vehicle_avoidance(dir)
-		if avoid_vec.length_squared() > 0.001:
-			dir = (dir + avoid_vec).normalized()
+		_avoid_accum += delta
+		if _avoid_accum >= 0.1:
+			_avoid_accum = 0.0
+			_cached_avoid_vec = _compute_parked_vehicle_avoidance(dir)
+		if _cached_avoid_vec.length_squared() > 0.001:
+			dir = (dir + _cached_avoid_vec).normalized()
 		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, 8.0 * delta))
 
 	velocity.x = dir.x * spd
@@ -534,7 +590,10 @@ func _physics_process(delta: float) -> void:
 	if _visual != null:
 		_phase += spd * delta * 1.4
 		var d2 := (global_position.distance_squared_to(GameSession.active_pawn.global_position) if is_instance_valid(GameSession.active_pawn) else 0.0)
-		if d2 <= 75.0 * 75.0:
+		var is_low := SettingsManager.get_effective_quality() == "low"
+		var max_anim_sq := (45.0 * 45.0) if is_low else (75.0 * 75.0)
+		var full_anim_sq := (28.0 * 28.0) if is_low else (45.0 * 45.0)
+		if d2 <= max_anim_sq:
 			_anim_tick = (_anim_tick + 1) % 2
-			if d2 <= 45.0 * 45.0 or _anim_tick == 0:
+			if d2 <= full_anim_sq or _anim_tick == 0:
 				Human.animate(_visual, _phase, spd > 0.15)

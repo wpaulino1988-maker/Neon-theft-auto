@@ -7,17 +7,18 @@ extends Node3D
 ## broadleaf groves, and manages a budgeted 6-light proximity SpotLight3D night streetlamp pool.
 
 const CELL_SIZE := 300.0
+const LOW_QUALITY_CELL_SIZE := 360.0
 const NIGHT_LIGHT_POOL_SIZE := 6
 
 # Unified per-asset cull distances (prevents splitting identical meshes across duplicate buckets)
-const CULL_GRASS := 135.0
-const CULL_BUSH := 170.0
-const CULL_DRIFTWOOD := 150.0
-const CULL_PROP_SMALL := 180.0
-const CULL_UMBRELLA := 260.0
-const CULL_BOULDER := 310.0
-const CULL_TREE := 420.0
-const CULL_HERO := 480.0
+const CULL_GRASS := 85.0
+const CULL_BUSH := 115.0
+const CULL_DRIFTWOOD := 105.0
+const CULL_PROP_SMALL := 125.0
+const CULL_UMBRELLA := 190.0
+const CULL_BOULDER := 220.0
+const CULL_TREE := 300.0
+const CULL_HERO := 380.0
 
 const BOULDER_TINTS: Array[Color] = [
 	Color(0.68, 0.70, 0.73), # cool slate basalt
@@ -31,9 +32,17 @@ const NO_SHADOW_ASSETS := {
 	"beach_grass_tuft": true,
 	"coastal_bush": true,
 	"beach_lounger": true,
+	"beach_umbrella": true,
 	"pier_bollard_lamp": true,
 	"coastal_boulder_a": true,
 	"coastal_boulder_b": true,
+}
+
+const LOW_QUAL_NO_SHADOW_ASSETS := {
+	"palm_tree_curved": true,
+	"palm_tree_tall": true,
+	"alpine_pine_tree": true,
+	"urban_tree_broadleaf": true,
 }
 
 const UMBRELLA_PALETTE: Array[Color] = [
@@ -69,14 +78,27 @@ var _light_accum: float = 0.0
 var _terrain: IslandTerrain3D = null
 var _world_ref: Node = null
 var _atmo_ref: Node = null
+var _low_quality: bool = false
 
 func _ready() -> void:
 	_world_ref = get_parent()
 	if _world_ref != null:
 		_terrain = _world_ref.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	_low_quality = _check_low_quality()
 	rebuild()
 	if not Engine.is_editor_hint():
 		_setup_night_light_pool()
+
+func _check_low_quality() -> bool:
+	if Engine.is_editor_hint():
+		return false
+	var sm := get_node_or_null("/root/SettingsManager")
+	if sm != null and sm.has_method("get_effective_quality"):
+		return str(sm.call("get_effective_quality")) == "low"
+	return false
+
+func _get_cell_size() -> float:
+	return LOW_QUALITY_CELL_SIZE if _low_quality else CELL_SIZE
 
 func _sample_y(x: float, z: float) -> float:
 	if _terrain != null:
@@ -130,18 +152,37 @@ func _get_boulder_mat() -> StandardMaterial3D:
 	if nrm != null:
 		m.normal_enabled = true
 		m.normal_texture = nrm
-		m.normal_scale = 1.25
-	var rgh := Build._load_tex("res://assets/textures/terrain/cliff_rock/roughness.png")
-	if rgh != null:
-		m.roughness_texture = rgh
-		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.normal_scale = 1.05 if _low_quality else 1.25
+	if not _low_quality:
+		var rgh := Build._load_tex("res://assets/textures/terrain/cliff_rock/roughness.png")
+		if rgh != null:
+			m.roughness_texture = rgh
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if _low_quality else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_boulder_mat = m
 	return m
 
 func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, tint := Color.WHITE, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
-	var cell := Vector2i(int(floor(world_tf.origin.x / CELL_SIZE)), int(floor(world_tf.origin.z / CELL_SIZE)))
+	var eff_cull := cull_dist
+	if _low_quality:
+		if LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name):
+			eff_cull = 205.0
+		elif asset_name == "beach_grass_tuft":
+			eff_cull = 75.0
+		elif asset_name == "coastal_bush":
+			eff_cull = 90.0
+		elif asset_name == "beach_lounger" or asset_name == "pier_bollard_lamp":
+			eff_cull = 95.0
+		elif asset_name == "beach_umbrella" or asset_name == "coastal_boulder_a" or asset_name == "coastal_boulder_b":
+			eff_cull = 125.0
+		elif asset_name != "lifeguard_tower":
+			eff_cull = minf(cull_dist * 0.78, 125.0)
+		else:
+			eff_cull = 295.0
+	var cell_sz := _get_cell_size()
+	var cell := Vector2i(int(floor(world_tf.origin.x / cell_sz)), int(floor(world_tf.origin.z / cell_sz)))
 	var is_boulder := (asset_name == "coastal_boulder_a" or asset_name == "coastal_boulder_b")
-	var force_no_shadow := NO_SHADOW_ASSETS.has(asset_name)
+	var force_no_shadow := NO_SHADOW_ASSETS.has(asset_name) or (_low_quality and LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name))
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
 	for sm: Dictionary in submeshes:
 		var mesh: Mesh = sm["mesh"] as Mesh
@@ -150,13 +191,13 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 		var allow_shadow := (not force_no_shadow) and bool(sm["cast_shadow"])
 		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var mid := mat.get_instance_id() if mat != null else 0
-		var key := "%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(cull_dist)), cs]
+		var key := "%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(eff_cull)), cs]
 		if not _buckets.has(key):
 			_buckets[key] = {
 				"cell": cell,
 				"mesh": mesh,
 				"mat": mat,
-				"cull_dist": cull_dist,
+				"cull_dist": eff_cull,
 				"cast_shadow": cs,
 				"tintable": tintable,
 				"transforms": [] as Array[Transform3D],
@@ -212,16 +253,18 @@ func _ensure_driftwood_asset() -> void:
 	_driftwood_mat = Build.matte(Color(0.36, 0.31, 0.25), 0.94)
 
 func _push_raw_mesh(mesh: Mesh, mat: Material, world_tf: Transform3D, cull_dist: float, cast_shadow := true) -> void:
-	var cell := Vector2i(int(floor(world_tf.origin.x / CELL_SIZE)), int(floor(world_tf.origin.z / CELL_SIZE)))
-	var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var eff_cull := minf(cull_dist * 0.78, 80.0) if _low_quality else cull_dist
+	var cell_sz := _get_cell_size()
+	var cell := Vector2i(int(floor(world_tf.origin.x / cell_sz)), int(floor(world_tf.origin.z / cell_sz)))
+	var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast_shadow and not _low_quality) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mid := mat.get_instance_id() if mat != null else 0
-	var key := "%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(cull_dist)), cs]
+	var key := "%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(eff_cull)), cs]
 	if not _buckets.has(key):
 		_buckets[key] = {
 			"cell": cell,
 			"mesh": mesh,
 			"mat": mat,
-			"cull_dist": cull_dist,
+			"cull_dist": eff_cull,
 			"cast_shadow": cs,
 			"tintable": false,
 			"transforms": [] as Array[Transform3D],
@@ -243,6 +286,7 @@ func _register_lamp(pos: Vector3, col: Color) -> void:
 	_lamp_colors.append(col)
 
 func rebuild() -> void:
+	_low_quality = _check_low_quality()
 	for ch in get_children():
 		if not (ch is SpotLight3D):
 			ch.queue_free()
@@ -265,7 +309,7 @@ func rebuild() -> void:
 
 func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 	# 1) Curving coastal palm groves + dune grass + scrub + driftwood + cliff boulder outcrops
-	var ring_steps := 190
+	var ring_steps := 148
 	for i in ring_steps:
 		var ang := (float(i) / float(ring_steps)) * TAU + rng.randf_range(-0.016, 0.016)
 		var dir := Vector2(cos(ang), sin(ang))
@@ -325,7 +369,7 @@ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 					_push_asset(b_asset, Transform3D(tilt, Vector3(rx, ry - 0.56 * b_sc, rz)).scaled_local(Vector3(b_sc * 1.12, b_sc * rng.randf_range(0.68, 1.12), b_sc)), CULL_BOULDER, b_tint)
 
 	# 2) Iconic South Beach / Marina Promenade: umbrellas, loungers, palms, lifeguard towers & bollard lamps
-	var beach_spots := 44
+	var beach_spots := 38
 	for bi in beach_spots:
 		var ang := lerpf(0.45, 1.38, float(bi) / float(max(1, beach_spots - 1))) # SE -> S golden shore
 		var dir := Vector2(cos(ang), sin(ang))
@@ -357,7 +401,7 @@ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 				_register_lamp(Vector3(px + 2.2, py + 1.4, pz + 2.2), Color(1.0, 0.78, 0.42))
 
 	# 2b) Bustling inner South Beach Marina resort row (umbrellas + loungers visible from Marina)
-	var inner_beach_spots := 18
+	var inner_beach_spots := 14
 	for ib in inner_beach_spots:
 		var ang := lerpf(0.70, 1.05, float(ib) / float(max(1, inner_beach_spots - 1)))
 		var dir := Vector2(cos(ang), sin(ang))
@@ -396,10 +440,10 @@ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 
 func _populate_highlands_and_wilderness(rng: RandomNumberGenerator) -> void:
 	# Dense RDR2-style elevation-banded forest: broadleaf lower slopes -> fuller clustered alpine pines higher up
-	var attempts := 1450
+	var attempts := 1150
 	var placed_trees := 0
 	for _i in attempts:
-		if placed_trees >= 480:
+		if placed_trees >= 360:
 			break
 		var x := rng.randf_range(-920.0, 820.0)
 		var z := rng.randf_range(-900.0, 620.0)
@@ -449,8 +493,8 @@ func _populate_highlands_and_wilderness(rng: RandomNumberGenerator) -> void:
 
 	# Dedicated natural rock outcrop clusters on steep ridges, canyon walls & bluff rims
 	var outcrops_placed := 0
-	for _r in 650:
-		if outcrops_placed >= 110:
+	for _r in 480:
+		if outcrops_placed >= 78:
 			break
 		var x := rng.randf_range(-940.0, 900.0)
 		var z := rng.randf_range(-900.0, 820.0)
@@ -474,8 +518,8 @@ func _populate_highlands_and_wilderness(rng: RandomNumberGenerator) -> void:
 
 	# Lush lowland meadows, coastal shrubs & wild grass across open island spaces
 	var meadow_placed := 0
-	for _m in 960:
-		if meadow_placed >= 480:
+	for _m in 700:
+		if meadow_placed >= 320:
 			break
 		var x := rng.randf_range(-820.0, 840.0)
 		var z := rng.randf_range(-800.0, 740.0)
@@ -490,7 +534,7 @@ func _populate_highlands_and_wilderness(rng: RandomNumberGenerator) -> void:
 
 func _populate_riverbanks_and_road_corridors(rng: RandomNumberGenerator) -> void:
 	# Scenic broadleaf trees & shrubs lining the meandering north-south riverbanks
-	for zi in range(-720, 700, 26):
+	for zi in range(-720, 700, 34):
 		var z := float(zi)
 		var river_x := -290.0 + sin(z * 0.0042) * 32.0
 		for side: float in [-1.0, 1.0]:
@@ -527,6 +571,7 @@ func _commit_batches() -> void:
 	root.name = "_BiomeMeshes"
 	add_child(root)
 
+	var cell_sz := _get_cell_size()
 	for key: String in _buckets.keys():
 		var b: Dictionary = _buckets[key]
 		var tfs: Array[Transform3D] = b["transforms"]
@@ -534,7 +579,7 @@ func _commit_batches() -> void:
 			continue
 		var cols: Array[Color] = b["colors"]
 		var cell: Vector2i = b["cell"]
-		var origin := Vector3((float(cell.x) + 0.5) * CELL_SIZE, 0.0, (float(cell.y) + 0.5) * CELL_SIZE)
+		var origin := Vector3((float(cell.x) + 0.5) * cell_sz, 0.0, (float(cell.y) + 0.5) * cell_sz)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = bool(b["tintable"])

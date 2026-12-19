@@ -88,6 +88,14 @@ func _build_heli() -> void:
 		Build.put_box(_tail_rotor, Vector3(0.06, 1.8, 0.18), Vector3.ZERO, blade_mat)
 		_visual.add_child(_tail_rotor)
 
+	var protected_rotors: Array[Node] = []
+	if _main_rotor != null:
+		protected_rotors.append(_main_rotor)
+	if _tail_rotor != null:
+		protected_rotors.append(_tail_rotor)
+	VehicleVisuals.cull_low_quality_submeshes(_visual, "helicopter", true, protected_rotors)
+	VehicleVisuals.apply_lod_culling(_visual, VehicleVisuals.body_lod_dist(360.0, 220.0), true)
+
 func _rel_transform_to(node: Node3D, ancestor: Node3D) -> Transform3D:
 	var tf := Transform3D.IDENTITY
 	var cur: Node = node

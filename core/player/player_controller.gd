@@ -50,6 +50,17 @@ var _nearby_vehicle: Node3D = null
 
 var _visual_root: Node3D
 var _human_rig: Node3D
+var _human_meshes: Array[MeshInstance3D] = []
+var _primary_shadow_mesh: MeshInstance3D = null
+var _seated_pose_applied := false
+var _in_open_seat := false
+var _has_apply_pawn_input := false
+var _has_aim_action := false
+var _has_fire_action := false
+var _driving_car: CarVehicle = null
+var _driving_bike: BikeVehicle = null
+var _was_moving_anim := false
+var _idle_grounded_ticks := 0
 var _col_shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _foot_inter_q: PhysicsShapeQueryParameters3D
@@ -86,6 +97,10 @@ func _ready() -> void:
 	_human_rig = Human.build_model("peter", 0xdfb28a, 0x1e5a8c, 0x242834, 0x261a10, -1, false)
 	_visual_root.add_child(_human_rig)
 	Human.animate(_human_rig, 0.0, false, 0.7, 0.49, true)
+	_cache_human_meshes(_human_rig)
+	_apply_quality_shadow_policy()
+	if not SettingsManager.changed.is_connected(_apply_quality_shadow_policy):
+		SettingsManager.changed.connect(_apply_quality_shadow_policy)
 
 	_foot_inter_q = PhysicsShapeQueryParameters3D.new()
 	var f_sph := SphereShape3D.new()
@@ -103,6 +118,8 @@ func _ready() -> void:
 	_veh_inter_q.collide_with_areas = true
 	_veh_inter_q.collide_with_bodies = false
 
+	_has_aim_action = InputMap.has_action("aim")
+	_has_fire_action = InputMap.has_action("fire")
 	GameSession.player = self
 	GameSession.set_active_pawn(self)
 
@@ -111,6 +128,35 @@ func get_visual_root() -> Node3D:
 
 func get_human_rig() -> Node3D:
 	return _human_rig
+
+func _cache_human_meshes(root: Node) -> void:
+	_human_meshes.clear()
+	_primary_shadow_mesh = null
+	if root == null:
+		return
+	var best_vol := -1.0
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			_human_meshes.append(mi)
+			var vol := mi.mesh.get_aabb().get_volume() if mi.mesh != null else 0.0
+			if vol > best_vol:
+				best_vol = vol
+				_primary_shadow_mesh = mi
+		for c in n.get_children():
+			stack.append(c)
+
+func _apply_quality_shadow_policy() -> void:
+	var low_q := SettingsManager.get_effective_quality() == "low"
+	for mi in _human_meshes:
+		if not is_instance_valid(mi):
+			continue
+		if low_q:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mi == _primary_shadow_mesh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func set_human_visible(vis: bool) -> void:
 	if _human_rig != null:
@@ -261,9 +307,9 @@ func _populate_pawn_input() -> void:
 	_pawn_input.crouch_pressed = Input.is_action_pressed("crouch")
 	_pawn_input.crouch_just_pressed = Input.is_action_just_pressed("crouch")
 	_pawn_input.interact_just_pressed = Input.is_action_just_pressed("interact")
-	if InputMap.has_action("aim"):
+	if _has_aim_action:
 		_pawn_input.aim_pressed = Input.is_action_pressed("aim")
-	if InputMap.has_action("fire"):
+	if _has_fire_action:
 		_pawn_input.primary_fire_pressed = Input.is_action_pressed("fire")
 		_pawn_input.primary_fire_just_pressed = Input.is_action_just_pressed("fire")
 
@@ -295,19 +341,24 @@ func _physics_process(delta: float) -> void:
 
 	if is_in_vehicle:
 		if is_instance_valid(current_vehicle):
-			if current_vehicle.has_method("has_open_seat") and bool(current_vehicle.call("has_open_seat")) and current_vehicle.has_method("get_rider_seat_transform"):
-				global_transform = current_vehicle.call("get_rider_seat_transform") as Transform3D
+			if _in_open_seat:
+				global_transform = _driving_bike.get_rider_seat_transform() if _driving_bike != null else (current_vehicle.call("get_rider_seat_transform") as Transform3D)
 				if _visual_root != null:
 					_visual_root.rotation = Vector3.ZERO
-				if _human_rig != null:
+				if _human_rig != null and not _seated_pose_applied:
 					Human.sit(_human_rig, true)
+					_seated_pose_applied = true
 			else:
 				global_position = current_vehicle.global_position
 			if do_scan:
 				_scan_vehicle_interactable()
 			if _nearby_interactable != null and is_instance_valid(_nearby_interactable) and _pawn_input.interact_just_pressed:
 				_nearby_interactable.trigger(self)
-			if current_vehicle.has_method("apply_pawn_input"):
+			if _driving_car != null:
+				_driving_car.apply_pawn_input(_pawn_input, delta)
+			elif _driving_bike != null:
+				_driving_bike.apply_pawn_input(_pawn_input, delta)
+			elif _has_apply_pawn_input:
 				current_vehicle.call("apply_pawn_input", _pawn_input, delta)
 		if Input.is_action_just_pressed("enter_exit"):
 			exit_current_vehicle()
@@ -381,18 +432,20 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 		_combat_face_timer = maxf(0.0, _combat_face_timer - dt)
 
 	var move_dir := _get_camera_move_dir(cmd)
-	var wants_sprint := cmd.sprint and not cmd.aim_pressed and not is_crouching and stamina > 4.0 and move_dir.length() > 0.2
+	var move_len_sq := move_dir.length_squared()
+	var wants_sprint := cmd.sprint and not cmd.aim_pressed and not is_crouching and stamina > 4.0 and move_len_sq > 0.04
 	if wants_sprint:
 		stamina = maxf(0.0, stamina - 16.0 * dt)
-	else:
+	elif stamina < 100.0:
 		stamina = minf(100.0, stamina + 20.0 * dt)
 
 	var target_speed := CROUCH_SPEED if is_crouching else (SPRINT_SPEED if wants_sprint else WALK_SPEED)
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
 	var desired := move_dir * target_speed
 	var accel := 6.5
-	if is_on_floor():
-		var reversing := move_dir.length_squared() < 0.01 or horiz.dot(desired) < 0.0
+	var on_floor := is_on_floor()
+	if on_floor:
+		var reversing := move_len_sq < 0.01 or horiz.dot(desired) < 0.0
 		accel = 34.0 if reversing else 24.0
 	horiz = horiz.move_toward(desired, accel * target_speed * dt)
 	velocity.x = horiz.x
@@ -403,13 +456,13 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 		var aim_yaw := atan2(-sin(cy), -cos(cy))
 		_facing_yaw = lerp_angle(_facing_yaw, aim_yaw, minf(1.0, 28.0 * dt))
 		_visual_root.rotation.y = _facing_yaw
-	elif move_dir.length_squared() > 0.01:
+	elif move_len_sq > 0.01:
 		var target_yaw := atan2(move_dir.x, move_dir.z)
 		_facing_yaw = lerp_angle(_facing_yaw, target_yaw, minf(1.0, 18.0 * dt))
 		_visual_root.rotation.y = _facing_yaw
 
 	# Coyote time & jump buffer + Ledge Mantle check
-	if is_on_floor():
+	if on_floor:
 		_coyote = COYOTE_TIME
 	else:
 		_coyote = maxf(0.0, _coyote - dt)
@@ -417,9 +470,10 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 
 	if cmd.jump_just_pressed:
 		_jump_buf = JUMP_BUFFER
-		if not is_on_floor() and _mantle_helper.try_start_mantle(self, _facing_yaw):
+		if not on_floor and _mantle_helper.try_start_mantle(self, _facing_yaw):
 			is_mantling = _mantle_helper.is_mantling
 			_jump_buf = 0.0
+			_idle_grounded_ticks = 0
 			return
 	else:
 		_jump_buf = maxf(0.0, _jump_buf - dt)
@@ -432,22 +486,41 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 			_col_shape.position.y = 0.91
 		_coyote = 0.0
 		_jump_buf = 0.0
+		_idle_grounded_ticks = 0
 		AudioManager.play_sfx("jump", -8.0)
 
-	move_and_slide()
+	var vel_sq := velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z
+	var run_slide := true
+	if on_floor and not cmd.crouch_just_pressed and move_len_sq < 0.0001 and vel_sq < 0.00001 and _jump_buf <= 0.0:
+		_idle_grounded_ticks += 1
+		if _idle_grounded_ticks < 12:
+			run_slide = false
+		else:
+			_idle_grounded_ticks = 0
+	else:
+		_idle_grounded_ticks = 0
 
-	# Push knockable props gently (only Layer 6 props — never parked cars/bikes/boats)
-	for i in get_slide_collision_count():
-		var col := get_slide_collision(i)
-		var collider := col.get_collider()
-		if collider is RigidBody3D and ((collider as RigidBody3D).collision_layer & PhysicsLayers.PROP) != 0:
-			(collider as RigidBody3D).apply_central_impulse(-col.get_normal() * 14.0)
+	if run_slide:
+		move_and_slide()
 
-	# Animate Human skeleton
-	var speed_h := Vector2(velocity.x, velocity.z).length()
+		# Push knockable props gently (only Layer 6 props — never parked cars/bikes/boats)
+		for i in get_slide_collision_count():
+			var col := get_slide_collision(i)
+			var collider := col.get_collider()
+			if collider is RigidBody3D and ((collider as RigidBody3D).collision_layer & PhysicsLayers.PROP) != 0:
+				(collider as RigidBody3D).apply_central_impulse(-col.get_normal() * 14.0)
+
+	# Animate Human skeleton (skip completely when already settled in idle pose)
 	if _human_rig != null and _human_rig.visible:
-		_walk_phase += speed_h * dt * 1.45
-		Human.animate(_human_rig, _walk_phase, speed_h > 0.15)
+		var speed_h_sq := velocity.x * velocity.x + velocity.z * velocity.z
+		var is_moving_anim := speed_h_sq > 0.0225
+		if is_moving_anim:
+			_walk_phase += sqrt(speed_h_sq) * dt * 1.45
+			Human.animate(_human_rig, _walk_phase, true)
+			_was_moving_anim = true
+		elif _was_moving_anim:
+			Human.animate(_human_rig, _walk_phase, false)
+			_was_moving_anim = false
 
 func _scan_vehicle_interactable() -> void:
 	_nearby_interactable = null
@@ -470,7 +543,7 @@ func _scan_vehicle_interactable() -> void:
 func _scan_interactions() -> void:
 	_nearby_interactable = null
 	_nearby_vehicle = null
-	var prompts: Array[String] = []
+	var new_prompt := ""
 
 	# 1) Nearest registered vehicle within 4.4m
 	var best_d2 := 4.4 * 4.4
@@ -482,9 +555,10 @@ func _scan_interactions() -> void:
 			best_d2 = d2
 			_nearby_vehicle = v
 	if _nearby_vehicle != null:
-		var v_name := str(_nearby_vehicle.get("display_name")) if _nearby_vehicle.get("display_name") != null else "Vehicle"
+		var dn: Variant = _nearby_vehicle.get("display_name")
+		var v_name := str(dn) if dn != null else "Vehicle"
 		var key_lbl: String = InputManager.action_label("enter_exit")
-		prompts.append("[%s] Enter %s" % [key_lbl, v_name])
+		new_prompt = "[%s] Enter %s" % [key_lbl, v_name]
 
 	# 2) Physics overlap check for Interactable3D on Layer 8
 	if _foot_inter_q != null:
@@ -496,10 +570,10 @@ func _scan_interactions() -> void:
 			if col is Interactable3D and (col as Interactable3D).enabled:
 				_nearby_interactable = col as Interactable3D
 				var key_lbl: String = InputManager.action_label("interact")
-				prompts.append("[%s] %s" % [key_lbl, _nearby_interactable.prompt_text])
+				var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.prompt_text]
+				new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
 				break
 
-	var new_prompt := "  |  ".join(prompts)
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt
 		prompt_changed.emit(_active_prompt)
@@ -512,7 +586,13 @@ func enter_vehicle(vehicle: Node3D) -> void:
 	_combat_face_timer = 0.0
 	is_in_vehicle = true
 	current_vehicle = vehicle
-	var open_seat := vehicle.has_method("has_open_seat") and bool(vehicle.call("has_open_seat"))
+	_driving_car = vehicle as CarVehicle
+	_driving_bike = vehicle as BikeVehicle
+	var open_seat := vehicle.has_method("has_open_seat") and bool(vehicle.call("has_open_seat")) and vehicle.has_method("get_rider_seat_transform")
+	_in_open_seat = open_seat
+	_has_apply_pawn_input = (_driving_car != null) or (_driving_bike != null) or vehicle.has_method("apply_pawn_input")
+	_seated_pose_applied = false
+	_idle_grounded_ticks = 0
 	visible = open_seat
 	collision_layer = 0
 	collision_mask = 0
@@ -521,12 +601,13 @@ func enter_vehicle(vehicle: Node3D) -> void:
 	_active_prompt = ""
 	prompt_changed.emit("")
 	vehicle.call("enter_seat", self)
-	if open_seat and vehicle.has_method("get_rider_seat_transform"):
+	if open_seat:
 		global_transform = vehicle.call("get_rider_seat_transform") as Transform3D
 		if _visual_root != null:
 			_visual_root.rotation = Vector3.ZERO
 		if _human_rig != null:
 			Human.sit(_human_rig, true)
+			_seated_pose_applied = true
 	if current_vehicle == vehicle:
 		GameSession.set_active_pawn(vehicle)
 		GameSession.vehicle_entered.emit(self, vehicle)
@@ -540,6 +621,14 @@ func exit_current_vehicle() -> void:
 		exit_pos = v.call("exit_seat", self) as Vector3
 	is_in_vehicle = false
 	current_vehicle = null
+	_driving_car = null
+	_driving_bike = null
+	_in_open_seat = false
+	_has_apply_pawn_input = false
+	_seated_pose_applied = false
+	_was_moving_anim = false
+	_idle_grounded_ticks = 0
+	_scan_accum = 0.10
 	global_transform = Transform3D(Basis.IDENTITY, exit_pos)
 	if _visual_root != null:
 		_visual_root.rotation = Vector3(0.0, _facing_yaw, 0.0)

@@ -10,6 +10,7 @@ const WHEEL_RAY_ORIGIN_LIFT := 0.15
 const GROUND_CLIP_DEPTH_M := 3.5
 const VOID_FALL_Y_M := -30.0
 const GROUND_RECOVER_COOLDOWN_S := 0.5
+const GROUND_RECOVER_POLL_INTERVAL := 0.15
 const VehicleHandlingConfigScript := preload("res://modules/vehicle/vehicle_handling_config.gd")
 
 @export var display_name := "Sports Coupe"
@@ -36,7 +37,7 @@ var _visual: Node3D = null
 var _size_m := Vector3(2.05, 1.15, 4.35)
 var _base_power := DEFAULT_ENGINE_POWER
 var _base_max_speed := DEFAULT_MAX_SPEED_MPS
-var _base_torque := 460.0
+var _base_torque := 520.0
 var _base_grip := 3.2
 var _brake_mult := 1.0
 var _boost_mult := 1.45
@@ -56,7 +57,10 @@ var _atmo_searched: bool = false
 var _wetness_accum: float = 0.0
 var _cached_wetness: float = 0.0
 var _npc_sensor: VehicleNpcHitSensor = null
+var _sensor_active: bool = true
+var _nitro_unlocked: bool = false
 var _ground_recover_cd: float = 0.0
+var _ground_check_accum: float = 0.0
 
 const EXOTIC_IDS := [
 	"audi_r8_v10", "lamborghini_countach",
@@ -89,42 +93,49 @@ func _attach_npc_hit_sensor() -> void:
 func _configure_gevp_defaults() -> void:
 	vehicle_mass = 1420.0 if style != "suv" else 1920.0
 	front_weight_distribution = 0.48
-	center_of_gravity_height_offset = -0.22 - WHEEL_RAY_ORIGIN_LIFT
+	center_of_gravity_height_offset = -0.26 - WHEEL_RAY_ORIGIN_LIFT
 	inertia_multiplier = 1.15
 	front_spring_length = 0.18
 	rear_spring_length = 0.18
 	front_resting_ratio = 0.5
 	rear_resting_ratio = 0.5
-	front_damping_ratio = 0.62
-	rear_damping_ratio = 0.62
-	front_arb_ratio = 0.30
-	rear_arb_ratio = 0.30
+	front_damping_ratio = 0.68
+	rear_damping_ratio = 0.70
+	front_arb_ratio = 0.34
+	rear_arb_ratio = 0.36
 	front_steering_ratio = 1.0
 	rear_steering_ratio = 0.0
 	max_steering_angle = deg_to_rad(36.0)
-	steering_speed = 5.5
-	countersteer_speed = 12.0
-	steering_speed_decay = 0.14
-	countersteer_assist = 0.65
+	steering_speed = 6.2
+	countersteer_speed = 13.5
+	steering_speed_decay = 0.12
+	countersteer_assist = 0.72
 	enable_stability = true
-	stability_yaw_strength = 4.5
-	front_torque_split = 0.35
+	stability_yaw_strength = 5.0
+	throttle_speed = 45.0
+	braking_speed = 28.0
+	front_torque_split = 0.38
 	automatic_transmission = true
-	automatic_time_between_shifts = 260.0
-	shift_time = 0.14
-	max_torque = 480.0
+	automatic_time_between_shifts = 220.0
+	shift_time = 0.11
+	gear_ratios.assign([4.05, 2.50, 1.80, 1.35, 1.05, 0.84])
+	final_drive = 3.65
+	max_torque = 520.0
 	max_rpm = 7600.0
-	idle_rpm = 1000.0
-	clutch_out_rpm = 2400.0
+	idle_rpm = 1100.0
+	clutch_out_rpm = 1250.0
+	motor_moment = 0.45
+	max_clutch_torque_ratio = 1.65
 	traction_control_max_slip = 10.0
-	coefficient_of_friction = {"Road": 3.2, "Dirt": 2.3, "Grass": 1.9}
-	tire_stiffnesses = {"Road": 9.0, "Dirt": 1.2, "Grass": 1.0}
+	coefficient_of_friction = {"Road": 3.2, "Dirt": 2.4, "Grass": 2.0}
+	longitudinal_grip_ratio = {"Road": 0.94, "Dirt": 0.72, "Grass": 0.62}
+	tire_stiffnesses = {"Road": 10.0, "Dirt": 1.4, "Grass": 1.1}
 	if torque_curve == null:
 		var c := Curve.new()
-		c.add_point(Vector2(0.0, 0.72))
-		c.add_point(Vector2(0.35, 0.96))
-		c.add_point(Vector2(0.75, 1.0))
-		c.add_point(Vector2(1.0, 0.78))
+		c.add_point(Vector2(0.0, 0.90))
+		c.add_point(Vector2(0.30, 0.99))
+		c.add_point(Vector2(0.70, 1.0))
+		c.add_point(Vector2(1.0, 0.82))
 		c.bake()
 		torque_curve = c
 
@@ -159,6 +170,7 @@ func _ensure_handling_config() -> void:
 		cfg.set("steer_angle_high_speed", max_steer * 0.24)
 		cfg.set("base_lateral_grip", _base_grip)
 		handling_config = cfg
+	_nitro_unlocked = bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
 
 func _update_wetness(delta: float) -> void:
 	_wetness_accum += delta
@@ -268,7 +280,9 @@ func _apply_catalog_physics(entry: Dictionary) -> void:
 	var custom_speed := not is_equal_approx(max_speed_mps, DEFAULT_MAX_SPEED_MPS)
 	if cat == "bus" or (cat == "truck" and _size_m.z > 6.0):
 		vehicle_mass = 3800.0
-		max_torque = 920.0
+		max_torque = 960.0
+		motor_moment = 0.55
+		front_torque_split = 0.30
 		if not custom_power:
 			engine_power = 9200.0
 		if not custom_speed:
@@ -276,21 +290,27 @@ func _apply_catalog_physics(entry: Dictionary) -> void:
 		max_steer = 0.34
 	elif cat == "truck" or style == "suv":
 		vehicle_mass = 1950.0
-		max_torque = 580.0
+		max_torque = 620.0
+		motor_moment = 0.50
+		front_torque_split = 0.45
 		if not custom_power:
 			engine_power = 5200.0
 		if not custom_speed:
 			max_speed_mps = 43.0
 	elif model_id in EXOTIC_IDS:
 		vehicle_mass = 1320.0
-		max_torque = 680.0
+		max_torque = 760.0
+		motor_moment = 0.45
+		front_torque_split = 0.42
 		if not custom_power:
 			engine_power = 6400.0
 		if not custom_speed:
 			max_speed_mps = 62.0
 	else:
 		vehicle_mass = 1420.0
-		max_torque = 480.0
+		max_torque = 520.0
+		motor_moment = 0.45
+		front_torque_split = 0.38
 		if not custom_power:
 			engine_power = 4100.0
 		if not custom_speed:
@@ -341,6 +361,7 @@ func apply_mod_state(state: Dictionary) -> void:
 	var base_lat_grip := float(handling_config.get("base_lateral_grip")) if handling_config != null else 3.2
 	var cfg_accel := float(handling_config.get("accel_mult")) if handling_config != null else 1.0
 	var cfg_speed := float(handling_config.get("speed_mult")) if handling_config != null else 1.0
+	_nitro_unlocked = bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
 	engine_power = _base_power * (1.0 + 0.10 * float(eng_s)) * cfg_accel
 	max_speed_mps = _base_max_speed * (1.0 + 0.05 * float(eng_s)) * cfg_speed
 	max_torque = _base_torque * (1.0 + 0.12 * float(eng_s)) * cfg_accel
@@ -409,6 +430,7 @@ func take_damage(amount: float) -> void:
 		return
 	_park_settle_t = 0.0
 	sleeping = false
+	_set_npc_sensor_active(true)
 	hp = maxf(0.0, hp - amount)
 	if hp <= max_hp * 0.35 and _smoke_node == null:
 		_smoke_node = MeshInstance3D.new()
@@ -443,6 +465,13 @@ func enter_seat(actor: Node3D) -> void:
 	_park_settle_t = 0.0
 	can_sleep = false
 	sleeping = false
+	_set_npc_sensor_active(true)
+	brake_input = 0.0
+	brake_amount = 0.0
+	handbrake_input = 0.0
+	handbrake_force = 0.0
+	_handbrake = false
+	motor_rpm = maxf(motor_rpm, idle_rpm)
 	if current_gear == 0:
 		current_gear = 1
 
@@ -460,12 +489,18 @@ func exit_seat(_actor: Node3D) -> Vector3:
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.25, _size_m.y + 1.2, 1.0, 0.8)
 
 func get_nitro_state() -> Dictionary:
-	var unlocked := bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
 	return {
-		"unlocked": unlocked,
+		"unlocked": _nitro_unlocked,
 		"fuel": _nitro_fuel,
 		"active": _boost_active,
 	}
+
+func _set_npc_sensor_active(active: bool) -> void:
+	if _sensor_active == active:
+		return
+	_sensor_active = active
+	if _npc_sensor != null:
+		_npc_sensor.set_sensor_enabled(active)
 
 func get_telemetry() -> Dictionary:
 	return {
@@ -490,16 +525,20 @@ func _physics_process(delta: float) -> void:
 
 	var parked := (driver == null or wrecked or controls_locked)
 	if parked:
+		if sleeping:
+			_set_npc_sensor_active(false)
+			return
+		_set_npc_sensor_active(true)
 		throttle_input = 0.0
 		brake_input = 1.0
 		steering_input = 0.0
 		handbrake_input = 1.0
 		_handbrake = true
 		_boost_active = false
-		if driver == null or wrecked:
+		if (driver == null or wrecked) and not can_sleep:
 			can_sleep = true
-		if sleeping:
-			return
+	else:
+		_set_npc_sensor_active(true)
 
 	_check_ground_recovery(delta)
 
@@ -508,7 +547,8 @@ func _physics_process(delta: float) -> void:
 		_brake_lights_lit = braking_now
 		_brake_light_mat.emission_energy_multiplier = 5.2 if braking_now else 0.0
 
-	_update_wetness(delta)
+	if not parked:
+		_update_wetness(delta)
 	super._physics_process(delta)
 
 	# Nitrous boost forward thrust along -Z
@@ -518,13 +558,14 @@ func _physics_process(delta: float) -> void:
 			apply_central_force(fwd_dir * mass * 16.0)
 
 	# Put settled parked cars to sleep to save CPU (never freeze a bottomed-out car)
-	if (driver == null or wrecked) and not controls_locked and _can_auto_sleep():
-		if linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004:
+	if (driver == null or wrecked) and not controls_locked:
+		if linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004 and _can_auto_sleep():
 			_park_settle_t += delta
 			if _park_settle_t >= 1.2:
 				linear_velocity = Vector3.ZERO
 				angular_velocity = Vector3.ZERO
 				sleeping = true
+				_set_npc_sensor_active(false)
 		else:
 			_park_settle_t = 0.0
 	else:
@@ -536,6 +577,13 @@ func _check_ground_recovery(delta: float) -> void:
 		return
 	if WorldRegistry.terrain_node == null:
 		return
+	if linear_velocity.y > -2.0:
+		_ground_check_accum += delta
+		if _ground_check_accum < GROUND_RECOVER_POLL_INTERVAL:
+			return
+		_ground_check_accum = 0.0
+	else:
+		_ground_check_accum = 0.0
 	var pos := global_position
 	var terrain_y := WorldRegistry.get_terrain_height(pos.x, pos.z)
 	if pos.y >= terrain_y - GROUND_CLIP_DEPTH_M and pos.y >= VOID_FALL_Y_M:
@@ -589,9 +637,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 	steering_input = clampf(steer_in, -1.0, 1.0)
 
-	var nitro_unlocked := bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
 	var was_boosting := _boost_active
-	if nitro_unlocked and cmd.sprint and _nitro_fuel > 0.02 and absf(throttle) > 0.04:
+	if _nitro_unlocked and cmd.sprint and _nitro_fuel > 0.02 and absf(throttle) > 0.04:
 		_boost_active = true
 		if not was_boosting:
 			AudioManager.play_sfx("repulsor", -5.0, 1.25)
@@ -602,7 +649,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 				cam.fov = lerpf(cam.fov, SettingsManager.base_fov + 18.0, minf(1.0, 6.0 * delta))
 	else:
 		_boost_active = false
-		if nitro_unlocked:
+		if _nitro_unlocked:
 			_nitro_fuel = minf(1.0, _nitro_fuel + delta / 8.0)
 
 	if _boost_active:

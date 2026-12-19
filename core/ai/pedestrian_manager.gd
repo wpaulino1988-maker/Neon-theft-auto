@@ -4,9 +4,13 @@ extends Node3D
 ## Scaled smoothly from 0 to MAX_PEDS by SettingsManager.pedestrian_density.
 
 const MAX_PEDS := 32
+const MAX_PEDS_LOW := 20
 const PREWARM_COUNT := 2
 const LOD0_DIST_SQ := 90.0 * 90.0
+const LOD0_DIST_LOW_SQ := 52.0 * 52.0
 const CULL_DIST_SQ := 175.0 * 175.0
+const CULL_DIST_LOW_SQ := 115.0 * 115.0
+const SHADOW_DIST_SQ := 28.0 * 28.0
 
 var _peds: Array[PedestrianAgent] = []
 var _pool: NodePool = null
@@ -67,28 +71,35 @@ func _process(delta: float) -> void:
 
 func _update_lod() -> void:
 	var focus: Vector3 = GameSession.active_pawn.global_position if is_instance_valid(GameSession.active_pawn) else Vector3.ZERO
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	var lod0_sq: float = LOD0_DIST_LOW_SQ if is_low else LOD0_DIST_SQ
+	var cull_sq: float = CULL_DIST_LOW_SQ if is_low else CULL_DIST_SQ
 	for i in range(_peds.size() - 1, -1, -1):
 		var p: PedestrianAgent = _peds[i]
 		if not is_instance_valid(p):
 			_peds.remove_at(i)
 			continue
 		var d2: float = p.global_position.distance_squared_to(focus)
-		if d2 > CULL_DIST_SQ:
+		if d2 > cull_sq:
 			_peds.remove_at(i)
 			if _pool != null:
 				_pool.release(p)
-		elif d2 >= LOD0_DIST_SQ:
-			p.set_ai_lod(1)
 		else:
-			p.set_ai_lod(0)
+			p.set_ai_lod(1 if d2 >= lod0_sq else 0)
+			p.set_primary_shadow_enabled(not is_low or d2 <= SHADOW_DIST_SQ)
 
 
 func _sync_population() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	var max_peds: int = MAX_PEDS_LOW if is_low else MAX_PEDS
+	var min_spawn: float = 22.0 if is_low else 28.0
+	var max_spawn: float = 78.0 if is_low else 110.0
+	var lod0_dist: float = 52.0 if is_low else 90.0
 
 	var density: float = SettingsManager.pedestrian_density
-	var target_count: int = int(round(float(MAX_PEDS) * clampf(density, 0.0, 1.0)))
+	var target_count: int = int(round(float(max_peds) * clampf(density, 0.0, 1.0)))
 
 	while _peds.size() > target_count:
 		var p: PedestrianAgent = _peds.pop_back()
@@ -108,7 +119,7 @@ func _sync_population() -> void:
 		if _peds.size() >= target_count or spawned >= 3:
 			break
 		var ang: float = (base_ang + randf_range(-half_cone, half_cone)) if has_fwd else randf_range(0.0, TAU)
-		var dist: float = randf_range(28.0, 110.0)
+		var dist: float = randf_range(min_spawn, max_spawn)
 		var sx: float = focus.x + cos(ang) * dist
 		var sz: float = focus.z + sin(ang) * dist
 		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
@@ -121,8 +132,9 @@ func _sync_population() -> void:
 		if ped == null:
 			break
 		ped.reset_for_spawn(spawn_pt)
-		if dist >= 90.0:
+		if dist >= lod0_dist:
 			ped.set_ai_lod(1)
+		ped.set_primary_shadow_enabled(not is_low or dist * dist <= SHADOW_DIST_SQ)
 		_peds.append(ped)
 		spawned += 1
 

@@ -39,24 +39,38 @@ func _exit_tree() -> void:
 func _build_hull() -> void:
 	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
 		var entry := VehicleVisuals.load_vehicle_entry(model_id)
-		var body := VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
+		var sz: Array = entry.get("godot_size_m", [2.4, 1.25, 6.2])
+		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+		var body: Node3D = null
+		if not VehicleVisuals._should_skip_poly(entry):
+			body = VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
+		var lod_dist := VehicleVisuals.body_lod_dist(320.0, 200.0)
 		if body != null:
 			body.name = "HullVisual"
 			if model_id in BACKWARDS_WATERCRAFT:
 				body.rotation.y = PI
+			VehicleVisuals.cull_low_quality_submeshes(body, model_id, true)
+			VehicleVisuals.apply_lod_culling(body, lod_dist, true)
 			add_child(body)
-			var sz: Array = entry.get("godot_size_m", [2.4, 1.25, 6.2])
-			_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
 			var visual_size := VehicleVisuals.fit_body_to_origin(body)
 			if AABB(Vector3.ZERO, visual_size).has_volume():
 				_size_m = visual_size
-			var glb_col := CollisionShape3D.new()
-			var glb_box := BoxShape3D.new()
-			glb_box.size = _size_m
-			glb_col.shape = glb_box
-			glb_col.position = Vector3(0.0, _size_m.y * 0.5, 0.0)
-			add_child(glb_col)
-			return
+		else:
+			var fallback := Node3D.new()
+			fallback.name = "HullVisual"
+			var hull_fb := Build.matte(paint_color, 0.32)
+			var acc_fb := Build.matte(accent_color, 0.35)
+			Build.put_box(fallback, Vector3(_size_m.x * 0.94, _size_m.y * 0.6, _size_m.z * 0.94), Vector3(0.0, _size_m.y * 0.32, 0.0), hull_fb)
+			Build.put_box(fallback, Vector3(_size_m.x * 0.96, _size_m.y * 0.18, _size_m.z * 0.95), Vector3(0.0, _size_m.y * 0.58, 0.0), acc_fb)
+			VehicleVisuals.apply_lod_culling(fallback, lod_dist, true)
+			add_child(fallback)
+		var glb_col := CollisionShape3D.new()
+		var glb_box := BoxShape3D.new()
+		glb_box.size = _size_m
+		glb_col.shape = glb_box
+		glb_col.position = Vector3(0.0, _size_m.y * 0.5, 0.0)
+		add_child(glb_col)
+		return
 
 	var hull_mat := Build.matte(paint_color, 0.32)
 	var acc_mat := Build.matte(accent_color, 0.35)

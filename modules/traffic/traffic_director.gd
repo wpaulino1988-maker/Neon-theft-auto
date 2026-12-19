@@ -52,10 +52,21 @@ var _factory_idx: int = 0
 var _light_accum: float = 0.0
 var _recycle_accum: float = 0.0
 var _rng := RandomNumberGenerator.new()
+var _is_low_quality: bool = false
+var _shadow_cull_dist_sq: float = 65.0 * 65.0
+var _max_shadow_cars: int = 6
+var _agent_meshes: Dictionary = {}    # instance_id -> Array[GeometryInstance3D]
+var _agent_shadow_on: Dictionary = {} # instance_id -> bool
 
-# Pre-allocated scratch buffers for zero-allocation top-K spotlight selection
+# Pre-allocated scratch buffers for zero-allocation top-K spotlight & spawn selection
 var _top_indices: PackedInt32Array = PackedInt32Array()
 var _top_d2: PackedFloat32Array = PackedFloat32Array()
+var _shadow_indices: PackedInt32Array = PackedInt32Array()
+var _shadow_d2: PackedFloat32Array = PackedFloat32Array()
+var _near_spawns_buf: Array[Dictionary] = []
+var _prev_lights_on: bool = false
+var _spawn_ray_q: PhysicsRayQueryParameters3D = null
+var _overlap_q: PhysicsShapeQueryParameters3D = null
 
 static func classify_traffic_entry(entry: Dictionary) -> String:
 	var mid := str(entry.get("id", ""))
@@ -149,11 +160,26 @@ func _build_weighted_roster(target_size: int) -> Array[Dictionary]:
 func _ready() -> void:
 	add_to_group(&"traffic_director")
 	_rng.seed = 47018
-	var is_low := SettingsManager.get_effective_quality() == "low"
-	if is_low:
+	var eff_q := SettingsManager.get_effective_quality()
+	_is_low_quality = eff_q == "low"
+	if _is_low_quality:
 		max_volumetric_spotlights = mini(max_volumetric_spotlights, 3)
+		min_spawn_dist = minf(min_spawn_dist, 55.0)
+		max_active_dist = minf(max_active_dist, 180.0)
+		light_lod_interval = maxf(light_lod_interval, 0.35)
+		recycle_interval = maxf(recycle_interval, 0.60)
+		_shadow_cull_dist_sq = 40.0 * 40.0
+		_max_shadow_cars = 1
+	elif eff_q == "high":
+		_shadow_cull_dist_sq = 105.0 * 105.0
+		_max_shadow_cars = 10
+	else:
+		_shadow_cull_dist_sq = 65.0 * 65.0
+		_max_shadow_cars = 6
 	_top_indices.resize(max_volumetric_spotlights)
 	_top_d2.resize(max_volumetric_spotlights)
+	_shadow_indices.resize(_max_shadow_cars)
+	_shadow_d2.resize(_max_shadow_cars)
 	_pool_roster = _build_weighted_roster(pool_size)
 
 	_pool = NodePool.new(self, _create_agent, _on_agent_acquire, _on_agent_release)
@@ -186,8 +212,21 @@ func _on_agent_acquire(n: Node) -> void:
 		n.call("ensure_visual_attached")
 	if not WorldRegistry.active_vehicles.has(n):
 		WorldRegistry.register_vehicle(n)
+	var id := n.get_instance_id()
+	var geos: Array[GeometryInstance3D] = []
+	for ch: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		var g := ch as GeometryInstance3D
+		if g != null:
+			geos.append(g)
+			if _is_low_quality:
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_agent_meshes[id] = geos
+	_agent_shadow_on[id] = not _is_low_quality
 
 func _on_agent_release(n: Node) -> void:
+	var id := n.get_instance_id()
+	_agent_meshes.erase(id)
+	_agent_shadow_on.erase(id)
 	WorldRegistry.unregister_vehicle(n)
 	if n.has_method("detach_visual"):
 		n.call("detach_visual")
@@ -266,13 +305,13 @@ func _get_graph_spawns_near(focus_pos: Vector3, radius_m: float) -> Array[Dictio
 	var near_ids: Array[StringName] = g.get_nearby_edge_ids(focus_pos, radius_m)
 	if near_ids.is_empty():
 		return all_spawns
-	var local: Array[Dictionary] = []
+	_near_spawns_buf.clear()
 	for eid: StringName in near_ids:
 		var bucket: Variant = _graph_spawns_by_edge.get(eid, null)
 		if bucket is Array:
 			for entry_var: Variant in (bucket as Array):
-				local.append(entry_var as Dictionary)
-	return local if not local.is_empty() else all_spawns
+				_near_spawns_buf.append(entry_var as Dictionary)
+	return _near_spawns_buf if not _near_spawns_buf.is_empty() else all_spawns
 
 
 static func get_edge_lane(edge: RoadGraph.RoadEdge, dir: int) -> PackedVector3Array:
@@ -345,7 +384,7 @@ func _step_ring_recycle() -> void:
 
 	var density := clampf(SettingsManager.traffic_density, 0.0, 1.0)
 	var target_count := mini(pool_size, int(round(float(pool_size) * density)))
-	if SettingsManager.get_effective_quality() == "low":
+	if _is_low_quality:
 		target_count = mini(target_count, 3)
 	while _active.size() > target_count:
 		var excess: Node = _active.pop_back()
@@ -365,8 +404,9 @@ func _step_ring_recycle() -> void:
 	if graph_spawns.is_empty() and lanes.is_empty():
 		return
 
-	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
-	var fwd := NodePool.get_travel_forward(pawn, get_viewport())
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	var fwd := NodePool.get_travel_forward(pawn, vp)
 	var has_fwd := fwd != Vector3.ZERO
 	var min_d2 := min_spawn_dist * min_spawn_dist
 	var spawn_max_d2 := (max_active_dist - 15.0) * (max_active_dist - 15.0)
@@ -416,7 +456,7 @@ func _step_ring_recycle() -> void:
 		if allow_heavy:
 			agent = _pool.acquire()
 		else:
-			agent = _pool.acquire_matching(func(n: Node) -> bool: return not (n is TrafficCar and (n as TrafficCar).is_heavy_vehicle), false)
+			agent = _pool.acquire_matching(_is_non_heavy_agent, false)
 		if agent == null:
 			continue
 		var cruise := _rng.randf_range(11.0, 18.0)
@@ -429,7 +469,57 @@ func _step_ring_recycle() -> void:
 		_active.append(agent)
 		spawned += 1
 
+func _set_agent_shadow_enabled(agent: Node, enabled: bool) -> void:
+	var id := agent.get_instance_id()
+	if _agent_shadow_on.has(id) and bool(_agent_shadow_on[id]) == enabled:
+		return
+	var geos_var: Variant = _agent_meshes.get(id, null)
+	if not (geos_var is Array):
+		return
+	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for g_var: Variant in (geos_var as Array):
+		if is_instance_valid(g_var):
+			(g_var as GeometryInstance3D).cast_shadow = mode
+	_agent_shadow_on[id] = enabled
+
 func _step_night_light_budget() -> void:
+	var n_active := _active.size()
+	if n_active == 0:
+		return
+
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	var cam_pos := cam.global_position if cam != null else Vector3.ZERO
+
+	# Always cull distant traffic car shadow casters (even in daytime!)
+	var shad_cap := mini(_max_shadow_cars, _shadow_indices.size())
+	for k in shad_cap:
+		_shadow_indices[k] = -1
+		_shadow_d2[k] = INF
+	for i in n_active:
+		var a := _active[i]
+		if not is_instance_valid(a) or not (a is Node3D):
+			continue
+		var d2 := (a as Node3D).global_position.distance_squared_to(cam_pos)
+		if d2 <= _shadow_cull_dist_sq and shad_cap > 0 and d2 < _shadow_d2[shad_cap - 1]:
+			var pos := shad_cap - 1
+			while pos > 0 and d2 < _shadow_d2[pos - 1]:
+				_shadow_d2[pos] = _shadow_d2[pos - 1]
+				_shadow_indices[pos] = _shadow_indices[pos - 1]
+				pos -= 1
+			_shadow_d2[pos] = d2
+			_shadow_indices[pos] = i
+	for i in n_active:
+		var a := _active[i]
+		if not is_instance_valid(a):
+			continue
+		var cast_on := false
+		for k in shad_cap:
+			if _shadow_indices[k] == i:
+				cast_on = true
+				break
+		_set_agent_shadow_enabled(a, cast_on)
+
 	if not _atmo_searched or (_atmosphere != null and not is_instance_valid(_atmosphere)):
 		_atmo_searched = true
 		var tree := get_tree()
@@ -440,20 +530,17 @@ func _step_night_light_budget() -> void:
 		world_night = float(_atmosphere.call("get_world_night"))
 
 	var lights_on := world_night > 0.35
-	var n_active := _active.size()
-	if n_active == 0:
-		return
-
 	if not lights_on:
-		for i in n_active:
-			var a := _active[i]
-			if is_instance_valid(a):
-				a.call("set_night_lights", false)
-				a.call("set_spotlight_enabled", false)
+		if _prev_lights_on:
+			_prev_lights_on = false
+			for i in n_active:
+				var a := _active[i]
+				if is_instance_valid(a):
+					a.call("set_night_lights", false)
+					a.call("set_spotlight_enabled", false)
 		return
+	_prev_lights_on = true
 
-	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
-	var cam_pos := cam.global_position if cam != null else Vector3.ZERO
 	var cap := mini(max_volumetric_spotlights, _top_indices.size())
 	for k in cap:
 		_top_indices[k] = -1
@@ -502,16 +589,19 @@ func get_total_junctions_crossed() -> int:
 			total += agent.junctions_crossed
 	return total
 
+func _is_non_heavy_agent(n: Node) -> bool:
+	return not (n is TrafficCar and (n as TrafficCar).is_heavy_vehicle)
+
 func _snap_spawn_ground(pos: Vector3) -> Vector3:
 	var w3d := get_world_3d()
 	if w3d != null and w3d.direct_space_state != null:
-		var q := PhysicsRayQueryParameters3D.create(
-			Vector3(pos.x, pos.y + 2.5, pos.z),
-			Vector3(pos.x, pos.y - 4.0, pos.z),
-			PhysicsLayers.WORLD_SOLID
-		)
-		q.collide_with_areas = false
-		var hit := w3d.direct_space_state.intersect_ray(q)
+		if _spawn_ray_q == null:
+			_spawn_ray_q = PhysicsRayQueryParameters3D.new()
+			_spawn_ray_q.collision_mask = PhysicsLayers.WORLD_SOLID
+			_spawn_ray_q.collide_with_areas = false
+		_spawn_ray_q.from = Vector3(pos.x, pos.y + 2.5, pos.z)
+		_spawn_ray_q.to = Vector3(pos.x, pos.y - 4.0, pos.z)
+		var hit := w3d.direct_space_state.intersect_ray(_spawn_ray_q)
 		if not hit.is_empty():
 			var hp: Vector3 = hit["position"] as Vector3
 			return Vector3(hp.x, hp.y + 0.04, hp.z)
@@ -526,9 +616,10 @@ func _has_building_overlap(pos: Vector3) -> bool:
 	if _overlap_box == null:
 		_overlap_box = BoxShape3D.new()
 		_overlap_box.size = Vector3(2.2, 1.2, 4.4)
-	var sq := PhysicsShapeQueryParameters3D.new()
-	sq.shape = _overlap_box
-	sq.transform = Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 1.35, 0.0))
-	sq.collision_mask = PhysicsLayers.STATIC
-	sq.collide_with_areas = false
-	return not w3d.direct_space_state.intersect_shape(sq, 1).is_empty()
+	if _overlap_q == null:
+		_overlap_q = PhysicsShapeQueryParameters3D.new()
+		_overlap_q.shape = _overlap_box
+		_overlap_q.collision_mask = PhysicsLayers.STATIC
+		_overlap_q.collide_with_areas = false
+	_overlap_q.transform = Transform3D(Basis.IDENTITY, pos + Vector3(0.0, 1.35, 0.0))
+	return not w3d.direct_space_state.intersect_shape(_overlap_q, 1).is_empty()

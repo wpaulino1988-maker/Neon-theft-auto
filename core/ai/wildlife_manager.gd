@@ -3,8 +3,12 @@ extends Node3D
 ## Distance-culled ambient wildlife spawner matched to island biomes.
 
 const MAX_ACTIVE := 18
+const MAX_ACTIVE_LOW := 10
 const CULL_DIST := 160.0
 const CULL_DIST_SQ := CULL_DIST * CULL_DIST
+const CULL_DIST_LOW_SQ := 105.0 * 105.0
+const SHADOW_DIST_SQ := 28.0 * 28.0
+const ANIM_DIST_LOW_SQ := 55.0 * 55.0
 
 const HIGHLANDS_CENTER := Vector3(-520.0, 42.0, -540.0)
 const MARINA_CENTER := Vector3(440.0, 0.9, 520.0)
@@ -78,10 +82,57 @@ func _create_animal(species: String) -> Node:
 	if ap != null:
 		var anims: PackedStringArray = ap.get_animation_list()
 		inst.set_meta("_default_anim", anims[0] if anims.size() > 0 else "")
+	# Keep shadows only on the largest body mesh at all distances
+	var meshes: Array[MeshInstance3D] = []
+	var primary_mesh: MeshInstance3D = null
+	var best_vol: float = -1.0
+	var stack: Array[Node] = [inst]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			meshes.append(mi)
+			var vol: float = mi.mesh.get_aabb().get_volume() if mi.mesh != null else 0.0
+			if vol > best_vol:
+				best_vol = vol
+				primary_mesh = mi
+		for c in n.get_children():
+			stack.append(c)
+	for mi in meshes:
+		if mi != primary_mesh:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.set_meta("_primary_mesh", primary_mesh)
+	inst.set_meta("_shadow_on", true)
+	inst.set_meta("_anim_paused", false)
 	return inst
 
 
+func _set_animal_shadow(a: Node3D, enabled: bool) -> void:
+	if bool(a.get_meta("_shadow_on", true)) == enabled:
+		return
+	a.set_meta("_shadow_on", enabled)
+	var pm: MeshInstance3D = a.get_meta("_primary_mesh", null) as MeshInstance3D
+	if pm != null and is_instance_valid(pm):
+		pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _set_animal_anim_paused(a: Node3D, paused: bool) -> void:
+	if bool(a.get_meta("_anim_paused", false)) == paused:
+		return
+	a.set_meta("_anim_paused", paused)
+	var ap: AnimationPlayer = a.get_meta("_cached_ap", null) as AnimationPlayer
+	if ap == null or not is_instance_valid(ap):
+		return
+	if paused:
+		ap.pause()
+	else:
+		var anim: String = str(a.get_meta("_default_anim", ""))
+		if anim != "":
+			ap.play(anim)
+
+
 func _on_animal_acquire(n: Node) -> void:
+	n.set_meta("_anim_paused", false)
 	var ap: AnimationPlayer = n.get_meta("_cached_ap", null) as AnimationPlayer
 	if ap != null and is_instance_valid(ap):
 		var anim: String = str(n.get_meta("_default_anim", ""))
@@ -107,16 +158,31 @@ func _release_animal(a: Node3D) -> void:
 func _sync_wildlife() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	var max_active: int = MAX_ACTIVE_LOW if is_low else MAX_ACTIVE
+	var cull_sq: float = CULL_DIST_LOW_SQ if is_low else CULL_DIST_SQ
+	var min_spawn: float = 20.0 if is_low else 22.0
+	var max_spawn: float = 75.0 if is_low else 110.0
 
 	for i in range(_animals.size() - 1, -1, -1):
 		var a: Node3D = _animals[i]
 		if not is_instance_valid(a):
 			_animals.remove_at(i)
-		elif a.global_position.distance_squared_to(focus) > CULL_DIST_SQ:
+			continue
+		var d2: float = a.global_position.distance_squared_to(focus)
+		if d2 > cull_sq:
 			_animals.remove_at(i)
 			_release_animal(a)
+		else:
+			_set_animal_shadow(a, not is_low or d2 <= SHADOW_DIST_SQ)
+			_set_animal_anim_paused(a, is_low and d2 > ANIM_DIST_LOW_SQ)
 
-	if _animals.size() >= MAX_ACTIVE:
+	while _animals.size() > max_active:
+		var excess: Node3D = _animals.pop_back()
+		if is_instance_valid(excess):
+			_release_animal(excess)
+
+	if _animals.size() >= max_active:
 		return
 
 	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
@@ -126,11 +192,11 @@ func _sync_wildlife() -> void:
 
 	var spawned: int = 0
 	for _attempt in 6:
-		if _animals.size() >= MAX_ACTIVE or spawned >= 2:
+		if _animals.size() >= max_active or spawned >= 2:
 			break
 		var species: String = _pick_species(focus)
 		var ang: float = (base_ang + randf_range(-half_cone, half_cone)) if has_fwd else randf_range(0.0, TAU)
-		var dist: float = randf_range(22.0, 110.0)
+		var dist: float = randf_range(min_spawn, max_spawn)
 		var sx: float = focus.x + cos(ang) * dist
 		var sz: float = focus.z + sin(ang) * dist
 		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
@@ -145,6 +211,9 @@ func _sync_wildlife() -> void:
 			continue
 		inst.global_position = Vector3(sx, maxf(sy, -0.6) if is_aquatic else sy, sz)
 		inst.rotation.y = randf_range(0.0, TAU)
+		var sp_d2: float = dist * dist
+		_set_animal_shadow(inst, not is_low or sp_d2 <= SHADOW_DIST_SQ)
+		_set_animal_anim_paused(inst, is_low and sp_d2 > ANIM_DIST_LOW_SQ)
 		_animals.append(inst)
 		spawned += 1
 

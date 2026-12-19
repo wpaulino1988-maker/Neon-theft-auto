@@ -12,7 +12,10 @@ const WORLD_SIZE := 2400.0
 const HALF_SIZE := 1200.0
 const CHUNKS_PER_AXIS := 8
 const CHUNK_WORLD_SIZE := 300.0
-const CHUNK_SUBDIV := 40          # 40x40 quads -> 41x41 vertices per 300m chunk (7.5m grid)
+const CHUNK_SUBDIV := 40          # 40x40 quads -> 41x41 vertices on steep road-carved chunks (7.5m grid)
+const FLAT_ROAD_SUBDIV := 24      # 24x24 quads on flat urban/coastal road chunks (12.5m grid)
+const LAND_CHUNK_SUBDIV := 14     # 14x14 quads on non-road land chunks (21.4m grid)
+const SEABED_CHUNK_SUBDIV := 6    # 6x6 quads on submerged seabed chunks (max_h < -2.2m)
 
 # Road-corridor carving constants (carves terrain cleanly beneath asphalt ribbons)
 const ROAD_GRID_CELL := 48.0
@@ -97,6 +100,8 @@ var _ridge_noise: FastNoiseLite
 var _detail_noise: FastNoiseLite
 var _road_grid: Dictionary = {}       # Vector2i -> Array[Dictionary] of {ax, az, ay, bx, bz, by, hw}
 var _road_carving_active := false
+var _chunk_subdivs: PackedInt32Array = PackedInt32Array()
+var _road_chunks: Dictionary = {}
 
 func _ready() -> void:
 	_init_noise()
@@ -347,9 +352,13 @@ func carve_road_corridors(splines: Array) -> void:
 	if not _road_carving_active or dirty_chunks.is_empty():
 		return
 
+	_ensure_chunk_subdivs()
+	for ckey: Vector2i in dirty_chunks.keys():
+		if ckey.x >= 0 and ckey.x < CHUNKS_PER_AXIS and ckey.y >= 0 and ckey.y < CHUNKS_PER_AXIS:
+			_road_chunks[ckey] = true
+			_chunk_subdivs[ckey.y * CHUNKS_PER_AXIS + ckey.x] = _classify_chunk_subdiv(ckey.x, ckey.y, true)
+
 	var terrain_mat := Build.terrain_mat()
-	var step := CHUNK_WORLD_SIZE / float(CHUNK_SUBDIV)
-	var verts_per_side := CHUNK_SUBDIV + 1
 	for ckey: Vector2i in dirty_chunks.keys():
 		var cx := ckey.x
 		var cz := ckey.y
@@ -361,7 +370,8 @@ func carve_road_corridors(splines: Array) -> void:
 			old_chunk.queue_free()
 		var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
 		var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
-		_build_chunk(cx, cz, x0, z0, step, verts_per_side, terrain_mat)
+		var subdiv := _get_chunk_subdiv(cx, cz)
+		_build_chunk(cx, cz, x0, z0, subdiv, terrain_mat)
 
 func _register_road_segment(a: Vector3, b: Vector3, hw: float, dirty_chunks: Dictionary) -> void:
 	var pad := hw + CARVE_TRENCH_PAD + CARVE_BLEND_WIDTH
@@ -427,29 +437,78 @@ func sample_surface_at(x: float, z: float) -> SurfaceRegistry.SurfaceType:
 		return SurfaceRegistry.SurfaceType.DIRT
 	return SurfaceRegistry.SurfaceType.GRASS
 
+func _ensure_chunk_subdivs() -> void:
+	if _chunk_subdivs.size() != CHUNKS_PER_AXIS * CHUNKS_PER_AXIS:
+		_chunk_subdivs.resize(CHUNKS_PER_AXIS * CHUNKS_PER_AXIS)
+		_chunk_subdivs.fill(LAND_CHUNK_SUBDIV)
+
+func _get_chunk_subdiv(cx: int, cz: int) -> int:
+	if cx < 0 or cx >= CHUNKS_PER_AXIS or cz < 0 or cz >= CHUNKS_PER_AXIS:
+		return CHUNK_SUBDIV
+	_ensure_chunk_subdivs()
+	return _chunk_subdivs[cz * CHUNKS_PER_AXIS + cx]
+
+func _classify_chunk_subdiv(cx: int, cz: int, has_road: bool) -> int:
+	var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
+	var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
+	var min_h := INF
+	var max_h := -INF
+	var probe_steps := 6
+	var pstep := CHUNK_WORLD_SIZE / float(probe_steps)
+	for iz in range(probe_steps + 1):
+		var wz := z0 + float(iz) * pstep
+		for ix in range(probe_steps + 1):
+			var wx := x0 + float(ix) * pstep
+			var h := _sample_base_height(wx, wz)
+			if h < min_h:
+				min_h = h
+			if h > max_h:
+				max_h = h
+	if max_h < -2.2 and not has_road:
+		return SEABED_CHUNK_SUBDIV
+	if has_road:
+		if (max_h - min_h) >= 4.5 or max_h >= 6.0:
+			return CHUNK_SUBDIV
+		return FLAT_ROAD_SUBDIV
+	return LAND_CHUNK_SUBDIV
+
 func rebuild() -> void:
 	_init_noise()
 	for ch in get_children():
 		ch.queue_free()
 
-	var terrain_mat := Build.terrain_mat()
+	_road_chunks.clear()
+	_ensure_chunk_subdivs()
+	for cz in CHUNKS_PER_AXIS:
+		for cx in CHUNKS_PER_AXIS:
+			_chunk_subdivs[cz * CHUNKS_PER_AXIS + cx] = _classify_chunk_subdiv(cx, cz, false)
 
-	var step := CHUNK_WORLD_SIZE / float(CHUNK_SUBDIV)
-	var verts_per_side := CHUNK_SUBDIV + 1
+	var terrain_mat := Build.terrain_mat()
 
 	for cz in CHUNKS_PER_AXIS:
 		for cx in CHUNKS_PER_AXIS:
 			var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
 			var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
-			_build_chunk(cx, cz, x0, z0, step, verts_per_side, terrain_mat)
+			var subdiv := _get_chunk_subdiv(cx, cz)
+			_build_chunk(cx, cz, x0, z0, subdiv, terrain_mat)
 
-func _build_chunk(cx: int, cz: int, x0: float, z0: float, step: float,
-		verts_per_side: int, mat: Material) -> void:
+func _is_low_quality() -> bool:
+	if Engine.is_editor_hint():
+		return false
+	var sm := get_node_or_null("/root/SettingsManager")
+	if sm != null and sm.has_method("get_effective_quality"):
+		return str(sm.call("get_effective_quality")) == "low"
+	return false
+
+func _build_chunk(cx: int, cz: int, x0: float, z0: float, subdiv: int, mat: Material) -> void:
+	var step := CHUNK_WORLD_SIZE / float(subdiv)
+	var verts_per_side := subdiv + 1
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var heights := PackedFloat32Array()
 	heights.resize(verts_per_side * verts_per_side)
+	var min_h := INF
 	var max_h := -INF
 
 	# Sample padded height grid once per vertex (5x faster than finite-diffing every vertex)
@@ -471,6 +530,8 @@ func _build_chunk(cx: int, cz: int, x0: float, z0: float, step: float,
 		for ix in verts_per_side:
 			var px := ix + 1
 			var wy := padded[p_row + px]
+			if wy < min_h:
+				min_h = wy
 			if wy > max_h:
 				max_h = wy
 			heights[iz * verts_per_side + ix] = wy
@@ -481,12 +542,12 @@ func _build_chunk(cx: int, cz: int, x0: float, z0: float, step: float,
 			var wx := x0 + float(ix) * step
 			st.set_normal(Vector3(h_l - h_r, inv_2step, h_d - h_u).normalized())
 			st.set_color(_vertex_color(wx, wy, wz))
-			st.set_uv(Vector2(float(ix) / float(CHUNK_SUBDIV), float(iz) / float(CHUNK_SUBDIV)))
+			st.set_uv(Vector2(float(ix) / float(subdiv), float(iz) / float(subdiv)))
 			st.add_vertex(Vector3(float(ix) * step, wy, float(iz) * step))
 
 	# Indexed triangles
-	for iz in CHUNK_SUBDIV:
-		for ix in CHUNK_SUBDIV:
+	for iz in subdiv:
+		for ix in subdiv:
 			var i0 := iz * verts_per_side + ix
 			var i1 := i0 + 1
 			var i2 := (iz + 1) * verts_per_side + ix
@@ -497,6 +558,52 @@ func _build_chunk(cx: int, cz: int, x0: float, z0: float, step: float,
 			st.add_index(i1)
 			st.add_index(i3)
 			st.add_index(i2)
+
+	# Seal T-junction seams with compact downward skirts only on edges facing coarser neighbors.
+	if max_h >= -2.2:
+		var skirt_drop := 2.0
+		var base_idx := verts_per_side * verts_per_side
+		var edges := [
+			{"ok": cz > 0 and _get_chunk_subdiv(cx, cz - 1) < subdiv, "dir": Vector2i(1, 0), "start": Vector2i(0, 0), "nrm": Vector3(0.0, 0.25, -1.0).normalized()},
+			{"ok": cz < CHUNKS_PER_AXIS - 1 and _get_chunk_subdiv(cx, cz + 1) < subdiv, "dir": Vector2i(-1, 0), "start": Vector2i(subdiv, subdiv), "nrm": Vector3(0.0, 0.25, 1.0).normalized()},
+			{"ok": cx > 0 and _get_chunk_subdiv(cx - 1, cz) < subdiv, "dir": Vector2i(0, -1), "start": Vector2i(0, subdiv), "nrm": Vector3(-1.0, 0.25, 0.0).normalized()},
+			{"ok": cx < CHUNKS_PER_AXIS - 1 and _get_chunk_subdiv(cx + 1, cz) < subdiv, "dir": Vector2i(0, 1), "start": Vector2i(subdiv, 0), "nrm": Vector3(1.0, 0.25, 0.0).normalized()},
+		]
+		for ed: Dictionary in edges:
+			if not bool(ed["ok"]):
+				continue
+			var s_ij: Vector2i = ed["start"]
+			var d_ij: Vector2i = ed["dir"]
+			var enrm: Vector3 = ed["nrm"]
+			var ring_start := base_idx
+			for k in range(verts_per_side):
+				var ix := s_ij.x + d_ij.x * k
+				var iz := s_ij.y + d_ij.y * k
+				var wy := heights[iz * verts_per_side + ix]
+				var wx := x0 + float(ix) * step
+				var wz := z0 + float(iz) * step
+				var col := _vertex_color(wx, wy, wz)
+				var uv := Vector2(float(ix) / float(subdiv), float(iz) / float(subdiv))
+				st.set_normal(enrm)
+				st.set_color(col)
+				st.set_uv(uv)
+				st.add_vertex(Vector3(float(ix) * step, wy, float(iz) * step))
+				st.set_normal(enrm)
+				st.set_color(col)
+				st.set_uv(uv)
+				st.add_vertex(Vector3(float(ix) * step, wy - skirt_drop, float(iz) * step))
+				base_idx += 2
+			for k in range(subdiv):
+				var a := ring_start + k * 2
+				var b := a + 1
+				var c := a + 2
+				var d := a + 3
+				st.add_index(a)
+				st.add_index(b)
+				st.add_index(c)
+				st.add_index(b)
+				st.add_index(d)
+				st.add_index(c)
 
 	st.generate_tangents()
 	var mesh := st.commit()
@@ -509,11 +616,12 @@ func _build_chunk(cx: int, cz: int, x0: float, z0: float, step: float,
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
+	var low_q := _is_low_quality()
 	if max_h < -2.5:
-		mi.visibility_range_end = 900.0
+		mi.visibility_range_end = 750.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	elif max_h < 2.2:
+	elif low_q or max_h < 6.0 or (max_h - min_h) < 4.5:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk_root.add_child(mi)
 

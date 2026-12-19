@@ -48,6 +48,7 @@ func _ready() -> void:
 	_red_light.light_color = Color(1.0, 0.1, 0.15)
 	_red_light.light_energy = 4.0
 	_red_light.omni_range = 8.5
+	_red_light.shadow_enabled = false
 	_red_light.position = Vector3(-0.35, float(sz[1]) + 0.35, 0.1)
 	add_child(_red_light)
 
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_blue_light.light_color = Color(0.15, 0.45, 1.0)
 	_blue_light.light_energy = 4.0
 	_blue_light.omni_range = 8.5
+	_blue_light.shadow_enabled = false
 	_blue_light.position = Vector3(0.35, float(sz[1]) + 0.35, 0.1)
 	add_child(_blue_light)
 
@@ -135,7 +137,8 @@ func _physics_process(delta: float) -> void:
 
 	if _ai_lod == 1:
 		_lod_accum += delta
-		if _lod_accum < 0.1:
+		var lod_step: float = 0.2 if SettingsManager.get_effective_quality() == "low" else 0.1
+		if _lod_accum < lod_step:
 			return
 		var dt: float = _lod_accum
 		_lod_accum = 0.0
@@ -187,8 +190,10 @@ func _physics_process(delta: float) -> void:
 		_deploy_cd = 10.0
 		officer_requested.emit(global_position + global_transform.basis.x * 2.4)
 
-	_ray_tick = (_ray_tick + 1) % 3
-	if dist <= 45.0 or _ray_tick == 0:
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	var ray_stride: int = 6 if (is_low and dist > 45.0) else 3
+	_ray_tick = (_ray_tick + 1) % ray_stride
+	if (not is_low and dist <= 45.0) or _ray_tick == 0:
 		_blocked = _ray != null and _ray.is_colliding()
 	var desired_spd := 0.0 if (dist < 11.0 and pl_on_foot) else (pursuit_speed * 0.45 if _blocked else pursuit_speed)
 	_speed = move_toward(_speed, desired_spd, 16.0 * delta)

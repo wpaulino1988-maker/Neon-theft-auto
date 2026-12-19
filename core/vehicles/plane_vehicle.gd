@@ -45,21 +45,36 @@ func _build_plane() -> void:
 		var entry := VehicleVisuals.load_vehicle_entry(model_id)
 		if str(entry.get("category", "")) == "flying_car":
 			takeoff_speed = 8.0
-		var body := VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
+		var sz: Array = entry.get("godot_size_m", [12.0, 3.6, 16.0])
+		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+		var body: Node3D = null
+		if not VehicleVisuals._should_skip_poly(entry):
+			body = VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
+		var lod_dist := VehicleVisuals.body_lod_dist(420.0, 240.0)
 		if body != null:
 			body.name = "PlaneVisual"
 			if model_id in BACKWARDS_AIRCRAFT:
 				body.rotation.y = PI
+			VehicleVisuals.cull_low_quality_submeshes(body, model_id, true)
+			VehicleVisuals.apply_lod_culling(body, lod_dist, true)
 			add_child(body)
-			var sz: Array = entry.get("godot_size_m", [12.0, 3.6, 16.0])
-			_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
-			var glb_col := CollisionShape3D.new()
-			var glb_box := BoxShape3D.new()
-			glb_box.size = _size_m
-			glb_col.shape = glb_box
-			glb_col.position = Vector3(0.0, _size_m.y * 0.5, 0.0)
-			add_child(glb_col)
-			return
+		else:
+			var fallback := Node3D.new()
+			fallback.name = "PlaneVisual"
+			var white := Build.matte(Color(0.94, 0.95, 0.97), 0.35)
+			var blue := Build.matte(Color(0.14, 0.44, 0.84), 0.4)
+			Build.put_cyl(fallback, maxf(_size_m.x * 0.08, 0.9), _size_m.z * 0.82, Vector3(0.0, _size_m.y * 0.5, 0.0), white)
+			Build.put_box(fallback, Vector3(_size_m.x * 0.95, 0.25, _size_m.z * 0.18), Vector3(0.0, _size_m.y * 0.48, 0.0), white)
+			Build.put_box(fallback, Vector3(0.28, _size_m.y * 0.45, _size_m.z * 0.15), Vector3(0.0, _size_m.y * 0.75, -_size_m.z * 0.36), blue)
+			VehicleVisuals.apply_lod_culling(fallback, lod_dist, true)
+			add_child(fallback)
+		var glb_col := CollisionShape3D.new()
+		var glb_box := BoxShape3D.new()
+		glb_box.size = _size_m
+		glb_col.shape = glb_box
+		glb_col.position = Vector3(0.0, _size_m.y * 0.5, 0.0)
+		add_child(glb_col)
+		return
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -69,12 +84,15 @@ func _build_plane() -> void:
 	col.position = Vector3(0.0, 3.9, 0.0)
 	add_child(col)
 
-	if _plane_scene == null and ResourceLoader.exists(MODEL_PATH):
+	var airliner_entry := VehicleVisuals.load_vehicle_entry("airliner_787")
+	if _plane_scene == null and not VehicleVisuals._should_skip_poly(airliner_entry) and ResourceLoader.exists(MODEL_PATH):
 		_plane_scene = load(MODEL_PATH) as PackedScene
-	if _plane_scene != null:
+	if _plane_scene != null and not VehicleVisuals._should_skip_poly(airliner_entry):
 		var inst := _plane_scene.instantiate()
 		inst.name = "PlaneVisual"
 		inst.scale = Vector3(0.45, 0.45, 0.45)
+		VehicleVisuals.cull_low_quality_submeshes(inst, "airliner_787", true)
+		VehicleVisuals.apply_lod_culling(inst, VehicleVisuals.body_lod_dist(420.0, 240.0), true)
 		add_child(inst)
 		var visual_size := VehicleVisuals.fit_body_to_origin(inst as Node3D)
 		if AABB(Vector3.ZERO, visual_size).has_volume():
@@ -82,11 +100,15 @@ func _build_plane() -> void:
 			box.size = visual_size
 			col.position.y = visual_size.y * 0.5
 	else:
+		var fallback_air := Node3D.new()
+		fallback_air.name = "PlaneVisual"
 		var white := Build.matte(Color(0.94, 0.95, 0.97), 0.35)
 		var blue := Build.matte(Color(0.14, 0.44, 0.84), 0.4)
-		Build.put_cyl(self, 1.3, 15.0, Vector3(0, 2.2, 0), white)
-		Build.put_box(self, Vector3(16.0, 0.3, 2.8), Vector3(0, 2.0, 0.5), white)
-		Build.put_box(self, Vector3(0.3, 3.2, 2.4), Vector3(0, 3.8, -6.4), blue)
+		Build.put_cyl(fallback_air, 1.3, 15.0, Vector3(0, 2.2, 0), white)
+		Build.put_box(fallback_air, Vector3(16.0, 0.3, 2.8), Vector3(0, 2.0, 0.5), white)
+		Build.put_box(fallback_air, Vector3(0.3, 3.2, 2.4), Vector3(0, 3.8, -6.4), blue)
+		VehicleVisuals.apply_lod_culling(fallback_air, VehicleVisuals.body_lod_dist(420.0, 240.0), true)
+		add_child(fallback_air)
 
 func repair_full() -> void:
 	wrecked = false

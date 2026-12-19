@@ -511,25 +511,18 @@ func _build_guardrails(pts: Array[Vector3], rights: Array[Vector3], half_w: floa
 	concrete_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var steel_mat := Build.metal(Color(0.24, 0.28, 0.34), 0.72, 0.32).duplicate() as StandardMaterial3D
 	steel_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cull_dist := BuildingArchitect.get_world_cull_dist()
+	var cull_dist := minf(BuildingArchitect.get_world_cull_dist(), 280.0) if BuildingArchitect._is_low_quality() else BuildingArchitect.get_world_cull_dist()
+
+	var st_conc := SurfaceTool.new()
+	st_conc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_steel := SurfaceTool.new()
+	st_steel.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	for side: float in [-1.0, 1.0]:
 		# 1) Solid 3D concrete bridge parapet / Jersey curb (0.46m wide x 0.68m tall)
-		var st_conc := SurfaceTool.new()
-		st_conc.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_add_extruded_rail(st_conc, pts, rights, side, half_w - 0.04, half_w + 0.42, -0.08, 0.68)
-		var conc_mesh := st_conc.commit()
-		var cmi := MeshInstance3D.new()
-		cmi.name = "GuardrailParapet_%s" % ("L" if side < 0.0 else "R")
-		cmi.mesh = conc_mesh
-		cmi.material_override = concrete_mat
-		cmi.visibility_range_end = cull_dist + cmi.get_aabb().size.length() * 0.5
-		cmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		add_child(cmi)
 
 		# 2) 3D dark-steel top rail beam + vertical stanchion posts
-		var st_steel := SurfaceTool.new()
-		st_steel.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_add_extruded_rail(st_steel, pts, rights, side, half_w + 0.10, half_w + 0.28, 1.04, 1.22)
 		for i in pts.size():
 			var fwd := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)])
@@ -537,14 +530,6 @@ func _build_guardrails(pts: Array[Vector3], rights: Array[Vector3], half_w: floa
 			fwd = fwd.normalized() if fwd.length_squared() > 0.0001 else Vector3.FORWARD
 			var post_center := pts[i] + rights[i] * ((half_w + 0.19) * side)
 			_emit_post_box(st_steel, post_center, rights[i], fwd, 0.075, 0.075, 0.64, 1.22)
-		var steel_mesh := st_steel.commit()
-		var smi := MeshInstance3D.new()
-		smi.name = "GuardrailSteel_%s" % ("L" if side < 0.0 else "R")
-		smi.mesh = steel_mesh
-		smi.material_override = steel_mat
-		smi.visibility_range_end = cull_dist + smi.get_aabb().size.length() * 0.5
-		smi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		add_child(smi)
 
 		# 3) Solid full-height collision barrier
 		var st_col := SurfaceTool.new()
@@ -560,3 +545,23 @@ func _build_guardrails(pts: Array[Vector3], rights: Array[Vector3], half_w: floa
 		rcs.shape = col_mesh.create_trimesh_shape()
 		rbody.add_child(rcs)
 		add_child(rbody)
+
+	var conc_mesh := st_conc.commit()
+	var cmi := MeshInstance3D.new()
+	cmi.name = "GuardrailParapet"
+	cmi.mesh = conc_mesh
+	cmi.material_override = concrete_mat
+	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cmi.visibility_range_end = cull_dist + conc_mesh.get_aabb().size.length() * 0.5
+	cmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	add_child(cmi)
+
+	var steel_mesh := st_steel.commit()
+	var smi := MeshInstance3D.new()
+	smi.name = "GuardrailSteel"
+	smi.mesh = steel_mesh
+	smi.material_override = steel_mat
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smi.visibility_range_end = cull_dist + steel_mesh.get_aabb().size.length() * 0.5
+	smi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	add_child(smi)

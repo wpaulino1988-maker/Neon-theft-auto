@@ -23,7 +23,30 @@ extends Node3D
 		if is_inside_tree():
 			rebuild()
 
-const BATCH_CELL_SIZE := 160.0
+const BATCH_CELL_SIZE := 240.0
+const LOW_QUALITY_BATCH_CELL_SIZE := 384.0
+const NO_SHADOW_PROPS := {
+	"beach_grass_tuft": true,
+	"coastal_bush": true,
+	"coastal_boulder_a": true,
+	"coastal_boulder_b": true,
+	"pier_bollard_lamp": true,
+	"street_bench": true,
+	"streetlamp_modern": true,
+}
+const LOW_QUAL_NO_SHADOW_PROPS := {
+	"palm_tree_curved": true,
+	"palm_tree_tall": true,
+	"alpine_pine_tree": true,
+	"urban_tree_broadleaf": true,
+	"bus_shelter": true,
+}
+const TREE_PROPS := {
+	"palm_tree_curved": true,
+	"palm_tree_tall": true,
+	"alpine_pine_tree": true,
+	"urban_tree_broadleaf": true,
+}
 
 var _gen_root: Node3D
 var _sidewalks_root: Node3D
@@ -41,6 +64,7 @@ var _junction_positions: Array[Vector2] = []
 var _airfield_rects: Array[Rect2] = []
 var _arterials_applied: bool = false
 var _deferred_rebuild_queued: bool = false
+var _low_quality: bool = false
 
 static var _glb_mesh_cache: Dictionary = {}
 static var _unit_box_mesh: BoxMesh = null
@@ -49,6 +73,7 @@ static var _pine_leaf_mesh: CylinderMesh = null
 static var _urban_canopy_mesh: SphereMesh = null
 
 func _ready() -> void:
+	_low_quality = _check_low_quality()
 	if not Engine.is_editor_hint():
 		var wr: Node = get_node_or_null("/root/WorldRegistry")
 		if wr != null:
@@ -129,6 +154,7 @@ func _spawn_speed_shop(shop_id: String, local_pos: Vector3, yaw: float) -> void:
 	add_child(shop)
 
 func rebuild() -> void:
+	_low_quality = _check_low_quality()
 	if _gen_root != null and is_instance_valid(_gen_root):
 		_gen_root.queue_free()
 	_sidewalks_root = null
@@ -220,6 +246,14 @@ func _set_streamed_props_active(active: bool) -> void:
 	_props_root.visible = active
 	_props_root.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 
+func _check_low_quality() -> bool:
+	if Engine.is_editor_hint():
+		return false
+	var sm := get_node_or_null("/root/SettingsManager")
+	if sm != null and sm.has_method("get_effective_quality"):
+		return str(sm.call("get_effective_quality")) == "low"
+	return false
+
 func _update_prop_streaming() -> void:
 	if _gen_root == null or not is_instance_valid(_gen_root):
 		return
@@ -227,7 +261,7 @@ func _update_prop_streaming() -> void:
 	if not (focus is Vector3):
 		return
 	var dist_sq := global_position.distance_squared_to(focus as Vector3)
-	if not _props_loaded and dist_sq < 300.0 * 300.0:
+	if not _props_loaded and dist_sq < 220.0 * 220.0:
 		_props_loaded = true
 		if not _props_built or _props_root == null or not is_instance_valid(_props_root):
 			_props_built = true
@@ -243,7 +277,7 @@ func _update_prop_streaming() -> void:
 			_cache_streamed_prop_nodes(_props_root)
 		else:
 			_set_streamed_props_active(true)
-	elif _props_loaded and dist_sq > 360.0 * 360.0:
+	elif _props_loaded and dist_sq > 270.0 * 270.0:
 		_props_loaded = false
 		_set_streamed_props_active(false)
 
@@ -253,6 +287,19 @@ func _apply_road_culling(body: Node3D) -> void:
 			var gi := ch as GeometryInstance3D
 			gi.visibility_range_end = 1450.0
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _get_batch_cell_size() -> float:
+	return LOW_QUALITY_BATCH_CELL_SIZE if _low_quality else BATCH_CELL_SIZE
+
+func _apply_sidewalk_culling(body: Node3D) -> void:
+	var cull := 220.0 if _low_quality else 420.0
+	for ch in body.get_children():
+		if ch is GeometryInstance3D:
+			var gi := ch as GeometryInstance3D
+			gi.visibility_range_end = cull
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _build_district_streets() -> void:
 	if architectural_style == "highlands":
@@ -332,7 +379,7 @@ func _build_district_streets() -> void:
 								):
 									var local_y := _sample_local_terrain_y(p_tile.x, p_tile.z)
 									var plaza_tf := Transform3D(Basis.IDENTITY, Vector3(p_tile.x, local_y - 0.06, p_tile.z)).scaled_local(Vector3(cur_w, 0.24, cur_d))
-									_push_batch_mesh(unit_box, plaza_tf, empty_mats, plaza_mat, 680.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+									_push_batch_mesh(unit_box, plaza_tf, empty_mats, plaza_mat, 240.0 if _low_quality else 380.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 					t_z += tile_sz
 			t_x += tile_sz
 
@@ -347,31 +394,32 @@ func _build_district_streets() -> void:
 		for side: float in [-1.0, 1.0]:
 			for dir_s: float in [-1.0, 1.0]:
 				if trim_segs.is_empty():
-					_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
-					_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
-					_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
+					_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
+					_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
+					_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
 				else:
 					_emit_trimmed_sidewalk_arm(true, dir_s, side, inter_edge, arm_len, walk_w, walk_center, 4.0, trim_segs, walk_mat)
 					_emit_trimmed_sidewalk_arm(false, dir_s, side, inter_edge, arm_len, walk_w, walk_center, 4.0, trim_segs, walk_mat)
 					var c_local := Vector3(dir_s * walk_center, 0.08, side * walk_center)
 					var c_world := to_global(c_local)
 					if not _point_hits_arterials(Vector2(c_world.x, c_world.z), trim_segs, 0.0):
-						_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), c_local, walk_mat))
+						_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), c_local, walk_mat))
 
 		# Granite curbs & zebra crosswalks along Downtown's real arterial axes
 		var white_mat := Build.matte(Color(0.88, 0.90, 0.92), 0.64)
 		var curb_mat := Build.matte(Color(0.32, 0.34, 0.38), 0.78)
 		var line_y := 0.152
 		var curb_offset := road_half_w + 0.08
+		var curb_cull := 115.0 if _low_quality else 180.0
 		for dir_s: float in [-1.0, 1.0]:
 			for side: float in [-1.0, 1.0]:
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * arm_mid, 0.11, side * curb_offset)).scaled_local(Vector3(arm_len, 0.26, 0.24)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * curb_offset, 0.11, dir_s * arm_mid)).scaled_local(Vector3(0.24, 0.26, arm_len)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * arm_mid, 0.11, side * curb_offset)).scaled_local(Vector3(arm_len, 0.26, 0.24)), empty_mats, curb_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * curb_offset, 0.11, dir_s * arm_mid)).scaled_local(Vector3(0.24, 0.26, arm_len)), empty_mats, curb_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			var cw_off := road_half_w + 1.8
 			for stripe_i in range(-5, 6):
 				var s_off := float(stripe_i) * 1.15
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.018, 0.46)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.018, 2.4)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.018, 0.46)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.018, 2.4)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 		# Downtown boulevard planters, palms/trees, benches, modern streetlamps & bus shelters
 		# (all strictly cleared >= road_half_w + 2.5m from every RoadSpline3D edge)
@@ -394,33 +442,33 @@ func _build_district_streets() -> void:
 						if _is_prop_spot_valid(p_tree, 3.2, 1.0, _exclusions):
 							var yaw_t := lamp_rng.randf_range(0.0, TAU)
 							var sc_t := lamp_rng.randf_range(0.88, 1.18)
-							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.34, 0.0)).scaled_local(Vector3(2.0, 0.42, 2.0)), empty_mats, planter_mat, 260.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-							_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.32, 0.54, 0.25)).scaled_local(Vector3.ONE * 0.68), 220.0)
+							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.34, 0.0)).scaled_local(Vector3(2.0, 0.42, 2.0)), empty_mats, planter_mat, 115.0 if _low_quality else 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 80.0 if _low_quality else 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+							_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.32, 0.54, 0.25)).scaled_local(Vector3.ONE * 0.68), 130.0)
 							var palm_asset := "palm_tree_curved" if (t_idx + p_idx) % 3 == 0 else "palm_tree_tall"
 							if (t_idx + p_idx) % 4 == 2:
 								palm_asset = "urban_tree_broadleaf"
-							_push_world_prop(palm_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 420.0)
+							_push_world_prop(palm_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 280.0)
 							if t_idx % 2 == 1:
 								var bench_pos := p_tree + (Vector3(2.8, 0.24, -side * 0.45) if is_ew else Vector3(-side * 0.45, 0.24, 2.8))
 								var bench_yaw := (0.0 if side > 0.0 else PI) if is_ew else (PI * 0.5 if side < 0.0 else -PI * 0.5)
 								if _is_prop_spot_valid(bench_pos, 2.6, 1.0, _exclusions):
-									_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), bench_pos), 220.0)
+									_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), bench_pos), 130.0)
 					var is_cyan_lamp := (t_idx % 3 == 0)
 					var l_col := Color(0.28, 0.90, 1.0) if is_cyan_lamp else Color(1.0, 0.80, 0.48)
 					var lp_ew := Vector3(dir_s * (t_pos - 12.0), 0.24, side * lamp_offset)
 					if _is_prop_spot_valid(lp_ew, 2.5, 1.0, _exclusions):
 						var ew_yaw := PI if side > 0.0 else 0.0
-						_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ew_yaw), lp_ew), 360.0, l_col)
+						_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ew_yaw), lp_ew), 220.0, l_col)
 					var lp_ns := Vector3(side * lamp_offset, 0.24, dir_s * (t_pos - 12.0))
 					if _is_prop_spot_valid(lp_ns, 2.5, 1.0, _exclusions):
 						var ns_yaw := -PI * 0.5 if side > 0.0 else PI * 0.5
-						_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ns_yaw), lp_ns), 360.0, l_col)
+						_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ns_yaw), lp_ns), 220.0, l_col)
 					if t_idx == 1:
 						var bs_pos := Vector3(dir_s * 54.0, 0.24, side * (road_half_w + 2.65))
 						if _is_prop_spot_valid(bs_pos, 2.5, 1.0, _exclusions):
 							var bs_yaw := PI if side > 0.0 else 0.0
-							_push_world_prop("bus_shelter", Transform3D(Basis(Vector3.UP, bs_yaw), bs_pos), 280.0)
+							_push_world_prop("bus_shelter", Transform3D(Basis(Vector3.UP, bs_yaw), bs_pos), 200.0)
 			t_pos += d_step
 			t_idx += 1
 
@@ -650,7 +698,7 @@ func _emit_trimmed_sidewalk_arm(is_ew: bool, dir_s: float, side: float, inter_ed
 					var r_mid := run_start + r_len * 0.5
 					var sz := Vector3(r_len, 0.32, walk_w) if is_ew else Vector3(walk_w, 0.32, r_len)
 					var pos := Vector3(dir_s * r_mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * r_mid)
-					_apply_road_culling(Build.add_solid_box(_sidewalks_root, sz, pos, walk_mat))
+					_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, sz, pos, walk_mat))
 				run_start = -1.0
 	if run_start >= 0.0:
 		var r_end := inter_edge + arm_len
@@ -659,7 +707,7 @@ func _emit_trimmed_sidewalk_arm(is_ew: bool, dir_s: float, side: float, inter_ed
 			var r_mid := run_start + r_len * 0.5
 			var sz := Vector3(r_len, 0.32, walk_w) if is_ew else Vector3(walk_w, 0.32, r_len)
 			var pos := Vector3(dir_s * r_mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * r_mid)
-			_apply_road_culling(Build.add_solid_box(_sidewalks_root, sz, pos, walk_mat))
+			_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, sz, pos, walk_mat))
 
 static func _point_hits_arterials(p: Vector2, segs: Array[Dictionary], extra_r: float) -> bool:
 	for s: Dictionary in segs:
@@ -796,7 +844,7 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 func _build_urban_greenery(rng: RandomNumberGenerator, exclusions: Array[Vector3], placed_buildings: Array[Vector3]) -> void:
 	# Organic urban trees & shrubs scattered strictly clear of RoadSpline3D corridors,
 	# district_descs lanes, Hero POIs, buildings, beaches, and water.
-	var target_trees := 28 if architectural_style in ["suburbs", "estates"] else 20
+	var target_trees := 22 if architectural_style in ["suburbs", "estates"] else 16
 	var placed_trees := 0
 	var is_palm_mix := architectural_style in ["neon", "civic"]
 	for _i in target_trees * 8:
@@ -824,14 +872,14 @@ func _build_urban_greenery(rng: RandomNumberGenerator, exclusions: Array[Vector3
 			asset = "palm_tree_curved" if rng.randf() < 0.5 else "palm_tree_tall"
 		elif architectural_style == "estates" and rng.randf() < 0.35:
 			asset = "palm_tree_tall"
-		_push_world_prop(asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.12, tz)).scaled_local(Vector3.ONE * rng.randf_range(0.88, 1.24)), 400.0)
+		_push_world_prop(asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.12, tz)).scaled_local(Vector3.ONE * rng.randf_range(0.88, 1.24)), 280.0)
 		if rng.randf() < 0.55:
 			var bx := tx + rng.randf_range(-2.8, 2.8)
 			var bz := tz + rng.randf_range(-2.8, 2.8)
 			var bp := Vector3(bx, 0.0, bz)
 			if _is_clear_of_district_lanes(bp, 2.5) and _is_prop_spot_valid(bp, 2.5, 1.0, exclusions, 22.0):
 				var by := _sample_local_terrain_y(bx, bz)
-				_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.06, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.15)), 220.0)
+				_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.06, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.15)), 130.0)
 		placed_trees += 1
 
 func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vector3], placed_buildings: Array[Vector3]) -> void:
@@ -861,7 +909,7 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 				var ly := _sample_local_terrain_y(lx, lz)
 				var p_asset := "palm_tree_curved" if rng.randf() < 0.6 else "palm_tree_tall"
 				var p_sc := rng.randf_range(0.90, 1.30)
-				_push_world_prop(p_asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(lx, ly - 0.14, lz)).scaled_local(Vector3.ONE * p_sc), 480.0)
+				_push_world_prop(p_asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(lx, ly - 0.14, lz)).scaled_local(Vector3.ONE * p_sc), 300.0)
 				var bush_n := 1 if rng.randf() < 0.45 else 2
 				for _bi in bush_n:
 					var bx := lx + rng.randf_range(-3.2, 3.2)
@@ -869,7 +917,7 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 					var bp := Vector3(bx, 0.0, bz)
 					if absf(bx) >= 14.8 and absf(bz) >= 14.8 and _is_prop_spot_valid(bp, 2.5, 0.65, exclusions):
 						var by := _sample_local_terrain_y(bx, bz)
-						_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.25)), 260.0)
+						_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.25)), 140.0)
 				var tuft_n := 2 + (rng.randi() % 2)
 				for _gi in tuft_n:
 					var gx := lx + rng.randf_range(-4.5, 4.5)
@@ -877,7 +925,7 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 					var gp := Vector3(gx, 0.0, gz)
 					if absf(gx) >= 14.2 and absf(gz) >= 14.2 and _is_prop_spot_valid(gp, 2.5, 0.55, exclusions):
 						var gy := _sample_local_terrain_y(gx, gz)
-						_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.55)), 240.0)
+						_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.55)), 110.0)
 			# Corner boardwalk apron bollard lamps and bench (strictly clear of roads)
 			var apron_pos := Vector3(qx * 16.5, 0.0, qz * 16.5)
 			if _is_prop_spot_valid(apron_pos, 2.6, 0.65, exclusions):
@@ -885,11 +933,11 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 				var lamp_a := Vector3(qx * 15.2, ay, qz * 17.8)
 				var lamp_b := Vector3(qx * 17.8, ay, qz * 15.2)
 				if _is_clear_of_roads(lamp_a, 2.5):
-					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_a), 280.0)
+					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_a), 150.0)
 				if _is_clear_of_roads(lamp_b, 2.5):
-					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_b), 280.0)
+					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_b), 150.0)
 				var bench_yaw := atan2(-qx, -qz)
-				_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), Vector3(apron_pos.x, ay + 0.04, apron_pos.z)), 240.0)
+				_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), Vector3(apron_pos.x, ay + 0.04, apron_pos.z)), 140.0)
 
 	# Extra coastal grass tufts, bushes, and boulder accents across Marina corner lots
 	var placed_grass := 0
@@ -911,7 +959,7 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 		if bad:
 			continue
 		var gy := _sample_local_terrain_y(gx, gz)
-		_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.05, 1.65)), 240.0)
+		_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.05, 1.65)), 110.0)
 		placed_grass += 1
 
 	var placed_bush := 0
@@ -933,7 +981,7 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 		if bad:
 			continue
 		var by := _sample_local_terrain_y(bx, bz)
-		_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.85, 1.35)), 280.0)
+		_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.85, 1.35)), 140.0)
 		placed_bush += 1
 
 	var placed_rocks := 0
@@ -956,7 +1004,7 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 			continue
 		var ry := _sample_local_terrain_y(rx, rz)
 		var rock_asset := "coastal_boulder_a" if placed_rocks % 2 == 0 else "coastal_boulder_b"
-		_push_world_prop(rock_asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(rx, ry - 0.25, rz)).scaled_local(Vector3.ONE * rng.randf_range(0.55, 0.95)), 340.0)
+		_push_world_prop(rock_asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(rx, ry - 0.25, rz)).scaled_local(Vector3.ONE * rng.randf_range(0.55, 0.95)), 200.0)
 		placed_rocks += 1
 
 func _build_airfield_features(arch: BuildingArchitect, _rng: RandomNumberGenerator, _exclusions: Array[Vector3] = []) -> void:
@@ -1017,12 +1065,12 @@ func _add_pine_cluster(center: Vector3, offsets: PackedVector2Array, sample_terr
 			continue
 		var ty := _sample_local_terrain_y(tx, tz) if sample_terrain else center.y
 		var sc := 0.92 + float((i * 17) % 10) * 0.045
-		_push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, float(i) * 1.9), Vector3(tx, ty, tz)).scaled_local(Vector3.ONE * sc), 460.0)
+		_push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, float(i) * 1.9), Vector3(tx, ty, tz)).scaled_local(Vector3.ONE * sc), 310.0)
 
 func _build_highlands_features(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3] = []) -> void:
 	# Authentic RDR2 alpine pine forest, boulder outcrops, and mountain meadow grass (strictly clear of roads!)
 	var wr_h: Node = get_node_or_null("/root/WorldRegistry") if not Engine.is_editor_hint() else null
-	for i in 72:
+	for i in 52:
 		var ang := rng.randf_range(0.0, TAU)
 		var dist := rng.randf_range(26.0, district_radius * 0.80)
 		var tx := cos(ang) * dist
@@ -1035,7 +1083,7 @@ func _build_highlands_features(arch: BuildingArchitect, rng: RandomNumberGenerat
 		if wr_h != null and bool(wr_h.call("is_point_on_road", wpt, 13.5)):
 			continue
 		var sc := rng.randf_range(0.88, 1.48)
-		_push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.15, tz)).scaled_local(Vector3.ONE * sc), 520.0)
+		_push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.15, tz)).scaled_local(Vector3.ONE * sc), 330.0)
 		if i % 3 == 0:
 			var bx := tx + rng.randf_range(-6.0, 6.0)
 			var bz := tz + rng.randf_range(-6.0, 6.0)
@@ -1044,14 +1092,14 @@ func _build_highlands_features(arch: BuildingArchitect, rng: RandomNumberGenerat
 				var by := _sample_local_terrain_y(bx, bz)
 				if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(bx, by, bz), 11.0)):
 					var boulder := "coastal_boulder_a" if i % 6 == 0 else "coastal_boulder_b"
-					_push_world_prop(boulder, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.25, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.7, 1.3)), 380.0)
+					_push_world_prop(boulder, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.25, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.7, 1.3)), 210.0)
 		var gx := tx + rng.randf_range(-5.0, 5.0)
 		var gz := tz + rng.randf_range(-5.0, 5.0)
 		var gp := Vector3(gx, 0.0, gz)
 		if _is_clear_of_roads(gp, 2.5):
 			var gy := _sample_local_terrain_y(gx, gz)
 			if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(gx, gy, gz), 8.5)):
-				_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), 220.0)
+				_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), 110.0)
 	if not Engine.is_editor_hint():
 		var barn_pos := Vector3(-95.0, _sample_local_terrain_y(-95.0, -75.0), -75.0)
 		if not _is_excluded(barn_pos, exclusions) and _is_clear_of_roads(barn_pos, 13.8):
@@ -1094,12 +1142,14 @@ func _place_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, ya
 	if submeshes.is_empty():
 		return
 	var prop_tf := Transform3D(Basis(Vector3.UP, yaw), local_pos)
+	var prop_cs := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _low_quality else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var prop_cull := 120.0 if _low_quality else 300.0
 	for sm in submeshes:
 		var mesh: Mesh = sm["mesh"]
 		var surface_mats: Array[Material] = sm["surface_mats"]
 		var mat_ovr: Material = sm["material_override"]
 		var local_tf: Transform3D = sm["local_to_root"]
-		_push_batch_mesh(mesh, prop_tf * local_tf, surface_mats, mat_ovr, 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+		_push_batch_mesh(mesh, prop_tf * local_tf, surface_mats, mat_ovr, prop_cull, prop_cs)
 	var col_tf := prop_tf * Transform3D(Basis.IDENTITY, Vector3(0.0, box_size.y * 0.5, 0.0))
 	_push_batch_box_collider(col_tf, box_size)
 
@@ -1125,13 +1175,13 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 			var b_pos := Vector3(118.0, 0.0, 108.0)
 			if _is_prop_spot_valid(b_pos, 4.5, 0.55, exclusions):
 				b_pos.y = _sample_local_terrain_y(b_pos.x, b_pos.z)
-				_push_world_prop("lifeguard_tower", Transform3D(Basis(Vector3.UP, -0.75), b_pos), 380.0)
+				_push_world_prop("lifeguard_tower", Transform3D(Basis(Vector3.UP, -0.75), b_pos), 300.0)
 				_push_batch_box_collider(Transform3D(Basis(Vector3.UP, -0.75), b_pos + Vector3(0.0, 2.5, 0.0)), Vector3(3.4, 5.0, 3.4))
 			for pi in 6:
 				var px := 68.0 + float(pi) * 14.0
 				var pp := Vector3(px, 0.2, 128.0)
 				if _is_clear_of_roads(pp, 2.5) and _is_clear_of_airfield(pp, 10.0):
-					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, pp), 260.0)
+					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, pp), 150.0)
 
 func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3]) -> void:
 	if _props_root == null or not is_instance_valid(_props_root):
@@ -1144,7 +1194,7 @@ func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Ve
 		return
 	vis.position = local_pos
 	vis.rotation.y = yaw
-	VehicleVisuals.apply_lod_culling(vis, 300.0, true)
+	VehicleVisuals.apply_lod_culling(vis, 120.0 if _low_quality else 300.0, not _low_quality)
 	_props_root.add_child(vis)
 	var sb := StaticBody3D.new()
 	sb.collision_layer = PhysicsLayers.STATIC
@@ -1169,7 +1219,7 @@ func _spawn_visual_glb_prop(res_path: String, local_pos: Vector3, yaw: float, ma
 		return
 	vis.position = local_pos
 	vis.rotation.y = yaw
-	VehicleVisuals.apply_lod_culling(vis, max_dist, false)
+	VehicleVisuals.apply_lod_culling(vis, minf(max_dist, 100.0) if _low_quality else max_dist, false)
 	_props_root.add_child(vis)
 
 func _spawn_parked_bike(bike_id: String, local_pos: Vector3, yaw: float, exclusions: Array[Vector3]) -> void:
@@ -1246,8 +1296,8 @@ static func _get_urban_canopy_mesh() -> SphereMesh:
 		_urban_canopy_mesh = SphereMesh.new()
 		_urban_canopy_mesh.radius = 1.0
 		_urban_canopy_mesh.height = 1.8
-		_urban_canopy_mesh.radial_segments = 10
-		_urban_canopy_mesh.rings = 6
+		_urban_canopy_mesh.radial_segments = 8
+		_urban_canopy_mesh.rings = 4
 	return _urban_canopy_mesh
 
 static func _get_pine_trunk_mesh() -> CylinderMesh:
@@ -1256,7 +1306,7 @@ static func _get_pine_trunk_mesh() -> CylinderMesh:
 		_pine_trunk_mesh.top_radius = 0.36
 		_pine_trunk_mesh.bottom_radius = 0.36
 		_pine_trunk_mesh.height = 3.6
-		_pine_trunk_mesh.radial_segments = 8
+		_pine_trunk_mesh.radial_segments = 6
 		_pine_trunk_mesh.rings = 1
 	return _pine_trunk_mesh
 
@@ -1266,7 +1316,7 @@ static func _get_pine_leaf_mesh() -> CylinderMesh:
 		_pine_leaf_mesh.top_radius = 0.0
 		_pine_leaf_mesh.bottom_radius = 2.2
 		_pine_leaf_mesh.height = 6.2
-		_pine_leaf_mesh.radial_segments = 8
+		_pine_leaf_mesh.radial_segments = 6
 		_pine_leaf_mesh.rings = 1
 	return _pine_leaf_mesh
 
@@ -1302,16 +1352,41 @@ static func _collect_glb_submeshes(node: Node, parent_tf: Transform3D, is_root: 
 		_collect_glb_submeshes(ch, cur_tf, false, out)
 
 func _push_world_prop(asset_name: String, local_tf: Transform3D, cull_dist: float, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
+	var eff_cull := cull_dist
+	if _low_quality:
+		if TREE_PROPS.has(asset_name):
+			eff_cull = 210.0
+		elif asset_name == "beach_grass_tuft":
+			eff_cull = 75.0
+		elif asset_name == "coastal_bush":
+			eff_cull = 95.0
+		elif asset_name != "lifeguard_tower":
+			eff_cull = 120.0
+		else:
+			eff_cull = cull_dist * 0.85
+	var force_no_shadow := NO_SHADOW_PROPS.has(asset_name) or (_low_quality and LOW_QUAL_NO_SHADOW_PROPS.has(asset_name))
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
 	var empty_mats: Array[Material] = []
 	for sm: Dictionary in submeshes:
 		var mesh: Mesh = sm["mesh"] as Mesh
 		var mat: Material = sm["material"] as Material
-		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(sm["cast_shadow"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_push_batch_mesh(mesh, local_tf * (sm["local_tf"] as Transform3D), empty_mats, mat, cull_dist, cs)
+		var allow_shadow := (not force_no_shadow) and bool(sm["cast_shadow"])
+		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_push_batch_mesh(mesh, local_tf * (sm["local_tf"] as Transform3D), empty_mats, mat, eff_cull, cs)
+
+func _get_batch_cell(origin: Vector3, cell_sz: float) -> Vector2i:
+	if _low_quality:
+		return Vector2i(int(round(origin.x / cell_sz)), int(round(origin.z / cell_sz)))
+	return Vector2i(int(floor(origin.x / cell_sz)), int(floor(origin.z / cell_sz)))
+
+func _get_batch_cell_origin(cell: Vector2i, cell_sz: float) -> Vector3:
+	if _low_quality:
+		return Vector3(float(cell.x) * cell_sz, 0.0, float(cell.y) * cell_sz)
+	return Vector3((float(cell.x) + 0.5) * cell_sz, 0.0, (float(cell.y) + 0.5) * cell_sz)
 
 func _push_batch_mesh(mesh: Mesh, local_tf: Transform3D, surface_mats: Array[Material], mat_override: Material, cull_dist: float, cast_shadow: int) -> void:
-	var cell := Vector2i(int(floor(local_tf.origin.x / BATCH_CELL_SIZE)), int(floor(local_tf.origin.z / BATCH_CELL_SIZE)))
+	var cell_sz := _get_batch_cell_size()
+	var cell := _get_batch_cell(local_tf.origin, cell_sz)
 	var mat_sig := ""
 	if mat_override != null:
 		mat_sig = "ovr:%d" % mat_override.get_instance_id()
@@ -1335,7 +1410,8 @@ func _push_batch_mesh(mesh: Mesh, local_tf: Transform3D, surface_mats: Array[Mat
 	(bucket["transforms"] as Array[Transform3D]).append(local_tf)
 
 func _push_batch_box_collider(local_tf: Transform3D, box_size: Vector3) -> void:
-	var cell := Vector2i(int(floor(local_tf.origin.x / BATCH_CELL_SIZE)), int(floor(local_tf.origin.z / BATCH_CELL_SIZE)))
+	var cell_sz := _get_batch_cell_size()
+	var cell := _get_batch_cell(local_tf.origin, cell_sz)
 	if not _batch_colliders.has(cell):
 		_batch_colliders[cell] = [] as Array[Dictionary]
 	(_batch_colliders[cell] as Array[Dictionary]).append({
@@ -1350,13 +1426,14 @@ func _commit_static_batches() -> void:
 	batch_root.name = "_StaticBatches"
 	_gen_root.add_child(batch_root)
 
+	var cell_sz := _get_batch_cell_size()
 	for key: Variant in _batch_buckets.keys():
 		var b: Dictionary = _batch_buckets[key]
 		var tfs: Array[Transform3D] = b["transforms"]
 		if tfs.is_empty():
 			continue
 		var cell: Vector2i = b["cell"]
-		var cell_origin := Vector3((float(cell.x) + 0.5) * BATCH_CELL_SIZE, 0.0, (float(cell.y) + 0.5) * BATCH_CELL_SIZE)
+		var cell_origin := _get_batch_cell_origin(cell, cell_sz)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = b["mesh"] as Mesh

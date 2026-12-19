@@ -180,9 +180,10 @@ func _physics_process(delta: float) -> void:
 	to_target.y = 0.0
 	var dist := to_target.length()
 
-	# Throttled 15 Hz obstacle avoidance raycasts
+	# Throttled obstacle avoidance raycasts (15 Hz close/std, 7.5 Hz distant low)
 	_avoid_accum += dt
-	if _avoid_accum >= AVOID_INTERVAL:
+	var avoid_interval: float = (AVOID_INTERVAL * 2.0) if (dist > 45.0 and SettingsManager.get_effective_quality() == "low") else AVOID_INTERVAL
+	if _avoid_accum >= avoid_interval:
 		_avoid_accum = 0.0
 		_ray_fwd.force_raycast_update()
 		_ray_left.force_raycast_update()

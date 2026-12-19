@@ -211,8 +211,8 @@ func _add_sculpted_cliff(parent: Node3D, size: Vector3, pos: Vector3, material: 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var seg_u := 14
-	var seg_v := 8
+	var seg_u := 10
+	var seg_v := 6
 	var rx := size.x * 0.5
 	var ry := size.y * 0.5
 	var rz := size.z * 0.5
@@ -277,7 +277,9 @@ func _add_sculpted_cliff(parent: Node3D, size: Vector3, pos: Vector3, material: 
 	mi.material_override = material
 	mi.position = pos
 	mi.rotation.y = rot_y
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 900.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	parent.add_child(mi)
 
 	if with_collider:
@@ -291,8 +293,8 @@ func _add_sculpted_cliff(parent: Node3D, size: Vector3, pos: Vector3, material: 
 func _add_cove_beach(parent: Node3D, width: float, depth: float, pos: Vector3, mat: Material, seed_v: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx := 12
-	var nz := 6
+	var nx := 8
+	var nz := 4
 	for iz in range(nz):
 		var tz0 := float(iz) / float(nz)
 		var tz1 := float(iz + 1) / float(nz)
@@ -315,6 +317,8 @@ func _add_cove_beach(parent: Node3D, width: float, depth: float, pos: Vector3, m
 	mi.material_override = mat
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 520.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	parent.add_child(mi)
 
 func _cove_pt(tx: float, tz: float, width: float, depth: float, seed_v: float) -> Vector3:
@@ -334,8 +338,8 @@ func _build_boat_cave_shell(parent: Node3D, mouth_w: float, mouth_h: float, dept
 	st_inner.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st_outer.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var slices := 12
-	var arch_segs := 14
+	var slices := 8
+	var arch_segs := 10
 	var floor_y := -5.2
 	var back_z := mouth_z - depth
 
@@ -463,13 +467,17 @@ func _build_boat_cave_shell(parent: Node3D, mouth_w: float, mouth_h: float, dept
 	var mi_in := MeshInstance3D.new()
 	mi_in.mesh = st_inner.commit()
 	mi_in.material_override = inner_mat
-	mi_in.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi_in.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi_in.visibility_range_end = 420.0
+	mi_in.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	parent.add_child(mi_in)
 
 	var mi_out := MeshInstance3D.new()
 	mi_out.mesh = st_outer.commit()
 	mi_out.material_override = outer_mat
-	mi_out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi_out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi_out.visibility_range_end = 900.0
+	mi_out.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	parent.add_child(mi_out)
 
 	# Hollow, non-blocking StaticBody3D collider framing left wall, right wall, ceiling arch, and back wall.
@@ -504,8 +512,8 @@ func _build_sculpted_sea_arch(parent: Node3D, span_w: float, arch_h: float, dept
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var arch_segs := 18
-	var ring_segs := 10
+	var arch_segs := 12
+	var ring_segs := 8
 	var hw := span_w * 0.5
 	var floor_y := -5.5
 	var base_rad := 5.8
@@ -555,6 +563,8 @@ func _build_sculpted_sea_arch(parent: Node3D, span_w: float, arch_h: float, dept
 	mi.mesh = st.commit()
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mi.visibility_range_end = 950.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	parent.add_child(mi)
 
 	# Hollow arch collider: left pillar, right pillar, upper span only (water channel completely open!)
@@ -564,10 +574,62 @@ func _build_sculpted_sea_arch(parent: Node3D, span_w: float, arch_h: float, dept
 	_add_static_box(col_body, Vector3(base_rad * 1.4, arch_h + 10.0, depth * 1.1), Vector3(pillar_x, arch_h * 0.5 - 2.0, center_z))
 	_add_static_box(col_body, Vector3(span_w + base_rad * 2.2, 6.2, depth * 0.9), Vector3(0.0, arch_h + 3.4, center_z))
 
+const NO_SHADOW_PROPS := {
+	"beach_grass_tuft": true,
+	"coastal_bush": true,
+	"pier_bollard_lamp": true,
+	"coastal_boulder_a": true,
+	"coastal_boulder_b": true,
+}
+
+static func _prop_cull_dist(asset_name: String) -> float:
+	match asset_name:
+		"beach_grass_tuft":
+			return 120.0
+		"coastal_bush":
+			return 150.0
+		"pier_bollard_lamp":
+			return 160.0
+		"coastal_boulder_a", "coastal_boulder_b":
+			return 240.0
+		_:
+			return 320.0
+
+static func _set_node_cull(node: Node, max_dist: float, cast_shadow := -1) -> void:
+	if node is GeometryInstance3D:
+		var gi := node as GeometryInstance3D
+		gi.visibility_range_end = max_dist
+		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if cast_shadow >= 0:
+			gi.cast_shadow = cast_shadow as GeometryInstance3D.ShadowCastingSetting
+	for ch in node.get_children():
+		_set_node_cull(ch, max_dist, cast_shadow)
+
+## Batches identical primitive meshes into a single MultiMeshInstance3D.
+func _add_mesh_batch(root: Node3D, mesh: Mesh, material: Material, transforms: Array[Transform3D],
+		max_dist: float, cast_shadow: bool) -> void:
+	if transforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = material
+	mmi.visibility_range_end = max_dist
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mmi)
+
 ## Batches identical WorldPropAssets into a single MultiMeshInstance3D per asset name to stay draw-call optimal.
 func _add_prop_batch(root: Node3D, asset_name: String, transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
+	var cull_dist := _prop_cull_dist(asset_name)
+	var force_no_shadow := NO_SHADOW_PROPS.has(asset_name)
 	var submeshes := WorldPropAssets.get_submeshes(asset_name)
 	for sm: Dictionary in submeshes:
 		var mm := MultiMesh.new()
@@ -580,9 +642,10 @@ func _add_prop_batch(root: Node3D, asset_name: String, transforms: Array[Transfo
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.material_override = sm["material"] as Material
-		mmi.visibility_range_end = 420.0
+		mmi.visibility_range_end = cull_dist
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(sm["cast_shadow"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var allow_shadow := (not force_no_shadow) and bool(sm["cast_shadow"])
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mmi)
 
 func _prop_tf(pos: Vector3, yaw := 0.0, sc := 1.0) -> Transform3D:
@@ -591,9 +654,10 @@ func _prop_tf(pos: Vector3, yaw := 0.0, sc := 1.0) -> Transform3D:
 func _add_waterfall_mist(root: Node3D, pos: Vector3, width: float) -> void:
 	var gp := GPUParticles3D.new()
 	gp.position = pos
-	gp.amount = 32
-	gp.lifetime = 1.7
-	gp.visibility_range_end = 420.0
+	gp.amount = 20
+	gp.lifetime = 1.6
+	gp.visibility_range_end = 260.0
+	gp.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -618,23 +682,31 @@ func _add_waterfall_mist(root: Node3D, pos: Vector3, width: float) -> void:
 func _build_mystery_pier(root: Node3D) -> void:
 	var shack := Build.facade(Color(0.76, 0.32, 0.28), "stucco")
 	var neon := Build.glow(Color(1.0, 0.65, 0.18), 1.7)
-	Build.add_solid_box(root, Vector3(6.5, 0.4, 42.0), Vector3(0.0, 2.4, 18.0), _mat_wood)
-	Build.add_solid_box(root, Vector3(0.18, 0.95, 42.0), Vector3(-3.15, 3.05, 18.0), _mat_wood)
-	Build.add_solid_box(root, Vector3(0.18, 0.95, 42.0), Vector3(3.15, 3.05, 18.0), _mat_wood)
+	_set_node_cull(Build.add_solid_box(root, Vector3(6.5, 0.4, 42.0), Vector3(0.0, 2.4, 18.0), _mat_wood), 520.0)
+	_set_node_cull(Build.add_solid_box(root, Vector3(0.18, 0.95, 42.0), Vector3(-3.15, 3.05, 18.0), _mat_wood), 340.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.add_solid_box(root, Vector3(0.18, 0.95, 42.0), Vector3(3.15, 3.05, 18.0), _mat_wood), 340.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var lamps: Array[Transform3D] = []
+	var pilings: Array[Transform3D] = []
 	for i in range(6):
 		var pz := 2.0 + float(i) * 7.2
-		Build.put_cyl(root, 0.35, 5.5, Vector3(-2.6, -0.2, pz), _mat_wood)
-		Build.put_cyl(root, 0.35, 5.5, Vector3(2.6, -0.2, pz), _mat_wood)
+		pilings.append(Transform3D(Basis.IDENTITY, Vector3(-2.6, -0.2, pz)))
+		pilings.append(Transform3D(Basis.IDENTITY, Vector3(2.6, -0.2, pz)))
 		if i % 2 == 0:
 			lamps.append(_prop_tf(Vector3(-2.8, 2.6, pz)))
 			lamps.append(_prop_tf(Vector3(2.8, 2.6, pz)))
+	var pile_mesh := CylinderMesh.new()
+	pile_mesh.top_radius = 0.35
+	pile_mesh.bottom_radius = 0.35
+	pile_mesh.height = 5.5
+	pile_mesh.radial_segments = 8
+	pile_mesh.rings = 1
+	_add_mesh_batch(root, pile_mesh, _mat_wood, pilings, 460.0, false)
 	_add_prop_batch(root, "pier_bollard_lamp", lamps)
 	_add_prop_batch(root, "palm_tree_curved", [_prop_tf(Vector3(-5.8, -0.1, -2.5), 0.4, 1.0), _prop_tf(Vector3(-12.0, -0.2, -5.0), 1.2, 0.9)])
 	_add_prop_batch(root, "palm_tree_tall", [_prop_tf(Vector3(5.8, -0.1, -2.0), -0.3, 1.08)])
 	_add_prop_batch(root, "coastal_boulder_b", [_prop_tf(Vector3(-14.5, -0.4, 2.5), 0.7, 1.7), _prop_tf(Vector3(15.0, -0.3, 1.5), 2.1, 1.6)])
-	Build.add_solid_box(root, Vector3(5.0, 3.6, 5.5), Vector3(0.0, 4.4, 32.0), shack)
-	Build.put_box(root, Vector3(5.4, 0.35, 5.9), Vector3(0.0, 6.2, 32.0), neon)
+	_set_node_cull(Build.add_solid_box(root, Vector3(5.0, 3.6, 5.5), Vector3(0.0, 4.4, 32.0), shack), 520.0)
+	_set_node_cull(Build.put_box(root, Vector3(5.4, 0.35, 5.9), Vector3(0.0, 6.2, 32.0), neon), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var inter := Interactable3D.new()
 	inter.position = Vector3(0.0, 3.4, 28.0)
 	inter.prompt_text = "Mystery Pier Snack Stand (Heal)"
@@ -651,8 +723,8 @@ func _build_shipwreck_cove(root: Node3D) -> void:
 	hull_pivot.position = Vector3(0.0, 1.2, 8.0)
 	hull_pivot.rotation = Vector3(0.14, 0.35, 0.32)
 	root.add_child(hull_pivot)
-	Build.add_solid_box(hull_pivot, Vector3(9.0, 5.2, 34.0), Vector3.ZERO, _mat_rust)
-	Build.add_solid_box(hull_pivot, Vector3(6.2, 4.5, 7.5), Vector3(0.0, 4.4, -8.0), _mat_rust)
+	_set_node_cull(Build.add_solid_box(hull_pivot, Vector3(9.0, 5.2, 34.0), Vector3.ZERO, _mat_rust), 700.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	_set_node_cull(Build.add_solid_box(hull_pivot, Vector3(6.2, 4.5, 7.5), Vector3(0.0, 4.4, -8.0), _mat_rust), 700.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_add_prop_batch(root, "coastal_boulder_b", [
 		_prop_tf(Vector3(-18.0, -0.4, 4.0), 0.5, 1.8),
 		_prop_tf(Vector3(19.0, -0.4, 6.0), 1.9, 1.9),
@@ -688,17 +760,17 @@ func _build_smuggler_cave(root: Node3D) -> void:
 	_add_sculpted_cliff(root, Vector3(30.0, 28.0, 26.0), Vector3(26.0, 10.0, 12.0), _mat_cliff_dark, 21.6, true, -0.25, 0.20)
 	_add_sculpted_cliff(root, Vector3(36.0, 22.0, 24.0), Vector3(0.0, 8.5, -14.0), _mat_cliff, 24.2, true, 0.08, 0.12)
 	# Subtle timber smuggler landing platform along back wall (high enough & out of main channel entry)
-	Build.add_solid_box(root, Vector3(8.5, 0.45, 6.0), Vector3(-3.0, 1.1, -1.5), _mat_wood)
-	Build.put_cyl(root, 0.25, 3.8, Vector3(-6.2, -0.6, 0.8), _mat_wood)
-	Build.put_cyl(root, 0.25, 3.8, Vector3(0.2, -0.6, 0.8), _mat_wood)
+	_set_node_cull(Build.add_solid_box(root, Vector3(8.5, 0.45, 6.0), Vector3(-3.0, 1.1, -1.5), _mat_wood), 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.put_cyl(root, 0.25, 3.8, Vector3(-6.2, -0.6, 0.8), _mat_wood, 6), 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.put_cyl(root, 0.25, 3.8, Vector3(0.2, -0.6, 0.8), _mat_wood, 6), 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_add_prop_batch(root, "pier_bollard_lamp", [
 		_prop_tf(Vector3(-6.0, 1.35, 0.8)),
 		_prop_tf(Vector3(0.4, 1.35, 0.8)),
 	])
 	# Warm lantern bounce inside the cavern mouth for inviting GTA/RDR2 readability
 	var mouth_glow := Build.glow(Color(1.0, 0.62, 0.22), 2.4)
-	Build.put_sphere(root, 0.42, Vector3(-7.6, 3.4, 24.0), mouth_glow)
-	Build.put_sphere(root, 0.42, Vector3(7.6, 3.4, 24.0), mouth_glow)
+	_set_node_cull(Build.put_sphere(root, 0.42, Vector3(-7.6, 3.4, 24.0), mouth_glow), 260.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.put_sphere(root, 0.42, Vector3(7.6, 3.4, 24.0), mouth_glow), 260.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	# Coastal mouth boulders (strictly outside the 16m navigable channel!)
 	_add_prop_batch(root, "coastal_boulder_b", [
 		_prop_tf(Vector3(-12.5, -0.6, 33.5), 0.4, 2.3),
@@ -718,19 +790,27 @@ func _build_basalt_stacks(root: Node3D) -> void:
 	_build_boat_cave_shell(root, 14.0, 9.0, 32.0, 28.0, _mat_basalt, _mat_basalt_cavern, 31.4, 7.5, 16.0)
 	_add_sculpted_cliff(root, Vector3(26.0, 28.0, 24.0), Vector3(-23.0, 10.0, 12.0), _mat_basalt, 33.0, true, 0.22, 0.14)
 	_add_sculpted_cliff(root, Vector3(26.0, 30.0, 24.0), Vector3(24.0, 11.0, 10.0), _mat_basalt, 35.8, true, -0.18, 0.14)
-	# Iconic hexagonal basalt organ-pipe sea stacks flanking outside the boat channel
+	# Iconic hexagonal basalt organ-pipe sea stacks flanking outside the boat channel (batched MultiMesh)
+	var stack_mesh := CylinderMesh.new()
+	stack_mesh.top_radius = 2.1
+	stack_mesh.bottom_radius = 2.1
+	stack_mesh.height = 1.0
+	stack_mesh.radial_segments = 6
+	stack_mesh.rings = 1
+	var stack_tfs: Array[Transform3D] = []
 	for i in range(14):
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var ox := side * (11.5 + float((i / 2) % 4) * 4.4)
 		var oz := 14.0 + float((i / 2)) * 3.8
 		var h := 10.0 + float((i * 7) % 18)
-		Build.put_cyl(root, 2.1, h, Vector3(ox, h * 0.42 - 4.0, oz), _mat_basalt, 6)
+		stack_tfs.append(Transform3D(Basis.IDENTITY, Vector3(ox, h * 0.42 - 4.0, oz)).scaled_local(Vector3(1.0, h, 1.0)))
+	_add_mesh_batch(root, stack_mesh, _mat_basalt, stack_tfs, 750.0, false)
 	# Overlook wooden ramp on the upper headland flank
 	var ramp := Node3D.new()
 	ramp.position = Vector3(-18.0, 18.0, -4.0)
 	ramp.rotation.x = -0.28
 	root.add_child(ramp)
-	Build.add_solid_box(ramp, Vector3(6.0, 0.4, 14.0), Vector3.ZERO, _mat_wood)
+	_set_node_cull(Build.add_solid_box(ramp, Vector3(6.0, 0.4, 14.0), Vector3.ZERO, _mat_wood), 520.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 func _build_highlands_falls(root: Node3D, base_y: float) -> void:
 	var wmat := Build.waterfall_mat()
@@ -740,8 +820,8 @@ func _build_highlands_falls(root: Node3D, base_y: float) -> void:
 	_add_sculpted_cliff(root, Vector3(34.0, drop + 8.0, 18.0), Vector3(0.0, -drop * 0.5 + 1.0, -10.0), _mat_cliff, 41.2, true, 0.0, 0.12)
 	_add_sculpted_cliff(root, Vector3(22.0, drop + 12.0, 22.0), Vector3(-22.0, -drop * 0.5 + 3.0, -2.0), _mat_moss, 43.7, true, 0.35, 0.16)
 	_add_sculpted_cliff(root, Vector3(22.0, drop + 10.0, 20.0), Vector3(22.0, -drop * 0.5 + 2.0, -2.0), _mat_cliff_dark, 46.1, true, -0.32, 0.16)
-	Build.put_box(root, Vector3(8.5, drop, 0.65), Vector3(0.0, -drop * 0.5, -0.5), wmat)
-	Build.put_cyl(root, 6.2, 1.2, Vector3(0.0, -drop + 0.6, 2.5), foam)
+	_set_node_cull(Build.put_box(root, Vector3(8.5, drop, 0.65), Vector3(0.0, -drop * 0.5, -0.5), wmat), 780.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.put_cyl(root, 6.2, 1.2, Vector3(0.0, -drop + 0.6, 2.5), foam, 8), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_add_waterfall_mist(root, Vector3(0.0, -drop + 1.2, 2.8), 8.5)
 	_add_prop_batch(root, "coastal_boulder_b", [
 		_prop_tf(Vector3(-11.0, -drop + 0.2, 5.0), 0.5, 2.0),
@@ -759,15 +839,16 @@ func _build_blacksand_spit(root: Node3D) -> void:
 	_add_sculpted_cliff(root, Vector3(20.0, 14.0, 16.0), Vector3(25.0, 3.5, -4.0), _mat_basalt, 55.6, true, -0.35)
 	var bone := Build.matte(Color(0.84, 0.80, 0.72), 0.85)
 	var fire := Build.glow(Color(1.0, 0.48, 0.12), 2.2)
+	var rib_mesh := BoxMesh.new()
+	rib_mesh.size = Vector3(0.7, 7.2, 0.7)
+	var rib_tfs: Array[Transform3D] = []
 	for i in range(6):
 		var z := -10.0 + float(i) * 4.5
 		for side: float in [-1.0, 1.0]:
-			var rib := Node3D.new()
-			rib.position = Vector3(side * 4.2, 3.2, z)
-			rib.rotation.z = side * 0.42
-			root.add_child(rib)
-			Build.put_box(rib, Vector3(0.7, 7.2, 0.7), Vector3.ZERO, bone)
-	Build.put_sphere(root, 1.1, Vector3(0.0, 0.7, 2.0), fire)
+			var rib_basis := Basis(Vector3.BACK, side * 0.42)
+			rib_tfs.append(Transform3D(rib_basis, Vector3(side * 4.2, 3.2, z)))
+	_add_mesh_batch(root, rib_mesh, bone, rib_tfs, 520.0, false)
+	_set_node_cull(Build.put_sphere(root, 1.1, Vector3(0.0, 0.7, 2.0), fire), 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 func _build_glowworm_cave(root: Node3D) -> void:
 	# Boat-accessible sea cave #2: 15m W x 9.5m H mouth at y = 0.0, 36m deep bioluminescent cavern
@@ -776,11 +857,24 @@ func _build_glowworm_cave(root: Node3D) -> void:
 	_add_sculpted_cliff(root, Vector3(26.0, 26.0, 24.0), Vector3(24.0, 9.0, 11.0), _mat_basalt, 66.9, true, -0.24, 0.18)
 	var glow_a := Build.glow(Color(0.25, 0.95, 1.0), 2.6)
 	var glow_b := Build.glow(Color(0.68, 0.42, 1.0), 2.3)
+	var orb_mesh := SphereMesh.new()
+	orb_mesh.radius = 0.36
+	orb_mesh.height = 0.72
+	orb_mesh.radial_segments = 6
+	orb_mesh.rings = 4
+	var tfs_a: Array[Transform3D] = []
+	var tfs_b: Array[Transform3D] = []
 	for i in range(18):
 		var gx := (float(i % 6) - 2.5) * 2.1
 		var gz := -2.0 + float(i / 6) * 11.0
 		var gy := 7.8 + cos(gx * 0.28) * 1.4
-		Build.put_sphere(root, 0.36, Vector3(gx, gy, gz), glow_a if i % 2 == 0 else glow_b)
+		var tf := Transform3D(Basis.IDENTITY, Vector3(gx, gy, gz))
+		if i % 2 == 0:
+			tfs_a.append(tf)
+		else:
+			tfs_b.append(tf)
+	_add_mesh_batch(root, orb_mesh, glow_a, tfs_a, 240.0, false)
+	_add_mesh_batch(root, orb_mesh, glow_b, tfs_b, 240.0, false)
 	_add_prop_batch(root, "coastal_boulder_b", [
 		_prop_tf(Vector3(-12.0, -0.6, 31.5), 0.9, 2.2),
 		_prop_tf(Vector3(12.2, -0.6, 31.5), 2.5, 2.1),
@@ -792,12 +886,12 @@ func _build_twin_falls(root: Node3D, base_y: float) -> void:
 	_add_sculpted_cliff(root, Vector3(36.0, drop + 8.0, 16.0), Vector3(0.0, -drop * 0.5 + 1.5, -10.0), _mat_moss, 71.4, true, 0.0, 0.14)
 	_add_sculpted_cliff(root, Vector3(20.0, drop + 10.0, 20.0), Vector3(-22.0, -drop * 0.5 + 2.5, 0.0), _mat_cliff, 73.9, true, 0.32, 0.16)
 	_add_sculpted_cliff(root, Vector3(20.0, drop + 10.0, 20.0), Vector3(22.0, -drop * 0.5 + 2.5, 0.0), _mat_cliff_dark, 76.2, true, -0.32, 0.16)
-	Build.add_solid_box(root, Vector3(24.0, 3.0, 12.0), Vector3(0.0, 0.5, -2.0), _mat_moss)
+	_set_node_cull(Build.add_solid_box(root, Vector3(24.0, 3.0, 12.0), Vector3(0.0, 0.5, -2.0), _mat_moss), 780.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	for sx: float in [-5.5, 5.5]:
-		Build.put_box(root, Vector3(4.2, drop, 0.55), Vector3(sx, -drop * 0.5, 4.2), wmat)
+		_set_node_cull(Build.put_box(root, Vector3(4.2, drop, 0.55), Vector3(sx, -drop * 0.5, 4.2), wmat), 780.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_add_waterfall_mist(root, Vector3(0.0, -drop + 1.2, 4.5), 14.5)
 	# Walkable dry secret ledge behind the twin water curtains
-	Build.add_solid_box(root, Vector3(16.0, 0.6, 5.0), Vector3(0.0, -drop + 2.2, 0.2), _mat_moss)
+	_set_node_cull(Build.add_solid_box(root, Vector3(16.0, 0.6, 5.0), Vector3(0.0, -drop + 2.2, 0.2), _mat_moss), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 func _build_cliff_skywalk(root: Node3D) -> void:
 	var steel := Build.metal(Color(0.32, 0.36, 0.42), 0.7, 0.35)
@@ -807,13 +901,13 @@ func _build_cliff_skywalk(root: Node3D) -> void:
 	_add_sculpted_cliff(root, Vector3(22.0, 22.0, 18.0), Vector3(-22.0, -10.5, -4.0), _mat_cliff_dark, 84.1, true, 0.32, 0.14)
 	_add_sculpted_cliff(root, Vector3(22.0, 22.0, 18.0), Vector3(22.0, -10.5, -4.0), _mat_cliff, 86.7, true, -0.32, 0.14)
 	# Cantilevered glass-and-steel deck jutting out over the coastal drop
-	Build.add_solid_box(root, Vector3(10.0, 0.35, 16.0), Vector3(0.0, 1.2, 8.0), glass)
-	Build.add_solid_box(root, Vector3(0.35, 1.2, 16.0), Vector3(-5.0, 1.8, 8.0), steel)
-	Build.add_solid_box(root, Vector3(0.35, 1.2, 16.0), Vector3(5.0, 1.8, 8.0), steel)
-	Build.add_solid_box(root, Vector3(10.0, 1.2, 0.35), Vector3(0.0, 1.8, 16.0), steel)
+	_set_node_cull(Build.add_solid_box(root, Vector3(10.0, 0.35, 16.0), Vector3(0.0, 1.2, 8.0), glass), 520.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.add_solid_box(root, Vector3(0.35, 1.2, 16.0), Vector3(-5.0, 1.8, 8.0), steel), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.add_solid_box(root, Vector3(0.35, 1.2, 16.0), Vector3(5.0, 1.8, 8.0), steel), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.add_solid_box(root, Vector3(10.0, 1.2, 0.35), Vector3(0.0, 1.8, 16.0), steel), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	for sx: float in [-4.5, 4.5]:
 		var strut := Node3D.new()
 		strut.position = Vector3(sx, -2.5, 6.0)
 		strut.rotation.x = 0.65
 		root.add_child(strut)
-		Build.put_box(strut, Vector3(0.45, 0.45, 12.0), Vector3.ZERO, steel)
+		_set_node_cull(Build.put_box(strut, Vector3(0.45, 0.45, 12.0), Vector3.ZERO, steel), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)

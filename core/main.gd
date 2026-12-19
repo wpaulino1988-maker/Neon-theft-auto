@@ -61,6 +61,7 @@ func _ready() -> void:
 
 	if traffic_mgr != null:
 		traffic_mgr.set_process(false)
+		traffic_mgr.set_physics_process(false)
 		traffic_mgr.visible = false
 	if get_node_or_null("IntersectionController") == null:
 		var ic: Node3D = IntersectionControllerScript.new() as Node3D
@@ -87,10 +88,10 @@ func _ready() -> void:
 		jd.set("economy", econ)
 		add_child(jd)
 
+	var ui_parent := get_node_or_null("UI")
 	if get_node_or_null("UI/JobHUD") == null:
 		var jhud: CanvasLayer = JobHUDScript.new()
 		jhud.name = "JobHUD"
-		var ui_parent := get_node_or_null("UI")
 		if ui_parent != null:
 			ui_parent.add_child(jhud)
 		else:
@@ -112,9 +113,8 @@ func _ready() -> void:
 	if OS.is_debug_build() and get_node_or_null("UI/PerfMonitorHUD") == null:
 		var perf_hud: CanvasLayer = PerfMonitorHUDScript.new()
 		perf_hud.name = "PerfMonitorHUD"
-		var ui_root := get_node_or_null("UI")
-		if ui_root != null:
-			ui_root.add_child(perf_hud)
+		if ui_parent != null:
+			ui_parent.add_child(perf_hud)
 		else:
 			add_child(perf_hud)
 
@@ -123,7 +123,10 @@ func _ready() -> void:
 		rg_overlay.name = "RoadGraphDebugOverlay"
 		add_child(rg_overlay)
 
-	if DisplayServer.get_name() != "headless":
+	var is_headless := DisplayServer.get_name() == "headless"
+	if is_headless:
+		set_process(false)
+	elif SettingsManager.get_effective_quality() != "low":
 		var prewarmer: Node3D = ShaderPrewarmerScript.new()
 		prewarmer.name = "ShaderPrewarmer"
 		add_child(prewarmer)
@@ -132,7 +135,7 @@ func _ready() -> void:
 	GameSession.set_paused(false)
 	GameSession.notify("Welcome to FreeRoam Base World! [M] Map  |  [P] Sandbox  |  [V] Exo-Suit  |  [Esc] Menu", 5.5, "info")
 
-	if DisplayServer.get_name() != "headless":
+	if not is_headless:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _ensure_module(parent_node: Node, mod_name: String, script_res: GDScript) -> Node:
@@ -159,8 +162,6 @@ func _spawn_starter_fleet() -> void:
 	VehicleSpawner.spawn(vehicles_root, "prop_plane", Vector3(-690.0, 2.5, 508.0), PI * 0.5)
 
 func _process(delta: float) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
 	_perf_timer += delta
 	if _perf_timer < 30.0:
 		return

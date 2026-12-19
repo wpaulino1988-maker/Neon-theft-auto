@@ -72,11 +72,30 @@ func _apply_display() -> void:
 	if vp != null:
 		var quality := get_effective_quality()
 		if quality == "low":
+			RenderingServer.directional_shadow_atlas_set_size(1024, false)
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-		else:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = 0.65
+			vp.mesh_lod_threshold = 3.0
+			vp.use_occlusion_culling = true
+			vp.positional_shadow_atlas_size = 512
+		elif quality == "high":
+			RenderingServer.directional_shadow_atlas_set_size(4096, false)
 			vp.msaa_3d = Viewport.MSAA_2X
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = 1.0
+			vp.mesh_lod_threshold = 1.0
+			vp.positional_shadow_atlas_size = 4096
+		else:
+			RenderingServer.directional_shadow_atlas_set_size(2048, false)
+			vp.msaa_3d = Viewport.MSAA_2X
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = 1.0
+			vp.mesh_lod_threshold = 1.0
+			vp.positional_shadow_atlas_size = 2048
 
 func _apply_audio() -> void:
 	_set_bus_linear("Master", master_volume)

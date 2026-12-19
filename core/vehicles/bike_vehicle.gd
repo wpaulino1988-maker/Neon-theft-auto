@@ -7,11 +7,12 @@ const IMPACT_WOBBLE_DURATION: float = 0.55
 const GROUND_CLIP_DEPTH_M := 3.5
 const VOID_FALL_Y_M := -30.0
 const GROUND_RECOVER_COOLDOWN_S := 0.5
+const GROUND_RECOVER_POLL_INTERVAL := 0.15
 
 @export var display_name := "Apex Street Bike"
 @export var model_id := ""
 @export var paint_hex := 0x16a34a
-@export var engine_power := 1650.0
+@export var engine_power := 1950.0
 @export var max_speed_mps := 48.0
 
 var driver: Node3D = null
@@ -27,7 +28,7 @@ var custom_painted := false
 var _wheels: Array[VehicleWheel3D] = []
 var _visual: Node3D = null
 var _size_m := Vector3(0.75, 1.05, 2.2)
-var _base_power := 1250.0
+var _base_power := 1950.0
 var _base_max_speed := 48.0
 var _base_grip := 3.4
 var _base_stiffness := 180.0
@@ -36,10 +37,13 @@ var _boost_mult := 1.35
 var _park_settle_t := 0.0
 var _underglow_light: OmniLight3D = null
 var _npc_sensor: VehicleNpcHitSensor = null
+var _sensor_active: bool = true
 var _impact_wobble_timer: float = 0.0
 var _impact_wobble_side: float = 1.0
 var _impact_wobble_amp: float = 0.0
 var _ground_recover_cd: float = 0.0
+var _ground_check_accum: float = 0.0
+var _smoothed_lean: float = 0.0
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -215,11 +219,19 @@ func repair_full() -> void:
 		if custom_painted:
 			_apply_paint_tint(paint_hex)
 
+func _set_npc_sensor_active(active: bool) -> void:
+	if _sensor_active == active:
+		return
+	_sensor_active = active
+	if _npc_sensor != null:
+		_npc_sensor.set_sensor_enabled(active)
+
 func take_damage(amount: float) -> void:
 	if wrecked:
 		return
 	_park_settle_t = 0.0
 	sleeping = false
+	_set_npc_sensor_active(true)
 	hp = maxf(0.0, hp - amount)
 	if hp <= 0.0:
 		wrecked = true
@@ -232,6 +244,8 @@ func enter_seat(actor: Node3D) -> void:
 	_park_settle_t = 0.0
 	can_sleep = false
 	sleeping = false
+	_set_npc_sensor_active(true)
+	brake = 0.0
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
@@ -268,28 +282,35 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if driver == null or wrecked or controls_locked:
+		if sleeping:
+			_set_npc_sensor_active(false)
+			return
+		_set_npc_sensor_active(true)
 		engine_force = 0.0
 		brake = 30.0
-		if driver == null or wrecked:
+		if (driver == null or wrecked) and not can_sleep:
 			can_sleep = true
-		if sleeping:
-			return
-		var wheel_grounded := false
-		for w: VehicleWheel3D in _wheels:
-			if is_instance_valid(w) and w.is_in_contact():
-				wheel_grounded = true
-				break
-		if wheel_grounded and linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004 and absf(global_transform.basis.y.y) > 0.995:
-			_park_settle_t += delta
-			if _park_settle_t >= 0.8:
-				linear_velocity = Vector3.ZERO
-				angular_velocity = Vector3.ZERO
-				sleeping = true
-				return
+		if linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004 and absf(global_transform.basis.y.y) > 0.995:
+			var wheel_grounded := false
+			for w: VehicleWheel3D in _wheels:
+				if is_instance_valid(w) and w.is_in_contact():
+					wheel_grounded = true
+					break
+			if wheel_grounded:
+				_park_settle_t += delta
+				if _park_settle_t >= 0.8:
+					linear_velocity = Vector3.ZERO
+					angular_velocity = Vector3.ZERO
+					sleeping = true
+					_set_npc_sensor_active(false)
+					return
+			else:
+				_park_settle_t = 0.0
 		else:
 			_park_settle_t = 0.0
 	else:
 		_park_settle_t = 0.0
+		_set_npc_sensor_active(true)
 
 	_check_ground_recovery(delta)
 
@@ -304,14 +325,15 @@ func _physics_process(delta: float) -> void:
 
 	# Active upright gyro stabilization torque in local space so stability is heading-independent
 	var up := global_transform.basis.y
-	var target_lean := -steering * clampf(linear_velocity.length() / 16.0, 0.0, 0.8) * 0.65 + wobble_lean
-	var desired_up := (Vector3.UP + global_transform.basis.x * target_lean).normalized()
+	var raw_lean := -steering * clampf(linear_velocity.length() / 13.0, 0.0, 0.92) * 0.72 + wobble_lean
+	_smoothed_lean = lerpf(_smoothed_lean, raw_lean, 1.0 - exp(-10.0 * delta))
+	var desired_up := (Vector3.UP + global_transform.basis.x * _smoothed_lean).normalized()
 	var tilt_axis := up.cross(desired_up)
 	var local_ang := global_transform.basis.inverse() * angular_velocity
-	var local_damp := Vector3(local_ang.x * 22.0, 0.0, local_ang.z * 48.0)
-	var gyro_torque := tilt_axis * 480.0 - global_transform.basis * local_damp
-	if gyro_torque.length_squared() > 650.0 * 650.0:
-		gyro_torque = gyro_torque.normalized() * 650.0
+	var local_damp := Vector3(local_ang.x * 24.0, 0.0, local_ang.z * 52.0)
+	var gyro_torque := tilt_axis * 520.0 - global_transform.basis * local_damp
+	if gyro_torque.length_squared() > 720.0 * 720.0:
+		gyro_torque = gyro_torque.normalized() * 720.0
 	apply_torque(gyro_torque)
 
 func _check_ground_recovery(delta: float) -> void:
@@ -320,6 +342,13 @@ func _check_ground_recovery(delta: float) -> void:
 		return
 	if WorldRegistry.terrain_node == null:
 		return
+	if linear_velocity.y > -2.0:
+		_ground_check_accum += delta
+		if _ground_check_accum < GROUND_RECOVER_POLL_INTERVAL:
+			return
+		_ground_check_accum = 0.0
+	else:
+		_ground_check_accum = 0.0
 	var pos := global_position
 	var terrain_y := WorldRegistry.get_terrain_height(pos.x, pos.z)
 	if pos.y >= terrain_y - GROUND_CLIP_DEPTH_M and pos.y >= VOID_FALL_Y_M:
@@ -355,8 +384,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	var steer_in := cmd.steer
 
 	var spd := linear_velocity.length()
-	var speed_factor := clampf(1.0 - spd / (max_speed_mps * 1.4), 0.24, 1.0)
-	var bike_steer_rate := 12.0 if (absf(steer_in) < 0.05 or signf(steer_in) != signf(steering)) else 8.0
+	var speed_factor := clampf(1.0 - spd / (max_speed_mps * 1.4), 0.26, 1.0)
+	var bike_steer_rate := 14.0 if (absf(steer_in) < 0.05 or signf(steer_in) != signf(steering)) else 10.0
 	var wobble_offset: float = 0.0
 	if _impact_wobble_timer > 0.0:
 		var decay: float = _impact_wobble_timer / IMPACT_WOBBLE_DURATION
@@ -372,7 +401,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 			brake = 45.0 * _brake_mult
 		else:
 			brake = 0.0
-			engine_force = throttle * engine_power * boost if spd < max_speed_mps * boost else 0.0
+			var launch_mult := 1.0 + 0.28 * clampf(1.0 - spd / 12.0, 0.0, 1.0)
+			engine_force = throttle * engine_power * boost * launch_mult if spd < max_speed_mps * boost else 0.0
 	else:
 		engine_force = 0.0
 		brake = 4.0 * _brake_mult

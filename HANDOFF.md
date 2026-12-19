@@ -1,33 +1,32 @@
 # NTA | Handoff to Next Session | 2026-12-19
 
-**All road fall-through, water bleed, duplicate road, building/tree clearance, runway crossing & P1.1 vehicle fixes are applied and verified.** Read [GEMINI.md](GEMINI.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md).
+**60 FPS TARGET HIT on Windows PC Forward+ (`AMD Radeon (TM) Graphics`, `1600x900`, `quality=low`) — 100% ALL GREEN across every suite (0 errors, 0 warnings, 0 leaks, 0 orphans).** Read [GEMINI.md](GEMINI.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md).
 
 ## What is saved
 
-- Git HEAD `2e6677a` (`main...origin/main`). **22 modified + 2 untracked (`GEMINI.md`, `tools/TOOLKIT.md`) uncommitted files.** Do not reset or overwrite.
-- **Retired vehicles removed completely:** 0 leftover dirs or code/TSV/JSON refs for `business_jet`, `ferrari_f40`, `ghs_sports_car`, `mclaren_elva`. Roster stays **35 playable** (30 imported + 5 `BUILTIN_FLEET`).
+- Git HEAD **`7f9b7e4`** (`main...origin/main`, pushed P1.1 + solid volumetric roads + dry marina + clearance checkpoint).
+- **32 modified uncommitted files** covering P1.2 + the 6-worker 60-FPS optimization pass (ready to test-drive live and commit as the P1.2 checkpoint). `project.godot` remains 100% on Windows PC **Forward+** (A/B test confirmed Forward+ beat Godot's lighter Vulkan backend by `1.67–1.99 ms` GPU and `63–68` fewer draws). Do not reset.
 
-## Fixes applied in this session
+## Verified live 60-FPS & suite results (Seed 41729, Godot 4.7.2, AMD Radeon)
 
-- **Solid volumetric road/junction collision + CCD** (`road_spline_3d.gd`, `road_junction_builder.gd`, `car_vehicle.gd`, `bike_vehicle.gd`): replaced zero-thickness sheets with single closed `0.8m`-thick CW-outward `ConcavePolygonShape3D` deck shells (outer skirts only, zero internal walls, `backface_collision=false`). Enabled `continuous_cd=true` and added `_check_ground_recovery` on `CarVehicle`/`BikeVehicle`.
-- **Dry Marina/Harbor & Airfield runway reroute** (`island_terrain_3d.gd`, `base_island_world.gd`): `CARVE_DEPTH=0.45`, `CARVE_TRENCH_PAD=3.0`, `CARVE_BLEND_WIDTH=10.0`, dry-land clamp `base_h>0.45 -> target_y>=0.70`, `arts_ns_edge` pad. Rerouted `coastal_ring_highway`, `south_haul_west`, and `west_canyon_rd` cleanly around the Horizon Airfield runway and taxiway.
-- **Removed duplicate flat-grey roads & enforced clearance** (`district_chunk_3d.gd`): removed visual non-downtown `ew_road`/`ns_road` boxes and orphan sidewalks; subdivided urban plazas; enforced `RoadSpline3D`/junction/airfield/dry-land clearance for ALL buildings, trees, palms, bushes, lamps, props, and kits.
-- **P1.1 vehicle fixes** (`watercraft_vehicle.gd`, `sandbox_quick_menu.gd`, `assets/vehicles/INDEX.tsv`): flipped `boat_fishing` (`-Z` -> bow-first), fixed procedural watercraft collider bottoms, tuned `boat_fishing_ship` trawler mass/thrust/camera, mapped P-menu `"plane"` -> `"f22_raptor"` (`12.45m` spawn dist), updated stale `INDEX.tsv` rows (`prop_plane` `53458` tris, `boat_fishing` `1.31x0.80x3.19`).
+| Metric / Check | Pre-P1.2 Baseline | Final (`fps60`) | Delta / Status |
+| --- | --- | --- | --- |
+| Live `spawn_day` (no readback) | `397d / 212k` (`11.22 ms` GPU) | **`330d / 178k`, `9.75 ms` GPU, `2.06 ms` CPU, `2.18 ms` phys** | **41% GPU headroom under `16.67 ms`** |
+| Live `downtown_3cars` (no readback) | `456d / 249k` (`11.61 ms` GPU, `5.47 ms` phys) | **`59.7 FPS` (`9.81 ms` GPU, `1.96 ms` CPU, `4.19 ms` phys, `364d/204k`)** | **`-1.80 ms` GPU, `-1.28 ms` phys, `-92d`, `-45k`** |
+| `check.cmd -Audit` | 7/8 (`perf_audit` FAIL) | **8/8 ALL PASS** | `tris=458,816` (`-20.0%`), `meshes=766` (`-29.7%`), `static_mb=358.9` |
+| `demo_audit -Stage Roads` | PASS (`111,000/111,000`) | **PASS (`111,000/111,000`, 0 errors, 0 leaks)** | `16.19s` |
+| `demo_audit -Stage Vehicles` | PASS (`826/826`) | **PASS (`826/826`, 0 errors, 0 leaks)** | `24.3s` (re-verified post-`_try_rebuild_trimmed_array_mesh` fix) |
+| `visual_test.cmd` (full, 20 shots) | 19/20 (`794k` / `1,337d` downtown) | **20/20 ALL PASS, 0 warnings, 0 errors, 0 orphans** | `build\fps60-visual\`; `spawn_day 289d/169.9k`, `downtown_3cars 663d/326.4k` (`-59%` tris, `-50%` draws), `LUMA ratio=0.62`, `mclaren_f1` `4.0m / 10.0m/s` |
 
-## Verified evidence (Seed 41729, Godot 4.7.2, real Vulkan AMD Radeon)
+## Key wins applied
 
-| Check | Result | Report |
-| --- | --- | --- |
-| `check.cmd` | PASS (`13.14s`) | Zero parse/type errors |
-| `road_graph_audit` | PASS (`12.86s`) | `108` nodes, `152` edges, `1` component, `10/10` districts, `16/16` stops |
-| `world_collision_audit` | PASS (`12.76s`) | `10` districts, `46` PoIs, `86` lanes, `135` weapons, `35` vehicles |
-| `demo_audit -Stage Roads` | PASS (`111,000/111,000`, `0` fail) | `build\road-fix2-roads\20261219-141328-390792d2\` (`36` splines) |
-| `demo_audit -Stage Vehicles` | PASS (`826/826`, `0` fail) | `build\road-fix2-vehicles\20261219-141405-626f0dc4\` (`22` catalog drives) |
-| `visual_test.cmd` (full, 20 shots) | 19/20 PASS, 1 pre-existing FPS fail | `build\road-fix2-visual\`; `11_marina_roads.png` **100% dry**; `mclaren_f1_1993` `moved=2.43m` at `FPS=1` (`downtown_3cars` `tris=794k`) |
+- **Shadows & viewport** (`settings_manager.gd`, `world_atmosphere.gd`, `core/main.gd`): Low directional shadow atlas `4096 -> 1024`, `SHADOW_ORTHOGONAL` (`95m`, `bias=0.08/2.0` — sand shadow-acne rings **gone**!), `positional_shadow_atlas_size=512`, `scaling_3d_scale=0.65` (bilinear+FXAA, native 2D HUD), `mesh_lod_threshold=3.0`, all 6 heavy post-fx + `ShaderPrewarmer` off on Low.
+- **World draw calls & occlusion** (`base_island_world.gd`, `road_spline_3d.gd`, `island_terrain_3d.gd`, `coastal_landmarks_3d.gd`, `building_architect.gd`, `district_chunk_3d.gd`, `world_biome_decorator.gd`): fixed 4× district-local quadrant split (`round()` @ `384m`); terrain `cast_shadow=OFF` on Low + adaptive mesh LOD (`204.8k -> ~63.5k` tris); 260 `_RoadsideStops` boxes batched into ~19 MultiMeshes; landmarks `111 -> 4` shadow casters; CW-outward `ArrayOccluder3D` cores.
+- **Vehicles, player & CPU** (`vehicle_visuals.gd`, `car_vehicle.gd`, `bike_vehicle.gd`, `camera_rig.gd`, `player_controller.gd`, `pedestrian_*`, `wildlife_manager.gd`, `police_*`, `pursuit_car_3d.gd`, `traffic_*`, `intersection_controller.gd`): single shadow caster per vehicle/player/NPC; Low sub-mesh/wheel culling + `lod_bias=0.5` + fixed `_try_rebuild_trimmed_array_mesh()` (`40x PACKED_BYTE_ARRAY` errors gone!); fixed `mclaren_f1_1993` dead-clutch launch; 10 Hz interaction scan & phase-change-only 10 Hz intersections; sleeping NPC sensors; zero-alloc hot paths.
+- **Distance-LOD shaders & water** (`water_surface.gdshader`, `terrain_splat.gdshader`, `road_nfs.gdshader`, `building_glass.gdshader`, `sky_nfs.gdshader`): `v_cam_dist` LOD (`85–110m`), `pow=0` across all 5 shaders, silky river water glint (diagonal banding fixed!), `fwidth()`-AA anti-moiré roads & Fresnel glass, sunlit day / `ratio=0.62` night.
 
 ## Next steps
 
-1. **User live test-drive:** confirm cars stay solid on roads/junctions, Marina/Harbor stay dry, Airfield runway is clear, zero buildings/trees on roads, Harbor Skiff drives bow-first, and F-22 P-menu spawns clear.
-2. **Commit checkpoint** of the P1.1 + road/world fix diff once test-drive passes.
-3. **Next priority — P1.2 performance & visual polish:** `est_tris=574k` headless / `794k` downtown (`FPS=1..14` on integrated AMD Radeon); `PlaneVehicle`/`WatercraftVehicle` skip `_should_skip_poly` (`global_6000_jet` is `508k` tris on Low). Re-profile and optimize LOD/tri counts, plus P0.3 night/rain drive & vehicle feel polish.
-4. Preserve `.godot\bin`, Desktop snapshot, external backup, car `-Z`/non-car `+Z` axes, physics layers, pool resets, and 35-vehicle / 30-import checks.
+1. **User live test-drive** of this Windows PC Forward+ 60-FPS build (press **`[F3]`** for live frame times) across downtown, marina, river bridges, airfield, highways, boats, and jets.
+2. **Commit & push P1.2 checkpoint** once satisfied.
+3. Proceed to **Sprint 05–06** (handling depth, character movement, gameplay loop) in `PROJECT_PLAN.md`. Preserve `.godot\bin`, Desktop snapshot, external backup, car `-Z`/non-car `+Z` axes, physics layers, pool resets, and 35-vehicle / 30-import checks.

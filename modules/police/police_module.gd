@@ -8,9 +8,14 @@ extends Node3D
 signal wanted_changed(stars: int)
 
 const CRUISER_LOD0_DIST_SQ := 150.0 * 150.0
+const CRUISER_LOD0_DIST_LOW_SQ := 95.0 * 95.0
 const CRUISER_CULL_DIST_SQ := 400.0 * 400.0
+const CRUISER_CULL_DIST_LOW_SQ := 240.0 * 240.0
 const OFFICER_LOD0_DIST_SQ := 90.0 * 90.0
+const OFFICER_LOD0_DIST_LOW_SQ := 52.0 * 52.0
 const OFFICER_CULL_DIST_SQ := 175.0 * 175.0
+const OFFICER_CULL_DIST_LOW_SQ := 115.0 * 115.0
+const SHADOW_DIST_SQ := 28.0 * 28.0
 
 var enabled := true
 var wanted_stars := 0
@@ -129,6 +134,13 @@ func _create_officer(gun_glb: String) -> PedestrianAgent:
 	if w_mesh != null:
 		w_mesh.position = Vector3(0.28, 1.05, 0.35)
 		w_mesh.rotation.y = PI
+		var stack: Array[Node] = [w_mesh]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			if n is MeshInstance3D:
+				(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for c in n.get_children():
+				stack.append(c)
 		cop.add_child(w_mesh)
 	return cop
 
@@ -211,9 +223,10 @@ func _process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
 
-	# Staggered 4 Hz shared pursuit blackboard LOS update
+	# Staggered shared pursuit blackboard LOS update (4 Hz std, 2.5 Hz low)
 	_los_accum += delta
-	if _los_accum >= 0.25 and GameSession.active_pawn != null:
+	var los_interval: float = 0.4 if SettingsManager.get_effective_quality() == "low" else 0.25
+	if _los_accum >= los_interval and GameSession.active_pawn != null:
 		_los_accum = 0.0
 		_update_pursuit_blackboard(GameSession.active_pawn.global_position)
 
@@ -267,15 +280,20 @@ func _process(delta: float) -> void:
 				break
 
 func _update_lod(focus_pos: Vector3) -> void:
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	var cr_lod0_sq: float = CRUISER_LOD0_DIST_LOW_SQ if is_low else CRUISER_LOD0_DIST_SQ
+	var cr_cull_sq: float = CRUISER_CULL_DIST_LOW_SQ if is_low else CRUISER_CULL_DIST_SQ
+	var of_lod0_sq: float = OFFICER_LOD0_DIST_LOW_SQ if is_low else OFFICER_LOD0_DIST_SQ
+	var of_cull_sq: float = OFFICER_CULL_DIST_LOW_SQ if is_low else OFFICER_CULL_DIST_SQ
 	for i in range(_cruisers.size() - 1, -1, -1):
 		var c: PoliceCruiserAgent = _cruisers[i]
 		if not is_instance_valid(c):
 			_cruisers.remove_at(i)
 			continue
 		var d2: float = c.global_position.distance_squared_to(focus_pos)
-		if d2 > CRUISER_CULL_DIST_SQ:
+		if d2 > cr_cull_sq:
 			_release_cruiser(c)
-		elif d2 >= CRUISER_LOD0_DIST_SQ:
+		elif d2 >= cr_lod0_sq:
 			c.set_ai_lod(1)
 		else:
 			c.set_ai_lod(0)
@@ -285,12 +303,11 @@ func _update_lod(focus_pos: Vector3) -> void:
 			_officers.remove_at(i)
 			continue
 		var d2: float = o.global_position.distance_squared_to(focus_pos)
-		if d2 > OFFICER_CULL_DIST_SQ:
+		if d2 > of_cull_sq:
 			_release_officer(o)
-		elif d2 >= OFFICER_LOD0_DIST_SQ:
-			o.set_ai_lod(1)
 		else:
-			o.set_ai_lod(0)
+			o.set_ai_lod(1 if d2 >= of_lod0_sq else 0)
+			o.set_primary_shadow_enabled(not is_low or d2 <= SHADOW_DIST_SQ)
 
 func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 	has_los = false
@@ -347,7 +364,10 @@ func _spawn_officer(near_pos: Vector3, exact_pos := Vector3.INF) -> void:
 	if cop == null:
 		return
 	var cop_hp: float = 110.0 if wanted_stars >= 4 else 80.0
-	cop.reset_for_spawn(Vector3(sx, sy + 0.3, sz), cop_hp, false)
+	var sp := Vector3(sx, sy + 0.3, sz)
+	cop.reset_for_spawn(sp, cop_hp, false)
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	cop.set_primary_shadow_enabled(not is_low or sp.distance_squared_to(near_pos) <= SHADOW_DIST_SQ)
 	_officers.append(cop)
 
 func _spawn_cruiser(near_pos: Vector3) -> void:

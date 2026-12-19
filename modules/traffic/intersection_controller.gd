@@ -10,11 +10,15 @@ enum SignalState { GREEN, YELLOW, RED, ALL_RED }
 const GREEN_DURATION_SEC: float = 14.0
 const YELLOW_DURATION_SEC: float = 3.0
 const ALL_RED_DURATION_SEC: float = 1.8
+const PHASE_LEN_SEC: float = GREEN_DURATION_SEC + YELLOW_DURATION_SEC + ALL_RED_DURATION_SEC
+const TICK_INTERVAL_SEC: float = 0.10
 const SIGNAL_POLE_CULL_DIST_M: float = 190.0
 
 var _graph: RoadGraph = null
 var _controllers: Dictionary = {} # StringName (node_id) -> Dictionary
+var _controller_list: Array[Dictionary] = [] # Zero-alloc iteration cache
 var _signal_visuals: Dictionary = {} # StringName (node_id) -> Array[Dictionary]
+var _tick_accum: float = 0.0
 
 var _mat_green: StandardMaterial3D = null
 var _mat_yellow: StandardMaterial3D = null
@@ -35,6 +39,8 @@ func setup_from_road_graph(graph: RoadGraph, spawn_visuals: bool = true) -> void
 		_init_shared_visuals()
 	_graph = graph
 	_controllers.clear()
+	_controller_list.clear()
+	_tick_accum = 0.0
 	_clear_visuals()
 	if _graph == null:
 		return
@@ -45,12 +51,14 @@ func setup_from_road_graph(graph: RoadGraph, spawn_visuals: bool = true) -> void
 			continue
 		if node.phase_groups.is_empty():
 			continue
-		var phase_len: float = GREEN_DURATION_SEC + YELLOW_DURATION_SEC + ALL_RED_DURATION_SEC
-		var cycle_len: float = phase_len * float(node.phase_groups.size())
+		var group_count: int = node.phase_groups.size()
+		var cycle_len: float = PHASE_LEN_SEC * float(group_count)
 		# Deterministic stagger per intersection for rolling green waves.
 		var offset: float = fposmod(float(abs(node.node_id.hash()) % 997) * 0.37, cycle_len)
 		var state_dict: Dictionary = {
 			"node": node,
+			"group_count": group_count,
+			"cycle_len": cycle_len,
 			"cycle_time": offset,
 			"active_group": 0,
 			"group_state": SignalState.GREEN,
@@ -58,14 +66,22 @@ func setup_from_road_graph(graph: RoadGraph, spawn_visuals: bool = true) -> void
 			"last_phase_key": -1,
 		}
 		_controllers[node.node_id] = state_dict
+		_controller_list.append(state_dict)
 		if spawn_visuals:
 			_spawn_node_signal_heads(node)
 		_evaluate_node(state_dict, 0.0, true)
 
 
 func _process(delta: float) -> void:
-	for state_var: Variant in _controllers.values():
-		_evaluate_node(state_var as Dictionary, delta, false)
+	if _controller_list.is_empty():
+		return
+	_tick_accum += delta
+	if _tick_accum < TICK_INTERVAL_SEC:
+		return
+	var dt: float = _tick_accum
+	_tick_accum = 0.0
+	for state_dict: Dictionary in _controller_list:
+		_evaluate_node(state_dict, dt, false)
 
 
 ## Read-only query used by TrafficAgent3D and RoadGraph.did_cross_red_stop_line().
@@ -108,17 +124,15 @@ func is_crosswalk_walkable(node_id: StringName, crosswalk_idx: int) -> bool:
 
 
 func _evaluate_node(d: Dictionary, delta: float, force_visual: bool) -> void:
-	var node: RoadGraph.RoadNode = d["node"] as RoadGraph.RoadNode
-	var group_count: int = node.phase_groups.size()
+	var group_count: int = int(d["group_count"])
 	if group_count <= 0:
 		return
-	var phase_len: float = GREEN_DURATION_SEC + YELLOW_DURATION_SEC + ALL_RED_DURATION_SEC
-	var cycle_len: float = phase_len * float(group_count)
+	var cycle_len: float = float(d["cycle_len"])
 	var cycle_t: float = fposmod(float(d["cycle_time"]) + delta, cycle_len)
 	d["cycle_time"] = cycle_t
 
-	var active_g: int = mini(group_count - 1, int(floor(cycle_t / phase_len)))
-	var local_t: float = cycle_t - float(active_g) * phase_len
+	var active_g: int = mini(group_count - 1, int(floor(cycle_t / PHASE_LEN_SEC)))
+	var local_t: float = cycle_t - float(active_g) * PHASE_LEN_SEC
 
 	var g_state: SignalState = SignalState.GREEN
 	var time_in_state: float = local_t
@@ -136,26 +150,27 @@ func _evaluate_node(d: Dictionary, delta: float, force_visual: bool) -> void:
 	var phase_key: int = active_g * 10 + int(g_state)
 	if force_visual or phase_key != int(d["last_phase_key"]):
 		d["last_phase_key"] = phase_key
-		_sync_node_visuals(node.node_id)
+		var node: RoadGraph.RoadNode = d["node"] as RoadGraph.RoadNode
+		_sync_node_visuals(node, active_g, g_state)
 
 
-func _sync_node_visuals(node_id: StringName) -> void:
-	var arr: Variant = _signal_visuals.get(node_id, null)
+func _sync_node_visuals(node: RoadGraph.RoadNode, active_g: int, g_state: SignalState) -> void:
+	var arr: Variant = _signal_visuals.get(node.node_id, null)
 	if not (arr is Array):
 		return
+	var active_edges: PackedStringArray = node.phase_groups[active_g]
+	var is_all_red: bool = g_state == SignalState.ALL_RED
 	for item_var: Variant in (arr as Array):
 		var item: Dictionary = item_var as Dictionary
 		var lamp: MeshInstance3D = item["lamp"] as MeshInstance3D
 		if not is_instance_valid(lamp):
 			continue
-		var sig: Dictionary = get_signal_state(node_id, item["edge_id"] as StringName)
-		match int(sig["state"]):
-			SignalState.GREEN:
-				lamp.material_override = _mat_green
-			SignalState.YELLOW:
-				lamp.material_override = _mat_yellow
-			_:
-				lamp.material_override = _mat_red
+		if is_all_red or not active_edges.has(item["edge_str"] as String):
+			lamp.material_override = _mat_red
+		elif g_state == SignalState.GREEN:
+			lamp.material_override = _mat_green
+		else:
+			lamp.material_override = _mat_yellow
 
 
 func _spawn_node_signal_heads(node: RoadGraph.RoadNode) -> void:
@@ -213,7 +228,7 @@ func _spawn_node_signal_heads(node: RoadGraph.RoadNode) -> void:
 		lamp.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(lamp)
-		spawned.append({"edge_id": eid, "lamp": lamp})
+		spawned.append({"edge_id": eid, "edge_str": String(eid), "lamp": lamp})
 
 	if not local_poles.is_empty():
 		_add_signal_batch("Poles_" + String(node.node_id), _pole_mesh, local_poles, node.position)
