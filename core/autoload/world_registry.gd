@@ -115,6 +115,67 @@ func is_segment_crossing_road(a: Vector3, b: Vector3, margin_m: float = 1.5, sam
 	return false
 
 
+## Nearest point on any road-graph sidewalk line (RoadEdge left/right_sidewalk)
+## within max_dist. Returns {} when none, else {"line", "seg", "point"}.
+func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
+	if road_graph == null:
+		return {}
+	var edges_var: Variant = road_graph.get("edges")
+	if not (edges_var is Dictionary):
+		return {}
+	var best: Dictionary = {}
+	var best_d2 := max_dist * max_dist
+	for e_var: Variant in (edges_var as Dictionary).values():
+		var e: Object = e_var as Object
+		if e == null:
+			continue
+		var lo: Vector3 = e.get("aabb_min")
+		var hi: Vector3 = e.get("aabb_max")
+		var pad: float = max_dist + float(e.get("total_width")) + 4.0
+		if world_pos.x < lo.x - pad or world_pos.x > hi.x + pad or world_pos.z < lo.z - pad or world_pos.z > hi.z + pad:
+			continue
+		for key: String in ["left_sidewalk", "right_sidewalk"]:
+			var line: PackedVector3Array = e.get(key)
+			for i: int in range(line.size() - 1):
+				var a := line[i]
+				var b := line[i + 1]
+				var ab := Vector2(b.x - a.x, b.z - a.z)
+				var ap := Vector2(world_pos.x - a.x, world_pos.z - a.z)
+				var t := 0.0
+				if ab.length_squared() > 0.0001:
+					t = clampf(ap.dot(ab) / ab.length_squared(), 0.0, 1.0)
+				var c := a.lerp(b, t)
+				var d2 := Vector2(world_pos.x - c.x, world_pos.z - c.z).length_squared()
+				if d2 < best_d2:
+					best_d2 = d2
+					best = {"line": line, "seg": i, "point": c}
+	return best
+
+## A point along_m metres further along the nearest sidewalk (negative walks
+## backwards), so pedestrians stroll the sidewalk instead of across lawns.
+func sidewalk_walk_target(world_pos: Vector3, along_m: float, max_dist: float = 40.0) -> Dictionary:
+	var hit := nearest_sidewalk(world_pos, max_dist)
+	if hit.is_empty():
+		return {}
+	var line: PackedVector3Array = hit["line"]
+	var i: int = hit["seg"]
+	var cur: Vector3 = hit["point"]
+	var remaining := absf(along_m)
+	var step := 1 if along_m >= 0.0 else -1
+	var idx := i + 1 if step > 0 else i
+	while remaining > 0.0 and idx >= 0 and idx < line.size():
+		var nxt := line[idx]
+		var seg_len := Vector2(nxt.x - cur.x, nxt.z - cur.z).length()
+		if seg_len >= remaining:
+			cur = cur.lerp(nxt, remaining / maxf(seg_len, 0.001))
+			remaining = 0.0
+			break
+		remaining -= seg_len
+		cur = nxt
+		idx += step
+	return {"point": cur}
+
+
 func register_water_volume(vol: Node3D) -> void:
 	if not water_volumes.has(vol):
 		water_volumes.append(vol)

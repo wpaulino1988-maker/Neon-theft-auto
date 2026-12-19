@@ -122,6 +122,12 @@ func _sync_population() -> void:
 		var dist: float = randf_range(min_spawn, max_spawn)
 		var sx: float = focus.x + cos(ang) * dist
 		var sz: float = focus.z + sin(ang) * dist
+		# Put pedestrians on the nearest sidewalk when a road is close by.
+		var sw: Dictionary = WorldRegistry.nearest_sidewalk(Vector3(sx, 0.0, sz), 45.0)
+		if not sw.is_empty():
+			var swp: Vector3 = sw["point"]
+			sx = swp.x
+			sz = swp.z
 		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
 		if sy < 0.7:
 			continue # Don't spawn pedestrians underwater

@@ -35,7 +35,7 @@
 - Audio: `AmbientZoneDirector` + `AmbientOneshotSpawner` were never instantiated (only a 55 Hz synth drone played); now wired in `main.gd`, beds fall back to `assets/audio/ambience/audio/ogg` packs when `assets/audio/world` is absent.
 - `bmw_e36_m3` removed from `BACKWARDS_MODELS` (and test `SOURCE_MINUS_Z`): user saw it reversed both driven and in traffic.
 - Roadside stops: every stop set back 14 m + road half-width from its nearest road and joined by a sloped 8 m driveway (`_RoadsideDriveways`).
-- Fish spawn fully submerged (skip water shallower than 1 m); ducks float at y = 0. F3 overlay shows player position.
+- Pedestrians spawn on and stroll along `RoadEdge` left/right sidewalk lines (`WorldRegistry.nearest_sidewalk` / `sidewalk_walk_target`); random wander only away from roads. Fish fully submerged, ducks at y = 0, F3 shows position.
 
 ## What is left (from OpenAI Codex plan)
 

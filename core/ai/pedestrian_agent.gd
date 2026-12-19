@@ -173,6 +173,18 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 
 
 func _pick_next_target() -> void:
+	# Near a road, walk along its sidewalk; elsewhere (parks, plazas) wander.
+	for _sw_try: int in range(3):
+		var along: float = randf_range(12.0, 38.0) * (1.0 if randf() < 0.5 else -1.0)
+		var sw: Dictionary = WorldRegistry.sidewalk_walk_target(global_position, along, 40.0)
+		if sw.is_empty():
+			break
+		var sp: Vector3 = sw["point"]
+		sp.y = global_position.y
+		if WorldRegistry.is_point_on_road(sp, 0.6) or WorldRegistry.is_segment_crossing_road(global_position, sp, 0.6, 4):
+			continue
+		_target = sp
+		return
 	var fallback_target: Vector3 = _home
 	for _attempt: int in range(10):
 		var ang: float = randf_range(0.0, TAU)
