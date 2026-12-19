@@ -33,8 +33,8 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 
 ## Priority order
 
-1. **Verify the cleanup branch** `cleanup/remove-unused-addons-and-dead-code` on Will's PC: `check.cmd`, playtest, `check.cmd -Audit`, `visual_test.cmd`. Merge only on his yes.
-2. **Merge doubled systems** (one each): police + pursuit (`PoliceModule` / `PursuitDirector`), garage (`GarageModule` / `GarageUpgradeStation`), HUD + radar (`CoreHUD` / `JobHUD` + `NeonRadar`), cash (`GameSession.cash` / `PlayerEconomy`).
+1. **Verify the branch** `cleanup/remove-unused-addons-and-dead-code` on Will's PC with `docs/PC_TEST_PLAN.md` (cleanup, playtest fixes, system merges, district roads, FPS A/B). Merge only on his yes.
+2. ~~Merge doubled systems~~ done on the branch 2026-12-19: one money balance, one police system, one HUD, one garage.
 3. **P0.3** two-way road playtest.
 4. **Realism L1** (image & lighting) alongside **Sprint 05** handling & chase camera.
 5. Sprints 06–10 per `PROJECT_PLAN.md`.
@@ -43,7 +43,9 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 
 | Item | State |
 | --- | --- |
-| Road / junction ledges (car floats, invisible boxes, can't drive back on) | Fixed on branch, awaiting Will's test |
+| Road / junction ledges (car floats, invisible boxes, can't drive back on) | Fixed on branch: sloped shoulders, and the district "ghost street" slabs replaced by real roads. Awaiting Will's test |
+| Game "too buggy, not fun, not real life" (Will, 2026-12-19) | Overhaul on branch: doubled systems merged, overlapping HUD text fixed, police chase cars spawn on roads, car top speeds per class, traffic slows for turns. Awaiting test |
+| 27 FPS on the PC run (was ~60 after P1.2) | Likely the vehicle LOD bias change in 102737c; reverted to 0.5 except the player's car. Confirm with the FPS A/B in the test plan |
 | Car wash in junction at Open Coast; gas stations out in grass | Fixed on branch (set back + driveway), awaiting test |
 | Red & blue motorcycle wheels misaligned, spins | Wheels centred, awaiting test. If still broken, get the bike's name |
 | BMW E36 backwards (driven and traffic) | Fixed on branch, awaiting test |
@@ -54,13 +56,11 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 | Real world sounds: 4 beds, 5 place/driving loops, bird x4, owl x2, frog x2, seagull x3, siren x2, horn x2, splash x3 | Will rejected the procedural pack (too fake) and is sourcing real recordings (CC0 Freesound / Pixabay) from a search list Claude gave him. When files arrive: convert to WAV/OGG, rename to slot names, zip for `_audio_inbox`. Procedural pack (`tools/gen_world_audio.py`) stays as fallback |
 | Fish turning ripples (Will's idea) | Not started — polish backlog |
 
-## Road audit — paused 2026-12-19 21:52 (Will asked to set up Claude Code + Godot/Blender MCP on his PC first)
+## Road audit (resumed 2026-12-19 22:40)
 
-Done and pushed: roadside stops now use the road graph (district streets included) to stay clear of every road; new `tests/road_clearance_audit.tscn` lists any building or solid prop standing on a road (runs with `check.cmd -Audit`).
+Fixed on the branch: the 7 districts' straight cross streets were invisible 14 m collider slabs at the district base height plus graph-only lanes (traffic, sidewalks, junction pads, the map and Hold-R recovery all used them across lawns, beaches and water). `BaseIslandWorld._build_district_cross_streets()` now builds them as real `RoadSpline3D` roads on dry land only (terrain >= 0.75, runs >= 40 m, river band skipped, no lengthwise overlap with arterials); slabs and ghost lanes are removed.
 
-**Main finding, not fixed yet:** for 7 districts (midtown, neon, civic, harbor, marina, suburbs, estates) `BaseIslandWorld` adds straight `<district>_ew` / `<district>_ns` cross streets to the road graph, and `DistrictChunk3D` gives them invisible 14 m-wide asphalt collider slabs with no visible road (`district_chunk_3d.gd` ~line 340, `base_island_world.gd` ~line 375). Traffic, pedestrian sidewalks and junction pads follow these ghost streets across lawns and beaches, and the slabs are likely the "invisible boxes" Will hit. Fix options: make them real visible roads routed around buildings and water, or drop them and their slabs (check `road_graph_audit` district reach and connectivity afterwards). Decide with Will after testing in the editor.
-
-Still to review: prop and building clearance beyond stops, traffic paths and junction pads, sidewalks downtown.
+Still to review after the PC run: anything `road_clearance_audit` lists, junction pads on the new crossings, traffic on the new streets.
 
 ## Asset audit (2026-12-19)
 

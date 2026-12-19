@@ -20,22 +20,15 @@
 | `demo_audit -Stage Vehicles` | **PASS (`826/826`, 0 errors, 0 leaks)** | `build\fps60-vehicles\` (`24.3s`) |
 | `visual_test.cmd` (full, 20 shots) | **20/20 ALL PASS, 0 warnings, 0 errors, 0 orphans** | `build\fps60-visual\`; `LUMA ratio=0.62`; `mclaren_f1` `4.0m / 10.0m/s`; river glint & sand acne fixed |
 
-## Cleanup branch `cleanup/remove-unused-addons-and-dead-code` (Claude, 2026-12-19, NOT yet verified on Windows)
+## Branch `cleanup/remove-unused-addons-and-dead-code` (Claude, 2026-12-19, NOT yet verified on Windows)
 
-- Removed unused editor addons `road-generator`, `phantom_camera`, `proton_scatter` (zero refs outside `addons/`, incl. UIDs); `[editor_plugins]` now empty.
-- Removed orphan `auto_exposure_controller.gd` and the disabled legacy `TrafficManager` (node in `main.tscn` + `core/ai/traffic_manager.gd`). `TrafficCar` base stays (used by `TrafficAgent3D`). `[F3]` debug traffic line now reads `TrafficDirector.get_pool_stats()`.
-- README rewritten for Windows-only Neon Theft Auto; stale `game.gd`/`world.gd` comments fixed in `car_mesh.gd`; `CODE_INDEX.tsv` rows pruned by hand (run `rebuild_indexes.cmd`).
-- **Verify before merge:** open the editor once so it drops the removed plugins, then the full check order below. Expect identical audit numbers.
-
-## Playtest fixes on the same branch (Claude, 2026-12-19, NOT yet verified)
-
-- Road edges: `RoadSpline3D` collider now has sloped shoulders matching the visual embankment (down to the carved grass, max 3 m drop, slope <= 0.45) instead of a flat +0.45 m deck lip and 0.8 m vertical wall; junction aprons got 1.6 m / 0.65 m sloped flanges. Deck stays 0.8 m thick below the shoulder foot.
-- Bikes: physics wheels forced to x = 0 (catalog sockets off-centre up to 12 cm on `motorcycle_sport`).
-- Low quality: vehicle body `lod_bias` 0.5 -> 2.0 (wheels stay 0.5) to stop mashed close-up panels.
-- Audio: `AmbientZoneDirector` + `AmbientOneshotSpawner` were never instantiated (only a 55 Hz synth drone played); now wired in `main.gd`, beds fall back to `assets/audio/ambience/audio/ogg` packs when `assets/audio/world` is absent.
-- `bmw_e36_m3` removed from `BACKWARDS_MODELS` (and test `SOURCE_MINUS_Z`): user saw it reversed both driven and in traffic.
-- Roadside stops: every stop set back 14 m + road half-width from its nearest road and joined by a sloped 8 m driveway (`_RoadsideDriveways`).
-- Pedestrians spawn on and stroll along `RoadEdge` left/right sidewalk lines (`WorldRegistry.nearest_sidewalk` / `sidewalk_walk_target`); random wander only away from roads. Fish fully submerged, ducks at y = 0, F3 shows position.
+- C1 cleanup: unused addons (road-generator, phantom_camera, proton_scatter), orphan scripts and legacy `TrafficManager` removed; README Windows-only.
+- Playtest fixes: sloped road shoulder colliders and junction flanges, stops set back with driveways, bike wheels centred, E36 facing, fish/ducks, ambient audio wired, pedestrians on sidewalks.
+- C2 one system each: money = `GameSession.cash` (setter + `cash_changed`, start 500; `PlayerEconomy` persists it); police = `PoliceModule` (PursuitDirector merged: risky jobs raise stars, busted/evade, road-snapped cruiser spawns, lead-only lights/siren); HUD = `CoreHUD` (hosts `NeonRadar`, job card, police bar, nitro, queued toasts; JobHUD deleted); garage = `GarageModule` (drive-in bay is an Interactable that opens `SpeedShopMenu`, permanent upgrades there; station deleted).
+- Roads: district cross streets are real `RoadSpline3D` roads (`BaseIslandWorld._build_district_cross_streets`); the flat invisible slabs (the "invisible boxes") and graph-only/legacy ghost lanes are gone.
+- Feel: car top-speed governor (`max_speed_mps` now limits), ECU stages add power, traffic slows for turns and honks when blocked.
+- Perf: Low vehicle `lod_bias` back to 0.5 (102737c had set 2.0 on every body: likely cause of a 27 FPS run); only the player's car gets 2.0.
+- **Verify:** follow `docs/PC_TEST_PLAN.md` (compile, audits, FPS A/B vs main, Roads/Vehicles, visual test, short play check). Merge only on Will's yes.
 
 ## What is left (from OpenAI Codex plan)
 

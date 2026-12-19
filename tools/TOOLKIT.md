@@ -57,7 +57,7 @@ Retain the wrapper's full graph traffic run. For any world edit also run check-o
 
 Current local reference outputs (outside Git) are `build\fps60-roads\`, `build\fps60-vehicles\`, and `build\fps60-visual\00_contact_sheet.png`.
 
-Debug controls include P for the sandbox menu, F3 for performance, F6 or Shift+F10 for storm stress, F8 for weather, F9 for lightning, F11 for bottleneck isolation and F7 for pursuit heat. Use J for a job, G for the garage menu and hold R for 1.2 seconds for recovery.
+Debug controls include P for the sandbox menu, F3 for performance, F6 or Shift+F10 for storm stress, F8 for weather, F9 for lightning, F11 for bottleneck isolation and F7 to add a wanted star. Use J for a job, G for the garage menu and hold R for 1.2 seconds for recovery.
 
 ## Indexes and asset tools
 
