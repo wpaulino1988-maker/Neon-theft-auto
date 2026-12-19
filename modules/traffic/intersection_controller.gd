@@ -1,0 +1,274 @@
+class_name IntersectionController
+extends Node3D
+
+## Generic-phase signal controller with mandatory ALL_RED clearance (Gate 3B).
+## Works identically for 3-way T-junctions, 4-way grids, and diagonal nodes by
+## cycling each RoadNode's computed phase_groups without hardcoding NS/EW.
+
+enum SignalState { GREEN, YELLOW, RED, ALL_RED }
+
+const GREEN_DURATION_SEC: float = 14.0
+const YELLOW_DURATION_SEC: float = 3.0
+const ALL_RED_DURATION_SEC: float = 1.8
+const SIGNAL_POLE_CULL_DIST_M: float = 190.0
+
+var _graph: RoadGraph = null
+var _controllers: Dictionary = {} # StringName (node_id) -> Dictionary
+var _signal_visuals: Dictionary = {} # StringName (node_id) -> Array[Dictionary]
+
+var _mat_green: StandardMaterial3D = null
+var _mat_yellow: StandardMaterial3D = null
+var _mat_red: StandardMaterial3D = null
+var _mat_pole: StandardMaterial3D = null
+var _pole_mesh: CylinderMesh = null
+var _arm_mesh: BoxMesh = null
+var _housing_mesh: BoxMesh = null
+var _lens_mesh: SphereMesh = null
+
+
+func _ready() -> void:
+	_init_shared_visuals()
+
+
+func setup_from_road_graph(graph: RoadGraph, spawn_visuals: bool = true) -> void:
+	if _pole_mesh == null:
+		_init_shared_visuals()
+	_graph = graph
+	_controllers.clear()
+	_clear_visuals()
+	if _graph == null:
+		return
+
+	for node_var: Variant in _graph.nodes.values():
+		var node: RoadGraph.RoadNode = node_var as RoadGraph.RoadNode
+		if node.control_type != RoadGraph.ControlType.TRAFFIC_LIGHT:
+			continue
+		if node.phase_groups.is_empty():
+			continue
+		var phase_len: float = GREEN_DURATION_SEC + YELLOW_DURATION_SEC + ALL_RED_DURATION_SEC
+		var cycle_len: float = phase_len * float(node.phase_groups.size())
+		# Deterministic stagger per intersection for rolling green waves.
+		var offset: float = fposmod(float(abs(node.node_id.hash()) % 997) * 0.37, cycle_len)
+		var state_dict: Dictionary = {
+			"node": node,
+			"cycle_time": offset,
+			"active_group": 0,
+			"group_state": SignalState.GREEN,
+			"time_in_state": 0.0,
+			"last_phase_key": -1,
+		}
+		_controllers[node.node_id] = state_dict
+		if spawn_visuals:
+			_spawn_node_signal_heads(node)
+		_evaluate_node(state_dict, 0.0, true)
+
+
+func _process(delta: float) -> void:
+	for state_var: Variant in _controllers.values():
+		_evaluate_node(state_var as Dictionary, delta, false)
+
+
+## Read-only query used by TrafficAgent3D and RoadGraph.did_cross_red_stop_line().
+func get_signal_state(node_id: StringName, edge_id: StringName) -> Dictionary:
+	var ctrl: Variant = _controllers.get(node_id, null)
+	if not (ctrl is Dictionary):
+		return {"state": SignalState.GREEN, "time_in_state": 0.0, "active_group": 0}
+	var d: Dictionary = ctrl as Dictionary
+	var node: RoadGraph.RoadNode = d["node"] as RoadGraph.RoadNode
+	var active_g: int = int(d["active_group"])
+	var g_state: int = int(d["group_state"])
+	var t_in_state: float = float(d["time_in_state"])
+
+	if g_state == SignalState.ALL_RED:
+		return {"state": SignalState.ALL_RED, "time_in_state": t_in_state, "active_group": active_g}
+
+	var active_edges: PackedStringArray = node.phase_groups[active_g]
+	if active_edges.has(String(edge_id)):
+		return {"state": g_state, "time_in_state": t_in_state, "active_group": active_g}
+
+	# Non-active edges have been red since at least the previous ALL_RED transition.
+	var phase_len: float = GREEN_DURATION_SEC + YELLOW_DURATION_SEC + ALL_RED_DURATION_SEC
+	var local_t: float = fposmod(float(d["cycle_time"]), phase_len)
+	return {"state": SignalState.RED, "time_in_state": local_t + ALL_RED_DURATION_SEC, "active_group": active_g}
+
+
+## True when traffic crossing the given crosswalk is stopped (RED or ALL_RED).
+func is_crosswalk_walkable(node_id: StringName, crosswalk_idx: int) -> bool:
+	var ctrl: Variant = _controllers.get(node_id, null)
+	if not (ctrl is Dictionary):
+		return true
+	var d: Dictionary = ctrl as Dictionary
+	var node: RoadGraph.RoadNode = d["node"] as RoadGraph.RoadNode
+	if crosswalk_idx < 0 or crosswalk_idx >= node.crosswalk_segments.size():
+		return false
+	var edge_id: StringName = StringName(node.crosswalk_segments[crosswalk_idx].get("edge_id", &""))
+	var sig: Dictionary = get_signal_state(node_id, edge_id)
+	var st: int = int(sig["state"])
+	return st == SignalState.RED or st == SignalState.ALL_RED
+
+
+func _evaluate_node(d: Dictionary, delta: float, force_visual: bool) -> void:
+	var node: RoadGraph.RoadNode = d["node"] as RoadGraph.RoadNode
+	var group_count: int = node.phase_groups.size()
+	if group_count <= 0:
+		return
+	var phase_len: float = GREEN_DURATION_SEC + YELLOW_DURATION_SEC + ALL_RED_DURATION_SEC
+	var cycle_len: float = phase_len * float(group_count)
+	var cycle_t: float = fposmod(float(d["cycle_time"]) + delta, cycle_len)
+	d["cycle_time"] = cycle_t
+
+	var active_g: int = mini(group_count - 1, int(floor(cycle_t / phase_len)))
+	var local_t: float = cycle_t - float(active_g) * phase_len
+
+	var g_state: SignalState = SignalState.GREEN
+	var time_in_state: float = local_t
+	if local_t >= GREEN_DURATION_SEC + YELLOW_DURATION_SEC:
+		g_state = SignalState.ALL_RED
+		time_in_state = local_t - (GREEN_DURATION_SEC + YELLOW_DURATION_SEC)
+	elif local_t >= GREEN_DURATION_SEC:
+		g_state = SignalState.YELLOW
+		time_in_state = local_t - GREEN_DURATION_SEC
+
+	d["active_group"] = active_g
+	d["group_state"] = g_state
+	d["time_in_state"] = time_in_state
+
+	var phase_key: int = active_g * 10 + int(g_state)
+	if force_visual or phase_key != int(d["last_phase_key"]):
+		d["last_phase_key"] = phase_key
+		_sync_node_visuals(node.node_id)
+
+
+func _sync_node_visuals(node_id: StringName) -> void:
+	var arr: Variant = _signal_visuals.get(node_id, null)
+	if not (arr is Array):
+		return
+	for item_var: Variant in (arr as Array):
+		var item: Dictionary = item_var as Dictionary
+		var lamp: MeshInstance3D = item["lamp"] as MeshInstance3D
+		if not is_instance_valid(lamp):
+			continue
+		var sig: Dictionary = get_signal_state(node_id, item["edge_id"] as StringName)
+		match int(sig["state"]):
+			SignalState.GREEN:
+				lamp.material_override = _mat_green
+			SignalState.YELLOW:
+				lamp.material_override = _mat_yellow
+			_:
+				lamp.material_override = _mat_red
+
+
+func _spawn_node_signal_heads(node: RoadGraph.RoadNode) -> void:
+	var spawned: Array[Dictionary] = []
+	var placed_curbs: Array[Vector3] = []
+	var local_poles: Array[Transform3D] = []
+	var local_arms: Array[Transform3D] = []
+	var local_housings: Array[Transform3D] = []
+	for eid_var: Variant in node.stop_line_segments.keys():
+		var eid: StringName = StringName(eid_var)
+		var seg: Array = node.stop_line_segments[eid]
+		if seg.size() < 2:
+			continue
+		var curb_pt: Vector3 = seg[1] as Vector3
+		var near_existing := false
+		for prev_pt: Vector3 in placed_curbs:
+			if curb_pt.distance_squared_to(prev_pt) < 3.5 * 3.5:
+				near_existing = true
+				break
+		if near_existing:
+			continue
+		placed_curbs.append(curb_pt)
+
+		# Orient gantry mast arm cleanly inward toward the center of the intersection
+		var to_center: Vector3 = node.position - curb_pt
+		to_center.y = 0.0
+		var inward: Vector3 = to_center.normalized() if to_center.length_squared() > 0.01 else Vector3.FORWARD
+		var yaw: float = atan2(inward.x, inward.z)
+		var arm_basis: Basis = Basis(Vector3.UP, yaw)
+		var rel_curb: Vector3 = curb_pt - node.position
+
+		# Vertical dark-steel mast pole + horizontal cantilevered arm + matte signal housing
+		local_poles.append(Transform3D(Basis.IDENTITY, rel_curb + Vector3(0.0, 2.9, 0.0)))
+		var arm_offset: Vector3 = inward * 1.45
+		local_arms.append(Transform3D(arm_basis, rel_curb + Vector3(0.0, 5.55, 0.0) + arm_offset))
+		var head_pos_local: Vector3 = rel_curb + Vector3(0.0, 5.25, 0.0) + inward * 2.55
+		local_housings.append(Transform3D(arm_basis, head_pos_local))
+
+		# Compact glowing LED signal lens nested cleanly inside the dark matte housing
+		var lamp: MeshInstance3D = MeshInstance3D.new()
+		lamp.mesh = _lens_mesh
+		lamp.material_override = _mat_red
+		lamp.position = node.position + head_pos_local + Vector3(0.0, 0.02, 0.0)
+		lamp.visibility_range_end = SIGNAL_POLE_CULL_DIST_M
+		lamp.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lamp)
+		spawned.append({"edge_id": eid, "lamp": lamp})
+
+	if not local_poles.is_empty():
+		_add_signal_batch("Poles_" + String(node.node_id), _pole_mesh, local_poles, node.position)
+		_add_signal_batch("Arms_" + String(node.node_id), _arm_mesh, local_arms, node.position)
+		_add_signal_batch("Housings_" + String(node.node_id), _housing_mesh, local_housings, node.position)
+	_signal_visuals[node.node_id] = spawned
+
+
+func _add_signal_batch(batch_name: String, mesh: Mesh, transforms: Array[Transform3D], origin: Vector3) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i: int in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = StringName(batch_name)
+	mmi.multimesh = mm
+	mmi.material_override = _mat_pole
+	mmi.position = origin
+	mmi.visibility_range_end = SIGNAL_POLE_CULL_DIST_M
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
+
+func _clear_visuals() -> void:
+	for child: Node in get_children():
+		child.queue_free()
+	_signal_visuals.clear()
+
+
+func _init_shared_visuals() -> void:
+	_mat_pole = StandardMaterial3D.new()
+	_mat_pole.albedo_color = Color(0.09, 0.10, 0.12, 1.0)
+	_mat_pole.metallic = 0.72
+	_mat_pole.roughness = 0.38
+
+	_mat_green = _make_lamp_mat(Color(0.08, 1.0, 0.42, 1.0))
+	_mat_yellow = _make_lamp_mat(Color(1.0, 0.76, 0.08, 1.0))
+	_mat_red = _make_lamp_mat(Color(1.0, 0.14, 0.14, 1.0))
+
+	_pole_mesh = CylinderMesh.new()
+	_pole_mesh.top_radius = 0.09
+	_pole_mesh.bottom_radius = 0.14
+	_pole_mesh.height = 5.8
+	_pole_mesh.radial_segments = 6
+
+	_arm_mesh = BoxMesh.new()
+	_arm_mesh.size = Vector3(0.14, 0.14, 3.0)
+
+	_housing_mesh = BoxMesh.new()
+	_housing_mesh.size = Vector3(0.32, 0.78, 0.28)
+
+	_lens_mesh = SphereMesh.new()
+	_lens_mesh.radius = 0.19
+	_lens_mesh.height = 0.38
+	_lens_mesh.radial_segments = 8
+	_lens_mesh.rings = 4
+
+
+static func _make_lamp_mat(col: Color) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 2.8
+	return m

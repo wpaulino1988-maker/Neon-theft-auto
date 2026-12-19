@@ -1,0 +1,8 @@
+Ambience & Weather Loops - License (AJ Labs)
+
+Every sound in this pack was generated procedurally by code written by AJ Labs.
+You MAY use them in personal and commercial projects (games, videos, podcasts), modify them,
+and ship them inside your finished product. No attribution required.
+You MAY NOT resell, redistribute or re-upload the pack, or the raw sound files on their own,
+as a sound pack / sample library, free or paid.
+Provided as is, without warranty. (c) AJ Labs - https://ajlabs.itch.io

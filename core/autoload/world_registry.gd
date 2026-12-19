@@ -1,28 +1,35 @@
 extends Node
 ## Dynamic registry for Districts, Points of Interest (PoiMarker3D), Interactables,
-## Road Lanes, Water Volumes, and Vehicles. Eliminates all hardcoded coordinate
-## constants from gameplay, minimap, world map, and fast-travel UI.
+## Road Lanes, RoadGraph, Water Volumes, and Vehicles. Eliminates all hardcoded
+## coordinate constants from gameplay, minimap, world map, and fast-travel UI.
 
 signal pois_changed
 signal districts_changed
 
-const MAP_HALF_SIZE := 1200.0   # 2.4 km x 2.4 km island world (-1200 .. +1200)
+const MAP_HALF_SIZE := 1200.0 # 2.4 km x 2.4 km island world (-1200 .. +1200)
 const MAP_SIZE := 2400.0
+const ROAD_VERTICAL_TOLERANCE_M := 2.5
 
-var districts: Array[Dictionary] = []     # {id, name, center: Vector3, radius: float, color: Color, node: Node3D}
-var pois: Array[Dictionary] = []          # {id, name, category, pos: Vector3, color: Color, fast_travel: bool, node: Node3D}
-var road_lanes: Array[Dictionary] = []    # {id, points: PackedVector3Array, closed: bool, speed_limit: float, width: float}
+var districts: Array[Dictionary] = [] # {id, name, center: Vector3, radius: float, color: Color, node: Node3D}
+var pois: Array[Dictionary] = [] # {id, name, category, pos: Vector3, color: Color, fast_travel: bool, node: Node3D}
+var road_lanes: Array[Dictionary] = [] # {id, points: PackedVector3Array, closed: bool, speed_limit: float, width: float}
+var road_graph: RefCounted = null # Pure-data RoadGraph attached in Gate 2+
+var intersection_controller: Node = null # IntersectionController attached in Gate 3+
 var water_volumes: Array[Node3D] = []
 var active_vehicles: Array[Node3D] = []
 var terrain_node: Node3D = null
+
 
 func clear_all() -> void:
 	districts.clear()
 	pois.clear()
 	road_lanes.clear()
+	road_graph = null
+	intersection_controller = null
 	water_volumes.clear()
 	active_vehicles.clear()
 	terrain_node = null
+
 
 func register_district(info: Dictionary) -> void:
 	for i in districts.size():
@@ -33,6 +40,7 @@ func register_district(info: Dictionary) -> void:
 	districts.append(info)
 	districts_changed.emit()
 
+
 func register_poi(info: Dictionary) -> void:
 	for i in pois.size():
 		if pois[i].get("id", "") == info.get("id", ""):
@@ -42,56 +50,204 @@ func register_poi(info: Dictionary) -> void:
 	pois.append(info)
 	pois_changed.emit()
 
+
 func unregister_poi(poi_id: String) -> void:
 	for i in range(pois.size() - 1, -1, -1):
 		if pois[i].get("id", "") == poi_id:
 			pois.remove_at(i)
-	pois_changed.emit()
+			pois_changed.emit()
+
 
 func register_road_lane(lane: Dictionary) -> void:
+	var lane_id: String = str(lane.get("id", ""))
+	if lane_id != "":
+		for i in road_lanes.size():
+			if str(road_lanes[i].get("id", "")) == lane_id:
+				road_lanes[i] = lane
+				return
 	road_lanes.append(lane)
+
+
+## Height-aware query checking whether world_pos lies on a road carriageway.
+## Delegates to RoadGraph spatial hash in Gate 2+; falls back to road_lanes in Gate 1.
+func is_point_on_road(world_pos: Vector3, margin_m: float = 1.5) -> bool:
+	if road_graph != null and road_graph.has_method("is_point_on_road"):
+		return bool(road_graph.call("is_point_on_road", world_pos, margin_m))
+	for lane: Dictionary in road_lanes:
+		var pts_var: Variant = lane.get("points", null)
+		if not (pts_var is PackedVector3Array):
+			continue
+		var pts: PackedVector3Array = pts_var as PackedVector3Array
+		var count: int = pts.size()
+		if count < 2:
+			continue
+		var half_w: float = float(lane.get("width", 7.0)) * 0.5 + margin_m
+		var half_w_sq: float = half_w * half_w
+		for i: int in range(count - 1):
+			var a: Vector3 = pts[i]
+			var b: Vector3 = pts[i + 1]
+			var abx: float = b.x - a.x
+			var abz: float = b.z - a.z
+			var len_sq: float = abx * abx + abz * abz
+			var t: float = 0.0
+			if len_sq > 0.0001:
+				t = clampf(((world_pos.x - a.x) * abx + (world_pos.z - a.z) * abz) / len_sq, 0.0, 1.0)
+			var cx: float = lerpf(a.x, b.x, t)
+			var cy: float = lerpf(a.y, b.y, t)
+			var cz: float = lerpf(a.z, b.z, t)
+			if absf(world_pos.y - cy) > ROAD_VERTICAL_TOLERANCE_M:
+				continue
+			var dx: float = world_pos.x - cx
+			var dz: float = world_pos.z - cz
+			if (dx * dx + dz * dz) <= half_w_sq:
+				return true
+	return false
+
+
+func is_segment_crossing_road(a: Vector3, b: Vector3, margin_m: float = 1.5, samples: int = 4) -> bool:
+	if road_graph != null and road_graph.has_method("is_segment_crossing_road"):
+		return bool(road_graph.call("is_segment_crossing_road", a, b, margin_m, samples))
+	var steps: int = maxi(2, samples)
+	for i: int in range(1, steps):
+		var t: float = float(i) / float(steps)
+		if is_point_on_road(a.lerp(b, t), margin_m):
+			return true
+	return false
+
 
 func register_water_volume(vol: Node3D) -> void:
 	if not water_volumes.has(vol):
 		water_volumes.append(vol)
 
+
 func unregister_water_volume(vol: Node3D) -> void:
 	water_volumes.erase(vol)
+
 
 func register_vehicle(v: Node3D) -> void:
 	if not active_vehicles.has(v):
 		active_vehicles.append(v)
 
+
 func unregister_vehicle(v: Node3D) -> void:
 	active_vehicles.erase(v)
 
+
+const NO_WATER := {"in_water": false, "surface_y": -1000.0, "volume": null}
+
+
 func district_at(world_pos: Vector3) -> String:
 	var best_name := "Open Coast"
-	var best_d := INF
+	var best_d2 := INF
 	for d in districts:
 		var c: Vector3 = d.get("center", Vector3.ZERO)
 		var r: float = float(d.get("radius", 260.0))
-		var dist := Vector2(world_pos.x - c.x, world_pos.z - c.z).length()
-		if dist <= r and dist < best_d:
-			best_d = dist
+		var dx := world_pos.x - c.x
+		var dz := world_pos.z - c.z
+		var d2 := dx * dx + dz * dz
+		if d2 <= r * r and d2 < best_d2:
+			best_d2 = d2
 			best_name = str(d.get("name", "District"))
 	return best_name
 
+
 ## Query the terrain height directly (fallback if physics raycast isn't needed).
 func get_terrain_height(x: float, z: float) -> float:
+	if terrain_node is IslandTerrain3D:
+		return (terrain_node as IslandTerrain3D).sample_height(x, z)
 	if terrain_node != null and terrain_node.has_method("sample_height"):
-		return terrain_node.sample_height(x, z)
+		return float(terrain_node.call("sample_height", x, z))
 	return 0.0
+
+
+## Zero-allocation water surface query: returns surface_y if inside a WaterVolume3D, else -INF.
+func get_water_level_at(world_pos: Vector3) -> float:
+	for vol in water_volumes:
+		if not is_instance_valid(vol):
+			continue
+		if vol is WaterVolume3D:
+			var wv := vol as WaterVolume3D
+			if wv.contains_point(world_pos):
+				return wv.surface_y
+		elif vol.has_method("contains_point") and bool(vol.call("contains_point", world_pos)):
+			return float(vol.get("surface_y"))
+	return -INF
+
 
 ## Query whether a world position is inside any registered WaterVolume3D.
 func get_water_surface_at(world_pos: Vector3) -> Dictionary:
 	for vol in water_volumes:
 		if not is_instance_valid(vol):
 			continue
-		if vol.has_method("contains_point") and vol.contains_point(world_pos):
+		if vol is WaterVolume3D:
+			var wv := vol as WaterVolume3D
+			if wv.contains_point(world_pos):
+				return {"in_water": true, "surface_y": wv.surface_y, "volume": wv}
+		elif vol.has_method("contains_point") and bool(vol.call("contains_point", world_pos)):
 			return {
 				"in_water": true,
 				"surface_y": float(vol.get("surface_y")),
 				"volume": vol,
 			}
-	return {"in_water": false, "surface_y": -1000.0, "volume": null}
+	return NO_WATER
+
+
+func _sample_ground_candidate(x: float, z: float, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var terrain_y: float = 1.5
+	if terrain_node is IslandTerrain3D:
+		terrain_y = (terrain_node as IslandTerrain3D).sample_height(x, z)
+	elif terrain_node != null and terrain_node.has_method("sample_height"):
+		terrain_y = float(terrain_node.call("sample_height", x, z))
+	var ground_y: float = terrain_y
+	if space != null:
+		var from_y: float = maxf(terrain_y + 120.0, 160.0)
+		var to_y: float = terrain_y - 10.0
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			Vector3(x, from_y, z),
+			Vector3(x, to_y, z),
+			PhysicsLayers.WORLD_SOLID
+		)
+		var hit: Dictionary = space.intersect_ray(q)
+		if not hit.is_empty():
+			ground_y = (hit["position"] as Vector3).y
+	return Vector3(x, ground_y, z)
+
+
+func _is_safe_ground_candidate(pt: Vector3) -> bool:
+	if not pt.is_finite() or pt.y < 0.7:
+		return false
+	var water: Dictionary = get_water_surface_at(pt)
+	if bool(water.get("in_water", false)):
+		return false
+	return true
+
+
+## Resolve a safe, non-underwater ground placement point near the requested (x, z).
+func find_safe_ground_point(xz: Vector2, _clearance_radius: float = 1.5) -> Vector3:
+	var sx: float = clampf(xz.x, -MAP_HALF_SIZE, MAP_HALF_SIZE) if is_finite(xz.x) else 0.0
+	var sz: float = clampf(xz.y, -MAP_HALF_SIZE, MAP_HALF_SIZE) if is_finite(xz.y) else 14.0
+	var space: PhysicsDirectSpaceState3D = null
+	if is_instance_valid(terrain_node):
+		var w3d: World3D = terrain_node.get_world_3d()
+		if w3d != null:
+			space = w3d.direct_space_state
+
+	var base_pt: Vector3 = _sample_ground_candidate(sx, sz, space)
+	if _is_safe_ground_candidate(base_pt):
+		return base_pt + Vector3(0.0, 0.1, 0.0)
+
+	var best_pt: Vector3 = base_pt
+	var best_y: float = base_pt.y
+	var radii: Array[float] = [4.0, 10.0, 20.0]
+	for r in radii:
+		for step in range(8):
+			var ang: float = (TAU / 8.0) * float(step)
+			var cx: float = clampf(sx + cos(ang) * r, -MAP_HALF_SIZE, MAP_HALF_SIZE)
+			var cz: float = clampf(sz + sin(ang) * r, -MAP_HALF_SIZE, MAP_HALF_SIZE)
+			var cand: Vector3 = _sample_ground_candidate(cx, cz, space)
+			if _is_safe_ground_candidate(cand):
+				return cand + Vector3(0.0, 0.1, 0.0)
+			if cand.is_finite() and cand.y > best_y:
+				best_y = cand.y
+				best_pt = cand
+	return Vector3(best_pt.x, maxf(best_pt.y, 1.5), best_pt.z)

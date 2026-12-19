@@ -1,0 +1,131 @@
+{
+  "count": 9,
+  "items": [
+    {
+      "id": "building_autumn_wooden_house",
+      "source": "autumn_forest_wooden_house",
+      "glb": "buildings/building_autumn_wooden_house.glb",
+      "animated": false,
+      "godot_size_m": [
+        3.35,
+        1.012,
+        1.937
+      ],
+      "tri_count": 71914,
+      "file_size_bytes": 68950388,
+      "error": null
+    },
+    {
+      "id": "building_old_house",
+      "source": "old_house",
+      "glb": "buildings/building_old_house.glb",
+      "animated": false,
+      "godot_size_m": [
+        7.223,
+        4.421,
+        6.825
+      ],
+      "tri_count": 3821,
+      "file_size_bytes": 119366824,
+      "error": null
+    },
+    {
+      "id": "building_rural_set",
+      "source": "rural_buildings_set_-_low_poly_models",
+      "glb": "buildings/building_rural_set.glb",
+      "animated": false,
+      "godot_size_m": [
+        1.256,
+        0.107,
+        1.299
+      ],
+      "tri_count": 10306,
+      "file_size_bytes": 26141156,
+      "error": null
+    },
+    {
+      "id": "building_cars_barn",
+      "source": "the_free_cars_barn",
+      "glb": "buildings/building_cars_barn.glb",
+      "animated": false,
+      "godot_size_m": [
+        14.722,
+        3.992,
+        12.387
+      ],
+      "tri_count": 1004705,
+      "file_size_bytes": 62330788,
+      "error": null
+    },
+    {
+      "id": "building_trailer_park",
+      "source": "trailer_park",
+      "glb": "buildings/building_trailer_park.glb",
+      "animated": false,
+      "godot_size_m": [
+        1.718,
+        0.22,
+        8.942
+      ],
+      "tri_count": 124285,
+      "file_size_bytes": 18281996,
+      "error": null
+    },
+    {
+      "id": "building_shipwreck_hideout",
+      "source": "shipwreck_turned_into_hideout",
+      "glb": "buildings/building_shipwreck_hideout.glb",
+      "animated": false,
+      "godot_size_m": [
+        2.194,
+        1.41,
+        2.113
+      ],
+      "tri_count": 253029,
+      "file_size_bytes": 28657204,
+      "error": null
+    },
+    {
+      "id": "scene_lakeside_exterior",
+      "source": "lakeside_-_exterior_scene",
+      "glb": "buildings/scene_lakeside_exterior.glb",
+      "animated": false,
+      "godot_size_m": [
+        6.245,
+        1.444,
+        6.245
+      ],
+      "tri_count": 849963,
+      "file_size_bytes": 108283128,
+      "error": null
+    },
+    {
+      "id": "building_abandoned_tunnel_road",
+      "source": "futatsugoya_tunnel_abandoned_road_japan",
+      "glb": "buildings/building_abandoned_tunnel_road.glb",
+      "animated": false,
+      "godot_size_m": [
+        0.404,
+        0.191,
+        4.166
+      ],
+      "tri_count": 392594,
+      "file_size_bytes": 96388636,
+      "error": null
+    },
+    {
+      "id": "building_wooden_bridge_pack",
+      "source": "wooden_bridge_pack",
+      "glb": "buildings/building_wooden_bridge_pack.glb",
+      "animated": false,
+      "godot_size_m": [
+        13.876,
+        4.56,
+        11.106
+      ],
+      "tri_count": 15648,
+      "file_size_bytes": 4457676,
+      "error": null
+    }
+  ]
+}

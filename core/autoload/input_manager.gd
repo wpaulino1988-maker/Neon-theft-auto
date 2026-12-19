@@ -6,6 +6,7 @@ signal changed
 
 const SAVE_PATH := "user://controls.json"
 const PREFIX := "g_"
+const ALL_DEVICES := -1
 
 var group_order: Array[String] = ["General", "On Foot", "Driving", "Flight"]
 var actions: Array[Dictionary] = []
@@ -77,6 +78,12 @@ func register_action_group(group_name: String, entries: Array) -> void:
 			InputMap.add_action(id)
 		InputMap.action_erase_events(id)
 		_add_default_events(id, a)
+		var unprefixed := StringName(n)
+		if not InputMap.has_action(unprefixed):
+			InputMap.add_action(unprefixed)
+		InputMap.action_erase_events(unprefixed)
+		for ev in InputMap.action_get_events(id):
+			InputMap.action_add_event(unprefixed, ev.duplicate())
 
 func _ensure_ui_pad_bindings() -> void:
 	if not InputMap.has_action(&"ui_accept"):
@@ -86,7 +93,7 @@ func _ensure_ui_pad_bindings() -> void:
 			return
 	var e := InputEventJoypadButton.new()
 	e.button_index = JOY_BUTTON_A
-	InputMap.action_add_event(&"ui_accept", e)
+	_add_event(&"ui_accept", e)
 
 func action_id(action_name: String) -> StringName:
 	return StringName(PREFIX + action_name)
@@ -109,10 +116,13 @@ func actions_in_group(group: String) -> Array[Dictionary]:
 			out.append(a)
 	return out
 
+func _input(event: InputEvent) -> void:
+	note_event(event)
+
 func note_event(event: InputEvent) -> void:
-	if event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion:
+	if event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length_squared() > 2.0):
 		_last_device = "kb"
-	elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.25):
 		_last_device = "pad"
 
 func preferred_device() -> String:
@@ -191,7 +201,8 @@ func rebind(action_name: String, device: String, event: InputEvent) -> void:
 	for ev in InputMap.action_get_events(id):
 		if _event_device(ev) == device:
 			InputMap.action_erase_event(id, ev)
-	InputMap.action_add_event(id, event)
+	_add_event(id, event.duplicate())
+	_sync_unprefixed_aliases()
 	save()
 	changed.emit()
 
@@ -200,22 +211,28 @@ func reset_defaults() -> void:
 		var id := action_id(a.name)
 		InputMap.action_erase_events(id)
 		_add_default_events(id, a)
+		var unprefixed := StringName(a.name)
+		if not InputMap.has_action(unprefixed):
+			InputMap.add_action(unprefixed)
+		InputMap.action_erase_events(unprefixed)
+		for ev in InputMap.action_get_events(id):
+			InputMap.action_add_event(unprefixed, ev.duplicate())
 	save()
 	changed.emit()
 
 func _add_default_events(id: StringName, a: Dictionary) -> void:
 	if int(a.get("key", 0)) != 0:
 		var ek := InputEventKey.new()
-		ek.physical_keycode = int(a.key)
-		InputMap.action_add_event(id, ek)
+		ek.physical_keycode = int(a.key) as Key
+		_add_event(id, ek)
 	if int(a.get("mouse", 0)) != 0:
 		var em := InputEventMouseButton.new()
-		em.button_index = int(a.mouse)
-		InputMap.action_add_event(id, em)
+		em.button_index = int(a.mouse) as MouseButton
+		_add_event(id, em)
 	if int(a.get("pad", -1)) != -1:
 		var ej := InputEventJoypadButton.new()
-		ej.button_index = int(a.pad)
-		InputMap.action_add_event(id, ej)
+		ej.button_index = int(a.pad) as JoyButton
+		_add_event(id, ej)
 
 func _event_device(ev: InputEvent) -> String:
 	if ev is InputEventKey or ev is InputEventMouseButton:
@@ -223,6 +240,12 @@ func _event_device(ev: InputEvent) -> String:
 	if ev is InputEventJoypadButton:
 		return "pad"
 	return ""
+
+## Normalise every programmatic/rebound binding to ALL_DEVICES (-1) so it never
+## depends on a hardcoded keyboard/mouse/joypad device ID (InputEvent default is 0).
+func _add_event(id: StringName, ev: InputEvent) -> void:
+	ev.device = ALL_DEVICES
+	InputMap.action_add_event(id, ev)
 
 ## Context-scoped conflict clearing: only clears duplicates within the same
 ## exclusive context (or General), so On Foot Jump & Driving Handbrake can share SPACE.
@@ -263,7 +286,8 @@ func save() -> void:
 		out[a.name] = evs
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify(out))
+		if not f.store_string(JSON.stringify(out)):
+			push_warning("InputManager: failed to write %s" % SAVE_PATH)
 		f.close()
 
 func load_bindings() -> void:
@@ -272,34 +296,37 @@ func load_bindings() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if f == null:
 		return
-	var d = JSON.parse_string(f.get_as_text())
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	f.close()
-	if typeof(d) != TYPE_DICTIONARY:
+	if not (parsed is Dictionary):
 		return
+	var d: Dictionary = parsed as Dictionary
 	for a in actions:
 		if not d.has(a.name):
 			continue
-		var evs = d[a.name]
-		if typeof(evs) != TYPE_ARRAY:
+		var evs_raw: Variant = d[a.name]
+		if not (evs_raw is Array):
 			continue
+		var evs: Array = evs_raw as Array
 		var id := action_id(a.name)
 		InputMap.action_erase_events(id)
-		for e in evs:
-			if typeof(e) != TYPE_DICTIONARY:
+		for e: Variant in evs:
+			if not (e is Dictionary):
 				continue
-			match str(e.get("t", "")):
+			var ed: Dictionary = e as Dictionary
+			match str(ed.get("t", "")):
 				"key":
 					var ek := InputEventKey.new()
-					ek.physical_keycode = int(e.get("v", 0))
-					InputMap.action_add_event(id, ek)
+					ek.physical_keycode = int(ed.get("v", 0)) as Key
+					_add_event(id, ek)
 				"mouse":
 					var em := InputEventMouseButton.new()
-					em.button_index = int(e.get("v", 0))
-					InputMap.action_add_event(id, em)
+					em.button_index = int(ed.get("v", 0)) as MouseButton
+					_add_event(id, em)
 				"pad":
 					var ej := InputEventJoypadButton.new()
-					ej.button_index = int(e.get("v", 0))
-					InputMap.action_add_event(id, ej)
+					ej.button_index = int(ed.get("v", 0)) as JoyButton
+					_add_event(id, ej)
 	_sync_unprefixed_aliases()
 	changed.emit()
 
@@ -320,7 +347,7 @@ func _sync_unprefixed_aliases() -> void:
 		"camera_toggle": "camera_view",
 		"suit_toggle": "toggle_suit",
 	}
-	for alias in alias_map:
+	for alias: String in alias_map:
 		var src := action_id(alias_map[alias])
 		var dst := StringName(alias)
 		if not InputMap.has_action(dst):
@@ -334,7 +361,7 @@ func _sync_unprefixed_aliases() -> void:
 	if InputMap.has_action(&"sandbox_menu"):
 		var tab := InputEventKey.new()
 		tab.physical_keycode = KEY_TAB
-		InputMap.action_add_event(&"sandbox_menu", tab)
+		_add_event(&"sandbox_menu", tab)
 
 	# Pause action (Esc + Start)
 	if not InputMap.has_action(&"pause"):
@@ -342,10 +369,10 @@ func _sync_unprefixed_aliases() -> void:
 	InputMap.action_erase_events(&"pause")
 	var esc := InputEventKey.new()
 	esc.physical_keycode = KEY_ESCAPE
-	InputMap.action_add_event(&"pause", esc)
+	_add_event(&"pause", esc)
 	var start_btn := InputEventJoypadButton.new()
 	start_btn.button_index = JOY_BUTTON_START
-	InputMap.action_add_event(&"pause", start_btn)
+	_add_event(&"pause", start_btn)
 
 func action_label(action_name: String) -> String:
 	var lookup := action_name
@@ -355,10 +382,10 @@ func action_label(action_name: String) -> String:
 		lookup = "camera_view"
 	elif lookup == "suit_toggle":
 		lookup = "toggle_suit"
-	var id := action_id(lookup)
-	if InputMap.has_action(id):
-		for ev in InputMap.action_get_events(id):
-			if ev is InputEventKey:
-				return OS.get_keycode_string(ev.physical_keycode)
+	var txt := binding_text(lookup, preferred_device())
+	if txt != "—":
+		return txt
+	var kb_txt := binding_text(lookup, "kb")
+	if kb_txt != "—":
+		return kb_txt
 	return action_name.to_upper()
-

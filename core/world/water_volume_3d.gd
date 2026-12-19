@@ -34,12 +34,16 @@ func _ready() -> void:
 	monitoring = false
 	monitorable = true
 	_rebuild()
-	if not Engine.is_editor_hint() and has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").register_water_volume(self)
+	if not Engine.is_editor_hint():
+		var wr: Node = get_node_or_null("/root/WorldRegistry")
+		if wr != null:
+			wr.call("register_water_volume", self)
 
 func _exit_tree() -> void:
-	if not Engine.is_editor_hint() and has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").unregister_water_volume(self)
+	if not Engine.is_editor_hint():
+		var wr: Node = get_node_or_null("/root/WorldRegistry")
+		if wr != null:
+			wr.call("unregister_water_volume", self)
 
 func _rebuild() -> void:
 	if not is_inside_tree():
@@ -65,8 +69,9 @@ func _rebuild() -> void:
 	if render_surface:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(volume_size.x, volume_size.z)
-		plane.subdivide_width = 1
-		plane.subdivide_depth = 1
+		var subdiv := clampi(int(maxf(volume_size.x, volume_size.z) / 68.0), 12, 36)
+		plane.subdivide_width = subdiv
+		plane.subdivide_depth = subdiv
 		_mesh_inst.mesh = plane
 		_mesh_inst.material_override = Build.water_mat(water_color)
 		_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

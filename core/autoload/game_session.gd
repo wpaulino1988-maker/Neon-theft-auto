@@ -7,9 +7,23 @@ signal toast_requested(text: String, duration: float, kind: String)
 signal pause_changed(is_paused: bool)
 signal weather_changed(weather_name: String)
 signal waypoint_changed(has_waypoint: bool, world_pos: Vector3, label: String)
+@warning_ignore("unused_signal")
 signal district_changed(district_name: String)
 signal pawn_changed(new_pawn: Node3D)
+@warning_ignore("unused_signal")
 signal module_state_changed(module_id: String, enabled: bool)
+@warning_ignore("unused_signal")
+signal crime_committed(crime_type: StringName, world_pos: Vector3, severity: int)
+@warning_ignore("unused_signal")
+signal weapon_fired(shooter: Node3D, weapon_id: StringName, origin: Vector3)
+@warning_ignore("unused_signal")
+signal vehicle_entered(actor: Node3D, vehicle: Node3D)
+@warning_ignore("unused_signal")
+signal vehicle_exited(actor: Node3D, vehicle: Node3D)
+@warning_ignore("unused_signal")
+signal interaction_triggered(actor: Node3D, interactable: Node3D, action_id: StringName)
+@warning_ignore("unused_signal")
+signal hit_confirmed(target: Node3D, damage: float)
 
 var started: bool = false
 var paused: bool = false
@@ -37,6 +51,7 @@ var waypoint_label: String = "WAYPOINT"
 
 # Registered optional gameplay modules (module_id -> Node).
 var modules: Dictionary = {}
+var _open_modals: Array[String] = []
 
 func _process(delta: float) -> void:
 	if not started or paused:
@@ -49,6 +64,26 @@ func set_paused(value: bool) -> void:
 		return
 	paused = value
 	pause_changed.emit(paused)
+
+func open_modal(modal_id: String) -> void:
+	if not _open_modals.has(modal_id):
+		_open_modals.append(modal_id)
+	set_paused(true)
+	if DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+func close_modal(modal_id: String) -> void:
+	_open_modals.erase(modal_id)
+	var still_open := not _open_modals.is_empty()
+	set_paused(still_open)
+	if not still_open and DisplayServer.get_name() != "headless":
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func is_modal_open(modal_id: String) -> bool:
+	return _open_modals.has(modal_id)
+
+func has_open_modal() -> bool:
+	return not _open_modals.is_empty()
 
 func set_weather(w: String) -> void:
 	weather = w
@@ -81,7 +116,7 @@ func get_module(module_id: String) -> Node:
 
 func format_clock() -> String:
 	var total_mins := int(floor(time_hours * 60.0)) % 1440
-	return "%02d:%02d" % [total_mins / 60, total_mins % 60]
+	return "%02d:%02d" % [int(total_mins / 60.0), total_mins % 60]
 
 func format_money(amount: int) -> String:
 	var neg := amount < 0
@@ -101,4 +136,5 @@ func reset_session() -> void:
 	cash = 5_000
 	bank = 10_000
 	godmode = false
+	_open_modals.clear()
 	clear_waypoint()

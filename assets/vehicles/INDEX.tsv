@@ -1,0 +1,35 @@
+id	display_name	category	vehicle_class	wheels_sep	size_w_h_l_m	tris	body_glb
+audi_r8_v10	Audi R8 V10	car	car	yes	2.05x1.14x4.43	1368490	res://assets/vehicles/cars/audi_r8_v10/body.glb
+bmw_e34	BMW E34 Stance	car	car	yes	1.87x1.28x4.72	45420	res://assets/vehicles/cars/bmw_e34/body.glb
+bmw_e36_m3	BMW E36 M3	car	car	yes	1.81x1.24x4.43	46918	res://assets/vehicles/cars/bmw_e36_m3/body.glb
+bmw_m3_e30	BMW M3 E30	car	car	yes	1.75x1.21x4.35	89901	res://assets/vehicles/cars/bmw_m3_e30/body.glb
+boat_fishing	Fishing Boat	boat	watercraft	no	5.50x1.19x5.47	15838	res://assets/vehicles/boats/boat_fishing/body.glb
+boat_fishing_ship	Fishing Ship	boat	watercraft	no	10.82x15.92x22.00	22506	res://assets/vehicles/boats/boat_fishing_ship/body.glb
+boat_old_rowboat	Old Rowboat	boat	watercraft	no	3.95x1.36x3.80	5484	res://assets/vehicles/boats/boat_old_rowboat/body.glb
+business_jet	Business Jet	aircraft	plane	no	15.81x4.20x16.20	2950	res://assets/vehicles/aircraft/business_jet/body.glb
+f22_raptor	F-22 Raptor Fighter Jet	aircraft	plane	no	13.49x5.16x18.90	41072	res://assets/vehicles/aircraft/f22_raptor/body.glb
+ferrari_f40	Ferrari F40	car	car	yes	2.03x1.04x4.36	185662	res://assets/vehicles/cars/ferrari_f40/body.glb
+ghs_sports_car	GHS Sports Car	car	car	yes	2.16x1.13x4.50	322922	res://assets/vehicles/cars/ghs_sports_car/body.glb
+global_6000_jet	Global 6000 Jet	aircraft	plane	no	27.33x7.83x30.30	508198	res://assets/vehicles/aircraft/global_6000_jet/body.glb
+gmc_motorhome	GMC Motorhome RV	truck	car	yes	2.69x2.67x7.80	36336	res://assets/vehicles/cars/gmc_motorhome/body.glb
+jawa_custom_bike	Jawa Custom Bike	bike	bike	yes	0.76x1.00x1.84	34638	res://assets/vehicles/bikes/jawa_custom_bike/body.glb
+lamborghini_countach	Lamborghini Countach LPI 800-4	car	car	yes	2.40x1.13x4.87	162020	res://assets/vehicles/cars/lamborghini_countach/body.glb
+mclaren_elva	McLaren Elva	car	car	yes	2.25x1.10x4.61	1317923	res://assets/vehicles/cars/mclaren_elva/body.glb
+mclaren_f1_1993	1993 McLaren F1	car	car	yes	1.94x1.07x4.29	54420	res://assets/vehicles/cars/mclaren_f1_1993/body.glb
+merc_hovercar	Merc Hovercar (Flying Car)	flying_car	plane	no	2.24x1.28x4.60	34117	res://assets/vehicles/aircraft/merc_hovercar/body.glb
+mercedes_maybach_2022	Mercedes-Benz Maybach 2022	car	car	yes	2.16x1.53x5.47	2254309	res://assets/vehicles/cars/mercedes_maybach_2022/body.glb
+motorcycle_sport	Sport Motorcycle	bike	bike	yes	0.57x1.25x2.06	64788	res://assets/vehicles/bikes/motorcycle_sport/body.glb
+motorcycle_street	Street Motorcycle	bike	bike	yes	0.89x1.28x2.10	18869	res://assets/vehicles/bikes/motorcycle_street/body.glb
+oldsmobile_cutlass_71	1971 Oldsmobile Cutlass Supreme	car	car	yes	1.96x1.19x5.18	47500	res://assets/vehicles/cars/oldsmobile_cutlass_71/body.glb
+police_crown_vic	Police Crown Victoria	car	car	yes	1.99x1.43x5.38	130988	res://assets/vehicles/cars/police_crown_vic/body.glb
+porsche_911_930	1975 Porsche 911 Turbo 930	car	car	yes	1.89x1.55x4.29	217908	res://assets/vehicles/cars/porsche_911_930/body.glb
+porsche_911_carrera_4s	Porsche 911 Carrera 4S	car	car	yes	2.04x1.30x4.52	591741	res://assets/vehicles/cars/porsche_911_carrera_4s/body.glb
+prop_plane	Propeller Plane	aircraft	plane	no	11.64x2.95x10.60	923242	res://assets/vehicles/aircraft/prop_plane/body.glb
+scooter	City Scooter	bike	bike	yes	0.92x1.20x1.85	2663	res://assets/vehicles/bikes/scooter/body.glb
+spy_hypersport	Spy Hypersport Bike	bike	bike	yes	0.55x1.08x2.10	256389	res://assets/vehicles/bikes/spy_hypersport/body.glb
+supermarine_spitfire	Supermarine Spitfire	aircraft	plane	no	7.64x2.09x9.12	6298	res://assets/vehicles/aircraft/supermarine_spitfire/body.glb
+tesla_model_3	2018 Tesla Model 3	car	car	yes	2.18x1.27x4.69	567753	res://assets/vehicles/cars/tesla_model_3/body.glb
+town_bus	City Town Bus	bus	car	yes	2.80x2.85x11.50	43367	res://assets/vehicles/cars/town_bus/body.glb
+toyota_ae86	Toyota AE86 Sprinter Trueno	car	car	yes	1.92x1.14x4.21	463812	res://assets/vehicles/cars/toyota_ae86/body.glb
+toyota_celica	Toyota Celica ST205	car	car	yes	1.85x1.26x4.42	289833	res://assets/vehicles/cars/toyota_celica/body.glb
+toyota_hilux	2022 Toyota Hilux	truck	car	yes	2.08x1.66x5.33	895653	res://assets/vehicles/cars/toyota_hilux/body.glb

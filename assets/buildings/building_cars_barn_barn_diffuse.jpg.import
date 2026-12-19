@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://e46pb86o12yu"
+path.s3tc="res://.godot/imported/building_cars_barn_barn_diffuse.jpg-dcf0f0a5f57f9354ef2e0102b1e4b74d.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "a6145d7200d0caea365b5e1506e2b0bd"
+}
+
+[deps]
+
+source_file="res://assets/buildings/building_cars_barn_barn_diffuse.jpg"
+dest_files=["res://.godot/imported/building_cars_barn_barn_diffuse.jpg-dcf0f0a5f57f9354ef2e0102b1e4b74d.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=1024
+detect_3d/compress_to=0

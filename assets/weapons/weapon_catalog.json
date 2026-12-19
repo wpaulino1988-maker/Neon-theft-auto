@@ -1,0 +1,6181 @@
+{
+  "gun_count": 133,
+  "extra_count": 230,
+  "total_glbs": 363,
+  "error_count": 0,
+  "anomaly_count": 0,
+  "anomalies": [],
+  "items": [
+    {
+      "id": "gun_dmr_dragunov_svd",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_dragunov_svd.glb",
+      "godot_size_m": [
+        0.068,
+        0.24,
+        1.22
+      ],
+      "tri_count": 7968,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3936364,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_dmr_fn_fal",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_fn_fal.glb",
+      "godot_size_m": [
+        0.068,
+        0.24,
+        1.09
+      ],
+      "tri_count": 7212,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3805376,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_dmr_hk_g3a3",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_hk_g3a3.glb",
+      "godot_size_m": [
+        0.066,
+        0.24,
+        1.02
+      ],
+      "tri_count": 7828,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3853996,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_dmr_m21_wood",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_m21_wood.glb",
+      "godot_size_m": [
+        0.066,
+        0.22,
+        1.12
+      ],
+      "tri_count": 7884,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4074524,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_dmr_mk14_ebr",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_mk14_ebr.glb",
+      "godot_size_m": [
+        0.078,
+        0.2253,
+        1.01
+      ],
+      "tri_count": 9204,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4328904,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_dmr_scar_h_mk17",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_scar_h_mk17.glb",
+      "godot_size_m": [
+        0.076,
+        0.26,
+        0.96
+      ],
+      "tri_count": 7348,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4282948,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_dmr_sr25_m110",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_sr25_m110.glb",
+      "godot_size_m": [
+        0.078,
+        0.27,
+        1.14
+      ],
+      "tri_count": 9046,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 4190700,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_dmr_vss_vintorez",
+      "group": "gun",
+      "subfolder": "firearms_battle_rifles_dmrs",
+      "glb": "res://assets/weapons/guns/models/firearms_battle_rifles_dmrs/gun_dmr_vss_vintorez.glb",
+      "godot_size_m": [
+        0.0684,
+        0.23,
+        0.89
+      ],
+      "tri_count": 7124,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3771000,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_famas_f1",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_famas_f1.glb",
+      "godot_size_m": [
+        0.072,
+        0.27,
+        0.76
+      ],
+      "tri_count": 7641,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3946424,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_fn_f2000",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_fn_f2000.glb",
+      "godot_size_m": [
+        0.078,
+        0.25,
+        0.69
+      ],
+      "tri_count": 7292,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 3723608,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_fn_p90",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_fn_p90.glb",
+      "godot_size_m": [
+        0.056,
+        0.21,
+        0.5
+      ],
+      "tri_count": 8175,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3635216,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_iwi_tavor_x95",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_iwi_tavor_x95.glb",
+      "godot_size_m": [
+        0.07,
+        0.25,
+        0.67
+      ],
+      "tri_count": 7071,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3926256,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_qbz95",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_qbz95.glb",
+      "godot_size_m": [
+        0.072,
+        0.26,
+        0.74
+      ],
+      "tri_count": 7144,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3901608,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_sa80_l85a2",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_sa80_l85a2.glb",
+      "godot_size_m": [
+        0.072,
+        0.2598,
+        0.78
+      ],
+      "tri_count": 8108,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4400952,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_steyr_aug",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_steyr_aug.glb",
+      "godot_size_m": [
+        0.072,
+        0.26,
+        0.79
+      ],
+      "tri_count": 7905,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3799296,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_bullpup_vhs2",
+      "group": "gun",
+      "subfolder": "firearms_bullpups_modern_rifles",
+      "glb": "res://assets/weapons/guns/models/firearms_bullpups_modern_rifles/gun_bullpup_vhs2.glb",
+      "godot_size_m": [
+        0.072,
+        0.2697,
+        0.77
+      ],
+      "tri_count": 8048,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3819652,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_at4_cs",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_at4_cs.glb",
+      "godot_size_m": [
+        0.145,
+        0.22,
+        1.02
+      ],
+      "tri_count": 8184,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3605176,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_china_lake",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_china_lake.glb",
+      "godot_size_m": [
+        0.072,
+        0.22,
+        0.87
+      ],
+      "tri_count": 8034,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3885848,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_fim92_stinger",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_fim92_stinger.glb",
+      "godot_size_m": [
+        0.145,
+        0.34,
+        1.52
+      ],
+      "tri_count": 8972,
+      "material_count": 4,
+      "image_count": 3,
+      "file_size_bytes": 3845128,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_m202_flash",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_m202_flash.glb",
+      "godot_size_m": [
+        0.22,
+        0.2192,
+        0.88
+      ],
+      "tri_count": 9408,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3699184,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_m79_thumper",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_m79_thumper.glb",
+      "godot_size_m": [
+        0.064,
+        0.2,
+        0.73
+      ],
+      "tri_count": 6260,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3655844,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_milkor_mgl",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_milkor_mgl.glb",
+      "godot_size_m": [
+        0.16,
+        0.28,
+        0.78
+      ],
+      "tri_count": 9192,
+      "material_count": 2,
+      "image_count": 4,
+      "file_size_bytes": 4152064,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_panzerfaust_60",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_panzerfaust_60.glb",
+      "godot_size_m": [
+        0.15,
+        0.1978,
+        1.04
+      ],
+      "tri_count": 5448,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 2956816,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lnch_rpg7",
+      "group": "gun",
+      "subfolder": "firearms_launchers_heavy_ordnance",
+      "glb": "res://assets/weapons/guns/models/firearms_launchers_heavy_ordnance/gun_lnch_rpg7.glb",
+      "godot_size_m": [
+        0.11,
+        0.28,
+        1.35
+      ],
+      "tri_count": 7700,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3732692,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hmg_browning_m2hb",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_hmg_browning_m2hb.glb",
+      "godot_size_m": [
+        0.15,
+        0.26,
+        1.65
+      ],
+      "tri_count": 9266,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4279560,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lmg_m134_minigun",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_lmg_m134_minigun.glb",
+      "godot_size_m": [
+        0.22,
+        0.34,
+        0.92
+      ],
+      "tri_count": 8996,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4221428,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lmg_m249_saw",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_lmg_m249_saw.glb",
+      "godot_size_m": [
+        0.115,
+        0.28,
+        1.04
+      ],
+      "tri_count": 9120,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4254032,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lmg_m60e4",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_lmg_m60e4.glb",
+      "godot_size_m": [
+        0.115,
+        0.28,
+        1.08
+      ],
+      "tri_count": 9900,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4248776,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lmg_mg42",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_lmg_mg42.glb",
+      "godot_size_m": [
+        0.105,
+        0.2699,
+        1.22
+      ],
+      "tri_count": 9860,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4158248,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lmg_pkm",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_lmg_pkm.glb",
+      "godot_size_m": [
+        0.11,
+        0.2798,
+        1.18
+      ],
+      "tri_count": 9160,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3926452,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lmg_rpk74_drum",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_lmg_rpk74_drum.glb",
+      "godot_size_m": [
+        0.09,
+        0.2906,
+        1.06
+      ],
+      "tri_count": 8760,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3932700,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_lmg_stoner_mk23",
+      "group": "gun",
+      "subfolder": "firearms_lmgs_heavy_machineguns",
+      "glb": "res://assets/weapons/guns/models/firearms_lmgs_heavy_machineguns/gun_lmg_stoner_mk23.glb",
+      "godot_size_m": [
+        0.105,
+        0.26,
+        0.94
+      ],
+      "tri_count": 9416,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4191384,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_aps_stechkin",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_aps_stechkin.glb",
+      "godot_size_m": [
+        0.036,
+        0.15,
+        0.54
+      ],
+      "tri_count": 5316,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3690020,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_beretta_93r",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_beretta_93r.glb",
+      "godot_size_m": [
+        0.042,
+        0.17,
+        0.24
+      ],
+      "tri_count": 5570,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4114768,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_glock_18c",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_glock_18c.glb",
+      "godot_size_m": [
+        0.0343,
+        0.2,
+        0.2204
+      ],
+      "tri_count": 5586,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3645012,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_mauser_m712",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_mauser_m712.glb",
+      "godot_size_m": [
+        0.038,
+        0.2,
+        0.3102
+      ],
+      "tri_count": 5512,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3929732,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_micro_uzi",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_micro_uzi.glb",
+      "godot_size_m": [
+        0.052,
+        0.21,
+        0.46
+      ],
+      "tri_count": 5588,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3896980,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_pp2000",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_pp2000.glb",
+      "godot_size_m": [
+        0.046,
+        0.2,
+        0.58
+      ],
+      "tri_count": 7040,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4051948,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_skorpion_vz61",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_skorpion_vz61.glb",
+      "godot_size_m": [
+        0.044,
+        0.19,
+        0.5196
+      ],
+      "tri_count": 7892,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3926760,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_mp_steyr_tmp",
+      "group": "gun",
+      "subfolder": "firearms_machine_pistols_compact",
+      "glb": "res://assets/weapons/guns/models/firearms_machine_pistols_compact/gun_mp_steyr_tmp.glb",
+      "godot_size_m": [
+        0.046,
+        0.21,
+        0.28
+      ],
+      "tri_count": 5056,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3500848,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_browning_hipower",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_browning_hipower.glb",
+      "godot_size_m": [
+        0.035,
+        0.13,
+        0.2
+      ],
+      "tri_count": 4512,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3335940,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_luger_p08",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_luger_p08.glb",
+      "godot_size_m": [
+        0.036,
+        0.14,
+        0.22
+      ],
+      "tri_count": 4556,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3936944,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_makarov_pm",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_makarov_pm.glb",
+      "godot_size_m": [
+        0.032,
+        0.13,
+        0.16
+      ],
+      "tri_count": 5264,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3680868,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_mauser_c96",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_mauser_c96.glb",
+      "godot_size_m": [
+        0.038,
+        0.15,
+        0.31
+      ],
+      "tri_count": 4244,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4009252,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_nambu_type14",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_nambu_type14.glb",
+      "godot_size_m": [
+        0.036,
+        0.15,
+        0.23
+      ],
+      "tri_count": 5572,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3577952,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_tokarev_tt33",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_tokarev_tt33.glb",
+      "godot_size_m": [
+        0.034,
+        0.13,
+        0.19
+      ],
+      "tri_count": 5400,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3657532,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_walther_p38",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_walther_p38.glb",
+      "godot_size_m": [
+        0.036,
+        0.14,
+        0.21
+      ],
+      "tri_count": 4276,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3779544,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_hist_welrod_mk2",
+      "group": "gun",
+      "subfolder": "firearms_pistols_historic_classics",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_historic_classics/gun_hist_welrod_mk2.glb",
+      "godot_size_m": [
+        0.036,
+        0.13,
+        0.31
+      ],
+      "tri_count": 5644,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3514332,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_beretta_m92fs",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_beretta_m92fs.glb",
+      "godot_size_m": [
+        0.038,
+        0.14,
+        0.22
+      ],
+      "tri_count": 3446,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3738520,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_cz75_shadow",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_cz75_shadow.glb",
+      "godot_size_m": [
+        0.036,
+        0.14,
+        0.21
+      ],
+      "tri_count": 4968,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3725368,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_desert_eagle_50",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_desert_eagle_50.glb",
+      "godot_size_m": [
+        0.042,
+        0.16,
+        0.27
+      ],
+      "tri_count": 3398,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3514384,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_fn_fiveseven",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_fn_fiveseven.glb",
+      "godot_size_m": [
+        0.036,
+        0.14,
+        0.21
+      ],
+      "tri_count": 4012,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3500256,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_glock_17",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_glock_17.glb",
+      "godot_size_m": [
+        0.034,
+        0.14,
+        0.21
+      ],
+      "tri_count": 4692,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3364752,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_hk_usp_tactical",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_hk_usp_tactical.glb",
+      "godot_size_m": [
+        0.038,
+        0.15,
+        0.22
+      ],
+      "tri_count": 3976,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3530112,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_m1911a1",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_m1911a1.glb",
+      "godot_size_m": [
+        0.036,
+        0.14,
+        0.22
+      ],
+      "tri_count": 5430,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4033508,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_sig_p226",
+      "group": "gun",
+      "subfolder": "firearms_pistols_iconic_modern",
+      "glb": "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_sig_p226.glb",
+      "godot_size_m": [
+        0.038,
+        0.14,
+        0.1997
+      ],
+      "tri_count": 4268,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3568948,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_chiappa_rhino_60ds",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_chiappa_rhino_60ds.glb",
+      "godot_size_m": [
+        0.042,
+        0.15,
+        0.27
+      ],
+      "tri_count": 4320,
+      "material_count": 2,
+      "image_count": 4,
+      "file_size_bytes": 4175292,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_colt_python_357",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_colt_python_357.glb",
+      "godot_size_m": [
+        0.042,
+        0.15,
+        0.29
+      ],
+      "tri_count": 5044,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 4012884,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_manurhin_mr73",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_manurhin_mr73.glb",
+      "godot_size_m": [
+        0.042,
+        0.15,
+        0.27
+      ],
+      "tri_count": 5868,
+      "material_count": 2,
+      "image_count": 4,
+      "file_size_bytes": 3821852,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_mateba_unica6",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_mateba_unica6.glb",
+      "godot_size_m": [
+        0.044,
+        0.16,
+        0.28
+      ],
+      "tri_count": 5560,
+      "material_count": 2,
+      "image_count": 4,
+      "file_size_bytes": 3978628,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_ruger_gp100",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_ruger_gp100.glb",
+      "godot_size_m": [
+        0.042,
+        0.15,
+        0.26
+      ],
+      "tri_count": 5700,
+      "material_count": 2,
+      "image_count": 4,
+      "file_size_bytes": 3717988,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_sw_model29_44",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_sw_model29_44.glb",
+      "godot_size_m": [
+        0.044,
+        0.16,
+        0.3
+      ],
+      "tri_count": 5840,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3975556,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_sw_model500",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_sw_model500.glb",
+      "godot_size_m": [
+        0.048,
+        0.17,
+        0.38
+      ],
+      "tri_count": 4272,
+      "material_count": 2,
+      "image_count": 4,
+      "file_size_bytes": 3808060,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rev_taurus_raging_bull",
+      "group": "gun",
+      "subfolder": "firearms_revolvers_magnums",
+      "glb": "res://assets/weapons/guns/models/firearms_revolvers_magnums/gun_rev_taurus_raging_bull.glb",
+      "godot_size_m": [
+        0.046,
+        0.17,
+        0.32
+      ],
+      "tri_count": 4680,
+      "material_count": 2,
+      "image_count": 4,
+      "file_size_bytes": 3785156,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_ak47_akm",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_ak47_akm.glb",
+      "godot_size_m": [
+        0.068,
+        0.2596,
+        0.88
+      ],
+      "tri_count": 6036,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3647172,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_ak74m",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_ak74m.glb",
+      "godot_size_m": [
+        0.068,
+        0.2598,
+        0.94
+      ],
+      "tri_count": 5568,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3840672,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_cz_bren2",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_cz_bren2.glb",
+      "godot_size_m": [
+        0.072,
+        0.25,
+        0.82
+      ],
+      "tri_count": 7007,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3995004,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_galil_arm",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_galil_arm.glb",
+      "godot_size_m": [
+        0.0739,
+        0.26,
+        0.97
+      ],
+      "tri_count": 4364,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4049524,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_hk416d",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_hk416d.glb",
+      "godot_size_m": [
+        0.072,
+        0.2597,
+        0.85
+      ],
+      "tri_count": 5324,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4193380,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_m4a1_sopmod",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_m4a1_sopmod.glb",
+      "godot_size_m": [
+        0.072,
+        0.25,
+        0.84
+      ],
+      "tri_count": 6448,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4299396,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_scar_l_mk16",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_scar_l_mk16.glb",
+      "godot_size_m": [
+        0.075,
+        0.26,
+        0.86
+      ],
+      "tri_count": 4588,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4042872,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_sig_sg550",
+      "group": "gun",
+      "subfolder": "firearms_rifles_assault_iconic",
+      "glb": "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_sig_sg550.glb",
+      "godot_size_m": [
+        0.072,
+        0.26,
+        0.99
+      ],
+      "tri_count": 5830,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3945224,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_beretta_686_ou",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_beretta_686_ou.glb",
+      "godot_size_m": [
+        0.05,
+        0.18,
+        1.15
+      ],
+      "tri_count": 7948,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3896288,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_browning_auto5",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_browning_auto5.glb",
+      "godot_size_m": [
+        0.0545,
+        0.19,
+        1.18
+      ],
+      "tri_count": 5675,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3858632,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_coach_sawed_off",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_coach_sawed_off.glb",
+      "godot_size_m": [
+        0.068,
+        0.1698,
+        0.56
+      ],
+      "tri_count": 7380,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3778368,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_fostech_origin12",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_fostech_origin12.glb",
+      "godot_size_m": [
+        0.088,
+        0.28,
+        0.86
+      ],
+      "tri_count": 7480,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4111988,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_ithaca_m37",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_ithaca_m37.glb",
+      "godot_size_m": [
+        0.052,
+        0.2,
+        0.94
+      ],
+      "tri_count": 7624,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3754556,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_six12_revolver",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_six12_revolver.glb",
+      "godot_size_m": [
+        0.085,
+        0.24,
+        0.68
+      ],
+      "tri_count": 7140,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3776436,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_striker12",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_striker12.glb",
+      "godot_size_m": [
+        0.145,
+        0.26,
+        0.78
+      ],
+      "tri_count": 8024,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 4215156,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_usas12",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_exotic_sporting",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_exotic_sporting/gun_sg_usas12.glb",
+      "godot_size_m": [
+        0.088,
+        0.28,
+        0.96
+      ],
+      "tri_count": 8006,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3694020,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_aa12_auto",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_aa12_auto.glb",
+      "godot_size_m": [
+        0.088,
+        0.28,
+        0.99
+      ],
+      "tri_count": 5738,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3509876,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_benelli_m4",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_benelli_m4.glb",
+      "godot_size_m": [
+        0.058,
+        0.22,
+        0.89
+      ],
+      "tri_count": 6788,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3780016,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_franchi_spas12",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_franchi_spas12.glb",
+      "godot_size_m": [
+        0.062,
+        0.24,
+        0.93
+      ],
+      "tri_count": 4800,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3920508,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_keltec_ksg",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_keltec_ksg.glb",
+      "godot_size_m": [
+        0.064,
+        0.22,
+        0.66
+      ],
+      "tri_count": 4844,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3925920,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_mossberg_590a1",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_mossberg_590a1.glb",
+      "godot_size_m": [
+        0.058,
+        0.22,
+        1.02
+      ],
+      "tri_count": 4530,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3532620,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_remington_870_tact",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_remington_870_tact.glb",
+      "godot_size_m": [
+        0.056,
+        0.21,
+        0.98
+      ],
+      "tri_count": 4506,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3725592,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_saiga_12k",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_saiga_12k.glb",
+      "godot_size_m": [
+        0.072,
+        0.27,
+        0.91
+      ],
+      "tri_count": 6828,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3972260,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sg_winchester_1897_trench",
+      "group": "gun",
+      "subfolder": "firearms_shotguns_tactical_pump",
+      "glb": "res://assets/weapons/guns/models/firearms_shotguns_tactical_pump/gun_sg_winchester_1897_trench.glb",
+      "godot_size_m": [
+        0.054,
+        0.2,
+        1.0
+      ],
+      "tri_count": 5564,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3844768,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_bt_mp9",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_bt_mp9.glb",
+      "godot_size_m": [
+        0.048,
+        0.21,
+        0.52
+      ],
+      "tri_count": 6020,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3967476,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_cz_scorpion_evo3",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_cz_scorpion_evo3.glb",
+      "godot_size_m": [
+        0.056,
+        0.23,
+        0.66
+      ],
+      "tri_count": 6982,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3969528,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_hk_mp5a3",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_hk_mp5a3.glb",
+      "godot_size_m": [
+        0.056,
+        0.24,
+        0.6799
+      ],
+      "tri_count": 7912,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3965412,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_hk_mp7a1",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_hk_mp7a1.glb",
+      "godot_size_m": [
+        0.05,
+        0.22,
+        0.5603
+      ],
+      "tri_count": 6440,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4115056,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_imi_uzi",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_imi_uzi.glb",
+      "godot_size_m": [
+        0.052,
+        0.22,
+        0.64
+      ],
+      "tri_count": 7872,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4422300,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_kriss_vector",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_kriss_vector.glb",
+      "godot_size_m": [
+        0.062,
+        0.23,
+        0.6199
+      ],
+      "tri_count": 6664,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4121596,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_pp19_bizon",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_pp19_bizon.glb",
+      "godot_size_m": [
+        0.064,
+        0.24,
+        0.69
+      ],
+      "tri_count": 7276,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4161356,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_smg_sig_mpx",
+      "group": "gun",
+      "subfolder": "firearms_smgs_tactical_pdw",
+      "glb": "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_sig_mpx.glb",
+      "godot_size_m": [
+        0.06,
+        0.23,
+        0.58
+      ],
+      "tri_count": 8142,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 3934460,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_ai_awm",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_ai_awm.glb",
+      "godot_size_m": [
+        0.088,
+        0.2703,
+        1.23
+      ],
+      "tri_count": 9300,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 3942108,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_barrett_m82a1",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_barrett_m82a1.glb",
+      "godot_size_m": [
+        0.098,
+        0.3,
+        1.4
+      ],
+      "tri_count": 9326,
+      "material_count": 3,
+      "image_count": 4,
+      "file_size_bytes": 4314592,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_cheytac_m200",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_cheytac_m200.glb",
+      "godot_size_m": [
+        0.092,
+        0.2801,
+        1.35
+      ],
+      "tri_count": 9016,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 4318712,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_mcmillan_tac50",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_mcmillan_tac50.glb",
+      "godot_size_m": [
+        0.088,
+        0.25,
+        1.44
+      ],
+      "tri_count": 9051,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 4213028,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_orsis_t5000",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_orsis_t5000.glb",
+      "godot_size_m": [
+        0.086,
+        0.26,
+        1.21
+      ],
+      "tri_count": 8504,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 4134268,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_remington_m24",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_remington_m24.glb",
+      "godot_size_m": [
+        0.078,
+        0.2301,
+        1.09
+      ],
+      "tri_count": 8004,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 4094652,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_remington_msr",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_remington_msr.glb",
+      "godot_size_m": [
+        0.088,
+        0.27,
+        1.18
+      ],
+      "tri_count": 9544,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 4319168,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_sniper_steyr_scout",
+      "group": "gun",
+      "subfolder": "firearms_snipers_modern_heavy",
+      "glb": "res://assets/weapons/guns/models/firearms_snipers_modern_heavy/gun_sniper_steyr_scout.glb",
+      "godot_size_m": [
+        0.076,
+        0.21,
+        0.98
+      ],
+      "tri_count": 7284,
+      "material_count": 4,
+      "image_count": 4,
+      "file_size_bytes": 3657244,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_buntline_special",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_buntline_special.glb",
+      "godot_size_m": [
+        0.0439,
+        0.1604,
+        0.45
+      ],
+      "tri_count": 5380,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3620876,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_colt_walker_1847",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_colt_walker_1847.glb",
+      "godot_size_m": [
+        0.0481,
+        0.17,
+        0.39
+      ],
+      "tri_count": 4556,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3873324,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_henry_1860",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_henry_1860.glb",
+      "godot_size_m": [
+        0.048,
+        0.19,
+        1.11
+      ],
+      "tri_count": 6620,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4051388,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_remington_1858",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_remington_1858.glb",
+      "godot_size_m": [
+        0.042,
+        0.15,
+        0.35
+      ],
+      "tri_count": 4778,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3860144,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_sharps_1874",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_sharps_1874.glb",
+      "godot_size_m": [
+        0.052,
+        0.1902,
+        1.24
+      ],
+      "tri_count": 7166,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3901892,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_spencer_1860",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_spencer_1860.glb",
+      "godot_size_m": [
+        0.0502,
+        0.19,
+        0.99
+      ],
+      "tri_count": 5888,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3561968,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_volcanic_pistol",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_volcanic_pistol.glb",
+      "godot_size_m": [
+        0.038,
+        0.1504,
+        0.36
+      ],
+      "tri_count": 4700,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4007712,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_west_winchester_1873",
+      "group": "gun",
+      "subfolder": "firearms_western_blackpowder",
+      "glb": "res://assets/weapons/guns/models/firearms_western_blackpowder/gun_west_winchester_1873.glb",
+      "godot_size_m": [
+        0.048,
+        0.1898,
+        1.09
+      ],
+      "tri_count": 6676,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3896504,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_arisaka_type99",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_arisaka_type99.glb",
+      "godot_size_m": [
+        0.0579,
+        0.2,
+        1.12
+      ],
+      "tri_count": 7450,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3243000,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_gewehr_43",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_gewehr_43.glb",
+      "godot_size_m": [
+        0.058,
+        0.2,
+        1.12
+      ],
+      "tri_count": 6510,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3394728,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_kar98k",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_kar98k.glb",
+      "godot_size_m": [
+        0.0558,
+        0.18,
+        1.11
+      ],
+      "tri_count": 7588,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3204640,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_lee_enfield_no4",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_lee_enfield_no4.glb",
+      "godot_size_m": [
+        0.0581,
+        0.2,
+        1.13
+      ],
+      "tri_count": 6688,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4111736,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_m1_carbine",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_m1_carbine.glb",
+      "godot_size_m": [
+        0.052,
+        0.19,
+        0.9
+      ],
+      "tri_count": 7246,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3910860,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_m1_garand",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_m1_garand.glb",
+      "godot_size_m": [
+        0.058,
+        0.19,
+        1.1
+      ],
+      "tri_count": 7384,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3554332,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_mosin_nagant_pu",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_mosin_nagant_pu.glb",
+      "godot_size_m": [
+        0.0678,
+        0.22,
+        1.23
+      ],
+      "tri_count": 7356,
+      "material_count": 4,
+      "image_count": 3,
+      "file_size_bytes": 3664572,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_svt40",
+      "group": "gun",
+      "subfolder": "firearms_wwii_rifles_bolts",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_rifles_bolts/gun_ww2_svt40.glb",
+      "godot_size_m": [
+        0.058,
+        0.21,
+        1.22
+      ],
+      "tri_count": 7850,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4042836,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_bren_mk1",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_bren_mk1.glb",
+      "godot_size_m": [
+        0.088,
+        0.3392,
+        1.15
+      ],
+      "tri_count": 9032,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3949932,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_browning_bar",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_browning_bar.glb",
+      "godot_size_m": [
+        0.078,
+        0.24,
+        1.21
+      ],
+      "tri_count": 7272,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3506968,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_dp27",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_dp27.glb",
+      "godot_size_m": [
+        0.27,
+        0.24,
+        1.27
+      ],
+      "tri_count": 9186,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4480708,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_m3_grease_gun",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_m3_grease_gun.glb",
+      "godot_size_m": [
+        0.058,
+        0.2499,
+        0.7595
+      ],
+      "tri_count": 7366,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3700968,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_mp40",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_mp40.glb",
+      "godot_size_m": [
+        0.056,
+        0.25,
+        0.83
+      ],
+      "tri_count": 7616,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3898896,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_ppsh41",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_ppsh41.glb",
+      "godot_size_m": [
+        0.155,
+        0.2398,
+        0.84
+      ],
+      "tri_count": 8208,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 3817588,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_sten_mk2",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_sten_mk2.glb",
+      "godot_size_m": [
+        0.195,
+        0.17,
+        0.76
+      ],
+      "tri_count": 7944,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4197152,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_ww2_thompson_m1928",
+      "group": "gun",
+      "subfolder": "firearms_wwii_smgs_lmgs",
+      "glb": "res://assets/weapons/guns/models/firearms_wwii_smgs_lmgs/gun_ww2_thompson_m1928.glb",
+      "godot_size_m": [
+        0.165,
+        0.24,
+        0.85
+      ],
+      "tri_count": 8310,
+      "material_count": 3,
+      "image_count": 3,
+      "file_size_bytes": 4132040,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_00_buckshot",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_12_gauge_00_buckshot.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0567
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 844488,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_00_buckshot_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_12_gauge_00_buckshot_spent.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0166
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 902240,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_slug",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_12_gauge_slug.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0582
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 814024,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_slug_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_12_gauge_slug_spent.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0166
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 902220,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_303_british",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_303_british.glb",
+      "godot_size_m": [
+        0.0137,
+        0.0137,
+        0.0781
+      ],
+      "tri_count": 624,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 500184,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_303_british_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_303_british_spent.glb",
+      "godot_size_m": [
+        0.0137,
+        0.0137,
+        0.057
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 914020,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_06_springfield",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_30_06_springfield.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0848
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 567584,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_06_springfield_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_30_06_springfield_spent.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0639
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 928444,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_carbine",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_30_carbine.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.0427
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 769660,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_carbine_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_30_carbine_spent.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.0333
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 867416,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_32_acp",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_32_acp.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.025
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 838404,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_32_acp_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_32_acp_spent.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.0178
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 836772,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_338_lapua_magnum",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_338_lapua_magnum.glb",
+      "godot_size_m": [
+        0.0149,
+        0.0149,
+        0.0935
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 610272,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_338_lapua_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_338_lapua_magnum_spent.glb",
+      "godot_size_m": [
+        0.0149,
+        0.0149,
+        0.0697
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 922284,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_357_magnum",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_357_magnum.glb",
+      "godot_size_m": [
+        0.0112,
+        0.0112,
+        0.0404
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 967892,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_357_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_357_magnum_spent.glb",
+      "godot_size_m": [
+        0.0112,
+        0.0112,
+        0.0333
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 904400,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_408_cheytac",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_408_cheytac.glb",
+      "godot_size_m": [
+        0.0163,
+        0.0163,
+        0.1094
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 577740,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_408_cheytac_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_408_cheytac_spent.glb",
+      "godot_size_m": [
+        0.0163,
+        0.0163,
+        0.0778
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 899560,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_40x46mm_m406_he",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_40x46mm_m406_he.glb",
+      "godot_size_m": [
+        0.0434,
+        0.0434,
+        0.103
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 697748,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_40x46mm_m406_he_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_40x46mm_m406_he_spent.glb",
+      "godot_size_m": [
+        0.0434,
+        0.0434,
+        0.0465
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 812684,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_41_volcanic_rocketball",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_41_volcanic_rocketball.glb",
+      "godot_size_m": [
+        0.0104,
+        0.0104,
+        0.0165
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 944288,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_40_winchester",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_44_40_winchester.glb",
+      "godot_size_m": [
+        0.0133,
+        0.0133,
+        0.0404
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 910452,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_40_winchester_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_44_40_winchester_spent.glb",
+      "godot_size_m": [
+        0.0133,
+        0.0133,
+        0.0338
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 888340,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_henry_rimfire",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_44_henry_rimfire.glb",
+      "godot_size_m": [
+        0.0132,
+        0.0132,
+        0.0342
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 731612,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_henry_rimfire_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_44_henry_rimfire_spent.glb",
+      "godot_size_m": [
+        0.0132,
+        0.0132,
+        0.0234
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 970692,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_magnum",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_44_magnum.glb",
+      "godot_size_m": [
+        0.0131,
+        0.0131,
+        0.0409
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 855076,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_44_magnum_spent.glb",
+      "godot_size_m": [
+        0.0131,
+        0.0131,
+        0.0332
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 935340,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_percussion_ball",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_44_percussion_ball.glb",
+      "godot_size_m": [
+        0.0115,
+        0.0115,
+        0.019
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 873748,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_454_casull",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_454_casull.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0448
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 832320,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_454_casull_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_454_casull_spent.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0357
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 859916,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_70_government",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_45_70_government.glb",
+      "godot_size_m": [
+        0.0154,
+        0.0154,
+        0.0648
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 927504,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_70_government_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_45_70_government_spent.glb",
+      "godot_size_m": [
+        0.0154,
+        0.0154,
+        0.054
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 976248,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_acp",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_45_acp.glb",
+      "godot_size_m": [
+        0.0122,
+        0.0122,
+        0.0324
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 868240,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_acp_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_45_acp_spent.glb",
+      "godot_size_m": [
+        0.0122,
+        0.0122,
+        0.0234
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 966540,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_colt",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_45_colt.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0406
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 933716,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_colt_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_45_colt_spent.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0332
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 888264,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_46x30mm_hk",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_46x30mm_hk.glb",
+      "godot_size_m": [
+        0.008,
+        0.008,
+        0.0385
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 805368,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_46x30mm_hk_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_46x30mm_hk_spent.glb",
+      "godot_size_m": [
+        0.008,
+        0.008,
+        0.031
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 837464,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_500_sw_magnum",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_500_sw_magnum.glb",
+      "godot_size_m": [
+        0.0142,
+        0.0142,
+        0.0571
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 812012,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_500_sw_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_500_sw_magnum_spent.glb",
+      "godot_size_m": [
+        0.0142,
+        0.0142,
+        0.0418
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 963812,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_ae",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_50_ae.glb",
+      "godot_size_m": [
+        0.0139,
+        0.0139,
+        0.0409
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 900428,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_ae_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_50_ae_spent.glb",
+      "godot_size_m": [
+        0.0139,
+        0.0139,
+        0.0332
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 855212,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_bmg",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_50_bmg.glb",
+      "godot_size_m": [
+        0.0204,
+        0.0204,
+        0.1384
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 571668,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_bmg_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_50_bmg_spent.glb",
+      "godot_size_m": [
+        0.0204,
+        0.0204,
+        0.0999
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 909824,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_545x39mm_soviet",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_545x39mm_soviet.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.057
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 557456,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_545x39mm_soviet_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_545x39mm_soviet_spent.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0404
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 709176,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_556x45mm_nato",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_556x45mm_nato.glb",
+      "godot_size_m": [
+        0.0096,
+        0.0096,
+        0.0574
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 912436,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_556x45mm_nato_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_556x45mm_nato_spent.glb",
+      "godot_size_m": [
+        0.0096,
+        0.0096,
+        0.0453
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 903468,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_56_56_spencer",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_56_56_spencer.glb",
+      "godot_size_m": [
+        0.0164,
+        0.0164,
+        0.0392
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 807432,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_56_56_spencer_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_56_56_spencer_spent.glb",
+      "godot_size_m": [
+        0.0164,
+        0.0164,
+        0.0285
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 970088,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_57x28mm_fn",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_57x28mm_fn.glb",
+      "godot_size_m": [
+        0.0079,
+        0.0079,
+        0.0405
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 843024,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_57x28mm_fn_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_57x28mm_fn_spent.glb",
+      "godot_size_m": [
+        0.0079,
+        0.0079,
+        0.0295
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 840404,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_58x42mm_chinese",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_58x42mm_chinese.glb",
+      "godot_size_m": [
+        0.0104,
+        0.0104,
+        0.0575
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 762812,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_58x42mm_chinese_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_58x42mm_chinese_spent.glb",
+      "godot_size_m": [
+        0.0104,
+        0.0104,
+        0.0427
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 785080,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_66mm_m74_rocket",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_66mm_m74_rocket.glb",
+      "godot_size_m": [
+        0.066,
+        0.066,
+        0.5
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 425652,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x25mm_tokarev",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x25mm_tokarev.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0352
+      ],
+      "tri_count": 672,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 759728,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x25mm_tokarev_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x25mm_tokarev_spent.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0256
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 865216,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x39mm_soviet",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x39mm_soviet.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.056
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 659584,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x39mm_soviet_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x39mm_soviet_spent.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.0392
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 776512,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x51mm_nato",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x51mm_nato.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0711
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 835976,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x51mm_nato_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x51mm_nato_spent.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0517
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 919792,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x54mmr_soviet",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x54mmr_soviet.glb",
+      "godot_size_m": [
+        0.0145,
+        0.0145,
+        0.0772
+      ],
+      "tri_count": 624,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 561172,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x54mmr_soviet_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_762x54mmr_soviet_spent.glb",
+      "godot_size_m": [
+        0.0145,
+        0.0145,
+        0.0543
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 912160,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_763x25mm_mauser",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_763x25mm_mauser.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.0348
+      ],
+      "tri_count": 672,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 857224,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_763x25mm_mauser_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_763x25mm_mauser_spent.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.0257
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 909836,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_77x58mm_arisaka",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_77x58mm_arisaka.glb",
+      "godot_size_m": [
+        0.0119,
+        0.0119,
+        0.08
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 536724,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_77x58mm_arisaka_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_77x58mm_arisaka_spent.glb",
+      "godot_size_m": [
+        0.0119,
+        0.0119,
+        0.0585
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 913864,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_792x57mm_mauser",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_792x57mm_mauser.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.082
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 573528,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_792x57mm_mauser_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_792x57mm_mauser_spent.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0575
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 909824,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_84mm_at4_heat",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_84mm_at4_heat.glb",
+      "godot_size_m": [
+        0.084,
+        0.084,
+        0.46
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 616500,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_8x22mm_nambu",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_8x22mm_nambu.glb",
+      "godot_size_m": [
+        0.0105,
+        0.0105,
+        0.0318
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 763652,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_8x22mm_nambu_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_8x22mm_nambu_spent.glb",
+      "godot_size_m": [
+        0.0105,
+        0.0105,
+        0.0225
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 807768,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x18mm_makarov",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_9x18mm_makarov.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.025
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 839576,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x18mm_makarov_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_9x18mm_makarov_spent.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.0187
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 861616,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x19mm_parabellum",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_9x19mm_parabellum.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0297
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 852844,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x19mm_parabellum_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_9x19mm_parabellum_spent.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0197
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 936392,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x39mm_subsonic",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_9x39mm_subsonic.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.056
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 738040,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x39mm_subsonic_spent",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_9x39mm_subsonic_spent.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.0396
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 792232,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_fim92_stinger_missile",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_fim92_stinger_missile.glb",
+      "godot_size_m": [
+        0.07,
+        0.07,
+        1.4
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 260576,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_panzerfaust_60_warhead",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_panzerfaust_60_warhead.glb",
+      "godot_size_m": [
+        0.149,
+        0.149,
+        0.42
+      ],
+      "tri_count": 240,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 691568,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_pg7v_85mm_rocket",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/ammo/glb/ammo_pg7v_85mm_rocket.glb",
+      "godot_size_m": [
+        0.085,
+        0.085,
+        0.64
+      ],
+      "tri_count": 288,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 325836,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_00_buckshot",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_12_gauge_00_buckshot.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0567
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 530324,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_00_buckshot_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_12_gauge_00_buckshot_spent.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0166
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 584900,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_slug",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_12_gauge_slug.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0582
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 509884,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_12_gauge_slug_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_12_gauge_slug_spent.glb",
+      "godot_size_m": [
+        0.0225,
+        0.0225,
+        0.0166
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 584876,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_303_british",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_303_british.glb",
+      "godot_size_m": [
+        0.0137,
+        0.0137,
+        0.0781
+      ],
+      "tri_count": 624,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 313484,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_303_british_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_303_british_spent.glb",
+      "godot_size_m": [
+        0.0137,
+        0.0137,
+        0.057
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 595620,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_06_springfield",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_30_06_springfield.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0848
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 359728,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_06_springfield_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_30_06_springfield_spent.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0639
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 605400,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_carbine",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_30_carbine.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.0427
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 502444,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_30_carbine_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_30_carbine_spent.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.0333
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 564012,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_32_acp",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_32_acp.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.025
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 541364,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_32_acp_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_32_acp_spent.glb",
+      "godot_size_m": [
+        0.0091,
+        0.0091,
+        0.0178
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 539436,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_338_lapua_magnum",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_338_lapua_magnum.glb",
+      "godot_size_m": [
+        0.0149,
+        0.0149,
+        0.0935
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 384156,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_338_lapua_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_338_lapua_magnum_spent.glb",
+      "godot_size_m": [
+        0.0149,
+        0.0149,
+        0.0697
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 606028,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_357_magnum",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_357_magnum.glb",
+      "godot_size_m": [
+        0.0112,
+        0.0112,
+        0.0404
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 626096,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_357_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_357_magnum_spent.glb",
+      "godot_size_m": [
+        0.0112,
+        0.0112,
+        0.0333
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 580892,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_408_cheytac",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_408_cheytac.glb",
+      "godot_size_m": [
+        0.0163,
+        0.0163,
+        0.1094
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 358008,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_408_cheytac_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_408_cheytac_spent.glb",
+      "godot_size_m": [
+        0.0163,
+        0.0163,
+        0.0778
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 586064,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_40x46mm_m406_he",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_40x46mm_m406_he.glb",
+      "godot_size_m": [
+        0.0434,
+        0.0434,
+        0.103
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 416948,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_40x46mm_m406_he_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_40x46mm_m406_he_spent.glb",
+      "godot_size_m": [
+        0.0434,
+        0.0434,
+        0.0465
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 446760,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_41_volcanic_rocketball",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_41_volcanic_rocketball.glb",
+      "godot_size_m": [
+        0.0104,
+        0.0104,
+        0.0165
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 622636,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_40_winchester",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_44_40_winchester.glb",
+      "godot_size_m": [
+        0.0133,
+        0.0133,
+        0.0404
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 588528,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_40_winchester_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_44_40_winchester_spent.glb",
+      "godot_size_m": [
+        0.0133,
+        0.0133,
+        0.0338
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 586116,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_henry_rimfire",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_44_henry_rimfire.glb",
+      "godot_size_m": [
+        0.0132,
+        0.0132,
+        0.0342
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 449688,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_henry_rimfire_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_44_henry_rimfire_spent.glb",
+      "godot_size_m": [
+        0.0132,
+        0.0132,
+        0.0234
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 623288,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_magnum",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_44_magnum.glb",
+      "godot_size_m": [
+        0.0131,
+        0.0131,
+        0.0409
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 551144,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_44_magnum_spent.glb",
+      "godot_size_m": [
+        0.0131,
+        0.0131,
+        0.0332
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 607716,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_44_percussion_ball",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_44_percussion_ball.glb",
+      "godot_size_m": [
+        0.0115,
+        0.0115,
+        0.019
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 564716,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_454_casull",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_454_casull.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0448
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 536400,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_454_casull_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_454_casull_spent.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0357
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 563356,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_70_government",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_45_70_government.glb",
+      "godot_size_m": [
+        0.0154,
+        0.0154,
+        0.0648
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 582504,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_70_government_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_45_70_government_spent.glb",
+      "godot_size_m": [
+        0.0154,
+        0.0154,
+        0.054
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 638212,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_acp",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_45_acp.glb",
+      "godot_size_m": [
+        0.0122,
+        0.0122,
+        0.0324
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 566240,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_acp_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_45_acp_spent.glb",
+      "godot_size_m": [
+        0.0122,
+        0.0122,
+        0.0234
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 642328,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_colt",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_45_colt.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0406
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 601044,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_45_colt_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_45_colt_spent.glb",
+      "godot_size_m": [
+        0.013,
+        0.013,
+        0.0332
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 577948,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_46x30mm_hk",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_46x30mm_hk.glb",
+      "godot_size_m": [
+        0.008,
+        0.008,
+        0.0385
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 543812,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_46x30mm_hk_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_46x30mm_hk_spent.glb",
+      "godot_size_m": [
+        0.008,
+        0.008,
+        0.031
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 551364,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_500_sw_magnum",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_500_sw_magnum.glb",
+      "godot_size_m": [
+        0.0142,
+        0.0142,
+        0.0571
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 513340,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_500_sw_magnum_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_500_sw_magnum_spent.glb",
+      "godot_size_m": [
+        0.0142,
+        0.0142,
+        0.0418
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 628620,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_ae",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_50_ae.glb",
+      "godot_size_m": [
+        0.0139,
+        0.0139,
+        0.0409
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 585528,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_ae_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_50_ae_spent.glb",
+      "godot_size_m": [
+        0.0139,
+        0.0139,
+        0.0332
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 560316,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_bmg",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_50_bmg.glb",
+      "godot_size_m": [
+        0.0204,
+        0.0204,
+        0.1384
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 351888,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_50_bmg_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_50_bmg_spent.glb",
+      "godot_size_m": [
+        0.0204,
+        0.0204,
+        0.0999
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 584872,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_545x39mm_soviet",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_545x39mm_soviet.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.057
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 341972,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_545x39mm_soviet_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_545x39mm_soviet_spent.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0404
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 428312,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_556x45mm_nato",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_556x45mm_nato.glb",
+      "godot_size_m": [
+        0.0096,
+        0.0096,
+        0.0574
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 602184,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_556x45mm_nato_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_556x45mm_nato_spent.glb",
+      "godot_size_m": [
+        0.0096,
+        0.0096,
+        0.0453
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 589580,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_56_56_spencer",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_56_56_spencer.glb",
+      "godot_size_m": [
+        0.0164,
+        0.0164,
+        0.0392
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 486704,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_56_56_spencer_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_56_56_spencer_spent.glb",
+      "godot_size_m": [
+        0.0164,
+        0.0164,
+        0.0285
+      ],
+      "tri_count": 336,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 624724,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_57x28mm_fn",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_57x28mm_fn.glb",
+      "godot_size_m": [
+        0.0079,
+        0.0079,
+        0.0405
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 561444,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_57x28mm_fn_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_57x28mm_fn_spent.glb",
+      "godot_size_m": [
+        0.0079,
+        0.0079,
+        0.0295
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 552412,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_58x42mm_chinese",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_58x42mm_chinese.glb",
+      "godot_size_m": [
+        0.0104,
+        0.0104,
+        0.0575
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 481548,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_58x42mm_chinese_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_58x42mm_chinese_spent.glb",
+      "godot_size_m": [
+        0.0104,
+        0.0104,
+        0.0427
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 476796,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_66mm_m74_rocket",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_66mm_m74_rocket.glb",
+      "godot_size_m": [
+        0.066,
+        0.066,
+        0.5
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 244148,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x25mm_tokarev",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x25mm_tokarev.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0352
+      ],
+      "tri_count": 672,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 506244,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x25mm_tokarev_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x25mm_tokarev_spent.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0256
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 568360,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x39mm_soviet",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x39mm_soviet.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.056
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 408384,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x39mm_soviet_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x39mm_soviet_spent.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.0392
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 468176,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x51mm_nato",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x51mm_nato.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0711
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 547940,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x51mm_nato_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x51mm_nato_spent.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0517
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 599516,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x54mmr_soviet",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x54mmr_soviet.glb",
+      "godot_size_m": [
+        0.0145,
+        0.0145,
+        0.0772
+      ],
+      "tri_count": 624,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 351908,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_762x54mmr_soviet_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_762x54mmr_soviet_spent.glb",
+      "godot_size_m": [
+        0.0145,
+        0.0145,
+        0.0543
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 600988,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_763x25mm_mauser",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_763x25mm_mauser.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.0348
+      ],
+      "tri_count": 672,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 563616,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_763x25mm_mauser_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_763x25mm_mauser_spent.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.0257
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 603936,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_77x58mm_arisaka",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_77x58mm_arisaka.glb",
+      "godot_size_m": [
+        0.0119,
+        0.0119,
+        0.08
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 341380,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_77x58mm_arisaka_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_77x58mm_arisaka_spent.glb",
+      "godot_size_m": [
+        0.0119,
+        0.0119,
+        0.0585
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 604532,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_792x57mm_mauser",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_792x57mm_mauser.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.082
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 357152,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_792x57mm_mauser_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_792x57mm_mauser_spent.glb",
+      "godot_size_m": [
+        0.012,
+        0.012,
+        0.0575
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 591252,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_84mm_at4_heat",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_84mm_at4_heat.glb",
+      "godot_size_m": [
+        0.084,
+        0.084,
+        0.46
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 356412,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_8x22mm_nambu",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_8x22mm_nambu.glb",
+      "godot_size_m": [
+        0.0105,
+        0.0105,
+        0.0318
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 497008,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_8x22mm_nambu_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_8x22mm_nambu_spent.glb",
+      "godot_size_m": [
+        0.0105,
+        0.0105,
+        0.0225
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 531048,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x18mm_makarov",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_9x18mm_makarov.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.025
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 532212,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x18mm_makarov_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_9x18mm_makarov_spent.glb",
+      "godot_size_m": [
+        0.0099,
+        0.0099,
+        0.0187
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 520428,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x19mm_parabellum",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_9x19mm_parabellum.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0297
+      ],
+      "tri_count": 576,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 562228,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x19mm_parabellum_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_9x19mm_parabellum_spent.glb",
+      "godot_size_m": [
+        0.01,
+        0.01,
+        0.0197
+      ],
+      "tri_count": 432,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 621688,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x39mm_subsonic",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_9x39mm_subsonic.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.056
+      ],
+      "tri_count": 720,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 469420,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_9x39mm_subsonic_spent",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_9x39mm_subsonic_spent.glb",
+      "godot_size_m": [
+        0.0114,
+        0.0114,
+        0.0396
+      ],
+      "tri_count": 528,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 478520,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_fim92_stinger_missile",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_fim92_stinger_missile.glb",
+      "godot_size_m": [
+        0.07,
+        0.07,
+        1.4
+      ],
+      "tri_count": 480,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 134500,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_panzerfaust_60_warhead",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_panzerfaust_60_warhead.glb",
+      "godot_size_m": [
+        0.149,
+        0.149,
+        0.42
+      ],
+      "tri_count": 240,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 396196,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ammo_pg7v_85mm_rocket",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/ammo/glb_lossless_webp/ammo_pg7v_85mm_rocket.glb",
+      "godot_size_m": [
+        0.085,
+        0.085,
+        0.64
+      ],
+      "tri_count": 288,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 175504,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_bayonet_m9",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/ext_bayonet_m9.glb",
+      "godot_size_m": [
+        0.026,
+        0.0605,
+        0.306
+      ],
+      "tri_count": 180,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3585740,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_mag_ak_75_drum",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/ext_mag_ak_75_drum.glb",
+      "godot_size_m": [
+        0.135,
+        0.193,
+        0.065
+      ],
+      "tri_count": 160,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3439176,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_mag_ar_30_window",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/ext_mag_ar_30_window.glb",
+      "godot_size_m": [
+        0.023,
+        0.185,
+        0.064
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2916836,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_mag_ar_60_drum",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/ext_mag_ar_60_drum.glb",
+      "godot_size_m": [
+        0.184,
+        0.1825,
+        0.075
+      ],
+      "tri_count": 244,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2677688,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_brake_2port",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_brake_2port.glb",
+      "godot_size_m": [
+        0.026,
+        0.022,
+        0.056
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3380084,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_brake_tank_50cal",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_brake_tank_50cal.glb",
+      "godot_size_m": [
+        0.056,
+        0.038,
+        0.088
+      ],
+      "tri_count": 280,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3691328,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_choke_breacher",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_choke_breacher.glb",
+      "godot_size_m": [
+        0.03,
+        0.03,
+        0.052
+      ],
+      "tri_count": 128,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3322452,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_comp_pistol",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_comp_pistol.glb",
+      "godot_size_m": [
+        0.025,
+        0.028,
+        0.042
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3531716,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_flash_3prong",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_flash_3prong.glb",
+      "godot_size_m": [
+        0.022,
+        0.022,
+        0.05
+      ],
+      "tri_count": 340,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3762852,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_flash_birdcage",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_flash_birdcage.glb",
+      "godot_size_m": [
+        0.022,
+        0.022,
+        0.046
+      ],
+      "tri_count": 160,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3061680,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_suppressor_pistol_osprey",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_suppressor_pistol_osprey.glb",
+      "godot_size_m": [
+        0.03,
+        0.042,
+        0.175
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3963740,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_suppressor_rifle_qd",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/muz_suppressor_rifle_qd.glb",
+      "godot_size_m": [
+        0.041,
+        0.041,
+        0.165
+      ],
+      "tri_count": 268,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3014716,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_backup_iron_flip",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_backup_iron_flip.glb",
+      "godot_size_m": [
+        0.026,
+        0.042,
+        0.046
+      ],
+      "tri_count": 248,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 4066196,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_holo_tactical",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_holo_tactical.glb",
+      "godot_size_m": [
+        0.048,
+        0.06,
+        0.088
+      ],
+      "tri_count": 256,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3380708,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_lpvo_1_6x",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_lpvo_1_6x.glb",
+      "godot_size_m": [
+        0.042,
+        0.059,
+        0.255
+      ],
+      "tri_count": 480,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3813808,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_pistol_micro_rds",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_pistol_micro_rds.glb",
+      "godot_size_m": [
+        0.0221,
+        0.0182,
+        0.0331
+      ],
+      "tri_count": 188,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3781444,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_prism_4x_combat",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_prism_4x_combat.glb",
+      "godot_size_m": [
+        0.042,
+        0.063,
+        0.14
+      ],
+      "tri_count": 388,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3811072,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_reflex_open_rds",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_reflex_open_rds.glb",
+      "godot_size_m": [
+        0.028,
+        0.036,
+        0.048
+      ],
+      "tri_count": 196,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3737692,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_sniper_6_24x",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_sniper_6_24x.glb",
+      "godot_size_m": [
+        0.056,
+        0.079,
+        0.36
+      ],
+      "tri_count": 456,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3754584,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_tube_red_dot",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_tube_red_dot.glb",
+      "godot_size_m": [
+        0.036,
+        0.06,
+        0.07
+      ],
+      "tri_count": 464,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3964564,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_vintage_25x",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/opt_vintage_25x.glb",
+      "godot_size_m": [
+        0.028,
+        0.046,
+        0.23
+      ],
+      "tri_count": 288,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3065612,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_afg_angled",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/rail_afg_angled.glb",
+      "godot_size_m": [
+        0.032,
+        0.034,
+        0.118
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3224572,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_bipod_folding",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/rail_bipod_folding.glb",
+      "godot_size_m": [
+        0.1415,
+        0.2141,
+        0.056
+      ],
+      "tri_count": 164,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3169372,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_cheek_riser",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/rail_cheek_riser.glb",
+      "godot_size_m": [
+        0.042,
+        0.024,
+        0.12
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3207440,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_flashlight_wml",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/rail_flashlight_wml.glb",
+      "godot_size_m": [
+        0.032,
+        0.038,
+        0.093
+      ],
+      "tri_count": 204,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 3170108,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_handstop",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/rail_handstop.glb",
+      "godot_size_m": [
+        0.026,
+        0.028,
+        0.052
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3576812,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_peq15_laser",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/rail_peq15_laser.glb",
+      "godot_size_m": [
+        0.064,
+        0.026,
+        0.096
+      ],
+      "tri_count": 112,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 3002664,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_vfg_tactical",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/attachments/glb/rail_vfg_tactical.glb",
+      "godot_size_m": [
+        0.034,
+        0.1055,
+        0.044
+      ],
+      "tri_count": 136,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2882148,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_bayonet_m9",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/ext_bayonet_m9.glb",
+      "godot_size_m": [
+        0.026,
+        0.0605,
+        0.306
+      ],
+      "tri_count": 180,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2197484,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_mag_ak_75_drum",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/ext_mag_ak_75_drum.glb",
+      "godot_size_m": [
+        0.135,
+        0.193,
+        0.065
+      ],
+      "tri_count": 160,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1986160,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_mag_ar_30_window",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/ext_mag_ar_30_window.glb",
+      "godot_size_m": [
+        0.023,
+        0.185,
+        0.064
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1604348,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "ext_mag_ar_60_drum",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/ext_mag_ar_60_drum.glb",
+      "godot_size_m": [
+        0.184,
+        0.1825,
+        0.075
+      ],
+      "tri_count": 244,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1424340,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_brake_2port",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_brake_2port.glb",
+      "godot_size_m": [
+        0.026,
+        0.022,
+        0.056
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2002068,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_brake_tank_50cal",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_brake_tank_50cal.glb",
+      "godot_size_m": [
+        0.056,
+        0.038,
+        0.088
+      ],
+      "tri_count": 280,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2199724,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_choke_breacher",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_choke_breacher.glb",
+      "godot_size_m": [
+        0.03,
+        0.03,
+        0.052
+      ],
+      "tri_count": 128,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1941536,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_comp_pistol",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_comp_pistol.glb",
+      "godot_size_m": [
+        0.025,
+        0.028,
+        0.042
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2124180,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_flash_3prong",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_flash_3prong.glb",
+      "godot_size_m": [
+        0.022,
+        0.022,
+        0.05
+      ],
+      "tri_count": 340,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2287712,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_flash_birdcage",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_flash_birdcage.glb",
+      "godot_size_m": [
+        0.022,
+        0.022,
+        0.046
+      ],
+      "tri_count": 160,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1818052,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_suppressor_pistol_osprey",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_suppressor_pistol_osprey.glb",
+      "godot_size_m": [
+        0.03,
+        0.042,
+        0.175
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2336676,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "muz_suppressor_rifle_qd",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/muz_suppressor_rifle_qd.glb",
+      "godot_size_m": [
+        0.041,
+        0.041,
+        0.165
+      ],
+      "tri_count": 268,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1781900,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_backup_iron_flip",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_backup_iron_flip.glb",
+      "godot_size_m": [
+        0.026,
+        0.042,
+        0.046
+      ],
+      "tri_count": 248,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2461896,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_holo_tactical",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_holo_tactical.glb",
+      "godot_size_m": [
+        0.048,
+        0.06,
+        0.088
+      ],
+      "tri_count": 256,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 2042424,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_lpvo_1_6x",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_lpvo_1_6x.glb",
+      "godot_size_m": [
+        0.042,
+        0.059,
+        0.255
+      ],
+      "tri_count": 480,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 2245932,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_pistol_micro_rds",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_pistol_micro_rds.glb",
+      "godot_size_m": [
+        0.0221,
+        0.0182,
+        0.0331
+      ],
+      "tri_count": 188,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 2285668,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_prism_4x_combat",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_prism_4x_combat.glb",
+      "godot_size_m": [
+        0.042,
+        0.063,
+        0.14
+      ],
+      "tri_count": 388,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 2254376,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_reflex_open_rds",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_reflex_open_rds.glb",
+      "godot_size_m": [
+        0.028,
+        0.036,
+        0.048
+      ],
+      "tri_count": 196,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 2222740,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_sniper_6_24x",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_sniper_6_24x.glb",
+      "godot_size_m": [
+        0.056,
+        0.079,
+        0.36
+      ],
+      "tri_count": 456,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 2183044,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_tube_red_dot",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_tube_red_dot.glb",
+      "godot_size_m": [
+        0.036,
+        0.06,
+        0.07
+      ],
+      "tri_count": 464,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 2383052,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "opt_vintage_25x",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/opt_vintage_25x.glb",
+      "godot_size_m": [
+        0.028,
+        0.046,
+        0.23
+      ],
+      "tri_count": 288,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 1865724,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_afg_angled",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/rail_afg_angled.glb",
+      "godot_size_m": [
+        0.032,
+        0.034,
+        0.118
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1726008,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_bipod_folding",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/rail_bipod_folding.glb",
+      "godot_size_m": [
+        0.1415,
+        0.2141,
+        0.056
+      ],
+      "tri_count": 164,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1834224,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_cheek_riser",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/rail_cheek_riser.glb",
+      "godot_size_m": [
+        0.042,
+        0.024,
+        0.12
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1795080,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_flashlight_wml",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/rail_flashlight_wml.glb",
+      "godot_size_m": [
+        0.032,
+        0.038,
+        0.093
+      ],
+      "tri_count": 204,
+      "material_count": 2,
+      "image_count": 3,
+      "file_size_bytes": 1847840,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_handstop",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/rail_handstop.glb",
+      "godot_size_m": [
+        0.026,
+        0.028,
+        0.052
+      ],
+      "tri_count": 60,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 2105800,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_peq15_laser",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/rail_peq15_laser.glb",
+      "godot_size_m": [
+        0.064,
+        0.026,
+        0.096
+      ],
+      "tri_count": 112,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1627476,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "rail_vfg_tactical",
+      "group": "extra",
+      "subfolder": "glb_lossless_webp",
+      "glb": "res://assets/weapons/extras/attachments/glb_lossless_webp/rail_vfg_tactical.glb",
+      "godot_size_m": [
+        0.034,
+        0.1055,
+        0.044
+      ],
+      "tri_count": 136,
+      "material_count": 1,
+      "image_count": 3,
+      "file_size_bytes": 1577888,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_blackpowder_western",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_blackpowder_western.glb",
+      "godot_size_m": [
+        0.462,
+        0.5124,
+        0.462
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 955888,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_launcher_backblast",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_launcher_backblast.glb",
+      "godot_size_m": [
+        0.715,
+        0.793,
+        0.715
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 91640,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_lmg_minigun_sustained",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_lmg_minigun_sustained.glb",
+      "godot_size_m": [
+        0.396,
+        0.4392,
+        0.396
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 261844,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_pistol_compact",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_pistol_compact.glb",
+      "godot_size_m": [
+        0.176,
+        0.1952,
+        0.176
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 182752,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_revolver_cyl_gap",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_revolver_cyl_gap.glb",
+      "godot_size_m": [
+        0.264,
+        0.2928,
+        0.264
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 315640,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_rifle_bare_fireball",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_rifle_bare_fireball.glb",
+      "godot_size_m": [
+        0.374,
+        0.4148,
+        0.374
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 825392,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_rifle_brake_twin",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_rifle_brake_twin.glb",
+      "godot_size_m": [
+        0.33,
+        0.366,
+        0.33
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 325096,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_rifle_flash_hider_a2",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_rifle_flash_hider_a2.glb",
+      "godot_size_m": [
+        0.264,
+        0.2928,
+        0.264
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 670536,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_shotgun_12ga",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_shotgun_12ga.glb",
+      "godot_size_m": [
+        0.418,
+        0.4636,
+        0.418
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 1036556,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_smg_staccato",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_smg_staccato.glb",
+      "godot_size_m": [
+        0.198,
+        0.2196,
+        0.198
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 204416,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_sniper_heavy_50bmg",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_sniper_heavy_50bmg.glb",
+      "godot_size_m": [
+        0.572,
+        0.6344,
+        0.572
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 384564,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "mf_suppressed_subsonic",
+      "group": "extra",
+      "subfolder": "glb",
+      "glb": "res://assets/weapons/extras/muzzle_flashes/glb/mf_suppressed_subsonic.glb",
+      "godot_size_m": [
+        0.154,
+        0.1708,
+        0.154
+      ],
+      "tri_count": 6,
+      "material_count": 1,
+      "image_count": 1,
+      "file_size_bytes": 111436,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_9mm_extra",
+      "group": "gun",
+      "subfolder": "extra_firearms",
+      "glb": "res://assets/weapons/guns/models/extra_firearms/gun_pistol_9mm_extra.glb",
+      "godot_size_m": [
+        0.102,
+        0.117,
+        0.22
+      ],
+      "tri_count": 3737,
+      "material_count": 0,
+      "image_count": 0,
+      "file_size_bytes": 16110184,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_rifle_ar15_anime",
+      "group": "gun",
+      "subfolder": "extra_firearms",
+      "glb": "res://assets/weapons/guns/models/extra_firearms/gun_rifle_ar15_anime.glb",
+      "godot_size_m": [
+        0.085,
+        0.332,
+        0.85
+      ],
+      "tri_count": 20383,
+      "material_count": 0,
+      "image_count": 0,
+      "file_size_bytes": 113949356,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_shotgun_double_barrel",
+      "group": "gun",
+      "subfolder": "extra_firearms",
+      "glb": "res://assets/weapons/guns/models/extra_firearms/gun_shotgun_double_barrel.glb",
+      "godot_size_m": [
+        0.062,
+        0.111,
+        1.05
+      ],
+      "tri_count": 998,
+      "material_count": 0,
+      "image_count": 0,
+      "file_size_bytes": 9171440,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_shotgun_single_barrel",
+      "group": "gun",
+      "subfolder": "extra_firearms",
+      "glb": "res://assets/weapons/guns/models/extra_firearms/gun_shotgun_single_barrel.glb",
+      "godot_size_m": [
+        0.112,
+        0.234,
+        1.05
+      ],
+      "tri_count": 26075,
+      "material_count": 0,
+      "image_count": 0,
+      "file_size_bytes": 30864868,
+      "anomaly": null,
+      "error": null
+    },
+    {
+      "id": "gun_pistol_type64_compact",
+      "group": "gun",
+      "subfolder": "extra_firearms",
+      "glb": "res://assets/weapons/guns/models/extra_firearms/gun_pistol_type64_compact.glb",
+      "godot_size_m": [
+        0.171,
+        0.18,
+        0.18
+      ],
+      "tri_count": 11164,
+      "material_count": 0,
+      "image_count": 0,
+      "file_size_bytes": 14955876,
+      "anomaly": null,
+      "error": null
+    }
+  ]
+}

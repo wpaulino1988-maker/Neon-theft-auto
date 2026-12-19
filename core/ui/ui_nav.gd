@@ -7,7 +7,7 @@ static func apply(root: Node) -> void:
 	if root == null or not is_instance_valid(root):
 		return
 	var first: Button = null
-	for b in _buttons(root):
+	for b: Button in _buttons(root):
 		if b.focus_mode == Control.FOCUS_NONE:
 			b.focus_mode = Control.FOCUS_ALL
 		b.add_theme_stylebox_override("focus", _focus_box(b))
@@ -19,7 +19,7 @@ static func apply(root: Node) -> void:
 static func set_focusable(root: Node, enabled: bool) -> void:
 	if root == null or not is_instance_valid(root):
 		return
-	for b in _buttons(root):
+	for b: Button in _buttons(root):
 		b.focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 
 static func _focus_box(b: Button) -> StyleBoxFlat:
@@ -34,9 +34,9 @@ static func _focus_box(b: Button) -> StyleBoxFlat:
 	sb.set_corner_radius_all(maxi(sb.corner_radius_top_left, 4))
 	return sb
 
-static func _buttons(n: Node, acc: Array = []) -> Array:
+static func _buttons(n: Node, acc: Array[Button] = []) -> Array[Button]:
 	if n is Button:
-		acc.append(n)
+		acc.append(n as Button)
 	for c in n.get_children():
 		_buttons(c, acc)
 	return acc

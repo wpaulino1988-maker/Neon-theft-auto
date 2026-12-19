@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://camxs3k8qi1yw"
+path.s3tc="res://.godot/imported/body_opt_tex_5.jpg-eae040d3d4e93ba8016df1f04a9d4a58.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "2a25a054a376d10fca918914fd90ba13"
+}
+
+[deps]
+
+source_file="res://assets/vehicles/cars/toyota_ae86/body_opt_tex_5.jpg"
+dest_files=["res://.godot/imported/body_opt_tex_5.jpg-eae040d3d4e93ba8016df1f04a9d4a58.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=1024
+detect_3d/compress_to=0

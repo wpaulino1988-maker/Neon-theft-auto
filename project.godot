@@ -26,13 +26,22 @@ InputManager="*res://core/autoload/input_manager.gd"
 AudioManager="*res://core/autoload/audio_manager.gd"
 SaveSystem="*res://core/autoload/save_system.gd"
 
+[debug]
+
+file_logging/enable_file_logging=true
+gdscript/warnings/untyped_declaration=1
+gdscript/warnings/unsafe_method_access=1
+
 [display]
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
-window/size/mode=0
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/phantom_camera/plugin.cfg", "res://addons/proton_scatter/plugin.cfg", "res://addons/road-generator/plugin.cfg")
 
 [layer_names]
 
@@ -51,17 +60,21 @@ window/stretch/aspect="expand"
 
 [rendering]
 
-rendering_device/driver.windows="d3d12"
-textures/vram_compression/import_etc2_astc=true
-anti_aliasing/quality/msaa_3d=2
-anti_aliasing/quality/msaa_3d.mobile=0
-renderer/rendering_method.android="mobile"
-scaling_3d/scale.mobile=0.65
-anti_aliasing/quality/screen_space_aa.mobile=0
+textures/vram_compression/import_s3tc_bptc=true
+anti_aliasing/quality/screen_space_aa=1
+occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
 
 world_night={
 "type": "float",
 "value": 0.0
+}
+world_wind_velocity={
+"type": "vec3",
+"value": Vector3(3, 0, 1.5)
+}
+world_wind_strength={
+"type": "float",
+"value": 0.2
 }

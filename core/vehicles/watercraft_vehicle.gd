@@ -5,12 +5,17 @@ extends RigidBody3D
 ## to beach or exit ANYWHERE into swimmable water or onto shore.
 
 @export var display_name := "WaveRunner Speedboat"
+@export var model_id := ""
 @export_enum("speedboat", "jetski", "submarine") var craft_kind := "speedboat"
 @export var paint_color := Color(0.95, 0.96, 0.98)
 @export var accent_color := Color(0.12, 0.62, 0.92)
 
 var driver: Node3D = null
+var max_hp := 700.0
+var hp := 700.0
+var wrecked := false
 var _sub_depth := 0.0
+var _size_m := Vector3(2.4, 1.25, 6.2)
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -19,14 +24,30 @@ func _ready() -> void:
 	linear_damp = 1.4
 	angular_damp = 3.2
 	_build_hull()
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").register_vehicle(self)
+	WorldRegistry.register_vehicle(self)
 
 func _exit_tree() -> void:
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").unregister_vehicle(self)
+	if driver != null:
+		AudioManager.set_engine_loop(false)
+	WorldRegistry.unregister_vehicle(self)
 
 func _build_hull() -> void:
+	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
+		var entry := VehicleVisuals.load_vehicle_entry(model_id)
+		var body := VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
+		if body != null:
+			body.name = "HullVisual"
+			add_child(body)
+			var sz: Array = entry.get("godot_size_m", [2.4, 1.25, 6.2])
+			_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+			var glb_col := CollisionShape3D.new()
+			var glb_box := BoxShape3D.new()
+			glb_box.size = _size_m
+			glb_col.shape = glb_box
+			glb_col.position = Vector3(0.0, _size_m.y * 0.5, 0.0)
+			add_child(glb_col)
+			return
+
 	var hull_mat := Build.matte(paint_color, 0.32)
 	var acc_mat := Build.matte(accent_color, 0.35)
 	var glass_mat := Build.glass(Color(0.25, 0.55, 0.72, 0.55))
@@ -51,12 +72,33 @@ func _build_hull() -> void:
 	col.position = Vector3(0, 0.5, 0)
 	add_child(col)
 
+func repair_full() -> void:
+	wrecked = false
+	hp = max_hp
+	for ch in find_children("*", "MeshInstance3D", true, false):
+		(ch as MeshInstance3D).material_override = null
+
+func take_damage(amount: float) -> void:
+	if wrecked:
+		return
+	sleeping = false
+	hp = maxf(0.0, hp - amount)
+	if hp <= 0.0:
+		wrecked = true
+		VehicleSpawner.eject_and_scorch(driver, self, 25.0)
+
 func enter_seat(actor: Node3D) -> void:
+	if wrecked:
+		return
 	driver = actor
+	can_sleep = false
+	sleeping = false
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
-	return global_position + global_transform.basis.x * 2.2 + Vector3(0.0, 1.1, 0.0)
+	can_sleep = true
+	AudioManager.set_engine_loop(false)
+	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.4, _size_m.y + 1.2, 1.0, 1.1)
 
 func get_telemetry() -> Dictionary:
 	return {
@@ -64,47 +106,53 @@ func get_telemetry() -> Dictionary:
 		"name": display_name,
 		"speed_mps": linear_velocity.length(),
 		"altitude_m": global_position.y,
-		"cam_dist": 8.6 if craft_kind != "jetski" else 5.8,
-		"cam_offset": Vector3(0.0, 2.2, 0.0),
-		"fpv_offset": Vector3(0.0, 1.35, 0.3),
+		"hp_pct": hp / maxf(1.0, max_hp),
+		"cam_dist": maxf(5.8 if craft_kind == "jetski" else 8.6, _size_m.z * 1.45),
+		"cam_offset": Vector3(0.0, maxf(2.2, _size_m.y * 0.85), 0.0),
+		"fpv_offset": Vector3(0.0, maxf(1.35, _size_m.y * 0.65), 0.3),
 	}
 
-func _physics_process(delta: float) -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null and (gs.paused or not gs.started):
+func _physics_process(_delta: float) -> void:
+	if GameSession.paused or not GameSession.started:
+		return
+	if (driver == null or wrecked) and sleeping:
 		return
 
-	var water_info := {"in_water": false, "surface_y": 0.0}
-	if has_node("/root/WorldRegistry"):
-		water_info = get_node("/root/WorldRegistry").get_water_surface_at(global_position)
-
-	var in_water: bool = bool(water_info.get("in_water", false))
-	var surf_y: float = float(water_info.get("surface_y", 0.0))
-
-	if in_water:
+	var surf_y: float = WorldRegistry.get_water_level_at(global_position)
+	if is_finite(surf_y):
 		var target_y := surf_y - (0.25 if craft_kind != "submarine" else _sub_depth)
 		var depth := target_y - global_position.y
+		if driver == null or wrecked:
+			var far_away := is_instance_valid(GameSession.active_pawn) and global_position.distance_squared_to(GameSession.active_pawn.global_position) > 160.0 * 160.0
+			var upright := global_transform.basis.y.y > 0.96
+			if far_away or (upright and absf(depth) < 0.06 and linear_velocity.length_squared() < 0.01 and angular_velocity.length_squared() < 0.01):
+				global_position.y = target_y
+				rotation.x = 0.0
+				rotation.z = 0.0
+				linear_velocity = Vector3.ZERO
+				angular_velocity = Vector3.ZERO
+				can_sleep = true
+				sleeping = true
+				return
 		apply_central_force(Vector3(0.0, depth * mass * 16.0 - linear_velocity.y * mass * 2.5, 0.0))
 		# Self-righting buoyancy torque
 		var up := global_transform.basis.y
 		apply_torque(up.cross(Vector3.UP) * mass * 1.6)
 
-	if driver == null or not in_water:
+func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+		return
+	AudioManager.set_engine_loop(true, clampf(linear_velocity.length() / 22.0, 0.1, 1.0))
+	if not is_finite(WorldRegistry.get_water_level_at(global_position)):
 		return
 
-	var throttle := Input.get_axis("move_back", "move_forward")
-	var steer := Input.get_axis("move_right", "move_left")
-	if has_node("/root/Gamepad"):
-		var gp = get_node("/root/Gamepad")
-		if gp.trigger_r() > 0.05 or gp.trigger_l() > 0.05:
-			throttle = gp.trigger_r() - gp.trigger_l()
-		if absf(gp.left_stick().x) > 0.05:
-			steer = -gp.left_stick().x
+	var throttle := cmd.throttle
+	var steer := cmd.steer
 
 	if craft_kind == "submarine":
-		if Input.is_action_pressed("crouch"):
+		if cmd.crouch_pressed:
 			_sub_depth = clampf(_sub_depth + 4.0 * delta, 0.2, 16.0)
-		elif Input.is_action_pressed("jump"):
+		elif cmd.jump_pressed:
 			_sub_depth = clampf(_sub_depth - 4.0 * delta, 0.2, 16.0)
 
 	var thrust := (34.0 if craft_kind == "jetski" else 28.0) * mass

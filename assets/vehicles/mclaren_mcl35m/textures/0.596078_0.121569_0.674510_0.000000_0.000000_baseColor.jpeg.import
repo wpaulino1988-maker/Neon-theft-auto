@@ -4,16 +4,15 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://cg17oowkhry7c"
 path.s3tc="res://.godot/imported/0.596078_0.121569_0.674510_0.000000_0.000000_baseColor.jpeg-fc79dd75a501a7f0dfda49105a116f12.s3tc.ctex"
-path.etc2="res://.godot/imported/0.596078_0.121569_0.674510_0.000000_0.000000_baseColor.jpeg-fc79dd75a501a7f0dfda49105a116f12.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/vehicles/mclaren_mcl35m/textures/0.596078_0.121569_0.674510_0.000000_0.000000_baseColor.jpeg"
-dest_files=["res://.godot/imported/0.596078_0.121569_0.674510_0.000000_0.000000_baseColor.jpeg-fc79dd75a501a7f0dfda49105a116f12.s3tc.ctex", "res://.godot/imported/0.596078_0.121569_0.674510_0.000000_0.000000_baseColor.jpeg-fc79dd75a501a7f0dfda49105a116f12.etc2.ctex"]
+dest_files=["res://.godot/imported/0.596078_0.121569_0.674510_0.000000_0.000000_baseColor.jpeg-fc79dd75a501a7f0dfda49105a116f12.s3tc.ctex"]
 
 [params]
 
@@ -38,5 +37,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=0

@@ -1,0 +1,118 @@
+{
+  "normalized_diameter_m": 1.0,
+  "normalized_radius_m": 0.5,
+  "axle_axis": "X",
+  "wheel_count": 10,
+  "wheels": [
+    {
+      "id": "wheel_01",
+      "name": "Wheel_01",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_01.glb",
+      "tri_count": 14846,
+      "material_count": 2,
+      "raw_diameter_m": 0.7064,
+      "raw_width_m": 0.259,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.3666
+    },
+    {
+      "id": "wheel_02",
+      "name": "Wheel_02",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_02.glb",
+      "tri_count": 17484,
+      "material_count": 2,
+      "raw_diameter_m": 0.9272,
+      "raw_width_m": 0.1816,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.1959
+    },
+    {
+      "id": "wheel_03",
+      "name": "Wheel_03",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_03.glb",
+      "tri_count": 64504,
+      "material_count": 2,
+      "raw_diameter_m": 0.6306,
+      "raw_width_m": 0.2494,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.3956
+    },
+    {
+      "id": "wheel_04",
+      "name": "Wheel_04",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_04.glb",
+      "tri_count": 36526,
+      "material_count": 2,
+      "raw_diameter_m": 0.6849,
+      "raw_width_m": 0.2513,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.3669
+    },
+    {
+      "id": "wheel_05",
+      "name": "Wheel_05",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_05.glb",
+      "tri_count": 21227,
+      "material_count": 2,
+      "raw_diameter_m": 0.698,
+      "raw_width_m": 0.2279,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.3265
+    },
+    {
+      "id": "wheel_06",
+      "name": "Wheel_06",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_06.glb",
+      "tri_count": 16065,
+      "material_count": 2,
+      "raw_diameter_m": 0.7037,
+      "raw_width_m": 0.3381,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.4805
+    },
+    {
+      "id": "wheel_07",
+      "name": "Wheel_07",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_07.glb",
+      "tri_count": 16344,
+      "material_count": 2,
+      "raw_diameter_m": 0.7037,
+      "raw_width_m": 0.334,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.4746
+    },
+    {
+      "id": "wheel_08",
+      "name": "Wheel_08",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_08.glb",
+      "tri_count": 8247,
+      "material_count": 2,
+      "raw_diameter_m": 0.8349,
+      "raw_width_m": 0.277,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.3318
+    },
+    {
+      "id": "wheel_09",
+      "name": "Wheel_09",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_09.glb",
+      "tri_count": 10576,
+      "material_count": 2,
+      "raw_diameter_m": 0.6794,
+      "raw_width_m": 0.2845,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.4188
+    },
+    {
+      "id": "wheel_10",
+      "name": "Wheel_10",
+      "glb": "res://assets/vehicles/wheels/pack/wheel_10.glb",
+      "tri_count": 9384,
+      "material_count": 2,
+      "raw_diameter_m": 0.6501,
+      "raw_width_m": 0.277,
+      "normalized_radius_m": 0.5,
+      "normalized_width_m": 0.426
+    }
+  ]
+}

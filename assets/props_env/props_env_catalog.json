@@ -1,0 +1,215 @@
+﻿{
+    "count":  15,
+    "items":  [
+                  {
+                      "id":  "prop_old_rusty_car",
+                      "source":  "old_rusty_car",
+                      "glb":  "props_env/prop_old_rusty_car.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           1.616,
+                                           1.144,
+                                           4.5
+                                       ],
+                      "tri_count":  3130,
+                      "file_size_bytes":  11424272,
+                      "error":  null
+                  },
+                  {
+                      "id":  "prop_cargo_asset_set",
+                      "source":  "cargo_asset_set",
+                      "glb":  "props_env/prop_cargo_asset_set.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           12.256,
+                                           2.438,
+                                           8.932
+                                       ],
+                      "tri_count":  36070,
+                      "file_size_bytes":  36735264,
+                      "error":  null
+                  },
+                  {
+                      "id":  "prop_city_collection_vol1",
+                      "source":  "city_props_collection_volume_1",
+                      "glb":  "props_env/prop_city_collection_vol1.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           14.009,
+                                           4.231,
+                                           14.975
+                                       ],
+                      "tri_count":  70077,
+                      "file_size_bytes":  51109700,
+                      "error":  null
+                  },
+                  {
+                      "id":  "prop_street_asset_pack",
+                      "source":  "street_asset_pack",
+                      "glb":  "props_env/prop_street_asset_pack.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           12.828,
+                                           6.094,
+                                           6.844
+                                       ],
+                      "tri_count":  37840,
+                      "file_size_bytes":  159958076,
+                      "error":  null
+                  },
+                  {
+                      "id":  "prop_industrial_modular_pipes",
+                      "source":  "industrial_set_-_modular_pipes",
+                      "glb":  "props_env/prop_industrial_modular_pipes.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           7.831,
+                                           1.672,
+                                           13.371
+                                       ],
+                      "tri_count":  85892,
+                      "file_size_bytes":  34923508,
+                      "error":  null
+                  },
+                  {
+                      "id":  "prop_road_signs",
+                      "source":  "road_signs",
+                      "glb":  "props_env/prop_road_signs.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           1.398,
+                                           0.234,
+                                           0.188
+                                       ],
+                      "tri_count":  14236,
+                      "file_size_bytes":  21043140,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_modular_roads_pack",
+                      "source":  "modular_roads_pack",
+                      "glb":  "props_env/env_modular_roads_pack.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           5.852,
+                                           0.003,
+                                           5.878
+                                       ],
+                      "tri_count":  1461,
+                      "file_size_bytes":  1626664,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_road_section",
+                      "source":  "road_free",
+                      "glb":  "props_env/env_road_section.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           12.574,
+                                           0.11,
+                                           13.975
+                                       ],
+                      "tri_count":  120,
+                      "file_size_bytes":  14542288,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_grass_cluster",
+                      "source":  "grass_claster__downoad__like_please",
+                      "glb":  "props_env/env_grass_cluster.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           3.983,
+                                           0.356,
+                                           6.35
+                                       ],
+                      "tri_count":  486,
+                      "file_size_bytes":  15556520,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_grass_chunks",
+                      "source":  "simple_grass_chunks",
+                      "glb":  "props_env/env_grass_chunks.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           3.748,
+                                           0.745,
+                                           2.76
+                                       ],
+                      "tri_count":  77966,
+                      "file_size_bytes":  142882364,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_lowpoly_trees",
+                      "source":  "low_poly_tree_scene_free",
+                      "glb":  "props_env/env_lowpoly_trees.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           87.959,
+                                           22.909,
+                                           54.27
+                                       ],
+                      "tri_count":  256652,
+                      "file_size_bytes":  45044704,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_plants_kit",
+                      "source":  "plants_kit",
+                      "glb":  "props_env/env_plants_kit.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           24.596,
+                                           3.712,
+                                           24.596
+                                       ],
+                      "tri_count":  2780,
+                      "file_size_bytes":  5595784,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_stylized_stones",
+                      "source":  "stylized_stones_minipack",
+                      "glb":  "props_env/env_stylized_stones.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           3.035,
+                                           1.655,
+                                           10.071
+                                       ],
+                      "tri_count":  984,
+                      "file_size_bytes":  5739036,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_rock_terrain_snow",
+                      "source":  "rock_terrain_with_light_snow",
+                      "glb":  "props_env/env_rock_terrain_snow.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           28.112,
+                                           7.924,
+                                           36.58
+                                       ],
+                      "tri_count":  777206,
+                      "file_size_bytes":  55832880,
+                      "error":  null
+                  },
+                  {
+                      "id":  "env_snowy_mountain_terrain",
+                      "source":  "snowy_mountain_-_terrain",
+                      "glb":  "props_env/env_snowy_mountain_terrain.glb",
+                      "animated":  false,
+                      "godot_size_m":  [
+                                           1.0,
+                                           0.143,
+                                           1.0
+                                       ],
+                      "tri_count":  260642,
+                      "file_size_bytes":  30780968,
+                      "error":  null
+                  }
+              ]
+}

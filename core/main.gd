@@ -4,6 +4,24 @@ extends Node3D
 ## Wires together BaseIslandWorld, PlayerController, CameraRig, Ambient Traffic & Pedestrians,
 ## Starter Vehicles (all 5 classes), Optional Plug-In Modules, and the UI Suite.
 
+const PerfMonitorHUDScript := preload("res://modules/debug/perf_monitor_hud.gd")
+const RoadGraphDebugOverlayScript := preload("res://modules/debug/road_graph_debug_overlay.gd")
+const ShaderPrewarmerScript := preload("res://modules/vfx/shader_prewarmer.gd")
+const IntersectionControllerScript := preload("res://modules/traffic/intersection_controller.gd")
+const TrafficDirectorScript := preload("res://modules/traffic/traffic_director.gd")
+const PlayerEconomyScript := preload("res://core/player_economy.gd")
+const JobDirectorScript := preload("res://modules/jobs/job_director.gd")
+const JobHUDScript := preload("res://ui/job_hud.gd")
+const PursuitDirectorScript := preload("res://modules/pursuit/pursuit_director.gd")
+const GarageUpgradeStationScript := preload("res://modules/garage/garage_upgrade_station.gd")
+const VehicleRecoveryScript := preload("res://modules/vehicle/vehicle_recovery.gd")
+const WeatherDirectorScript := preload("res://modules/weather/weather_director.gd")
+const AudioBusBootstrapScript := preload("res://modules/audio/audio_bus_bootstrap.gd")
+const ReverbZoneControllerScript := preload("res://modules/audio/reverb_zone_controller.gd")
+const SurfaceTireAudioScript := preload("res://modules/audio/surface_tire_audio.gd")
+const AmbientVFXRigScript := preload("res://modules/vfx/ambient_vfx_rig.gd")
+const VehicleWheelVFXScript := preload("res://modules/vfx/vehicle_wheel_vfx.gd")
+
 @onready var world: Node3D = $BaseIslandWorld
 @onready var player: PlayerController = $PlayerController
 @onready var camera_rig: CameraRig = $CameraRig
@@ -14,6 +32,8 @@ extends Node3D
 @onready var hud: CoreHUD = $UI/CoreHUD
 @onready var quick_menu: SandboxQuickMenu = $UI/SandboxQuickMenu
 
+var _perf_timer := 0.0
+
 func _ready() -> void:
 	hud.bind_player(player)
 	quick_menu.vehicle_container = vehicles_root
@@ -21,23 +41,114 @@ func _ready() -> void:
 	# Spawn starter vehicles showcasing all 5 core vehicle classes across the island
 	_spawn_starter_fleet()
 
-	if has_node("/root/GameSession"):
-		var gs = get_node("/root/GameSession")
-		gs.started = true
-		gs.set_paused(false)
-		gs.notify("Welcome to FreeRoam Base World! [M] Map  |  [P] Sandbox  |  [V] Exo-Suit  |  [Esc] Menu", 5.5, "info")
+	# Keep GarageModule (Speed Shop / Personal Ride) & PoliceModule registered alongside Milestone 1-5 directors
+	if modules_root != null:
+		if modules_root.get_node_or_null("GarageModule") == null:
+			var gm := GarageModule.new()
+			gm.name = "GarageModule"
+			modules_root.add_child(gm)
+		_ensure_module(modules_root, "AudioBusBootstrap", AudioBusBootstrapScript)
+		_ensure_module(modules_root, "ReverbZoneController", ReverbZoneControllerScript)
+		_ensure_module(modules_root, "WeatherDirector", WeatherDirectorScript)
+		_ensure_module(modules_root, "SurfaceTireAudio", SurfaceTireAudioScript)
+		_ensure_module(modules_root, "AmbientVFXRig", AmbientVFXRigScript)
+		_ensure_module(modules_root, "VehicleWheelVFX", VehicleWheelVFXScript)
+		_ensure_module(modules_root, "VehicleRecovery", VehicleRecoveryScript)
 
-	if not DisplayServer.is_touchscreen_available() and DisplayServer.get_name() != "headless":
+	var wm := WildlifeManager.new()
+	wm.name = "WildlifeManager"
+	add_child(wm)
+
+	if traffic_mgr != null:
+		traffic_mgr.set_process(false)
+		traffic_mgr.visible = false
+	if get_node_or_null("IntersectionController") == null:
+		var ic: Node3D = IntersectionControllerScript.new() as Node3D
+		ic.name = "IntersectionController"
+		add_child(ic)
+		WorldRegistry.intersection_controller = ic
+		if WorldRegistry.road_graph != null:
+			ic.call("setup_from_road_graph", WorldRegistry.road_graph, true)
+	if get_node_or_null("TrafficDirector") == null:
+		var td: Node3D = TrafficDirectorScript.new()
+		td.name = "TrafficDirector"
+		add_child(td)
+
+	var econ: Node = get_node_or_null("PlayerEconomy")
+	if econ == null:
+		econ = PlayerEconomyScript.new()
+		econ.name = "PlayerEconomy"
+		add_child(econ)
+
+	var jd: Node3D = get_node_or_null("JobDirector") as Node3D
+	if jd == null:
+		jd = JobDirectorScript.new()
+		jd.name = "JobDirector"
+		jd.set("economy", econ)
+		add_child(jd)
+
+	if get_node_or_null("UI/JobHUD") == null:
+		var jhud: CanvasLayer = JobHUDScript.new()
+		jhud.name = "JobHUD"
+		var ui_parent := get_node_or_null("UI")
+		if ui_parent != null:
+			ui_parent.add_child(jhud)
+		else:
+			add_child(jhud)
+		jhud.call("bind", econ, jd)
+
+	if get_node_or_null("PursuitDirector") == null:
+		var pd: Node3D = PursuitDirectorScript.new()
+		pd.name = "PursuitDirector"
+		add_child(pd)
+		pd.call("bind", econ, jd)
+
+	if get_node_or_null("GarageUpgradeStation") == null:
+		var gs: Node3D = GarageUpgradeStationScript.new()
+		gs.name = "GarageUpgradeStation"
+		add_child(gs)
+		gs.call("bind", econ)
+
+	if OS.is_debug_build() and get_node_or_null("UI/PerfMonitorHUD") == null:
+		var perf_hud: CanvasLayer = PerfMonitorHUDScript.new()
+		perf_hud.name = "PerfMonitorHUD"
+		var ui_root := get_node_or_null("UI")
+		if ui_root != null:
+			ui_root.add_child(perf_hud)
+		else:
+			add_child(perf_hud)
+
+	if OS.is_debug_build() and get_node_or_null("RoadGraphDebugOverlay") == null:
+		var rg_overlay: Node3D = RoadGraphDebugOverlayScript.new()
+		rg_overlay.name = "RoadGraphDebugOverlay"
+		add_child(rg_overlay)
+
+	if DisplayServer.get_name() != "headless":
+		var prewarmer: Node3D = ShaderPrewarmerScript.new()
+		prewarmer.name = "ShaderPrewarmer"
+		add_child(prewarmer)
+
+	GameSession.started = true
+	GameSession.set_paused(false)
+	GameSession.notify("Welcome to FreeRoam Base World! [M] Map  |  [P] Sandbox  |  [V] Exo-Suit  |  [Esc] Menu", 5.5, "info")
+
+	if DisplayServer.get_name() != "headless":
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
+func _ensure_module(parent_node: Node, mod_name: String, script_res: GDScript) -> Node:
+	var existing := parent_node.get_node_or_null(mod_name)
+	if existing != null:
+		return existing
+	var inst: Node = script_res.new() as Node
+	inst.name = mod_name
+	parent_node.add_child(inst)
+	return inst
+
 func _spawn_starter_fleet() -> void:
-	# 1. Cars & Bike right outside Downtown Plaza
-	VehicleSpawner.spawn(vehicles_root, "sports", Vector3(8.0, 2.0, 12.0), 0.0)
-	VehicleSpawner.spawn(vehicles_root, "bike", Vector3(-8.0, 2.0, 12.0), 0.3)
-	VehicleSpawner.spawn(vehicles_root, "suv", Vector3(14.0, 2.0, 12.0), 0.0)
-	# 2. Formula 1 car at Horizon Motorsport Park
-	VehicleSpawner.spawn(vehicles_root, "f1", Vector3(-468.0, 2.6, 210.0), 0.0)
-	# 3. Watercraft at Marina & South Beach
+	# 1. Hero Car & Bike parked cleanly on the asphalt avenue outside Downtown Plaza (facing north, yaw = PI)
+	VehicleSpawner.spawn(vehicles_root, "mclaren_f1_1993", Vector3(4.2, 1.75, 16.0), PI)
+	VehicleSpawner.spawn(vehicles_root, "motorcycle_street", Vector3(-4.2, 1.75, 16.0), PI)
+	# 2. Watercraft at Marina & South Beach
 	VehicleSpawner.spawn(vehicles_root, "speedboat", Vector3(475.0, 0.5, 635.0), -0.6)
 	VehicleSpawner.spawn(vehicles_root, "jetski", Vector3(458.0, 0.5, 632.0), -0.6)
 	VehicleSpawner.spawn(vehicles_root, "submarine", Vector3(492.0, 0.5, 648.0), -0.8)
@@ -45,11 +156,25 @@ func _spawn_starter_fleet() -> void:
 	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(308.0, 10.2, 172.0), 0.0)
 	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(-520.0, 2.4, 412.0), 0.0)
 	# 5. Fixed-Wing 787 Airliner on Horizon Regional Airfield Runway
-	VehicleSpawner.spawn(vehicles_root, "plane", Vector3(-690.0, 2.5, 508.0), PI * 0.5)
+	VehicleSpawner.spawn(vehicles_root, "business_jet", Vector3(-690.0, 2.5, 508.0), PI * 0.5)
+
+func _process(delta: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_perf_timer += delta
+	if _perf_timer < 30.0:
+		return
+	_perf_timer = 0.0
+	print("[PERF] FPS=%d static_mb=%.1f video_mb=%.1f draw_calls=%d tris=%d" % [
+		int(Performance.get_monitor(Performance.TIME_FPS)),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+	])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var gs = get_node_or_null("/root/GameSession")
-		if gs != null and not gs.paused and not DisplayServer.is_touchscreen_available():
+		if not GameSession.paused:
 			if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
 				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)

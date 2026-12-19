@@ -20,7 +20,8 @@ var _emitting := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Input.joy_connection_changed.connect(_on_connection_changed)
+	if Input.joy_connection_changed.connect(_on_connection_changed) != OK:
+		push_warning("Gamepad: failed to connect joy_connection_changed")
 	_pick_device()
 
 func _on_connection_changed(_dev: int, _connected: bool) -> void:
@@ -53,7 +54,7 @@ func active_glyph_style() -> String:
 
 func _looks_playstation(n: String) -> bool:
 	var s := n.to_lower()
-	for tag in ["dualsense", "dualshock", "playstation", "ps5", "ps4", "ps3", "sony", "wireless controller"]:
+	for tag: String in ["dualsense", "dualshock", "playstation", "ps5", "ps4", "ps3", "sony", "wireless controller"]:
 		if s.contains(tag):
 			return true
 	return false
@@ -95,6 +96,18 @@ func trigger_right() -> float:
 		return 0.0
 	return _dz_trigger(Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT))
 
+func left_stick() -> Vector2:
+	return move()
+
+func right_stick() -> Vector2:
+	return look()
+
+func trigger_l() -> float:
+	return trigger_left()
+
+func trigger_r() -> float:
+	return trigger_right()
+
 func pressed(button: int) -> bool:
 	return device >= 0 and Input.is_joy_button_pressed(device, button)
 
@@ -125,7 +138,7 @@ func _process(delta: float) -> void:
 	_base_strong = 0.0
 
 	var kept: Array = []
-	for p in _pulses:
+	for p: Dictionary in _pulses:
 		p.t -= delta
 		if p.t <= 0.0:
 			continue

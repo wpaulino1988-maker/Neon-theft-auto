@@ -1,15 +1,41 @@
 class_name BikeVehicle
 extends VehicleBody3D
 ## Jolt 3D VehicleBody3D motorcycle with upright gyro stabilization, cornering lean,
-## and agile acceleration.
+## agile acceleration, and impact wobble recovery.
+
+const IMPACT_WOBBLE_DURATION: float = 0.55
 
 @export var display_name := "Apex Street Bike"
+@export var model_id := ""
 @export var paint_hex := 0x16a34a
-@export var engine_power := 260.0
-@export var max_speed_mps := 46.0
+@export var engine_power := 1650.0
+@export var max_speed_mps := 48.0
 
 var driver: Node3D = null
+var controls_locked: bool = false
+var wheel_pack_id := ""
+var wheel_pack_glb := ""
+var underglow_color := Color(0, 0, 0, 0)
+var perf_stage := {"engine": 0, "ecu": 0, "handling": 0, "brakes": 0, "armor": 0}
+var max_hp := 450.0
+var hp := 450.0
+var wrecked := false
+var custom_painted := false
+var _wheels: Array[VehicleWheel3D] = []
 var _visual: Node3D = null
+var _size_m := Vector3(0.75, 1.05, 2.2)
+var _base_power := 1250.0
+var _base_max_speed := 48.0
+var _base_grip := 3.4
+var _base_stiffness := 38.0
+var _brake_mult := 1.0
+var _boost_mult := 1.35
+var _park_settle_t := 0.0
+var _underglow_light: OmniLight3D = null
+var _npc_sensor: VehicleNpcHitSensor = null
+var _impact_wobble_timer: float = 0.0
+var _impact_wobble_side: float = 1.0
+var _impact_wobble_amp: float = 0.0
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -18,14 +44,49 @@ func _ready() -> void:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, -0.35, 0.0)
 	_build_bike()
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").register_vehicle(self)
+	_attach_npc_hit_sensor()
+	_base_power = engine_power
+	_base_max_speed = max_speed_mps
+	apply_mod_state(get_mod_state())
+	WorldRegistry.register_vehicle(self)
+
+func _attach_npc_hit_sensor() -> void:
+	_npc_sensor = VehicleNpcHitSensor.new()
+	_npc_sensor.name = &"VehicleNpcHitSensor"
+	add_child(_npc_sensor)
+	_npc_sensor.configure(self, VehicleNpcHitSensor.VehicleKind.BIKE, 1.0, _size_m)
+
+func trigger_impact_wobble(side_sign: float, intensity: float) -> void:
+	_impact_wobble_timer = IMPACT_WOBBLE_DURATION
+	_impact_wobble_side = -1.0 if side_sign < 0.0 else 1.0
+	_impact_wobble_amp = clampf(intensity, 0.35, 1.0)
+	if driver != null and GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
+		GameSession.camera_rig.call("add_shake", 0.22 * _impact_wobble_amp)
 
 func _exit_tree() -> void:
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").unregister_vehicle(self)
+	if driver != null:
+		AudioManager.set_engine_loop(false)
+	WorldRegistry.unregister_vehicle(self)
 
 func _build_bike() -> void:
+	if _visual != null:
+		return
+	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
+		var entry := VehicleVisuals.load_vehicle_entry(model_id)
+		var sz: Array = entry.get("godot_size_m", [0.75, 1.05, 2.2])
+		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+		var wheels := VehicleVisuals.attach_body_and_wheels(self, model_id, wheel_pack_glb)
+		_visual = get_node_or_null("BodyVisual")
+		if not wheels.is_empty():
+			_wheels = wheels
+		var glb_col := CollisionShape3D.new()
+		var glb_box := BoxShape3D.new()
+		glb_box.size = Vector3(_size_m.x * 0.85, maxf(0.45, _size_m.y - 0.38), _size_m.z * 0.88)
+		glb_col.shape = glb_box
+		glb_col.position = Vector3(0.0, glb_box.size.y * 0.5 + 0.36, 0.0)
+		add_child(glb_col)
+		return
+
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.75, 1.05, 2.2)
@@ -33,10 +94,10 @@ func _build_bike() -> void:
 	col.position = Vector3(0.0, 0.65, 0.0)
 	add_child(col)
 
-	_visual = CarMesh.build("bike", paint_hex)
+	_visual = CarMesh.build(paint_hex, "bike")
 	add_child(_visual)
 
-	for spec in [["Front", Vector3(0.0, 0.45, 0.98), true, false], ["Rear", Vector3(0.0, 0.45, -0.95), false, true]]:
+	for spec: Array in [["Front", Vector3(0.0, 0.45, 0.98), true, false], ["Rear", Vector3(0.0, 0.45, -0.95), false, true]]:
 		var w := VehicleWheel3D.new()
 		w.name = spec[0]
 		w.position = spec[1]
@@ -50,15 +111,140 @@ func _build_bike() -> void:
 		w.damping_relaxation = 4.2
 		w.wheel_friction_slip = 3.4
 		add_child(w)
+		_wheels.append(w)
+
+func get_mod_state() -> Dictionary:
+	return {
+		"model_id": model_id,
+		"paint_hex": paint_hex,
+		"custom_painted": custom_painted,
+		"wheel_pack_id": wheel_pack_id,
+		"wheel_pack_glb": wheel_pack_glb,
+		"underglow_color": [underglow_color.r, underglow_color.g, underglow_color.b, underglow_color.a],
+		"perf_stage": perf_stage.duplicate(),
+	}
+
+func apply_mod_state(state: Dictionary) -> void:
+	if state.has("paint_hex"):
+		var new_hex := int(state["paint_hex"])
+		var force_paint := bool(state.get("apply_paint", false)) or bool(state.get("custom_painted", false))
+		if new_hex != paint_hex or force_paint:
+			paint_hex = new_hex
+			custom_painted = true
+			_apply_paint_tint(paint_hex)
+	if state.has("wheel_pack_id"):
+		wheel_pack_id = str(state["wheel_pack_id"])
+	if state.has("wheel_pack_glb"):
+		var new_glb := str(state["wheel_pack_glb"])
+		if new_glb != wheel_pack_glb and model_id != "" and get_node_or_null("BodyVisual") != null:
+			wheel_pack_glb = new_glb
+			VehicleVisuals.apply_wheel_pack(self, model_id, wheel_pack_glb)
+		else:
+			wheel_pack_glb = new_glb
+	if state.has("underglow_color") and state["underglow_color"] is Array:
+		var uc: Array = state["underglow_color"]
+		if uc.size() >= 4:
+			underglow_color = Color(float(uc[0]), float(uc[1]), float(uc[2]), float(uc[3]))
+	if state.has("perf_stage") and state["perf_stage"] is Dictionary:
+		for k: String in perf_stage.keys():
+			if (state["perf_stage"] as Dictionary).has(k):
+				perf_stage[k] = clampi(int(state["perf_stage"][k]), 0, 3)
+
+	var eng_s := int(perf_stage.get("engine", 0))
+	var ecu_s := int(perf_stage.get("ecu", 0))
+	var hnd_s := int(perf_stage.get("handling", 0))
+	var brk_s := int(perf_stage.get("brakes", 0))
+	var arm_s := int(perf_stage.get("armor", 0))
+	engine_power = _base_power * (1.0 + 0.10 * float(eng_s))
+	max_speed_mps = _base_max_speed * (1.0 + 0.05 * float(eng_s))
+	_boost_mult = 1.35 * (1.0 + 0.15 * float(ecu_s))
+	_base_grip = 3.4 + 0.35 * float(hnd_s)
+	_base_stiffness = 38.0 * (1.0 + 0.12 * float(hnd_s))
+	_brake_mult = 1.0 + 0.25 * float(brk_s)
+	var old_max := max_hp
+	max_hp = 450.0 + 150.0 * float(arm_s)
+	if max_hp > old_max:
+		hp += (max_hp - old_max)
+	for w in _wheels:
+		if is_instance_valid(w):
+			w.wheel_friction_slip = _base_grip
+			w.suspension_stiffness = _base_stiffness
+	if underglow_color.a > 0.05:
+		if _underglow_light == null or not is_instance_valid(_underglow_light):
+			_underglow_light = OmniLight3D.new()
+			_underglow_light.position = Vector3(0.0, 0.25, 0.0)
+			_underglow_light.omni_range = 3.8
+			_underglow_light.light_energy = 2.2
+			add_child(_underglow_light)
+		_underglow_light.visible = true
+		_underglow_light.light_color = Color(underglow_color.r, underglow_color.g, underglow_color.b)
+	elif _underglow_light != null and is_instance_valid(_underglow_light):
+		_underglow_light.visible = false
+
+func _apply_paint_tint(hex_val: int) -> void:
+	if _visual == null:
+		return
+	var col := Build.hex(hex_val)
+	for ch in _visual.find_children("*", "MeshInstance3D", true, false):
+		var mi := ch as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for surf_idx in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(surf_idx)
+			if mat is StandardMaterial3D:
+				var sm := mat as StandardMaterial3D
+				if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				if sm.albedo_color.get_luminance() < 0.14:
+					continue
+				var dup := sm.duplicate() as StandardMaterial3D
+				dup.albedo_color = col
+				mi.set_surface_override_material(surf_idx, dup)
+
+func repair_full() -> void:
+	wrecked = false
+	hp = max_hp
+	if _visual != null:
+		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
+			(ch as MeshInstance3D).material_override = null
+		if custom_painted:
+			_apply_paint_tint(paint_hex)
+
+func take_damage(amount: float) -> void:
+	if wrecked:
+		return
+	_park_settle_t = 0.0
+	sleeping = false
+	hp = maxf(0.0, hp - amount)
+	if hp <= 0.0:
+		wrecked = true
+		VehicleSpawner.eject_and_scorch(driver, _visual, 25.0)
 
 func enter_seat(actor: Node3D) -> void:
+	if wrecked:
+		return
 	driver = actor
+	_park_settle_t = 0.0
+	can_sleep = false
+	sleeping = false
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
+	_park_settle_t = 0.0
+	can_sleep = true
 	engine_force = 0.0
 	brake = 12.0
-	return global_position + global_transform.basis.x * 1.8 + Vector3(0.0, 0.6, 0.0)
+	AudioManager.set_engine_loop(false)
+	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.2, _size_m.y + 1.2, 0.8, 0.6)
+
+func has_open_seat() -> bool:
+	return true
+
+func get_rider_seat_transform() -> Transform3D:
+	var seat_y := clampf(_size_m.y * 0.03, -0.02, 0.06)
+	var seat_z := -_size_m.z * 0.14
+	var local_seat := Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0.0, seat_y, seat_z))
+	return global_transform * local_seat
 
 func get_telemetry() -> Dictionary:
 	return {
@@ -66,44 +252,93 @@ func get_telemetry() -> Dictionary:
 		"name": display_name,
 		"speed_mps": linear_velocity.length(),
 		"altitude_m": global_position.y,
-		"cam_dist": 5.4,
-		"cam_offset": Vector3(0.0, 1.55, 0.0),
+		"hp_pct": hp / maxf(1.0, max_hp),
+		"cam_dist": maxf(5.4, _size_m.z * 2.2),
+		"cam_offset": Vector3(0.0, maxf(1.55, _size_m.y * 1.2), 0.0),
 		"fpv_offset": Vector3(0.0, 1.38, 0.2),
 	}
 
 func _physics_process(delta: float) -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null and (gs.paused or not gs.started):
+	if GameSession.paused or not GameSession.started:
 		return
 
-	# Active upright gyro stabilization torque so the 2-wheeler stays balanced
+	if driver == null or wrecked or controls_locked:
+		engine_force = 0.0
+		brake = 30.0
+		if driver == null or wrecked:
+			can_sleep = true
+		if sleeping:
+			return
+		var wheel_grounded := false
+		for w: VehicleWheel3D in _wheels:
+			if is_instance_valid(w) and w.is_in_contact():
+				wheel_grounded = true
+				break
+		if wheel_grounded and linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004 and absf(global_transform.basis.y.y) > 0.995:
+			_park_settle_t += delta
+			if _park_settle_t >= 0.8:
+				linear_velocity = Vector3.ZERO
+				angular_velocity = Vector3.ZERO
+				sleeping = true
+				return
+		else:
+			_park_settle_t = 0.0
+	else:
+		_park_settle_t = 0.0
+
+	var wobble_lean: float = 0.0
+	if _impact_wobble_timer > 0.0:
+		_impact_wobble_timer = maxf(0.0, _impact_wobble_timer - delta)
+		var decay: float = _impact_wobble_timer / IMPACT_WOBBLE_DURATION
+		var osc: float = sin((IMPACT_WOBBLE_DURATION - _impact_wobble_timer) * 26.0)
+		wobble_lean = osc * decay * 0.34 * _impact_wobble_amp * _impact_wobble_side
+		var wobble_steer: float = osc * decay * 0.16 * _impact_wobble_amp * _impact_wobble_side
+		steering = clampf(steering + wobble_steer * delta * 10.0, -0.48, 0.48)
+
+	# Active upright gyro stabilization torque in local space so stability is heading-independent
 	var up := global_transform.basis.y
-	var target_lean := -steering * clampf(linear_velocity.length() / 16.0, 0.0, 0.8) * 0.65
+	var target_lean := -steering * clampf(linear_velocity.length() / 16.0, 0.0, 0.8) * 0.65 + wobble_lean
 	var desired_up := (Vector3.UP + global_transform.basis.x * target_lean).normalized()
 	var tilt_axis := up.cross(desired_up)
-	apply_torque(tilt_axis * 480.0 - angular_velocity * Vector3(22.0, 0.0, 48.0))
+	var local_ang := global_transform.basis.inverse() * angular_velocity
+	var local_damp := Vector3(local_ang.x * 22.0, 0.0, local_ang.z * 48.0)
+	var gyro_torque := tilt_axis * 480.0 - global_transform.basis * local_damp
+	if gyro_torque.length_squared() > 650.0 * 650.0:
+		gyro_torque = gyro_torque.normalized() * 650.0
+	apply_torque(gyro_torque)
 
-	if driver == null:
+func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+		return
+	if controls_locked:
 		engine_force = 0.0
-		brake = 8.0
+		brake = 30.0
 		return
 
-	var throttle := Input.get_axis("move_back", "move_forward")
-	var steer_in := Input.get_axis("move_right", "move_left")
-	if has_node("/root/Gamepad"):
-		var gp = get_node("/root/Gamepad")
-		var rt: float = gp.trigger_r()
-		var lt: float = gp.trigger_l()
-		if rt > 0.05 or lt > 0.05:
-			throttle = rt - lt
-		if absf(gp.left_stick().x) > 0.05:
-			steer_in = -gp.left_stick().x
+	var throttle := cmd.throttle
+	var steer_in := cmd.steer
 
-	steering = move_toward(steering, steer_in * 0.42, 4.5 * delta)
-	var boost := 1.35 if Input.is_action_pressed("sprint") else 1.0
+	var spd := linear_velocity.length()
+	var speed_factor := clampf(1.0 - spd / (max_speed_mps * 1.4), 0.24, 1.0)
+	var bike_steer_rate := 12.0 if (absf(steer_in) < 0.05 or signf(steer_in) != signf(steering)) else 8.0
+	var wobble_offset: float = 0.0
+	if _impact_wobble_timer > 0.0:
+		var decay: float = _impact_wobble_timer / IMPACT_WOBBLE_DURATION
+		var osc: float = sin((IMPACT_WOBBLE_DURATION - _impact_wobble_timer) * 26.0)
+		wobble_offset = osc * decay * 0.14 * _impact_wobble_amp * _impact_wobble_side
+	steering = move_toward(steering, clampf(steer_in * 0.42 * speed_factor + wobble_offset, -0.48, 0.48), bike_steer_rate * delta)
+	var boost := _boost_mult if cmd.sprint else 1.0
+	AudioManager.set_engine_loop(true, spd / maxf(1.0, max_speed_mps))
 	if absf(throttle) > 0.04:
-		brake = 0.0
-		engine_force = throttle * engine_power * boost if linear_velocity.length() < max_speed_mps * boost else 0.0
+		var fwd_speed := linear_velocity.dot(global_transform.basis.z)
+		if (throttle > 0.0 and fwd_speed < -1.5) or (throttle < 0.0 and fwd_speed > 1.5):
+			engine_force = 0.0
+			brake = 45.0 * _brake_mult
+		else:
+			brake = 0.0
+			engine_force = throttle * engine_power * boost if spd < max_speed_mps * boost else 0.0
 	else:
 		engine_force = 0.0
-		brake = 2.0
+		brake = 4.0 * _brake_mult
+	if cmd.handbrake or cmd.jump_pressed:
+		brake = 38.0 * _brake_mult

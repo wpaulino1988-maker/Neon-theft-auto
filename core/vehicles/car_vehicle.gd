@@ -1,132 +1,609 @@
 class_name CarVehicle
-extends VehicleBody3D
-## Jolt 3D VehicleBody3D car controller with 4 VehicleWheel3Ds, suspension,
-## handbrake drift, boost, vehicle-to-vehicle collisions, and CarMesh visuals.
+extends Vehicle
+## GEVP (Godot Easy Vehicle Physics) powered car controller for Jolt 3D.
+## Local forward is -Z (GEVP standard); VehicleSpawner adds +PI yaw so world facing matches +Z game convention.
+
+const DEFAULT_ENGINE_POWER := 4400.0
+const DEFAULT_MAX_SPEED_MPS := 46.0
+const WETNESS_POLL_INTERVAL := 0.2
+const WHEEL_RAY_ORIGIN_LIFT := 0.15
+const VehicleHandlingConfigScript := preload("res://modules/vehicle/vehicle_handling_config.gd")
 
 @export var display_name := "Sports Coupe"
-@export var style := "sports"        # sedan | coupe | sports | suv | hyper | f1 | tank
+@export var model_id := ""
+@export var style := "sports" # sedan | coupe | sports | suv | hyper | f1 | tank
 @export var paint_hex := 0xd4352c
-@export var engine_power := 420.0
+@export var engine_power := DEFAULT_ENGINE_POWER
 @export var max_steer := 0.44
-@export var max_speed_mps := 42.0
+@export var max_speed_mps := DEFAULT_MAX_SPEED_MPS
+@export var handling_config: Resource = null
 
 var driver: Node3D = null
-var _wheels: Array[VehicleWheel3D] = []
+var controls_locked: bool = false
+var wheel_pack_id := ""
+var wheel_pack_glb := ""
+var underglow_color := Color(0, 0, 0, 0)
+var perf_stage := {"engine": 0, "ecu": 0, "handling": 0, "brakes": 0, "armor": 0}
+var max_hp := 1000.0
+var hp := 1000.0
+var wrecked := false
+var custom_painted := false
+
 var _visual: Node3D = null
+var _size_m := Vector3(2.05, 1.15, 4.35)
+var _base_power := DEFAULT_ENGINE_POWER
+var _base_max_speed := DEFAULT_MAX_SPEED_MPS
+var _base_torque := 460.0
+var _base_grip := 3.2
+var _brake_mult := 1.0
+var _boost_mult := 1.45
+var _underglow_light: OmniLight3D = null
+var _smoke_node: MeshInstance3D = null
+var _smoke_t := 0.0
+var _prev_speed: float = 0.0
+var _handbrake: bool = false
+var _boost_active: bool = false
+var _nitro_fuel: float = 1.0
+var _nitro_exhaust_light: OmniLight3D = null
+var _brake_light_mat: StandardMaterial3D = null
+var _brake_lights_lit: bool = false
+var _park_settle_t: float = 0.0
+var _atmosphere: Node = null
+var _atmo_searched: bool = false
+var _wetness_accum: float = 0.0
+var _cached_wetness: float = 0.0
+var _npc_sensor: VehicleNpcHitSensor = null
+
+const EXOTIC_IDS := [
+	"audi_r8_v10", "ferrari_f40", "lamborghini_countach", "mclaren_elva",
+	"mclaren_f1_1993", "porsche_911_carrera_4s", "porsche_911_930", "ghs_sports_car"
+]
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
-	mass = 1350.0 if style != "suv" else 1850.0
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0.0, -0.25, 0.0)
+	can_sleep = true
+	_configure_gevp_defaults()
 	_build_chassis_and_wheels()
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").register_vehicle(self)
+	_build_brake_lights()
+	_attach_npc_hit_sensor()
+	_base_power = engine_power
+	_base_max_speed = max_speed_mps
+	_base_torque = max_torque
+	_ensure_handling_config()
+	super._ready()
+	apply_mod_state(get_mod_state())
+	WorldRegistry.register_vehicle(self)
+
+func _attach_npc_hit_sensor() -> void:
+	_npc_sensor = VehicleNpcHitSensor.new()
+	_npc_sensor.name = &"VehicleNpcHitSensor"
+	add_child(_npc_sensor)
+	_npc_sensor.configure(self, VehicleNpcHitSensor.VehicleKind.CAR, -1.0, _size_m)
+
+func _configure_gevp_defaults() -> void:
+	vehicle_mass = 1420.0 if style != "suv" else 1920.0
+	front_weight_distribution = 0.48
+	center_of_gravity_height_offset = -0.22 - WHEEL_RAY_ORIGIN_LIFT
+	inertia_multiplier = 1.15
+	front_spring_length = 0.18
+	rear_spring_length = 0.18
+	front_resting_ratio = 0.5
+	rear_resting_ratio = 0.5
+	front_damping_ratio = 0.48
+	rear_damping_ratio = 0.48
+	front_arb_ratio = 0.30
+	rear_arb_ratio = 0.30
+	front_steering_ratio = 1.0
+	rear_steering_ratio = 0.0
+	max_steering_angle = deg_to_rad(36.0)
+	steering_speed = 5.5
+	countersteer_speed = 12.0
+	steering_speed_decay = 0.14
+	countersteer_assist = 0.65
+	enable_stability = true
+	stability_yaw_strength = 4.5
+	front_torque_split = 0.35
+	automatic_transmission = true
+	automatic_time_between_shifts = 260.0
+	shift_time = 0.14
+	max_torque = 480.0
+	max_rpm = 7600.0
+	idle_rpm = 1000.0
+	clutch_out_rpm = 2400.0
+	traction_control_max_slip = 10.0
+	coefficient_of_friction = {"Road": 3.2, "Dirt": 2.3, "Grass": 1.9}
+	tire_stiffnesses = {"Road": 9.0, "Dirt": 1.2, "Grass": 1.0}
+	if torque_curve == null:
+		var c := Curve.new()
+		c.add_point(Vector2(0.0, 0.72))
+		c.add_point(Vector2(0.35, 0.96))
+		c.add_point(Vector2(0.75, 1.0))
+		c.add_point(Vector2(1.0, 0.78))
+		c.bake()
+		torque_curve = c
+
+func _build_brake_lights() -> void:
+	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
+		return
+	_brake_light_mat = StandardMaterial3D.new()
+	_brake_light_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_brake_light_mat.albedo_color = Color(0.55, 0.04, 0.04)
+	_brake_light_mat.emission_enabled = true
+	_brake_light_mat.emission = Color(1.0, 0.08, 0.05)
+	_brake_light_mat.emission_energy_multiplier = 0.0
+	var strip := BoxMesh.new()
+	strip.size = Vector3(0.38, 0.12, 0.05)
+	var z_pos := _size_m.z * 0.5 + 0.02
+	var y_pos := clampf(_size_m.y * 0.55, 0.52, 0.95)
+	var x_off := clampf(_size_m.x * 0.34, 0.52, 0.88)
+	for side: float in [-1.0, 1.0]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = strip
+		mi.material_override = _brake_light_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(side * x_off, y_pos, z_pos)
+		add_child(mi)
+
+func _ensure_handling_config() -> void:
+	if handling_config == null:
+		var cfg: Resource = VehicleHandlingConfigScript.new()
+		cfg.set("max_speed_mps", _base_max_speed)
+		cfg.set("engine_accel_force", _base_power)
+		cfg.set("steer_angle_low_speed", max_steer)
+		cfg.set("steer_angle_high_speed", max_steer * 0.24)
+		cfg.set("base_lateral_grip", _base_grip)
+		handling_config = cfg
+
+func _update_wetness(delta: float) -> void:
+	_wetness_accum += delta
+	if _wetness_accum < WETNESS_POLL_INTERVAL:
+		return
+	_wetness_accum = 0.0
+	if not _atmo_searched:
+		_atmo_searched = true
+		var tree := get_tree()
+		if tree != null:
+			_atmosphere = tree.get_first_node_in_group(&"world_atmosphere")
+	if _atmosphere != null and is_instance_valid(_atmosphere) and _atmosphere.has_method("get_wetness"):
+		_cached_wetness = float(_atmosphere.call("get_wetness"))
+	else:
+		_cached_wetness = 0.0
+	var wet_grip := float(handling_config.call("get_wet_grip_scale", _cached_wetness)) if handling_config != null else 1.0
+	var road_cof := _base_grip * wet_grip
+	for w in wheel_array:
+		if is_instance_valid(w):
+			w.coefficient_of_friction["Road"] = road_cof
+			if w.surface_type == "Road":
+				w.current_cof = road_cof
 
 func _exit_tree() -> void:
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").unregister_vehicle(self)
+	if driver != null:
+		AudioManager.set_engine_loop(false)
+	WorldRegistry.unregister_vehicle(self)
 
 func _build_chassis_and_wheels() -> void:
 	if _visual != null:
 		return
+	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
+		var entry := VehicleVisuals.load_vehicle_entry(model_id)
+		var sz: Array = entry.get("godot_size_m", [2.05, 1.15, 4.35])
+		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+		_apply_catalog_physics(entry)
+		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb):
+			_visual = get_node_or_null("BodyVisual")
+			_apply_wheel_ray_lift()
+			var glb_col := CollisionShape3D.new()
+			var glb_box := BoxShape3D.new()
+			var chassis_bottom_y := maxf(0.18, minf(front_tire_radius, rear_tire_radius) * 0.55)
+			glb_box.size = Vector3(_size_m.x * 0.94, maxf(0.55, _size_m.y - chassis_bottom_y), _size_m.z * 0.96)
+			glb_col.shape = glb_box
+			glb_col.position = Vector3(0.0, glb_box.size.y * 0.5 + chassis_bottom_y, 0.0)
+			add_child(glb_col)
+			return
+
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.05, 1.15, 4.35)
+	box.size = Vector3(2.0, 0.95, 4.3)
 	col.shape = box
-	col.position = Vector3(0.0, 0.92, 0.0)
+	col.position = Vector3(0.0, 0.72, 0.0)
 	add_child(col)
 
-	_visual = CarMesh.build(style, paint_hex)
+	_visual = CarMesh.build(paint_hex, style)
+	_visual.rotation.y = PI
 	add_child(_visual)
 
-	# 4 Jolt VehicleWheel3D nodes (+Z is forward)
-	var wheel_specs := [
-		["FL", Vector3(-0.96, 0.44, 1.42), true, true],
-		["FR", Vector3(0.96, 0.44, 1.42), true, true],
-		["RL", Vector3(-0.96, 0.44, -1.42), false, true],
-		["RR", Vector3(0.96, 0.44, -1.42), false, true],
+	front_tire_radius = 0.38
+	rear_tire_radius = 0.38
+	var specs := [
+		["FL", Vector3(-0.94, 0.38 + front_spring_length * (1.0 - front_resting_ratio), -1.42)],
+		["FR", Vector3(0.94, 0.38 + front_spring_length * (1.0 - front_resting_ratio), -1.42)],
+		["RL", Vector3(-0.94, 0.38 + rear_spring_length * (1.0 - rear_resting_ratio), 1.42)],
+		["RR", Vector3(0.94, 0.38 + rear_spring_length * (1.0 - rear_resting_ratio), 1.42)],
 	]
-	for ws in wheel_specs:
-		var w := VehicleWheel3D.new()
-		w.name = ws[0]
-		w.position = ws[1]
-		w.use_as_steering = ws[2]
-		w.use_as_traction = ws[3]
-		w.wheel_radius = 0.42
-		w.wheel_rest_length = 0.24
-		w.suspension_travel = 0.28
-		w.suspension_stiffness = 46.0
-		w.damping_compression = 4.2
-		w.damping_relaxation = 5.0
-		w.wheel_friction_slip = 3.2
+	for sp: Array in specs:
+		var w := GevpWheel.new()
+		w.name = str(sp[0])
+		w.position = sp[1] as Vector3
+		w.collision_mask = PhysicsLayers.WORLD_SOLID
+		w.collide_with_areas = false
+		w.enabled = true
+		w.add_exception(self)
+		var hub := Node3D.new()
+		hub.name = "WheelHub"
+		w.add_child(hub)
+		w.wheel_node = hub
 		add_child(w)
-		_wheels.append(w)
+		match str(sp[0]):
+			"FL": front_left_wheel = w
+			"FR": front_right_wheel = w
+			"RL": rear_left_wheel = w
+			"RR": rear_right_wheel = w
+	_apply_wheel_ray_lift()
+
+func _apply_wheel_ray_lift() -> void:
+	var corners: Array[GevpWheel] = [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
+	for w: GevpWheel in corners:
+		if w != null:
+			w.ray_origin_lift = WHEEL_RAY_ORIGIN_LIFT
+			w.position.y += WHEEL_RAY_ORIGIN_LIFT
+
+func _can_auto_sleep() -> bool:
+	var contacts := 0
+	for w: GevpWheel in wheel_array:
+		if is_instance_valid(w) and w.is_colliding():
+			if w.spring_current_length <= 0.01:
+				return false
+			contacts += 1
+	return contacts >= 3
+
+func _apply_catalog_physics(entry: Dictionary) -> void:
+	var cat := str(entry.get("category", "car"))
+	var custom_power := not is_equal_approx(engine_power, DEFAULT_ENGINE_POWER)
+	var custom_speed := not is_equal_approx(max_speed_mps, DEFAULT_MAX_SPEED_MPS)
+	if cat == "bus" or (cat == "truck" and _size_m.z > 6.0):
+		vehicle_mass = 3800.0
+		max_torque = 920.0
+		if not custom_power:
+			engine_power = 9200.0
+		if not custom_speed:
+			max_speed_mps = 34.0
+		max_steer = 0.34
+	elif cat == "truck" or style == "suv":
+		vehicle_mass = 1950.0
+		max_torque = 580.0
+		if not custom_power:
+			engine_power = 5200.0
+		if not custom_speed:
+			max_speed_mps = 43.0
+	elif model_id in EXOTIC_IDS:
+		vehicle_mass = 1320.0
+		max_torque = 680.0
+		if not custom_power:
+			engine_power = 6400.0
+		if not custom_speed:
+			max_speed_mps = 62.0
+	else:
+		vehicle_mass = 1420.0
+		max_torque = 480.0
+		if not custom_power:
+			engine_power = 4100.0
+		if not custom_speed:
+			max_speed_mps = 46.0
+
+func get_mod_state() -> Dictionary:
+	return {
+		"model_id": model_id,
+		"paint_hex": paint_hex,
+		"custom_painted": custom_painted,
+		"wheel_pack_id": wheel_pack_id,
+		"wheel_pack_glb": wheel_pack_glb,
+		"underglow_color": [underglow_color.r, underglow_color.g, underglow_color.b, underglow_color.a],
+		"perf_stage": perf_stage.duplicate(),
+	}
+
+func apply_mod_state(state: Dictionary) -> void:
+	if state.has("paint_hex"):
+		var new_hex := int(state["paint_hex"])
+		var force_paint := bool(state.get("apply_paint", false)) or bool(state.get("custom_painted", false))
+		if new_hex != paint_hex or force_paint:
+			paint_hex = new_hex
+			custom_painted = true
+			_apply_paint_tint(paint_hex)
+	if state.has("wheel_pack_id"):
+		wheel_pack_id = str(state["wheel_pack_id"])
+	if state.has("wheel_pack_glb"):
+		var new_glb := str(state["wheel_pack_glb"])
+		if new_glb != wheel_pack_glb and model_id != "" and get_node_or_null("BodyVisual") != null:
+			wheel_pack_glb = new_glb
+			VehicleVisuals.apply_wheel_pack(self, model_id, wheel_pack_glb)
+		else:
+			wheel_pack_glb = new_glb
+	if state.has("underglow_color") and state["underglow_color"] is Array:
+		var uc: Array = state["underglow_color"]
+		if uc.size() >= 4:
+			underglow_color = Color(float(uc[0]), float(uc[1]), float(uc[2]), float(uc[3]))
+	if state.has("perf_stage") and state["perf_stage"] is Dictionary:
+		for k: String in perf_stage.keys():
+			if (state["perf_stage"] as Dictionary).has(k):
+				perf_stage[k] = clampi(int(state["perf_stage"][k]), 0, 3)
+
+	var eng_s := int(perf_stage.get("engine", 0))
+	var ecu_s := int(perf_stage.get("ecu", 0))
+	var hnd_s := int(perf_stage.get("handling", 0))
+	var brk_s := int(perf_stage.get("brakes", 0))
+	var arm_s := int(perf_stage.get("armor", 0))
+	var base_lat_grip := float(handling_config.get("base_lateral_grip")) if handling_config != null else 3.2
+	var cfg_accel := float(handling_config.get("accel_mult")) if handling_config != null else 1.0
+	var cfg_speed := float(handling_config.get("speed_mult")) if handling_config != null else 1.0
+	engine_power = _base_power * (1.0 + 0.10 * float(eng_s)) * cfg_accel
+	max_speed_mps = _base_max_speed * (1.0 + 0.05 * float(eng_s)) * cfg_speed
+	max_torque = _base_torque * (1.0 + 0.12 * float(eng_s)) * cfg_accel
+	max_clutch_torque = max_torque * max_clutch_torque_ratio
+	_boost_mult = 1.45 * (1.0 + 0.15 * float(ecu_s))
+	_base_grip = base_lat_grip + 0.35 * float(hnd_s)
+	_brake_mult = 1.0 + 0.25 * float(brk_s)
+	brake_force_multiplier = _brake_mult
+	if is_ready:
+		calculate_brake_force()
+	var old_max := max_hp
+	max_hp = 1000.0 + 250.0 * float(arm_s)
+	if max_hp > old_max:
+		hp += (max_hp - old_max)
+	_sync_underglow()
+
+func _apply_paint_tint(hex_val: int) -> void:
+	if _visual == null:
+		return
+	var col := Build.hex(hex_val)
+	for ch in _visual.find_children("*", "MeshInstance3D", true, false):
+		var mi := ch as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for surf_idx in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(surf_idx)
+			if mat is StandardMaterial3D:
+				var sm := mat as StandardMaterial3D
+				if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				if sm.albedo_color.get_luminance() < 0.14:
+					continue
+				var dup := sm.duplicate() as StandardMaterial3D
+				dup.albedo_color = col
+				mi.set_surface_override_material(surf_idx, dup)
+
+func _sync_underglow() -> void:
+	if underglow_color.a <= 0.05:
+		if _underglow_light != null and is_instance_valid(_underglow_light):
+			_underglow_light.visible = false
+		return
+	if _underglow_light == null or not is_instance_valid(_underglow_light):
+		_underglow_light = OmniLight3D.new()
+		_underglow_light.name = "UnderglowLight"
+		_underglow_light.position = Vector3(0.0, 0.25, 0.0)
+		_underglow_light.omni_range = 4.8
+		_underglow_light.light_energy = 2.6
+		add_child(_underglow_light)
+	_underglow_light.visible = true
+	_underglow_light.light_color = Color(underglow_color.r, underglow_color.g, underglow_color.b)
+
+func repair_full() -> void:
+	wrecked = false
+	hp = max_hp
+	if _smoke_node != null and is_instance_valid(_smoke_node):
+		_smoke_node.queue_free()
+		_smoke_node = null
+	if _visual != null:
+		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
+			(ch as MeshInstance3D).material_override = null
+		if custom_painted:
+			_apply_paint_tint(paint_hex)
+
+func take_damage(amount: float) -> void:
+	if wrecked:
+		return
+	_park_settle_t = 0.0
+	sleeping = false
+	hp = maxf(0.0, hp - amount)
+	if hp <= max_hp * 0.35 and _smoke_node == null:
+		_smoke_node = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.42
+		sm.height = 0.84
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.18, 0.18, 0.20, 0.72)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.material = mat
+		_smoke_node.mesh = sm
+		_smoke_node.position = Vector3(0.0, _size_m.y * 0.85, -_size_m.z * 0.35)
+		add_child(_smoke_node)
+	if hp <= 0.0:
+		wrecked = true
+		VehicleSpawner.eject_and_scorch(driver, _visual, 35.0)
+		apply_central_impulse(Vector3.UP * mass * 2.5)
+
+func sync_physics_origin() -> void:
+	previous_global_position = global_position
+	local_velocity = Vector3.ZERO
+	for w in wheel_array:
+		if is_instance_valid(w):
+			w.previous_global_position = w.global_position
+			w.local_velocity = Vector3.ZERO
+			w.spin = 0.0
 
 func enter_seat(actor: Node3D) -> void:
+	if wrecked:
+		return
 	driver = actor
+	_park_settle_t = 0.0
+	can_sleep = false
+	sleeping = false
+	if current_gear == 0:
+		current_gear = 1
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
-	engine_force = 0.0
-	brake = 18.0
-	steering = 0.0
-	return global_position + global_transform.basis.x * 2.5 + Vector3(0.0, 0.8, 0.0)
+	_park_settle_t = 0.0
+	throttle_input = 0.0
+	brake_input = 1.0
+	steering_input = 0.0
+	handbrake_input = 1.0
+	_handbrake = true
+	_boost_active = false
+	can_sleep = true
+	AudioManager.set_engine_loop(false)
+	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.25, _size_m.y + 1.2, 1.0, 0.8)
+
+func get_nitro_state() -> Dictionary:
+	var unlocked := bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
+	return {
+		"unlocked": unlocked,
+		"fuel": _nitro_fuel,
+		"active": _boost_active,
+	}
 
 func get_telemetry() -> Dictionary:
 	return {
 		"type": "car",
 		"name": display_name,
+		"forward_sign": -1.0,
 		"speed_mps": linear_velocity.length(),
 		"altitude_m": global_position.y,
-		"cam_dist": 7.6,
-		"cam_offset": Vector3(0.0, 2.0, 0.0),
-		"fpv_offset": Vector3(0.0, 1.32, 0.25),
+		"hp_pct": hp / maxf(1.0, max_hp),
+		"cam_dist": maxf(7.4, _size_m.z * 1.45),
+		"cam_offset": Vector3(0.0, maxf(1.8, _size_m.y * 1.15), 0.0),
+		"fpv_offset": Vector3(0.0, maxf(1.25, _size_m.y * 0.92), -0.25),
 	}
 
 func _physics_process(delta: float) -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null and (gs.paused or not gs.started):
+	if GameSession.paused or not GameSession.started:
 		return
-	if driver == null:
-		engine_force = 0.0
-		brake = 10.0
-		return
+	if _smoke_node != null and is_instance_valid(_smoke_node):
+		_smoke_t += delta
+		_smoke_node.position.y = _size_m.y * 0.85 + fmod(_smoke_t * 1.8, 1.4)
+		_smoke_node.scale = Vector3.ONE * (0.8 + fmod(_smoke_t * 1.2, 0.9))
 
-	var throttle := Input.get_axis("move_back", "move_forward")
-	var steer_in := Input.get_axis("move_right", "move_left")
-	if has_node("/root/Gamepad"):
-		var gp = get_node("/root/Gamepad")
-		var rt: float = gp.trigger_r()
-		var lt: float = gp.trigger_l()
-		if rt > 0.05 or lt > 0.05:
-			throttle = rt - lt
-		var lx: float = gp.left_stick().x
-		if absf(lx) > 0.05:
-			steer_in = -lx
+	var parked := (driver == null or wrecked or controls_locked)
+	if parked:
+		throttle_input = 0.0
+		brake_input = 1.0
+		steering_input = 0.0
+		handbrake_input = 1.0
+		_handbrake = true
+		_boost_active = false
+		if driver == null or wrecked:
+			can_sleep = true
+		if sleeping:
+			return
 
-	var speed := linear_velocity.length()
-	var speed_factor := clampf(1.0 - speed / (max_speed_mps * 1.45), 0.22, 1.0)
-	steering = move_toward(steering, steer_in * max_steer * speed_factor, 3.8 * delta)
+	var braking_now := (not parked) and (brake_input > 0.15 or _handbrake)
+	if _brake_light_mat != null and braking_now != _brake_lights_lit:
+		_brake_lights_lit = braking_now
+		_brake_light_mat.emission_energy_multiplier = 5.2 if braking_now else 0.0
 
-	var boost := 1.45 if Input.is_action_pressed("sprint") else 1.0
-	if absf(throttle) > 0.04:
-		var fwd_speed := linear_velocity.dot(global_transform.basis.z)
-		if (throttle > 0.0 and fwd_speed < -1.5) or (throttle < 0.0 and fwd_speed > 1.5):
-			engine_force = 0.0
-			brake = 28.0
+	_update_wetness(delta)
+	super._physics_process(delta)
+
+	# Nitrous boost forward thrust along -Z
+	if _boost_active and not parked and get_wheel_contact_count() >= 2:
+		var fwd_dir := -global_transform.basis.z
+		if linear_velocity.length() < max_speed_mps * _boost_mult:
+			apply_central_force(fwd_dir * mass * 16.0)
+
+	# Put settled parked cars to sleep to save CPU (never freeze a bottomed-out car)
+	if (driver == null or wrecked) and not controls_locked and _can_auto_sleep():
+		if linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004:
+			_park_settle_t += delta
+			if _park_settle_t >= 1.2:
+				linear_velocity = Vector3.ZERO
+				angular_velocity = Vector3.ZERO
+				sleeping = true
 		else:
-			brake = 0.0
-			engine_force = (throttle * engine_power * boost) if speed < max_speed_mps * boost else 0.0
+			_park_settle_t = 0.0
 	else:
-		engine_force = 0.0
-		brake = 2.5
+		_park_settle_t = 0.0
 
-	# Handbrake drift
-	var handbrake := Input.is_action_pressed("jump")
-	for i in _wheels.size():
-		if i >= 2:
-			_wheels[i].wheel_friction_slip = 1.15 if handbrake else 3.2
-	if handbrake:
-		brake = 22.0
+func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+		return
+	if controls_locked:
+		throttle_input = 0.0
+		brake_input = 1.0
+		steering_input = 0.0
+		handbrake_input = 1.0
+		_handbrake = true
+		_boost_active = false
+		if _nitro_exhaust_light != null:
+			_nitro_exhaust_light.visible = false
+		return
+
+	var throttle := cmd.throttle
+	var steer_in := cmd.steer
+
+	var spd := linear_velocity.length()
+	if _prev_speed - spd > 10.0:
+		if GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
+			GameSession.camera_rig.call("add_shake", 0.32)
+		AudioManager.play_sfx("crash", -3.0)
+	_prev_speed = spd
+	AudioManager.set_engine_loop(true, spd / maxf(1.0, max_speed_mps))
+	if cmd.horn_just_pressed:
+		AudioManager.play_sfx("horn", -4.0)
+
+	steering_input = clampf(steer_in, -1.0, 1.0)
+
+	var nitro_unlocked := bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
+	var was_boosting := _boost_active
+	if nitro_unlocked and cmd.sprint and _nitro_fuel > 0.02 and absf(throttle) > 0.04:
+		_boost_active = true
+		if not was_boosting:
+			AudioManager.play_sfx("repulsor", -5.0, 1.25)
+		_nitro_fuel = maxf(0.0, _nitro_fuel - delta / 3.5)
+		if GameSession.camera_rig != null and GameSession.camera_rig.has_method("get_camera"):
+			var cam := GameSession.camera_rig.call("get_camera") as Camera3D
+			if cam != null:
+				cam.fov = lerpf(cam.fov, SettingsManager.base_fov + 18.0, minf(1.0, 6.0 * delta))
+	else:
+		_boost_active = false
+		if nitro_unlocked:
+			_nitro_fuel = minf(1.0, _nitro_fuel + delta / 8.0)
+
+	if _boost_active:
+		if _nitro_exhaust_light == null:
+			_nitro_exhaust_light = OmniLight3D.new()
+			_nitro_exhaust_light.name = "NitroExhaustGlow"
+			_nitro_exhaust_light.position = Vector3(0.0, 0.38, _size_m.z * 0.5 + 0.2)
+			_nitro_exhaust_light.light_color = Color(0.25, 0.72, 1.0)
+			_nitro_exhaust_light.light_energy = 3.5
+			_nitro_exhaust_light.omni_range = 4.2
+			_nitro_exhaust_light.shadow_enabled = false
+			add_child(_nitro_exhaust_light)
+		_nitro_exhaust_light.visible = true
+	elif _nitro_exhaust_light != null:
+		_nitro_exhaust_light.visible = false
+
+	_handbrake = cmd.handbrake or cmd.jump_pressed
+	handbrake_input = 1.0 if _handbrake else 0.0
+
+	var fwd_speed := linear_velocity.dot(-global_transform.basis.z)
+	if throttle > 0.04:
+		if fwd_speed < -1.5:
+			throttle_input = 0.0
+			brake_input = 1.0
+		else:
+			if current_gear <= 0:
+				current_gear = 1
+			throttle_input = clampf(throttle, 0.0, 1.0)
+			brake_input = 0.0
+	elif throttle < -0.04:
+		if fwd_speed > 1.5:
+			throttle_input = 0.0
+			brake_input = clampf(absf(throttle), 0.0, 1.0)
+		else:
+			if current_gear != -1:
+				current_gear = -1
+			throttle_input = clampf(absf(throttle), 0.0, 1.0)
+			brake_input = 0.0
+	else:
+		throttle_input = 0.0
+		brake_input = 0.08 if spd < 2.0 else 0.0

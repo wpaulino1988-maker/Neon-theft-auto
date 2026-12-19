@@ -1,0 +1,390 @@
+class_name VehicleWheelVFX
+extends Node3D
+## Pooled rear-wheel GPUParticles3D for wet-asphalt rooster-tail spray and
+## off-road/beach dust & sand puffs. Attach directly to a player vehicle or
+## place under Modules to auto-track GameSession.active_pawn.
+
+@export var vehicle_path: NodePath = NodePath()
+@export var atmosphere_path: NodePath = NodePath()
+@export var rear_left_offset: Vector3 = Vector3(-0.85, 0.18, -1.35)
+@export var rear_right_offset: Vector3 = Vector3(0.85, 0.18, -1.35)
+@export var ground_ray_length: float = 2.4
+
+var _vehicle: Node3D = null
+var _atmosphere: Node = null
+var _gs: Node = null
+var _terrain: IslandTerrain3D = null
+var _terrain_searched: bool = false
+
+var _spray_left: GPUParticles3D = null
+var _spray_right: GPUParticles3D = null
+var _spray_mat_l: ParticleProcessMaterial = null
+var _spray_mat_r: ParticleProcessMaterial = null
+
+var _dust_left: GPUParticles3D = null
+var _dust_right: GPUParticles3D = null
+var _dust_mat_l: ParticleProcessMaterial = null
+var _dust_mat_r: ParticleProcessMaterial = null
+
+var _smoke_left: GPUParticles3D = null
+var _smoke_right: GPUParticles3D = null
+var _nitro_flame: GPUParticles3D = null
+var _nitro_mat: ParticleProcessMaterial = null
+
+var _prev_pos: Vector3 = Vector3.ZERO
+var _has_prev_pos: bool = false
+
+static var _soft_puff_tex: GradientTexture2D = null
+
+func _ready() -> void:
+	_gs = get_node_or_null("/root/GameSession")
+	_resolve_refs()
+	_setup_emitters()
+
+func _resolve_refs() -> void:
+	if not vehicle_path.is_empty():
+		_vehicle = get_node_or_null(vehicle_path) as Node3D
+	elif get_parent() is RigidBody3D or get_parent() is VehicleBody3D:
+		_vehicle = get_parent() as Node3D
+
+	if not atmosphere_path.is_empty():
+		_atmosphere = get_node_or_null(atmosphere_path)
+	elif get_tree() != null:
+		_atmosphere = get_tree().get_first_node_in_group(&"world_atmosphere")
+
+static func _get_soft_puff_tex() -> GradientTexture2D:
+	if _soft_puff_tex != null:
+		return _soft_puff_tex
+	var grad := Gradient.new()
+	grad.set_offset(0, 0.0)
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 0.9))
+	grad.add_point(0.55, Color(1.0, 1.0, 1.0, 0.35))
+	grad.set_offset(grad.get_point_count() - 1, 1.0)
+	grad.set_color(grad.get_point_count() - 1, Color(1.0, 1.0, 1.0, 0.0))
+
+	var tex := GradientTexture2D.new()
+	tex.width = 64
+	tex.height = 64
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.gradient = grad
+	_soft_puff_tex = tex
+	return _soft_puff_tex
+
+func _setup_emitters() -> void:
+	var spray_quad := QuadMesh.new()
+	spray_quad.size = Vector2(0.45, 0.45)
+	var spray_draw_mat := StandardMaterial3D.new()
+	spray_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spray_draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	spray_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	spray_draw_mat.albedo_texture = _get_soft_puff_tex()
+	spray_draw_mat.albedo_color = Color(0.76, 0.84, 0.94, 0.34)
+	spray_draw_mat.roughness = 0.35
+	spray_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	spray_quad.material = spray_draw_mat
+
+	_spray_mat_l = _make_spray_proc_mat()
+	_spray_mat_r = _make_spray_proc_mat()
+	_spray_left = _make_gpu_emitter("WetSprayLeft", 96, 0.65, _spray_mat_l, spray_quad)
+	_spray_right = _make_gpu_emitter("WetSprayRight", 96, 0.65, _spray_mat_r, spray_quad)
+
+	var dust_quad := QuadMesh.new()
+	dust_quad.size = Vector2(0.85, 0.85)
+	var dust_draw_mat := StandardMaterial3D.new()
+	dust_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	dust_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	dust_draw_mat.albedo_texture = _get_soft_puff_tex()
+	dust_draw_mat.albedo_color = Color(0.76, 0.65, 0.50, 0.38)
+	dust_draw_mat.roughness = 0.92
+	dust_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	dust_quad.material = dust_draw_mat
+
+	_dust_mat_l = _make_dust_proc_mat()
+	_dust_mat_r = _make_dust_proc_mat()
+	_dust_left = _make_gpu_emitter("OffroadDustLeft", 72, 1.05, _dust_mat_l, dust_quad)
+	_dust_right = _make_gpu_emitter("OffroadDustRight", 72, 1.05, _dust_mat_r, dust_quad)
+
+	# Drift tire smoke emitters
+	var smoke_quad := QuadMesh.new()
+	smoke_quad.size = Vector2(0.95, 0.95)
+	var smoke_draw_mat := StandardMaterial3D.new()
+	smoke_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	smoke_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	smoke_draw_mat.albedo_texture = _get_soft_puff_tex()
+	smoke_draw_mat.albedo_color = Color(0.86, 0.88, 0.90, 0.36)
+	smoke_draw_mat.roughness = 0.96
+	smoke_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	smoke_quad.material = smoke_draw_mat
+
+	_smoke_left = _make_gpu_emitter("DriftSmokeLeft", 64, 1.15, _make_smoke_proc_mat(), smoke_quad)
+	_smoke_right = _make_gpu_emitter("DriftSmokeRight", 64, 1.15, _make_smoke_proc_mat(), smoke_quad)
+
+	# Nitrous exhaust flame burst emitter
+	var nitro_quad := QuadMesh.new()
+	nitro_quad.size = Vector2(0.42, 0.42)
+	var nitro_draw_mat := StandardMaterial3D.new()
+	nitro_draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	nitro_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	nitro_draw_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	nitro_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	nitro_draw_mat.albedo_texture = _get_soft_puff_tex()
+	nitro_draw_mat.albedo_color = Color(0.25, 0.82, 1.0, 0.92)
+	nitro_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	nitro_quad.material = nitro_draw_mat
+
+	_nitro_mat = ParticleProcessMaterial.new()
+	_nitro_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	_nitro_mat.emission_sphere_radius = 0.08
+	_nitro_mat.direction = Vector3(0.0, 0.0, -1.0)
+	_nitro_mat.spread = 10.0
+	_nitro_mat.initial_velocity_min = 6.0
+	_nitro_mat.initial_velocity_max = 11.0
+	_nitro_mat.gravity = Vector3.ZERO
+	_nitro_mat.scale_min = 0.55
+	_nitro_mat.scale_max = 1.25
+	_nitro_flame = _make_gpu_emitter("NitroExhaustFlame", 48, 0.18, _nitro_mat, nitro_quad)
+
+func _make_smoke_proc_mat() -> ParticleProcessMaterial:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.22
+	pm.direction = Vector3(0.0, 0.6, -0.8).normalized()
+	pm.spread = 32.0
+	pm.initial_velocity_min = 1.2
+	pm.initial_velocity_max = 3.2
+	pm.gravity = Vector3(0.0, 0.75, 0.0)
+	pm.damping_min = 1.5
+	pm.damping_max = 2.6
+	pm.scale_min = 0.85
+	pm.scale_max = 2.4
+	return pm
+
+func _make_spray_proc_mat() -> ParticleProcessMaterial:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.16
+	pm.direction = Vector3(0.0, 0.45, -1.0).normalized()
+	pm.spread = 18.0
+	pm.initial_velocity_min = 3.5
+	pm.initial_velocity_max = 7.5
+	pm.gravity = Vector3(0.0, -4.5, 0.0)
+	pm.damping_min = 2.0
+	pm.damping_max = 3.5
+	pm.scale_min = 0.65
+	pm.scale_max = 1.6
+	return pm
+
+func _make_dust_proc_mat() -> ParticleProcessMaterial:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.24
+	pm.direction = Vector3(0.0, 0.38, -1.0).normalized()
+	pm.spread = 28.0
+	pm.initial_velocity_min = 2.0
+	pm.initial_velocity_max = 5.0
+	pm.gravity = Vector3(0.0, 0.35, 0.0)
+	pm.damping_min = 1.4
+	pm.damping_max = 2.8
+	pm.scale_min = 0.85
+	pm.scale_max = 2.3
+	return pm
+
+func _make_gpu_emitter(node_name: String, amount: int, lifetime: float, pm: ParticleProcessMaterial, mesh: Mesh) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = node_name
+	p.amount = amount
+	p.amount_ratio = 0.0
+	p.lifetime = lifetime
+	p.emitting = false
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-8.0, -4.0, -8.0), Vector3(16.0, 10.0, 16.0))
+	p.process_material = pm
+	p.draw_pass_1 = mesh
+	add_child(p)
+	return p
+
+func _get_tracked_vehicle() -> Node3D:
+	if _vehicle != null and is_instance_valid(_vehicle):
+		return _vehicle
+	if _gs != null:
+		var pawn: Variant = _gs.get("active_pawn")
+		if pawn is Node3D and is_instance_valid(pawn) and pawn != _gs.get("player"):
+			return pawn as Node3D
+	return null
+
+func _process(delta: float) -> void:
+	var dt := minf(delta, 0.1)
+	if _atmosphere == null:
+		_resolve_refs()
+
+	var target := _get_tracked_vehicle()
+	if target == null:
+		_disable_all()
+		_has_prev_pos = false
+		return
+
+	var pos := target.global_position
+	var speed := _measure_horiz_speed(target, pos, dt)
+	var wetness := 0.0
+	if _atmosphere != null and _atmosphere.has_method("get_wetness"):
+		wetness = clampf(float(_atmosphere.call("get_wetness")), 0.0, 1.0)
+
+	var surface_info := _sample_ground_surface(target, pos)
+	var grounded: bool = bool(surface_info["grounded"])
+	var surface: String = str(surface_info["surface"])
+
+	# Position pooled emitters at rear-left & rear-right wheel anchors
+	var left_pos := target.to_global(rear_left_offset)
+	var right_pos := target.to_global(rear_right_offset)
+	_spray_left.global_position = left_pos
+	_spray_right.global_position = right_pos
+	_dust_left.global_position = left_pos
+	_dust_right.global_position = right_pos
+	_smoke_left.global_position = left_pos
+	_smoke_right.global_position = right_pos
+	_nitro_flame.global_position = target.to_global(Vector3(0.0, 0.34, -2.15))
+
+	# Project axes (+Z forward in vehicle local space -> -Z backward)
+	var back_dir := -target.global_transform.basis.z
+	back_dir.y = 0.0
+	back_dir = back_dir.normalized() if back_dir.length_squared() > 0.001 else Vector3.BACK
+
+	var wind_vel := Vector3(3.0, 0.0, 1.5)
+	var wd := get_node_or_null("../WeatherDirector")
+	if wd != null and wd.has_method("get_wind_velocity"):
+		wind_vel = wd.call("get_wind_velocity") as Vector3
+
+	var is_asphalt := surface == "asphalt"
+	var is_offroad := surface == "offroad" or surface == "gravel" or surface == "sand"
+
+	if grounded and is_asphalt and wetness > 0.3 and speed > 6.0:
+		var ratio := clampf((speed - 6.0) / 30.0, 0.0, 1.0) * wetness
+		var spray_dir := (back_dir + Vector3(0.0, 0.36, 0.0)).normalized()
+		for pm: ParticleProcessMaterial in [_spray_mat_l, _spray_mat_r]:
+			pm.direction = spray_dir
+			pm.initial_velocity_min = lerpf(3.0, 8.5, ratio)
+			pm.initial_velocity_max = lerpf(5.5, 13.0, ratio)
+			pm.gravity = Vector3(wind_vel.x * 0.25, -4.5, wind_vel.z * 0.25)
+		_spray_left.amount_ratio = ratio
+		_spray_right.amount_ratio = ratio
+		_spray_left.emitting = ratio > 0.02
+		_spray_right.emitting = ratio > 0.02
+	else:
+		_spray_left.emitting = false
+		_spray_right.emitting = false
+		_spray_left.amount_ratio = 0.0
+		_spray_right.amount_ratio = 0.0
+
+	if grounded and is_offroad and speed > 4.0:
+		var ratio := clampf((speed - 4.0) / 24.0, 0.0, 1.0)
+		var dust_dir := (back_dir + Vector3(0.0, 0.32, 0.0)).normalized()
+		for pm: ParticleProcessMaterial in [_dust_mat_l, _dust_mat_r]:
+			pm.direction = dust_dir
+			pm.gravity = Vector3(wind_vel.x * 0.45, 0.4, wind_vel.z * 0.45)
+		_dust_left.amount_ratio = ratio
+		_dust_right.amount_ratio = ratio
+		_dust_left.emitting = ratio > 0.02
+		_dust_right.emitting = ratio > 0.02
+	else:
+		_dust_left.emitting = false
+		_dust_right.emitting = false
+		_dust_left.amount_ratio = 0.0
+		_dust_right.amount_ratio = 0.0
+
+	# Drift tire smoke when sliding laterally on asphalt or handbraking at speed
+	var lat_slip := 0.0
+	var hb_on := false
+	if target is RigidBody3D:
+		var lv := target.global_transform.basis.inverse() * (target as RigidBody3D).linear_velocity
+		lat_slip = absf(lv.x)
+		hb_on = target.get("_handbrake") == true
+	if grounded and is_asphalt and speed > 6.0 and (lat_slip > 3.2 or hb_on):
+		var s_ratio := clampf(maxf((lat_slip - 2.8) / 10.0, 0.65 if hb_on else 0.0), 0.0, 1.0)
+		_smoke_left.amount_ratio = s_ratio
+		_smoke_right.amount_ratio = s_ratio
+		_smoke_left.emitting = true
+		_smoke_right.emitting = true
+	else:
+		_smoke_left.emitting = false
+		_smoke_right.emitting = false
+		_smoke_left.amount_ratio = 0.0
+		_smoke_right.amount_ratio = 0.0
+
+	# Nitrous exhaust flame burst
+	var nitro_on := false
+	if target.has_method("get_nitro_state"):
+		var ns: Dictionary = target.call("get_nitro_state") as Dictionary
+		nitro_on = bool(ns.get("active", false))
+	if nitro_on:
+		_nitro_mat.direction = back_dir
+		_nitro_flame.amount_ratio = 1.0
+		_nitro_flame.emitting = true
+	else:
+		_nitro_flame.emitting = false
+		_nitro_flame.amount_ratio = 0.0
+
+func _disable_all() -> void:
+	for p: GPUParticles3D in [_spray_left, _spray_right, _dust_left, _dust_right, _smoke_left, _smoke_right, _nitro_flame]:
+		if p != null:
+			p.emitting = false
+			p.amount_ratio = 0.0
+
+func _measure_horiz_speed(target: Node3D, pos: Vector3, dt: float) -> float:
+	if target is RigidBody3D:
+		var lv := (target as RigidBody3D).linear_velocity
+		return Vector2(lv.x, lv.z).length()
+	if target is CharacterBody3D:
+		var cv := (target as CharacterBody3D).velocity
+		return Vector2(cv.x, cv.z).length()
+	var spd := 0.0
+	if _has_prev_pos and dt > 0.0001:
+		var d := pos - _prev_pos
+		spd = Vector2(d.x, d.z).length() / dt
+	_prev_pos = pos
+	_has_prev_pos = true
+	return spd
+
+func _sample_ground_surface(target: Node3D, pos: Vector3) -> Dictionary:
+	var w3d := target.get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return {"grounded": false, "surface": "asphalt"}
+	var origin := pos + Vector3(0.0, 0.6, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(
+		origin,
+		origin + Vector3(0.0, -ground_ray_length, 0.0),
+		PhysicsLayers.WORLD_SOLID
+	)
+	query.collide_with_areas = false
+	if target is CollisionObject3D:
+		query.exclude = [(target as CollisionObject3D).get_rid()]
+	var hit := w3d.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return {"grounded": false, "surface": "asphalt"}
+	var hit_pos: Vector3 = hit.get("position", pos) as Vector3
+	return {"grounded": true, "surface": _classify_collider(hit.get("collider", null), hit_pos)}
+
+func _classify_collider(col: Variant, hit_pos: Vector3) -> String:
+	if not _terrain_searched:
+		_terrain_searched = true
+		if get_tree() != null and get_tree().root != null:
+			_terrain = get_tree().root.find_child("IslandTerrain3D", true, false) as IslandTerrain3D
+	if col is Node:
+		var n := col as Node
+		for tag: String in ["offroad", "gravel", "sand"]:
+			if n.is_in_group(tag):
+				return tag
+		if n.has_meta(&"surface"):
+			var s := str(n.get_meta(&"surface")).to_lower()
+			if s in ["offroad", "gravel", "sand", "dirt", "grass"]:
+				return "gravel" if s in ["dirt", "grass"] else s
+	var st := SurfaceRegistry.resolve_from_collider(col as Object, hit_pos, _terrain)
+	if st == SurfaceRegistry.SurfaceType.SAND:
+		return "sand"
+	if st == SurfaceRegistry.SurfaceType.DIRT or st == SurfaceRegistry.SurfaceType.GRASS:
+		return "gravel"
+	return "asphalt"

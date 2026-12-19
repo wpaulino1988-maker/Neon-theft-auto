@@ -1,0 +1,1515 @@
+{
+  "coordinate_convention": {
+    "up": "+Y",
+    "forward": "+Z",
+    "right": "+X",
+    "ground_y": 0.0,
+    "scale": "1:1 meters (scaled to 2.4km x 2.4km island)"
+  },
+  "vehicle_count": 54,
+  "vehicles": [
+    {
+      "id": "audi_r8_v10",
+      "display_name": "Audi R8 V10",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/audi_r8_v10/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8391,
+            0.3731,
+            1.4602
+          ],
+          "radius_m": 0.34,
+          "width_m": 0.2668,
+          "stock_glb": "res://assets/vehicles/wheels/stock/audi_r8_v10/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.8342,
+            0.3731,
+            1.4609
+          ],
+          "radius_m": 0.34,
+          "width_m": 0.2711,
+          "stock_glb": "res://assets/vehicles/wheels/stock/audi_r8_v10/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.8391,
+            0.34,
+            -1.2092
+          ],
+          "radius_m": 0.34,
+          "width_m": 0.2668,
+          "stock_glb": "res://assets/vehicles/wheels/stock/audi_r8_v10/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.8342,
+            0.34,
+            -1.2085
+          ],
+          "radius_m": 0.34,
+          "width_m": 0.2711,
+          "stock_glb": "res://assets/vehicles/wheels/stock/audi_r8_v10/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.046,
+        1.141,
+        4.43
+      ],
+      "tri_count": 41054,
+      "file_size_bytes": 37580880,
+      "error": null
+    },
+    {
+      "id": "lamborghini_countach",
+      "display_name": "Lamborghini Countach LPI 800-4",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/lamborghini_countach/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8966,
+            0.347,
+            1.2991
+          ],
+          "radius_m": 0.3438,
+          "width_m": 0.6216,
+          "stock_glb": "res://assets/vehicles/wheels/stock/lamborghini_countach/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.8985,
+            0.347,
+            1.1995
+          ],
+          "radius_m": 0.3462,
+          "width_m": 0.6179,
+          "stock_glb": "res://assets/vehicles/wheels/stock/lamborghini_countach/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.9828,
+            0.3676,
+            -1.5245
+          ],
+          "radius_m": 0.3707,
+          "width_m": 0.3931,
+          "stock_glb": "res://assets/vehicles/wheels/stock/lamborghini_countach/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7964,
+            0.3676,
+            -1.5866
+          ],
+          "radius_m": 0.3707,
+          "width_m": 0.3931,
+          "stock_glb": "res://assets/vehicles/wheels/stock/lamborghini_countach/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.397,
+        1.126,
+        4.87
+      ],
+      "tri_count": 38198,
+      "file_size_bytes": 9950404,
+      "error": null
+    },
+    {
+      "id": "toyota_hilux",
+      "display_name": "2022 Toyota Hilux",
+      "category": "truck",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/toyota_hilux/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.7898,
+            0.3828,
+            1.4095
+          ],
+          "radius_m": 0.3828,
+          "width_m": 0.2563,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_hilux/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7894,
+            0.3828,
+            1.4095
+          ],
+          "radius_m": 0.3828,
+          "width_m": 0.2563,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_hilux/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7898,
+            0.3828,
+            -1.6769
+          ],
+          "radius_m": 0.3828,
+          "width_m": 0.2563,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_hilux/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7894,
+            0.3828,
+            -1.6769
+          ],
+          "radius_m": 0.3828,
+          "width_m": 0.2563,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_hilux/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.079,
+        1.659,
+        5.33
+      ],
+      "tri_count": 39626,
+      "file_size_bytes": 32796188,
+      "error": null
+    },
+    {
+      "id": "bmw_e34",
+      "display_name": "BMW E34 Stance",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/bmw_e34/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.7336,
+            0.3333,
+            1.2605
+          ],
+          "radius_m": 0.3333,
+          "width_m": 0.3038,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e34/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7572,
+            0.3333,
+            1.2605
+          ],
+          "radius_m": 0.3333,
+          "width_m": 0.3038,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e34/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7431,
+            0.3333,
+            -1.5325
+          ],
+          "radius_m": 0.3333,
+          "width_m": 0.3038,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e34/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7572,
+            0.3333,
+            -1.5325
+          ],
+          "radius_m": 0.3333,
+          "width_m": 0.3038,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e34/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.873,
+        1.28,
+        4.72
+      ],
+      "tri_count": 45420,
+      "file_size_bytes": 3605640,
+      "error": null
+    },
+    {
+      "id": "bmw_e36_m3",
+      "display_name": "BMW E36 M3",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/bmw_e36_m3/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.7047,
+            0.3216,
+            1.4372
+          ],
+          "radius_m": 0.3206,
+          "width_m": 0.3475,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e36_m3/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7048,
+            0.3216,
+            1.4372
+          ],
+          "radius_m": 0.3206,
+          "width_m": 0.3475,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e36_m3/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7208,
+            0.3211,
+            -1.2423
+          ],
+          "radius_m": 0.3211,
+          "width_m": 0.3574,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e36_m3/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7209,
+            0.3211,
+            -1.2423
+          ],
+          "radius_m": 0.3211,
+          "width_m": 0.3574,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_e36_m3/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.807,
+        1.242,
+        4.43
+      ],
+      "tri_count": 46918,
+      "file_size_bytes": 3922544,
+      "error": null
+    },
+    {
+      "id": "bmw_m3_e30",
+      "display_name": "BMW M3 E30",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/bmw_m3_e30/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.695,
+            0.3106,
+            1.4178
+          ],
+          "radius_m": 0.3126,
+          "width_m": 0.4662,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_m3_e30/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.695,
+            0.3106,
+            1.3935
+          ],
+          "radius_m": 0.3126,
+          "width_m": 0.4662,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_m3_e30/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7522,
+            0.3106,
+            -1.1645
+          ],
+          "radius_m": 0.3113,
+          "width_m": 0.2619,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_m3_e30/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.662,
+            0.3106,
+            -1.1892
+          ],
+          "radius_m": 0.3113,
+          "width_m": 0.2619,
+          "stock_glb": "res://assets/vehicles/wheels/stock/bmw_m3_e30/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.749,
+        1.207,
+        4.35
+      ],
+      "tri_count": 37983,
+      "file_size_bytes": 25098356,
+      "error": null
+    },
+    {
+      "id": "toyota_celica",
+      "display_name": "Toyota Celica ST205",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/toyota_celica/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.7713,
+            0.3505,
+            1.3124
+          ],
+          "radius_m": 0.3505,
+          "width_m": 0.2849,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_celica/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7123,
+            0.3505,
+            1.3387
+          ],
+          "radius_m": 0.3505,
+          "width_m": 0.2854,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_celica/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7334,
+            0.3505,
+            -1.2325
+          ],
+          "radius_m": 0.3505,
+          "width_m": 0.2761,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_celica/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7633,
+            0.3505,
+            -1.206
+          ],
+          "radius_m": 0.3505,
+          "width_m": 0.2762,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_celica/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.854,
+        1.256,
+        4.42
+      ],
+      "tri_count": 48555,
+      "file_size_bytes": 8664632,
+      "error": null
+    },
+    {
+      "id": "ferrari_f40",
+      "display_name": "Ferrari F40",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/ferrari_f40/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8078,
+            0.3219,
+            1.2864
+          ],
+          "radius_m": 0.3219,
+          "width_m": 0.3523,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ferrari_f40/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7404,
+            0.3219,
+            1.3134
+          ],
+          "radius_m": 0.322,
+          "width_m": 0.3497,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ferrari_f40/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7669,
+            0.3219,
+            -1.1411
+          ],
+          "radius_m": 0.3219,
+          "width_m": 0.293,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ferrari_f40/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7161,
+            0.3219,
+            -1.0783
+          ],
+          "radius_m": 0.3576,
+          "width_m": 0.4294,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ferrari_f40/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.031,
+        1.043,
+        4.36
+      ],
+      "tri_count": 45954,
+      "file_size_bytes": 5289448,
+      "error": null
+    },
+    {
+      "id": "porsche_911_930",
+      "display_name": "1975 Porsche 911 Turbo 930",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/porsche_911_930/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.7421,
+            0.3139,
+            1.0523
+          ],
+          "radius_m": 0.3147,
+          "width_m": 0.2797,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_930/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.807,
+            0.3139,
+            1.0253
+          ],
+          "radius_m": 0.3147,
+          "width_m": 0.2797,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_930/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7628,
+            0.3139,
+            -1.2252
+          ],
+          "radius_m": 0.3206,
+          "width_m": 0.3846,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_930/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7485,
+            0.3139,
+            -1.2316
+          ],
+          "radius_m": 0.3206,
+          "width_m": 0.3846,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_930/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.894,
+        1.553,
+        4.29
+      ],
+      "tri_count": 38706,
+      "file_size_bytes": 73760492,
+      "error": null
+    },
+    {
+      "id": "porsche_911_carrera_4s",
+      "display_name": "Porsche 911 Carrera 4S",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/porsche_911_carrera_4s/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.5094,
+            0.3887,
+            1.9167
+          ],
+          "radius_m": 0.311,
+          "width_m": 0.8279,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_carrera_4s/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7639,
+            0.3386,
+            1.2736
+          ],
+          "radius_m": 0.3488,
+          "width_m": 0.4573,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_carrera_4s/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7746,
+            0.3386,
+            -1.2823
+          ],
+          "radius_m": 0.3386,
+          "width_m": 0.2912,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_carrera_4s/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7746,
+            0.3386,
+            -1.2823
+          ],
+          "radius_m": 0.3386,
+          "width_m": 0.2912,
+          "stock_glb": "res://assets/vehicles/wheels/stock/porsche_911_carrera_4s/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.044,
+        1.298,
+        4.52
+      ],
+      "tri_count": 37975,
+      "file_size_bytes": 16044468,
+      "error": null
+    },
+    {
+      "id": "mclaren_elva",
+      "display_name": "McLaren Elva",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/mclaren_elva/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8193,
+            0.3489,
+            1.2259
+          ],
+          "radius_m": 0.3783,
+          "width_m": 0.3247,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_elva/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.857,
+            0.3635,
+            1.2054
+          ],
+          "radius_m": 0.3618,
+          "width_m": 0.3481,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_elva/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.8678,
+            0.3523,
+            -1.5269
+          ],
+          "radius_m": 0.3773,
+          "width_m": 0.3255,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_elva/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7832,
+            0.3419,
+            -1.7228
+          ],
+          "radius_m": 0.4978,
+          "width_m": 0.3483,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_elva/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.249,
+        1.095,
+        4.61
+      ],
+      "tri_count": 66525,
+      "file_size_bytes": 85898468,
+      "error": null
+    },
+    {
+      "id": "mclaren_f1_1993",
+      "display_name": "1993 McLaren F1",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/mclaren_f1_1993/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.7036,
+            0.3655,
+            1.5268
+          ],
+          "radius_m": 0.3695,
+          "width_m": 0.4685,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_f1_1993/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7797,
+            0.3655,
+            1.5283
+          ],
+          "radius_m": 0.3681,
+          "width_m": 0.4603,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_f1_1993/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.8144,
+            0.316,
+            -1.1628
+          ],
+          "radius_m": 0.316,
+          "width_m": 0.2319,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_f1_1993/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.8166,
+            0.316,
+            -1.1628
+          ],
+          "radius_m": 0.316,
+          "width_m": 0.2319,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mclaren_f1_1993/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.942,
+        1.07,
+        4.29
+      ],
+      "tri_count": 54420,
+      "file_size_bytes": 4799536,
+      "error": null
+    },
+    {
+      "id": "mercedes_maybach_2022",
+      "display_name": "Mercedes-Benz Maybach 2022",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/mercedes_maybach_2022/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8543,
+            0.3672,
+            1.8127
+          ],
+          "radius_m": 0.3685,
+          "width_m": 0.3049,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mercedes_maybach_2022/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7738,
+            0.3672,
+            1.8697
+          ],
+          "radius_m": 0.3685,
+          "width_m": 0.3049,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mercedes_maybach_2022/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7383,
+            0.3672,
+            -1.51
+          ],
+          "radius_m": 0.3685,
+          "width_m": 0.3049,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mercedes_maybach_2022/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.8956,
+            0.4057,
+            -1.4076
+          ],
+          "radius_m": 0.4139,
+          "width_m": 0.3164,
+          "stock_glb": "res://assets/vehicles/wheels/stock/mercedes_maybach_2022/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.164,
+        1.533,
+        5.47
+      ],
+      "tri_count": 76888,
+      "file_size_bytes": 85906632,
+      "error": null
+    },
+    {
+      "id": "oldsmobile_cutlass_71",
+      "display_name": "1971 Oldsmobile Cutlass Supreme",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/oldsmobile_cutlass_71/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8046,
+            0.3333,
+            1.3016
+          ],
+          "radius_m": 0.3333,
+          "width_m": 0.2206,
+          "stock_glb": "res://assets/vehicles/wheels/stock/oldsmobile_cutlass_71/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.8046,
+            0.3333,
+            1.3016
+          ],
+          "radius_m": 0.3333,
+          "width_m": 0.2206,
+          "stock_glb": "res://assets/vehicles/wheels/stock/oldsmobile_cutlass_71/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.8052,
+            0.3348,
+            -1.616
+          ],
+          "radius_m": 0.3348,
+          "width_m": 0.3107,
+          "stock_glb": "res://assets/vehicles/wheels/stock/oldsmobile_cutlass_71/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.8052,
+            0.3348,
+            -1.6291
+          ],
+          "radius_m": 0.3348,
+          "width_m": 0.3107,
+          "stock_glb": "res://assets/vehicles/wheels/stock/oldsmobile_cutlass_71/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.963,
+        1.189,
+        5.18
+      ],
+      "tri_count": 47500,
+      "file_size_bytes": 21522724,
+      "error": null
+    },
+    {
+      "id": "police_crown_vic",
+      "display_name": "Police Crown Victoria",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/police_crown_vic/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.729,
+            0.319,
+            1.5736
+          ],
+          "radius_m": 0.3186,
+          "width_m": 0.2914,
+          "stock_glb": "res://assets/vehicles/wheels/stock/police_crown_vic/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7762,
+            0.319,
+            1.5475
+          ],
+          "radius_m": 0.3186,
+          "width_m": 0.2914,
+          "stock_glb": "res://assets/vehicles/wheels/stock/police_crown_vic/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.7792,
+            0.3181,
+            -1.3053
+          ],
+          "radius_m": 0.3186,
+          "width_m": 0.2914,
+          "stock_glb": "res://assets/vehicles/wheels/stock/police_crown_vic/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.726,
+            0.3181,
+            -1.3314
+          ],
+          "radius_m": 0.3186,
+          "width_m": 0.2914,
+          "stock_glb": "res://assets/vehicles/wheels/stock/police_crown_vic/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.985,
+        1.429,
+        5.38
+      ],
+      "tri_count": 37995,
+      "file_size_bytes": 5879432,
+      "error": null
+    },
+    {
+      "id": "tesla_model_3",
+      "display_name": "2018 Tesla Model 3",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/tesla_model_3/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8775,
+            0.3389,
+            1.5135
+          ],
+          "radius_m": 0.3339,
+          "width_m": 0.2952,
+          "stock_glb": "res://assets/vehicles/wheels/stock/tesla_model_3/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.7785,
+            0.3389,
+            1.6004
+          ],
+          "radius_m": 0.3339,
+          "width_m": 0.295,
+          "stock_glb": "res://assets/vehicles/wheels/stock/tesla_model_3/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.728,
+            0.3389,
+            -1.3411
+          ],
+          "radius_m": 0.34,
+          "width_m": 0.3005,
+          "stock_glb": "res://assets/vehicles/wheels/stock/tesla_model_3/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.9281,
+            0.3389,
+            -1.2542
+          ],
+          "radius_m": 0.34,
+          "width_m": 0.3004,
+          "stock_glb": "res://assets/vehicles/wheels/stock/tesla_model_3/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.182,
+        1.269,
+        4.69
+      ],
+      "tri_count": 38161,
+      "file_size_bytes": 15011028,
+      "error": null
+    },
+    {
+      "id": "toyota_ae86",
+      "display_name": "Toyota AE86 Sprinter Trueno",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/toyota_ae86/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.7376,
+            0.3115,
+            1.1292
+          ],
+          "radius_m": 0.312,
+          "width_m": 0.2627,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_ae86/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.6831,
+            0.3115,
+            1.1542
+          ],
+          "radius_m": 0.312,
+          "width_m": 0.2627,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_ae86/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.6959,
+            0.3115,
+            -1.2594
+          ],
+          "radius_m": 0.312,
+          "width_m": 0.2627,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_ae86/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.7248,
+            0.3115,
+            -1.2344
+          ],
+          "radius_m": 0.312,
+          "width_m": 0.2627,
+          "stock_glb": "res://assets/vehicles/wheels/stock/toyota_ae86/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        1.921,
+        1.137,
+        4.21
+      ],
+      "tri_count": 37980,
+      "file_size_bytes": 68225252,
+      "error": null
+    },
+    {
+      "id": "ghs_sports_car",
+      "display_name": "GHS Sports Car",
+      "category": "car",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/ghs_sports_car/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.8989,
+            0.3404,
+            1.4777
+          ],
+          "radius_m": 0.3404,
+          "width_m": 0.2663,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ghs_sports_car/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.8987,
+            0.3404,
+            1.4777
+          ],
+          "radius_m": 0.3404,
+          "width_m": 0.283,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ghs_sports_car/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.8871,
+            0.3558,
+            -1.2304
+          ],
+          "radius_m": 0.3659,
+          "width_m": 0.283,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ghs_sports_car/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.8928,
+            0.3558,
+            -1.2304
+          ],
+          "radius_m": 0.3659,
+          "width_m": 0.2716,
+          "stock_glb": "res://assets/vehicles/wheels/stock/ghs_sports_car/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.16,
+        1.134,
+        4.5
+      ],
+      "tri_count": 153817,
+      "file_size_bytes": 11430696,
+      "error": null
+    },
+    {
+      "id": "town_bus",
+      "display_name": "City Town Bus",
+      "category": "bus",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/town_bus/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.9187,
+            0.553,
+            3.0709
+          ],
+          "radius_m": 0.5437,
+          "width_m": 0.5597,
+          "stock_glb": "res://assets/vehicles/wheels/stock/town_bus/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.9418,
+            0.563,
+            3.0709
+          ],
+          "radius_m": 0.5537,
+          "width_m": 0.5597,
+          "stock_glb": "res://assets/vehicles/wheels/stock/town_bus/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.8663,
+            0.5529,
+            -2.2528
+          ],
+          "radius_m": 0.5437,
+          "width_m": 0.6247,
+          "stock_glb": "res://assets/vehicles/wheels/stock/town_bus/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.8894,
+            0.5529,
+            -2.2528
+          ],
+          "radius_m": 0.5437,
+          "width_m": 0.6247,
+          "stock_glb": "res://assets/vehicles/wheels/stock/town_bus/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.802,
+        2.846,
+        11.5
+      ],
+      "tri_count": 43367,
+      "file_size_bytes": 3465296,
+      "error": null
+    },
+    {
+      "id": "motorcycle_sport",
+      "display_name": "Sport Motorcycle",
+      "category": "bike",
+      "vehicle_class": "bike",
+      "body_glb": "res://assets/vehicles/bikes/motorcycle_sport/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "F": {
+          "godot_pos": [
+            -0.0656,
+            0.2959,
+            0.7813
+          ],
+          "radius_m": 0.2959,
+          "width_m": 0.1887,
+          "stock_glb": "res://assets/vehicles/wheels/stock/motorcycle_sport/wheel_f.glb"
+        },
+        "R": {
+          "godot_pos": [
+            0.1178,
+            0.2959,
+            -0.7123
+          ],
+          "radius_m": 0.2959,
+          "width_m": 0.1887,
+          "stock_glb": "res://assets/vehicles/wheels/stock/motorcycle_sport/wheel_r.glb"
+        }
+      },
+      "godot_size_m": [
+        0.569,
+        1.245,
+        2.064
+      ],
+      "tri_count": 37996,
+      "file_size_bytes": 11664404,
+      "error": null
+    },
+    {
+      "id": "spy_hypersport",
+      "display_name": "Spy Hypersport Bike",
+      "category": "bike",
+      "vehicle_class": "bike",
+      "body_glb": "res://assets/vehicles/bikes/spy_hypersport/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "F": {
+          "godot_pos": [
+            -0.0466,
+            0.2961,
+            0.7843
+          ],
+          "radius_m": 0.2224,
+          "width_m": 0.2064,
+          "stock_glb": "res://assets/vehicles/wheels/stock/spy_hypersport/wheel_f.glb"
+        },
+        "R": {
+          "godot_pos": [
+            -0.0323,
+            0.4332,
+            -0.7476
+          ],
+          "radius_m": 0.0614,
+          "width_m": 0.0093,
+          "stock_glb": "res://assets/vehicles/wheels/stock/spy_hypersport/wheel_r.glb"
+        }
+      },
+      "godot_size_m": [
+        0.553,
+        1.079,
+        2.1
+      ],
+      "tri_count": 37980,
+      "file_size_bytes": 78908196,
+      "error": null
+    },
+    {
+      "id": "jawa_custom_bike",
+      "display_name": "Jawa Custom Bike",
+      "category": "bike",
+      "vehicle_class": "bike",
+      "body_glb": "res://assets/vehicles/bikes/jawa_custom_bike/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "F": {
+          "godot_pos": [
+            -0.0684,
+            0.3308,
+            0.7071
+          ],
+          "radius_m": 0.3298,
+          "width_m": 0.3079,
+          "stock_glb": "res://assets/vehicles/wheels/stock/jawa_custom_bike/wheel_f.glb"
+        },
+        "R": {
+          "godot_pos": [
+            -0.0698,
+            0.3308,
+            -0.7404
+          ],
+          "radius_m": 0.3308,
+          "width_m": 0.2276,
+          "stock_glb": "res://assets/vehicles/wheels/stock/jawa_custom_bike/wheel_r.glb"
+        }
+      },
+      "godot_size_m": [
+        0.76,
+        1.002,
+        1.844
+      ],
+      "tri_count": 34638,
+      "file_size_bytes": 2459280,
+      "error": null
+    },
+    {
+      "id": "motorcycle_street",
+      "display_name": "Street Motorcycle",
+      "category": "bike",
+      "vehicle_class": "bike",
+      "body_glb": "res://assets/vehicles/bikes/motorcycle_street/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "F": {
+          "godot_pos": [
+            0.0,
+            0.3362,
+            0.7
+          ],
+          "radius_m": 0.3362,
+          "width_m": 0.3542,
+          "stock_glb": "res://assets/vehicles/wheels/stock/motorcycle_street/wheel_f.glb"
+        },
+        "R": {
+          "godot_pos": [
+            0.0,
+            0.343,
+            -0.7
+          ],
+          "radius_m": 0.343,
+          "width_m": 0.4109,
+          "stock_glb": "res://assets/vehicles/wheels/stock/motorcycle_street/wheel_r.glb"
+        }
+      },
+      "godot_size_m": [
+        0.889,
+        1.281,
+        2.1
+      ],
+      "tri_count": 18869,
+      "file_size_bytes": 1047808,
+      "error": null
+    },
+    {
+      "id": "scooter",
+      "display_name": "City Scooter",
+      "category": "bike",
+      "vehicle_class": "bike",
+      "body_glb": "res://assets/vehicles/bikes/scooter/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "F": {
+          "godot_pos": [
+            0.0,
+            0.2339,
+            0.62
+          ],
+          "radius_m": 0.2339,
+          "width_m": 0.1587,
+          "stock_glb": "res://assets/vehicles/wheels/stock/scooter/wheel_f.glb"
+        },
+        "R": {
+          "godot_pos": [
+            0.0,
+            0.2339,
+            -0.62
+          ],
+          "radius_m": 0.2339,
+          "width_m": 0.2102,
+          "stock_glb": "res://assets/vehicles/wheels/stock/scooter/wheel_r.glb"
+        }
+      },
+      "godot_size_m": [
+        0.921,
+        1.2,
+        1.85
+      ],
+      "tri_count": 2663,
+      "file_size_bytes": 8530032,
+      "error": null
+    },
+    {
+      "id": "merc_hovercar",
+      "display_name": "Merc Hovercar (Flying Car)",
+      "category": "flying_car",
+      "vehicle_class": "plane",
+      "body_glb": "res://assets/vehicles/aircraft/merc_hovercar/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        2.238,
+        1.283,
+        4.6
+      ],
+      "tri_count": 34117,
+      "file_size_bytes": 9140584,
+      "error": null
+    },
+    {
+      "id": "business_jet",
+      "display_name": "Business Jet",
+      "category": "aircraft",
+      "vehicle_class": "plane",
+      "body_glb": "res://assets/vehicles/aircraft/business_jet/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        15.806,
+        4.199,
+        16.2
+      ],
+      "tri_count": 2950,
+      "file_size_bytes": 132872,
+      "error": null
+    },
+    {
+      "id": "global_6000_jet",
+      "display_name": "Global 6000 Jet",
+      "category": "aircraft",
+      "vehicle_class": "plane",
+      "body_glb": "res://assets/vehicles/aircraft/global_6000_jet/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        27.333,
+        7.83,
+        30.3
+      ],
+      "tri_count": 38295,
+      "file_size_bytes": 40911312,
+      "error": null
+    },
+    {
+      "id": "prop_plane",
+      "display_name": "Propeller Plane",
+      "category": "aircraft",
+      "vehicle_class": "plane",
+      "body_glb": "res://assets/vehicles/aircraft/prop_plane/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        11.643,
+        2.947,
+        10.6
+      ],
+      "tri_count": 53458,
+      "file_size_bytes": 31399100,
+      "error": null
+    },
+    {
+      "id": "f22_raptor",
+      "display_name": "F-22 Raptor Fighter Jet",
+      "category": "aircraft",
+      "vehicle_class": "plane",
+      "body_glb": "res://assets/vehicles/aircraft/f22_raptor/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        13.493,
+        5.163,
+        18.9
+      ],
+      "tri_count": 41072,
+      "file_size_bytes": 27031616,
+      "error": null
+    },
+    {
+      "id": "supermarine_spitfire",
+      "display_name": "Supermarine Spitfire",
+      "category": "aircraft",
+      "vehicle_class": "plane",
+      "body_glb": "res://assets/vehicles/aircraft/supermarine_spitfire/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        7.644,
+        2.088,
+        9.12
+      ],
+      "tri_count": 6298,
+      "file_size_bytes": 10192064,
+      "error": null
+    },
+    {
+      "id": "boat_fishing",
+      "display_name": "Fishing Boat",
+      "category": "boat",
+      "vehicle_class": "watercraft",
+      "body_glb": "res://assets/vehicles/boats/boat_fishing/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        5.5,
+        1.185,
+        5.467
+      ],
+      "tri_count": 15838,
+      "file_size_bytes": 771972,
+      "error": null
+    },
+    {
+      "id": "boat_fishing_ship",
+      "display_name": "Fishing Ship",
+      "category": "boat",
+      "vehicle_class": "watercraft",
+      "body_glb": "res://assets/vehicles/boats/boat_fishing_ship/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        10.823,
+        15.915,
+        22.0
+      ],
+      "tri_count": 22506,
+      "file_size_bytes": 103993120,
+      "error": null
+    },
+    {
+      "id": "boat_old_rowboat",
+      "display_name": "Old Rowboat",
+      "category": "boat",
+      "vehicle_class": "watercraft",
+      "body_glb": "res://assets/vehicles/boats/boat_old_rowboat/body.glb",
+      "wheels_separated": false,
+      "wheel_sockets": {},
+      "godot_size_m": [
+        3.946,
+        1.36,
+        3.8
+      ],
+      "tri_count": 5484,
+      "file_size_bytes": 12128416,
+      "error": null
+    },
+    {
+      "id": "gmc_motorhome",
+      "display_name": "GMC Motorhome RV",
+      "category": "truck",
+      "vehicle_class": "car",
+      "body_glb": "res://assets/vehicles/cars/gmc_motorhome/body.glb",
+      "wheels_separated": true,
+      "wheel_sockets": {
+        "FL": {
+          "godot_pos": [
+            -0.9576,
+            0.3715,
+            2.6561
+          ],
+          "radius_m": 0.3702,
+          "width_m": 0.3325,
+          "stock_glb": "res://assets/vehicles/wheels/stock/gmc_motorhome/wheel_fl.glb"
+        },
+        "FR": {
+          "godot_pos": [
+            0.9247,
+            0.3715,
+            2.6561
+          ],
+          "radius_m": 0.3702,
+          "width_m": 0.3325,
+          "stock_glb": "res://assets/vehicles/wheels/stock/gmc_motorhome/wheel_fr.glb"
+        },
+        "RL": {
+          "godot_pos": [
+            -0.9576,
+            0.3715,
+            -1.7485
+          ],
+          "radius_m": 0.3715,
+          "width_m": 0.3325,
+          "stock_glb": "res://assets/vehicles/wheels/stock/gmc_motorhome/wheel_rl.glb"
+        },
+        "RR": {
+          "godot_pos": [
+            0.9247,
+            0.3715,
+            -1.7485
+          ],
+          "radius_m": 0.3715,
+          "width_m": 0.3325,
+          "stock_glb": "res://assets/vehicles/wheels/stock/gmc_motorhome/wheel_rr.glb"
+        }
+      },
+      "godot_size_m": [
+        2.693,
+        2.67,
+        7.8
+      ],
+      "tri_count": 36336,
+      "file_size_bytes": 42387064,
+      "error": null
+    }
+  ]
+}

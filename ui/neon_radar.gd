@@ -1,0 +1,131 @@
+class_name NeonRadar
+extends Control
+## Lightweight 15 Hz procedural corner radar showing camera-aligned player
+## heading, active job beacon (edge-clamped), green garage station, flashing
+## pursuit interceptors, and nearby traffic — zero extra viewports/textures.
+
+const RADAR_RADIUS := 74.0
+const RADAR_RANGE_M := 260.0
+const REFRESH_INTERVAL := 1.0 / 15.0
+
+var job_director: Node = null
+var _pursuit_dir: Node = null
+var _garage_station: Node3D = null
+var _traffic_dir: Node = null
+
+var _accum: float = 0.0
+var _pulse_t: float = 0.0
+var _resolved: bool = false
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(RADAR_RADIUS * 2.0 + 12.0, RADAR_RADIUS * 2.0 + 12.0)
+
+func _resolve_nodes() -> void:
+	if _resolved:
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	if job_director == null:
+		job_director = tree.get_first_node_in_group(&"job_director")
+	_pursuit_dir = tree.get_first_node_in_group(&"pursuit_director")
+	_garage_station = tree.get_first_node_in_group(&"garage_upgrade_station") as Node3D
+	_traffic_dir = tree.get_first_node_in_group(&"traffic_director")
+	_resolved = true
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_pulse_t += delta
+	_accum += delta
+	if _accum >= REFRESH_INTERVAL:
+		_accum = 0.0
+		_resolve_nodes()
+		queue_redraw()
+
+func _world_to_radar(world_pos: Vector3, origin: Vector3, cam_fwd: Vector2, cam_right: Vector2, clamp_edge: bool) -> Dictionary:
+	var dx := world_pos.x - origin.x
+	var dz := world_pos.z - origin.z
+	var rel_right := dx * cam_right.x + dz * cam_right.y
+	var rel_fwd := dx * cam_fwd.x + dz * cam_fwd.y
+	var v := Vector2(rel_right, -rel_fwd) * ((RADAR_RADIUS - 8.0) / RADAR_RANGE_M)
+	var dist := v.length()
+	var clamped := false
+	if dist > RADAR_RADIUS - 6.0:
+		if not clamp_edge:
+			return {"visible": false, "pos": Vector2.ZERO, "clamped": true}
+		v = v.normalized() * (RADAR_RADIUS - 6.0)
+		clamped = true
+	return {"visible": true, "pos": v, "clamped": clamped}
+
+func _draw() -> void:
+	var center := size * 0.5
+	# Dark translucent circular radar backdrop + neon rim + range rings
+	draw_circle(center, RADAR_RADIUS, Color(0.04, 0.06, 0.10, 0.80))
+	draw_arc(center, RADAR_RADIUS * 0.5, 0.0, TAU, 36, Color(0.20, 0.78, 0.96, 0.16), 1.0, true)
+	draw_arc(center, RADAR_RADIUS, 0.0, TAU, 48, Color(0.22, 0.84, 0.98, 0.65), 2.0, true)
+
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	var origin := pawn.global_position if pawn != null else Vector3.ZERO
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var fwd3 := -cam.global_transform.basis.z if cam != null else Vector3.FORWARD
+	var cam_fwd := Vector2(fwd3.x, fwd3.z)
+	cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.001 else Vector2(0.0, -1.0)
+	var cam_right := Vector2(-cam_fwd.y, cam_fwd.x)
+
+	# North indicator pip on rim
+	var n_info := _world_to_radar(origin + Vector3(0.0, 0.0, -1000.0), origin, cam_fwd, cam_right, true)
+	if bool(n_info["visible"]):
+		var np: Vector2 = center + (n_info["pos"] as Vector2)
+		draw_circle(np, 3.0, Color(0.85, 0.92, 1.0, 0.85))
+
+	# Nearby ambient traffic (subtle gray dots)
+	if _traffic_dir != null and is_instance_valid(_traffic_dir):
+		var act: Variant = _traffic_dir.get("_active")
+		if act is Array:
+			for n: Variant in (act as Array):
+				if n is Node3D and is_instance_valid(n):
+					var ti := _world_to_radar((n as Node3D).global_position, origin, cam_fwd, cam_right, false)
+					if bool(ti["visible"]):
+						draw_circle(center + (ti["pos"] as Vector2), 2.2, Color(0.65, 0.72, 0.80, 0.55))
+
+	# Drive-in Garage Upgrade Station (green square)
+	if _garage_station != null and is_instance_valid(_garage_station):
+		var gi := _world_to_radar(_garage_station.global_position, origin, cam_fwd, cam_right, true)
+		if bool(gi["visible"]):
+			var gp: Vector2 = center + (gi["pos"] as Vector2)
+			draw_rect(Rect2(gp - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color(0.20, 1.0, 0.46, 0.95), true)
+
+	# Active Job Beacon (cyan pickup / pulsing gold drop-off, always edge-clamped)
+	if job_director != null and is_instance_valid(job_director) and bool(job_director.call("is_beacon_active")):
+		var bpos: Vector3 = job_director.call("get_beacon_position") as Vector3
+		var is_delivery := int(job_director.call("get_state")) == 1
+		var bi := _world_to_radar(bpos, origin, cam_fwd, cam_right, true)
+		if bool(bi["visible"]):
+			var bp: Vector2 = center + (bi["pos"] as Vector2)
+			var bcol := Color(1.0, 0.82, 0.14) if is_delivery else Color(0.14, 0.94, 1.0)
+			var pulse := 1.0 + sin(_pulse_t * 6.0) * 0.25
+			draw_circle(bp, 4.8 * pulse, bcol)
+			draw_arc(bp, 7.5 * pulse, 0.0, TAU, 16, Color(bcol.r, bcol.g, bcol.b, 0.55), 1.5, true)
+
+	# Active Pursuit Interceptors (flashing red/blue blips)
+	if _pursuit_dir != null and is_instance_valid(_pursuit_dir) and int(_pursuit_dir.get("heat_level")) > 0:
+		var pool_v: Variant = _pursuit_dir.get("_pool")
+		if pool_v is Array:
+			var red_on := fmod(_pulse_t * 5.0, 1.0) < 0.5
+			var pcol := Color(1.0, 0.18, 0.20) if red_on else Color(0.20, 0.52, 1.0)
+			for c: Variant in (pool_v as Array):
+				if c is Node3D and is_instance_valid(c) and bool((c as Node).get("active")):
+					var pi := _world_to_radar((c as Node3D).global_position, origin, cam_fwd, cam_right, true)
+					if bool(pi["visible"]):
+						draw_circle(center + (pi["pos"] as Vector2), 4.5, pcol)
+
+	# Player center chevron pointing up (camera-forward)
+	var tri := PackedVector2Array([
+		center + Vector2(0.0, -7.0),
+		center + Vector2(5.0, 5.5),
+		center + Vector2(0.0, 2.5),
+		center + Vector2(-5.0, 5.5),
+	])
+	draw_colored_polygon(tri, Color(0.96, 0.98, 1.0, 0.96))

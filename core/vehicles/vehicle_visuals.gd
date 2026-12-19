@@ -1,0 +1,624 @@
+class_name VehicleVisuals
+extends Object
+## Shared runtime cache and GLB body/wheel assembler for vehicles.
+
+const GevpVehicle := preload("res://addons/gevp/scripts/vehicle.gd")
+const GevpWheel := preload("res://addons/gevp/scripts/wheel.gd")
+const CATALOG_PATH := "res://assets/vehicles/vehicle_catalog.json"
+const WHEEL_PACK_INDEX_PATH := "res://assets/vehicles/wheels/pack/INDEX.tsv"
+const SCENE_CACHE_MAX := 6
+const SCENE_CACHE_MAX_LOW := 4
+const BODY_DUPLICATE_NODES := {
+	"mclaren_f1_1993": ["Object_50", "Object_51"],
+}
+const BACKWARDS_MODELS := [
+	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus", "bmw_e36_m3",
+	"ghs_sports_car", "lamborghini_countach", "toyota_ae86", "toyota_celica",
+]
+
+static var _scene_cache: Dictionary = {}
+static var _scene_lru: Array[String] = []
+static var _catalog_by_id: Dictionary = {}
+static var _catalog_loaded := false
+static var _pack_widths: Dictionary = {}
+static var _pack_widths_loaded := false
+
+
+static func _ensure_catalog() -> void:
+	if _catalog_loaded:
+		return
+	_catalog_loaded = true
+	if not FileAccess.file_exists(CATALOG_PATH):
+		return
+	var file := FileAccess.open(CATALOG_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if parsed is Dictionary:
+		var pd: Dictionary = parsed as Dictionary
+		if pd.has("vehicles"):
+			var vehicles: Variant = pd["vehicles"]
+			if vehicles is Array:
+				for v: Variant in (vehicles as Array):
+					if v is Dictionary:
+						var vd: Dictionary = v as Dictionary
+						if vd.has("id"):
+							_catalog_by_id[str(vd["id"])] = vd
+
+
+static func has_vehicle(model_id: String) -> bool:
+	_ensure_catalog()
+	return _catalog_by_id.has(model_id)
+
+
+static func load_vehicle_entry(model_id: String) -> Dictionary:
+	_ensure_catalog()
+	var entry: Variant = _catalog_by_id.get(model_id, {})
+	return entry if entry is Dictionary else {}
+
+
+static func list_all_vehicles() -> Array[Dictionary]:
+	_ensure_catalog()
+	var out: Array[Dictionary] = []
+	for entry: Variant in _catalog_by_id.values():
+		if entry is Dictionary:
+			out.append(entry as Dictionary)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ca := str(a.get("vehicle_class", "car"))
+		var cb := str(b.get("vehicle_class", "car"))
+		if ca != cb:
+			return ca < cb
+		return str(a.get("display_name", a.get("id", ""))) < str(b.get("display_name", b.get("id", "")))
+	)
+	return out
+
+
+static func list_wheel_pack() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not FileAccess.file_exists(WHEEL_PACK_INDEX_PATH):
+		return out
+	var file := FileAccess.open(WHEEL_PACK_INDEX_PATH, FileAccess.READ)
+	if file == null:
+		return out
+	var first := true
+	while not file.eof_reached():
+		var line := file.get_line().strip_edges()
+		if first or line == "":
+			first = false
+			continue
+		var cols := line.split("\t")
+		if cols.size() >= 5:
+			_pack_widths[cols[4]] = float(cols[2])
+			out.append({
+				"id": cols[0],
+				"radius_m": float(cols[1]),
+				"width_m": float(cols[2]),
+				"tris": int(cols[3]),
+				"glb": cols[4],
+			})
+	_pack_widths_loaded = true
+	return out
+
+
+static func clear_scene_cache() -> void:
+	_scene_cache.clear()
+	_scene_lru.clear()
+
+
+static func _should_skip_poly(entry: Dictionary) -> bool:
+	if int(entry.get("tri_count", 0)) <= 260000:
+		return false
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var sm := (ml as SceneTree).root.get_node_or_null("SettingsManager")
+		if sm != null and sm.has_method("get_effective_quality") and str(sm.call("get_effective_quality")) == "low":
+			return true
+	return false
+
+
+static func _get_scene_cache_max() -> int:
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var sm := (ml as SceneTree).root.get_node_or_null("SettingsManager")
+		if sm != null and sm.has_method("get_effective_quality") and str(sm.call("get_effective_quality")) == "low":
+			return SCENE_CACHE_MAX_LOW
+	return SCENE_CACHE_MAX
+
+
+static func _strip_body_artifacts(body: Node, model_id: String) -> void:
+	if body == null or not BODY_DUPLICATE_NODES.has(model_id):
+		return
+	var names: Array = BODY_DUPLICATE_NODES[model_id] as Array
+	var stack: Array[Node] = [body]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Node3D and str(n.name) in names:
+			(n as Node3D).visible = false
+		for ch in n.get_children():
+			stack.append(ch)
+
+
+static func instantiate_glb(res_path: String) -> Node3D:
+	if res_path == "":
+		return null
+	var packed: PackedScene = null
+	var cache_cap := _get_scene_cache_max()
+	if _scene_cache.has(res_path):
+		_scene_lru.erase(res_path)
+		_scene_lru.append(res_path)
+		packed = _scene_cache[res_path] as PackedScene
+	elif ResourceLoader.exists(res_path):
+		var res := load(res_path)
+		if res is PackedScene:
+			packed = res
+			_scene_cache[res_path] = packed
+			_scene_lru.append(res_path)
+			while _scene_lru.size() > cache_cap:
+				var oldest: String = _scene_lru.pop_front()
+				_scene_cache.erase(oldest)
+	if packed == null:
+		return null
+	var inst := packed.instantiate()
+	if inst is Node3D:
+		return inst
+	if inst != null:
+		inst.queue_free()
+	return null
+
+
+static func _get_pack_width(wheel_pack_glb: String) -> float:
+	if not _pack_widths_loaded:
+		_pack_widths_loaded = true
+		if FileAccess.file_exists(WHEEL_PACK_INDEX_PATH):
+			var file := FileAccess.open(WHEEL_PACK_INDEX_PATH, FileAccess.READ)
+			if file != null:
+				var first := true
+				while not file.eof_reached():
+					var line := file.get_line().strip_edges()
+					if first or line == "":
+						first = false
+						continue
+					var cols := line.split("\t")
+					if cols.size() >= 5:
+						_pack_widths[cols[4]] = float(cols[2])
+	return float(_pack_widths.get(wheel_pack_glb, 0.3666))
+
+
+static func _center_wheel_mesh(wheel_mesh: Node3D) -> void:
+	if wheel_mesh == null:
+		return
+	var merged := AABB()
+	var has_aabb := false
+	var stack: Array[Node] = [wheel_mesh]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			var aabb := mi.get_aabb()
+			if aabb.size.length_squared() > 0.00001:
+				var rel_tf := Transform3D.IDENTITY
+				var cur: Node = mi
+				while cur != null and cur != wheel_mesh:
+					if cur is Node3D:
+						rel_tf = (cur as Node3D).transform * rel_tf
+					cur = cur.get_parent()
+				var taabb := rel_tf * aabb
+				merged = taabb if not has_aabb else merged.merge(taabb)
+				has_aabb = true
+		for ch in n.get_children():
+			stack.append(ch)
+	if has_aabb:
+		var c := merged.get_center()
+		if c.length() > 0.002:
+			wheel_mesh.position -= wheel_mesh.basis * c
+
+
+static func apply_lod_culling(root: Node, max_dist := 180.0, cast_shadows := true) -> void:
+	if root == null:
+		return
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is GeometryInstance3D:
+			var gi := n as GeometryInstance3D
+			gi.visibility_range_end = max_dist
+			gi.visibility_range_end_margin = minf(20.0, max_dist * 0.15)
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			if not cast_shadows:
+				gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for ch in n.get_children():
+			stack.append(ch)
+
+
+static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, wheel_pack_glb := "") -> Array[VehicleWheel3D]:
+	var wheels: Array[VehicleWheel3D] = []
+	var entry := load_vehicle_entry(model_id)
+	if entry.is_empty() or _should_skip_poly(entry):
+		return wheels
+
+	var is_backwards := model_id in BACKWARDS_MODELS
+	var body := instantiate_glb(str(entry.get("body_glb", "")))
+	if body != null:
+		body.name = "BodyVisual"
+		if is_backwards:
+			body.rotation.y = PI
+		_strip_body_artifacts(body, model_id)
+		apply_lod_culling(body, 210.0, true)
+		vehicle.add_child(body)
+
+	var sockets_raw: Variant = entry.get("wheel_sockets", {})
+	if not (sockets_raw is Dictionary):
+		return wheels
+	var sockets: Dictionary = sockets_raw as Dictionary
+
+	var is_bike := str(entry.get("vehicle_class", "")) == "bike"
+	for slot_key: Variant in sockets.keys():
+		var slot := str(slot_key)
+		var s_raw: Variant = sockets[slot_key]
+		if not (s_raw is Dictionary):
+			continue
+		var s: Dictionary = s_raw as Dictionary
+		var gpos: Array = s.get("godot_pos", [0.0, 0.35, 0.0])
+		var radius := float(s.get("radius_m", 0.35))
+		var width := float(s.get("width_m", 0.25))
+
+		var w := VehicleWheel3D.new()
+		w.name = slot
+		var wx := -float(gpos[0]) if is_backwards else float(gpos[0])
+		var wz := -float(gpos[2]) if is_backwards else float(gpos[2])
+		w.wheel_radius = radius
+		w.wheel_rest_length = 0.24 if not is_bike else 0.18
+		w.position = Vector3(wx, float(gpos[1]) + w.wheel_rest_length, wz)
+		w.use_as_steering = (wz > 0.0) if is_backwards else (slot in ["FL", "FR", "F", "Front"])
+		w.use_as_traction = (wz <= 0.0) if is_backwards else (slot in ["RL", "RR", "ML", "MR", "R", "Rear"])
+		w.suspension_travel = 0.28 if not is_bike else 0.22
+		w.suspension_stiffness = 46.0 if not is_bike else 38.0
+		w.damping_compression = 4.2 if not is_bike else 3.6
+		w.damping_relaxation = 5.0 if not is_bike else 4.2
+		w.wheel_friction_slip = 3.2 if not is_bike else 3.4
+
+		var wheel_mesh: Node3D = null
+		if wheel_pack_glb == "":
+			wheel_mesh = instantiate_glb(str(s.get("stock_glb", "")))
+			if wheel_mesh != null and is_backwards:
+				wheel_mesh.rotation.y = PI
+		else:
+			wheel_mesh = instantiate_glb(wheel_pack_glb)
+			if wheel_mesh != null:
+				var pack_w := _get_pack_width(wheel_pack_glb)
+				if pack_w <= 0.0:
+					pack_w = 0.3666
+				wheel_mesh.scale = Vector3(width / pack_w, radius / 0.5, radius / 0.5)
+				if wx < 0.0:
+					wheel_mesh.rotation.y = PI
+		if wheel_mesh != null:
+			wheel_mesh.name = "WheelMesh"
+			_center_wheel_mesh(wheel_mesh)
+			apply_lod_culling(wheel_mesh, 110.0, false)
+			w.add_child(wheel_mesh)
+
+		vehicle.add_child(w)
+		wheels.append(w)
+	return wheels
+
+
+static func attach_body_and_wheel_pivots(vehicle: RigidBody3D, model_id: String, wheel_pack_glb := "") -> Array[Dictionary]:
+	var pivots: Array[Dictionary] = []
+	var entry := load_vehicle_entry(model_id)
+	if entry.is_empty() or _should_skip_poly(entry):
+		return pivots
+
+	var is_backwards := model_id in BACKWARDS_MODELS
+	var body := instantiate_glb(str(entry.get("body_glb", "")))
+	if body != null:
+		body.name = "BodyVisual"
+		if is_backwards:
+			body.rotation.y = PI
+		_strip_body_artifacts(body, model_id)
+		apply_lod_culling(body, 210.0, true)
+		vehicle.add_child(body)
+
+	var sockets_raw: Variant = entry.get("wheel_sockets", {})
+	if not (sockets_raw is Dictionary):
+		return pivots
+	var sockets: Dictionary = sockets_raw as Dictionary
+
+	for slot_key: Variant in sockets.keys():
+		var slot := str(slot_key)
+		var s_raw: Variant = sockets[slot_key]
+		if not (s_raw is Dictionary):
+			continue
+		var s: Dictionary = s_raw as Dictionary
+		var gpos: Array = s.get("godot_pos", [0.0, 0.35, 0.0])
+		var radius := float(s.get("radius_m", 0.35))
+		var width := float(s.get("width_m", 0.25))
+
+		var pivot := Node3D.new()
+		pivot.name = slot
+		var wx := -float(gpos[0]) if is_backwards else float(gpos[0])
+		var wz := -float(gpos[2]) if is_backwards else float(gpos[2])
+		var rest_pos := Vector3(wx, float(gpos[1]), wz)
+		pivot.position = rest_pos
+
+		var wheel_mesh: Node3D = null
+		if wheel_pack_glb == "":
+			wheel_mesh = instantiate_glb(str(s.get("stock_glb", "")))
+			if wheel_mesh != null and is_backwards:
+				wheel_mesh.rotation.y = PI
+		else:
+			wheel_mesh = instantiate_glb(wheel_pack_glb)
+			if wheel_mesh != null:
+				var pack_w := _get_pack_width(wheel_pack_glb)
+				if pack_w <= 0.0:
+					pack_w = 0.3666
+				wheel_mesh.scale = Vector3(width / pack_w, radius / 0.5, radius / 0.5)
+				if wx < 0.0:
+					wheel_mesh.rotation.y = PI
+		if wheel_mesh != null:
+			wheel_mesh.name = "WheelMesh"
+			apply_lod_culling(wheel_mesh, 110.0, false)
+			pivot.add_child(wheel_mesh)
+
+		vehicle.add_child(pivot)
+		pivots.append({
+			"slot": slot,
+			"pivot": pivot,
+			"rest_pos": rest_pos,
+			"radius": radius,
+			"rest_length": 0.24,
+			"travel": 0.28,
+			"is_steer": (wz > 0.0) if is_backwards else (slot in ["FL", "FR", "F", "Front"]),
+			"is_drive": slot in ["FL", "FR", "ML", "MR", "RL", "RR", "R", "Rear"],
+		})
+	return pivots
+
+
+static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, wheel_pack_glb := "") -> bool:
+	var entry := load_vehicle_entry(model_id)
+	if entry.is_empty() or _should_skip_poly(entry):
+		return false
+
+	# GEVP forward is -Z. Normal catalog cars face +Z, so flip_180 rotates them to -Z.
+	# BACKWARDS_MODELS already face -Z in their GLB, so flip_180 is false for them.
+	var flip_180 := not (model_id in BACKWARDS_MODELS)
+	var body := instantiate_glb(str(entry.get("body_glb", "")))
+	if body != null:
+		body.name = "BodyVisual"
+		if flip_180:
+			body.rotation.y = PI
+		_strip_body_artifacts(body, model_id)
+		apply_lod_culling(body, 210.0, true)
+		vehicle.add_child(body)
+
+	var sockets_raw: Variant = entry.get("wheel_sockets", {})
+	if not (sockets_raw is Dictionary):
+		return false
+	var sockets: Dictionary = sockets_raw as Dictionary
+
+	# Collect transformed wheel sockets and classify strictly by actual -Z front / -X left axes
+	var front_left: Dictionary = {}
+	var front_right: Dictionary = {}
+	var rear_left: Dictionary = {}
+	var rear_right: Dictionary = {}
+	for slot_key: Variant in sockets.keys():
+		var s_raw: Variant = sockets[slot_key]
+		if not (s_raw is Dictionary):
+			continue
+		var s: Dictionary = s_raw as Dictionary
+		var gpos: Array = s.get("godot_pos", [0.0, 0.35, 0.0])
+		var wx := -float(gpos[0]) if flip_180 else float(gpos[0])
+		var wy := float(gpos[1])
+		var wz := -float(gpos[2]) if flip_180 else float(gpos[2])
+		var item := {
+			"slot": str(slot_key),
+			"pos": Vector3(wx, wy, wz),
+			"radius": float(s.get("radius_m", 0.35)),
+			"width": float(s.get("width_m", 0.25)),
+			"stock_glb": str(s.get("stock_glb", "")),
+		}
+		if wz < 0.0:
+			if wx < 0.0:
+				if front_left.is_empty() or wz < (front_left["pos"] as Vector3).z:
+					front_left = item
+			else:
+				if front_right.is_empty() or wz < (front_right["pos"] as Vector3).z:
+					front_right = item
+		else:
+			if wx < 0.0:
+				if rear_left.is_empty() or wz > (rear_left["pos"] as Vector3).z:
+					rear_left = item
+			else:
+				if rear_right.is_empty() or wz > (rear_right["pos"] as Vector3).z:
+					rear_right = item
+
+	if front_left.is_empty() or front_right.is_empty() or rear_left.is_empty() or rear_right.is_empty():
+		return false
+
+	var front_rad := (float(front_left["radius"]) + float(front_right["radius"])) * 0.5
+	var rear_rad := (float(rear_left["radius"]) + float(rear_right["radius"])) * 0.5
+	var front_w := (float(front_left["width"]) + float(front_right["width"])) * 0.5
+	var rear_w := (float(rear_left["width"]) + float(rear_right["width"])) * 0.5
+	vehicle.front_tire_radius = clampf(front_rad, 0.22, 0.65)
+	vehicle.rear_tire_radius = clampf(rear_rad, 0.22, 0.65)
+	vehicle.front_tire_width = clampf(front_w * 1000.0, 165.0, 420.0)
+	vehicle.rear_tire_width = clampf(rear_w * 1000.0, 165.0, 420.0)
+
+	var corners := [
+		["FL", front_left, true, true],
+		["FR", front_right, true, false],
+		["RL", rear_left, false, true],
+		["RR", rear_right, false, false],
+	]
+	for c: Array in corners:
+		var cname: String = str(c[0])
+		var item: Dictionary = c[1] as Dictionary
+		var is_front: bool = bool(c[2])
+		var is_left: bool = bool(c[3])
+		var p: Vector3 = item["pos"] as Vector3
+		var radius: float = float(item["radius"])
+		var width: float = float(item["width"])
+		var s_len: float = vehicle.front_spring_length if is_front else vehicle.rear_spring_length
+		var r_ratio: float = vehicle.front_resting_ratio if is_front else vehicle.rear_resting_ratio
+
+		var w := GevpWheel.new()
+		w.name = cname
+		# Mount raycast above hub by the resting spring length so tires sit flush on Y=0 at equilibrium
+		w.position = Vector3(p.x, p.y + s_len * (1.0 - r_ratio), p.z)
+		w.collision_mask = PhysicsLayers.WORLD_SOLID
+		w.collide_with_areas = false
+		w.enabled = true
+		w.add_exception(vehicle)
+		w.set_meta(&"catalog_slot", str(item["slot"]))
+		w.set_meta(&"flip_180", flip_180)
+		w.set_meta(&"is_left", is_left)
+
+		var hub := Node3D.new()
+		hub.name = "WheelHub"
+		w.add_child(hub)
+		w.wheel_node = hub
+
+		var wheel_mesh: Node3D = null
+		if wheel_pack_glb == "":
+			wheel_mesh = instantiate_glb(str(item["stock_glb"]))
+			if wheel_mesh != null and flip_180:
+				wheel_mesh.rotation.y = PI
+		else:
+			wheel_mesh = instantiate_glb(wheel_pack_glb)
+			if wheel_mesh != null:
+				var pack_w := _get_pack_width(wheel_pack_glb)
+				if pack_w <= 0.0:
+					pack_w = 0.3666
+				wheel_mesh.scale = Vector3(width / pack_w, radius / 0.5, radius / 0.5)
+				if is_left:
+					wheel_mesh.rotation.y = PI
+		if wheel_mesh != null:
+			wheel_mesh.name = "WheelMesh"
+			_center_wheel_mesh(wheel_mesh)
+			apply_lod_culling(wheel_mesh, 110.0, false)
+			hub.add_child(wheel_mesh)
+
+		vehicle.add_child(w)
+		match cname:
+			"FL": vehicle.front_left_wheel = w
+			"FR": vehicle.front_right_wheel = w
+			"RL": vehicle.rear_left_wheel = w
+			"RR": vehicle.rear_right_wheel = w
+	return true
+
+
+static func apply_wheel_pack(vehicle: Node3D, model_id: String, wheel_pack_glb := "") -> void:
+	var entry := load_vehicle_entry(model_id)
+	var sockets_raw: Variant = entry.get("wheel_sockets", {})
+	if not (sockets_raw is Dictionary):
+		return
+	var sockets: Dictionary = sockets_raw as Dictionary
+	var is_backwards := model_id in BACKWARDS_MODELS
+	for ch in vehicle.get_children():
+		if not (ch is Node3D):
+			continue
+		var w := ch as Node3D
+		var slot := str(w.get_meta(&"catalog_slot", str(w.name)))
+		var s_raw: Variant = sockets.get(slot, null)
+		if not (s_raw is Dictionary):
+			continue
+		var s: Dictionary = s_raw as Dictionary
+		var radius := float(s.get("radius_m", 0.35))
+		var width := float(s.get("width_m", 0.25))
+		var holder: Node3D = (w as GevpWheel).wheel_node if (w is GevpWheel and (w as GevpWheel).wheel_node != null) else w
+		var old_mesh := holder.get_node_or_null("WheelMesh")
+		if old_mesh != null:
+			old_mesh.queue_free()
+		var wheel_mesh: Node3D = null
+		var flip_stock := bool(w.get_meta(&"flip_180", is_backwards))
+		var is_left := bool(w.get_meta(&"is_left", w.position.x < 0.0))
+		if wheel_pack_glb == "":
+			wheel_mesh = instantiate_glb(str(s.get("stock_glb", "")))
+			if wheel_mesh != null and flip_stock:
+				wheel_mesh.rotation.y = PI
+		else:
+			wheel_mesh = instantiate_glb(wheel_pack_glb)
+			if wheel_mesh != null:
+				var pack_w := _get_pack_width(wheel_pack_glb)
+				if pack_w <= 0.0:
+					pack_w = 0.3666
+				wheel_mesh.scale = Vector3(width / pack_w, radius / 0.5, radius / 0.5)
+				if is_left:
+					wheel_mesh.rotation.y = PI
+		if wheel_mesh != null:
+			wheel_mesh.name = "WheelMesh"
+			_center_wheel_mesh(wheel_mesh)
+			apply_lod_culling(wheel_mesh, 110.0, false)
+			holder.add_child(wheel_mesh)
+
+
+static func attach_static_visuals(parent: Node3D, model_id: String, max_dist := 380.0) -> Node3D:
+	var entry := load_vehicle_entry(model_id)
+	if entry.is_empty() or _should_skip_poly(entry):
+		return null
+	var is_backwards := model_id in BACKWARDS_MODELS
+	var root := Node3D.new()
+	root.name = "BodyVisual"
+	var body := instantiate_glb(str(entry.get("body_glb", "")))
+	if body != null:
+		if is_backwards:
+			body.rotation.y = PI
+		_strip_body_artifacts(body, model_id)
+		apply_lod_culling(body, max_dist, true)
+		root.add_child(body)
+	var sockets_raw: Variant = entry.get("wheel_sockets", {})
+	if sockets_raw is Dictionary:
+		var sockets: Dictionary = sockets_raw as Dictionary
+		for slot_key: Variant in sockets.keys():
+			var s_raw: Variant = sockets[slot_key]
+			if not (s_raw is Dictionary):
+				continue
+			var s: Dictionary = s_raw as Dictionary
+			var gpos: Array = s.get("godot_pos", [0.0, 0.35, 0.0])
+			var wheel_mesh := instantiate_glb(str(s.get("stock_glb", "")))
+			if wheel_mesh != null:
+				var wx := -float(gpos[0]) if is_backwards else float(gpos[0])
+				var wz := -float(gpos[2]) if is_backwards else float(gpos[2])
+				wheel_mesh.position = Vector3(wx, float(gpos[1]), wz)
+				if is_backwards:
+					wheel_mesh.rotation.y = PI
+				apply_lod_culling(wheel_mesh, minf(120.0, max_dist), false)
+				root.add_child(wheel_mesh)
+	parent.add_child(root)
+	return root
+
+
+static func spawn_parked_bike(parent: Node3D, bike_id: String, local_pos: Vector3, yaw: float, lean_deg: float = 6.0, max_dist: float = 220.0) -> Node3D:
+	if parent == null:
+		return null
+	var entry: Dictionary = load_vehicle_entry(bike_id)
+	if entry.is_empty() or _should_skip_poly(entry):
+		return null
+	var sz: Array = entry.get("godot_size_m", [0.85, 1.20, 2.00]) as Array
+	var bw: float = float(sz[0]) if sz.size() > 0 else 0.85
+	var bh: float = float(sz[1]) if sz.size() > 1 else 1.20
+	var bl: float = float(sz[2]) if sz.size() > 2 else 2.00
+	var lean_rad: float = deg_to_rad(lean_deg)
+	var holder := Node3D.new()
+	holder.name = "ParkedBike_" + bike_id
+	holder.set_meta(&"parked_bike_id", bike_id)
+	holder.position = local_pos + Vector3(0.0, absf(sin(lean_rad)) * bw * 0.22, 0.0)
+	holder.rotation = Vector3(0.0, yaw, lean_rad)
+	var vis: Node3D = attach_static_visuals(holder, bike_id, max_dist)
+	if vis == null:
+		holder.free()
+		return null
+	apply_lod_culling(holder, max_dist, true)
+	var sb := StaticBody3D.new()
+	sb.name = "BikeStaticCollider"
+	sb.collision_layer = PhysicsLayers.STATIC
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(maxf(bw, 0.60), bh, bl)
+	cs.shape = box
+	cs.position = Vector3(0.0, bh * 0.5, 0.0)
+	sb.add_child(cs)
+	holder.add_child(sb)
+	parent.add_child(holder)
+	return holder
+

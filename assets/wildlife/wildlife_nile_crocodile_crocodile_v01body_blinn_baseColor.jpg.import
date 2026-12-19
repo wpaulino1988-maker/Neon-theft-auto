@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bavx38swgg8eu"
+path.s3tc="res://.godot/imported/wildlife_nile_crocodile_crocodile_v01body_blinn_baseColor.jpg-a6ac7c955c269b89b7ea97ebc5ff8875.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "f7a1debb4c51c56ee663a52d72f95e17"
+}
+
+[deps]
+
+source_file="res://assets/wildlife/wildlife_nile_crocodile_crocodile_v01body_blinn_baseColor.jpg"
+dest_files=["res://.godot/imported/wildlife_nile_crocodile_crocodile_v01body_blinn_baseColor.jpg-a6ac7c955c269b89b7ea97ebc5ff8875.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=1024
+detect_3d/compress_to=0

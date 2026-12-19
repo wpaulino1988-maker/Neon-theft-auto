@@ -1,0 +1,37 @@
+# AGENTS.md — Neon-theft-auto / FreeRoam Base World (Godot 4.7, Jolt 3D, Win)
+
+Shared repo rules for **OpenAI Codex** and **Google Antigravity** (used sequentially, one agent at a time).
+
+## Project Map (Do Not Re-Discover)
+- **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Vulkan on Win), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).
+- **Autoloads (`core/autoload/`):** `SettingsManager`, `GameSession`, `WorldRegistry`, `Gamepad`, `InputManager`, `AudioManager`, `SaveSystem`.
+- **Layers (`core/world/physics_layers.gd`):** 1=`TERRAIN`, 2=`STATIC`, 3=`PLAYER`, 4=`VEHICLE`, 5=`NPC`, 6=`PROP`, 7=`WATER`, 8=`INTERACTABLE`.
+- **Dirs:** `addons/{gevp,road-generator,phantom_camera,proton_scatter}/` (MIT pure-GDScript addons; last 3 enabled in `project.godot`), `core/{atmosphere,autoload,camera,player,ui,vehicles,world,ai}/`, `modules/{audio,combat,debug,flight_suit,garage,jobs,police,pursuit,racing,traffic,vehicle,vfx,weather}/`, `ui/`, `shaders/`, `prefabs/buildings/`, `scripts/`, `tests/`.
+- **Core Gameplay Loop:** `PlayerEconomy` (`core/player_economy.gd`, synced with `GameSession.cash`) <-> `JobDirector` (`modules/jobs/`, `[J]` quick-start) <-> `PursuitDirector` (`modules/pursuit/`, `[F7]` debug) <-> `GarageUpgradeStation` (`modules/garage/`, `[E]` drive-in) <-> `VehicleHandlingConfig` & `VehicleRecovery` (`modules/vehicle/`, hold `[R]` 1.2s).
+- **Debug/Profiling Hotkeys (`OS.is_debug_build()`):** `[F3]` Perf HUD, `[Shift+F10]`/`[F6]` Storm Stress Test, `[F11]` Bottleneck Toggle, `[F8]` Cycle Weather, `[F9]` Lightning Strike, `[F7]` Pursuit Heat, `[G]` Garage Menu.
+- **Axes (1:1m):** Non-car vehicles `+Y` Up, `+Z` Fwd, `+X` Right (`Y=0` ground). `CarVehicle` (GEVP `Vehicle`) uses `-Z` Fwd (`VehicleSpawner` adds `+PI`, `CameraRig` uses `forward_sign = -1.0`). Weapons `+Y` Up, barrel `-Z` (`rotation.y = PI` if `+Z` fwd).
+
+## 1. Session Handoff & Anti-Regression
+- **Orient first:** Before editing, check `git status`, `git log -n 10 --stat`, and root `HANDOFF.md` (if present) so you know what the previous agent changed and why.
+- **Protect working fixes:** Do not silently revert, simplify away, or rewrite recent fixes or core contracts listed in `HANDOFF.md` (vehicle forward axes, `NodePool` resets, `PhysicsLayers`, `WorldRegistry`/`GameSession` APIs). If a prior fix conflicts with the new goal, flag the trade-off before changing it.
+- **Respect uncommitted work:** If `git status` shows uncommitted changes you did not make, pause and ask before overwriting or branching over them.
+- **Stop workaround loops:** If a fix fails twice or forces brittle workarounds, stop, summarize the root cause, and propose options.
+- **Leave a clean handoff:** When finishing a task, update root `HANDOFF.md` (keep under 50 lines) with what changed, what was verified, any new do-not-break invariants, and the next logical step.
+
+## 2. Low-Token Policy & Tools
+- **Skip heavy/stale reads:** Avoid `README.md`, legacy `docs/*` archives, `*catalog.json`, `*MANIFEST.json`, `*_profiles.json`, `.glb`, `.import`, `.exr`, `.ctex`, `.scn`, and raw `.tscn`/`.tres` (shielded by `.rgignore`) unless explicitly editing scene serialization.
+- **Indexes & lookup first:** Query `CODE_INDEX.tsv` (`class_name`, `signals`, `exports`, `func:line`), `WORLD_INDEX.tsv` (10 Districts, Hero POIs, Landmarks), or `.\tools\lookup.cmd <vehicle|weapon|world|code|audio|wheel|wildlife|building|prop> <id_or_regex>` first, then read only the target line range. Refresh after script/POI changes via `.\tools\rebuild_indexes.cmd`.
+- **Asset rules:** Read `.agents/rules/asset-import.md` whenever touching `assets/`, vehicle/wheel fitting, weapons, or audio. Use `tools/optimize_assets.py` for batch headless decimation/EXR/wheel optimization.
+- **Available MCP & CLI tools (choose what fits):**
+  - `godot` MCP (`@coding-solo/godot-mcp`): live scene/node tree inspection, runtime launch, and debug output without reading raw `.tscn` files.
+  - `blender` MCP (`ahujasid/mcp-for-blender`, Blender 5.3 on `localhost:9876`): interactive 3D mesh/material/bounds inspection (one client connected at a time).
+  - `rtk`: route verbose shell output through `rtk` when available to keep logs concise.
+- **Minimal edits:** Anchor on `class_name` + `func:line`, keep diffs targeted, and keep code/comments terse.
+
+## 3. Verification (Windows)
+- **Editor lock:** Keep the **interactive Godot Editor GUI closed** before running `--import`, resource-saving scripts, or `.cmd` checks. Headless/runtime runs via `.cmd` wrappers or `godot` MCP are fine.
+- **Wrappers only:** Always run `.cmd` wrappers (`.\tools\check.cmd`, `.\tools\lookup.cmd`, `.\tools\rebuild_indexes.cmd`, `.\tools\visual_test.cmd`); never dot-source `.ps1` scripts directly.
+- **Check order:**
+  1. `.\tools\check.cmd` (`--check-only`, `$env:GODOT` -> `Godot_*_console.exe`) — run first.
+  2. `.\tools\check.cmd -Audit` (all headless `tests/*_audit.tscn`) — run after `check.cmd` passes.
+  3. `.\tools\visual_test.cmd -OutDir <dir>` (real Vulkan GPU visual + chase-cam + steering + exit + hero-showcase + catalog QA + strict zero-error/valid-PNG gate) — **mandatory** after any visual, vehicle, camera, or world change; visually inspect captured PNGs before signing off.

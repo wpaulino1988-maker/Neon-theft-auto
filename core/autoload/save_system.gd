@@ -1,20 +1,28 @@
 extends Node
 ## Multi-slot modular JSON SaveSystem (user://saves/slot_N.json).
-## Persists player transform, HP/armor, time of day, weather, cash/bank,
-## custom waypoint, and any registered module's serialize()/deserialize() state.
+## Persists player state, time of day, weather, cash/bank, district,
+## custom waypoint, and any registered module's serialize_state()/deserialize_state() state.
 
 const SAVE_DIR := "user://saves"
 const MAX_SLOTS := 3
 const AUTOSAVE_INTERVAL := 30.0
+const SCHEMA_VERSION: int = 3
+const VALID_WEATHERS: Array[String] = ["clear", "overcast", "sunset_haze", "rain"]
 
 var active_slot: int = 1
+## Overridable only by headless audits (tests/systems_audit.gd) to isolate real saves.
+var save_dir: String = SAVE_DIR
 var _autosave_t: float = 0.0
+var _last_safe_pos: Vector3 = Vector3(0.0, 3.0, 14.0)
+var _has_last_safe_pos: bool = false
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var err: Error = DirAccess.make_dir_recursive_absolute(save_dir)
+	if err != OK:
+		push_warning("SaveSystem: failed to create save_dir %s (err %d)" % [save_dir, err])
 
 func _slot_path(slot: int) -> String:
-	return "%s/slot_%d.json" % [SAVE_DIR, clampi(slot, 1, MAX_SLOTS)]
+	return "%s/slot_%d.json" % [save_dir, clampi(slot, 1, MAX_SLOTS)]
 
 func has_save(slot: int) -> bool:
 	return FileAccess.file_exists(_slot_path(slot))
@@ -31,45 +39,92 @@ func get_slot_summary(slot: int) -> String:
 	var f := FileAccess.open(_slot_path(slot), FileAccess.READ)
 	if f == null:
 		return "Slot %d — Unreadable" % slot
-	var d = JSON.parse_string(f.get_as_text())
+	var d: Variant = JSON.parse_string(f.get_as_text())
 	f.close()
-	if typeof(d) != TYPE_DICTIONARY:
+	if not (d is Dictionary):
 		return "Slot %d — Corrupted" % slot
-	var dist := str(d.get("district", "Island"))
-	var hrs := float(d.get("time_hours", 12.0))
-	var cash := int(d.get("cash", 0))
+	var migrated: Dictionary = _migrate_to_current(d as Dictionary)
+	var dist := str(migrated.get("district", "Island"))
+	var hrs := clampf(float(migrated.get("time_hours", 12.0)), 0.0, 24.0)
+	var cash := maxi(0, int(migrated.get("cash", 0)))
 	return "Slot %d — %s (%02d:00 · %s)" % [slot, dist, int(hrs) % 24, GameSession.format_money(cash)]
 
-func save_slot(slot := active_slot) -> bool:
+func _migrate_to_current(data: Dictionary) -> Dictionary:
+	var out: Dictionary = data.duplicate(true)
+	var ver: int = int(out.get("version", 1))
+	if ver < 2:
+		if not (out.get("modules", null) is Dictionary):
+			out["modules"] = {}
+		if not out.has("has_waypoint"):
+			out["has_waypoint"] = false
+		if not out.has("waypoint_pos"):
+			out["waypoint_pos"] = [0.0, 0.0, 0.0]
+		if not out.has("waypoint_label"):
+			out["waypoint_label"] = "WAYPOINT"
+		ver = 2
+		out["version"] = 2
+	if ver < 3:
+		if not (out.get("player", null) is Dictionary):
+			var ppos: Variant = out.get("player_pos", [0.0, 3.0, 14.0])
+			out["player"] = {
+				"pos": ppos if (ppos is Array and (ppos as Array).size() >= 3) else [0.0, 3.0, 14.0],
+				"yaw": float(out.get("player_yaw", 0.0)),
+				"hp": float(out.get("hp", 100.0)),
+				"armor": float(out.get("armor", 0.0)),
+			}
+		if not out.has("district") or str(out.get("district", "")).is_empty():
+			out["district"] = "Downtown Financial Core"
+		ver = 3
+		out["version"] = SCHEMA_VERSION
+	out["version"] = SCHEMA_VERSION
+	return out
+
+func _is_player_safe_for_autosave() -> bool:
+	if not is_instance_valid(GameSession.player):
+		return false
+	var p: Node3D = GameSession.player
+	if p.get("is_swimming") == true:
+		return false
+	if p.get("flight_override") == true:
+		return false
+	if p is CharacterBody3D and p.get("is_in_vehicle") != true:
+		if not (p as CharacterBody3D).is_on_floor():
+			return false
+	if is_finite(WorldRegistry.get_water_level_at(p.global_position)):
+		return false
+	return true
+
+func save_slot(slot: int = active_slot) -> bool:
 	if not GameSession.started:
 		return false
 	active_slot = clampi(slot, 1, MAX_SLOTS)
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	var mk_err: Error = DirAccess.make_dir_recursive_absolute(save_dir)
+	if mk_err != OK:
+		push_warning("SaveSystem: failed to create save_dir %s (err %d)" % [save_dir, mk_err])
 
-	var ppos := Vector3(0.0, 2.0, 0.0)
-	var pyaw := 0.0
-	var hp := 100.0
-	var armor := 0.0
+	var player_state: Dictionary = {
+		"pos": [_last_safe_pos.x, _last_safe_pos.y, _last_safe_pos.z],
+		"yaw": 0.0,
+		"hp": 100.0,
+		"armor": 0.0,
+	}
 	if is_instance_valid(GameSession.player):
-		ppos = GameSession.player.global_position
-		pyaw = GameSession.player.rotation.y
-		if GameSession.player.has_method("get_save_state"):
-			var ps: Dictionary = GameSession.player.get_save_state()
-			hp = float(ps.get("hp", 100.0))
-			armor = float(ps.get("armor", 0.0))
+		if GameSession.player.has_method("serialize_state"):
+			player_state = GameSession.player.call("serialize_state") as Dictionary
+		else:
+			var ppos: Vector3 = GameSession.player.global_position
+			player_state["pos"] = [ppos.x, ppos.y, ppos.z]
+			player_state["yaw"] = GameSession.player.rotation.y
 
-	var module_data := {}
-	for mid in GameSession.modules:
+	var module_data: Dictionary = {}
+	for mid: Variant in GameSession.modules:
 		var mnode: Node = GameSession.modules[mid]
 		if is_instance_valid(mnode) and mnode.has_method("serialize_state"):
-			module_data[mid] = mnode.serialize_state()
+			module_data[mid] = mnode.call("serialize_state")
 
-	var payload := {
-		"version": 2,
-		"player_pos": [ppos.x, ppos.y, ppos.z],
-		"player_yaw": pyaw,
-		"hp": hp,
-		"armor": armor,
+	var payload: Dictionary = {
+		"version": SCHEMA_VERSION,
+		"player": player_state,
 		"time_hours": GameSession.time_hours,
 		"weather": GameSession.weather,
 		"cash": GameSession.cash,
@@ -80,67 +135,111 @@ func save_slot(slot := active_slot) -> bool:
 		"waypoint_label": GameSession.waypoint_label,
 		"modules": module_data,
 	}
-	var f := FileAccess.open(_slot_path(active_slot), FileAccess.WRITE)
+	var final_path: String = _slot_path(active_slot)
+	var tmp_path: String = final_path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(payload, "\t"))
+	if not f.store_string(JSON.stringify(payload, "\t")):
+		f.close()
+		return false
+	f.flush()
 	f.close()
-	return true
+	var err: Error = DirAccess.rename_absolute(tmp_path, final_path)
+	if err != OK:
+		if FileAccess.file_exists(final_path):
+			var rm_err: Error = DirAccess.remove_absolute(final_path)
+			if rm_err != OK:
+				push_warning("SaveSystem: failed to remove old save %s (err %d)" % [final_path, rm_err])
+		err = DirAccess.rename_absolute(tmp_path, final_path)
+	return err == OK
 
-func load_slot(slot := active_slot) -> bool:
+func load_slot(slot: int = active_slot) -> bool:
 	active_slot = clampi(slot, 1, MAX_SLOTS)
 	if not has_save(active_slot):
 		return false
 	var f := FileAccess.open(_slot_path(active_slot), FileAccess.READ)
 	if f == null:
 		return false
-	var d = JSON.parse_string(f.get_as_text())
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	f.close()
-	if typeof(d) != TYPE_DICTIONARY:
+	if not (parsed is Dictionary):
 		return false
 
-	GameSession.time_hours = clampf(float(d.get("time_hours", 11.5)), 0.0, 24.0)
-	GameSession.set_weather(str(d.get("weather", "clear")))
-	GameSession.cash = int(d.get("cash", 5000))
-	GameSession.bank = int(d.get("bank", 10000))
+	var d: Dictionary = _migrate_to_current(parsed as Dictionary)
+
+	var raw_time: float = float(d.get("time_hours", 11.5))
+	GameSession.time_hours = clampf(raw_time if is_finite(raw_time) else 11.5, 0.0, 24.0)
+	var raw_weather: String = str(d.get("weather", "clear"))
+	GameSession.set_weather(raw_weather if raw_weather in VALID_WEATHERS else "clear")
+	GameSession.cash = maxi(0, int(d.get("cash", 5000)))
+	GameSession.bank = maxi(0, int(d.get("bank", 10000)))
+	var dist_name: String = str(d.get("district", "Downtown Financial Core"))
+	if dist_name.is_empty():
+		dist_name = "Downtown Financial Core"
+	if GameSession.current_district != dist_name:
+		GameSession.current_district = dist_name
+		GameSession.district_changed.emit(dist_name)
+
 	if bool(d.get("has_waypoint", false)):
-		var wp = d.get("waypoint_pos", [0.0, 0.0, 0.0])
-		if typeof(wp) == TYPE_ARRAY and wp.size() >= 3:
-			GameSession.set_waypoint(Vector3(float(wp[0]), float(wp[1]), float(wp[2])), str(d.get("waypoint_label", "WAYPOINT")))
+		var wp: Variant = d.get("waypoint_pos", [0.0, 0.0, 0.0])
+		if wp is Array and (wp as Array).size() >= 3:
+			var warr: Array = wp as Array
+			var wp_vec := Vector3(float(warr[0]), float(warr[1]), float(warr[2]))
+			if wp_vec.is_finite():
+				GameSession.set_waypoint(wp_vec, str(d.get("waypoint_label", "WAYPOINT")))
+			else:
+				GameSession.clear_waypoint()
+		else:
+			GameSession.clear_waypoint()
 	else:
 		GameSession.clear_waypoint()
 
 	if is_instance_valid(GameSession.player):
-		var pa = d.get("player_pos", [0.0, 2.0, 0.0])
-		if typeof(pa) == TYPE_ARRAY and pa.size() >= 3:
-			GameSession.player.global_position = Vector3(float(pa[0]), float(pa[1]) + 0.25, float(pa[2]))
-		GameSession.player.rotation.y = float(d.get("player_yaw", 0.0))
-		if GameSession.player.has_method("apply_save_state"):
-			GameSession.player.apply_save_state({
-				"hp": float(d.get("hp", 100.0)),
-				"armor": float(d.get("armor", 0.0)),
-			})
+		var p_data: Dictionary = (d.get("player", {}) as Dictionary).duplicate(true)
+		var pa: Variant = p_data.get("pos", [0.0, 3.0, 14.0])
+		var target_xz := Vector2(0.0, 14.0)
+		if pa is Array and (pa as Array).size() >= 3:
+			var parr: Array = pa as Array
+			var raw_x: float = float(parr[0])
+			var raw_z: float = float(parr[2])
+			if is_finite(raw_x) and is_finite(raw_z):
+				target_xz = Vector2(raw_x, raw_z)
+		var safe_pt: Vector3 = WorldRegistry.find_safe_ground_point(target_xz)
+		p_data["pos"] = [safe_pt.x, safe_pt.y, safe_pt.z]
+		if GameSession.player.has_method("deserialize_state"):
+			GameSession.player.call("deserialize_state", p_data)
 
-	var mdata = d.get("modules", {})
-	if typeof(mdata) == TYPE_DICTIONARY:
-		for mid in mdata:
-			var mnode: Node = GameSession.get_module(mid)
+	var mdata: Variant = d.get("modules", {})
+	if mdata is Dictionary:
+		for mid: Variant in (mdata as Dictionary):
+			var mnode: Node = GameSession.get_module(str(mid))
 			if is_instance_valid(mnode) and mnode.has_method("deserialize_state"):
-				mnode.deserialize_state(mdata[mid])
+				mnode.call("deserialize_state", (mdata as Dictionary)[mid])
 	return true
 
 func delete_slot(slot: int) -> void:
 	if has_save(slot):
-		DirAccess.remove_absolute(_slot_path(slot))
+		var err: Error = DirAccess.remove_absolute(_slot_path(slot))
+		if err != OK:
+			push_warning("SaveSystem: failed to delete slot %d (err %d)" % [slot, err])
 
 func _process(delta: float) -> void:
 	if not GameSession.started or GameSession.paused:
 		return
+	if _is_player_safe_for_autosave():
+		_last_safe_pos = GameSession.player.global_position
+		_has_last_safe_pos = true
 	_autosave_t += delta
 	if _autosave_t >= AUTOSAVE_INTERVAL:
-		_autosave_t = 0.0
-		save_slot(active_slot)
+		if _is_player_safe_for_autosave():
+			_autosave_t = 0.0
+			save_slot(active_slot)
+		else:
+			# Defer autosave by 5s until player is back on safe ground
+			_autosave_t = AUTOSAVE_INTERVAL - 5.0
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and GameSession.started:
-		save_slot(active_slot)
+		if _is_player_safe_for_autosave() or not _has_last_safe_pos:
+			save_slot(active_slot)

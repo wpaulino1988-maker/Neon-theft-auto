@@ -10,8 +10,8 @@ func _init() -> void:
 	poi_color = Color(0.96, 0.24, 0.82)
 
 func _build_structure(root: Node3D) -> void:
-	var dark := Build.matte(Color(0.10, 0.10, 0.14), 0.65)
-	var floor_mat := Build.matte(Color(0.14, 0.13, 0.18), 0.30)
+	var dark := Build.facade(Color(0.32, 0.30, 0.38), "concrete")
+	var floor_mat := Build.facade(Color(0.34, 0.32, 0.40), "sidewalk")
 	var magenta := Build.glow(Color(0.98, 0.22, 0.78), 2.8)
 	var cyan := Build.glow(Color(0.14, 0.90, 0.98), 2.6)
 	var velvet := Build.matte(Color(0.48, 0.12, 0.42), 0.78)

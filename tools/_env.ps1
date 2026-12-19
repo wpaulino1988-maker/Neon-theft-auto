@@ -1,0 +1,57 @@
+# Shared binary resolver for Neon-theft-auto Windows PowerShell tools.
+# Dot-source from tools/*.ps1: . "$PSScriptRoot\_env.ps1"
+
+$script:RepoRoot = Split-Path -Parent $PSScriptRoot
+
+function Test-SafePath([string]$p) {
+    if (-not $p) { return $false }
+    try { return (Test-Path -LiteralPath $p -ErrorAction SilentlyContinue) } catch { return $false }
+}
+
+function Resolve-GodotConsole([string]$Explicit = $env:GODOT) {
+    if (Test-SafePath $Explicit) { return $Explicit }
+    $cmd = Get-Command "Godot*_console.exe", "godot*_console.exe", "godot4", "godot" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -and (Test-SafePath $_.Source) } |
+        Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    $searchDirs = @(
+        "$script:RepoRoot\.godot\bin",
+        "C:\Godot",
+        "C:\Tools\Godot",
+        "$env:LOCALAPPDATA\Programs\Godot",
+        "$env:USERPROFILE\scoop\apps\godot\current"
+    )
+    foreach ($d in $searchDirs) {
+        if (Test-SafePath $d) {
+            try {
+                $found = Get-ChildItem -LiteralPath $d -Filter "Godot*_console.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($found) { return $found.FullName }
+            } catch {}
+        }
+    }
+    $dlDir = "$env:USERPROFILE\Downloads"
+    if (Test-SafePath $dlDir) {
+        try {
+            $found = Get-ChildItem -LiteralPath $dlDir -Filter "Godot*_console.exe" -File -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { return $found.FullName }
+        } catch {}
+    }
+    return $null
+}
+
+function Resolve-RealPython {
+    $candidates = Get-Command "python", "py", "python3" -All -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -and ($_.Source -notmatch "WindowsApps") -and (Test-SafePath $_.Source) }
+    if ($candidates) { return ($candidates | Select-Object -First 1).Source }
+    $fallbacks = @(
+        "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python311\python.exe",
+        "C:\Python313\python.exe",
+        "C:\Python312\python.exe"
+    )
+    foreach ($p in $fallbacks) {
+        if (Test-SafePath $p) { return $p }
+    }
+    return $null
+}

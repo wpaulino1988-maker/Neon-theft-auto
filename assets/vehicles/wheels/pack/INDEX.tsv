@@ -1,0 +1,11 @@
+﻿id	radius_m	width_m	tris	glb
+wheel_01	0.5	0.3666	14846	res://assets/vehicles/wheels/pack/wheel_01.glb
+wheel_02	0.5	0.1959	17484	res://assets/vehicles/wheels/pack/wheel_02.glb
+wheel_03	0.5	0.3956	64504	res://assets/vehicles/wheels/pack/wheel_03.glb
+wheel_04	0.5	0.3669	36526	res://assets/vehicles/wheels/pack/wheel_04.glb
+wheel_05	0.5	0.3265	21227	res://assets/vehicles/wheels/pack/wheel_05.glb
+wheel_06	0.5	0.4805	16065	res://assets/vehicles/wheels/pack/wheel_06.glb
+wheel_07	0.5	0.4746	16344	res://assets/vehicles/wheels/pack/wheel_07.glb
+wheel_08	0.5	0.3318	8247	res://assets/vehicles/wheels/pack/wheel_08.glb
+wheel_09	0.5	0.4188	10576	res://assets/vehicles/wheels/pack/wheel_09.glb
+wheel_10	0.5	0.426	9384	res://assets/vehicles/wheels/pack/wheel_10.glb

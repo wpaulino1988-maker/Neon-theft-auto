@@ -1,16 +1,24 @@
 class_name PauseSettingsMenu
 extends CanvasLayer
-## Pause, Save/Load (3 slots), Display/Audio/Density/Module Settings, and Controls menu (`Esc`).
+## Pause, 3-Slot Save/Load, Display/Camera/Audio/World/Module Settings, & KBM/Pad Keybind Editor.
 
 var is_open := false
 var _panel: PanelContainer
 var _status_lbl: Label
+var _slot_labels: Array[Label] = []
+var _slot_load_btns: Array[Button] = []
+var _slot_del_btns: Array[Button] = []
+var _keybinds_box: VBoxContainer
+var _keybinds_toggle_btn: Button
+var _keybinds_built := false
+var _rebind_buttons: Dictionary = {} # "action:device" -> Button
+var _rebinding_action := ""
+var _rebinding_device := ""
 
 func _ready() -> void:
 	layer = 30
 	visible = false
 	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
-
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	if theme_res != null:
@@ -19,23 +27,31 @@ func _ready() -> void:
 
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.04, 0.07, 0.72)
+	dim.color = Color(0.02, 0.04, 0.07, 0.76)
 	root.add_child(dim)
 
 	_panel = PanelContainer.new()
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -360
-	_panel.offset_top = -270
-	_panel.offset_right = 360
-	_panel.offset_bottom = 270
+	_panel.offset_left = -410
+	_panel.offset_top = -310
+	_panel.offset_right = 410
+	_panel.offset_bottom = 310
 	root.add_child(_panel)
 
+	var margin := MarginContainer.new()
+	for side: String in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 16)
+	for side: String in ["margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 12)
+	_panel.add_child(margin)
+
 	var scroll := ScrollContainer.new()
-	_panel.add_child(scroll)
+	scroll.follow_focus = true
+	margin.add_child(scroll)
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 8)
 	scroll.add_child(vb)
 
 	var title := Label.new()
@@ -43,123 +59,270 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
 
-	var resume_btn := Button.new()
-	resume_btn.text = "Resume Game"
-	resume_btn.pressed.connect(func(): toggle(false))
-	vb.add_child(resume_btn)
-
-	# 3-Slot Save / Load Row
-	var save_row := HBoxContainer.new()
-	vb.add_child(save_row)
-	for slot in [1, 2, 3]:
-		var s_btn := Button.new()
-		s_btn.text = "Save Slot %d" % slot
-		s_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		s_btn.pressed.connect(func():
-			if has_node("/root/SaveSystem"):
-				get_node("/root/SaveSystem").save_slot(slot)
-				_status_lbl.text = "Saved to Slot %d." % slot
-		)
-		save_row.add_child(s_btn)
-		var l_btn := Button.new()
-		l_btn.text = "Load %d" % slot
-		l_btn.pressed.connect(func():
-			if has_node("/root/SaveSystem"):
-				var ok: bool = get_node("/root/SaveSystem").load_slot(slot)
-				_status_lbl.text = "Loaded Slot %d." % slot if ok else "Slot %d is empty." % slot
-		)
-		save_row.add_child(l_btn)
-
-	var sm = get_node_or_null("/root/SettingsManager")
-	if sm != null:
-		# Display mode cycle
-		var disp_btn := Button.new()
-		disp_btn.text = "Window Mode: %s (Click to Cycle)" % sm.window_mode.capitalize()
-		disp_btn.pressed.connect(func():
-			var modes := ["windowed", "borderless", "fullscreen"]
-			sm.window_mode = modes[(modes.find(sm.window_mode) + 1) % modes.size()]
-			disp_btn.text = "Window Mode: %s (Click to Cycle)" % sm.window_mode.capitalize()
-			sm.apply_all()
-			sm.save_settings()
-		)
-		vb.add_child(disp_btn)
-
-		# Traffic & Pedestrian Density Sliders (0% - 100%)
-		_add_slider(vb, "Traffic Density", sm.traffic_density, func(v: float):
-			sm.traffic_density = v
-			sm.apply_all()
-			sm.save_settings()
-		)
-		_add_slider(vb, "Pedestrian Density", sm.pedestrian_density, func(v: float):
-			sm.pedestrian_density = v
-			sm.apply_all()
-			sm.save_settings()
-		)
-		_add_slider(vb, "Master Volume", sm.master_volume, func(v: float):
-			sm.master_volume = v
-			sm.apply_all()
-			sm.save_settings()
-		)
-
-		# Optional Modules Toggles
-		var mod_row := HBoxContainer.new()
-		vb.add_child(mod_row)
-		_add_toggle(mod_row, "Combat", sm.module_combat, func(on: bool):
-			sm.module_combat = on; sm.apply_all(); sm.save_settings())
-		_add_toggle(mod_row, "Police", sm.module_police, func(on: bool):
-			sm.module_police = on; sm.apply_all(); sm.save_settings())
-		_add_toggle(mod_row, "Racing", sm.module_racing, func(on: bool):
-			sm.module_racing = on; sm.apply_all(); sm.save_settings())
-		_add_toggle(mod_row, "Exo-Suit", sm.module_flight_suit, func(on: bool):
-			sm.module_flight_suit = on; sm.apply_all(); sm.save_settings())
-
+	_btn(vb, "Resume Game", func() -> void: toggle(false))
 	_status_lbl = Label.new()
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_lbl.modulate = Color(0.35, 0.90, 0.98)
 	vb.add_child(_status_lbl)
 
-	var quit_btn := Button.new()
-	quit_btn.text = "Quit to Desktop"
-	quit_btn.pressed.connect(func(): get_tree().quit())
-	vb.add_child(quit_btn)
+	_section(vb, "SAVE SLOTS")
+	for slot: int in [1, 2, 3]:
+		var row := _hbox(vb, 6)
+		var sl_lbl := Label.new()
+		sl_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl_lbl.clip_text = true
+		row.add_child(sl_lbl)
+		_slot_labels.append(sl_lbl)
+		_btn(row, "Save", func() -> void:
+			_status_lbl.text = "Saved Slot %d." % slot if SaveSystem.save_slot(slot) else "Failed to save Slot %d." % slot
+			_refresh_slot_summaries()
+		, 74.0)
+		_slot_load_btns.append(_btn(row, "Load", func() -> void:
+			if SaveSystem.load_slot(slot):
+				_status_lbl.text = "Loaded Slot %d." % slot
+				toggle(false)
+			else:
+				_status_lbl.text = "Slot %d is empty." % slot
+		, 74.0))
+		_slot_del_btns.append(_btn(row, "Clear", func() -> void:
+			SaveSystem.delete_slot(slot)
+			_status_lbl.text = "Cleared Slot %d." % slot
+			_refresh_slot_summaries()
+		, 68.0))
 
-func _add_slider(parent: Control, label_text: String, initial: float, cb: Callable) -> void:
+	_section(vb, "DISPLAY & CAMERA")
+	var disp_row := _hbox(vb, 6)
+	_cycle(disp_row, "Window", ["windowed", "borderless", "fullscreen"], SettingsManager.window_mode, func(v: String) -> void:
+		SettingsManager.window_mode = v; _commit_settings())
+	_cycle(disp_row, "Quality", ["auto", "low", "medium", "high"], SettingsManager.graphics_quality, func(v: String) -> void:
+		SettingsManager.graphics_quality = v; _commit_settings())
+	_cycle(disp_row, "Pad Icons", ["auto", "xbox", "playstation"], SettingsManager.pad_glyph_style, func(v: String) -> void:
+		SettingsManager.pad_glyph_style = v; _commit_settings(); _refresh_rebind_labels())
+
+	var cam_toggles := _hbox(vb, 6)
+	_toggle(cam_toggles, "VSync", SettingsManager.vsync_enabled, func(on: bool) -> void: SettingsManager.vsync_enabled = on; _commit_settings())
+	_toggle(cam_toggles, "Invert Look Y", SettingsManager.invert_y, func(on: bool) -> void: SettingsManager.invert_y = on; _commit_settings())
+	_toggle(cam_toggles, "Pad Haptics", SettingsManager.haptics_enabled, func(on: bool) -> void: SettingsManager.haptics_enabled = on; _commit_settings())
+
+	_slider(vb, "Base FOV", 60.0, 105.0, 1.0, SettingsManager.base_fov, "%d°", func(v: float) -> void: SettingsManager.base_fov = v; _commit_settings())
+	_slider(vb, "Mouse Sensitivity", 0.0006, 0.0060, 0.0002, SettingsManager.mouse_sensitivity, "%.4f", func(v: float) -> void: SettingsManager.mouse_sensitivity = v; _commit_settings())
+	_slider(vb, "Gamepad Sensitivity", 0.8, 5.5, 0.1, SettingsManager.pad_sensitivity, "%.1f", func(v: float) -> void: SettingsManager.pad_sensitivity = v; _commit_settings())
+
+	_section(vb, "AUDIO & WORLD DENSITY")
+	_pct_slider(vb, "Master Volume", SettingsManager.master_volume, func(v: float) -> void: SettingsManager.master_volume = v; _commit_settings())
+	_pct_slider(vb, "SFX Volume", SettingsManager.sfx_volume, func(v: float) -> void: SettingsManager.sfx_volume = v; _commit_settings())
+	_pct_slider(vb, "Vehicle Volume", SettingsManager.vehicle_volume, func(v: float) -> void: SettingsManager.vehicle_volume = v; _commit_settings())
+	_pct_slider(vb, "Ambient Volume", SettingsManager.ambient_volume, func(v: float) -> void: SettingsManager.ambient_volume = v; _commit_settings())
+	_pct_slider(vb, "Traffic Density", SettingsManager.traffic_density, func(v: float) -> void: SettingsManager.traffic_density = v; _commit_settings())
+	_pct_slider(vb, "Pedestrian Density", SettingsManager.pedestrian_density, func(v: float) -> void: SettingsManager.pedestrian_density = v; _commit_settings())
+
+	_section(vb, "PLUG-IN GAMEPLAY MODULES")
+	var mod_row := _hbox(vb, 6)
+	_toggle(mod_row, "Combat", SettingsManager.module_combat, func(on: bool) -> void: SettingsManager.module_combat = on; _commit_settings())
+	_toggle(mod_row, "Police", SettingsManager.module_police, func(on: bool) -> void: SettingsManager.module_police = on; _commit_settings())
+	_toggle(mod_row, "Racing", SettingsManager.module_racing, func(on: bool) -> void: SettingsManager.module_racing = on; _commit_settings())
+	_toggle(mod_row, "Exo-Suit", SettingsManager.module_flight_suit, func(on: bool) -> void: SettingsManager.module_flight_suit = on; _commit_settings())
+
+	_section(vb, "CONTROLS & KEYBINDS")
+	_keybinds_toggle_btn = _btn(vb, "Show Key & Gamepad Bindings ▾", _toggle_keybinds_section)
+	_keybinds_box = VBoxContainer.new()
+	_keybinds_box.visible = false
+	_keybinds_box.add_theme_constant_override("separation", 5)
+	vb.add_child(_keybinds_box)
+
+	_btn(vb, "Quit to Desktop", func() -> void: get_tree().quit())
+	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
+		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
+
+func _commit_settings() -> void:
+	SettingsManager.apply_all()
+	SettingsManager.save_settings()
+
+func _hbox(parent: Control, sep: int) -> HBoxContainer:
 	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", sep)
 	parent.add_child(hb)
+	return hb
+
+func _btn(parent: Control, text: String, cb: Callable, min_w := 0.0, expand := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	if min_w > 0.0:
+		b.custom_minimum_size = Vector2(min_w, 0)
+	if expand:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if b.pressed.connect(cb) != OK:
+		push_warning("PauseSettingsMenu: connect failed (%s)" % text)
+	parent.add_child(b)
+	return b
+
+func _cycle(parent: Control, prefix: String, opts: Array[String], cur: String, cb: Callable) -> Button:
+	var state := [cur]
+	var b := Button.new()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.text = "%s: %s" % [prefix, cur.capitalize()]
+	if b.pressed.connect(func() -> void:
+		var nxt := opts[(opts.find(str(state[0])) + 1) % opts.size()]
+		state[0] = nxt
+		b.text = "%s: %s" % [prefix, nxt.capitalize()]
+		cb.call(nxt)
+	) != OK:
+		push_warning("PauseSettingsMenu: cycle connect failed (%s)" % prefix)
+	parent.add_child(b)
+	return b
+
+func _section(parent: Control, text: String) -> void:
+	parent.add_child(HSeparator.new())
 	var lbl := Label.new()
-	lbl.text = "%s: %d%%" % [label_text, int(round(initial * 100.0))]
-	lbl.custom_minimum_size = Vector2(200, 0)
+	lbl.text = text
+	lbl.modulate = Color(0.62, 0.84, 0.98)
+	parent.add_child(lbl)
+
+func _pct_slider(parent: Control, label_text: String, initial: float, cb: Callable) -> void:
+	_slider(parent, label_text, 0.0, 1.0, 0.05, initial, "%d%%", cb, 100.0)
+
+func _slider(parent: Control, label_text: String, min_v: float, max_v: float, step_v: float, initial: float, fmt: String, cb: Callable, mult := 1.0) -> void:
+	var hb := _hbox(parent, 6)
+	var lbl := Label.new()
+	lbl.text = "%s: %s" % [label_text, _fmt(fmt, initial * mult)]
+	lbl.custom_minimum_size = Vector2(215, 0)
 	hb.add_child(lbl)
 	var sl := HSlider.new()
-	sl.min_value = 0.0
-	sl.max_value = 1.0
-	sl.step = 0.05
+	sl.min_value = min_v
+	sl.max_value = max_v
+	sl.step = step_v
 	sl.value = initial
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sl.value_changed.connect(func(v: float):
-		lbl.text = "%s: %d%%" % [label_text, int(round(v * 100.0))]
+	if sl.value_changed.connect(func(v: float) -> void:
+		lbl.text = "%s: %s" % [label_text, _fmt(fmt, v * mult)]
 		cb.call(v)
-	)
+	) != OK:
+		push_warning("PauseSettingsMenu: slider connect failed")
 	hb.add_child(sl)
 
-func _add_toggle(parent: Control, title: String, initial: bool, cb: Callable) -> void:
+func _fmt(fmt: String, val: float) -> String:
+	return (fmt % int(round(val))) if fmt.contains("%d") else (fmt % val)
+
+func _toggle(parent: Control, title: String, initial: bool, cb: Callable) -> void:
 	var chk := CheckButton.new()
 	chk.text = title
 	chk.button_pressed = initial
 	chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chk.toggled.connect(cb)
+	if chk.toggled.connect(cb) != OK:
+		push_warning("PauseSettingsMenu: toggle connect failed")
 	parent.add_child(chk)
 
-func toggle(force_state = null) -> void:
-	var next := not is_open if force_state == null else bool(force_state)
-	is_open = next
+func _refresh_slot_summaries() -> void:
+	for i: int in _slot_labels.size():
+		var has: bool = SaveSystem.has_save(i + 1)
+		_slot_labels[i].text = SaveSystem.get_slot_summary(i + 1)
+		_slot_load_btns[i].disabled = not has
+		_slot_del_btns[i].disabled = not has
+
+func _toggle_keybinds_section() -> void:
+	if not _keybinds_built:
+		_build_keybinds_section()
+	_keybinds_box.visible = not _keybinds_box.visible
+	_keybinds_toggle_btn.text = "Hide Key & Gamepad Bindings ▴" if _keybinds_box.visible else "Show Key & Gamepad Bindings ▾"
+	if _keybinds_box.visible:
+		_refresh_rebind_labels()
+		UiNav.apply(_panel)
+		_keybinds_toggle_btn.grab_focus()
+
+func _build_keybinds_section() -> void:
+	_keybinds_built = true
+	_btn(_keybinds_box, "Reset All Controls to Defaults", func() -> void:
+		_cancel_rebind()
+		InputManager.reset_defaults()
+		_status_lbl.text = "Controls reset to defaults."
+	)
+	for grp: String in InputManager.group_order:
+		var entries: Array[Dictionary] = InputManager.actions_in_group(grp)
+		if entries.is_empty():
+			continue
+		var glbl := Label.new()
+		glbl.text = "— %s —" % grp.to_upper()
+		glbl.modulate = Color(0.96, 0.80, 0.36)
+		_keybinds_box.add_child(glbl)
+		for entry: Dictionary in entries:
+			var act := str(entry.get("name", ""))
+			var row := _hbox(_keybinds_box, 6)
+			var albl := Label.new()
+			albl.text = str(entry.get("label", act))
+			albl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(albl)
+			_rebind_buttons[act + ":kb"] = _btn(row, "", func() -> void: _begin_rebind(act, "kb"), 145.0)
+			_rebind_buttons[act + ":pad"] = _btn(row, "", func() -> void: _begin_rebind(act, "pad"), 145.0)
+
+func _begin_rebind(action_name: String, device: String) -> void:
+	_rebinding_action = action_name
+	_rebinding_device = device
+	_refresh_rebind_labels()
+	_status_lbl.text = "Listening for %s (%s) — Press Esc to cancel." % [InputManager.label_for(action_name), device.to_upper()]
+
+func _cancel_rebind() -> void:
+	if _rebinding_action == "":
+		return
+	_rebinding_action = ""
+	_rebinding_device = ""
+	_refresh_rebind_labels()
+
+func _refresh_rebind_labels() -> void:
+	if not _keybinds_built:
+		return
+	for k: String in _rebind_buttons:
+		var parts := k.split(":")
+		var btn: Button = _rebind_buttons[k] as Button
+		if parts.size() != 2 or btn == null:
+			continue
+		if parts[0] == _rebinding_action and parts[1] == _rebinding_device:
+			btn.text = "Press %s..." % ("Key/Mouse" if parts[1] == "kb" else "Pad Btn")
+		else:
+			btn.text = ("KB: " if parts[1] == "kb" else "Pad: ") + InputManager.binding_text(parts[0], parts[1])
+
+func _finish_rebind(dev: String, ev: InputEvent) -> void:
+	var act := _rebinding_action
+	_rebinding_action = ""
+	_rebinding_device = ""
+	InputManager.rebind(act, dev, ev)
+	_status_lbl.text = "Bound %s -> %s" % [InputManager.label_for(act), InputManager.binding_text(act, dev)]
+	get_viewport().set_input_as_handled()
+
+func toggle(force_state: Variant = null) -> void:
+	is_open = not is_open if force_state == null else bool(force_state)
 	visible = is_open
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null:
-		gs.set_paused(is_open)
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if is_open else Input.MOUSE_MODE_CAPTURED)
+	_cancel_rebind()
+	if is_open:
+		_status_lbl.text = ""
+		_refresh_slot_summaries()
+		if _keybinds_built and _keybinds_box.visible:
+			_refresh_rebind_labels()
+		GameSession.open_modal("pause")
+		UiNav.apply(_panel)
+	else:
+		GameSession.close_modal("pause")
+
+func _input(event: InputEvent) -> void:
+	if not is_open or _rebinding_action == "":
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		if (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+			_status_lbl.text = "Rebind cancelled."
+			_cancel_rebind()
+			get_viewport().set_input_as_handled()
+		elif _rebinding_device == "kb":
+			_finish_rebind("kb", event)
+	elif _rebinding_device == "kb" and event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		_finish_rebind("kb", event)
+	elif _rebinding_device == "pad" and event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed:
+		_finish_rebind("pad", event)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
+		if not is_open and GameSession.has_open_modal():
+			return
 		toggle()
+		get_viewport().set_input_as_handled()
+	elif is_open and event.is_action_pressed("ui_cancel"):
+		toggle(false)
 		get_viewport().set_input_as_handled()

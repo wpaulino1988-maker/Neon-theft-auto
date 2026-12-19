@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## banking roll, pitch climb/dive, runway takeoff & landing, and mid-air bailout.
 
 @export var display_name := "Horizon 787 Airliner"
+@export var model_id := ""
 @export var max_speed := 92.0
 @export var takeoff_speed := 24.0
 
@@ -11,25 +12,52 @@ const MODEL_PATH := "res://assets/vehicles/plane_787/scene.gltf"
 static var _plane_scene: PackedScene = null
 
 var driver: Node3D = null
+var max_hp := 1200.0
+var hp := 1200.0
+var wrecked := false
 var throttle := 0.0
 var _speed := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
 var _roll := 0.0
+var _size_m := Vector3(12.0, 3.6, 16.0)
+var _npc_sensor: VehicleNpcHitSensor = null
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
-	collision_mask = PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE
+	collision_mask = PhysicsLayers.VEHICLE_MASK
 	_yaw = rotation.y
 	_build_plane()
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").register_vehicle(self)
+	_npc_sensor = VehicleNpcHitSensor.new()
+	_npc_sensor.name = &"VehicleNpcHitSensor"
+	add_child(_npc_sensor)
+	_npc_sensor.configure(self, VehicleNpcHitSensor.VehicleKind.PLANE, 1.0, _size_m)
+	WorldRegistry.register_vehicle(self)
 
 func _exit_tree() -> void:
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").unregister_vehicle(self)
+	if driver != null:
+		AudioManager.set_jet_loop(false)
+	WorldRegistry.unregister_vehicle(self)
 
 func _build_plane() -> void:
+	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
+		var entry := VehicleVisuals.load_vehicle_entry(model_id)
+		if str(entry.get("category", "")) == "flying_car":
+			takeoff_speed = 8.0
+		var body := VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
+		if body != null:
+			body.name = "PlaneVisual"
+			add_child(body)
+			var sz: Array = entry.get("godot_size_m", [12.0, 3.6, 16.0])
+			_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+			var glb_col := CollisionShape3D.new()
+			var glb_box := BoxShape3D.new()
+			glb_box.size = _size_m
+			glb_col.shape = glb_box
+			glb_col.position = Vector3(0.0, _size_m.y * 0.5, 0.0)
+			add_child(glb_col)
+			return
+
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(12.0, 3.6, 16.0)
@@ -50,13 +78,33 @@ func _build_plane() -> void:
 		Build.put_box(self, Vector3(16.0, 0.3, 2.8), Vector3(0, 2.0, 0.5), white)
 		Build.put_box(self, Vector3(0.3, 3.2, 2.4), Vector3(0, 3.8, -6.4), blue)
 
+func repair_full() -> void:
+	wrecked = false
+	hp = max_hp
+	for ch in find_children("*", "MeshInstance3D", true, false):
+		(ch as MeshInstance3D).material_override = null
+
+func take_damage(amount: float) -> void:
+	if wrecked:
+		return
+	set_physics_process(true)
+	hp = maxf(0.0, hp - amount)
+	if hp <= 0.0:
+		wrecked = true
+		VehicleSpawner.eject_and_scorch(driver, self, 25.0)
+
 func enter_seat(actor: Node3D) -> void:
+	if wrecked:
+		return
 	driver = actor
+	set_physics_process(true)
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
 	throttle = 0.0
-	return global_position + global_transform.basis.x * 5.0 + Vector3(0.0, 1.2, 0.0)
+	set_physics_process(true)
+	AudioManager.set_jet_loop(false)
+	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.5, _size_m.y + 1.4, 1.2, 1.2)
 
 func get_telemetry() -> Dictionary:
 	return {
@@ -64,44 +112,46 @@ func get_telemetry() -> Dictionary:
 		"name": display_name,
 		"speed_mps": velocity.length(),
 		"altitude_m": global_position.y,
+		"hp_pct": hp / maxf(1.0, max_hp),
 		"throttle": throttle,
-		"cam_dist": 22.0,
-		"cam_offset": Vector3(0.0, 4.2, 0.0),
-		"fpv_offset": Vector3(0.0, 2.6, 5.5),
+		"cam_dist": maxf(8.5, maxf(_size_m.x, _size_m.z) * 1.35),
+		"cam_offset": Vector3(0.0, maxf(1.8, _size_m.y * 0.9), 0.0),
+		"fpv_offset": Vector3(0.0, maxf(1.3, _size_m.y * 0.72), _size_m.z * 0.34),
 	}
 
 func _physics_process(delta: float) -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null and (gs.paused or not gs.started):
+	if GameSession.paused or not GameSession.started:
 		return
 
-	if driver == null:
+	if driver == null or wrecked:
 		_speed = move_toward(_speed, 0.0, 14.0 * delta)
 		velocity = global_transform.basis.z * _speed + Vector3(0.0, -9.8 if not is_on_floor() else 0.0, 0.0)
 		move_and_slide()
+		if is_on_floor() and _speed < 0.01:
+			_speed = 0.0
+			velocity = Vector3.ZERO
+			set_physics_process(false)
+		return
+
+func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked:
 		return
 
 	# Throttle up/down via Sprint/Jump or Gamepad triggers
-	if Input.is_action_pressed("sprint") or Input.is_action_pressed("jump"):
+	if cmd.sprint or cmd.jump_pressed:
 		throttle = minf(1.0, throttle + 0.55 * delta)
-	elif Input.is_action_pressed("crouch"):
+	elif cmd.crouch_pressed:
 		throttle = maxf(0.0, throttle - 0.65 * delta)
-	if has_node("/root/Gamepad"):
-		var gp = get_node("/root/Gamepad")
-		if gp.trigger_r() > 0.05:
-			throttle = minf(1.0, throttle + gp.trigger_r() * 0.65 * delta)
-		if gp.trigger_l() > 0.05:
-			throttle = maxf(0.0, throttle - gp.trigger_l() * 0.75 * delta)
+	if cmd.trigger_r > 0.05:
+		throttle = minf(1.0, throttle + cmd.trigger_r * 0.65 * delta)
+	if cmd.trigger_l > 0.05:
+		throttle = maxf(0.0, throttle - cmd.trigger_l * 0.75 * delta)
 
-	var pitch_in := Input.get_axis("move_forward", "move_back")
-	var roll_in := Input.get_axis("move_right", "move_left")
-	if has_node("/root/Gamepad"):
-		var ls: Vector2 = get_node("/root/Gamepad").left_stick()
-		if ls.length() > 0.05:
-			roll_in = -ls.x
-			pitch_in = ls.y
+	var pitch_in: float = cmd.move_vec.y
+	var roll_in: float = cmd.steer
 
 	_speed = lerpf(_speed, throttle * max_speed, 0.9 * delta)
+	AudioManager.set_jet_loop(true, throttle)
 	var airborne := not is_on_floor() or _speed >= takeoff_speed
 
 	if airborne:

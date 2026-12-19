@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://core/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/world/base_island_world.tscn" id="2_world"]
@@ -14,7 +14,6 @@
 [ext_resource type="Script" path="res://core/ui/world_map_screen.gd" id="12_map"]
 [ext_resource type="Script" path="res://core/ui/pause_settings_menu.gd" id="13_pause"]
 [ext_resource type="Script" path="res://core/ui/sandbox_quick_menu.gd" id="14_sandbox"]
-[ext_resource type="Script" path="res://core/ui/touch_hud.gd" id="15_touch"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -62,6 +61,3 @@ script = ExtResource("13_pause")
 
 [node name="SandboxQuickMenu" type="CanvasLayer" parent="UI"]
 script = ExtResource("14_sandbox")
-
-[node name="TouchHUD" type="CanvasLayer" parent="UI"]
-script = ExtResource("15_touch")

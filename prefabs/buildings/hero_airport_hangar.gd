@@ -10,8 +10,8 @@ func _init() -> void:
 	poi_color = Color(0.35, 0.76, 0.98)
 
 func _build_structure(root: Node3D) -> void:
-	var hull := Build.metal(Color(0.76, 0.80, 0.84), 0.55, 0.42)
-	var floor_mat := Build.matte(Color(0.46, 0.48, 0.50), 0.82)
+	var hull := Build.facade(Color(0.84, 0.88, 0.92), "industrial")
+	var floor_mat := Build.facade(Color(0.68, 0.70, 0.72), "concrete")
 	var stripe := Build.matte(Color(0.96, 0.74, 0.12), 0.55)
 
 	# Massive 38m x 32m floor apron

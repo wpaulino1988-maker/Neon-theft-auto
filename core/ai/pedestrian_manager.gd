@@ -4,61 +4,141 @@ extends Node3D
 ## Scaled smoothly from 0 to MAX_PEDS by SettingsManager.pedestrian_density.
 
 const MAX_PEDS := 32
+const PREWARM_COUNT := 2
+const LOD0_DIST_SQ := 90.0 * 90.0
+const CULL_DIST_SQ := 175.0 * 175.0
 
 var _peds: Array[PedestrianAgent] = []
-var _timer := 0.0
+var _pool: NodePool = null
+var _factory_idx: int = 0
+var _timer: float = 0.0
+var _lod_timer: float = 0.0
+
+
+func _ready() -> void:
+	_pool = NodePool.new(self, _create_ped, Callable(), _on_ped_release)
+	_pool.prewarm(PREWARM_COUNT)
+
+
+func _create_ped() -> PedestrianAgent:
+	var ped := PedestrianAgent.new()
+	ped._pooled = true
+	if _factory_idx < PREWARM_COUNT:
+		ped.gender_override = 0
+		ped.model_kind_override = Human.DEFAULT_KIND
+	_factory_idx += 1
+	if ped.pool_return_requested.connect(_on_ped_return_requested) != OK:
+		push_warning("PedestrianManager: failed to connect pool_return_requested")
+	return ped
+
+
+func _on_ped_release(n: Node) -> void:
+	var ped: PedestrianAgent = n as PedestrianAgent
+	if ped != null:
+		ped.reset_pooled_state()
+
+
+func _on_ped_return_requested(ped: PedestrianAgent) -> void:
+	_release_ped(ped)
+
+
+func _release_ped(ped: PedestrianAgent) -> void:
+	var idx: int = _peds.find(ped)
+	if idx != -1:
+		_peds.remove_at(idx)
+	if _pool != null:
+		_pool.release(ped)
+
 
 func _process(delta: float) -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null and (gs.paused or not gs.started):
+	if GameSession.paused or not GameSession.started:
 		return
+	_lod_timer += delta
 	_timer += delta
-	if _timer < 1.5:
-		return
-	_timer = 0.0
-	_sync_population()
+	if _timer >= 1.5:
+		_timer = 0.0
+		_lod_timer = 0.0
+		_update_lod()
+		_sync_population()
+	elif _lod_timer >= 0.5:
+		_lod_timer = 0.0
+		_update_lod()
 
-func _sync_population() -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	var focus: Vector3 = gs.active_pawn.global_position if (gs != null and gs.active_pawn != null) else Vector3.ZERO
 
-	# Prune freed or far-away pedestrians (>160m)
+func _update_lod() -> void:
+	var focus: Vector3 = GameSession.active_pawn.global_position if is_instance_valid(GameSession.active_pawn) else Vector3.ZERO
 	for i in range(_peds.size() - 1, -1, -1):
-		var p := _peds[i]
+		var p: PedestrianAgent = _peds[i]
 		if not is_instance_valid(p):
 			_peds.remove_at(i)
-		elif p.global_position.distance_to(focus) > 165.0:
-			p.queue_free()
+			continue
+		var d2: float = p.global_position.distance_squared_to(focus)
+		if d2 > CULL_DIST_SQ:
 			_peds.remove_at(i)
+			if _pool != null:
+				_pool.release(p)
+		elif d2 >= LOD0_DIST_SQ:
+			p.set_ai_lod(1)
+		else:
+			p.set_ai_lod(0)
 
-	var density := 0.65
-	if has_node("/root/SettingsManager"):
-		density = get_node("/root/SettingsManager").pedestrian_density
-	var target_count := int(round(float(MAX_PEDS) * clampf(density, 0.0, 1.0)))
+
+func _sync_population() -> void:
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
+
+	var density: float = SettingsManager.pedestrian_density
+	var target_count: int = int(round(float(MAX_PEDS) * clampf(density, 0.0, 1.0)))
 
 	while _peds.size() > target_count:
 		var p: PedestrianAgent = _peds.pop_back()
-		if is_instance_valid(p):
-			p.queue_free()
+		if is_instance_valid(p) and _pool != null:
+			_pool.release(p)
 
-	if _peds.size() >= target_count:
+	if _peds.size() >= target_count or _pool == null:
 		return
 
-	var wr = get_node_or_null("/root/WorldRegistry")
-	var spawned := 0
-	for _attempt in 8:
+	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
+	var has_fwd: bool = fwd != Vector3.ZERO
+	var base_ang: float = atan2(fwd.z, fwd.x) if has_fwd else 0.0
+	var half_cone: float = deg_to_rad(70.0)
+
+	var spawned: int = 0
+	for _attempt in 16:
 		if _peds.size() >= target_count or spawned >= 3:
 			break
-		var ang := randf_range(0.0, TAU)
-		var dist := randf_range(24.0, 95.0)
-		var sx := focus.x + cos(ang) * dist
-		var sz := focus.z + sin(ang) * dist
-		var sy: float = wr.get_terrain_height(sx, sz) if wr != null else 1.5
+		var ang: float = (base_ang + randf_range(-half_cone, half_cone)) if has_fwd else randf_range(0.0, TAU)
+		var dist: float = randf_range(28.0, 110.0)
+		var sx: float = focus.x + cos(ang) * dist
+		var sz: float = focus.z + sin(ang) * dist
+		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
 		if sy < 0.7:
 			continue # Don't spawn pedestrians underwater
-		var ped := PedestrianAgent.new()
-		add_child(ped)
-		ped.global_position = Vector3(sx, sy + 0.25, sz)
-		ped._home = ped.global_position
+		var spawn_pt := Vector3(sx, sy + 0.25, sz)
+		if WorldRegistry.is_point_on_road(spawn_pt, 1.5):
+			continue # Keep pedestrians off asphalt carriageways
+		var ped: PedestrianAgent = _pool.acquire() as PedestrianAgent
+		if ped == null:
+			break
+		ped.reset_for_spawn(spawn_pt)
+		if dist >= 90.0:
+			ped.set_ai_lod(1)
 		_peds.append(ped)
 		spawned += 1
+
+
+func get_pool_stats() -> Dictionary:
+	var t0: int = 0
+	var t1: int = 0
+	for p in _peds:
+		if is_instance_valid(p):
+			if p._ai_lod == 0:
+				t0 += 1
+			else:
+				t1 += 1
+	return {
+		"active": _pool.active_count() if _pool != null else _peds.size(),
+		"pooled": _pool.pooled_count() if _pool != null else 0,
+		"t0": t0,
+		"t1": t1,
+	}

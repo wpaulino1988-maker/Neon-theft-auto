@@ -11,6 +11,7 @@ var _players_3d: Array[AudioStreamPlayer3D] = []
 var _next_3d: int = 0
 
 var _ambient_player: AudioStreamPlayer
+var _weather_player: AudioStreamPlayer
 var _engine_player: AudioStreamPlayer
 var _jet_player: AudioStreamPlayer
 
@@ -53,11 +54,19 @@ func _ready() -> void:
 	_jet_player.volume_db = -16.0
 	add_child(_jet_player)
 
-	if has_node("/root/SettingsManager"):
-		SettingsManager._apply_audio()
+	_weather_player = AudioStreamPlayer.new()
+	_weather_player.bus = &"Ambient"
+	_weather_player.volume_db = -22.0
+	add_child(_weather_player)
+
+	SettingsManager._apply_audio()
+	if GameSession.weather_changed.connect(set_weather_ambience) != OK:
+		push_warning("AudioManager: failed to connect weather_changed")
+	set_weather_ambience(GameSession.weather)
+	start_ambient()
 
 func _setup_buses() -> void:
-	for bname in ["SFX", "Vehicles", "Ambient", "UI"]:
+	for bname: String in ["SFX", "Vehicles", "Ambient", "UI"]:
 		if AudioServer.get_bus_index(bname) < 0:
 			var idx := AudioServer.bus_count
 			AudioServer.add_bus(idx)
@@ -80,9 +89,9 @@ func _bake_procedural() -> void:
 	_streams["missile"] = _noise(0.45, 0.8)
 
 func _load_combat_banks() -> void:
-	for k in ["pistol", "revolver", "smg", "rifle", "shotgun", "sniper", "repulsor"]:
+	for k: String in ["pistol", "revolver", "smg", "rifle", "shotgun", "sniper", "repulsor"]:
 		var arr: Array = []
-		var prefix := ("repulsor" if k == "repulsor" else "gun_" + k)
+		var prefix: String = ("repulsor" if k == "repulsor" else "gun_" + str(k))
 		for i in 3:
 			var path := "res://assets/audio/%s_%d.wav" % [prefix, i]
 			if ResourceLoader.exists(path):
@@ -94,13 +103,29 @@ func _load_combat_banks() -> void:
 	if ResourceLoader.exists("res://assets/audio/gun_generic.wav"):
 		_streams["gun_generic"] = load("res://assets/audio/gun_generic.wav")
 
+func play_sfx(id: String, volume_db := -4.0, pitch := 1.0) -> void:
+	var key := id.to_lower()
+	if key == "explosion" or key == "explode":
+		play_explode()
+	elif _banks.has(key):
+		play_gunshot(key)
+	elif key == "punch":
+		play_2d("hit", volume_db, pitch)
+	else:
+		play_2d(id, volume_db, pitch)
+
 func play_2d(id: String, volume_db := -4.0, pitch := 1.0, bus := &"SFX") -> void:
 	if _muted or not _streams.has(id):
+		return
+	play_stream_2d(_streams[id] as AudioStream, volume_db, pitch, bus)
+
+func play_stream_2d(stream: AudioStream, volume_db := -3.0, pitch := 1.0, bus := &"SFX") -> void:
+	if _muted or stream == null or _players_2d.is_empty():
 		return
 	var p := _players_2d[_next_2d]
 	_next_2d = (_next_2d + 1) % _players_2d.size()
 	p.bus = bus
-	p.stream = _streams[id]
+	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
 	p.play()
@@ -158,6 +183,29 @@ func play_explode(world_pos := Vector3.INF) -> void:
 func start_ambient() -> void:
 	if not _muted and not _ambient_player.playing:
 		_ambient_player.play()
+	if not _muted and _weather_player != null and _weather_player.stream != null and not _weather_player.playing:
+		_weather_player.play()
+
+func set_weather_ambience(weather: String) -> void:
+	if _weather_player == null:
+		return
+	var ogg_path := "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_02.ogg"
+	var vol := -24.0
+	if weather == "rain":
+		ogg_path = "res://assets/audio/ambience/audio/ogg/rain_heavy/rain_heavy_01.ogg"
+		vol = -16.0
+	elif weather == "overcast":
+		ogg_path = "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_01.ogg"
+		vol = -20.0
+	if ResourceLoader.exists(ogg_path):
+		var s := load(ogg_path) as AudioStream
+		if s != null:
+			if s is AudioStreamOggVorbis:
+				(s as AudioStreamOggVorbis).loop = true
+			_weather_player.stream = s
+			_weather_player.volume_db = vol
+			if not _muted and not _weather_player.playing:
+				_weather_player.play()
 
 func set_engine_loop(active: bool, speed_frac := 0.0) -> void:
 	if _muted or not active:
@@ -184,6 +232,8 @@ func set_muted(m: bool) -> void:
 	AudioServer.set_bus_mute(0, _muted)
 	if _muted:
 		_ambient_player.stop()
+		if _weather_player != null:
+			_weather_player.stop()
 		_engine_player.stop()
 		_jet_player.stop()
 
@@ -200,7 +250,7 @@ func _wav(data: PackedByteArray, loop := false) -> AudioStreamWAV:
 	if loop:
 		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		st.loop_begin = 0
-		st.loop_end = data.size() / 2 - 1
+		st.loop_end = (data.size() >> 1) - 1
 	return st
 
 func _tone(freq: float, dur: float, wave: String, vol: float) -> AudioStreamWAV:
@@ -240,7 +290,7 @@ func _drone(freqs: Array, dur: float, vol: float) -> AudioStreamWAV:
 	data.resize(n * 2)
 	for i in n:
 		var s := 0.0
-		for f in freqs:
+		for f: float in freqs:
 			s += sin(float(i) / MIX_RATE * float(f) * TAU)
 		s /= float(freqs.size())
 		data.encode_s16(i * 2, int(clampf(s * vol, -1.0, 1.0) * 32767.0))

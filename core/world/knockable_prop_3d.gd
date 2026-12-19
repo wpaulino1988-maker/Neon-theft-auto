@@ -4,10 +4,12 @@ extends RigidBody3D
 ## Sleeps at zero CPU cost until struck by a vehicle, player, or explosion, and is placed
 ## on PhysicsLayers.PROP (Layer 6) so the camera SpringArm3D never jitters off street furniture.
 
-@export_enum("lamppost", "hydrant", "cone", "barrier", "crate", "trash_can") var prop_type := "lamppost"
+@export_enum("lamppost", "hydrant", "cone", "barrier", "crate", "trash_can", "rusty_car") var prop_type := "lamppost"
+@export var model_path := ""
 
 var _spawn_transform: Transform3D
 var _reset_timer := 0.0
+var _far_accum: float = 0.0
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.PROP
@@ -18,12 +20,59 @@ func _ready() -> void:
 	angular_damp = 0.35
 	_spawn_transform = global_transform
 	_build_visual_and_shape()
+	if sleeping_state_changed.connect(func() -> void: set_physics_process(not sleeping)) != OK:
+		push_warning("KnockableProp3D: failed to connect sleeping_state_changed")
+	set_physics_process(false)
 
 func _build_visual_and_shape() -> void:
 	if get_child_count() > 0:
 		return
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
+	var glb_path := model_path
+	if glb_path == "":
+		match prop_type:
+			"rusty_car":
+				glb_path = "res://assets/props_env/prop_old_rusty_car.glb"
+			"hydrant":
+				if ResourceLoader.exists("res://assets/props_world/fire_hydrant_hq.glb"):
+					glb_path = "res://assets/props_world/fire_hydrant_hq.glb"
+			"trash_can":
+				if ResourceLoader.exists("res://assets/props_world/trash_bin_hq.glb"):
+					glb_path = "res://assets/props_world/trash_bin_hq.glb"
+			"lamppost":
+				if ResourceLoader.exists("res://assets/props_world/streetlamp_modern.glb"):
+					glb_path = "res://assets/props_world/streetlamp_modern.glb"
+	if glb_path != "":
+		var mesh := VehicleVisuals.instantiate_glb(glb_path)
+		if mesh != null:
+			WorldPropAssets.apply_materials_to_node(mesh)
+			add_child(mesh)
+			match prop_type:
+				"rusty_car":
+					mass = 1400.0
+					shape.size = Vector3(1.62, 1.14, 4.50)
+					col.position = Vector3(0.0, 0.57, 0.0)
+				"hydrant":
+					mass = 45.0
+					shape.size = Vector3(0.42, 0.88, 0.42)
+					col.position = Vector3(0.0, 0.44, 0.0)
+				"trash_can":
+					mass = 24.0
+					shape.size = Vector3(0.58, 0.96, 0.58)
+					col.position = Vector3(0.0, 0.48, 0.0)
+				"lamppost":
+					mass = 85.0
+					shape.size = Vector3(0.36, 7.1, 0.36)
+					col.position = Vector3(0.0, 3.55, 0.0)
+				_:
+					mass = 45.0
+					shape.size = Vector3(1.0, 1.0, 1.0)
+					col.position = Vector3(0.0, 0.5, 0.0)
+			col.shape = shape
+			add_child(col)
+			_apply_visual_culling_tree(self)
+			return
 	match prop_type:
 		"lamppost":
 			mass = 85.0
@@ -73,23 +122,62 @@ func _build_visual_and_shape() -> void:
 				Build.metal(Color(0.28, 0.34, 0.30), 0.6, 0.45))
 	col.shape = shape
 	add_child(col)
+	_apply_visual_culling_tree(self)
+
+func _apply_visual_culling_tree(node: Node) -> void:
+	var is_car := prop_type == "rusty_car"
+	var cull_dist := 280.0 if is_car else 140.0
+	if node is GeometryInstance3D:
+		var gi := node as GeometryInstance3D
+		gi.visibility_range_end = cull_dist
+		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if not is_car:
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for ch in node.get_children():
+		_apply_visual_culling_tree(ch)
+
+func _get_focus_pos() -> Variant:
+	if is_instance_valid(GameSession.active_pawn):
+		return GameSession.active_pawn.global_position
+	if is_instance_valid(GameSession.player):
+		return GameSession.player.global_position
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		return cam.global_position
+	return null
 
 func _physics_process(delta: float) -> void:
 	if sleeping:
 		return
-	if global_position.distance_to(_spawn_transform.origin) > 1.8:
+	_far_accum += delta
+	if _far_accum >= 0.5:
+		_far_accum = 0.0
+		var focus: Variant = _get_focus_pos()
+		if focus is Vector3:
+			var dist_sq := global_position.distance_squared_to(focus as Vector3)
+			if dist_sq > 120.0 * 120.0:
+				if global_position.distance_squared_to(_spawn_transform.origin) > 1.8 * 1.8:
+					_reset_prop()
+				else:
+					linear_velocity = Vector3.ZERO
+					angular_velocity = Vector3.ZERO
+					sleeping = true
+					set_physics_process(false)
+				return
+	if global_position.distance_squared_to(_spawn_transform.origin) > 1.8 * 1.8:
 		_reset_timer += delta
 		if _reset_timer > 45.0:
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null and gs.active_pawn != null:
-				if gs.active_pawn.global_position.distance_to(_spawn_transform.origin) > 95.0:
-					_reset_prop()
+			if is_instance_valid(GameSession.active_pawn) and GameSession.active_pawn.global_position.distance_squared_to(_spawn_transform.origin) > 95.0 * 95.0:
+				_reset_prop()
 	else:
 		_reset_timer = 0.0
 
 func _reset_prop() -> void:
 	_reset_timer = 0.0
+	_far_accum = 0.0
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	global_transform = _spawn_transform
 	sleeping = true
+	set_physics_process(false)

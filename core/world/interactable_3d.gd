@@ -7,6 +7,17 @@ extends Area3D
 
 signal interacted(actor: Node3D)
 
+const ACT_HEAL: StringName = &"heal"
+const ACT_REST: StringName = &"rest"
+const ACT_DINER_EAT: StringName = &"diner_eat"
+const ACT_BANK_VAULT: StringName = &"bank_vault"
+const ACT_SHOP_BROWSE: StringName = &"shop_browse"
+const ACT_CLUB_DJ: StringName = &"club_dj"
+const ACT_ROB_REGISTER: StringName = &"rob_register"
+const ACT_PIT_SERVICE: StringName = &"pit_service"
+const ACT_GAS_PUMP: StringName = &"gas_pump"
+const ACT_CAR_WASH: StringName = &"car_wash"
+
 @export var prompt_text := "Interact"
 @export var action_id := "generic"
 @export var trigger_radius := 2.4:
@@ -14,8 +25,10 @@ signal interacted(actor: Node3D)
 		trigger_radius = maxf(0.5, v)
 		_sync_shape()
 @export var enabled := true
+@export var cooldown_sec := 0.0
 
 var _shape: CollisionShape3D
+var _cooldown_until_ms := 0
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.INTERACTABLE
@@ -37,30 +50,68 @@ func _sync_shape() -> void:
 	sph.radius = trigger_radius
 	_shape.shape = sph
 
+func can_interact(_actor: Node3D) -> bool:
+	return enabled
+
+func get_prompt(_actor: Node3D) -> String:
+	var rem_ms := _cooldown_until_ms - Time.get_ticks_msec()
+	if rem_ms > 0:
+		return "%s (Locked %ds)" % [prompt_text, int(ceil(float(rem_ms) / 1000.0))]
+	return prompt_text
+
 func trigger(actor: Node3D) -> void:
-	if not enabled:
+	if not can_interact(actor):
 		return
 	interacted.emit(actor)
-	if has_node("/root/GameSession"):
-		var gs = get_node("/root/GameSession")
-		match action_id:
-			"heal", "rest", "diner_eat":
-				if actor.has_method("heal_full"):
-					actor.heal_full()
-				gs.notify("%s — Health & Stamina restored." % prompt_text, 2.8, "info")
-			"bank_vault":
-				gs.cash += 2500
-				gs.notify("Vault Terminal accessed (+$2,500 sandbox test funds).", 3.2, "info")
-			"garage_repair":
-				gs.notify("Auto Lift ready — bring any vehicle inside to repair/tune.", 3.0, "info")
-			"shop_browse":
-				gs.notify("24/7 Market Counter — hook your Life-Sim inventory here.", 3.0, "info")
-			"precinct_desk":
-				var pm = gs.get_module("police")
-				if pm != null and pm.has_method("clear_wanted"):
-					pm.clear_wanted()
-				gs.notify("Precinct Desk — Wanted status cleared.", 2.8, "info")
-			"club_dj":
-				gs.notify("Neon Lounge Booth — music & nightlife hook ready.", 2.8, "info")
-			_:
-				gs.notify(prompt_text, 2.5, "info")
+	var gs: Node = get_node_or_null("/root/GameSession")
+	if gs != null:
+		var act := StringName(action_id)
+		gs.emit_signal("interaction_triggered", actor, self, act)
+		match act:
+			ACT_HEAL, ACT_REST, ACT_DINER_EAT:
+				if actor != null and actor.has_method("heal_full"):
+					actor.call("heal_full")
+				gs.call("notify", "%s — Health & Stamina restored." % prompt_text, 2.8, "info")
+			ACT_BANK_VAULT:
+				gs.set("cash", int(gs.get("cash")) + 2500)
+				gs.call("notify", "Vault Terminal accessed (+$2,500 sandbox test funds).", 3.2, "info")
+			ACT_SHOP_BROWSE:
+				gs.call("notify", "24/7 Market Counter — hook your Life-Sim inventory here.", 3.0, "info")
+			ACT_CLUB_DJ:
+				gs.call("notify", "Neon Lounge Booth — music & nightlife hook ready.", 2.8, "info")
+			ACT_ROB_REGISTER:
+				if Time.get_ticks_msec() < _cooldown_until_ms:
+					gs.call("notify", "Register empty — clerk hit lockdown!", 2.6, "warn")
+					return
+				_cooldown_until_ms = Time.get_ticks_msec() + 180_000
+				var loot := randi_range(450, 1200)
+				gs.set("cash", int(gs.get("cash")) + loot)
+				gs.emit_signal("crime_committed", &"store_robbery", global_position, 2)
+				gs.call("notify", "Grabbed $%d! Police alerted!" % loot, 3.2, "warn")
+			ACT_PIT_SERVICE, ACT_GAS_PUMP:
+				var pawn: Variant = gs.get("active_pawn")
+				if pawn is Node and (pawn as Node).has_method("repair_full"):
+					(pawn as Node).call("repair_full")
+				elif actor != null and actor.has_method("repair_full"):
+					actor.call("repair_full")
+				if actor != null and actor.has_method("heal_full"):
+					actor.call("heal_full")
+				gs.call("notify", "Vehicle serviced & health topped up.", 2.8, "info")
+			ACT_CAR_WASH:
+				var pawn: Variant = gs.get("active_pawn")
+				if pawn is Node and (pawn as Node).has_method("repair_full"):
+					(pawn as Node).call("repair_full")
+				elif actor != null and actor.has_method("repair_full"):
+					actor.call("repair_full")
+				var mods: Variant = gs.get("modules")
+				var pol: Node = (mods as Dictionary).get("police", null) if mods is Dictionary else null
+				if pol != null and pol.has_method("reduce_wanted_if_hidden"):
+					var res: int = int(pol.call("reduce_wanted_if_hidden", 1))
+					if res == 1:
+						gs.call("notify", "Vehicle washed & repaired (-1 ★)", 3.0, "info")
+					elif res == -1:
+						gs.call("notify", "Vehicle washed — lose police sight first to drop heat!", 3.0, "warn")
+					else:
+						gs.call("notify", "Vehicle washed & repaired.", 2.8, "info")
+				else:
+					gs.call("notify", "Vehicle washed & repaired.", 2.8, "info")

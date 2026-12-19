@@ -10,9 +10,9 @@ func _init() -> void:
 	poi_color = Color(0.86, 0.62, 0.24)
 
 func _build_structure(root: Node3D) -> void:
-	var steel := Build.metal(Color(0.34, 0.40, 0.46), 0.55, 0.52)
-	var floor_mat := Build.matte(Color(0.42, 0.44, 0.45), 0.88)
-	var crate_wood := Build.matte(Color(0.64, 0.46, 0.26), 0.85)
+	var steel := Build.facade(Color(0.66, 0.72, 0.78), "industrial")
+	var floor_mat := Build.facade(Color(0.68, 0.70, 0.72), "concrete")
+	var crate_wood := Build.landmark_mat("wood", Color(0.72, 0.54, 0.32), 0.85)
 	var catwalk := Build.metal(Color(0.24, 0.28, 0.32), 0.7, 0.4)
 	var accent := Build.matte(Color(0.88, 0.58, 0.12), 0.6)
 

@@ -1,0 +1,215 @@
+{
+  "count": 15,
+  "items": [
+    {
+      "id": "wildlife_bear",
+      "source": "bear",
+      "glb": "wildlife/wildlife_bear.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.961,
+        2.16,
+        2.0
+      ],
+      "tri_count": 12206,
+      "file_size_bytes": 8828924,
+      "error": null
+    },
+    {
+      "id": "wildlife_bear_animated",
+      "source": "realistic_animated_bear_3d_model",
+      "glb": "wildlife/wildlife_bear_animated.glb",
+      "animated": true,
+      "godot_size_m": [
+        1.573,
+        2.269,
+        2.1
+      ],
+      "tri_count": 7588,
+      "file_size_bytes": 8055132,
+      "error": null
+    },
+    {
+      "id": "wildlife_elk_animated",
+      "source": "realistic_animated_elk_3d_model",
+      "glb": "wildlife/wildlife_elk_animated.glb",
+      "animated": true,
+      "godot_size_m": [
+        1.808,
+        3.248,
+        2.3
+      ],
+      "tri_count": 7966,
+      "file_size_bytes": 6152496,
+      "error": null
+    },
+    {
+      "id": "wildlife_deer",
+      "source": "deer_non-commercial",
+      "glb": "wildlife/wildlife_deer.glb",
+      "animated": true,
+      "godot_size_m": [
+        1.617,
+        1.996,
+        1.7
+      ],
+      "tri_count": 113016,
+      "file_size_bytes": 12381396,
+      "error": null
+    },
+    {
+      "id": "wildlife_fox",
+      "source": "fox",
+      "glb": "wildlife/wildlife_fox.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.382,
+        0.225,
+        0.95
+      ],
+      "tri_count": 9354,
+      "file_size_bytes": 13831744,
+      "error": null
+    },
+    {
+      "id": "wildlife_rat",
+      "source": "black_rat__free_download",
+      "glb": "wildlife/wildlife_rat.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.136,
+        0.16,
+        0.25
+      ],
+      "tri_count": 31438,
+      "file_size_bytes": 31699796,
+      "error": null
+    },
+    {
+      "id": "wildlife_cat_stylized",
+      "source": "cat_cartoon_cute_by_oscar_creativo",
+      "glb": "wildlife/wildlife_cat_stylized.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.39,
+        0.753,
+        0.5
+      ],
+      "tri_count": 32382,
+      "file_size_bytes": 41381540,
+      "error": null
+    },
+    {
+      "id": "wildlife_chicken_rigged",
+      "source": "chicken_rig",
+      "glb": "wildlife/wildlife_chicken_rigged.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.399,
+        0.42,
+        0.42
+      ],
+      "tri_count": 1621,
+      "file_size_bytes": 557844,
+      "error": null
+    },
+    {
+      "id": "wildlife_crow",
+      "source": "crow",
+      "glb": "wildlife/wildlife_crow.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.121,
+        0.627,
+        0.45
+      ],
+      "tri_count": 2288,
+      "file_size_bytes": 10947232,
+      "error": null
+    },
+    {
+      "id": "wildlife_duck_animated",
+      "source": "duck_walk_free",
+      "glb": "wildlife/wildlife_duck_animated.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.495,
+        0.52,
+        0.52
+      ],
+      "tri_count": 20908,
+      "file_size_bytes": 6337616,
+      "error": null
+    },
+    {
+      "id": "wildlife_nile_crocodile",
+      "source": "nile_crocodile_swimming",
+      "glb": "wildlife/wildlife_nile_crocodile.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.879,
+        0.898,
+        4.0
+      ],
+      "tri_count": 23560,
+      "file_size_bytes": 17797952,
+      "error": null
+    },
+    {
+      "id": "wildlife_bream_fish",
+      "source": "bream_fish__dorade_royale",
+      "glb": "wildlife/wildlife_bream_fish.glb",
+      "animated": true,
+      "godot_size_m": [
+        0.11,
+        0.143,
+        0.35
+      ],
+      "tri_count": 3787,
+      "file_size_bytes": 14098036,
+      "error": null
+    },
+    {
+      "id": "wildlife_school_of_fish",
+      "source": "school_of_fish",
+      "glb": "wildlife/wildlife_school_of_fish.glb",
+      "animated": true,
+      "godot_size_m": [
+        2.366,
+        0.81,
+        2.5
+      ],
+      "tri_count": 6740,
+      "file_size_bytes": 11066216,
+      "error": null
+    },
+    {
+      "id": "creature_lycan_werewolf",
+      "source": "lycan_model_3d_free_by_oscar_creativo",
+      "glb": "wildlife/creature_lycan_werewolf.glb",
+      "animated": true,
+      "godot_size_m": [
+        1.247,
+        2.3,
+        1.311
+      ],
+      "tri_count": 367784,
+      "file_size_bytes": 307917352,
+      "error": null
+    },
+    {
+      "id": "character_lowpoly_people",
+      "source": "wip_-_lowpoly_people_-_2",
+      "glb": "wildlife/character_lowpoly_people.glb",
+      "animated": false,
+      "godot_size_m": [
+        5.138,
+        1.75,
+        3.094
+      ],
+      "tri_count": 36000,
+      "file_size_bytes": 8442332,
+      "error": null
+    }
+  ]
+}

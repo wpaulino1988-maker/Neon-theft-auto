@@ -1,0 +1,2174 @@
+{
+  "gun_bullpup_famas_f1": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_bullpup_fn_f2000": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_bullpup_fn_p90": {
+    "caliber": "57x28mm_fn",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_bullpup_iwi_tavor_x95": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_bullpup_qbz95": {
+    "caliber": "58x42mm_chinese",
+    "fire_close": "rifle_762x39_ak47_close",
+    "fire_mid_tail": "rifle_762x39_ak47_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "AK-47 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_bullpup_sa80_l85a2": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_bullpup_steyr_aug": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_bullpup_vhs2": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_dragunov_svd": {
+    "caliber": "762x54mmr_soviet",
+    "fire_close": "rifle_762x54r_mosin_close",
+    "fire_mid_tail": "rifle_762x54r_mosin_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Mosin Nagant 7.62x54R (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_fn_fal": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_hk_g3a3": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_m21_wood": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_mk14_ebr": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_scar_h_mk17": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_sr25_m110": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_dmr_vss_vintorez": {
+    "caliber": "9x39mm_subsonic",
+    "fire_close": "suppressed_300blk_savage10",
+    "fire_mid_tail": "rifle_300blk_savage10_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Savage 10 .300 BLK Suppressed (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_browning_hipower": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_luger_p08": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_makarov_pm": {
+    "caliber": "9x18mm_makarov",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_mauser_c96": {
+    "caliber": "763x25mm_mauser",
+    "fire_close": "smg_762x25_ppsh_close",
+    "fire_mid_tail": "smg_762x25_ppsh_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "PPSh-41 7.62x25 Tokarev (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_nambu_type14": {
+    "caliber": "8x22mm_nambu",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_tokarev_tt33": {
+    "caliber": "762x25mm_tokarev",
+    "fire_close": "smg_762x25_ppsh_close",
+    "fire_mid_tail": "smg_762x25_ppsh_mid",
+    "burst": {
+      "short": "smg_762x25_ppsh_burst_short_close",
+      "long": "smg_762x25_ppsh_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "PPSh-41 7.62x25 Tokarev (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_walther_p38": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_hist_welrod_mk2": {
+    "caliber": "32_acp",
+    "fire_close": "suppressed_22lr_marvel_01",
+    "fire_mid_tail": "suppressed_9x19_ppq_muzzle",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "exact_suppressed_role",
+    "source_note": "Suppressed Handgun CC0",
+    "license": "CC0-1.0"
+  },
+  "gun_hmg_browning_m2hb": {
+    "caliber": "50_bmg",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_heavy_caliber_gap",
+    "source_note": "NO GENUINE CC0 .50 BMG RECORDING INCLUDED (closest heavy rifle reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_lmg_m134_minigun": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_762x39_ak47_burst_long_close",
+    "fire_mid_tail": "rifle_762x39_ak47_burst_long_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_heavy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 M134 RECORDING INCLUDED (closest long auto burst reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_lmg_m249_saw": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_lmg_m60e4": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_lmg_mg42": {
+    "caliber": "792x57mm_mauser",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_lmg_pkm": {
+    "caliber": "762x54mmr_soviet",
+    "fire_close": "rifle_762x54r_mosin_close",
+    "fire_mid_tail": "rifle_762x54r_mosin_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Mosin Nagant 7.62x54R (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_lmg_rpk74_drum": {
+    "caliber": "545x39mm_soviet",
+    "fire_close": "rifle_762x39_ak47_close",
+    "fire_mid_tail": "rifle_762x39_ak47_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "AK-47 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_lmg_stoner_mk23": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_at4_cs": {
+    "caliber": "84mm_at4_heat",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_china_lake": {
+    "caliber": "40x46mm_m406_he",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_fim92_stinger": {
+    "caliber": "fim92_stinger_missile",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_m202_flash": {
+    "caliber": "66mm_m74_rocket",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_m79_thumper": {
+    "caliber": "40x46mm_m406_he",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_milkor_mgl": {
+    "caliber": "40x46mm_m406_he",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_panzerfaust_60": {
+    "caliber": "panzerfaust_60_warhead",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_lnch_rpg7": {
+    "caliber": "pg7v_85mm_rocket",
+    "fire_close": "shotgun_12ga_cd_close",
+    "fire_mid_tail": "shotgun_12ga_cd_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_ordnance_gap",
+    "source_note": "NO GENUINE CC0 ROCKET/40MM RECORDING INCLUDED (unrecorded heavy ordnance gap documented)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_aps_stechkin": {
+    "caliber": "9x18mm_makarov",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_beretta_93r": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_glock_18c": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_mauser_m712": {
+    "caliber": "763x25mm_mauser",
+    "fire_close": "smg_762x25_ppsh_close",
+    "fire_mid_tail": "smg_762x25_ppsh_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "PPSh-41 7.62x25 Tokarev (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_micro_uzi": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_pp2000": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_skorpion_vz61": {
+    "caliber": "32_acp",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_mp_steyr_tmp": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_beretta_m92fs": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_cz75_shadow": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_desert_eagle_50": {
+    "caliber": "50_ae",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_fn_fiveseven": {
+    "caliber": "57x28mm_fn",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_glock_17": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_hk_usp_tactical": {
+    "caliber": "45_acp",
+    "fire_close": "pistol_45acp_1911_close",
+    "fire_mid_tail": "pistol_45acp_1911_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Colt 1911 .45 ACP (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_m1911a1": {
+    "caliber": "45_acp",
+    "fire_close": "pistol_45acp_1911_close",
+    "fire_mid_tail": "pistol_45acp_1911_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Colt 1911 .45 ACP (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_pistol_sig_p226": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "pistol_9x19_ppq_close",
+    "fire_mid_tail": "pistol_9x19_ppq_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_pistol_mag_insert",
+      "foley_pistol_slide_rack",
+      "foley_pistol_slide_release",
+      "foley_pistol_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Walther PPQ 9mm (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_chiappa_rhino_60ds": {
+    "caliber": "357_magnum",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_colt_python_357": {
+    "caliber": "357_magnum",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_manurhin_mr73": {
+    "caliber": "357_magnum",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_mateba_unica6": {
+    "caliber": "357_magnum",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_ruger_gp100": {
+    "caliber": "357_magnum",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_sw_model29_44": {
+    "caliber": "44_magnum",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_sw_model500": {
+    "caliber": "500_sw_magnum",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rev_taurus_raging_bull": {
+    "caliber": "454_casull",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_ak47_akm": {
+    "caliber": "762x39mm_soviet",
+    "fire_close": "rifle_762x39_ak47_close",
+    "fire_mid_tail": "rifle_762x39_ak47_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AK-47 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_ak74m": {
+    "caliber": "545x39mm_soviet",
+    "fire_close": "rifle_762x39_ak47_close",
+    "fire_mid_tail": "rifle_762x39_ak47_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "AK-47 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_cz_bren2": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_galil_arm": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_hk416d": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_m4a1_sopmod": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_scar_l_mk16": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_rifle_sig_sg550": {
+    "caliber": "556x45mm_nato",
+    "fire_close": "rifle_556x45_ar15_close",
+    "fire_mid_tail": "rifle_556x45_ar15_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "AR-15 / M4 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_aa12_auto": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_benelli_m4": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_beretta_686_ou": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_browning_auto5": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_coach_sawed_off": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_fostech_origin12": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_franchi_spas12": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_ithaca_m37": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_model12_close",
+    "fire_mid_tail": "shotgun_12ga_model12_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Winchester Model 12 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_keltec_ksg": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_mossberg_590a1": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_mossberg190_close",
+    "fire_mid_tail": "shotgun_12ga_mossberg190_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Mossberg 190 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_remington_870_tact": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_saiga_12k": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_six12_revolver": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_striker12": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_usas12": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_nova_close",
+    "fire_mid_tail": "shotgun_12ga_nova_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Benelli Nova 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sg_winchester_1897_trench": {
+    "caliber": "12_gauge_00_buckshot",
+    "fire_close": "shotgun_12ga_model12_close",
+    "fire_mid_tail": "shotgun_12ga_model12_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_shotgun_load_shell",
+      "foley_shotgun_pump_back",
+      "foley_shotgun_pump_forward",
+      "foley_shotgun_pump_cycle",
+      "foley_shotgun_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Winchester Model 12 12ga (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_bt_mp9": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_cz_scorpion_evo3": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_hk_mp5a3": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_hk_mp7a1": {
+    "caliber": "46x30mm_hk",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_imi_uzi": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_kriss_vector": {
+    "caliber": "45_acp",
+    "fire_close": "pistol_45acp_1911_close",
+    "fire_mid_tail": "pistol_45acp_1911_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Colt 1911 .45 ACP (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_pp19_bizon": {
+    "caliber": "9x18mm_makarov",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_smg_sig_mpx": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_pistol_mag_detach",
+      "foley_ar_charging_handle_pull",
+      "foley_ar_charging_handle_return",
+      "foley_ar_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_ai_awm": {
+    "caliber": "338_lapua_magnum",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Tikka T3 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_barrett_m82a1": {
+    "caliber": "50_bmg",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "proxy_heavy_caliber_gap",
+    "source_note": "NO GENUINE CC0 .50 BMG RECORDING INCLUDED (closest heavy rifle reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_cheytac_m200": {
+    "caliber": "408_cheytac",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "proxy_heavy_caliber_gap",
+    "source_note": "NO GENUINE CC0 .50 BMG RECORDING INCLUDED (closest heavy rifle reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_mcmillan_tac50": {
+    "caliber": "50_bmg",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "proxy_heavy_caliber_gap",
+    "source_note": "NO GENUINE CC0 .50 BMG RECORDING INCLUDED (closest heavy rifle reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_orsis_t5000": {
+    "caliber": "338_lapua_magnum",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Tikka T3 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_remington_m24": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Tikka T3 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_remington_msr": {
+    "caliber": "338_lapua_magnum",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Tikka T3 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_sniper_steyr_scout": {
+    "caliber": "762x51mm_nato",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Tikka T3 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_buntline_special": {
+    "caliber": "45_colt",
+    "fire_close": "revolver_38spl_sw642_close",
+    "fire_mid_tail": "revolver_38spl_sw642_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_revolver_insert_shells",
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "S&W 642 .38 Spl Revolver (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_colt_walker_1847": {
+    "caliber": "44_percussion_ball",
+    "fire_close": "lever_32ws_win1894_close",
+    "fire_mid_tail": "lever_32ws_win1894_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "proxy_historical_gap",
+    "source_note": "NO GENUINE CC0 BLACKPOWDER RECORDING INCLUDED (closest manual rifle/pistol reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_henry_1860": {
+    "caliber": "44_henry_rimfire",
+    "fire_close": "lever_3030_marlin_close",
+    "fire_mid_tail": "lever_3030_marlin_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_lever_load_gate",
+      "foley_lever_down",
+      "foley_lever_up",
+      "foley_lever_full_cycle"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Marlin 336 .30-30 Lever (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_remington_1858": {
+    "caliber": "44_percussion_ball",
+    "fire_close": "lever_32ws_win1894_close",
+    "fire_mid_tail": "lever_32ws_win1894_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_pistol_hammer_cock",
+      "foley_revolver_dry_fire"
+    ],
+    "match_quality": "proxy_historical_gap",
+    "source_note": "NO GENUINE CC0 BLACKPOWDER RECORDING INCLUDED (closest manual rifle/pistol reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_sharps_1874": {
+    "caliber": "45_70_government",
+    "fire_close": "lever_3030_marlin_close",
+    "fire_mid_tail": "lever_3030_marlin_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Marlin 336 .30-30 Lever (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_spencer_1860": {
+    "caliber": "56_56_spencer",
+    "fire_close": "lever_3030_marlin_close",
+    "fire_mid_tail": "lever_3030_marlin_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_lever_load_gate",
+      "foley_lever_down",
+      "foley_lever_up",
+      "foley_lever_full_cycle"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Marlin 336 .30-30 Lever (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_volcanic_pistol": {
+    "caliber": "41_volcanic_rocketball",
+    "fire_close": "lever_32ws_win1894_close",
+    "fire_mid_tail": "lever_32ws_win1894_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_lever_load_gate",
+      "foley_lever_down",
+      "foley_lever_up",
+      "foley_lever_full_cycle"
+    ],
+    "match_quality": "proxy_historical_gap",
+    "source_note": "NO GENUINE CC0 BLACKPOWDER RECORDING INCLUDED (closest manual rifle/pistol reference)",
+    "license": "CC0-1.0"
+  },
+  "gun_west_winchester_1873": {
+    "caliber": "44_40_winchester",
+    "fire_close": "lever_3030_marlin_close",
+    "fire_mid_tail": "lever_3030_marlin_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_lever_load_gate",
+      "foley_lever_down",
+      "foley_lever_up",
+      "foley_lever_full_cycle"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Marlin 336 .30-30 Lever (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_arisaka_type99": {
+    "caliber": "77x58mm_arisaka",
+    "fire_close": "rifle_arisaka_close",
+    "fire_mid_tail": "rifle_arisaka_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Arisaka (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_bren_mk1": {
+    "caliber": "303_british",
+    "fire_close": "rifle_762x54r_mosin_close",
+    "fire_mid_tail": "rifle_762x54r_mosin_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_ak_safety_or_release",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Mosin Nagant 7.62x54R (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_browning_bar": {
+    "caliber": "30_06_springfield",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_dp27": {
+    "caliber": "762x54mmr_soviet",
+    "fire_close": "rifle_762x54r_mosin_close",
+    "fire_mid_tail": "rifle_762x54r_mosin_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Mosin Nagant 7.62x54R (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_gewehr_43": {
+    "caliber": "792x57mm_mauser",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_kar98k": {
+    "caliber": "792x57mm_mauser",
+    "fire_close": "rifle_30_06_tikka_close",
+    "fire_mid_tail": "rifle_30_06_tikka_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Tikka T3 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_lee_enfield_no4": {
+    "caliber": "303_british",
+    "fire_close": "rifle_762x54r_mosin_close",
+    "fire_mid_tail": "rifle_762x54r_mosin_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "Mosin Nagant 7.62x54R (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_m1_carbine": {
+    "caliber": "30_carbine",
+    "fire_close": "rifle_762x39_ak47_close",
+    "fire_mid_tail": "rifle_762x39_ak47_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "close_caliber_class",
+    "source_note": "AK-47 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_m1_garand": {
+    "caliber": "30_06_springfield",
+    "fire_close": "rifle_30_06_1917_close",
+    "fire_mid_tail": "rifle_30_06_1917_mid",
+    "burst": {},
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Springfield M1917 .30-06 (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_m3_grease_gun": {
+    "caliber": "45_acp",
+    "fire_close": "pistol_45acp_1911_close",
+    "fire_mid_tail": "pistol_45acp_1911_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Colt 1911 .45 ACP (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_mosin_nagant_pu": {
+    "caliber": "762x54mmr_soviet",
+    "fire_close": "rifle_762x54r_mosin_close",
+    "fire_mid_tail": "rifle_762x54r_mosin_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_bolt_unlock_up",
+      "foley_bolt_pull_back",
+      "foley_bolt_insert_round",
+      "foley_bolt_push_forward",
+      "foley_bolt_lock_down"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Mosin Nagant 7.62x54R (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_mp40": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_ppsh41": {
+    "caliber": "762x25mm_tokarev",
+    "fire_close": "smg_762x25_ppsh_close",
+    "fire_mid_tail": "smg_762x25_ppsh_mid",
+    "burst": {
+      "short": "smg_762x25_ppsh_burst_short_close",
+      "long": "smg_762x25_ppsh_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "PPSh-41 7.62x25 Tokarev (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_sten_mk2": {
+    "caliber": "9x19mm_parabellum",
+    "fire_close": "smg_9x19_m45_close",
+    "fire_mid_tail": "smg_9x19_m45_mid",
+    "burst": {
+      "short": "smg_9x19_m45_burst_short_close",
+      "long": "smg_9x19_m45_burst_long_close"
+    },
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Carl Gustav M45 9mm SMG (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_svt40": {
+    "caliber": "762x54mmr_soviet",
+    "fire_close": "rifle_762x54r_mosin_close",
+    "fire_mid_tail": "rifle_762x54r_mosin_mid",
+    "burst": {
+      "short": "rifle_762x39_ak47_burst_short_close",
+      "long": "rifle_762x39_ak47_burst_long_close"
+    },
+    "suppressed": "suppressed_300blk_savage10",
+    "foley": [
+      "foley_ak_mag_or_bolt_release",
+      "foley_rifle_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Mosin Nagant 7.62x54R (CC0)",
+    "license": "CC0-1.0"
+  },
+  "gun_ww2_thompson_m1928": {
+    "caliber": "45_acp",
+    "fire_close": "pistol_45acp_1911_close",
+    "fire_mid_tail": "pistol_45acp_1911_mid",
+    "burst": {},
+    "suppressed": "suppressed_9x19_ppq_muzzle",
+    "foley": [
+      "foley_smg_m45_load",
+      "foley_smg_ppsh_bolt_lock",
+      "foley_ak_dry_fire"
+    ],
+    "match_quality": "exact_caliber",
+    "source_note": "Colt 1911 .45 ACP (CC0)",
+    "license": "CC0-1.0"
+  }
+}

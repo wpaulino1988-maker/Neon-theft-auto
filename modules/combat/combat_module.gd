@@ -1,63 +1,456 @@
 class_name CombatModule
 extends Node3D
 ## Optional Plug-In Combat Module (toggleable via SettingsManager.module_combat).
-## Uses Jolt 3D RayCast3D ballistics, sniper scope zoom, and LOS-checked Aim Assist
-## that intentionally ignores civilians.
+## Enforces Gun-Store-only progression (starts strictly with ["fists"]),
+## Socket_Grip alignment, magazine/reload foley, physical rocket/grenade projectiles,
+## and Jolt 3D ballistics against NPCs and vehicles.
 
 signal weapon_changed(weapon_name: String, index: int)
 
+const ORDNANCE_PREWARM := 4
+const VALID_AMMO_CATS: Array[String] = ["sidearms", "smgs", "shotguns", "rifles", "snipers", "heavy", "ordnance"]
+
 var enabled := true
-var current_index := 1
+var owned_weapons: Array[String] = ["fists"]
+var current_index := 0
+var ammo_reserve: Dictionary = {"sidearms": 0, "smgs": 0, "shotguns": 0, "rifles": 0, "snipers": 0, "heavy": 0, "ordnance": 0}
+var mag_ammo: Dictionary = {}
+
 var _fire_cd := 0.0
+var _reload_timer := 0.0
+var _weapon_mount: Node3D = null
+var _muzzle_socket: Node3D = null
+var _muzzle_flash: Node3D = null
+var _flash_timer := 0.0
+var _equipped_glb := ""
+var _sfx_cache: Dictionary = {}
+var _store_menu: GunStoreMenu = null
+var _projectiles: Array[Dictionary] = []
+var _grenade_pool: NodePool = null
+var _rocket_pool: NodePool = null
+var _explosion_query: PhysicsShapeQueryParameters3D = null
+var _explosion_sphere: SphereShape3D = null
+var _hitscan_query: PhysicsRayQueryParameters3D = null
+var _hitscan_exclude: Array[RID] = []
+var _warmup_frames: int = 2
+var _warmup_active: bool = false
+var _warmup_grenade: Node3D = null
+var _warmup_rocket: Node3D = null
+var _recoil_z: float = 0.0
 
 func _ready() -> void:
-	if has_node("/root/GameSession"):
-		get_node("/root/GameSession").register_module("combat", self)
-	if has_node("/root/SettingsManager"):
-		var sm = get_node("/root/SettingsManager")
-		enabled = sm.module_combat
-		sm.changed.connect(func(): enabled = sm.module_combat)
+	GameSession.register_module("combat", self)
+	if GameSession.interaction_triggered.connect(_on_interaction_triggered) != OK:
+		push_warning("CombatModule: failed to connect interaction_triggered")
+	enabled = SettingsManager.module_combat
+	if SettingsManager.changed.connect(func() -> void: enabled = SettingsManager.module_combat) != OK:
+		push_warning("CombatModule: failed to connect SettingsManager.changed")
+	InputManager.register_action_group("On Foot", [
+		{"name": "reload", "label": "Reload Weapon", "key": KEY_R, "mouse": 0, "pad": JOY_BUTTON_DPAD_LEFT},
+	])
+	_store_menu = GunStoreMenu.new()
+	_store_menu.name = "GunStoreMenu"
+	add_child(_store_menu)
+
+	_ensure_muzzle_flash()
+	_grenade_pool = NodePool.new(self, _create_grenade_node)
+	_grenade_pool.prewarm(ORDNANCE_PREWARM)
+	_rocket_pool = NodePool.new(self, _create_rocket_node)
+	_rocket_pool.prewarm(ORDNANCE_PREWARM)
+
+	_explosion_sphere = SphereShape3D.new()
+	_explosion_query = PhysicsShapeQueryParameters3D.new()
+	_explosion_query.shape = _explosion_sphere
+	_explosion_query.collision_mask = PhysicsLayers.VEHICLE | PhysicsLayers.NPC | PhysicsLayers.PROP
+
+	_hitscan_query = PhysicsRayQueryParameters3D.new()
+	_hitscan_query.collision_mask = PhysicsLayers.HITSCAN_MASK
+
+func _on_interaction_triggered(actor: Node3D, _interactable: Node3D, action_id: StringName) -> void:
+	if action_id == &"gun_store" and enabled:
+		open_gun_store(actor)
+
+func open_gun_store(_actor: Node3D = null) -> void:
+	if _store_menu != null:
+		_store_menu.open_store(self)
+
+func is_owned(wid: String) -> bool:
+	return wid in owned_weapons
+
+func get_ammo_reserve(slot_cat: String) -> int:
+	return int(ammo_reserve.get(slot_cat, 0))
 
 func get_current_weapon() -> Dictionary:
-	return WeaponDB.WEAPONS[current_index]
+	if owned_weapons.is_empty():
+		owned_weapons = ["fists"]
+	current_index = clampi(current_index, 0, owned_weapons.size() - 1)
+	return WeaponDB.get_weapon(owned_weapons[current_index])
+
+func get_hud_status() -> String:
+	var w := get_current_weapon()
+	var wid := str(w.get("id", "fists"))
+	var wname := str(w.get("name", "Unarmed"))
+	if wid == "fists":
+		return wname
+	var mag := int(mag_ammo.get(wid, int(w.get("mag_size", 0))))
+	var res := get_ammo_reserve(str(w.get("slot_category", "sidearms")))
+	if _reload_timer > 0.0:
+		return "%s [RELOADING...]" % wname
+	return "%s [%d / %d]" % [wname, mag, res]
+
+func buy_weapon(wid: String) -> bool:
+	var w := WeaponDB.get_weapon(wid)
+	if w.is_empty():
+		return false
+	var price := int(w.get("price", 500))
+	if GameSession.cash < price:
+		GameSession.notify("Need %s to buy %s!" % [GameSession.format_money(price), w["name"]], 2.5, "warn")
+		return false
+	GameSession.cash -= price
+	if not is_owned(wid):
+		owned_weapons.append(wid)
+	var msize := int(w.get("mag_size", 15))
+	mag_ammo[wid] = msize
+	var cat := str(w.get("slot_category", "sidearms"))
+	ammo_reserve[cat] = int(ammo_reserve.get(cat, 0)) + msize * 2
+	equip_weapon(wid)
+	GameSession.notify("Purchased & Equipped: %s" % w["name"], 2.8, "info")
+	return true
+
+func buy_ammo(wid: String) -> bool:
+	var w := WeaponDB.get_weapon(wid)
+	if w.is_empty():
+		return false
+	var ap := int(w.get("ammo_price", 60))
+	if GameSession.cash < ap:
+		GameSession.notify("Need %s for ammo!" % GameSession.format_money(ap), 2.2, "warn")
+		return false
+	GameSession.cash -= ap
+	var cat := str(w.get("slot_category", "sidearms"))
+	var msize := maxi(1, int(w.get("mag_size", 15)))
+	ammo_reserve[cat] = int(ammo_reserve.get(cat, 0)) + msize * 3
+	GameSession.notify("Purchased %d %s rounds" % [msize * 3, cat], 2.0, "info")
+	return true
+
+func equip_weapon(wid: String) -> void:
+	var idx := owned_weapons.find(wid)
+	if idx < 0:
+		return
+	current_index = idx
+	_reload_timer = 0.0
+	var w := get_current_weapon()
+	_sync_weapon_visual(w)
+	weapon_changed.emit(str(w["name"]), current_index)
 
 func cycle_weapon(dir: int) -> void:
-	current_index = posmod(current_index + dir, WeaponDB.WEAPONS.size())
+	if owned_weapons.is_empty():
+		return
+	current_index = posmod(current_index + dir, owned_weapons.size())
+	_reload_timer = 0.0
 	var w := get_current_weapon()
+	_sync_weapon_visual(w)
 	weapon_changed.emit(str(w["name"]), current_index)
-	if has_node("/root/GameSession"):
-		get_node("/root/GameSession").notify("Equipped: %s" % w["name"], 2.0, "info")
+	GameSession.notify("Equipped: %s" % w["name"], 2.0, "info")
+
+func _sync_weapon_visual(w: Dictionary) -> void:
+	var p := GameSession.player as PlayerController
+	if p == null:
+		return
+	var rig: Node3D = p.get_human_rig()
+	if rig == null:
+		return
+	if _weapon_mount == null or not is_instance_valid(_weapon_mount):
+		var limbs: Variant = rig.get_meta("limbs", {})
+		var arm_r: Node3D = ((limbs as Dictionary).get("armR", null) if limbs is Dictionary else null) as Node3D
+		if arm_r == null:
+			return
+		_weapon_mount = Node3D.new()
+		_weapon_mount.name = "WeaponMount"
+		_weapon_mount.rotation.y = PI
+		arm_r.add_child(_weapon_mount)
+
+	var glb_path := str(w.get("glb", ""))
+	if glb_path != _equipped_glb:
+		_equipped_glb = glb_path
+		for c in _weapon_mount.get_children():
+			c.queue_free()
+		_muzzle_socket = null
+		if glb_path != "":
+			var mesh := VehicleVisuals.instantiate_glb(glb_path)
+			if mesh != null:
+				_weapon_mount.add_child(mesh)
+				var grip := mesh.find_child("Socket_Grip", true, false) as Node3D
+				if grip != null:
+					mesh.position = -grip.position
+				_muzzle_socket = mesh.find_child("Socket_Muzzle", true, false) as Node3D
+	_weapon_mount.visible = enabled and not p.is_in_vehicle and glb_path != ""
+
+func _ensure_muzzle_flash() -> void:
+	if _muzzle_flash != null and is_instance_valid(_muzzle_flash):
+		return
+	_muzzle_flash = Node3D.new()
+	_muzzle_flash.name = "MuzzleFlash"
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.07
+	sm.height = 0.14
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.78, 0.25)
+	sm.material = mat
+	mi.mesh = sm
+	_muzzle_flash.add_child(mi)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.72, 0.25)
+	light.light_energy = 3.5
+	light.omni_range = 4.5
+	_muzzle_flash.add_child(light)
+	_muzzle_flash.visible = false
+	add_child(_muzzle_flash)
+
+func _create_grenade_node() -> Node3D:
+	var proj := Node3D.new()
+	var vis: Node3D = VehicleVisuals.instantiate_glb("res://assets/weapons/extras/ammo/glb/ammo_40x46mm_m406_he.glb")
+	if vis != null:
+		proj.add_child(vis)
+	else:
+		Build.put_sphere(proj, 0.12, Vector3.ZERO, Build.glow(Color(1.0, 0.5, 0.1), 2.0))
+	return proj
+
+func _create_rocket_node() -> Node3D:
+	var proj := Node3D.new()
+	var vis: Node3D = VehicleVisuals.instantiate_glb("res://assets/weapons/extras/ammo/glb/ammo_pg7v_85mm_rocket.glb")
+	if vis != null:
+		proj.add_child(vis)
+	else:
+		Build.put_sphere(proj, 0.12, Vector3.ZERO, Build.glow(Color(1.0, 0.5, 0.1), 2.0))
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.65, 0.2)
+	l.light_energy = 3.0
+	l.omni_range = 6.0
+	proj.add_child(l)
+	return proj
+
+func _step_shader_warmup() -> void:
+	var vp: Viewport = get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if cam == null:
+		return
+	var pos: Vector3 = cam.global_position - cam.global_transform.basis.z * 2.0
+	if not _warmup_active:
+		_warmup_active = true
+		_ensure_muzzle_flash()
+		_muzzle_flash.scale = Vector3.ONE * 0.001
+		_muzzle_flash.global_position = pos
+		_muzzle_flash.visible = true
+		if _grenade_pool != null:
+			_warmup_grenade = _grenade_pool.acquire() as Node3D
+			if _warmup_grenade != null:
+				_warmup_grenade.scale = Vector3.ONE * 0.001
+				_warmup_grenade.global_position = pos
+				_warmup_grenade.visible = true
+		if _rocket_pool != null:
+			_warmup_rocket = _rocket_pool.acquire() as Node3D
+			if _warmup_rocket != null:
+				_warmup_rocket.scale = Vector3.ONE * 0.001
+				_warmup_rocket.global_position = pos
+				_warmup_rocket.visible = true
+		return
+	if _muzzle_flash != null and is_instance_valid(_muzzle_flash):
+		_muzzle_flash.global_position = pos
+	if _warmup_grenade != null and is_instance_valid(_warmup_grenade):
+		_warmup_grenade.global_position = pos
+	if _warmup_rocket != null and is_instance_valid(_warmup_rocket):
+		_warmup_rocket.global_position = pos
+	_warmup_frames -= 1
+	if _warmup_frames <= 0:
+		if _muzzle_flash != null and is_instance_valid(_muzzle_flash):
+			_muzzle_flash.visible = false
+			_muzzle_flash.scale = Vector3.ONE
+		if _warmup_grenade != null and is_instance_valid(_warmup_grenade):
+			_warmup_grenade.scale = Vector3.ONE
+			if _grenade_pool != null:
+				_grenade_pool.release(_warmup_grenade)
+		_warmup_grenade = null
+		if _warmup_rocket != null and is_instance_valid(_warmup_rocket):
+			_warmup_rocket.scale = Vector3.ONE
+			if _rocket_pool != null:
+				_rocket_pool.release(_warmup_rocket)
+		_warmup_rocket = null
+		_warmup_active = false
+
+func _trigger_muzzle_flash(profile: String) -> void:
+	var anchor: Node3D = _muzzle_socket if (_muzzle_socket != null and is_instance_valid(_muzzle_socket)) else _weapon_mount
+	if anchor == null or not is_instance_valid(anchor):
+		return
+	_ensure_muzzle_flash()
+	var s := 0.85
+	if profile in ["mf_launcher_backblast", "mf_sniper_heavy_50bmg"]:
+		s = 1.8
+	elif profile in ["mf_shotgun_12ga", "mf_lmg_minigun_sustained"]:
+		s = 1.4
+	elif profile == "mf_rifle_bare_fireball":
+		s = 1.2
+	_muzzle_flash.scale = Vector3.ONE * s
+	_muzzle_flash.global_position = anchor.global_position
+	_muzzle_flash.visible = true
+	_flash_timer = 0.055
+
+func _trigger_fp_muzzle_flash(profile: String) -> void:
+	if not (GameSession.camera_rig is CameraRig):
+		return
+	var cam: Camera3D = (GameSession.camera_rig as CameraRig).get_camera()
+	if cam == null:
+		return
+	_ensure_muzzle_flash()
+	var s := 0.55
+	if profile in ["mf_launcher_backblast", "mf_sniper_heavy_50bmg"]:
+		s = 1.05
+	elif profile in ["mf_shotgun_12ga", "mf_lmg_minigun_sustained"]:
+		s = 0.8
+	var cb := cam.global_transform.basis
+	_muzzle_flash.scale = Vector3.ONE * s
+	_muzzle_flash.global_position = cam.global_position - cb.z * 0.58 + cb.x * 0.22 - cb.y * 0.16
+	_muzzle_flash.visible = true
+	_flash_timer = 0.045
+
+func _play_wav(path: String, vol := -3.0) -> bool:
+	if path == "":
+		return false
+	if AudioManager.is_muted():
+		return true
+	var stream: AudioStream = _sfx_cache.get(path, null) as AudioStream
+	if stream == null and ResourceLoader.exists(path):
+		stream = load(path) as AudioStream
+		if stream != null:
+			_sfx_cache[path] = stream
+	if stream != null:
+		AudioManager.play_stream_2d(stream, vol, randf_range(0.96, 1.05), &"SFX")
+		return true
+	return false
+
+func _start_reload(w: Dictionary) -> void:
+	var wid := str(w["id"])
+	if wid == "fists":
+		return
+	var msize := int(w.get("mag_size", 15))
+	var cur := int(mag_ammo.get(wid, msize))
+	var cat := str(w.get("slot_category", "sidearms"))
+	var res := get_ammo_reserve(cat)
+	if cur >= msize or res <= 0 or _reload_timer > 0.0:
+		return
+	_reload_timer = float(w.get("reload_sec", 1.5))
+	var foley := "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_ak_mag_or_bolt_release.wav"
+	if cat == "shotguns":
+		foley = "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_shotgun_pump_forward.wav"
+	elif cat == "smgs":
+		foley = "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_smg_m45_load.wav"
+	_play_wav(foley, -4.0)
+
+func _finish_reload(w: Dictionary) -> void:
+	var wid := str(w["id"])
+	var msize := int(w.get("mag_size", 15))
+	var cur := int(mag_ammo.get(wid, 0))
+	var cat := str(w.get("slot_category", "sidearms"))
+	var res := get_ammo_reserve(cat)
+	var take := mini(msize - cur, res)
+	mag_ammo[wid] = cur + take
+	ammo_reserve[cat] = res - take
+
+func _reset_aim() -> void:
+	if GameSession.camera_rig is CameraRig:
+		var rig := GameSession.camera_rig as CameraRig
+		rig.aim_fov_override = 0.0
+		rig.aim_sens_scale = 1.0
 
 func _process(delta: float) -> void:
+	if _warmup_frames > 0 and GameSession.started:
+		_step_shader_warmup()
+	_step_projectiles(delta)
 	if not enabled:
+		if _weapon_mount != null and is_instance_valid(_weapon_mount):
+			_weapon_mount.visible = false
+		_reset_aim()
 		return
-	var gs = get_node_or_null("/root/GameSession")
-	if gs == null or gs.paused or not gs.started:
+	if GameSession.paused or not GameSession.started:
+		_reset_aim()
 		return
-	if gs.player == null or gs.player.is_in_vehicle:
+	var p := GameSession.player as PlayerController
+	if p == null or p.is_in_vehicle or p.flight_override:
+		if _weapon_mount != null and is_instance_valid(_weapon_mount):
+			_weapon_mount.visible = false
+		_reset_aim()
 		return
+	if _weapon_mount == null or (not _weapon_mount.visible and str(get_current_weapon().get("glb", "")) != ""):
+		_sync_weapon_visual(get_current_weapon())
+
+	_recoil_z = move_toward(_recoil_z, 0.0, 1.8 * delta)
+	if _weapon_mount != null and is_instance_valid(_weapon_mount):
+		_weapon_mount.position.z = _recoil_z
 
 	_fire_cd = maxf(0.0, _fire_cd - delta)
+	if _flash_timer > 0.0:
+		_flash_timer -= delta
+		if _flash_timer <= 0.0 and _muzzle_flash != null and is_instance_valid(_muzzle_flash):
+			_muzzle_flash.visible = false
+
+	var w := get_current_weapon()
+	if _reload_timer > 0.0:
+		_reload_timer -= delta
+		if _reload_timer <= 0.0:
+			_finish_reload(w)
 
 	if Input.is_action_just_pressed("weapon_next"):
 		cycle_weapon(1)
 	elif Input.is_action_just_pressed("weapon_prev"):
 		cycle_weapon(-1)
+	elif Input.is_action_just_pressed("reload"):
+		_start_reload(w)
 
-	var w := get_current_weapon()
+	if str(w.get("id", "fists")) != "fists" and Input.is_action_pressed("aim") and GameSession.camera_rig is CameraRig:
+		var zfov := float(w.get("zoom_fov", 0.0))
+		var target_fov := zfov if zfov > 1.0 else 54.0
+		var rig := GameSession.camera_rig as CameraRig
+		rig.aim_fov_override = target_fov
+		rig.aim_sens_scale = clampf(target_fov / 72.0, 0.28, 0.8)
+	else:
+		_reset_aim()
+
 	var wants_fire := Input.is_action_pressed("fire") if bool(w.get("auto", false)) else Input.is_action_just_pressed("fire")
-	if wants_fire and _fire_cd <= 0.0:
-		_fire_weapon(w, gs)
+	if wants_fire and _fire_cd <= 0.0 and _reload_timer <= 0.0:
+		_fire_weapon(w, p)
 
-func _fire_weapon(w: Dictionary, gs: Node) -> void:
+func _fire_weapon(w: Dictionary, player_node: PlayerController) -> void:
+	var wid := str(w["id"])
+	if wid != "fists":
+		var cur_mag := int(mag_ammo.get(wid, int(w.get("mag_size", 15))))
+		if cur_mag <= 0:
+			_start_reload(w)
+			return
+		mag_ammo[wid] = cur_mag - 1
+
 	_fire_cd = 60.0 / float(w.get("rpm", 240.0))
-	if has_node("/root/AudioManager"):
-		get_node("/root/AudioManager").play_sfx(str(w.get("sfx", "pistol")), -3.0)
-	if gs.camera_rig != null and gs.camera_rig.has_method("add_shake"):
-		gs.camera_rig.add_shake(0.28 if w.has("blast_radius") else 0.1)
+	if not _play_wav(str(w.get("sfx_close", "")), -3.0):
+		AudioManager.play_gunshot(str(w.get("sfx", "pistol")))
 
-	var cam: Camera3D = gs.camera_rig.get_camera() if (gs.camera_rig != null and gs.camera_rig.has_method("get_camera")) else null
+	var muzzle_prof := str(w.get("muzzle_profile", ""))
+	if muzzle_prof != "":
+		if _weapon_mount != null and is_instance_valid(_weapon_mount) and _weapon_mount.is_visible_in_tree():
+			_trigger_muzzle_flash(muzzle_prof)
+		elif GameSession.camera_rig is CameraRig and (GameSession.camera_rig as CameraRig).first_person:
+			_trigger_fp_muzzle_flash(muzzle_prof)
+	player_node.lock_combat_facing(0.85)
+	if GameSession.camera_rig is CameraRig:
+		(GameSession.camera_rig as CameraRig).add_shake(0.28 if w.has("blast_radius") else 0.1)
+	_recoil_z = minf(0.14, _recoil_z + (0.09 if w.has("blast_radius") else 0.045))
+
+	var cam: Camera3D = (GameSession.camera_rig as CameraRig).get_camera() if (GameSession.camera_rig is CameraRig) else null
 	if cam == null:
+		return
+	GameSession.weapon_fired.emit(player_node, StringName(wid), cam.global_position)
+
+	if w.has("blast_radius"):
+		_spawn_ordnance_projectile(w, cam, player_node)
 		return
 
 	var space := get_world_3d().direct_space_state
@@ -66,41 +459,159 @@ func _fire_weapon(w: Dictionary, gs: Node) -> void:
 	var max_range := float(w.get("range", 100.0))
 	var pellets := int(w.get("pellets", 1))
 	var spread := float(w.get("spread", 0.01))
+	if Input.is_action_pressed("aim"):
+		spread *= 0.45
 	var dmg := float(w.get("damage", 20.0))
 
+	if _hitscan_query == null:
+		_hitscan_query = PhysicsRayQueryParameters3D.new()
+		_hitscan_query.collision_mask = PhysicsLayers.HITSCAN_MASK
+	var prid := player_node.get_rid()
+	if _hitscan_exclude.size() != 1 or _hitscan_exclude[0] != prid:
+		_hitscan_exclude.clear()
+		_hitscan_exclude.append(prid)
+		_hitscan_query.exclude = _hitscan_exclude
+	_hitscan_query.from = origin
+
+	var hit_target := false
 	for _p in pellets:
 		var dir := (fwd + Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))).normalized()
-		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_range, PhysicsLayers.HITSCAN_MASK)
-		q.exclude = [gs.player.get_rid()]
-		var hit := space.intersect_ray(q)
+		_hitscan_query.to = origin + dir * max_range
+		var hit := space.intersect_ray(_hitscan_query)
 		if hit.is_empty():
 			continue
 		var hit_pos: Vector3 = hit["position"]
-		var collider = hit.get("collider")
+		var collider: Variant = hit.get("collider")
 		if collider is RigidBody3D:
 			(collider as RigidBody3D).apply_impulse(dir * 18.0, hit_pos - (collider as RigidBody3D).global_position)
-		elif collider != null and collider.has_method("take_damage"):
-			collider.take_damage(dmg)
-			# Notify optional Police module on hostile crime
-			var pm = gs.get_module("police")
-			if pm != null and pm.has_method("report_crime"):
-				pm.report_crime(1, hit_pos)
+		if collider is Object and (collider as Object).has_method("take_damage"):
+			(collider as Object).call("take_damage", dmg)
+			hit_target = true
+			GameSession.crime_committed.emit(&"gunshot", hit_pos, 1)
+			GameSession.hit_confirmed.emit(collider as Node3D if collider is Node3D else null, dmg)
+	if hit_target:
+		AudioManager.play_sfx("hit", -5.0)
 
-		if w.has("blast_radius"):
-			_do_explosion(hit_pos, float(w["blast_radius"]), dmg)
+func _spawn_ordnance_projectile(w: Dictionary, cam: Camera3D, p_node: CollisionObject3D) -> void:
+	var is_grenade: bool = str(w["id"]) == "frag_grenade"
+	var pool: NodePool = _grenade_pool if is_grenade else _rocket_pool
+	if pool == null:
+		return
+	var proj: Node3D = pool.acquire() as Node3D
+	if proj == null:
+		return
+	proj.scale = Vector3.ONE
+	var dir: Vector3 = -cam.global_transform.basis.z
+	var start_pos: Vector3 = p_node.global_position + Vector3(0.0, 1.5, 0.0) + dir * 1.1
+	proj.global_position = start_pos
+	proj.look_at(start_pos + dir, Vector3.UP)
+	_projectiles.append({
+		"node": proj,
+		"pool": pool,
+		"vel": dir * (22.0 if is_grenade else 54.0) + (Vector3.UP * 5.0 if is_grenade else Vector3.ZERO),
+		"gravity": 16.0 if is_grenade else 0.0,
+		"life": 3.2,
+		"radius": float(w.get("blast_radius", 8.0)),
+		"damage": float(w.get("damage", 130.0)),
+		"exclude": p_node.get_rid(),
+	})
+
+func _release_projectile(p: Dictionary) -> void:
+	var n: Node3D = p.get("node", null) as Node3D
+	var pool: NodePool = p.get("pool", null) as NodePool
+	if pool != null and is_instance_valid(n):
+		pool.release(n)
+	elif is_instance_valid(n):
+		n.queue_free()
+
+func _step_projectiles(delta: float) -> void:
+	if _projectiles.is_empty():
+		return
+	var space := get_world_3d().direct_space_state
+	for i in range(_projectiles.size() - 1, -1, -1):
+		var p: Dictionary = _projectiles[i]
+		var n: Node3D = p["node"]
+		p["life"] = float(p["life"]) - delta
+		if not is_instance_valid(n) or float(p["life"]) <= 0.0:
+			if is_instance_valid(n):
+				_do_explosion(n.global_position, float(p["radius"]), float(p["damage"]))
+				_release_projectile(p)
+			_projectiles.remove_at(i)
+			continue
+		p["vel"] = (p["vel"] as Vector3) + Vector3(0.0, -float(p["gravity"]) * delta, 0.0)
+		var next_pos: Vector3 = n.global_position + (p["vel"] as Vector3) * delta
+		var q := PhysicsRayQueryParameters3D.create(n.global_position, next_pos, PhysicsLayers.HITSCAN_MASK)
+		q.exclude = [p["exclude"]]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			_do_explosion(hit["position"], float(p["radius"]), float(p["damage"]))
+			_release_projectile(p)
+			_projectiles.remove_at(i)
+		else:
+			n.global_position = next_pos
 
 func _do_explosion(center: Vector3, radius: float, damage: float) -> void:
+	AudioManager.play_explode()
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsShapeQueryParameters3D.new()
-	var sph := SphereShape3D.new()
-	sph.radius = radius
-	q.shape = sph
-	q.transform = Transform3D(Basis.IDENTITY, center)
-	q.collision_mask = PhysicsLayers.VEHICLE | PhysicsLayers.NPC | PhysicsLayers.PROP
-	for h in space.intersect_shape(q, 24):
-		var c = h.get("collider")
+	if _explosion_sphere == null:
+		_explosion_sphere = SphereShape3D.new()
+	if _explosion_query == null:
+		_explosion_query = PhysicsShapeQueryParameters3D.new()
+		_explosion_query.shape = _explosion_sphere
+		_explosion_query.collision_mask = PhysicsLayers.VEHICLE | PhysicsLayers.NPC | PhysicsLayers.PROP
+	_explosion_sphere.radius = radius
+	_explosion_query.transform = Transform3D(Basis.IDENTITY, center)
+	for h in space.intersect_shape(_explosion_query, 24):
+		var c: Variant = h.get("collider")
 		if c is RigidBody3D:
 			var push := ((c as Node3D).global_position - center).normalized() + Vector3.UP * 0.4
 			(c as RigidBody3D).apply_central_impulse(push * 180.0)
-		elif c != null and c.has_method("take_damage"):
-			c.take_damage(damage * 0.85)
+		if c is Object and (c as Object).has_method("take_damage"):
+			(c as Object).call("take_damage", damage * 0.85)
+			GameSession.hit_confirmed.emit(c as Node3D if c is Node3D else null, damage * 0.85)
+	GameSession.crime_committed.emit(&"explosion", center, 2)
+
+func get_pool_stats() -> Dictionary:
+	var active: int = (_grenade_pool.active_count() if _grenade_pool != null else 0) + (_rocket_pool.active_count() if _rocket_pool != null else 0)
+	var pooled: int = (_grenade_pool.pooled_count() if _grenade_pool != null else 0) + (_rocket_pool.pooled_count() if _rocket_pool != null else 0)
+	return {
+		"active": active,
+		"pooled": pooled,
+	}
+
+func serialize_state() -> Dictionary:
+	return {
+		"owned_weapons": owned_weapons.duplicate(),
+		"current_index": current_index,
+		"ammo_reserve": ammo_reserve.duplicate(),
+		"mag_ammo": mag_ammo.duplicate(),
+	}
+
+func deserialize_state(data: Variant) -> void:
+	if not (data is Dictionary):
+		return
+	var d: Dictionary = data as Dictionary
+	var ow: Variant = d.get("owned_weapons", ["fists"])
+	if ow is Array and not (ow as Array).is_empty():
+		owned_weapons.clear()
+		for wid: Variant in (ow as Array):
+			var wid_s: String = str(wid)
+			if wid_s == "fists" or str(WeaponDB.get_weapon(wid_s).get("id", "")) == wid_s:
+				if not (wid_s in owned_weapons):
+					owned_weapons.append(wid_s)
+	if not ("fists" in owned_weapons):
+		owned_weapons.insert(0, "fists")
+	current_index = clampi(int(d.get("current_index", 0)), 0, owned_weapons.size() - 1)
+	var ar: Variant = d.get("ammo_reserve", {})
+	if ar is Dictionary:
+		for k: Variant in (ar as Dictionary).keys():
+			var ks: String = str(k)
+			if ks in VALID_AMMO_CATS:
+				ammo_reserve[ks] = maxi(0, int((ar as Dictionary)[k]))
+	var ma: Variant = d.get("mag_ammo", {})
+	if ma is Dictionary:
+		for k: Variant in (ma as Dictionary).keys():
+			var ks: String = str(k)
+			if str(WeaponDB.get_weapon(ks).get("id", "")) == ks:
+				mag_ammo[ks] = maxi(0, int((ma as Dictionary)[k]))
+	_sync_weapon_visual(get_current_weapon())

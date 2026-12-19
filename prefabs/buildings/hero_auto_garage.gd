@@ -4,16 +4,16 @@ extends HeroBuildingBase
 ## 2/10 Hero Prefab: Drive-In 2-Bay Auto Garage with Hydraulic Lift (Driving / Life-Sim ready).
 
 func _init() -> void:
-	building_name = "Apex Auto Garage"
-	poi_id = "hero_auto_garage"
+	building_name = "Apex Syndicate Speed Shop"
+	poi_id = "speed_shop_apex"
 	poi_category = "garage"
-	poi_color = Color(0.95, 0.48, 0.16)
+	poi_color = Color(0.98, 0.44, 0.12)
 
 func _build_structure(root: Node3D) -> void:
-	var concrete := Build.matte(Color(0.54, 0.56, 0.58), 0.88)
-	var floor_mat := Build.matte(Color(0.36, 0.38, 0.40), 0.72)
+	var concrete := Build.facade(Color(0.86, 0.88, 0.90), "concrete")
+	var floor_mat := Build.facade(Color(0.66, 0.68, 0.70), "sidewalk")
 	var accent := Build.matte(Color(0.92, 0.36, 0.12), 0.55)
-	var steel := Build.metal(Color(0.28, 0.32, 0.36), 0.75, 0.35)
+	var steel := Build.facade(Color(0.56, 0.60, 0.65), "industrial")
 	var red_tool := Build.matte(Color(0.84, 0.14, 0.14), 0.45)
 
 	# Drive-in concrete floor & steel roof
@@ -36,7 +36,7 @@ func _build_structure(root: Node3D) -> void:
 	Build.add_solid_box(root, Vector3(6.0, 1.0, 0.9), Vector3(4.5, 0.8, -7.1), red_tool)
 	Build.add_solid_box(root, Vector3(2.4, 2.2, 0.8), Vector3(-8.5, 1.4, -7.1), steel)
 
-	_add_sign(root, "APEX AUTO GARAGE", Vector3(0.0, 5.3, 8.35), 0.0, Color(1.0, 0.62, 0.20), 0.028)
+	_add_sign(root, "APEX SYNDICATE SPEED SHOP", Vector3(0.0, 5.3, 8.35), 0.0, Color(0.98, 0.44, 0.12), 0.026)
 	_add_interior_light(root, Vector3(-4.0, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.9, 18.0)
 	_add_interior_light(root, Vector3(4.5, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.9, 18.0)
-	_add_interactable(root, Vector3(4.5, 1.4, -5.6), "Repair & Tune Vehicle", "garage_repair", 3.0)
+	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Mod Vehicle — Apex Syndicate", "speed_shop_apex", 5.5)

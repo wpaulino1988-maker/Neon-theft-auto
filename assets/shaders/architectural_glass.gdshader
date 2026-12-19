@@ -1,5 +1,8 @@
 shader_type spatial;
 global uniform float world_night;
+uniform vec3 glass_tint : source_color = vec3(0.26, 0.36, 0.46);
+uniform vec3 warm_light : source_color = vec3(1.0, 0.88, 0.65);
+uniform float night_emission = 1.8;
 varying vec3 world_position;
 varying float pane_seed;
 
@@ -18,10 +21,11 @@ void fragment() {
 	float blind = step(pane_seed, 0.42) * step(UV.y, 0.25 + pane_seed);
 	float slats = 0.87 + 0.13 * smoothstep(0.3, 0.7, fract(UV.y * 25.0));
 	vec3 interior = mix(vec3(0.025, 0.038, 0.043), vec3(0.10, 0.12, 0.115), pane_seed);
-	ALBEDO = mix(interior * mix(0.55, 1.0, room), vec3(0.31, 0.30, 0.265) * slats, blind * 0.75);
+	vec3 tint = mix(vec3(1.0), glass_tint * COLOR.rgb * 2.2, 0.5);
+	ALBEDO = mix(interior * mix(0.55, 1.0, room), vec3(0.31, 0.30, 0.265) * slats, blind * 0.75) * tint;
 	ALBEDO *= smoothstep(0.0, 0.025, edge) * 0.25 + 0.75;
 	METALLIC = 0.32;
 	SPECULAR = 0.8;
 	ROUGHNESS = 0.16 + blind * 0.16 + pane_seed * 0.065;
-	EMISSION = vec3(1.0, 0.78, 0.48) * world_night * step(0.68, pane_seed) * room * 0.65;
+	EMISSION = warm_light * world_night * step(0.68, pane_seed) * room * (0.45 * night_emission);
 }

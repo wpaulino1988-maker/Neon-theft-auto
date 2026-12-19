@@ -16,29 +16,104 @@ extends Node3D
 @export var ground_y := 1.5
 @export var hero_exclusion_radius := 36.0
 @export var spawn_props := true
+@export var terrain_ref: IslandTerrain3D = null
 @export var rebuild_now := false:
 	set(v):
 		rebuild_now = false
 		if is_inside_tree():
 			rebuild()
 
+const BATCH_CELL_SIZE := 160.0
+
 var _gen_root: Node3D
+var _props_root: Node3D
+var _exclusions: Array[Vector3] = []
+var _stream_accum: float = 0.0
+var _props_loaded: bool = false
+var _props_built: bool = false
+var _props_colliders: Array[CollisionShape3D] = []
+var _props_knockables: Array[KnockableProp3D] = []
+var _batch_buckets: Dictionary = {}
+var _batch_colliders: Dictionary = {}
+
+static var _glb_mesh_cache: Dictionary = {}
+static var _unit_box_mesh: BoxMesh = null
+static var _pine_trunk_mesh: CylinderMesh = null
+static var _pine_leaf_mesh: CylinderMesh = null
+static var _urban_canopy_mesh: SphereMesh = null
 
 func _ready() -> void:
-	if not Engine.is_editor_hint() and has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").register_district({
-			"id": district_id,
-			"name": district_name,
-			"center": global_position,
-			"radius": district_radius,
-			"color": district_color,
-			"node": self,
-		})
+	if not Engine.is_editor_hint():
+		var wr: Node = get_node_or_null("/root/WorldRegistry")
+		if wr != null:
+			wr.call("register_district", {
+				"id": district_id,
+				"name": district_name,
+				"center": global_position,
+				"radius": district_radius,
+				"color": district_color,
+				"node": self,
+			})
+	_ensure_expansion_heroes()
 	rebuild()
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or not spawn_props:
+		return
+	_stream_accum += delta
+	if _stream_accum < 1.5:
+		return
+	_stream_accum = 0.0
+	_update_prop_streaming()
+
+func _ensure_expansion_heroes() -> void:
+	if Engine.is_editor_hint():
+		return
+	match district_id:
+		"arts_neon":
+			_spawn_speed_shop("speed_shop_kurogane", Vector3(36.0, 0.0, -28.0), 0.0)
+		"downtown":
+			_spawn_speed_shop("speed_shop_volt", Vector3(-38.0, 0.0, 28.0), PI)
+		"estates_west":
+			_spawn_speed_shop("speed_shop_veloce", Vector3(-36.0, 0.0, -28.0), 0.0)
+			_spawn_gun_store("hero_gun_store_west", "Ironclad Armory — West", Vector3(34.0, 0.0, 30.0), PI)
+		"airfield":
+			_spawn_speed_shop("speed_shop_outlaws", Vector3(-44.0, 0.0, -40.0), 0.0)
+		"civic_oldtown":
+			_spawn_gun_store("hero_gun_store_east", "Ironclad Armory — East", Vector3(34.0, 0.0, 30.0), PI)
+
+func _spawn_gun_store(p_poi_id: String, p_name: String, local_pos: Vector3, yaw: float) -> void:
+	if get_node_or_null("Hero_" + p_poi_id) != null:
+		return
+	var gs_bldg := HeroGunStore.new()
+	gs_bldg.name = "Hero_" + p_poi_id
+	gs_bldg.configure(p_poi_id, p_name)
+	gs_bldg.position = local_pos
+	gs_bldg.rotation.y = yaw
+	add_child(gs_bldg)
+
+func _spawn_speed_shop(shop_id: String, local_pos: Vector3, yaw: float) -> void:
+	if get_node_or_null("Hero_" + shop_id) != null:
+		return
+	var c := CrewCatalog.get_crew_def(shop_id)
+	var shop := HeroSpeedShop.new()
+	shop.name = "Hero_" + shop_id
+	shop.configure(shop_id, str(c["crew_name"]), c["color"] as Color, str(c["showcase_model"]), str(c["showcase_wheel"]))
+	shop.position = local_pos
+	shop.rotation.y = yaw
+	add_child(shop)
 
 func rebuild() -> void:
 	if _gen_root != null and is_instance_valid(_gen_root):
 		_gen_root.queue_free()
+	_props_root = null
+	_props_loaded = false
+	_props_built = false
+	_props_colliders.clear()
+	_props_knockables.clear()
+	_stream_accum = 1.5
+	_batch_buckets.clear()
+	_batch_colliders.clear()
 	_gen_root = Node3D.new()
 	_gen_root.name = "_GeneratedDistrict"
 	add_child(_gen_root)
@@ -50,6 +125,7 @@ func rebuild() -> void:
 			continue
 		if ch is Node3D and (ch.has_method("is_hero_building") or ch.name.begins_with("Hero")):
 			exclusions.append((ch as Node3D).position)
+	_exclusions = exclusions
 
 	# 1) District cross-avenue roads + traffic lanes
 	_build_district_streets()
@@ -63,62 +139,270 @@ func rebuild() -> void:
 	rng.seed = district_seed
 
 	if architectural_style == "airfield":
-		_build_airfield_features(arch, rng)
+		_build_airfield_features(arch, rng, exclusions)
 	elif architectural_style == "highlands":
-		_build_highlands_features(rng)
+		_build_highlands_features(arch, rng, exclusions)
 	else:
 		_populate_urban_buildings(arch, rng, exclusions)
 
 	arch.commit()
 
-	# 3) Knockable street props (lampposts, hydrants, cones, crates) at runtime
+	if not Engine.is_editor_hint():
+		_spawn_static_kits(exclusions)
+
+	_commit_static_batches()
+
+	# 3) Stream knockable street props & dynamic kits based on player distance at runtime
 	if spawn_props and not Engine.is_editor_hint():
-		_spawn_street_props(rng, exclusions)
+		_update_prop_streaming()
+
+func _get_focus_pos() -> Variant:
+	if not Engine.is_editor_hint():
+		if is_instance_valid(GameSession.active_pawn):
+			return GameSession.active_pawn.global_position
+		if is_instance_valid(GameSession.player):
+			return GameSession.player.global_position
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		return cam.global_position
+	return null
+
+func _cache_streamed_prop_nodes(n: Node) -> void:
+	if n is CollisionShape3D:
+		_props_colliders.append(n as CollisionShape3D)
+	elif n is KnockableProp3D:
+		_props_knockables.append(n as KnockableProp3D)
+	for ch in n.get_children():
+		_cache_streamed_prop_nodes(ch)
+
+func _set_streamed_props_active(active: bool) -> void:
+	if _props_root == null or not is_instance_valid(_props_root):
+		return
+	if not active:
+		for kp: KnockableProp3D in _props_knockables:
+			if is_instance_valid(kp) and kp.global_position.distance_squared_to(kp._spawn_transform.origin) > 1.8 * 1.8:
+				kp._reset_prop()
+	for cs: CollisionShape3D in _props_colliders:
+		if is_instance_valid(cs):
+			cs.disabled = not active
+	_props_root.visible = active
+	_props_root.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+
+func _update_prop_streaming() -> void:
+	if _gen_root == null or not is_instance_valid(_gen_root):
+		return
+	var focus: Variant = _get_focus_pos()
+	if not (focus is Vector3):
+		return
+	var dist_sq := global_position.distance_squared_to(focus as Vector3)
+	if not _props_loaded and dist_sq < 300.0 * 300.0:
+		_props_loaded = true
+		if not _props_built or _props_root == null or not is_instance_valid(_props_root):
+			_props_built = true
+			_props_colliders.clear()
+			_props_knockables.clear()
+			_props_root = Node3D.new()
+			_props_root.name = "_StreamedProps"
+			_gen_root.add_child(_props_root)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = district_seed + 7919
+			_spawn_street_props(rng, _exclusions)
+			_spawn_dynamic_kits(_exclusions)
+			_cache_streamed_prop_nodes(_props_root)
+		else:
+			_set_streamed_props_active(true)
+	elif _props_loaded and dist_sq > 360.0 * 360.0:
+		_props_loaded = false
+		_set_streamed_props_active(false)
+
+func _apply_road_culling(body: Node3D) -> void:
+	for ch in body.get_children():
+		if ch is GeometryInstance3D:
+			var gi := ch as GeometryInstance3D
+			gi.visibility_range_end = 1450.0
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 func _build_district_streets() -> void:
 	if architectural_style == "highlands":
 		return
-	var road_mat := Build.road_mat()
+	var road_mat := Build.district_road_mat()
 	var walk_mat := Build.footpath_mat()
 	var span := district_radius * 1.48
 
 	if architectural_style == "airfield":
 		# 380m paved runway + parallel taxiway
-		Build.add_solid_box(_gen_root, Vector3(380.0, 0.24, 34.0), Vector3(0.0, -0.04, 48.0), road_mat)
-		Build.add_solid_box(_gen_root, Vector3(340.0, 0.20, 14.0), Vector3(0.0, -0.06, -12.0), walk_mat)
-		# Runway centerline dashes
+		var runway := Build.add_solid_box(_gen_root, Vector3(380.0, 0.24, 34.0), Vector3(0.0, -0.04, 48.0), road_mat)
+		runway.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+		_apply_road_culling(runway)
+		var taxiway := Build.add_solid_box(_gen_root, Vector3(340.0, 0.20, 14.0), Vector3(0.0, -0.06, -12.0), walk_mat)
+		taxiway.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+		_apply_road_culling(taxiway)
+		# Runway centerline dashes (batched MultiMesh)
 		var dash_mat := Build.matte(Color(0.95, 0.95, 0.92), 0.75)
+		var unit_box := _get_unit_box_mesh()
+		var dash_mats: Array[Material] = []
 		for i in range(-8, 9):
-			Build.put_box(_gen_root, Vector3(11.0, 0.04, 1.2), Vector3(float(i) * 20.0, 0.1, 48.0), dash_mat)
+			var dash_tf := Transform3D(Basis.IDENTITY, Vector3(float(i) * 20.0, 0.1, 48.0)).scaled_local(Vector3(11.0, 0.04, 1.2))
+			_push_batch_mesh(unit_box, dash_tf, dash_mats, dash_mat, 450.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		return
 
-	# Cross avenues (East-West and North-South) with solid Jolt road decks
-	Build.add_solid_box(_gen_root, Vector3(span, 0.22, 14.0), Vector3(0.0, -0.02, 0.0), road_mat)
-	Build.add_solid_box(_gen_root, Vector3(14.0, 0.22, span), Vector3(0.0, -0.02, 0.0), road_mat)
+	var is_downtown_spline := (district_id == "downtown")
+	var road_half_w := 7.5 if is_downtown_spline else 7.0
+	var walk_w := 3.6
+	var walk_center := road_half_w + walk_w * 0.5 # 9.3 downtown, 8.8 others
+	var inter_edge := walk_center + walk_w * 0.5 # 11.1 downtown, 10.6 others
 
-	# Sidewalk pads flanking the avenues
-	for side in [-1.0, 1.0]:
-		Build.add_solid_box(_gen_root, Vector3(span, 0.26, 3.6), Vector3(0.0, 0.02, side * 8.8), walk_mat)
-		Build.add_solid_box(_gen_root, Vector3(3.6, 0.26, span), Vector3(side * 8.8, 0.02, 0.0), walk_mat)
+	# Cross avenues (East-West and North-South) with solid Jolt road decks.
+	# In Downtown, arterial RoadSpline3D ribbons already render crisp road visuals at y=0.14,
+	# so keep solid backup Jolt colliders underneath without z-fighting duplicate flat meshes.
+	if is_downtown_spline:
+		var ew_col := Build.static_box_body(Vector3(span, 0.22, 14.0), Vector3(0.0, -0.02, 0.0))
+		ew_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+		_gen_root.add_child(ew_col)
+		var ns_col := Build.static_box_body(Vector3(14.0, 0.22, span), Vector3(0.0, -0.02, 0.0))
+		ns_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+		_gen_root.add_child(ns_col)
+	else:
+		var ew_road := Build.add_solid_box(_gen_root, Vector3(span, 0.22, 14.0), Vector3(0.0, -0.02, 0.0), road_mat)
+		ew_road.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+		_apply_road_culling(ew_road)
+		var ns_road := Build.add_solid_box(_gen_root, Vector3(14.0, 0.22, span), Vector3(0.0, -0.02, 0.0), road_mat)
+		ns_road.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+		_apply_road_culling(ns_road)
+
+	# Sidewalk pads raised cleanly to top y=0.24 (crisp 10cm curb above 0.14 arterial road)
+	var half_span := span * 0.5
+	var arm_len := maxf(4.0, half_span - inter_edge)
+	var arm_mid := inter_edge + arm_len * 0.5
+	for side: float in [-1.0, 1.0]:
+		for dir_s: float in [-1.0, 1.0]:
+			_apply_road_culling(Build.add_solid_box(_gen_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
+			_apply_road_culling(Build.add_solid_box(_gen_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
+			_apply_road_culling(Build.add_solid_box(_gen_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
+
+	# Paved urban concrete plaza/block pads beneath building zones (clear of road corridors)
+	var unit_box := _get_unit_box_mesh()
+	var empty_mats: Array[Material] = []
+	if architectural_style in ["downtown", "midtown", "neon", "civic"]:
+		var plaza_mat := Build.facade(Color(0.24, 0.26, 0.30), "sidewalk")
+		var plaza_outer := maxf(inter_edge + 12.0, half_span * 0.88)
+		var plaza_sz := plaza_outer - inter_edge
+		var plaza_mid := inter_edge + plaza_sz * 0.5
+		for qx: float in [-1.0, 1.0]:
+			for qz: float in [-1.0, 1.0]:
+				var plaza_tf := Transform3D(Basis.IDENTITY, Vector3(qx * plaza_mid, -0.06, qz * plaza_mid)).scaled_local(Vector3(plaza_sz, 0.24, plaza_sz))
+				_push_batch_mesh(unit_box, plaza_tf, empty_mats, plaza_mat, 680.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+	# Batched granite curbs, zebra crosswalks, and (non-spline) lane markings
+	var yellow_mat := Build.matte(Color(0.92, 0.68, 0.12), 0.62)
+	var white_mat := Build.matte(Color(0.88, 0.90, 0.92), 0.64)
+	var curb_mat := Build.matte(Color(0.32, 0.34, 0.38), 0.78)
+	var line_y := 0.152 if is_downtown_spline else 0.098
+	var curb_offset := road_half_w + 0.08
+	for dir_s: float in [-1.0, 1.0]:
+		var line_len := maxf(4.0, half_span - (inter_edge + 0.6))
+		var line_mid := (inter_edge + 0.6) + line_len * 0.5
+		if not is_downtown_spline:
+			# Crisp double-yellow centerlines along EW and NS arms
+			for off: float in [-0.18, 0.18]:
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * line_mid, line_y, off)).scaled_local(Vector3(line_len, 0.015, 0.12)), empty_mats, yellow_mat, 380.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(off, line_y, dir_s * line_mid)).scaled_local(Vector3(0.12, 0.015, line_len)), empty_mats, yellow_mat, 380.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		for side: float in [-1.0, 1.0]:
+			if not is_downtown_spline:
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * line_mid, line_y, side * 6.55)).scaled_local(Vector3(line_len, 0.015, 0.12)), empty_mats, white_mat, 320.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * 6.55, line_y, dir_s * line_mid)).scaled_local(Vector3(0.12, 0.015, line_len)), empty_mats, white_mat, 320.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			# Granite curb lips flush with y=0.24 sidewalks
+			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * arm_mid, 0.11, side * curb_offset)).scaled_local(Vector3(arm_len, 0.26, 0.24)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * curb_offset, 0.11, dir_s * arm_mid)).scaled_local(Vector3(0.24, 0.26, arm_len)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		# Zebra crosswalk bars on all 4 sides of the central intersection
+		var cw_off := road_half_w + 1.8
+		for stripe_i in range(-5, 6):
+			var s_off := float(stripe_i) * 1.15
+			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.018, 0.46)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.018, 2.4)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+	# Batched Blender-sculpted palms, broadleaf trees, bushes, modern streetlamps, benches & bus shelters!
+	if architectural_style in ["downtown", "midtown", "neon", "civic", "marina", "suburbs", "estates"]:
+		var soil_mat := Build.matte(Color(0.14, 0.11, 0.08), 0.96)
+		var planter_mat := Build.facade(Color(0.46, 0.48, 0.52), "concrete")
+		var use_urban_lamps := architectural_style in ["downtown", "midtown", "neon", "civic", "marina"]
+		var is_coastal_palm := architectural_style in ["marina", "downtown", "neon", "civic"]
+		var tree_offset := inter_edge + 2.0
+		var lamp_offset := road_half_w + 0.72
+		var d_step := 30.0
+		var max_t := half_span - 16.0
+		var t_pos := 24.0
+		var t_idx := 0
+		var lamp_rng := RandomNumberGenerator.new()
+		lamp_rng.seed = district_seed + 4099
+		while t_pos < max_t:
+			for dir_s: float in [-1.0, 1.0]:
+				for side: float in [-1.0, 1.0]:
+					for p_idx in 2:
+						var is_ew := (p_idx == 0)
+						var p_tree := Vector3(dir_s * t_pos, 0.0, side * tree_offset) if is_ew else Vector3(side * tree_offset, 0.0, dir_s * t_pos)
+						if not _is_excluded(p_tree, _exclusions):
+							var yaw_t := lamp_rng.randf_range(0.0, TAU)
+							var sc_t := lamp_rng.randf_range(0.88, 1.18)
+							# Stone planter + recessed soil bed + coastal shrub
+							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.34, 0.0)).scaled_local(Vector3(2.0, 0.42, 2.0)), empty_mats, planter_mat, 260.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+							_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.32, 0.54, 0.25)).scaled_local(Vector3.ONE * 0.68), 220.0)
+							if is_coastal_palm:
+								var palm_asset := "palm_tree_curved" if (t_idx + p_idx) % 3 == 0 else "palm_tree_tall"
+								if architectural_style != "marina" and (t_idx + p_idx) % 4 == 2:
+									palm_asset = "urban_tree_broadleaf"
+								_push_world_prop(palm_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 420.0)
+							else:
+								var res_asset := "urban_tree_broadleaf" if (t_idx + p_idx) % 3 != 0 else "palm_tree_tall"
+								_push_world_prop(res_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 400.0)
+							# Sidewalk benches beside alternate tree planters facing the boulevard
+							if t_idx % 2 == 1 and use_urban_lamps:
+								var bench_pos := p_tree + (Vector3(2.8, 0.24, -side * 0.45) if is_ew else Vector3(-side * 0.45, 0.24, 2.8))
+								var bench_yaw := (0.0 if side > 0.0 else PI) if is_ew else (PI * 0.5 if side < 0.0 else -PI * 0.5)
+								if not _is_excluded(bench_pos, _exclusions):
+									_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), bench_pos), 220.0)
+					# Sleek Blender-sculpted streetlamps flanking avenues (world_night emissive lens!)
+					if use_urban_lamps:
+						var is_cyan_lamp := (architectural_style == "neon") or (architectural_style == "downtown" and t_idx % 3 == 0)
+						var l_col := Color(0.28, 0.90, 1.0) if is_cyan_lamp else Color(1.0, 0.80, 0.48)
+						var lp_ew := Vector3(dir_s * (t_pos - 12.0), 0.24, side * lamp_offset)
+						if not _is_excluded(lp_ew, _exclusions):
+							var ew_yaw := PI if side > 0.0 else 0.0
+							_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ew_yaw), lp_ew), 360.0, l_col)
+						var lp_ns := Vector3(side * lamp_offset, 0.24, dir_s * (t_pos - 12.0))
+						if not _is_excluded(lp_ns, _exclusions):
+							var ns_yaw := -PI * 0.5 if side > 0.0 else PI * 0.5
+							_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ns_yaw), lp_ns), 360.0, l_col)
+					# Modern glass bus shelters near primary avenue blocks
+					if t_idx == 1 and architectural_style in ["downtown", "midtown", "neon", "civic"]:
+						var bs_pos := Vector3(dir_s * 54.0, 0.24, side * (road_half_w + 2.65))
+						if not _is_excluded(bs_pos, _exclusions):
+							var bs_yaw := PI if side > 0.0 else 0.0
+							_push_world_prop("bus_shelter", Transform3D(Basis(Vector3.UP, bs_yaw), bs_pos), 280.0)
+			t_pos += d_step
+			t_idx += 1
 
 	# Register local district street lanes for ambient traffic
-	if not Engine.is_editor_hint() and has_node("/root/WorldRegistry"):
-		var wr = get_node("/root/WorldRegistry")
-		var half := span * 0.48
-		wr.register_road_lane({
-			"id": district_id + "_ew_fwd",
-			"points": PackedVector3Array([to_global(Vector3(-half, 0.15, 3.4)), to_global(Vector3(half, 0.15, 3.4))]),
-			"closed": false,
-			"speed_limit": 16.0,
-			"width": 6.5,
-		})
-		wr.register_road_lane({
-			"id": district_id + "_ns_fwd",
-			"points": PackedVector3Array([to_global(Vector3(-3.4, 0.15, -half)), to_global(Vector3(-3.4, 0.15, half))]),
-			"closed": false,
-			"speed_limit": 16.0,
-			"width": 6.5,
-		})
+	if not Engine.is_editor_hint():
+		var wr: Node = get_node_or_null("/root/WorldRegistry")
+		if wr != null:
+			var half := span * 0.48
+			wr.call("register_road_lane", {
+				"id": district_id + "_ew_fwd",
+				"points": PackedVector3Array([to_global(Vector3(-half, 0.15, 3.4)), to_global(Vector3(half, 0.15, 3.4))]),
+				"closed": false,
+				"speed_limit": 16.0,
+				"width": 6.5,
+			})
+			wr.call("register_road_lane", {
+				"id": district_id + "_ns_fwd",
+				"points": PackedVector3Array([to_global(Vector3(-3.4, 0.15, -half)), to_global(Vector3(-3.4, 0.15, half))]),
+				"closed": false,
+				"speed_limit": 16.0,
+				"width": 6.5,
+			})
 
 func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3]) -> void:
 	var placed: Array[Vector3] = []
@@ -158,22 +442,30 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 
 		match architectural_style:
 			"downtown":
-				h = rng.randf_range(28.0, 74.0)
+				h = rng.randf_range(30.0, 78.0)
 				style = "glass" if rng.randf() < 0.72 else "concrete"
-				tint = Color(rng.randf_range(0.72, 0.94), rng.randf_range(0.80, 0.96), rng.randf_range(0.88, 1.0))
+				if style == "glass":
+					tint = Color(rng.randf_range(0.55, 0.78), rng.randf_range(0.66, 0.88), rng.randf_range(0.78, 0.98))
+				else:
+					tint = Color(rng.randf_range(0.42, 0.62), rng.randf_range(0.45, 0.64), rng.randf_range(0.50, 0.68))
+				add_neon = rng.randf() < 0.68
 			"midtown":
-				h = rng.randf_range(14.0, 34.0)
-				style = "concrete" if rng.randf() < 0.5 else "brick"
-				tint = Color(rng.randf_range(0.78, 0.95), rng.randf_range(0.74, 0.90), rng.randf_range(0.70, 0.88))
+				h = rng.randf_range(14.0, 36.0)
+				style = "concrete" if rng.randf() < 0.48 else "brick"
+				if style == "brick":
+					tint = Color(rng.randf_range(0.66, 0.84), rng.randf_range(0.42, 0.56), rng.randf_range(0.36, 0.48))
+				else:
+					tint = Color(rng.randf_range(0.46, 0.68), rng.randf_range(0.48, 0.70), rng.randf_range(0.54, 0.74))
+				add_neon = rng.randf() < 0.30
 			"neon":
-				h = rng.randf_range(12.0, 30.0)
-				style = "brick" if rng.randf() < 0.55 else "glass"
-				tint = Color.from_hsv(rng.randf_range(0.50, 0.92), 0.55, 0.92)
-				add_neon = rng.randf() < 0.65
+				h = rng.randf_range(14.0, 34.0)
+				style = "brick" if rng.randf() < 0.45 else "glass"
+				tint = Color(rng.randf_range(0.42, 0.68), rng.randf_range(0.44, 0.72), rng.randf_range(0.56, 0.86))
+				add_neon = rng.randf() < 0.85
 			"civic":
-				h = rng.randf_range(12.0, 24.0)
+				h = rng.randf_range(12.0, 26.0)
 				style = "stucco"
-				tint = Color(0.92, 0.88, 0.82)
+				tint = Color(0.84, 0.79, 0.72)
 			"industrial":
 				w = rng.randf_range(16.0, 28.0)
 				d = rng.randf_range(14.0, 24.0)
@@ -183,9 +475,14 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 			"marina":
 				w = rng.randf_range(10.0, 16.0)
 				d = rng.randf_range(10.0, 16.0)
-				h = rng.randf_range(6.0, 14.0)
+				h = rng.randf_range(8.0, 18.0)
 				style = "stucco"
-				tint = Color(0.95, 0.92, 0.86)
+				var pastel_idx := rng.randi() % 4
+				match pastel_idx:
+					0: tint = Color(0.97, 0.93, 0.87) # warm ivory
+					1: tint = Color(0.96, 0.78, 0.72) # Vice Beach coral
+					2: tint = Color(0.76, 0.92, 0.90) # seafoam mint
+					_: tint = Color(0.96, 0.88, 0.70) # sun-washed sand
 			"suburbs":
 				w = rng.randf_range(9.0, 13.0)
 				d = rng.randf_range(9.0, 13.0)
@@ -200,8 +497,128 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 				tint = Color(0.94, 0.93, 0.90)
 
 		arch.add_building(pos, w, d, h, style, tint, 0.0, add_neon)
+	if architectural_style == "marina":
+		_build_marina_landscaping(rng, exclusions, placed)
 
-func _build_airfield_features(arch: BuildingArchitect, _rng: RandomNumberGenerator) -> void:
+func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vector3], placed_buildings: Array[Vector3]) -> void:
+	var grove_offsets: Array[Vector2] = [
+		Vector2(21.0, 21.0),
+		Vector2(32.0, 19.0),
+		Vector2(19.0, 34.0),
+		Vector2(42.0, 32.0),
+	]
+	for qx: float in [-1.0, 1.0]:
+		for qz: float in [-1.0, 1.0]:
+			for off: Vector2 in grove_offsets:
+				var lx := qx * off.x + rng.randf_range(-2.2, 2.2)
+				var lz := qz * off.y + rng.randf_range(-2.2, 2.2)
+				if absf(lx) < 15.5 or absf(lz) < 15.5:
+					continue
+				var lp := Vector3(lx, 0.0, lz)
+				if _is_excluded(lp, exclusions):
+					continue
+				var near_bldg := false
+				for pb: Vector3 in placed_buildings:
+					if Vector2(lx - pb.x, lz - pb.z).length() < 15.0:
+						near_bldg = true
+						break
+				if near_bldg:
+					continue
+				var ly := _sample_local_terrain_y(lx, lz)
+				var p_asset := "palm_tree_curved" if rng.randf() < 0.6 else "palm_tree_tall"
+				var p_sc := rng.randf_range(0.90, 1.30)
+				_push_world_prop(p_asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(lx, ly - 0.14, lz)).scaled_local(Vector3.ONE * p_sc), 480.0)
+				var bush_n := 1 if rng.randf() < 0.45 else 2
+				for _bi in bush_n:
+					var bx := lx + rng.randf_range(-3.2, 3.2)
+					var bz := lz + rng.randf_range(-3.2, 3.2)
+					if absf(bx) >= 14.8 and absf(bz) >= 14.8:
+						var by := _sample_local_terrain_y(bx, bz)
+						_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.25)), 260.0)
+				var tuft_n := 2 + (rng.randi() % 2)
+				for _gi in tuft_n:
+					var gx := lx + rng.randf_range(-4.5, 4.5)
+					var gz := lz + rng.randf_range(-4.5, 4.5)
+					if absf(gx) >= 14.2 and absf(gz) >= 14.2:
+						var gy := _sample_local_terrain_y(gx, gz)
+						_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.55)), 240.0)
+			# Corner boardwalk apron bollard lamps and bench facing the intersection
+			var apron_pos := Vector3(qx * 16.5, 0.0, qz * 16.5)
+			if not _is_excluded(apron_pos, exclusions):
+				var ay := _sample_local_terrain_y(apron_pos.x, apron_pos.z)
+				var lamp_a := Vector3(qx * 15.2, ay, qz * 17.8)
+				var lamp_b := Vector3(qx * 17.8, ay, qz * 15.2)
+				_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_a), 280.0)
+				_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_b), 280.0)
+				var bench_yaw := atan2(-qx, -qz)
+				_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), Vector3(apron_pos.x, ay + 0.04, apron_pos.z)), 240.0)
+
+	# Extra coastal grass tufts, bushes, and boulder accents across Marina corner lots
+	var placed_grass := 0
+	for _i in 60:
+		if placed_grass >= 18:
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(22.0, 72.0)
+		var gx := cos(ang) * r
+		var gz := sin(ang) * r
+		if absf(gx) <= 15.0 or absf(gz) <= 15.0 or _is_excluded(Vector3(gx, 0.0, gz), exclusions):
+			continue
+		var bad := false
+		for pb: Vector3 in placed_buildings:
+			if Vector2(gx - pb.x, gz - pb.z).length() <= 14.0:
+				bad = true
+				break
+		if bad:
+			continue
+		var gy := _sample_local_terrain_y(gx, gz)
+		_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.05, 1.65)), 240.0)
+		placed_grass += 1
+
+	var placed_bush := 0
+	for _i in 40:
+		if placed_bush >= 10:
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(22.0, 72.0)
+		var bx := cos(ang) * r
+		var bz := sin(ang) * r
+		if absf(bx) <= 15.0 or absf(bz) <= 15.0 or _is_excluded(Vector3(bx, 0.0, bz), exclusions):
+			continue
+		var bad := false
+		for pb: Vector3 in placed_buildings:
+			if Vector2(bx - pb.x, bz - pb.z).length() <= 14.0:
+				bad = true
+				break
+		if bad:
+			continue
+		var by := _sample_local_terrain_y(bx, bz)
+		_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.85, 1.35)), 280.0)
+		placed_bush += 1
+
+	var placed_rocks := 0
+	for _i in 30:
+		if placed_rocks >= 6:
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(22.0, 72.0)
+		var rx := cos(ang) * r
+		var rz := sin(ang) * r
+		if absf(rx) <= 15.0 or absf(rz) <= 15.0 or _is_excluded(Vector3(rx, 0.0, rz), exclusions):
+			continue
+		var bad := false
+		for pb: Vector3 in placed_buildings:
+			if Vector2(rx - pb.x, rz - pb.z).length() <= 14.0:
+				bad = true
+				break
+		if bad:
+			continue
+		var ry := _sample_local_terrain_y(rx, rz)
+		var rock_asset := "coastal_boulder_a" if placed_rocks % 2 == 0 else "coastal_boulder_b"
+		_push_world_prop(rock_asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(rx, ry - 0.25, rz)).scaled_local(Vector3.ONE * rng.randf_range(0.55, 0.95)), 340.0)
+		placed_rocks += 1
+
+func _build_airfield_features(arch: BuildingArchitect, _rng: RandomNumberGenerator, _exclusions: Array[Vector3] = []) -> void:
 	# Air Traffic Control Tower
 	arch.add_building(Vector3(-85.0, 0.0, -58.0), 10.0, 10.0, 24.0, "concrete", Color(0.88, 0.90, 0.92))
 	arch.add_building(Vector3(-85.0, 24.0, -58.0), 13.0, 13.0, 5.0, "glass", Color(0.65, 0.88, 0.96))
@@ -209,23 +626,84 @@ func _build_airfield_features(arch: BuildingArchitect, _rng: RandomNumberGenerat
 	arch.add_building(Vector3(75.0, 0.0, -68.0), 28.0, 22.0, 11.0, "industrial", Color(0.76, 0.80, 0.84))
 	arch.add_building(Vector3(115.0, 0.0, -68.0), 24.0, 20.0, 10.0, "industrial", Color(0.72, 0.76, 0.80))
 
-func _build_highlands_features(rng: RandomNumberGenerator) -> void:
-	# Scenic lookout deck + cluster of alpine pines
-	var trunk_mat := Build.matte(Color(0.36, 0.24, 0.16), 0.92)
-	var leaf_mat := Build.matte(Color(0.14, 0.34, 0.18), 0.88)
-	for i in 36:
+func _resolve_terrain() -> IslandTerrain3D:
+	if terrain_ref != null and is_instance_valid(terrain_ref):
+		return terrain_ref
+	var p := get_parent()
+	if p != null:
+		for child in p.get_children():
+			if child is IslandTerrain3D:
+				terrain_ref = child as IslandTerrain3D
+				return terrain_ref
+	return null
+
+func _sample_local_terrain_y(tx: float, tz: float) -> float:
+	if not Engine.is_editor_hint():
+		var wr: Node = get_node_or_null("/root/WorldRegistry")
+		if wr != null:
+			return float(wr.call("get_terrain_height", global_position.x + tx, global_position.z + tz)) - global_position.y
+	var terrain := _resolve_terrain()
+	if terrain != null:
+		return terrain.sample_height(global_position.x + tx, global_position.z + tz) - global_position.y
+	return 0.0
+
+func _is_excluded(local_pos: Vector3, exclusions: Array[Vector3]) -> bool:
+	for ex in exclusions:
+		if local_pos.distance_to(ex) < hero_exclusion_radius:
+			return true
+	return false
+
+func _add_pine_cluster(center: Vector3, offsets: PackedVector2Array, sample_terrain: bool) -> void:
+	for i in offsets.size():
+		var off := offsets[i]
+		var tx := center.x + off.x
+		var tz := center.z + off.y
+		var ty := _sample_local_terrain_y(tx, tz) if sample_terrain else center.y
+		var sc := 0.92 + float((i * 17) % 10) * 0.045
+		_push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, float(i) * 1.9), Vector3(tx, ty, tz)).scaled_local(Vector3.ONE * sc), 460.0)
+
+func _build_highlands_features(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3] = []) -> void:
+	# Authentic RDR2 alpine pine forest, boulder outcrops, and mountain meadow grass (strictly clear of roads!)
+	var wr_h: Node = get_node_or_null("/root/WorldRegistry") if not Engine.is_editor_hint() else null
+	for i in 72:
 		var ang := rng.randf_range(0.0, TAU)
-		var dist := rng.randf_range(18.0, district_radius * 0.72)
+		var dist := rng.randf_range(26.0, district_radius * 0.80)
 		var tx := cos(ang) * dist
 		var tz := sin(ang) * dist
-		var ty := 0.0
-		if not Engine.is_editor_hint() and has_node("/root/WorldRegistry"):
-			ty = get_node("/root/WorldRegistry").get_terrain_height(global_position.x + tx, global_position.z + tz) - global_position.y
-		Build.put_cyl(_gen_root, 0.35, 3.6, Vector3(tx, ty + 1.8, tz), trunk_mat)
-		Build.put_cone(_gen_root, 2.2, 6.2, Vector3(tx, ty + 5.6, tz), leaf_mat)
+		var ty := _sample_local_terrain_y(tx, tz)
+		var wpt := global_position + Vector3(tx, ty, tz)
+		if wr_h != null and bool(wr_h.call("is_point_on_road", wpt, 13.5)):
+			continue
+		var sc := rng.randf_range(0.88, 1.48)
+		_push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.15, tz)).scaled_local(Vector3.ONE * sc), 520.0)
+		if i % 3 == 0:
+			var bx := tx + rng.randf_range(-6.0, 6.0)
+			var bz := tz + rng.randf_range(-6.0, 6.0)
+			var by := _sample_local_terrain_y(bx, bz)
+			if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(bx, by, bz), 11.0)):
+				var boulder := "coastal_boulder_a" if i % 6 == 0 else "coastal_boulder_b"
+				_push_world_prop(boulder, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.25, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.7, 1.3)), 380.0)
+		var gx := tx + rng.randf_range(-5.0, 5.0)
+		var gz := tz + rng.randf_range(-5.0, 5.0)
+		var gy := _sample_local_terrain_y(gx, gz)
+		if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(gx, gy, gz), 8.5)):
+			_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), 220.0)
+	if not Engine.is_editor_hint():
+		var barn_pos := Vector3(-95.0, _sample_local_terrain_y(-95.0, -75.0), -75.0)
+		if not _is_excluded(barn_pos, exclusions):
+			arch.add_building(barn_pos, 14.0, 12.0, 5.0, "brick", Color(0.68, 0.26, 0.22), 0.3)
+		var cabin_pos := Vector3(88.0, _sample_local_terrain_y(88.0, -82.0), -82.0)
+		if not _is_excluded(cabin_pos, exclusions):
+			arch.add_building(cabin_pos, 9.0, 7.0, 4.5, "stucco", Color(0.72, 0.56, 0.40), -0.6)
+		var grove_pos := Vector3(-110.0, 0.0, 95.0)
+		var grove_y := _sample_local_terrain_y(grove_pos.x, grove_pos.z)
+		if not _is_excluded(grove_pos, exclusions) and (wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(grove_pos.x, grove_y, grove_pos.z), 16.0))):
+			_add_pine_cluster(grove_pos, PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.2, -2.5), Vector2(-3.8, 3.1), Vector2(2.6, 4.4)]), true)
 
 func _spawn_street_props(rng: RandomNumberGenerator, exclusions: Array[Vector3]) -> void:
 	if architectural_style == "highlands" or architectural_style == "airfield":
+		return
+	if _props_root == null or not is_instance_valid(_props_root):
 		return
 	var types := ["lamppost", "hydrant", "cone", "trash_can"]
 	var span := district_radius * 0.65
@@ -243,4 +721,308 @@ func _spawn_street_props(rng: RandomNumberGenerator, exclusions: Array[Vector3])
 		var prop := KnockableProp3D.new()
 		prop.prop_type = "lamppost" if abs(i) % 2 == 1 else types[rng.randi() % types.size()]
 		prop.position = pos
-		_gen_root.add_child(prop)
+		_props_root.add_child(prop)
+
+func _place_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3], _parent_node: Node3D = null) -> void:
+	if _is_excluded(local_pos, exclusions):
+		return
+	var submeshes := _get_glb_submeshes(res_path)
+	if submeshes.is_empty():
+		return
+	var prop_tf := Transform3D(Basis(Vector3.UP, yaw), local_pos)
+	for sm in submeshes:
+		var mesh: Mesh = sm["mesh"]
+		var surface_mats: Array[Material] = sm["surface_mats"]
+		var mat_ovr: Material = sm["material_override"]
+		var local_tf: Transform3D = sm["local_to_root"]
+		_push_batch_mesh(mesh, prop_tf * local_tf, surface_mats, mat_ovr, 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	var col_tf := prop_tf * Transform3D(Basis.IDENTITY, Vector3(0.0, box_size.y * 0.5, 0.0))
+	_push_batch_box_collider(col_tf, box_size)
+
+func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
+	var unit_box := _get_unit_box_mesh()
+	var empty_mats: Array[Material] = []
+	match architectural_style:
+		"suburbs":
+			var house_pos := Vector3(110.0, 0.0, 95.0)
+			if not _is_excluded(house_pos, exclusions):
+				var house_basis := Basis(Vector3.UP, 0.5)
+				var wall_size := Vector3(8.5, 4.2, 6.5)
+				var wall_tf := Transform3D(house_basis, house_pos + Vector3(0.0, 2.1, 0.0))
+				_push_batch_mesh(unit_box, wall_tf.scaled_local(wall_size), empty_mats, Build.facade(Color(0.92, 0.78, 0.64), "brick"), 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+				_push_batch_box_collider(wall_tf, wall_size)
+				var roof_tf := Transform3D(house_basis, house_pos + Vector3(0.0, 4.5, 0.0)).scaled_local(Vector3(9.2, 0.6, 7.2))
+				_push_batch_mesh(unit_box, roof_tf, empty_mats, Build.roof_tiles(Color(0.75, 0.50, 0.38)), 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+			var grove_pos := Vector3(-115.0, 0.0, 90.0)
+			if not _is_excluded(grove_pos, exclusions):
+				_add_pine_cluster(grove_pos, PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.0, -2.5), Vector2(-3.5, 3.0), Vector2(2.5, 4.0)]), false)
+		"marina":
+			var b_pos := Vector3(118.0, 0.0, 108.0)
+			if not _is_excluded(b_pos, exclusions):
+				_push_world_prop("lifeguard_tower", Transform3D(Basis(Vector3.UP, -0.75), b_pos), 380.0)
+				_push_batch_box_collider(Transform3D(Basis(Vector3.UP, -0.75), b_pos + Vector3(0.0, 2.5, 0.0)), Vector3(3.4, 5.0, 3.4))
+			for pi in 6:
+				var px := 68.0 + float(pi) * 14.0
+				_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, Vector3(px, 0.2, 128.0)), 260.0)
+
+func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3]) -> void:
+	if _props_root == null or not is_instance_valid(_props_root) or _is_excluded(local_pos, exclusions):
+		return
+	var vis := VehicleVisuals.instantiate_glb(res_path)
+	if vis == null:
+		return
+	vis.position = local_pos
+	vis.rotation.y = yaw
+	VehicleVisuals.apply_lod_culling(vis, 300.0, true)
+	_props_root.add_child(vis)
+	var sb := StaticBody3D.new()
+	sb.collision_layer = PhysicsLayers.STATIC
+	sb.collision_mask = 0
+	sb.position = local_pos
+	sb.rotation.y = yaw
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = box_size
+	cs.shape = box
+	cs.position = Vector3(0.0, box_size.y * 0.5, 0.0)
+	sb.add_child(cs)
+	_props_root.add_child(sb)
+
+func _spawn_visual_glb_prop(res_path: String, local_pos: Vector3, yaw: float, max_dist: float, exclusions: Array[Vector3]) -> void:
+	if _props_root == null or not is_instance_valid(_props_root) or _is_excluded(local_pos, exclusions):
+		return
+	var vis := VehicleVisuals.instantiate_glb(res_path)
+	if vis == null:
+		return
+	vis.position = local_pos
+	vis.rotation.y = yaw
+	VehicleVisuals.apply_lod_culling(vis, max_dist, false)
+	_props_root.add_child(vis)
+
+func _spawn_parked_bike(bike_id: String, local_pos: Vector3, yaw: float, exclusions: Array[Vector3]) -> void:
+	if _props_root == null or not is_instance_valid(_props_root) or _is_excluded(local_pos, exclusions):
+		return
+	VehicleVisuals.spawn_parked_bike(_props_root, bike_id, local_pos, yaw, 6.0, 220.0)
+
+func _spawn_dynamic_kits(exclusions: Array[Vector3]) -> void:
+	if _props_root == null or not is_instance_valid(_props_root):
+		return
+	match architectural_style:
+		"midtown":
+			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, 22.0), -0.10, exclusions)
+			_spawn_parked_bike("motorcycle_street", Vector3(-8.4, 0.15, -24.0), PI + 0.08, exclusions)
+		"neon":
+			_spawn_parked_bike("motorcycle_sport", Vector3(8.4, 0.15, 24.0), -0.15, exclusions)
+			_spawn_parked_bike("jawa_custom_bike", Vector3(-8.4, 0.15, 20.0), PI - 0.10, exclusions)
+		"civic":
+			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, -22.0), 0.06, exclusions)
+			_spawn_parked_bike("jawa_custom_bike", Vector3(-8.4, 0.15, 24.0), PI, exclusions)
+		"airfield":
+			_spawn_streamed_glb_prop("res://assets/buildings/building_rural_set.glb", Vector3(150.0, 0.0, 110.0), Vector3(1.26, 0.11, 1.30), 0.4, exclusions)
+			_spawn_streamed_glb_prop("res://assets/props_env/env_stylized_stones.glb", Vector3(-145.0, 0.0, 120.0), Vector3(3.04, 1.66, 10.07), 1.1, exclusions)
+		"highlands":
+			var h_kits := [
+				["res://assets/buildings/building_rural_set.glb", Vector3(72.0, 0.0, 96.0), Vector3(1.26, 0.11, 1.30), 1.2],
+				["res://assets/props_env/env_stylized_stones.glb", Vector3(58.0, 0.0, -45.0), Vector3(3.04, 1.66, 10.07), 0.8],
+			]
+			for k: Array in h_kits:
+				var p: Vector3 = k[1]
+				p.y = _sample_local_terrain_y(p.x, p.z)
+				_spawn_streamed_glb_prop(str(k[0]), p, k[2] as Vector3, float(k[3]), exclusions)
+		"suburbs":
+			_spawn_streamed_glb_prop("res://assets/props_env/env_stylized_stones.glb", Vector3(-95.0, 0.0, -105.0), Vector3(3.04, 1.66, 10.07), 0.7, exclusions)
+			_spawn_visual_glb_prop("res://assets/props_env/env_grass_cluster.glb", Vector3(86.0, 0.0, -82.0), 1.1, 180.0, exclusions)
+			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, 20.0), -0.08, exclusions)
+		"estates":
+			_spawn_visual_glb_prop("res://assets/props_env/env_grass_cluster.glb", Vector3(-88.0, 0.0, 84.0), 0.4, 180.0, exclusions)
+			_spawn_parked_bike("motorcycle_sport", Vector3(8.4, 0.15, 22.0), 0.08, exclusions)
+		"marina":
+			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, -22.0), 0.10, exclusions)
+			_spawn_parked_bike("motorcycle_sport", Vector3(-8.4, 0.15, -20.0), PI - 0.12, exclusions)
+			_spawn_visual_glb_prop("res://assets/props_env/env_grass_cluster.glb", Vector3(96.0, 0.0, 88.0), 0.5, 180.0, exclusions)
+			var boat_holder := Node3D.new()
+			boat_holder.name = "MooredRowboat"
+			boat_holder.position = Vector3(132.0, -0.35, 130.0)
+			boat_holder.rotation.y = 0.65
+			if VehicleVisuals.attach_static_visuals(boat_holder, "boat_old_rowboat", 240.0) != null:
+				_props_root.add_child(boat_holder)
+			else:
+				boat_holder.free()
+		"industrial":
+			_spawn_streamed_glb_prop("res://assets/props_env/prop_cargo_asset_set.glb", Vector3(82.0, 0.0, -96.0), Vector3(12.26, 2.44, 8.93), 0.2, exclusions)
+			_spawn_parked_bike("jawa_custom_bike", Vector3(8.4, 0.15, -20.0), 0.18, exclusions)
+			var rusty_pos := Vector3(-92.0, 0.0, 88.0)
+			if not _is_excluded(rusty_pos, exclusions):
+				var rusty := KnockableProp3D.new()
+				rusty.prop_type = "rusty_car"
+				rusty.position = rusty_pos
+				rusty.rotation.y = 0.65
+				_props_root.add_child(rusty)
+
+static func _get_unit_box_mesh() -> BoxMesh:
+	if _unit_box_mesh == null:
+		_unit_box_mesh = BoxMesh.new()
+		_unit_box_mesh.size = Vector3.ONE
+	return _unit_box_mesh
+
+static func _get_urban_canopy_mesh() -> SphereMesh:
+	if _urban_canopy_mesh == null:
+		_urban_canopy_mesh = SphereMesh.new()
+		_urban_canopy_mesh.radius = 1.0
+		_urban_canopy_mesh.height = 1.8
+		_urban_canopy_mesh.radial_segments = 10
+		_urban_canopy_mesh.rings = 6
+	return _urban_canopy_mesh
+
+static func _get_pine_trunk_mesh() -> CylinderMesh:
+	if _pine_trunk_mesh == null:
+		_pine_trunk_mesh = CylinderMesh.new()
+		_pine_trunk_mesh.top_radius = 0.36
+		_pine_trunk_mesh.bottom_radius = 0.36
+		_pine_trunk_mesh.height = 3.6
+		_pine_trunk_mesh.radial_segments = 8
+		_pine_trunk_mesh.rings = 1
+	return _pine_trunk_mesh
+
+static func _get_pine_leaf_mesh() -> CylinderMesh:
+	if _pine_leaf_mesh == null:
+		_pine_leaf_mesh = CylinderMesh.new()
+		_pine_leaf_mesh.top_radius = 0.0
+		_pine_leaf_mesh.bottom_radius = 2.2
+		_pine_leaf_mesh.height = 6.2
+		_pine_leaf_mesh.radial_segments = 8
+		_pine_leaf_mesh.rings = 1
+	return _pine_leaf_mesh
+
+static func _get_glb_submeshes(res_path: String) -> Array[Dictionary]:
+	if _glb_mesh_cache.has(res_path):
+		return _glb_mesh_cache[res_path] as Array[Dictionary]
+	var out: Array[Dictionary] = []
+	var inst := VehicleVisuals.instantiate_glb(res_path)
+	if inst != null:
+		_collect_glb_submeshes(inst, Transform3D.IDENTITY, true, out)
+		inst.queue_free()
+	_glb_mesh_cache[res_path] = out
+	return out
+
+static func _collect_glb_submeshes(node: Node, parent_tf: Transform3D, is_root: bool, out: Array[Dictionary]) -> void:
+	var cur_tf := parent_tf
+	if not is_root and node is Node3D:
+		cur_tf = parent_tf * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var surf_mats: Array[Material] = []
+			var surf_count := mi.mesh.get_surface_count()
+			for i in surf_count:
+				surf_mats.append(mi.get_surface_override_material(i))
+			out.append({
+				"mesh": mi.mesh,
+				"surface_mats": surf_mats,
+				"material_override": mi.material_override,
+				"local_to_root": cur_tf,
+			})
+	for ch in node.get_children():
+		_collect_glb_submeshes(ch, cur_tf, false, out)
+
+func _push_world_prop(asset_name: String, local_tf: Transform3D, cull_dist: float, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
+	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
+	var empty_mats: Array[Material] = []
+	for sm: Dictionary in submeshes:
+		var mesh: Mesh = sm["mesh"] as Mesh
+		var mat: Material = sm["material"] as Material
+		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(sm["cast_shadow"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_push_batch_mesh(mesh, local_tf * (sm["local_tf"] as Transform3D), empty_mats, mat, cull_dist, cs)
+
+func _push_batch_mesh(mesh: Mesh, local_tf: Transform3D, surface_mats: Array[Material], mat_override: Material, cull_dist: float, cast_shadow: int) -> void:
+	var cell := Vector2i(int(floor(local_tf.origin.x / BATCH_CELL_SIZE)), int(floor(local_tf.origin.z / BATCH_CELL_SIZE)))
+	var mat_sig := ""
+	if mat_override != null:
+		mat_sig = "ovr:%d" % mat_override.get_instance_id()
+	else:
+		var parts: PackedStringArray = []
+		for m in surface_mats:
+			parts.append(str(m.get_instance_id()) if m != null else "0")
+		mat_sig = ",".join(parts)
+	var key := "%d_%d_%d_%s_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mat_sig, int(round(cull_dist)), cast_shadow]
+	if not _batch_buckets.has(key):
+		_batch_buckets[key] = {
+			"cell": cell,
+			"mesh": mesh,
+			"surface_mats": surface_mats,
+			"mat_override": mat_override,
+			"cull_dist": cull_dist,
+			"cast_shadow": cast_shadow,
+			"transforms": [] as Array[Transform3D],
+		}
+	var bucket: Dictionary = _batch_buckets[key]
+	(bucket["transforms"] as Array[Transform3D]).append(local_tf)
+
+func _push_batch_box_collider(local_tf: Transform3D, box_size: Vector3) -> void:
+	var cell := Vector2i(int(floor(local_tf.origin.x / BATCH_CELL_SIZE)), int(floor(local_tf.origin.z / BATCH_CELL_SIZE)))
+	if not _batch_colliders.has(cell):
+		_batch_colliders[cell] = [] as Array[Dictionary]
+	(_batch_colliders[cell] as Array[Dictionary]).append({
+		"transform": local_tf,
+		"size": box_size,
+	})
+
+func _commit_static_batches() -> void:
+	if _batch_buckets.is_empty() and _batch_colliders.is_empty():
+		return
+	var batch_root := Node3D.new()
+	batch_root.name = "_StaticBatches"
+	_gen_root.add_child(batch_root)
+
+	for key: Variant in _batch_buckets.keys():
+		var b: Dictionary = _batch_buckets[key]
+		var tfs: Array[Transform3D] = b["transforms"]
+		if tfs.is_empty():
+			continue
+		var cell: Vector2i = b["cell"]
+		var cell_origin := Vector3((float(cell.x) + 0.5) * BATCH_CELL_SIZE, 0.0, (float(cell.y) + 0.5) * BATCH_CELL_SIZE)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = b["mesh"] as Mesh
+		mm.instance_count = tfs.size()
+		for i in tfs.size():
+			var tf := tfs[i]
+			tf.origin -= cell_origin
+			mm.set_instance_transform(i, tf)
+
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Batch_" + str(key)
+		mmi.multimesh = mm
+		mmi.position = cell_origin
+		mmi.visibility_range_end = float(b["cull_dist"])
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mmi.cast_shadow = int(b["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
+		var mat_ovr: Material = b["mat_override"]
+		if mat_ovr != null:
+			mmi.material_override = mat_ovr
+		else:
+			var surf_mats: Array[Material] = b["surface_mats"]
+			for i in surf_mats.size():
+				if surf_mats[i] != null and mmi.has_method("set_surface_override_material"):
+					mmi.call("set_surface_override_material", i, surf_mats[i])
+		batch_root.add_child(mmi)
+
+	for cell: Vector2i in _batch_colliders.keys():
+		var shapes: Array[Dictionary] = _batch_colliders[cell]
+		if shapes.is_empty():
+			continue
+		var sb := StaticBody3D.new()
+		sb.name = "BatchCol_%d_%d" % [cell.x, cell.y]
+		sb.collision_layer = PhysicsLayers.STATIC
+		sb.collision_mask = 0
+		batch_root.add_child(sb)
+		for s in shapes:
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = s["size"] as Vector3
+			cs.shape = box
+			cs.transform = s["transform"] as Transform3D
+			sb.add_child(cs)
+
+	_batch_buckets.clear()
+	_batch_colliders.clear()

@@ -7,6 +7,7 @@ extends CanvasLayer
 
 var is_open := false
 var vehicle_container: Node3D = null
+var _panel: PanelContainer
 var _poi_box: VBoxContainer
 
 func _ready() -> void:
@@ -20,16 +21,17 @@ func _ready() -> void:
 		root.theme = theme_res
 	add_child(root)
 
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -390
-	panel.offset_top = -280
-	panel.offset_right = 390
-	panel.offset_bottom = 280
-	root.add_child(panel)
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.offset_left = -390
+	_panel.offset_top = -280
+	_panel.offset_right = 390
+	_panel.offset_bottom = 280
+	root.add_child(_panel)
 
 	var scroll := ScrollContainer.new()
-	panel.add_child(scroll)
+	scroll.follow_focus = true
+	_panel.add_child(scroll)
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -48,69 +50,78 @@ func _ready() -> void:
 	var v_grid := GridContainer.new()
 	v_grid.columns = 4
 	vb.add_child(v_grid)
-	for spec in [
+	for spec: Array in [
 		["Sedan", "sedan"], ["Sports Car", "sports"], ["SUV", "suv"], ["Hypercar", "hyper"],
 		["McLaren F1", "f1"], ["Street Bike", "bike"], ["Speedboat", "speedboat"], ["Jetski", "jetski"],
 		["Mini-Sub", "submarine"], ["Helicopter", "helicopter"], ["787 Airliner", "plane"],
 	]:
 		var btn := Button.new()
-		btn.text = spec[0]
+		btn.text = str(spec[0])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var key: String = spec[1]
-		btn.pressed.connect(func(): _spawn_vehicle_near_player(key))
+		var key: String = str(spec[1])
+		if btn.pressed.connect(func() -> void: _spawn_vehicle_near_player(key)) != OK:
+			push_warning("SandboxQuickMenu: failed to connect spawn button")
 		v_grid.add_child(btn)
+
+	# 1b) Full 54-Vehicle Fleet Catalog Selector
+	var fleet_row := HBoxContainer.new()
+	vb.add_child(fleet_row)
+	var fleet_opt := OptionButton.new()
+	fleet_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var all_vehs := VehicleVisuals.list_all_vehicles()
+	for entry in all_vehs:
+		var vid := str(entry.get("id", ""))
+		var vname := str(entry.get("display_name", vid))
+		var vcls := str(entry.get("vehicle_class", "car")).to_upper()
+		var tag := " [HIGH-POLY]" if int(entry.get("tri_count", 0)) > 120000 else ""
+		fleet_opt.add_item("[%s] %s%s" % [vcls, vname, tag])
+		fleet_opt.set_item_metadata(fleet_opt.item_count - 1, vid)
+	fleet_row.add_child(fleet_opt)
+	var spawn_sel_btn := Button.new()
+	spawn_sel_btn.text = "Spawn Selected (%d)" % all_vehs.size()
+	if spawn_sel_btn.pressed.connect(func() -> void:
+		if fleet_opt.selected >= 0:
+			var vid := str(fleet_opt.get_item_metadata(fleet_opt.selected))
+			_spawn_vehicle_near_player(vid)
+	) != OK:
+		push_warning("SandboxQuickMenu: failed to connect spawn_sel_btn")
+	fleet_row.add_child(spawn_sel_btn)
 
 	# 2) Player / Exo-Suit / Time / Weather Controls
 	var util_row := HBoxContainer.new()
 	vb.add_child(util_row)
-	for act in [
-		["Toggle Exo-Suit", func():
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null and gs.get_module("flight_suit") != null:
-				gs.get_module("flight_suit").toggle_suit()
-		],
-		["Heal Full", func():
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null and gs.player != null:
-				gs.player.heal_full()
-		],
-		["Toggle Godmode", func():
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null:
-				gs.godmode = not gs.godmode
-				gs.notify("Godmode: %s" % ("ON" if gs.godmode else "OFF"), 2.2, "info")
-		],
-		["Clear Wanted", func():
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null and gs.get_module("police") != null:
-				gs.get_module("police").clear_wanted()
-		],
+	for act: Array in [
+		["Toggle Exo-Suit", "suit"],
+		["Heal Full", "heal"],
+		["Toggle Godmode", "god"],
+		["Clear Wanted", "wanted"],
 	]:
 		var b := Button.new()
-		b.text = act[0]
+		b.text = str(act[0])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(act[1])
+		var act_id: String = str(act[1])
+		if b.pressed.connect(func() -> void: _run_util_action(act_id)) != OK:
+			push_warning("SandboxQuickMenu: failed to connect util button")
 		util_row.add_child(b)
 
 	var env_row := HBoxContainer.new()
 	vb.add_child(env_row)
-	for preset in [
+	for preset: Array in [
 		["Noon Clear", 12.0, "clear"],
 		["Golden Sunset", 18.2, "sunset_haze"],
 		["Midnight Neon", 23.0, "clear"],
 		["Rain Storm", 15.0, "rain"],
 	]:
 		var b := Button.new()
-		b.text = preset[0]
+		b.text = str(preset[0])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var hr: float = preset[1]
-		var wx: String = preset[2]
-		b.pressed.connect(func():
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null:
-				gs.time_hours = hr
-				gs.set_weather(wx)
-		)
+		var hr: float = float(preset[1])
+		var wx: String = str(preset[2])
+		if b.pressed.connect(func() -> void:
+			GameSession.time_hours = hr
+			GameSession.set_weather(wx)
+		) != OK:
+			push_warning("SandboxQuickMenu: failed to connect preset button")
 		env_row.add_child(b)
 
 	# 3) Dynamic Teleport List (populated on open from WorldRegistry Districts & Hero PoIs)
@@ -122,58 +133,82 @@ func _ready() -> void:
 
 	var close_btn := Button.new()
 	close_btn.text = "Close"
-	close_btn.pressed.connect(func(): toggle(false))
+	if close_btn.pressed.connect(func() -> void: toggle(false)) != OK:
+		push_warning("SandboxQuickMenu: failed to connect close_btn")
 	vb.add_child(close_btn)
 
 func _rebuild_teleports() -> void:
 	for ch in _poi_box.get_children():
 		ch.queue_free()
-	var wr = get_node_or_null("/root/WorldRegistry")
-	if wr == null:
-		return
 	var grid := GridContainer.new()
 	grid.columns = 3
 	_poi_box.add_child(grid)
-	for poi in wr.pois:
+	for poi: Dictionary in WorldRegistry.pois:
 		if not bool(poi.get("fast_travel", true)):
 			continue
 		var btn := Button.new()
 		btn.text = str(poi.get("name", "PoI"))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var pos: Vector3 = poi.get("pos", Vector3.ZERO) + Vector3(0.0, 2.0, 14.0)
-		btn.pressed.connect(func():
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null and gs.active_pawn != null:
-				gs.active_pawn.global_position = pos
+		var raw_pos: Vector3 = (poi.get("pos", Vector3.ZERO) as Vector3) + Vector3(0.0, 2.0, 14.0)
+		if btn.pressed.connect(func() -> void:
+			if GameSession.active_pawn != null:
+				var safe_pos: Vector3 = WorldRegistry.find_safe_ground_point(Vector2(raw_pos.x, raw_pos.z))
+				GameSession.active_pawn.global_position = safe_pos
 				toggle(false)
-		)
+		) != OK:
+			push_warning("SandboxQuickMenu: failed to connect teleport button")
 		grid.add_child(btn)
 
 func _spawn_vehicle_near_player(key: String) -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	if gs == null or gs.active_pawn == null or vehicle_container == null:
+	if GameSession.active_pawn == null or vehicle_container == null:
 		return
-	var yaw: float = gs.camera_rig.get_yaw() if (gs.camera_rig != null and gs.camera_rig.has_method("get_yaw")) else 0.0
+	var yaw: float = float(GameSession.camera_rig.call("get_yaw")) if (GameSession.camera_rig != null and GameSession.camera_rig.has_method("get_yaw")) else 0.0
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var spawn_pos := gs.active_pawn.global_position + fwd * 8.0 + Vector3(0.0, 1.4, 0.0)
-	if key in ["speedboat", "jetski", "submarine"]:
+	var spawn_pos: Vector3 = GameSession.active_pawn.global_position + fwd * 8.0 + Vector3(0.0, 1.4, 0.0)
+	var v_entry := VehicleVisuals.load_vehicle_entry(key)
+	var is_water := key in ["speedboat", "jetski", "submarine"] or str(v_entry.get("vehicle_class", "")) == "watercraft"
+	if is_water:
 		spawn_pos.y = 0.6
+	else:
+		spawn_pos = WorldRegistry.find_safe_ground_point(Vector2(spawn_pos.x, spawn_pos.z), 2.5) + Vector3(0.0, 0.22, 0.0)
 	VehicleSpawner.spawn(vehicle_container, key, spawn_pos, yaw)
-	gs.notify("Spawned %s" % key.capitalize(), 2.2, "info")
+	GameSession.notify("Spawned %s" % key.capitalize(), 2.2, "info")
 	toggle(false)
 
-func toggle(force_state = null) -> void:
+func toggle(force_state: Variant = null) -> void:
 	var next := not is_open if force_state == null else bool(force_state)
 	is_open = next
 	visible = is_open
 	if is_open:
 		_rebuild_teleports()
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null:
-		gs.set_paused(is_open)
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if is_open else Input.MOUSE_MODE_CAPTURED)
+		GameSession.open_modal("sandbox")
+		UiNav.apply(_panel)
+	else:
+		GameSession.close_modal("sandbox")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("sandbox_menu"):
+		if not is_open and GameSession.has_open_modal():
+			return
 		toggle()
 		get_viewport().set_input_as_handled()
+	elif is_open and event.is_action_pressed("ui_cancel"):
+		toggle(false)
+		get_viewport().set_input_as_handled()
+
+func _run_util_action(act_id: String) -> void:
+	match act_id:
+		"suit":
+			var fs := GameSession.get_module("flight_suit") as FlightSuitModule
+			if fs != null:
+				fs.toggle_suit()
+		"heal":
+			if GameSession.player is PlayerController:
+				(GameSession.player as PlayerController).heal_full()
+		"god":
+			GameSession.godmode = not GameSession.godmode
+			GameSession.notify("Godmode: %s" % ("ON" if GameSession.godmode else "OFF"), 2.2, "info")
+		"wanted":
+			var pm := GameSession.get_module("police") as PoliceModule
+			if pm != null:
+				pm.clear_wanted()

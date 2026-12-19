@@ -1,0 +1,313 @@
+class_name SpeedShopMenu
+extends CanvasLayer
+## Interactive Speed Shop & Underground Crew Tuning UI.
+
+var _panel: PanelContainer
+var _title_lbl: Label
+var _crew_lbl: Label
+var _sign_btn: Button
+var _status_lbl: Label
+var _rim_opt: OptionButton
+var _stage_box: VBoxContainer
+
+var _shop_id := "speed_shop_apex"
+var _vehicle: Node3D = null
+var _garage: GarageModule = null
+var _wheel_pack: Array[Dictionary] = []
+
+const STAGE_PRICES := [0, 750, 1600, 3200]
+const PAINT_PRESETS := [
+	["Orange", 0xf97316],
+	["Pink", 0xec4899],
+	["Green", 0x22c55e],
+	["Red", 0xe11d48],
+	["Blue", 0x1d4ed8],
+	["White", 0xf1f5f9],
+	["Black", 0x1f2937],
+]
+const UNDERGLOW_PRESETS := [
+	["Off", Color(0, 0, 0, 0)],
+	["Apex Orange", Color(0.98, 0.44, 0.12, 1.0)],
+	["Kurogane Pink", Color(0.96, 0.18, 0.78, 1.0)],
+	["Volt Green", Color(0.18, 0.96, 0.48, 1.0)],
+	["Veloce Red", Color(0.92, 0.14, 0.20, 1.0)],
+	["Outlaw Gold", Color(1.0, 0.72, 0.14, 1.0)],
+	["Neon Cyan", Color(0.15, 0.85, 1.0, 1.0)],
+]
+
+func _ready() -> void:
+	layer = 26
+	visible = false
+	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if theme_res != null:
+		root.theme = theme_res
+	add_child(root)
+
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.offset_left = -380
+	_panel.offset_top = -270
+	_panel.offset_right = 380
+	_panel.offset_bottom = 270
+	root.add_child(_panel)
+
+	var scroll := ScrollContainer.new()
+	_panel.add_child(scroll)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 8)
+	scroll.add_child(vb)
+
+	_title_lbl = Label.new()
+	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_title_lbl)
+
+	_crew_lbl = Label.new()
+	_crew_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(_crew_lbl)
+
+	_sign_btn = Button.new()
+	_sign_btn.text = "Sign With Crew"
+	if _sign_btn.pressed.connect(func() -> void:
+		if _garage != null:
+			_garage.sign_with_crew(_shop_id)
+			_refresh()
+	) != OK:
+		push_warning("SpeedShopMenu: failed to connect sign_btn")
+	vb.add_child(_sign_btn)
+
+	_status_lbl = Label.new()
+	vb.add_child(_status_lbl)
+
+	# Repair & Personal Ride Row
+	var util_row := HBoxContainer.new()
+	vb.add_child(util_row)
+	var repair_btn := Button.new()
+	repair_btn.text = "Repair Chassis ($150)"
+	repair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if repair_btn.pressed.connect(_on_repair) != OK:
+		push_warning("SpeedShopMenu: failed to connect repair_btn")
+	util_row.add_child(repair_btn)
+
+	var save_ride_btn := Button.new()
+	save_ride_btn.text = "Set Personal Ride"
+	save_ride_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if save_ride_btn.pressed.connect(func() -> void:
+		if _garage != null and is_instance_valid(_vehicle):
+			_garage.save_personal_ride(_vehicle)
+	) != OK:
+		push_warning("SpeedShopMenu: failed to connect save_ride_btn")
+	util_row.add_child(save_ride_btn)
+
+	var summon_btn := Button.new()
+	summon_btn.text = "Summon Personal Ride"
+	summon_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if summon_btn.pressed.connect(func() -> void:
+		if _garage != null and is_instance_valid(_vehicle):
+			var fwd := -_vehicle.global_transform.basis.z if _vehicle is CarVehicle else _vehicle.global_transform.basis.z
+			var pos := _vehicle.global_position + fwd * 9.5 + Vector3(0.0, 0.8, 0.0)
+			_garage.summon_personal_ride(pos, _vehicle.rotation.y)
+			close_menu()
+	) != OK:
+		push_warning("SpeedShopMenu: failed to connect summon_btn")
+	util_row.add_child(summon_btn)
+
+	# Modular Rim Selector
+	var rim_row := HBoxContainer.new()
+	vb.add_child(rim_row)
+	_rim_opt = OptionButton.new()
+	_rim_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rim_opt.add_item("Stock Factory Rims (Free)")
+	_rim_opt.set_item_metadata(0, "")
+	_wheel_pack = VehicleVisuals.list_wheel_pack()
+	for wp in _wheel_pack:
+		_rim_opt.add_item("%s ($400)" % str(wp["id"]).capitalize())
+		_rim_opt.set_item_metadata(_rim_opt.item_count - 1, str(wp["glb"]))
+	rim_row.add_child(_rim_opt)
+	var rim_btn := Button.new()
+	rim_btn.text = "Fit Rims"
+	if rim_btn.pressed.connect(_on_fit_rims) != OK:
+		push_warning("SpeedShopMenu: failed to connect rim_btn")
+	rim_row.add_child(rim_btn)
+
+	# Body Paint Presets
+	var paint_lbl := Label.new()
+	paint_lbl.text = "Body Paint ($300):"
+	vb.add_child(paint_lbl)
+	var paint_row := HBoxContainer.new()
+	vb.add_child(paint_row)
+	for pp: Array in PAINT_PRESETS:
+		var b := Button.new()
+		b.text = str(pp[0])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var hex_val: int = int(pp[1])
+		if b.pressed.connect(func() -> void: _on_set_paint(hex_val)) != OK:
+			push_warning("SpeedShopMenu: failed to connect paint button")
+		paint_row.add_child(b)
+
+	# Neon Underglow Presets
+	var glow_lbl := Label.new()
+	glow_lbl.text = "Neon Underglow ($650):"
+	vb.add_child(glow_lbl)
+	var glow_row := HBoxContainer.new()
+	vb.add_child(glow_row)
+	for gp: Array in UNDERGLOW_PRESETS:
+		var b := Button.new()
+		b.text = str(gp[0])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var col: Color = gp[1] as Color
+		if b.pressed.connect(func() -> void: _on_set_underglow(col)) != OK:
+			push_warning("SpeedShopMenu: failed to connect underglow button")
+		glow_row.add_child(b)
+
+	# Performance Stages
+	var perf_lbl := Label.new()
+	perf_lbl.text = "Performance Upgrades (Stage 3 requires Crew Allegiance):"
+	vb.add_child(perf_lbl)
+	_stage_box = VBoxContainer.new()
+	vb.add_child(_stage_box)
+
+	var close_btn := Button.new()
+	close_btn.text = "Exit Speed Shop [Esc]"
+	if close_btn.pressed.connect(close_menu) != OK:
+		push_warning("SpeedShopMenu: failed to connect close_btn")
+	vb.add_child(close_btn)
+
+func open_for_vehicle(shop_id: String, vehicle: Node3D, garage: GarageModule) -> void:
+	_shop_id = shop_id
+	_vehicle = vehicle
+	_garage = garage
+	visible = true
+	GameSession.open_modal("speed_shop")
+	_refresh()
+	UiNav.apply(_panel)
+
+func close_menu() -> void:
+	visible = false
+	GameSession.close_modal("speed_shop")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		close_menu()
+		get_viewport().set_input_as_handled()
+
+func _discount_mult() -> float:
+	if _garage != null and _garage.pledged_crew_id == _shop_id:
+		return 0.8
+	return 1.0
+
+func _try_spend(base_cost: int) -> bool:
+	var cost := int(round(float(base_cost) * _discount_mult()))
+	if GameSession.cash < cost:
+		GameSession.notify("Need %s (have %s)" % [GameSession.format_money(cost), GameSession.format_money(GameSession.cash)], 2.5, "warn")
+		return false
+	var econ := get_tree().get_first_node_in_group(&"player_economy") if get_tree() != null else null
+	if econ != null and econ.has_method("spend_cash"):
+		if not bool(econ.call("spend_cash", cost)):
+			return false
+	else:
+		GameSession.cash -= cost
+	AudioManager.play_sfx("coin", -2.5, 1.1)
+	return true
+
+func _refresh() -> void:
+	var c: Dictionary = CrewCatalog.get_crew_def(_shop_id)
+	var pledged_id: String = _garage.pledged_crew_id if _garage != null else ""
+	var is_pledged: bool = (_garage != null and pledged_id == _shop_id)
+	_title_lbl.text = "%s — Speed Shop" % str(c["crew_name"]).to_upper()
+	_crew_lbl.text = "Specialty: %s  |  Status: %s" % [
+		str(c["specialty_label"]),
+		"ACTIVE CREW (-20% Discount & Stage 3 Unlocked)" if is_pledged else ("RIVAL CREW" if pledged_id != "" else "INDEPENDENT")
+	]
+	_sign_btn.disabled = is_pledged
+	_sign_btn.text = "Signed With %s" % c["crew_name"] if is_pledged else "Sign With %s (-20%%)" % c["crew_name"]
+
+	if is_instance_valid(_vehicle):
+		var vname := str(_vehicle.get("display_name"))
+		var hp_val := float(_vehicle.get("hp")) if _vehicle.get("hp") != null else 1000.0
+		var max_hp := float(_vehicle.get("max_hp")) if _vehicle.get("max_hp") != null else 1000.0
+		var cash_str: String = GameSession.format_money(GameSession.cash)
+		_status_lbl.text = "Vehicle: %s  |  Chassis HP: %d/%d  |  Cash: %s" % [vname, int(hp_val), int(max_hp), cash_str]
+
+	for ch in _stage_box.get_children():
+		ch.queue_free()
+	if not is_instance_valid(_vehicle) or not _vehicle.has_method("get_mod_state"):
+		return
+	var st: Dictionary = _vehicle.call("get_mod_state") as Dictionary
+	var stages: Dictionary = st.get("perf_stage", {}) as Dictionary
+	for cat: String in ["engine", "ecu", "handling", "brakes", "armor"]:
+		var cur := int(stages.get(cat, 0))
+		var row := HBoxContainer.new()
+		_stage_box.add_child(row)
+		var lbl := Label.new()
+		lbl.text = "%s: Stage %d / 3" % [cat.to_upper(), cur]
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(lbl)
+		var btn := Button.new()
+		if cur >= 3:
+			btn.text = "MAXED"
+			btn.disabled = true
+		else:
+			var next_s: int = cur + 1
+			var locked_s3: bool = (next_s == 3 and not (is_pledged and str(c["specialty"]) == cat))
+			var cost: int = int(round(float(STAGE_PRICES[next_s]) * _discount_mult()))
+			if locked_s3:
+				btn.text = "Stage 3 (Sign Crew Specialist)"
+				btn.disabled = true
+			else:
+				btn.text = "Upgrade Stage %d ($%d)" % [next_s, cost]
+				if btn.pressed.connect(func() -> void: _on_upgrade_stage(cat, next_s, STAGE_PRICES[next_s])) != OK:
+					push_warning("SpeedShopMenu: failed to connect upgrade button")
+		row.add_child(btn)
+
+func _on_repair() -> void:
+	if not is_instance_valid(_vehicle):
+		return
+	if _try_spend(150):
+		if _vehicle.has_method("repair_full"):
+			_vehicle.call("repair_full")
+		else:
+			_vehicle.set("hp", _vehicle.get("max_hp"))
+		_refresh()
+
+func _on_fit_rims() -> void:
+	if not is_instance_valid(_vehicle) or not _vehicle.has_method("apply_mod_state"):
+		return
+	var sel := _rim_opt.selected
+	var glb := str(_rim_opt.get_item_metadata(sel)) if sel >= 0 else ""
+	var cost := 0 if glb == "" else 400
+	if cost == 0 or _try_spend(cost):
+		_vehicle.call("apply_mod_state", {"wheel_pack_glb": glb, "wheel_pack_id": _rim_opt.get_item_text(sel)})
+		GameSession.notify("Fitted %s!" % _rim_opt.get_item_text(sel), 2.2)
+		_refresh()
+
+func _on_set_paint(hex_val: int) -> void:
+	if not is_instance_valid(_vehicle) or not _vehicle.has_method("apply_mod_state"):
+		return
+	if _try_spend(300):
+		_vehicle.call("apply_mod_state", {"paint_hex": hex_val, "apply_paint": true})
+		GameSession.notify("Custom paint applied!", 2.0)
+		_refresh()
+
+func _on_set_underglow(col: Color) -> void:
+	if not is_instance_valid(_vehicle) or not _vehicle.has_method("apply_mod_state"):
+		return
+	var cost := 0 if col.a <= 0.05 else 650
+	if cost == 0 or _try_spend(cost):
+		_vehicle.call("apply_mod_state", {"underglow_color": [col.r, col.g, col.b, col.a]})
+		GameSession.notify("Underglow updated!", 2.0)
+		_refresh()
+
+func _on_upgrade_stage(cat: String, next_stage: int, base_cost: int) -> void:
+	if not is_instance_valid(_vehicle) or not _vehicle.has_method("get_mod_state"):
+		return
+	if _try_spend(base_cost):
+		var st: Dictionary = _vehicle.call("get_mod_state") as Dictionary
+		var stages: Dictionary = (st.get("perf_stage", {}) as Dictionary).duplicate()
+		stages[cat] = next_stage
+		_vehicle.call("apply_mod_state", {"perf_stage": stages})
+		GameSession.notify("%s upgraded to Stage %d!" % [cat.to_upper(), next_stage], 2.4)
+		_refresh()

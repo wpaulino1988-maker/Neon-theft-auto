@@ -29,8 +29,10 @@ func _ready() -> void:
 
 	_map_canvas = Control.new()
 	_map_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_map_canvas.draw.connect(_draw_map)
-	_map_canvas.gui_input.connect(_on_map_input)
+	if _map_canvas.draw.connect(_draw_map) != OK:
+		push_warning("WorldMapScreen: failed to connect draw")
+	if _map_canvas.gui_input.connect(_on_map_input) != OK:
+		push_warning("WorldMapScreen: failed to connect gui_input")
 	_root.add_child(_map_canvas)
 
 	var header := PanelContainer.new()
@@ -50,22 +52,25 @@ func _ready() -> void:
 
 	var close_btn := Button.new()
 	close_btn.text = "Close [M]"
-	close_btn.pressed.connect(func(): toggle(false))
+	if close_btn.pressed.connect(func() -> void: toggle(false)) != OK:
+		push_warning("WorldMapScreen: failed to connect close_btn")
 	hb.add_child(close_btn)
 
-func toggle(force_state = null) -> void:
+func toggle(force_state: Variant = null) -> void:
 	var next := not is_open if force_state == null else bool(force_state)
 	is_open = next
 	visible = is_open
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null:
-		gs.set_paused(is_open)
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if is_open else Input.MOUSE_MODE_CAPTURED)
+	if is_open:
+		GameSession.open_modal("world_map")
+	else:
+		GameSession.close_modal("world_map")
 	if is_open:
 		_map_canvas.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("map_toggle"):
+		if not is_open and GameSession.has_open_modal():
+			return
 		toggle()
 		get_viewport().set_input_as_handled()
 
@@ -74,8 +79,7 @@ func _screen_to_world(screen_pos: Vector2) -> Vector3:
 	var scale_px := (minf(_map_canvas.size.x, _map_canvas.size.y) * 0.42 / 1200.0) * _zoom
 	var wx := (screen_pos.x - c.x) / scale_px
 	var wz := (screen_pos.y - c.y) / scale_px
-	var wr = get_node_or_null("/root/WorldRegistry")
-	var wy: float = wr.get_terrain_height(wx, wz) if wr != null else 2.0
+	var wy: float = WorldRegistry.get_terrain_height(wx, wz)
 	return Vector3(wx, maxf(wy, 0.5) + 1.2, wz)
 
 func _on_map_input(event: InputEvent) -> void:
@@ -88,16 +92,15 @@ func _on_map_input(event: InputEvent) -> void:
 			_map_canvas.queue_redraw()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			var wp := _screen_to_world(event.position)
-			if has_node("/root/GameSession"):
-				get_node("/root/GameSession").set_waypoint(wp, "CUSTOM WAYPOINT")
-				get_node("/root/GameSession").notify("Waypoint set at (%.0f, %.0f)" % [wp.x, wp.z], 2.4, "info")
+			GameSession.set_waypoint(wp, "CUSTOM WAYPOINT")
+			GameSession.notify("Waypoint set at (%.0f, %.0f)" % [wp.x, wp.z], 2.4, "info")
 			_map_canvas.queue_redraw()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			var dest := _screen_to_world(event.position)
-			var gs = get_node_or_null("/root/GameSession")
-			if gs != null and gs.active_pawn != null:
-				gs.active_pawn.global_position = dest
-				gs.notify("Fast-traveled to (%.0f, %.0f)" % [dest.x, dest.z], 2.8, "info")
+			dest = WorldRegistry.find_safe_ground_point(Vector2(dest.x, dest.z))
+			if GameSession.active_pawn != null:
+				GameSession.active_pawn.global_position = dest
+				GameSession.notify("Fast-traveled to (%.0f, %.0f)" % [dest.x, dest.z], 2.8, "info")
 				toggle(false)
 
 func _draw_map() -> void:
@@ -114,32 +117,41 @@ func _draw_map() -> void:
 	_map_canvas.draw_rect(Rect2(river_x - 28.0 * scale_px, c.y - 960.0 * scale_px, 56.0 * scale_px, 1920.0 * scale_px),
 		Color(0.06, 0.28, 0.46, 0.9))
 
-	var wr = get_node_or_null("/root/WorldRegistry")
-	if wr != null:
-		# 10 Districts
-		for d in wr.districts:
-			var dc: Vector3 = d.get("center", Vector3.ZERO)
-			var dr: float = float(d.get("radius", 200.0))
-			var col: Color = d.get("color", Color.TEAL)
-			var p2 := c + Vector2(dc.x, dc.z) * scale_px
-			_map_canvas.draw_circle(p2, dr * scale_px, Color(col.r, col.g, col.b, 0.16))
-			_map_canvas.draw_arc(p2, dr * scale_px, 0.0, TAU, 32, Color(col.r, col.g, col.b, 0.65), 1.5)
-			_map_canvas.draw_string(font, p2 - Vector2(60, 0), str(d.get("name", "")), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color(0.95, 0.97, 1.0))
+	# Curved Road Network (forward lanes only to avoid double-draw)
+	for lane: Dictionary in WorldRegistry.road_lanes:
+		if not str(lane.get("id", "")).ends_with("_fwd"):
+			continue
+		var pts3: PackedVector3Array = lane.get("points", PackedVector3Array())
+		if pts3.size() < 2:
+			continue
+		var pts2 := PackedVector2Array()
+		pts2.resize(pts3.size())
+		for i in pts3.size():
+			pts2[i] = c + Vector2(pts3[i].x, pts3[i].z) * scale_px
+		_map_canvas.draw_polyline(pts2, Color(0.52, 0.56, 0.62, 0.78), maxf(1.5, 8.0 * scale_px))
 
-		# All registered PoIs & Hero Buildings
-		for poi in wr.pois:
-			var pp: Vector3 = poi.get("pos", Vector3.ZERO)
-			var p2 := c + Vector2(pp.x, pp.z) * scale_px
-			var col: Color = poi.get("color", Color.YELLOW)
-			_map_canvas.draw_circle(p2, 5.5, col)
-			_map_canvas.draw_string(font, p2 + Vector2(8, 4), str(poi.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col.lightened(0.25))
+	# 10 Districts
+	for d: Dictionary in WorldRegistry.districts:
+		var dc: Vector3 = d.get("center", Vector3.ZERO)
+		var dr: float = float(d.get("radius", 200.0))
+		var col: Color = d.get("color", Color.TEAL)
+		var p2 := c + Vector2(dc.x, dc.z) * scale_px
+		_map_canvas.draw_circle(p2, dr * scale_px, Color(col.r, col.g, col.b, 0.16))
+		_map_canvas.draw_arc(p2, dr * scale_px, 0.0, TAU, 32, Color(col.r, col.g, col.b, 0.65), 1.5)
+		_map_canvas.draw_string(font, p2 - Vector2(60, 0), str(d.get("name", "")), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color(0.95, 0.97, 1.0))
 
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null:
-		if gs.has_waypoint:
-			var wp2 := c + Vector2(gs.waypoint_pos.x, gs.waypoint_pos.z) * scale_px
-			_map_canvas.draw_circle(wp2, 7.5, Color(1.0, 0.82, 0.16))
-		if gs.active_pawn != null:
-			var pl := c + Vector2(gs.active_pawn.global_position.x, gs.active_pawn.global_position.z) * scale_px
-			_map_canvas.draw_circle(pl, 7.0, Color.WHITE)
-			_map_canvas.draw_arc(pl, 11.0, 0.0, TAU, 20, Color(0.2, 0.95, 1.0), 2.0)
+	# All registered PoIs & Hero Buildings
+	for poi: Dictionary in WorldRegistry.pois:
+		var pp: Vector3 = poi.get("pos", Vector3.ZERO)
+		var p2 := c + Vector2(pp.x, pp.z) * scale_px
+		var col: Color = poi.get("color", Color.YELLOW)
+		_map_canvas.draw_circle(p2, 5.5, col)
+		_map_canvas.draw_string(font, p2 + Vector2(8, 4), str(poi.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col.lightened(0.25))
+
+	if GameSession.has_waypoint:
+		var wp2 := c + Vector2(GameSession.waypoint_pos.x, GameSession.waypoint_pos.z) * scale_px
+		_map_canvas.draw_circle(wp2, 7.5, Color(1.0, 0.82, 0.16))
+	if GameSession.active_pawn != null:
+		var pl := c + Vector2(GameSession.active_pawn.global_position.x, GameSession.active_pawn.global_position.z) * scale_px
+		_map_canvas.draw_circle(pl, 7.0, Color.WHITE)
+		_map_canvas.draw_arc(pl, 11.0, 0.0, TAU, 20, Color(0.2, 0.95, 1.0), 2.0)

@@ -13,14 +13,46 @@ extends Node3D
 @export var poi_color := Color(0.95, 0.75, 0.25)
 
 var _built_root: Node3D
+var _is_built: bool = false
+var _interior_lights: Array[Light3D] = []
+var _lights_enabled: bool = true
+var _near_details_loaded: bool = false
+
+static var _registered_heroes: Array[HeroBuildingBase] = []
+static var _light_timer: Timer = null
 
 func is_hero_building() -> bool:
 	return true
 
 func _ready() -> void:
 	rebuild()
+	if not Engine.is_editor_hint():
+		if not _registered_heroes.has(self):
+			_registered_heroes.append(self)
+		_ensure_light_timer()
+		var gs := get_node_or_null("/root/GameSession")
+		if gs != null:
+			var pawn: Variant = gs.get("active_pawn")
+			if pawn is Node3D and is_instance_valid(pawn):
+				_update_interior_lights((pawn as Node3D).global_position)
+
+func _exit_tree() -> void:
+	_registered_heroes.erase(self)
+	if _registered_heroes.is_empty() and _light_timer != null and is_instance_valid(_light_timer):
+		_light_timer.queue_free()
+		_light_timer = null
+
+func force_rebuild() -> void:
+	_is_built = false
+	rebuild()
 
 func rebuild() -> void:
+	if _is_built and _built_root != null and is_instance_valid(_built_root):
+		return
+	_is_built = true
+	_interior_lights.clear()
+	_lights_enabled = true
+	_near_details_loaded = false
 	if _built_root != null and is_instance_valid(_built_root):
 		_built_root.queue_free()
 	_built_root = Node3D.new()
@@ -30,6 +62,9 @@ func rebuild() -> void:
 	_ensure_poi()
 
 func _build_structure(_root: Node3D) -> void:
+	pass
+
+func _set_near_details_active(_active: bool) -> void:
 	pass
 
 func _ensure_poi() -> void:
@@ -64,7 +99,81 @@ func _add_interior_light(root: Node3D, pos: Vector3, color: Color, energy := 1.6
 	l.light_energy = energy
 	l.omni_range = light_range
 	l.shadow_enabled = false
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 38.0
+	l.distance_fade_length = 14.0
 	root.add_child(l)
+	_interior_lights.append(l)
+
+func _ensure_light_timer() -> void:
+	if _light_timer != null and is_instance_valid(_light_timer):
+		return
+	var tree := get_tree()
+	if tree == null or tree.root == null:
+		return
+	_light_timer = Timer.new()
+	_light_timer.name = "HeroLightCullTimer"
+	_light_timer.wait_time = 0.5
+	_light_timer.one_shot = false
+	_light_timer.autostart = true
+	if _light_timer.timeout.connect(_on_light_timer_timeout) != OK:
+		push_warning("HeroBuildingBase: failed to connect light cull timer")
+	tree.root.add_child.call_deferred(_light_timer)
+
+static func _on_light_timer_timeout() -> void:
+	for i in range(_registered_heroes.size() - 1, -1, -1):
+		if not is_instance_valid(_registered_heroes[i]):
+			_registered_heroes.remove_at(i)
+	if _registered_heroes.is_empty():
+		if _light_timer != null and is_instance_valid(_light_timer):
+			_light_timer.queue_free()
+			_light_timer = null
+		return
+	var focus: Variant = _get_shared_focus_pos()
+	if focus == null:
+		return
+	var focus_vec := focus as Vector3
+	for hero in _registered_heroes:
+		hero._update_interior_lights(focus_vec)
+
+static func _get_shared_focus_pos() -> Variant:
+	if _light_timer == null or not is_instance_valid(_light_timer):
+		return null
+	var tree := _light_timer.get_tree()
+	if tree == null or tree.root == null:
+		return null
+	var gs := tree.root.get_node_or_null("GameSession")
+	if gs != null:
+		var pawn: Variant = gs.get("active_pawn")
+		if pawn is Node3D and is_instance_valid(pawn):
+			return (pawn as Node3D).global_position
+		var player: Variant = gs.get("player")
+		if player is Node3D and is_instance_valid(player):
+			return (player as Node3D).global_position
+	var vp := tree.root.get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null:
+		return cam.global_position
+	return null
+
+func _update_interior_lights(focus: Vector3) -> void:
+	var dist_sq := global_position.distance_squared_to(focus)
+	if _lights_enabled and dist_sq > 125.0 * 125.0:
+		_lights_enabled = false
+		for l in _interior_lights:
+			if is_instance_valid(l):
+				l.visible = false
+	elif not _lights_enabled and dist_sq < 115.0 * 115.0:
+		_lights_enabled = true
+		for l in _interior_lights:
+			if is_instance_valid(l):
+				l.visible = true
+	if not _near_details_loaded and dist_sq < 130.0 * 130.0:
+		_near_details_loaded = true
+		_set_near_details_active(true)
+	elif _near_details_loaded and dist_sq > 155.0 * 155.0:
+		_near_details_loaded = false
+		_set_near_details_active(false)
 
 func _add_interactable(root: Node3D, pos: Vector3, prompt: String, action: String, radius := 2.6) -> void:
 	var inter := Interactable3D.new()

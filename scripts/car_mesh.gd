@@ -146,8 +146,8 @@ static func build(color: int, style := "sedan", open_hood := false,
 	# Wheels — each pair sits on a hub pivot so the front axle can visibly
 	# steer (game.gd yaws the "front_wheels" hubs with the player's input).
 	var front_wheels: Array = []
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var hub := Node3D.new()
 			hub.position = Vector3(sx * p.tire_x, p.tire_r, sz * p.tire_z)
 			g.add_child(hub)
@@ -162,7 +162,7 @@ static func build(color: int, style := "sedan", open_hood := false,
 	g.set_meta("front_wheels", front_wheels)
 
 	# Lights.
-	for lx in [-0.6, 0.6]:
+	for lx: float in [-0.6, 0.6]:
 		var hl := Build.box(0.34, 0.16, 0.1, head_m)
 		hl.position = Vector3(lx, body_top + 0.05, p.light_z)
 		g.add_child(hl)
@@ -175,7 +175,7 @@ static func build(color: int, style := "sedan", open_hood := false,
 		var ww := 1.5 if p.wing == 1 else 1.75
 		var wy := body_top + (0.45 if p.wing == 1 else 0.6)
 		var wz: float = -p.bd / 2.0 + 0.35
-		for sx in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
 			var strut := Build.box(0.12, wy - body_top, 0.3, dark_m)
 			strut.position = Vector3(sx * ww * 0.4, (wy + body_top) / 2.0, wz)
 			g.add_child(strut)
@@ -194,7 +194,7 @@ static func _build_f1(color: int) -> Node3D:
 	if _mclaren_scene == null and ResourceLoader.exists(MCLAREN_PATH):
 		_mclaren_scene = load(MCLAREN_PATH) as PackedScene
 	if _mclaren_scene == null:
-		return build("hyper", color)
+		return build(color, "hyper")
 	var g := Node3D.new()
 	var model := _mclaren_scene.instantiate()
 	model.scale = Vector3(F1_SCALE, F1_SCALE, F1_SCALE)
@@ -216,7 +216,7 @@ static func _build_bike(color: int) -> Node3D:
 	var rim_m := Build.mat(Build.hex(0xcccccc), 0.25, 0.95)
 	var head_m := Build.emissive(Build.hex(0xfff6c0), Build.hex(0xfff6c0), 0.5)
 
-	for tz in [-0.95, 1.05]:
+	for tz: float in [-0.95, 1.05]:
 		var tire := Build.cyl(0.45, 0.45, 0.26, 16, tire_m)
 		tire.rotation.z = PI / 2.0
 		tire.position = Vector3(0, 0.45, tz)
@@ -258,7 +258,7 @@ static func _build_tank(color: int) -> Node3D:
 	var dark_m := Build.mat(Build.hex(0x20221f), 0.8)
 	var metal_m := Build.mat(Build.hex(0x6a6e63), 0.5, 0.5)
 
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		var track := Build.box(0.7, 1.0, 5.0, dark_m)
 		track.position = Vector3(sx * 1.35, 0.5, 0.0)
 		g.add_child(track)

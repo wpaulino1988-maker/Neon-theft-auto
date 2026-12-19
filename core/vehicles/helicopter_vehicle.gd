@@ -11,23 +11,31 @@ const MODEL_PATH := "res://assets/vehicles/blackhawk/scene.gltf"
 static var _heli_scene: PackedScene = null
 
 var driver: Node3D = null
+var max_hp := 850.0
+var hp := 850.0
+var wrecked := false
 var _rotor_speed := 0.0
 var _main_rotor: Node3D = null
 var _tail_rotor: Node3D = null
 var _visual: Node3D = null
 var _yaw := 0.0
+var _npc_sensor: VehicleNpcHitSensor = null
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
-	collision_mask = PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE
+	collision_mask = PhysicsLayers.VEHICLE_MASK
 	_yaw = rotation.y
 	_build_heli()
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").register_vehicle(self)
+	_npc_sensor = VehicleNpcHitSensor.new()
+	_npc_sensor.name = &"VehicleNpcHitSensor"
+	add_child(_npc_sensor)
+	_npc_sensor.configure(self, VehicleNpcHitSensor.VehicleKind.HELICOPTER, 1.0, Vector3(3.4, 2.6, 9.2), Vector3(0.0, 1.4, 0.0))
+	WorldRegistry.register_vehicle(self)
 
 func _exit_tree() -> void:
-	if has_node("/root/WorldRegistry"):
-		get_node("/root/WorldRegistry").unregister_vehicle(self)
+	if driver != null:
+		AudioManager.set_jet_loop(false)
+	WorldRegistry.unregister_vehicle(self)
 
 func _build_heli() -> void:
 	var col := CollisionShape3D.new()
@@ -46,6 +54,19 @@ func _build_heli() -> void:
 		var inst := _heli_scene.instantiate()
 		inst.scale = Vector3(0.85, 0.85, 0.85)
 		_visual.add_child(inst)
+		# Bind real GLB rotor sub-nodes if separated; never stack duplicate BoxMesh blades on top of GLB blades
+		var main_node: Node3D = null
+		var tail_node: Node3D = null
+		for ch in inst.find_children("*", "Node3D", true, false):
+			var n_low := (ch as Node).name.to_lower()
+			if main_node == null and ("rotor" in n_low and not "tail" in n_low):
+				main_node = ch as Node3D
+			elif tail_node == null and ("tail" in n_low and "rotor" in n_low):
+				tail_node = ch as Node3D
+		if main_node != null:
+			_main_rotor = _wrap_rotor_pivot(main_node, _visual, "MainRotorPivot")
+		if tail_node != null:
+			_tail_rotor = _wrap_rotor_pivot(tail_node, _visual, "TailRotorPivot")
 	else:
 		# Clean procedural utility helicopter fallback
 		var hull := Build.matte(Color(0.24, 0.28, 0.30), 0.55)
@@ -54,25 +75,84 @@ func _build_heli() -> void:
 		Build.put_box(_visual, Vector3(1.9, 0.9, 1.4), Vector3(0, 1.5, 2.8), glass)
 		Build.put_box(_visual, Vector3(0.55, 0.65, 5.2), Vector3(0, 1.5, -4.4), hull)
 
-	# Dedicated spinning rotor hubs
-	_main_rotor = Node3D.new()
-	_main_rotor.position = Vector3(0.0, 3.15, 0.2)
-	var blade_mat := Build.matte(Color(0.14, 0.15, 0.17), 0.5)
-	Build.put_box(_main_rotor, Vector3(9.6, 0.07, 0.32), Vector3.ZERO, blade_mat)
-	Build.put_box(_main_rotor, Vector3(0.32, 0.07, 9.6), Vector3.ZERO, blade_mat)
-	_visual.add_child(_main_rotor)
+		# Fallback spinning rotor hubs (only when GLB is unavailable)
+		_main_rotor = Node3D.new()
+		_main_rotor.position = Vector3(0.0, 3.15, 0.2)
+		var blade_mat := Build.matte(Color(0.14, 0.15, 0.17), 0.5)
+		Build.put_box(_main_rotor, Vector3(9.6, 0.07, 0.32), Vector3.ZERO, blade_mat)
+		Build.put_box(_main_rotor, Vector3(0.32, 0.07, 9.6), Vector3.ZERO, blade_mat)
+		_visual.add_child(_main_rotor)
 
-	_tail_rotor = Node3D.new()
-	_tail_rotor.position = Vector3(0.42, 2.0, -6.4)
-	Build.put_box(_tail_rotor, Vector3(0.06, 1.8, 0.18), Vector3.ZERO, blade_mat)
-	_visual.add_child(_tail_rotor)
+		_tail_rotor = Node3D.new()
+		_tail_rotor.position = Vector3(0.42, 2.0, -6.4)
+		Build.put_box(_tail_rotor, Vector3(0.06, 1.8, 0.18), Vector3.ZERO, blade_mat)
+		_visual.add_child(_tail_rotor)
+
+func _rel_transform_to(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var tf := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			tf = (cur as Node3D).transform * tf
+		cur = cur.get_parent()
+	return tf
+
+func _wrap_rotor_pivot(rotor_node: Node3D, visual_root: Node3D, pivot_name: String) -> Node3D:
+	var merged := AABB()
+	var has_aabb := false
+	var meshes: Array[MeshInstance3D] = []
+	if rotor_node is MeshInstance3D:
+		meshes.append(rotor_node as MeshInstance3D)
+	for ch in rotor_node.find_children("*", "MeshInstance3D", true, false):
+		meshes.append(ch as MeshInstance3D)
+	for mi in meshes:
+		if mi.mesh == null:
+			continue
+		var rel_tf := _rel_transform_to(mi, visual_root)
+		var taabb := rel_tf * mi.get_aabb()
+		merged = taabb if not has_aabb else merged.merge(taabb)
+		has_aabb = true
+	if not has_aabb:
+		return rotor_node
+	var old_rel_tf := _rel_transform_to(rotor_node, visual_root)
+	var pivot := Node3D.new()
+	pivot.name = pivot_name
+	pivot.position = merged.get_center()
+	visual_root.add_child(pivot)
+	var old_parent := rotor_node.get_parent()
+	if old_parent != null:
+		old_parent.remove_child(rotor_node)
+	pivot.add_child(rotor_node)
+	rotor_node.transform = pivot.transform.affine_inverse() * old_rel_tf
+	return pivot
+
+func repair_full() -> void:
+	wrecked = false
+	hp = max_hp
+	if _visual != null:
+		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
+			(ch as MeshInstance3D).material_override = null
+
+func take_damage(amount: float) -> void:
+	if wrecked:
+		return
+	set_physics_process(true)
+	hp = maxf(0.0, hp - amount)
+	if hp <= 0.0:
+		wrecked = true
+		VehicleSpawner.eject_and_scorch(driver, _visual, 25.0)
 
 func enter_seat(actor: Node3D) -> void:
+	if wrecked:
+		return
 	driver = actor
+	set_physics_process(true)
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
-	return global_position + global_transform.basis.x * 3.0 + Vector3(0.0, 0.6, 0.0)
+	set_physics_process(true)
+	AudioManager.set_jet_loop(false)
+	return VehicleSpawner.find_safe_exit(self, 3.0, 4.0, 1.2, 0.6)
 
 func get_telemetry() -> Dictionary:
 	return {
@@ -80,24 +160,27 @@ func get_telemetry() -> Dictionary:
 		"name": display_name,
 		"speed_mps": velocity.length(),
 		"altitude_m": global_position.y,
+		"hp_pct": hp / maxf(1.0, max_hp),
 		"cam_dist": 13.5,
 		"cam_offset": Vector3(0.0, 3.0, 0.0),
 		"fpv_offset": Vector3(0.0, 1.85, 2.2),
 	}
 
 func _physics_process(delta: float) -> void:
-	var gs = get_node_or_null("/root/GameSession")
-	if gs != null and (gs.paused or not gs.started):
+	if GameSession.paused or not GameSession.started:
 		return
 
-	var target_rpm := 18.0 if driver != null else 0.0
+	var target_rpm := 18.0 if (driver != null and not wrecked) else 0.0
 	_rotor_speed = lerpf(_rotor_speed, target_rpm, 2.4 * delta)
-	if _main_rotor != null:
-		_main_rotor.rotate_y(_rotor_speed * delta)
-	if _tail_rotor != null:
-		_tail_rotor.rotate_x(_rotor_speed * 1.4 * delta)
+	if _npc_sensor != null:
+		_npc_sensor.set_rotor_hazard_active(_rotor_speed > 6.0)
+	if _rotor_speed > 0.01:
+		if _main_rotor != null:
+			_main_rotor.rotate_y(_rotor_speed * delta)
+		if _tail_rotor != null:
+			_tail_rotor.rotate_x(_rotor_speed * 1.4 * delta)
 
-	if driver == null:
+	if driver == null or wrecked:
 		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 		if not is_on_floor():
@@ -107,23 +190,24 @@ func _physics_process(delta: float) -> void:
 		_visual.rotation.x = lerpf(_visual.rotation.x, 0.0, 4.0 * delta)
 		_visual.rotation.z = lerpf(_visual.rotation.z, 0.0, 4.0 * delta)
 		move_and_slide()
+		if is_on_floor() and velocity.length_squared() < 0.001 and _rotor_speed < 0.02 and absf(_visual.rotation.x) < 0.005 and absf(_visual.rotation.z) < 0.005:
+			_rotor_speed = 0.0
+			if _npc_sensor != null:
+				_npc_sensor.set_rotor_hazard_active(false)
+			_visual.rotation.x = 0.0
+			_visual.rotation.z = 0.0
+			velocity = Vector3.ZERO
+			set_physics_process(false)
 		return
 
-	var pitch_in := Input.get_axis("move_back", "move_forward")
-	var yaw_in := Input.get_axis("move_right", "move_left")
-	var climb_in := 0.0
-	if Input.is_action_pressed("jump") or Input.is_action_pressed("sprint"):
-		climb_in += 1.0
-	if Input.is_action_pressed("crouch"):
-		climb_in -= 1.0
-	if has_node("/root/Gamepad"):
-		var gp = get_node("/root/Gamepad")
-		if gp.trigger_r() > 0.05 or gp.trigger_l() > 0.05:
-			climb_in = gp.trigger_r() - gp.trigger_l()
-		var ls: Vector2 = gp.left_stick()
-		if ls.length() > 0.05:
-			yaw_in = -ls.x
-			pitch_in = -ls.y
+func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+		return
+	AudioManager.set_jet_loop(true, clampf(_rotor_speed / 18.0, 0.25, 0.85))
+
+	var pitch_in: float = -cmd.move_vec.y
+	var yaw_in: float = cmd.steer
+	var climb_in: float = (cmd.trigger_r - cmd.trigger_l) if (cmd.trigger_r > 0.05 or cmd.trigger_l > 0.05) else ((1.0 if (cmd.jump_pressed or cmd.sprint) else 0.0) - (1.0 if cmd.crouch_pressed else 0.0))
 
 	_yaw += yaw_in * 1.65 * delta
 	rotation.y = _yaw
