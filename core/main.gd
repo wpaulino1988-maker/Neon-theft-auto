@@ -26,7 +26,6 @@ const VehicleWheelVFXScript := preload("res://modules/vfx/vehicle_wheel_vfx.gd")
 @onready var player: PlayerController = $PlayerController
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var vehicles_root: Node3D = $Vehicles
-@onready var traffic_mgr: TrafficManager = $TrafficManager
 @onready var ped_mgr: PedestrianManager = $PedestrianManager
 @onready var modules_root: Node3D = $Modules
 @onready var hud: CoreHUD = $UI/CoreHUD
@@ -59,10 +58,6 @@ func _ready() -> void:
 	wm.name = "WildlifeManager"
 	add_child(wm)
 
-	if traffic_mgr != null:
-		traffic_mgr.set_process(false)
-		traffic_mgr.set_physics_process(false)
-		traffic_mgr.visible = false
 	if get_node_or_null("IntersectionController") == null:
 		var ic: Node3D = IntersectionControllerScript.new() as Node3D
 		ic.name = "IntersectionController"

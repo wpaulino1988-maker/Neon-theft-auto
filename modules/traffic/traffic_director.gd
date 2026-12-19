@@ -576,6 +576,9 @@ func _step_night_light_budget() -> void:
 func get_active_count() -> int:
 	return _active.size()
 
+func get_pool_stats() -> Dictionary:
+	return {"active": _active.size(), "pooled": _pool.pooled_count() if _pool != null else 0, "t0": 0, "t1": 0}
+
 func get_pool_agents() -> Array[Node]:
 	return _pool.all_nodes() if _pool != null else []
 

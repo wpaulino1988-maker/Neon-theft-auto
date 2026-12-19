@@ -20,6 +20,13 @@
 | `demo_audit -Stage Vehicles` | **PASS (`826/826`, 0 errors, 0 leaks)** | `build\fps60-vehicles\` (`24.3s`) |
 | `visual_test.cmd` (full, 20 shots) | **20/20 ALL PASS, 0 warnings, 0 errors, 0 orphans** | `build\fps60-visual\`; `LUMA ratio=0.62`; `mclaren_f1` `4.0m / 10.0m/s`; river glint & sand acne fixed |
 
+## Cleanup branch `cleanup/remove-unused-addons-and-dead-code` (Claude, 2026-12-19, NOT yet verified on Windows)
+
+- Removed unused editor addons `road-generator`, `phantom_camera`, `proton_scatter` (zero refs outside `addons/`, incl. UIDs); `[editor_plugins]` now empty.
+- Removed orphan scripts `auto_exposure_controller.gd`, `ambient_zone_director.gd`, `ambient_oneshot_spawner.gd` and the disabled legacy `TrafficManager` (node in `main.tscn` + `core/ai/traffic_manager.gd`). `TrafficCar` base stays (used by `TrafficAgent3D`). `[F3]` debug traffic line now reads `TrafficDirector.get_pool_stats()`.
+- README rewritten for Windows-only Neon Theft Auto; stale `game.gd`/`world.gd` comments fixed in `car_mesh.gd`; `CODE_INDEX.tsv` rows pruned by hand (run `rebuild_indexes.cmd`).
+- **Verify before merge:** open the editor once so it drops the removed plugins, then the full check order below. Expect identical audit numbers.
+
 ## What is left (from OpenAI Codex plan)
 
 1. **P0.3 — Two-way repaired-road playtest** (dry daylight, then rain at night with chase camera; extend `tests/demo/vehicles.gd` + live human drive): `river_bridge_2` + `south_haul_east`, `west_canyon_rd` + `canyon_infield_link`, `highlands_scenic_road`, full `coastal_ring_highway` (9 spurs).

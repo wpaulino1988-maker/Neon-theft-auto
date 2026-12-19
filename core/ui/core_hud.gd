@@ -222,7 +222,7 @@ func _update_debug_overlay(delta: float) -> void:
 	if _dbg_accum < DBG_REFRESH:
 		return
 	_dbg_accum = 0.0
-	_dbg_traffic = _dbg_find(_dbg_traffic, "TrafficManager")
+	_dbg_traffic = _dbg_find(_dbg_traffic, "TrafficDirector")
 	_dbg_peds = _dbg_find(_dbg_peds, "PedestrianManager")
 	_dbg_wildlife = _dbg_find(_dbg_wildlife, "WildlifeManager")
 	var tr_stats: Dictionary = _dbg_stats(_dbg_traffic)

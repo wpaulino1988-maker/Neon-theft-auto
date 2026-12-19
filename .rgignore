@@ -42,7 +42,4 @@ assets/inventory_snapshots/
 addons/*/scenes/
 addons/*/demo*/
 addons/*/examples/
-addons/road-generator/
-addons/phantom_camera/
-addons/proton_scatter/
 _gemini_bridge/

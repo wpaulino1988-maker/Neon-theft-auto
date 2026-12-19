@@ -1,10 +1,9 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://core/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/world/base_island_world.tscn" id="2_world"]
 [ext_resource type="PackedScene" path="res://core/player/player_controller.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://core/camera/camera_rig.tscn" id="4_cam"]
-[ext_resource type="Script" path="res://core/ai/traffic_manager.gd" id="5_traffic"]
 [ext_resource type="Script" path="res://core/ai/pedestrian_manager.gd" id="6_peds"]
 [ext_resource type="Script" path="res://modules/combat/combat_module.gd" id="7_combat"]
 [ext_resource type="Script" path="res://modules/police/police_module.gd" id="8_police"]
@@ -27,9 +26,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.0, 14)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 18)
 
 [node name="Vehicles" type="Node3D" parent="."]
-
-[node name="TrafficManager" type="Node3D" parent="."]
-script = ExtResource("5_traffic")
 
 [node name="PedestrianManager" type="Node3D" parent="."]
 script = ExtResource("6_peds")

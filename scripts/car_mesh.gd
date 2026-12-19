@@ -1,8 +1,8 @@
 class_name CarMesh
 ## Procedural low-poly car bodies in five distinct styles — sedan, coupe,
-## sports, SUV and hyper. Shared by live traffic / owned vehicles (game.gd)
-## and the static display cars on the dealership lot (world.gd), so a car of
-## a given class looks the same wherever it appears.
+## sports, SUV and hyper. Shared by player cars and bikes, traffic, police,
+## pursuit and rival racers (all call CarMesh.build), so a car of a given class
+## looks the same wherever it appears.
 ##
 ## Nose points +Z. Wheels rest on y = 0; the body floats above on its tyres.
 
@@ -21,10 +21,9 @@ const F1_MODEL_CENTER_Z := 0.00801
 const F1_MODEL_MIN_Y := -0.007249
 
 ## Roads and the race track are modelled ~0.13 above y = 0, but every vehicle is
-## placed at y = 0 (see game.gd — owned spawn, AI racers, the driven-car snap).
+## placed at y = 0.
 ## The chunky procedural cars hide that gap; the low, open-wheel F1 sits its bare
 ## tyres right in it. Lifting the model by F1_RIDE parks the tyres on the tarmac.
-## Display cars sit on a raised pad instead, so world.gd subtracts F1_RIDE there.
 const F1_RIDE := 0.13
 
 ## Body proportions per style. cab_y / roof_y / hood_y are derived in build()
@@ -144,7 +143,7 @@ static func build(color: int, style := "sedan", open_hood := false,
 	g.add_child(roof)
 
 	# Wheels — each pair sits on a hub pivot so the front axle can visibly
-	# steer (game.gd yaws the "front_wheels" hubs with the player's input).
+	# steer (callers yaw the "front_wheels" hubs from steering input).
 	var front_wheels: Array = []
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:

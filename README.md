@@ -1,6 +1,8 @@
-# FreeRoam Base World (Godot 4.7 + Jolt 3D)
+# Neon Theft Auto (Godot 4.7 + Jolt 3D)
 
-A modular, editor-editable **2.4 km × 2.4 km open-world Base Game & Base Map** built for Godot 4.7 (Forward+ & Jolt Physics). Designed as a clean foundation for building **Driving**, **Shooter / Heist**, and **Life-Sim** games on **Windows PC** and **Mobile (Android/iOS)**.
+An original open-world driving and crime game for **Windows PC**, built in Godot 4.7 (Forward+, Jolt Physics) on a **2.4 km × 2.4 km island**. It grew out of a modular "FreeRoam Base World" template; this README describes what the game contains today.
+
+Agents and contributors: start with [AGENTS.md](AGENTS.md), [HANDOFF.md](HANDOFF.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md). Binary assets (models, textures, audio) are kept outside Git; see the toolkit's recovery section.
 
 ## What's Inside
 
@@ -39,15 +41,17 @@ A modular, editor-editable **2.4 km × 2.4 km open-world Base Game & Base Map** 
   - **Watercraft** (`RigidBody3D` buoyant Speedboat, Jetski, Mini-Submarine — beach or exit anywhere)
   - **Helicopter** (`CharacterBody3D` vertical takeoff, hover, spinning rotors, land on any rooftop/helipad)
   - **Fixed-Wing Plane** (`CharacterBody3D` throttle, lift, banking roll, runway takeoff & landing)
-- **Ambient City Life (`core/ai/`)**
-  - Lane-following hijackable `TrafficManager` + sidewalk `PedestrianManager`, both scaled `0%–100%` in Settings.
-- **4 Optional Plug-In Modules (`modules/`)**
-  - `modules/combat/` — 9 weapons with Jolt 3D `RayCast3D` ballistics & explosions
+- **Ambient City Life (`core/ai/`, `modules/traffic/`)**
+  - Hijackable `TrafficDirector` traffic + sidewalk `PedestrianManager`, both scaled `0%–100%` in Settings, plus wildlife.
+- **Gameplay Modules (`modules/`)**
+  - `modules/jobs/`, `modules/garage/`, `modules/pursuit/` — delivery jobs, cash economy, garage upgrades and job-triggered pursuits
+  - `modules/traffic/` — road-graph traffic with signalled intersections
+  - `modules/combat/` — weapons with Jolt 3D `RayCast3D` ballistics & explosions
   - `modules/police/` — 0–5 star wanted heat & evade cooldown
   - `modules/racing/` — Relocated **Horizon Motorsport Park** circuit & lap timer
   - `modules/flight_suit/` — **Valkyrie Exo-Suit** (modular titanium/amber/cyan armor, `V` summon, 3D jet flight, repulsor alt-fire)
-- **PC & Mobile UI Suite (`core/ui/`)**
-  - Rotating speed-zoom Radar, Full-Screen Zoomable World Map (`M`) with Waypoints & Right-Click Fast-Travel, Pause/Settings/3-Slot Save Menu (`Esc`), Sandbox Quick-Menu (`P` / `Tab`), and context-aware Mobile `TouchHUD`.
+- **UI (`core/ui/`, `ui/`)**
+  - Rotating speed-zoom Radar, Full-Screen Zoomable World Map (`M`) with Waypoints & Right-Click Fast-Travel, Pause/Settings/3-Slot Save Menu (`Esc`), Sandbox Quick-Menu (`P` / `Tab`), and job/cash HUD.
 
 ## Default Controls (Keyboard / Gamepad)
 
@@ -67,8 +71,6 @@ A modular, editor-editable **2.4 km × 2.4 km open-world Base Game & Base Map** 
 | Sandbox Quick-Menu (Spawn / Teleport) | `P` or `Tab` | D-Pad Up |
 | Pause & Settings | `Esc` | Start / Menu |
 
-## Building New Games Off This Base
+## Roadmap
 
-- **Driving Game:** Keep `core/` + `modules/racing/`, disable Combat/Police/Exo-Suit in `SettingsManager` (or remove those nodes from `scenes/main.tscn`), and drop custom `RoadSpline3D` circuits anywhere on the island.
-- **Shooter / Heist Game:** Keep `core/` + `modules/combat/` + `modules/police/`, and connect custom mission logic to the `Interactable3D.interacted` signals inside `HeroBankVault`, `HeroShippingWarehouse`, and `HeroPolicePrecinct`.
-- **Life-Sim Game:** Disable Combat/Police, and hook jobs, housing, and shops into `HeroSafehouseVilla`, `HeroCornerMarket`, `HeroCityDiner`, `HeroAutoGarage`, and `HeroNightclubLounge`.
+See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the sprint plan and [HANDOFF.md](HANDOFF.md) for the latest verified state.
