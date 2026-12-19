@@ -38,7 +38,7 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 | Pickup rear polygons mashed | LOD change on branch; if still mashed on High graphics, the model file is damaged |
 | Fish poke out of water | Fixed on branch, awaiting test |
 | Silent ambience | Ambience scripts wired on branch, awaiting test |
-| Birds, gulls, sirens, horns, splashes, waterfall/cave/tyre/wind loops | Procedural pack `NTA_world_audio_pack.zip` (from `tools/gen_world_audio.py`) delivered to Will; he installs it via `_audio_inbox` + `tools/install_world_audio.py` |
+| Real world sounds: 4 beds, 5 place/driving loops, bird x4, owl x2, frog x2, seagull x3, siren x2, horn x2, splash x3 | Will rejected the procedural pack (too fake) and is sourcing real recordings (CC0 Freesound / Pixabay) from a search list Claude gave him. When files arrive: convert to WAV/OGG, rename to slot names, zip for `_audio_inbox`. Procedural pack (`tools/gen_world_audio.py`) stays as fallback |
 | Fish turning ripples (Will's idea) | Not started — polish backlog |
 
 ## Asset audit (2026-12-19)
