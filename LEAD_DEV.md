@@ -23,8 +23,9 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 - **Sounds belong to the object that makes them:** frogs on frog models, gulls on gull models, sirens on police cars, horns on traffic, splashes on tyres. A sound plays only while its object is loaded and near the listener (`AudioStreamPlayer3D` on the node, distance-culled), with a global cap on voices playing at once.
 - **Area beds stay loops:** city hum, surf, wind, crickets and cave tone have no single source, so `AmbientZoneDirector` keeps them as cross-faded background loops.
 - Use OGG for long loops, short WAV/OGG for one-shots. Plenty of sounds is fine; many playing at once is what costs.
+- **Storms and rain:** duck birds and frogs as rain starts (animals go quiet), keep thunder rare, and let rain volume swell and fade with storm intensity instead of one flat level.
 - **To build:** move one-shots from `AmbientOneshotSpawner` (random points around the camera) onto their owners: `WildlifeManager` species, police/pursuit cars, `TrafficDirector` agents, `SurfaceTireAudio` splashes. Add frog and seagull models where the world has none.
-- Will is sourcing real recordings; the slot list and search terms are in his "Neon Theft Auto sound shopping list" doc.
+- Will is sourcing real recordings; the slot list, search terms and these design rules are in his "Neon Theft Auto sound shopping list" doc.
 
 ## Priority order
 
