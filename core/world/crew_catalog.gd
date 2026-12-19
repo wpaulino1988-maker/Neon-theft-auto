@@ -33,7 +33,7 @@ const CREWS: Array[Dictionary] = [
 		"specialty_label": "Nitrous Boost & Launch ECU",
 		"color": Color(0.18, 0.96, 0.48),
 		"paint_hex": 0x22c55e,
-		"showcase_model": "ferrari_f40",
+		"showcase_model": "porsche_911_930",
 		"showcase_wheel": "res://assets/vehicles/wheels/pack/wheel_02.glb",
 	},
 	{

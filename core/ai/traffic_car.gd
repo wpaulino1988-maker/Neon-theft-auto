@@ -10,7 +10,7 @@ const MAX_TRAFFIC_TRIS := 190000
 const LOW_POLY_POOL: Array[String] = [
 	"bmw_e34", "bmw_e36_m3",
 	"town_bus",
-	"mclaren_f1_1993", "ferrari_f40",
+	"mclaren_f1_1993", "porsche_911_930",
 ]
 
 var display_name := "City Traffic Car"

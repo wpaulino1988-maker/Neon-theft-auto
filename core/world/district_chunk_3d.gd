@@ -26,6 +26,7 @@ extends Node3D
 const BATCH_CELL_SIZE := 160.0
 
 var _gen_root: Node3D
+var _sidewalks_root: Node3D
 var _props_root: Node3D
 var _exclusions: Array[Vector3] = []
 var _stream_accum: float = 0.0
@@ -106,6 +107,7 @@ func _spawn_speed_shop(shop_id: String, local_pos: Vector3, yaw: float) -> void:
 func rebuild() -> void:
 	if _gen_root != null and is_instance_valid(_gen_root):
 		_gen_root.queue_free()
+	_sidewalks_root = null
 	_props_root = null
 	_props_loaded = false
 	_props_built = false
@@ -264,22 +266,25 @@ func _build_district_streets() -> void:
 		ns_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		_gen_root.add_child(ns_col)
 	else:
-		var ew_road := Build.add_solid_box(_gen_root, Vector3(span, 0.22, 14.0), Vector3(0.0, -0.02, 0.0), road_mat)
+		var ew_road := Build.add_solid_box(_gen_root, Vector3(span, 0.22, 14.0), Vector3(0.0, 0.03, 0.0), road_mat)
 		ew_road.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		_apply_road_culling(ew_road)
-		var ns_road := Build.add_solid_box(_gen_root, Vector3(14.0, 0.22, span), Vector3(0.0, -0.02, 0.0), road_mat)
+		var ns_road := Build.add_solid_box(_gen_root, Vector3(14.0, 0.22, span), Vector3(0.0, 0.03, 0.0), road_mat)
 		ns_road.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		_apply_road_culling(ns_road)
 
 	# Sidewalk pads raised cleanly to top y=0.24 (crisp 10cm curb above 0.14 arterial road)
+	_sidewalks_root = Node3D.new()
+	_sidewalks_root.name = "_Sidewalks"
+	_gen_root.add_child(_sidewalks_root)
 	var half_span := span * 0.5
 	var arm_len := maxf(4.0, half_span - inter_edge)
 	var arm_mid := inter_edge + arm_len * 0.5
 	for side: float in [-1.0, 1.0]:
 		for dir_s: float in [-1.0, 1.0]:
-			_apply_road_culling(Build.add_solid_box(_gen_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
-			_apply_road_culling(Build.add_solid_box(_gen_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
-			_apply_road_culling(Build.add_solid_box(_gen_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
+			_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
+			_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
+			_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
 
 	# Paved urban concrete plaza/block pads beneath building zones (clear of road corridors)
 	var unit_box := _get_unit_box_mesh()
@@ -403,6 +408,105 @@ func _build_district_streets() -> void:
 				"speed_limit": 16.0,
 				"width": 6.5,
 			})
+
+func trim_sidewalks_for_arterials(arterial_splines: Array) -> void:
+	if architectural_style == "highlands" or architectural_style == "airfield":
+		return
+	if _sidewalks_root == null or not is_instance_valid(_sidewalks_root):
+		return
+	# Collect 2D arterial polyline segments (with clearance margin) near this district
+	var district_xz := Vector2(global_position.x, global_position.z)
+	var span := district_radius * 1.48
+	var half_span := span * 0.5
+	var search_r_sq := (half_span + 45.0) * (half_span + 45.0)
+	var segs: Array[Dictionary] = []
+	for sp_var: Variant in arterial_splines:
+		var sp := sp_var as RoadSpline3D
+		if sp == null or sp.baked_surface_pts.size() < 2:
+			continue
+		var clearance := sp.road_width * 0.5 + 2.2
+		var bpts := sp.baked_surface_pts
+		for i in range(bpts.size() - 1):
+			var a2 := Vector2(bpts[i].x, bpts[i].z)
+			var b2 := Vector2(bpts[i + 1].x, bpts[i + 1].z)
+			var mid := (a2 + b2) * 0.5
+			if mid.distance_squared_to(district_xz) > search_r_sq:
+				continue
+			segs.append({"a": a2, "b": b2, "r": clearance})
+	if segs.is_empty():
+		return
+
+	for ch in _sidewalks_root.get_children():
+		ch.queue_free()
+
+	var walk_mat := Build.footpath_mat()
+	var is_downtown_spline := (district_id == "downtown")
+	var road_half_w := 7.5 if is_downtown_spline else 7.0
+	var walk_w := 3.6
+	var walk_center := road_half_w + walk_w * 0.5
+	var inter_edge := walk_center + walk_w * 0.5
+	var arm_len := maxf(4.0, half_span - inter_edge)
+	const STEP := 4.0
+
+	for side: float in [-1.0, 1.0]:
+		for dir_s: float in [-1.0, 1.0]:
+			# EW sidewalk arm split around arterial crossings
+			_emit_trimmed_sidewalk_arm(true, dir_s, side, inter_edge, arm_len, walk_w, walk_center, STEP, segs, walk_mat)
+			# NS sidewalk arm split around arterial crossings
+			_emit_trimmed_sidewalk_arm(false, dir_s, side, inter_edge, arm_len, walk_w, walk_center, STEP, segs, walk_mat)
+			# Corner sidewalk pad (skip if overlapping an arterial road corridor)
+			var c_local := Vector3(dir_s * walk_center, 0.08, side * walk_center)
+			var c_world := to_global(c_local)
+			if not _point_hits_arterials(Vector2(c_world.x, c_world.z), segs, walk_w * 0.5):
+				_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), c_local, walk_mat))
+
+func _emit_trimmed_sidewalk_arm(is_ew: bool, dir_s: float, side: float, inter_edge: float, arm_len: float,
+		walk_w: float, walk_center: float, step: float, segs: Array[Dictionary], walk_mat: Material) -> void:
+	var n_steps := maxi(1, int(ceil(arm_len / step)))
+	var dt := arm_len / float(n_steps)
+	var run_start := -1.0
+	for i in range(n_steps):
+		var a := inter_edge + float(i) * dt
+		var b := a + dt
+		var mid := (a + b) * 0.5
+		var p_local := Vector3(dir_s * mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * mid)
+		var p_world := to_global(p_local)
+		var blocked := _point_hits_arterials(Vector2(p_world.x, p_world.z), segs, walk_w * 0.5 + 0.35)
+		if not blocked:
+			if run_start < 0.0:
+				run_start = a
+		else:
+			if run_start >= 0.0:
+				var r_len := a - run_start
+				if r_len >= 1.5:
+					var r_mid := run_start + r_len * 0.5
+					var sz := Vector3(r_len, 0.32, walk_w) if is_ew else Vector3(walk_w, 0.32, r_len)
+					var pos := Vector3(dir_s * r_mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * r_mid)
+					_apply_road_culling(Build.add_solid_box(_sidewalks_root, sz, pos, walk_mat))
+				run_start = -1.0
+	if run_start >= 0.0:
+		var r_end := inter_edge + arm_len
+		var r_len := r_end - run_start
+		if r_len >= 1.5:
+			var r_mid := run_start + r_len * 0.5
+			var sz := Vector3(r_len, 0.32, walk_w) if is_ew else Vector3(walk_w, 0.32, r_len)
+			var pos := Vector3(dir_s * r_mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * r_mid)
+			_apply_road_culling(Build.add_solid_box(_sidewalks_root, sz, pos, walk_mat))
+
+static func _point_hits_arterials(p: Vector2, segs: Array[Dictionary], extra_r: float) -> bool:
+	for s: Dictionary in segs:
+		var a: Vector2 = s["a"]
+		var b: Vector2 = s["b"]
+		var ab := b - a
+		var denom := ab.length_squared()
+		var t := 0.0
+		if denom > 0.0001:
+			t = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
+		var closest := a + ab * t
+		var rr := float(s["r"]) + extra_r
+		if p.distance_squared_to(closest) <= rr * rr:
+			return true
+	return false
 
 func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3]) -> void:
 	var placed: Array[Vector3] = []

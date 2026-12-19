@@ -6,8 +6,35 @@ extends Node3D
 ## dune grass, coastal boulders, RDR2 Emerald Highlands alpine pine forests, riverbank
 ## broadleaf groves, and manages a budgeted 6-light proximity SpotLight3D night streetlamp pool.
 
-const CELL_SIZE := 180.0
+const CELL_SIZE := 300.0
 const NIGHT_LIGHT_POOL_SIZE := 6
+
+# Unified per-asset cull distances (prevents splitting identical meshes across duplicate buckets)
+const CULL_GRASS := 135.0
+const CULL_BUSH := 170.0
+const CULL_DRIFTWOOD := 150.0
+const CULL_PROP_SMALL := 180.0
+const CULL_UMBRELLA := 260.0
+const CULL_BOULDER := 310.0
+const CULL_TREE := 420.0
+const CULL_HERO := 480.0
+
+const BOULDER_TINTS: Array[Color] = [
+	Color(0.68, 0.70, 0.73), # cool slate basalt
+	Color(0.76, 0.74, 0.70), # weathered grey granite
+	Color(0.60, 0.62, 0.65), # dark volcanic basalt
+	Color(0.78, 0.75, 0.66), # warm lichen-dusted stone
+	Color(0.66, 0.71, 0.62), # mossy highland rock
+]
+
+const NO_SHADOW_ASSETS := {
+	"beach_grass_tuft": true,
+	"coastal_bush": true,
+	"beach_lounger": true,
+	"pier_bollard_lamp": true,
+	"coastal_boulder_a": true,
+	"coastal_boulder_b": true,
+}
 
 const UMBRELLA_PALETTE: Array[Color] = [
 	Color(0.96, 0.42, 0.36), # Vice coral
@@ -32,6 +59,9 @@ const DISTRICT_CENTERS := [
 
 var _buckets: Dictionary = {} # key -> {cell, mesh, mat, cast_shadow, cull_dist, tintable, transforms, colors}
 var _colliders: Array[Dictionary] = [] # {tf, size}
+var _driftwood_mesh: Mesh = null
+var _driftwood_mat: Material = null
+var _boulder_mat: StandardMaterial3D = null
 var _lamp_positions: PackedVector3Array = PackedVector3Array()
 var _lamp_colors: Array[Color] = []
 var _spot_pool: Array[SpotLight3D] = []
@@ -81,14 +111,44 @@ func _in_urban_core(x: float, z: float, pad_scale: float = 0.92) -> bool:
 		return true
 	return false
 
+func _get_boulder_mat() -> StandardMaterial3D:
+	if _boulder_mat != null:
+		return _boulder_mat
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.42, 0.41, 0.39)
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.90
+	m.metallic = 0.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(0.32, 0.32, 0.32)
+	var alb := Build._load_tex("res://assets/textures/terrain/cliff_rock/albedo.png")
+	if alb != null:
+		m.albedo_texture = alb
+	var nrm := Build._load_tex("res://assets/textures/terrain/cliff_rock/normal.png")
+	if nrm != null:
+		m.normal_enabled = true
+		m.normal_texture = nrm
+		m.normal_scale = 1.25
+	var rgh := Build._load_tex("res://assets/textures/terrain/cliff_rock/roughness.png")
+	if rgh != null:
+		m.roughness_texture = rgh
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_boulder_mat = m
+	return m
+
 func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, tint := Color.WHITE, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
 	var cell := Vector2i(int(floor(world_tf.origin.x / CELL_SIZE)), int(floor(world_tf.origin.z / CELL_SIZE)))
+	var is_boulder := (asset_name == "coastal_boulder_a" or asset_name == "coastal_boulder_b")
+	var force_no_shadow := NO_SHADOW_ASSETS.has(asset_name)
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
 	for sm: Dictionary in submeshes:
 		var mesh: Mesh = sm["mesh"] as Mesh
-		var mat: Material = sm["material"] as Material
-		var tintable := bool(sm["tintable"])
-		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(sm["cast_shadow"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat: Material = _get_boulder_mat() if is_boulder else (sm["material"] as Material)
+		var tintable := true if is_boulder else bool(sm["tintable"])
+		var allow_shadow := (not force_no_shadow) and bool(sm["cast_shadow"])
+		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var mid := mat.get_instance_id() if mat != null else 0
 		var key := "%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(cull_dist)), cs]
 		if not _buckets.has(key):
@@ -105,6 +165,78 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 		var b: Dictionary = _buckets[key]
 		(b["transforms"] as Array[Transform3D]).append(world_tf * (sm["local_tf"] as Transform3D))
 		(b["colors"] as Array[Color]).append(tint if tintable else Color.WHITE)
+
+func _ensure_driftwood_asset() -> void:
+	if _driftwood_mesh != null:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 5
+	var sides := 6
+	var length := 3.6
+	var ring_pts: Array[Array] = []
+	for s in range(segs + 1):
+		var t := float(s) / float(segs)
+		var x := (t - 0.5) * length
+		var z_off := sin(t * PI) * 0.16
+		var r := lerpf(0.24, 0.11, t) * (1.0 - absf(t - 0.5) * 0.28)
+		var ring: Array[Vector3] = []
+		for k in range(sides):
+			var a := (float(k) / float(sides)) * TAU
+			ring.append(Vector3(x, sin(a) * r * 0.85, cos(a) * r + z_off))
+		ring_pts.append(ring)
+	for s in range(segs):
+		var r0: Array = ring_pts[s]
+		var r1: Array = ring_pts[s + 1]
+		for k in range(sides):
+			var kn := (k + 1) % sides
+			st.add_vertex(r0[k])
+			st.add_vertex(r1[k])
+			st.add_vertex(r1[kn])
+			st.add_vertex(r0[k])
+			st.add_vertex(r1[kn])
+			st.add_vertex(r0[kn])
+	# End caps
+	var c0 := Vector3(-length * 0.5, 0.0, 0.0)
+	var c1 := Vector3(length * 0.5, 0.0, 0.0)
+	for k in range(sides):
+		var kn := (k + 1) % sides
+		st.add_vertex(c0)
+		st.add_vertex(ring_pts[0][kn])
+		st.add_vertex(ring_pts[0][k])
+		st.add_vertex(c1)
+		st.add_vertex(ring_pts[segs][k])
+		st.add_vertex(ring_pts[segs][kn])
+	st.generate_normals()
+	_driftwood_mesh = st.commit()
+	_driftwood_mat = Build.matte(Color(0.36, 0.31, 0.25), 0.94)
+
+func _push_raw_mesh(mesh: Mesh, mat: Material, world_tf: Transform3D, cull_dist: float, cast_shadow := true) -> void:
+	var cell := Vector2i(int(floor(world_tf.origin.x / CELL_SIZE)), int(floor(world_tf.origin.z / CELL_SIZE)))
+	var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mid := mat.get_instance_id() if mat != null else 0
+	var key := "%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(cull_dist)), cs]
+	if not _buckets.has(key):
+		_buckets[key] = {
+			"cell": cell,
+			"mesh": mesh,
+			"mat": mat,
+			"cull_dist": cull_dist,
+			"cast_shadow": cs,
+			"tintable": false,
+			"transforms": [] as Array[Transform3D],
+			"colors": [] as Array[Color],
+		}
+	var b: Dictionary = _buckets[key]
+	(b["transforms"] as Array[Transform3D]).append(world_tf)
+	(b["colors"] as Array[Color]).append(Color.WHITE)
+
+func _slope_ny(x: float, z: float) -> float:
+	var hl := _sample_y(x - 2.0, z)
+	var hr := _sample_y(x + 2.0, z)
+	var hd := _sample_y(x, z - 2.0)
+	var hu := _sample_y(x, z + 2.0)
+	return Vector3(hl - hr, 4.0, hd - hu).normalized().y
 
 func _register_lamp(pos: Vector3, col: Color) -> void:
 	_lamp_positions.append(pos)
@@ -124,6 +256,7 @@ func rebuild() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90210
 
+	_ensure_driftwood_asset()
 	_populate_vice_beach_and_coast(rng)
 	_populate_highlands_and_wilderness(rng)
 	_populate_riverbanks_and_road_corridors(rng)
@@ -131,13 +264,13 @@ func rebuild() -> void:
 	_commit_batches()
 
 func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
-	# 1) Curving coastal palm groves + dune grass + coastal boulders ringing the island beaches
-	var ring_steps := 160
+	# 1) Curving coastal palm groves + dune grass + scrub + driftwood + cliff boulder outcrops
+	var ring_steps := 190
 	for i in ring_steps:
-		var ang := (float(i) / float(ring_steps)) * TAU + rng.randf_range(-0.018, 0.018)
+		var ang := (float(i) / float(ring_steps)) * TAU + rng.randf_range(-0.016, 0.016)
 		var dir := Vector2(cos(ang), sin(ang))
 		# Walk inward from ocean to find dry beach line (~0.8m..3.5m)
-		var dist := 1020.0
+		var dist := 1040.0
 		var y := _sample_y(dir.x * dist, dir.y * dist)
 		while y < 0.75 and dist > 620.0:
 			dist -= 8.0
@@ -147,30 +280,49 @@ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 		var bx := dir.x * (dist - rng.randf_range(4.0, 26.0))
 		var bz := dir.y * (dist - rng.randf_range(4.0, 26.0))
 		var by := _sample_y(bx, bz)
-		if by < 0.65 or by > 9.5 or not _is_clear_of_roads(bx, bz, 6.0):
+		if by < 0.65 or by > 16.0 or not _is_clear_of_roads(bx, bz, 6.5):
 			continue
-		# Seaward palm tree
-		var is_nw_cliff := (bx < -220.0 and bz < -220.0)
-		if not is_nw_cliff and not _in_urban_core(bx, bz, 0.88):
+		var is_south_beach := (ang > 0.44 and ang < 1.40)
+		var is_cliff_sector := (bx < -220.0 and bz < -120.0) or (by > 7.5)
+		# Seaward palm tree (skip sheer rocky cliffs)
+		if not is_cliff_sector and by <= 9.5 and not _in_urban_core(bx, bz, 0.88):
 			var sea_yaw := atan2(dir.x, dir.y) + rng.randf_range(-0.55, 0.55)
 			var p_asset := "palm_tree_curved" if rng.randf() < 0.68 else "palm_tree_tall"
-			var sc := rng.randf_range(0.86, 1.28)
-			_push_asset(p_asset, Transform3D(Basis(Vector3.UP, sea_yaw), Vector3(bx, by - 0.15, bz)).scaled_local(Vector3.ONE * sc), 520.0)
-		# Coastal dune grass cluster
+			var sc := rng.randf_range(0.84, 1.32)
+			_push_asset(p_asset, Transform3D(Basis(Vector3.UP, sea_yaw), Vector3(bx, by - 0.18, bz)).scaled_local(Vector3.ONE * sc), CULL_TREE)
+		# Coastal dune grass + scrub cluster
 		for _g in 2:
-			var gx := bx + rng.randf_range(-10.0, 10.0)
-			var gz := bz + rng.randf_range(-10.0, 10.0)
+			var gx := bx + rng.randf_range(-11.0, 11.0)
+			var gz := bz + rng.randf_range(-11.0, 11.0)
 			var gy := _sample_y(gx, gz)
-			if gy >= 0.55 and gy <= 14.0 and _is_clear_of_roads(gx, gz, 3.5):
-				_push_asset("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.06, gz)).scaled_local(Vector3.ONE * rng.randf_range(0.95, 1.55)), 210.0)
-		# Coastal granite/basalt boulder outcrops along headlands & rocky coves
-		if i % 3 == 0:
-			var rx := dir.x * (dist + rng.randf_range(-6.0, 8.0))
-			var rz := dir.y * (dist + rng.randf_range(-6.0, 8.0))
-			var ry := _sample_y(rx, rz)
-			if ry >= -0.6 and ry <= 16.0 and _is_clear_of_roads(rx, rz, 5.0):
-				var b_asset := "coastal_boulder_a" if (i % 6 == 0) else "coastal_boulder_b"
-				_push_asset(b_asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(rx, ry - 0.35, rz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.65)), 420.0)
+			if gy >= 0.55 and gy <= 16.0 and _is_clear_of_roads(gx, gz, 3.8):
+				var is_bush := rng.randf() < 0.32
+				var scrub := "coastal_bush" if is_bush else "beach_grass_tuft"
+				_push_asset(scrub, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.06, gz)).scaled_local(Vector3.ONE * rng.randf_range(0.95, 1.65)), CULL_BUSH if is_bush else CULL_GRASS)
+		# Beach driftwood along sandy coves & outer shores (skip busy South Beach row)
+		if not is_south_beach and not is_cliff_sector and i % 4 == 0 and _driftwood_mesh != null:
+			var dx := dir.x * (dist - rng.randf_range(2.0, 14.0))
+			var dz := dir.y * (dist - rng.randf_range(2.0, 14.0))
+			var dy := _sample_y(dx, dz)
+			if dy >= 0.35 and dy <= 2.4 and _is_clear_of_roads(dx, dz, 4.5):
+				var d_yaw := atan2(dir.x, dir.y) + PI * 0.5 + rng.randf_range(-0.6, 0.6)
+				var d_sc := Vector3(rng.randf_range(0.75, 1.35), rng.randf_range(0.75, 1.2), rng.randf_range(0.8, 1.25))
+				var d_tf := Transform3D(Basis(Vector3.UP, d_yaw).rotated(Vector3.RIGHT, rng.randf_range(-0.08, 0.08)), Vector3(dx, dy + 0.04, dz)).scaled_local(d_sc)
+				_push_raw_mesh(_driftwood_mesh, _driftwood_mat, d_tf, CULL_DRIFTWOOD, false)
+		# Coastal granite/basalt boulder outcrops & cliff talus clusters
+		var boulder_freq := 2 if is_cliff_sector else 3
+		if i % boulder_freq == 0 and not is_south_beach:
+			var cluster_n := 2 if is_cliff_sector else 1
+			for bi in range(cluster_n):
+				var rx := dir.x * (dist + rng.randf_range(-8.0, 10.0)) + rng.randf_range(-4.5, 4.5)
+				var rz := dir.y * (dist + rng.randf_range(-8.0, 10.0)) + rng.randf_range(-4.5, 4.5)
+				var ry := _sample_y(rx, rz)
+				if ry >= -0.5 and ry <= 36.0 and _is_clear_of_roads(rx, rz, 6.0):
+					var b_asset := "coastal_boulder_a" if ((i + bi) % 2 == 0) else "coastal_boulder_b"
+					var b_sc := rng.randf_range(1.15, 2.45) if is_cliff_sector else rng.randf_range(0.78, 1.72)
+					var b_tint: Color = BOULDER_TINTS[(i + bi) % BOULDER_TINTS.size()]
+					var tilt := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).rotated(Vector3.RIGHT, rng.randf_range(-0.22, 0.22))
+					_push_asset(b_asset, Transform3D(tilt, Vector3(rx, ry - 0.56 * b_sc, rz)).scaled_local(Vector3(b_sc * 1.12, b_sc * rng.randf_range(0.68, 1.12), b_sc)), CULL_BOULDER, b_tint)
 
 	# 2) Iconic South Beach / Marina Promenade: umbrellas, loungers, palms, lifeguard towers & bollard lamps
 	var beach_spots := 44
@@ -188,20 +340,20 @@ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 		var sea_yaw := atan2(dir.x, dir.y)
 		var u_col: Color = UMBRELLA_PALETTE[bi % UMBRELLA_PALETTE.size()]
 		var right := Vector3(-dir.y, 0.0, dir.x)
-		_push_asset("beach_umbrella", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.3, 0.3)), Vector3(ux, uy - 0.08, uz)), 300.0, u_col)
+		_push_asset("beach_umbrella", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.3, 0.3)), Vector3(ux, uy - 0.08, uz)), CULL_UMBRELLA, u_col)
 		# Paired teak loungers flanking the umbrella facing the ocean
 		for side: float in [-1.0, 1.0]:
 			var lp := Vector3(ux, uy - 0.04, uz) + right * (side * 1.15)
 			lp.y = _sample_y(lp.x, lp.z) - 0.02
-			_push_asset("beach_lounger", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.12, 0.12)), lp), 260.0)
+			_push_asset("beach_lounger", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.12, 0.12)), lp), CULL_PROP_SMALL)
 		# Lush beachfront palms behind the umbrella line
 		var px := dir.x * (dist - 36.0 - rng.randf_range(0.0, 14.0))
 		var pz := dir.y * (dist - 36.0 - rng.randf_range(0.0, 14.0))
 		var py := _sample_y(px, pz)
 		if py >= 0.7 and py <= 5.0 and _is_clear_of_roads(px, pz, 5.5):
-			_push_asset("palm_tree_curved" if bi % 2 == 0 else "palm_tree_tall", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.4, 0.4)), Vector3(px, py - 0.15, pz)).scaled_local(Vector3.ONE * rng.randf_range(0.9, 1.3)), 520.0)
+			_push_asset("palm_tree_curved" if bi % 2 == 0 else "palm_tree_tall", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.4, 0.4)), Vector3(px, py - 0.15, pz)).scaled_local(Vector3.ONE * rng.randf_range(0.9, 1.3)), CULL_TREE)
 			if bi % 2 == 0:
-				_push_asset("pier_bollard_lamp", Transform3D(Basis.IDENTITY, Vector3(px + 2.2, py, pz + 2.2)), 260.0)
+				_push_asset("pier_bollard_lamp", Transform3D(Basis.IDENTITY, Vector3(px + 2.2, py, pz + 2.2)), CULL_PROP_SMALL)
 				_register_lamp(Vector3(px + 2.2, py + 1.4, pz + 2.2), Color(1.0, 0.78, 0.42))
 
 	# 2b) Bustling inner South Beach Marina resort row (umbrellas + loungers visible from Marina)
@@ -220,11 +372,11 @@ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 		var sea_yaw := atan2(dir.x, dir.y)
 		var u_col: Color = UMBRELLA_PALETTE[(ib + 2) % UMBRELLA_PALETTE.size()]
 		var right := Vector3(-dir.y, 0.0, dir.x)
-		_push_asset("beach_umbrella", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.3, 0.3)), Vector3(ux, uy - 0.08, uz)), 340.0, u_col)
+		_push_asset("beach_umbrella", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.3, 0.3)), Vector3(ux, uy - 0.08, uz)), CULL_UMBRELLA, u_col)
 		for side: float in [-1.0, 1.0]:
 			var lp := Vector3(ux, uy - 0.04, uz) + right * (side * 1.15)
 			lp.y = _sample_y(lp.x, lp.z) - 0.02
-			_push_asset("beach_lounger", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.12, 0.12)), lp), 300.0)
+			_push_asset("beach_lounger", Transform3D(Basis(Vector3.UP, sea_yaw + rng.randf_range(-0.12, 0.12)), lp), CULL_PROP_SMALL)
 
 	# 3) 3 Iconic Miami/Vice Beach Art-Deco Lifeguard Towers spaced cleanly along South Beach
 	for ti in 3:
@@ -239,55 +391,101 @@ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 		if ty >= 0.55 and ty <= 4.0 and _is_clear_of_roads(tx, tz, 6.0):
 			var yaw := atan2(dir.x, dir.y)
 			var tf := Transform3D(Basis(Vector3.UP, yaw), Vector3(tx, ty - 0.12, tz))
-			_push_asset("lifeguard_tower", tf, 480.0)
+			_push_asset("lifeguard_tower", tf, CULL_HERO)
 			_colliders.append({"tf": Transform3D(Basis(Vector3.UP, yaw), Vector3(tx, ty + 2.2, tz)), "size": Vector3(3.4, 4.8, 3.4)})
 
 func _populate_highlands_and_wilderness(rng: RandomNumberGenerator) -> void:
-	# Dense RDR2-style pine forest on Emerald Highlands slopes + meadow tufts + granite outcrops
-	var attempts := 900
-	var placed_pines := 0
+	# Dense RDR2-style elevation-banded forest: broadleaf lower slopes -> fuller clustered alpine pines higher up
+	var attempts := 1450
+	var placed_trees := 0
 	for _i in attempts:
-		if placed_pines >= 320:
+		if placed_trees >= 480:
 			break
-		var x := rng.randf_range(-900.0, 780.0)
-		var z := rng.randf_range(-880.0, 560.0)
+		var x := rng.randf_range(-920.0, 820.0)
+		var z := rng.randf_range(-900.0, 620.0)
 		var y := _sample_y(x, z)
-		if y < 9.0 or _in_urban_core(x, z, 0.96) or not _is_clear_of_roads(x, z, 12.0):
+		if y < 6.8 or _in_urban_core(x, z, 0.96) or not _is_clear_of_roads(x, z, 12.5):
+			continue
+		# Avoid sheer vertical cliff faces for trees (rocks live there instead)
+		var ny := _slope_ny(x, z)
+		if ny < 0.64:
 			continue
 		# Avoid Highlands summit lookout pad center
 		if Vector2(x + 520.0, z + 540.0).length() < 42.0:
 			continue
 		var yaw := rng.randf_range(0.0, TAU)
-		var sc := rng.randf_range(0.88, 1.52)
-		_push_asset("alpine_pine_tree", Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y - 0.25, z)).scaled_local(Vector3.ONE * sc), 560.0)
-		placed_pines += 1
-		if placed_pines % 3 == 0:
-			var gx := x + rng.randf_range(-6.0, 6.0)
-			var gz := z + rng.randf_range(-6.0, 6.0)
+		var sc := rng.randf_range(0.84, 1.54)
+		var is_pine := (y > 18.0 or rng.randf() < 0.68)
+		var tree_asset := "alpine_pine_tree" if is_pine else "urban_tree_broadleaf"
+		var tree_scale := Vector3(sc * rng.randf_range(1.16, 1.40), sc * rng.randf_range(0.84, 1.06), sc * rng.randf_range(1.16, 1.40)) if is_pine else Vector3(sc * rng.randf_range(1.04, 1.24), sc * rng.randf_range(0.92, 1.12), sc * rng.randf_range(1.04, 1.24))
+		_push_asset(tree_asset, Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y - 0.34, z)).scaled_local(tree_scale), CULL_TREE)
+		placed_trees += 1
+		# Grounded pine/scrub skirt beneath forest trees so silhouettes read fuller & clustered
+		if placed_trees % 3 == 0:
+			var sx := x + rng.randf_range(-4.5, 4.5)
+			var sz := z + rng.randf_range(-4.5, 4.5)
+			var sy := _sample_y(sx, sz)
+			if sy > 4.0 and _is_clear_of_roads(sx, sz, 4.2):
+				var skirt_is_pine := is_pine and (placed_trees % 6 == 0)
+				if skirt_is_pine:
+					var sp_sc := sc * rng.randf_range(0.56, 0.72)
+					_push_asset("alpine_pine_tree", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(sx, sy - 0.32, sz)).scaled_local(Vector3(sp_sc * 1.32, sp_sc * 0.88, sp_sc * 1.32)), CULL_TREE)
+				else:
+					_push_asset("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(sx, sy - 0.08, sz)).scaled_local(Vector3.ONE * rng.randf_range(1.15, 1.85)), CULL_BUSH)
+		if placed_trees % 2 == 0:
+			var gx := x + rng.randf_range(-7.5, 7.5)
+			var gz := z + rng.randf_range(-7.5, 7.5)
 			var gy := _sample_y(gx, gz)
-			if gy > 4.0 and _is_clear_of_roads(gx, gz, 3.5):
-				_push_asset("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.1, 1.6)), 200.0)
-		if placed_pines % 6 == 0:
-			var bx := x + rng.randf_range(-8.0, 8.0)
-			var bz := z + rng.randf_range(-8.0, 8.0)
+			if gy > 4.0 and _is_clear_of_roads(gx, gz, 3.8):
+				_push_asset("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.10, 1.75)), CULL_GRASS)
+		if placed_trees % 5 == 0:
+			var bx := x + rng.randf_range(-9.0, 9.0)
+			var bz := z + rng.randf_range(-9.0, 9.0)
 			var by := _sample_y(bx, bz)
-			if by > 4.0 and _is_clear_of_roads(bx, bz, 5.0):
-				_push_asset("coastal_boulder_a" if placed_pines % 12 == 0 else "coastal_boulder_b", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.35, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.8, 1.5)), 420.0)
+			if by > 4.0 and _is_clear_of_roads(bx, bz, 5.5):
+				var b_sc := rng.randf_range(0.85, 1.75)
+				var b_tint: Color = BOULDER_TINTS[placed_trees % BOULDER_TINTS.size()]
+				_push_asset("coastal_boulder_a" if placed_trees % 10 == 0 else "coastal_boulder_b", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.56 * b_sc, bz)).scaled_local(Vector3(b_sc * 1.15, b_sc * 0.78, b_sc)), CULL_BOULDER, b_tint)
+
+	# Dedicated natural rock outcrop clusters on steep ridges, canyon walls & bluff rims
+	var outcrops_placed := 0
+	for _r in 650:
+		if outcrops_placed >= 110:
+			break
+		var x := rng.randf_range(-940.0, 900.0)
+		var z := rng.randf_range(-900.0, 820.0)
+		var y := _sample_y(x, z)
+		if y < 6.0 or _in_urban_core(x, z, 0.96) or not _is_clear_of_roads(x, z, 9.0):
+			continue
+		var ny := _slope_ny(x, z)
+		if ny > 0.88:
+			continue
+		var sub_n := 2 + (outcrops_placed % 2)
+		for k in range(sub_n):
+			var ox := x + rng.randf_range(-3.8, 3.8)
+			var oz := z + rng.randf_range(-3.8, 3.8)
+			var oy := _sample_y(ox, oz)
+			var sc := rng.randf_range(0.95, 2.25) if k == 0 else rng.randf_range(0.65, 1.40)
+			var b_asset := "coastal_boulder_a" if ((outcrops_placed + k) % 2 == 0) else "coastal_boulder_b"
+			var b_tint: Color = BOULDER_TINTS[(outcrops_placed + k) % BOULDER_TINTS.size()]
+			var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).rotated(Vector3.RIGHT, rng.randf_range(-0.22, 0.22))
+			_push_asset(b_asset, Transform3D(basis, Vector3(ox, oy - 0.60 * sc, oz)).scaled_local(Vector3(sc * 1.15, sc * rng.randf_range(0.62, 1.08), sc)), CULL_BOULDER, b_tint)
+		outcrops_placed += 1
 
 	# Lush lowland meadows, coastal shrubs & wild grass across open island spaces
 	var meadow_placed := 0
-	for _m in 720:
-		if meadow_placed >= 320:
+	for _m in 960:
+		if meadow_placed >= 480:
 			break
-		var x := rng.randf_range(-800.0, 820.0)
-		var z := rng.randf_range(-780.0, 720.0)
+		var x := rng.randf_range(-820.0, 840.0)
+		var z := rng.randf_range(-800.0, 740.0)
 		var y := _sample_y(x, z)
-		if y < 1.0 or y > 18.0 or _in_urban_core(x, z, 0.94) or not _is_clear_of_roads(x, z, 5.5):
+		if y < 1.0 or y > 22.0 or _in_urban_core(x, z, 0.94) or not _is_clear_of_roads(x, z, 5.8):
 			continue
 		if meadow_placed % 3 == 0:
-			_push_asset("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(x, y - 0.06, z)).scaled_local(Vector3.ONE * rng.randf_range(0.9, 1.45)), 240.0)
+			_push_asset("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(x, y - 0.08, z)).scaled_local(Vector3.ONE * rng.randf_range(0.95, 1.65)), CULL_BUSH)
 		else:
-			_push_asset("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(x, y - 0.05, z)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), 195.0)
+			_push_asset("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(x, y - 0.05, z)).scaled_local(Vector3.ONE * rng.randf_range(1.05, 1.65)), CULL_GRASS)
 		meadow_placed += 1
 
 func _populate_riverbanks_and_road_corridors(rng: RandomNumberGenerator) -> void:
@@ -301,13 +499,13 @@ func _populate_riverbanks_and_road_corridors(rng: RandomNumberGenerator) -> void
 			if ry < 0.8 or ry > 28.0 or _in_urban_core(rx, z, 0.90) or not _is_clear_of_roads(rx, z, 6.0):
 				continue
 			var asset := "urban_tree_broadleaf" if rng.randf() < 0.62 else "palm_tree_tall"
-			var sc := rng.randf_range(0.88, 1.32)
-			_push_asset(asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(rx, ry - 0.15, z)).scaled_local(Vector3.ONE * sc), 460.0)
-			if rng.randf() < 0.55:
+			var sc := rng.randf_range(0.92, 1.38)
+			_push_asset(asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(rx, ry - 0.18, z)).scaled_local(Vector3.ONE * sc), CULL_TREE)
+			if rng.randf() < 0.65:
 				var bx := rx + side * rng.randf_range(2.5, 5.5)
 				var by := _sample_y(bx, z)
 				if by > 0.7 and _is_clear_of_roads(bx, z, 4.0):
-					_push_asset("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.06, z)).scaled_local(Vector3.ONE * rng.randf_range(0.85, 1.3)), 230.0)
+					_push_asset("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, z)).scaled_local(Vector3.ONE * rng.randf_range(0.95, 1.48)), CULL_BUSH)
 
 func _collect_urban_lamp_positions() -> void:
 	# Seed key boulevard night light coordinates across urban centers for the pooled 6-light rig

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FreeRoam • Demo audit</title>
+<style>
+:root{color-scheme:dark;--ink:#eaf0f3;--muted:#a0b3c4;--rule:#334358;--accent:#78ded4}
+*{box-sizing:border-box}body{margin:auto;max-width:1240px;padding:36px 4%;background:#101722;color:var(--ink);font:16px/1.5 system-ui}
+header,article,nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--rule)}h1{font-size:clamp(28px,4vw,46px);margin:8px 0;line-height:1.1}
+h2{font-size:21px;margin:32px 0 12px}small,#meta,figcaption{color:var(--muted)}
+small,b{font:600 13px/1.6 ui-monospace,monospace;letter-spacing:.06em}
+a{color:var(--accent);text-underline-offset:3px}#summary,fieldset{padding:16px 20px;border-radius:12px;background:#192433;border:1px solid var(--rule)}
+article{padding:10px 0}article+article{border-top:1px solid var(--rule)}
+article>div:first-child{min-width:36%;flex:1}article b{display:inline-block;width:118px}article small{font-weight:400;letter-spacing:0}
+.PASS{color:#7be7ac}.FAIL,.BLOCKED,.error{color:#ffac99}.INCOMPLETE,.REVIEW_REQUIRED{color:#ffd18e}
+details{width:100%}summary{cursor:pointer;color:#ffb6a4}ul{padding-left:22px;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+figure{margin:0}figcaption{font-size:14px;margin-top:4px}img{display:block;width:100%;border-radius:8px;background:#8998a5}
+fieldset{margin:0}label{display:block;padding:6px 0}input{font:inherit;padding:6px;accent-color:var(--accent)}
+button{border:none;border-radius:6px;padding:10px 16px;font:inherit;font-weight:600;background:var(--accent);color:#101722}
+button:enabled{cursor:pointer}button:disabled{opacity:.4}footer{margin:22px 0 48px}
+</style>
+<header>
+  <div><small>FREEROAM &nbsp; / &nbsp; DEMO AUDIT</small><h1 id="status"></h1><div id="meta"></div></div>
+  <nav><a href="summary.json">Run data</a><a href="#review">Review</a></nav>
+</header>
+<p id="note"></p>
+<div id="summary"></div>
+<main></main>
+<footer id="review">
+<h2>Before handing over the demo</h2>
+<p id="instructions">Inspect the full-size images and play the same build once from a normal launch. Record approval only if every item passes. Keep the downloaded review with this run.</p>
+<fieldset disabled>
+<label><input type="checkbox"> A fresh launch reaches an interactive world. Walk, enter, drive, brake, exit and relaunch successfully.</label>
+<label><input type="checkbox"> Every vehicle profile faces right. Wheels sit in the arches and tires meet the road throughout driving and turning.</label>
+<label><input type="checkbox"> The City Scooter rider faces the handlebars and sits on the saddle. Neither tire disappears into the track.</label>
+<label><input type="checkbox"> Traffic travels nose first. Pedestrians stay on sidewalks, plazas and crossings. Check a city center and a field boundary in motion.</label>
+<label><input type="checkbox"> The car and bike survive a bridge, a curve and the lap seam without falls, jumps, sudden resets or clipping.</label>
+<label><input type="checkbox"> In every captured aspect ratio the HUD, radar, speed, prompts and text fit without overlap. The camera stays clear of walls and the player.</label>
+<label><input type="checkbox"> The day, night, rain, traffic, junction and other gallery views show no blank frames, missing assets, flashing surfaces or visible intersections.</label>
+<label>Reviewed by &nbsp;<input id="reviewer" autocomplete="off"></label>
+<button disabled>Save review record</button>
+</fieldset>
+</footer>
+<script type="application/json" id="data"><!--RUN_DATA--></script>
+<script>
+const run = JSON.parse(document.getElementById("data").textContent)
+const el = (parent, tag, text, cls) => {
+  const child = document.createElement(tag)
+  if (text) child.textContent = text
+  if (cls) child.className = cls
+  parent.append(child)
+  return child
+}
+const link = (parent, url, text) => {
+  const a = el(parent, "a", text)
+  a.href = url
+  a.target = "_blank"
+  a.rel = "noopener"
+  return a
+}
+const state = {
+  BLOCKED: ["Handoff blocked", "Resolve every failure, then repeat the full audit on the corrected build."],
+  INCOMPLETE: ["Audit in progress or interrupted", "This report is incomplete. Refresh after the runner exits."],
+  REVIEW_REQUIRED: ["Visual review required", "Automated stages passed. Open the images at full size and complete the review below."],
+  DIAGNOSTIC_ONLY: ["Focused run complete", "A focused pass cannot approve a build. Run the complete suite before review."]
+}[run.status]
+const heading = document.querySelector("h1")
+heading.textContent = state[0]
+heading.className = run.status
+document.querySelector("#note").textContent = state[1]
+const counts = run.stages.filter(s => s.status === "PASS").length + "/" + run.stages.length + " stages passed"
+document.querySelector("#meta").textContent = [run.id, run.revision, run.stage, "Seed " + run.seed, counts].filter(Boolean).join("  ·  ")
+const summary = document.querySelector("#summary")
+for (const issue of run.issues) el(summary, "p", issue, "error")
+for (const stage of run.stages) {
+  const row = el(summary, "article")
+  const desc = el(row, "div")
+  el(desc, "b", stage.status, stage.status)
+  el(desc, "span", stage.name.replaceAll("_", " "))
+  el(row, "small", [stage.checks && stage.checks.toLocaleString() + " observations", stage.seconds + " s"].filter(Boolean).join(" · "))
+  const links = el(row, "nav")
+  const prefix = encodeURIComponent(stage.name) + "/"
+  if (stage.details) link(links, prefix + stage.details, "Details")
+  link(links, prefix + "console.log", "Log")
+  if (stage.status === "FAIL") link(links, prefix + "engine.log", "Engine")
+  if (stage.errors.length) {
+    const block = el(row, "details")
+    el(block, "summary", stage.errors[0])
+    const list = el(block, "ul")
+    for (const error of stage.errors.slice(1)) el(list, "li", error)
+    if (stage.details) el(list, "li", "Open Details for measurements and examples.")
+  }
+  if (!stage.images.length) continue
+  const gallery = document.querySelector("main")
+  const title = stage.name === "profiles" ? "Vehicle profiles  ·  Expected direction →" :
+    stage.name === "gallery" ? "World and gameplay" : stage.name.replace("framing_", "Camera and HUD  ·  ")
+  el(gallery, "h2", title)
+  const grid = el(gallery, "div", null, "grid")
+  for (const file of stage.images) {
+    const figure = el(grid, "figure")
+    const a = link(figure, prefix + encodeURIComponent(file))
+    const img = el(a, "img")
+    img.loading = "lazy"
+    img.alt = file
+    img.src = a.href
+    el(figure, "figcaption", file.replace(".png", "").replaceAll("_", " "))
+  }
+}
+const form = document.querySelector("fieldset")
+const button = form.querySelector("button")
+const reviewer = document.querySelector("#reviewer")
+const boxes = Array.from(form.querySelectorAll("[type=checkbox]"))
+form.disabled = run.status !== "REVIEW_REQUIRED"
+if (form.disabled) document.querySelector("#instructions").textContent = "Approval requires a full run with every automated stage passing."
+form.oninput = () => { button.disabled = form.disabled || !boxes.every(box => box.checked) || !reviewer.value.trim() }
+button.onclick = () => {
+  const review = {run: run.id, revision: run.revision, seed: run.seed, reviewer: reviewer.value.trim(),
+    approvedUtc: new Date().toISOString(), reviewed: boxes.map(box => box.parentElement.textContent.trim())}
+  const url = URL.createObjectURL(new Blob([JSON.stringify(review, null, 2)], {type: "application/json"}))
+  const a = document.createElement("a")
+  a.download = "review-" + run.id + ".json"
+  a.href = url
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+</script>
+</html>

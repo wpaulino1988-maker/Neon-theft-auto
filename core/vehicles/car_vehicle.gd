@@ -55,8 +55,8 @@ var _cached_wetness: float = 0.0
 var _npc_sensor: VehicleNpcHitSensor = null
 
 const EXOTIC_IDS := [
-	"audi_r8_v10", "ferrari_f40", "lamborghini_countach", "mclaren_elva",
-	"mclaren_f1_1993", "porsche_911_carrera_4s", "porsche_911_930", "ghs_sports_car"
+	"audi_r8_v10", "lamborghini_countach",
+	"mclaren_f1_1993", "porsche_911_carrera_4s", "porsche_911_930"
 ]
 
 func _ready() -> void:
@@ -90,8 +90,8 @@ func _configure_gevp_defaults() -> void:
 	rear_spring_length = 0.18
 	front_resting_ratio = 0.5
 	rear_resting_ratio = 0.5
-	front_damping_ratio = 0.48
-	rear_damping_ratio = 0.48
+	front_damping_ratio = 0.62
+	rear_damping_ratio = 0.62
 	front_arb_ratio = 0.30
 	rear_arb_ratio = 0.30
 	front_steering_ratio = 1.0

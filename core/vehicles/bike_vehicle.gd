@@ -27,7 +27,7 @@ var _size_m := Vector3(0.75, 1.05, 2.2)
 var _base_power := 1250.0
 var _base_max_speed := 48.0
 var _base_grip := 3.4
-var _base_stiffness := 38.0
+var _base_stiffness := 180.0
 var _brake_mult := 1.0
 var _boost_mult := 1.35
 var _park_settle_t := 0.0
@@ -159,7 +159,7 @@ func apply_mod_state(state: Dictionary) -> void:
 	max_speed_mps = _base_max_speed * (1.0 + 0.05 * float(eng_s))
 	_boost_mult = 1.35 * (1.0 + 0.15 * float(ecu_s))
 	_base_grip = 3.4 + 0.35 * float(hnd_s)
-	_base_stiffness = 38.0 * (1.0 + 0.12 * float(hnd_s))
+	_base_stiffness = 180.0 * (1.0 + 0.12 * float(hnd_s))
 	_brake_mult = 1.0 + 0.25 * float(brk_s)
 	var old_max := max_hp
 	max_hp = 450.0 + 150.0 * float(arm_s)
@@ -241,8 +241,8 @@ func has_open_seat() -> bool:
 	return true
 
 func get_rider_seat_transform() -> Transform3D:
-	var seat_y := clampf(_size_m.y * 0.03, -0.02, 0.06)
-	var seat_z := -_size_m.z * 0.14
+	var seat_y := -0.14 if model_id == "scooter" else clampf(_size_m.y * 0.03, -0.02, 0.06)
+	var seat_z := -_size_m.z * 0.30 if model_id == "scooter" else -_size_m.z * 0.14
 	var local_seat := Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0.0, seat_y, seat_z))
 	return global_transform * local_seat
 

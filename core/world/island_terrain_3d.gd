@@ -3,14 +3,22 @@ class_name IslandTerrain3D
 extends Node3D
 ## Deterministic 2.4 km x 2.4 km island terrain built from an 8x8 grid of 300m
 ## indexed ArrayMesh chunks + matching Jolt HeightMapShape3D colliders on Layer 1.
-## Includes smooth coastal beaches, a north-south navigable river channel,
-## flat urban district pads, elevated Westside Estates, and Emerald Highlands hills.
+## Features dramatic RDR2/GTA 6-inspired inland relief (rolling foothills, ridged peaks,
+## terraced canyon/bluff shelves), steep rocky sea cliffs contrasted with smooth sandy
+## beaches & coves, a north-south navigable river channel, flat urban district pads,
+## and spatial-hashed road-corridor carving beneath every RoadSpline3D ribbon.
 
 const WORLD_SIZE := 2400.0
 const HALF_SIZE := 1200.0
 const CHUNKS_PER_AXIS := 8
 const CHUNK_WORLD_SIZE := 300.0
-const CHUNK_SUBDIV := 32          # 32x32 quads -> 33x33 vertices per 300m chunk (9.375m grid)
+const CHUNK_SUBDIV := 40          # 40x40 quads -> 41x41 vertices per 300m chunk (7.5m grid)
+
+# Road-corridor carving constants (carves terrain cleanly beneath asphalt ribbons)
+const ROAD_GRID_CELL := 48.0
+const CARVE_DEPTH := 1.15         # meters below road centerline inside flat trench
+const CARVE_TRENCH_PAD := 7.0     # extra meters beyond asphalt half-width at full depth
+const CARVE_BLEND_WIDTH := 14.0   # smooth outer embankment transition width
 
 @export var terrain_seed := 4219:
 	set(v):
@@ -39,17 +47,29 @@ const DISTRICT_PADS := [
 	[-560.0, 460.0, 235.0, 95.0, 2.0],    # 10. Horizon Regional Airfield & Motorsport Park
 ]
 
-# Coastal sculpt modifiers: [x, z, radius, delta_h]
+# Dramatic coastal sculpt modifiers: [x, z, radius, delta_h]
+# Negative values carve sheltered sandy coves/spits; positive values raise sheer sea cliffs/headlands.
 const COASTAL_SCULPTS := [
-	[130.0, 895.0, 75.0, -2.2],    # S Shipwreck Cove beach shelf
-	[-415.0, 785.0, 70.0, 22.0],   # SSW Thunder-Spout Cliffs
-	[-845.0, 410.0, 55.0, 14.0],   # WSW Smuggler Grotto headland
-	[-865.0, -155.0, 75.0, 26.0],  # W Basalt Sea Stack Cliffs
-	[-645.0, -645.0, 70.0, 30.0],  # NW Highlands Coastal Waterfall Cliff
-	[-195.0, -915.0, 80.0, -2.0],  # NNW Black-Sand Spit
-	[320.0, -885.0, 60.0, 15.0],   # NNE Glowworm Cavern Bluff
-	[705.0, -550.0, 65.0, 18.0],   # NE Twin Curtain Falls Ledge
-	[885.0, -185.0, 65.0, 20.0],   # ENE Cantilever Skywalk Bluff
+	[130.0, 895.0, 88.0, -2.4],    # S Shipwreck Cove sheltered beach shelf
+	[-415.0, 785.0, 82.0, 32.0],   # SSW Thunder-Spout Cliffs
+	[-845.0, 410.0, 68.0, 24.0],   # WSW Smuggler Grotto headland
+	[-865.0, -155.0, 86.0, 38.0],  # W Basalt Sea Stack Cliffs
+	[-645.0, -645.0, 84.0, 42.0],  # NW Highlands Coastal Waterfall Cliff
+	[-195.0, -915.0, 92.0, -2.2],  # NNW Black-Sand Spit cove
+	[320.0, -885.0, 72.0, 26.0],   # NNE Glowworm Cavern Bluff
+	[705.0, -550.0, 76.0, 29.0],   # NE Twin Curtain Falls Ledge
+	[885.0, -185.0, 76.0, 31.0],   # ENE Cantilever Skywalk Bluff
+]
+
+# Secondary inland ridge & bluff masses: [x, z, radius, height, sharpness]
+const INLAND_RIDGES := [
+	[-350.0, -700.0, 210.0, 36.0, 1.4],   # North Highlands crag peak
+	[-720.0, -400.0, 200.0, 34.0, 1.5],   # West Highlands bluff ridge
+	[-775.0, -165.0, 155.0, 24.0, 1.6],   # Westside upper bluff shelf
+	[-780.0, 120.0, 145.0, 19.0, 1.5],    # West canyon rim bluff
+	[590.0, -470.0, 210.0, 24.0, 1.3],    # NE coastal foothills
+	[770.0, -310.0, 170.0, 21.0, 1.4],    # ENE scenic bluff backdrop
+	[190.0, -690.0, 185.0, 18.0, 1.3],    # North coast rolling ridge
 ]
 
 # Flat dead-space roadside stop pads: [x, z, flat_radius, blend_radius]
@@ -73,6 +93,10 @@ const ROADSIDE_PADS := [
 ]
 
 var _noise: FastNoiseLite
+var _ridge_noise: FastNoiseLite
+var _detail_noise: FastNoiseLite
+var _road_grid: Dictionary = {}       # Vector2i -> Array[Dictionary] of {ax, az, ay, bx, bz, by, hw}
+var _road_carving_active := false
 
 func _ready() -> void:
 	_init_noise()
@@ -80,6 +104,7 @@ func _ready() -> void:
 		get_node("/root/WorldRegistry").terrain_node = self
 	if get_child_count() == 0:
 		rebuild()
+	call_deferred("_carve_from_sibling_roads")
 
 func _init_noise() -> void:
 	_noise = FastNoiseLite.new()
@@ -88,42 +113,96 @@ func _init_noise() -> void:
 	_noise.frequency = 0.0022
 	_noise.fractal_octaves = 4
 
-## Deterministic world height query at any (x, z) in meters.
-func sample_height(x: float, z: float) -> float:
-	if _noise == null:
+	_ridge_noise = FastNoiseLite.new()
+	_ridge_noise.seed = terrain_seed + 137
+	_ridge_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_ridge_noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_ridge_noise.frequency = 0.0031
+	_ridge_noise.fractal_octaves = 4
+	_ridge_noise.fractal_gain = 0.48
+
+	_detail_noise = FastNoiseLite.new()
+	_detail_noise.seed = terrain_seed + 709
+	_detail_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_detail_noise.frequency = 0.0085
+	_detail_noise.fractal_octaves = 3
+
+## Soft geological terrace shaping for bluff shelves & canyon walls (RDR2 feel).
+func _terrace_soft(h: float, step_h: float, strength: float) -> float:
+	if step_h <= 0.01 or strength <= 0.001:
+		return h
+	var scaled := h / step_h
+	var base := floorf(scaled)
+	var frac := scaled - base
+	var smooth_frac := lerpf(frac, smoothstep(0.18, 0.82, frac), strength)
+	return (base + smooth_frac) * step_h
+
+## Computes the un-carved natural terrain height at (x, z).
+func _sample_base_height(x: float, z: float) -> float:
+	if _noise == null or _ridge_noise == null or _detail_noise == null:
 		_init_noise()
 	var n1 := _noise.get_noise_2d(x, z)
 	var n2 := _noise.get_noise_2d(x * 2.4 + 310.0, z * 2.4 - 180.0)
+	var nr := clampf(_ridge_noise.get_noise_2d(x, z), 0.0, 1.0)
+	var nd := _detail_noise.get_noise_2d(x, z)
 
-	# 1) Island radial silhouette (~960m radius, gently organic coastline)
+	# 1) Island radial silhouette (~950m radius, organic headlands & sheltered coves)
 	var angle := atan2(z, x)
-	var coast_r := 945.0 + sin(angle * 3.0 + 0.4) * 55.0 + cos(angle * 5.0 - 0.8) * 32.0
+	var coast_r := 945.0 + sin(angle * 3.0 + 0.4) * 55.0 + cos(angle * 5.0 - 0.8) * 32.0 + sin(angle * 7.0 + 1.9) * 14.0
 	var r := Vector2(x, z).length()
-	var island_mask := clampf((coast_r - r) / 145.0, 0.0, 1.0)
-	island_mask = smoothstep(0.0, 1.0, island_mask)
+	var raw_coast := clampf((coast_r - r) / 145.0, 0.0, 1.0)
+	var island_mask := smoothstep(0.0, 1.0, raw_coast)
 
-	# Base height: seabed (-9m) transitioning to coastal shelf and gentle island terrain
-	var h := lerpf(-9.5, 2.5 + n1 * 5.5 + n2 * 1.8, island_mask)
+	# Sharper bluff edge factor on cliff-heavy quadrants (NW, W, SSW, NE/ENE)
+	var is_beach_sector := (
+		smoothstep(0.42, 0.65, angle) * (1.0 - smoothstep(1.28, 1.55, angle))
+	)
+	var cliff_edge := smoothstep(0.0, 0.42, raw_coast) * (1.0 - is_beach_sector * 0.82)
 
-	# 2) Emerald Highlands mountain range in the NW quadrant (-520, -540)
+	# Base height: deep seabed (-10m) transitioning to rolling coastal foothills & inland swells
+	var rolling := 2.8 + n1 * 7.2 + n2 * 2.8 + (nr - 0.35) * 4.5 + nd * 1.1
+	var h := lerpf(-10.0, rolling, lerpf(island_mask, cliff_edge, 0.32))
+
+	# 2) Emerald Highlands mountain massif in the NW quadrant (-520, -540)
 	var hill_d := Vector2(x + 520.0, z + 540.0).length()
-	var hill_w := clampf(1.0 - hill_d / 360.0, 0.0, 1.0)
+	var hill_w := clampf(1.0 - hill_d / 410.0, 0.0, 1.0)
 	hill_w = smoothstep(0.0, 1.0, hill_w)
-	h += hill_w * (54.0 + n1 * 16.0 + n2 * 6.0) * island_mask
+	var peak_body := 64.0 + nr * 28.0 + n1 * 18.0 + n2 * 7.0 + nd * 2.5
+	var terraced_peak := _terrace_soft(peak_body, 11.5, 0.42)
+	h += hill_w * terraced_peak * island_mask
 
-	# 2b) Coastal landmark sculpts (cliffs, coves, cave headlands)
+	# 2a) Secondary sculpted inland ridges & bluff shelves
+	for ridge: Array in INLAND_RIDGES:
+		var rx: float = float(ridge[0])
+		var rz: float = float(ridge[1])
+		var rr: float = float(ridge[2])
+		var rh: float = float(ridge[3])
+		var rsharp: float = float(ridge[4])
+		var rd := Vector2(x - rx, z - rz).length()
+		if rd < rr:
+			var rw := pow(clampf(1.0 - rd / rr, 0.0, 1.0), rsharp)
+			rw = smoothstep(0.0, 1.0, rw)
+			var ridge_gain := rh * (0.62 + nr * 0.52 + nd * 0.14)
+			h += rw * _terrace_soft(ridge_gain, 9.0, 0.35) * island_mask
+
+	# 2b) Coastal landmark sculpts (steep sea cliffs, rocky headlands, sheltered sandy coves)
 	for cs: Array in COASTAL_SCULPTS:
 		var cd := Vector2(x - float(cs[0]), z - float(cs[1])).length()
 		var cr: float = float(cs[2])
 		if cd < cr:
-			var cw := smoothstep(0.0, 1.0, 1.0 - cd / cr)
+			var t := clampf(1.0 - cd / cr, 0.0, 1.0)
+			var cw := smoothstep(0.0, 1.0, t)
 			var dh: float = float(cs[3])
 			if dh < 0.0:
-				h = lerpf(h, 0.35, cw * 0.85)
+				# Sheltered sandy cove/spit: smooth flat shelf just above water
+				h = lerpf(h, 0.38, cw * 0.90)
 			else:
-				h += cw * dh
+				# Sheer cliff face with subtle stratified shelf profile & craggy rim
+				var bluff_prof := pow(cw, 0.72)
+				var cliff_h := bluff_prof * dh * (0.88 + nr * 0.24 + nd * 0.08)
+				h += _terrace_soft(cliff_h, 8.5, 0.32)
 
-	# 3) Flatten urban & airfield district pads smoothly
+	# 3) Flatten urban & airfield district pads smoothly (keeps all 10 districts exact)
 	for pad: Array in DISTRICT_PADS:
 		var px: float = pad[0]
 		var pz: float = pad[1]
@@ -145,32 +224,182 @@ func sample_height(x: float, z: float) -> float:
 		var rd := Vector2(x - rx, z - rz).length()
 		if rd < rf + rb:
 			var rw_pad := smoothstep(0.0, 1.0, 1.0 - clampf((rd - rf) / rb, 0.0, 1.0))
-			var center_h := maxf(1.5, lerpf(-9.5, 2.5 + _noise.get_noise_2d(rx, rz) * 5.5, clampf((945.0 - Vector2(rx, rz).length()) / 145.0, 0.0, 1.0)))
+			var center_h := maxf(1.5, lerpf(-10.0, 2.8 + _noise.get_noise_2d(rx, rz) * 7.2, clampf((945.0 - Vector2(rx, rz).length()) / 145.0, 0.0, 1.0)))
 			h = lerpf(h, center_h, rw_pad)
 
 	# 4) Carve navigable north-south river channel around x = -290 + gentle meander
 	var river_x := -290.0 + sin(z * 0.0042) * 32.0
 	var river_dist := absf(x - river_x)
-	if river_dist < 56.0:
-		var rw := 1.0 - clampf((river_dist - 24.0) / 32.0, 0.0, 1.0)
+	if river_dist < 58.0:
+		var rw := 1.0 - clampf((river_dist - 24.0) / 34.0, 0.0, 1.0)
 		rw = smoothstep(0.0, 1.0, rw)
-		h = lerpf(h, -5.8, rw)
+		h = lerpf(h, -6.2, rw)
 
 	return h
 
+## Deterministic world height query at any (x, z) in meters (includes road-corridor carving).
+func sample_height(x: float, z: float) -> float:
+	var h := _sample_base_height(x, z)
+	if _road_carving_active:
+		h = _apply_road_carve(x, z, h)
+	return h
+
+func _apply_road_carve(x: float, z: float, base_h: float) -> float:
+	var cx := int(floor(x / ROAD_GRID_CELL))
+	var cz := int(floor(z / ROAD_GRID_CELL))
+	var carved := base_h
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var key := Vector2i(cx + dx, cz + dz)
+			if not _road_grid.has(key):
+				continue
+			var segs: Array = _road_grid[key]
+			for seg: Dictionary in segs:
+				var ax: float = seg["ax"]
+				var az: float = seg["az"]
+				var ay: float = seg["ay"]
+				var bx: float = seg["bx"]
+				var bz: float = seg["bz"]
+				var by: float = seg["by"]
+				var hw: float = seg["hw"]
+				var abx := bx - ax
+				var abz := bz - az
+				var ab_len2 := abx * abx + abz * abz
+				var t := 0.0
+				if ab_len2 > 0.0001:
+					t = clampf(((x - ax) * abx + (z - az) * abz) / ab_len2, 0.0, 1.0)
+				var px := ax + abx * t
+				var pz := az + abz * t
+				var py := lerpf(ay, by, t)
+				var dist := sqrt((x - px) * (x - px) + (z - pz) * (z - pz))
+				var flat_w := hw + CARVE_TRENCH_PAD
+				var outer_w := flat_w + CARVE_BLEND_WIDTH
+				if dist >= outer_w:
+					continue
+				var target_y := py - CARVE_DEPTH
+				if target_y >= carved:
+					continue
+				if dist <= flat_w:
+					carved = minf(carved, target_y)
+				else:
+					var w := 1.0 - smoothstep(flat_w, outer_w, dist)
+					carved = minf(carved, lerpf(base_h, target_y, w))
+	return carved
+
+func _carve_from_sibling_roads() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	var roads_root := parent.get_node_or_null("_ArterialRoads")
+	if roads_root == null:
+		return
+	var splines: Array = []
+	for ch in roads_root.get_children():
+		if ch is RoadSpline3D:
+			splines.append(ch)
+	if not splines.is_empty():
+		carve_road_corridors(splines)
+
+## Builds a spatial hash of all road segments and re-bakes affected terrain chunks
+## so zero terrain triangles poke through asphalt ribbons.
+func carve_road_corridors(splines: Array) -> void:
+	_road_grid.clear()
+	var dirty_chunks: Dictionary = {}
+	var step_m := 4.5
+	for rs_var: Variant in splines:
+		var rs := rs_var as RoadSpline3D
+		if rs == null or rs.curve == null:
+			continue
+		var total_len := rs.curve.get_baked_length()
+		if total_len < 1.0:
+			continue
+		var hw := rs.road_width * 0.5
+		if rs.baked_surface_pts.size() >= 2:
+			var bpts: PackedVector3Array = rs.baked_surface_pts
+			for i in range(1, bpts.size()):
+				_register_road_segment(bpts[i - 1], bpts[i], hw, dirty_chunks)
+			if rs.closed_loop and bpts[bpts.size() - 1].distance_to(bpts[0]) > 0.25:
+				_register_road_segment(bpts[bpts.size() - 1], bpts[0], hw, dirty_chunks)
+		else:
+			var n_steps := maxi(2, int(ceil(total_len / step_m)))
+			var prev := rs.to_global(rs.curve.sample_baked(0.0, false))
+			var first_pt := prev
+			for i in range(1, n_steps + 1):
+				var d := (float(i) / float(n_steps)) * total_len
+				var curr := rs.to_global(rs.curve.sample_baked(d, false))
+				_register_road_segment(prev, curr, hw, dirty_chunks)
+				prev = curr
+			if rs.closed_loop and prev.distance_to(first_pt) > 0.25:
+				_register_road_segment(prev, first_pt, hw, dirty_chunks)
+
+	_road_carving_active = not _road_grid.is_empty()
+	if not _road_carving_active or dirty_chunks.is_empty():
+		return
+
+	var terrain_mat := Build.terrain_mat()
+	var step := CHUNK_WORLD_SIZE / float(CHUNK_SUBDIV)
+	var verts_per_side := CHUNK_SUBDIV + 1
+	for ckey: Vector2i in dirty_chunks.keys():
+		var cx := ckey.x
+		var cz := ckey.y
+		if cx < 0 or cx >= CHUNKS_PER_AXIS or cz < 0 or cz >= CHUNKS_PER_AXIS:
+			continue
+		var old_chunk := get_node_or_null("TerrainChunk_%d_%d" % [cx, cz])
+		if old_chunk != null:
+			old_chunk.name = "_OldChunk_%d_%d" % [cx, cz]
+			old_chunk.queue_free()
+		var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
+		var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
+		_build_chunk(cx, cz, x0, z0, step, verts_per_side, terrain_mat)
+
+func _register_road_segment(a: Vector3, b: Vector3, hw: float, dirty_chunks: Dictionary) -> void:
+	var pad := hw + CARVE_TRENCH_PAD + CARVE_BLEND_WIDTH
+	var min_x := minf(a.x, b.x) - pad
+	var max_x := maxf(a.x, b.x) + pad
+	var min_z := minf(a.z, b.z) - pad
+	var max_z := maxf(a.z, b.z) + pad
+	var seg := {
+		"ax": a.x, "az": a.z, "ay": a.y,
+		"bx": b.x, "bz": b.z, "by": b.y,
+		"hw": hw,
+	}
+	var gx0 := int(floor(min_x / ROAD_GRID_CELL))
+	var gx1 := int(floor(max_x / ROAD_GRID_CELL))
+	var gz0 := int(floor(min_z / ROAD_GRID_CELL))
+	var gz1 := int(floor(max_z / ROAD_GRID_CELL))
+	for gz in range(gz0, gz1 + 1):
+		for gx in range(gx0, gx1 + 1):
+			var key := Vector2i(gx, gz)
+			if not _road_grid.has(key):
+				_road_grid[key] = []
+			(_road_grid[key] as Array).append(seg)
+
+	var cx0 := int(floor((min_x + HALF_SIZE) / CHUNK_WORLD_SIZE))
+	var cx1 := int(floor((max_x + HALF_SIZE) / CHUNK_WORLD_SIZE))
+	var cz0 := int(floor((min_z + HALF_SIZE) / CHUNK_WORLD_SIZE))
+	var cz1 := int(floor((max_z + HALF_SIZE) / CHUNK_WORLD_SIZE))
+	for cz in range(cz0, cz1 + 1):
+		for cx in range(cx0, cx1 + 1):
+			dirty_chunks[Vector2i(cx, cz)] = true
+
 func _vertex_color(x: float, y: float, z: float) -> Color:
 	var bs_dist := Vector2(x + 195.0, z + 915.0).length()
-	var w_bs := (1.0 - smoothstep(70.0, 105.0, bs_dist)) * (1.0 - smoothstep(1.2, 2.6, y))
+	var w_bs := (1.0 - smoothstep(70.0, 112.0, bs_dist)) * (1.0 - smoothstep(1.2, 2.8, y))
 	var r := Vector2(x, z).length()
 	var coast_mask := smoothstep(665.0, 800.0, r)
 	var south_beach_d := Vector2(x - 460.0, z - 660.0).length()
-	var south_beach_boost := (1.0 - smoothstep(90.0, 220.0, south_beach_d)) * (1.0 - smoothstep(0.95, 2.8, y))
+	var south_beach_boost := (1.0 - smoothstep(95.0, 235.0, south_beach_d)) * (1.0 - smoothstep(0.95, 2.9, y))
+	var cove_d := Vector2(x - 130.0, z - 895.0).length()
+	var cove_boost := (1.0 - smoothstep(45.0, 95.0, cove_d)) * (1.0 - smoothstep(0.9, 2.5, y))
 	var shore_sand := (1.0 - smoothstep(0.2, 0.95, y))
 	var beach_sand := (1.0 - smoothstep(0.7, 3.0, y)) * coast_mask
-	var w_sand := maxf(maxf(shore_sand, beach_sand), south_beach_boost) * (1.0 - w_bs)
-	var w_urban := (1.0 - smoothstep(380.0, 480.0, r)) * (1.0 - smoothstep(2.2, 4.2, y)) * 0.25
-	var w_high := smoothstep(50.0, 68.0, y) * 0.8
-	var w_dirt := clampf(maxf(w_urban, w_high), 0.0, 1.0) * clampf(1.0 - w_sand - w_bs, 0.0, 1.0)
+	var w_sand := maxf(maxf(maxf(shore_sand, beach_sand), south_beach_boost), cove_boost) * (1.0 - w_bs)
+	var w_urban := (1.0 - smoothstep(380.0, 480.0, r)) * (1.0 - smoothstep(2.2, 4.2, y)) * 0.32
+	var ridge_n := clampf(_ridge_noise.get_noise_2d(x, z), 0.0, 1.0) if _ridge_noise != null else 0.0
+	var det_n := (_detail_noise.get_noise_2d(x, z) * 0.5 + 0.5) if _detail_noise != null else 0.5
+	var w_high := smoothstep(26.0, 56.0, y + ridge_n * 12.0) * 0.88
+	var w_meadow_dirt := smoothstep(0.60, 0.86, det_n * 0.65 + ridge_n * 0.35) * 0.38
+	var w_dirt := clampf(maxf(maxf(w_urban, w_high), w_meadow_dirt), 0.0, 1.0) * clampf(1.0 - w_sand - w_bs, 0.0, 1.0)
 	var w_grass := maxf(0.0, 1.0 - w_sand - w_bs - w_dirt)
 	var total := w_grass + w_sand + w_dirt + w_bs
 	if total <= 0.0001:
@@ -212,20 +441,34 @@ func _build_chunk(cx: int, cz: int, x0: float, z0: float, step: float,
 	heights.resize(verts_per_side * verts_per_side)
 	var max_h := -INF
 
-	# Build vertices
+	# Sample padded height grid once per vertex (5x faster than finite-diffing every vertex)
+	var p_side := verts_per_side + 2
+	var padded := PackedFloat32Array()
+	padded.resize(p_side * p_side)
+	for iz in p_side:
+		var wz := z0 + float(iz - 1) * step
+		var row := iz * p_side
+		for ix in p_side:
+			var wx := x0 + float(ix - 1) * step
+			padded[row + ix] = sample_height(wx, wz)
+
+	# Build vertices using cached heights and central-difference normals
+	var inv_2step := 2.0 * step
 	for iz in verts_per_side:
+		var p_row := (iz + 1) * p_side
+		var wz := z0 + float(iz) * step
 		for ix in verts_per_side:
-			var wx := x0 + float(ix) * step
-			var wz := z0 + float(iz) * step
-			var wy := sample_height(wx, wz)
+			var px := ix + 1
+			var wy := padded[p_row + px]
 			if wy > max_h:
 				max_h = wy
 			heights[iz * verts_per_side + ix] = wy
-			var h_l := sample_height(wx - 1.0, wz)
-			var h_r := sample_height(wx + 1.0, wz)
-			var h_d := sample_height(wx, wz - 1.0)
-			var h_u := sample_height(wx, wz + 1.0)
-			st.set_normal(Vector3(h_l - h_r, 2.0, h_d - h_u).normalized())
+			var h_l := padded[p_row + px - 1]
+			var h_r := padded[p_row + px + 1]
+			var h_d := padded[p_row - p_side + px]
+			var h_u := padded[p_row + p_side + px]
+			var wx := x0 + float(ix) * step
+			st.set_normal(Vector3(h_l - h_r, inv_2step, h_d - h_u).normalized())
 			st.set_color(_vertex_color(wx, wy, wz))
 			st.set_uv(Vector2(float(ix) / float(CHUNK_SUBDIV), float(iz) / float(CHUNK_SUBDIV)))
 			st.add_vertex(Vector3(float(ix) * step, wy, float(iz) * step))
@@ -256,8 +499,10 @@ func _build_chunk(cx: int, cz: int, x0: float, z0: float, step: float,
 	mi.mesh = mesh
 	mi.material_override = mat
 	if max_h < -2.5:
-		mi.visibility_range_end = 1350.0
+		mi.visibility_range_end = 900.0
 		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif max_h < 2.2:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk_root.add_child(mi)
 

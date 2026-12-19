@@ -30,8 +30,9 @@ func configure(p_id: String, p_name: String, p_kind: int, p_color: Color) -> voi
 
 func _build_structure(root: Node3D) -> void:
 	_near_root = null
-	# Shared paved pull-off apron (+Z faces road)
-	Build.add_solid_box(root, Vector3(24.0, 0.28, 18.0), Vector3(0.0, 0.14, 0.0), Build.district_road_mat())
+	# Shared paved pull-off apron (+Z faces road), kept flush below arterial ribbons at y=0.14
+	var apron := Build.add_solid_box(root, Vector3(24.0, 0.28, 18.0), Vector3(0.0, -0.02, 0.0), Build.district_road_mat())
+	apron.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 	match stop_kind:
 		StopKind.GAS_STATION:
 			_build_gas_station(root)

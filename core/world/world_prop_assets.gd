@@ -135,9 +135,39 @@ static func get_umbrella_fabric_mat() -> Material:
 	_mat_cache["umbrella_fabric"] = m
 	return m
 
-static func _resolve_override_mat(mesh_name: String, base_mat: Material, lamp_color: Color) -> Material:
+static func get_boulder_mat() -> Material:
+	if _mat_cache.has("boulder"):
+		return _mat_cache["boulder"] as Material
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.42, 0.41, 0.39)
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.90
+	m.metallic = 0.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(0.32, 0.32, 0.32)
+	var alb := Build._load_tex("res://assets/textures/terrain/cliff_rock/albedo.png")
+	if alb != null:
+		m.albedo_texture = alb
+	var nrm := Build._load_tex("res://assets/textures/terrain/cliff_rock/normal.png")
+	if nrm != null:
+		m.normal_enabled = true
+		m.normal_texture = nrm
+		m.normal_scale = 1.25
+	var rgh := Build._load_tex("res://assets/textures/terrain/cliff_rock/roughness.png")
+	if rgh != null:
+		m.roughness_texture = rgh
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_mat_cache["boulder"] = m
+	return m
+
+static func _resolve_override_mat(mesh_name: String, base_mat: Material, lamp_color: Color, asset_name := "") -> Material:
 	var n := mesh_name.to_lower()
 	var mname := base_mat.resource_name.to_lower() if base_mat != null else ""
+	var aname := asset_name.to_lower()
+	if aname == "coastal_boulder_a" or aname == "coastal_boulder_b" or n.contains("boulder") or mname.contains("boulder"):
+		return get_boulder_mat()
 	if n.contains("palmfrond") or mname.contains("foliage_palm"):
 		return _get_foliage_mat("palm")
 	if n.contains("oakleave") or n.contains("coastalbush") or mname.contains("foliage_leaf"):
@@ -169,12 +199,12 @@ static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.4
 		return out
 	var inst := packed.instantiate()
 	if inst != null:
-		_collect(inst, Transform3D.IDENTITY, true, lamp_color, out)
+		_collect(inst, Transform3D.IDENTITY, true, lamp_color, out, asset_name)
 		inst.free()
 	_submesh_cache[cache_key] = out
 	return out
 
-static func _collect(node: Node, parent_tf: Transform3D, is_root: bool, lamp_color: Color, out: Array[Dictionary]) -> void:
+static func _collect(node: Node, parent_tf: Transform3D, is_root: bool, lamp_color: Color, out: Array[Dictionary], asset_name := "") -> void:
 	var tf := parent_tf
 	if not is_root and node is Node3D:
 		tf = parent_tf * (node as Node3D).transform
@@ -183,7 +213,7 @@ static func _collect(node: Node, parent_tf: Transform3D, is_root: bool, lamp_col
 		if mi.mesh != null:
 			var sc := mi.mesh.get_surface_count()
 			var base_m: Material = mi.get_active_material(0) if sc > 0 else null
-			var ovr := _resolve_override_mat(str(mi.name), base_m, lamp_color)
+			var ovr := _resolve_override_mat(str(mi.name), base_m, lamp_color, asset_name)
 			var is_transparent := str(mi.name).to_lower().contains("glass")
 			var is_lens := str(mi.name).to_lower().contains("lamplens") or str(mi.name).to_lower().contains("billboardsign")
 			out.append({

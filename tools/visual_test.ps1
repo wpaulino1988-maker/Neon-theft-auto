@@ -17,28 +17,7 @@ if (-not $OutDir) {
 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-$AllShots = @(
-    "01_downtown_day.png",
-    "02_downtown_night.png",
-    "19_sandbox_grounding.png",
-    "03a_car_chase_cam.png",
-    "03_car_driving.png",
-    "04_carjack_traffic.png",
-    "05_bike_riding.png",
-    "06_hero_buildings.png",
-    "07_job_and_pursuit.png",
-    "08_river_bridge_aerial.png",
-    "09_motorsport_aerial.png",
-    "10_highlands_aerial.png",
-    "11_marina_roads.png",
-    "12_helicopter_uh60.png",
-    "13_jetpack_character.png",
-    "14_ped_impact.png",
-    "15_road_graph_downtown.png",
-    "16_road_graph_island.png",
-    "17_junction_downtown.png",
-    "18_junction_ring.png"
-)
+$AllShots = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot "visual_shots.txt"))
 $QuickShots = @(
     "01_downtown_day.png",
     "02_downtown_night.png",

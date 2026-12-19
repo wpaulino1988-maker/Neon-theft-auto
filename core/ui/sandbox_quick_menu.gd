@@ -171,7 +171,7 @@ func _spawn_vehicle_near_player(key: String) -> void:
 		spawn_pos.y = 0.6
 	else:
 		spawn_pos = WorldRegistry.find_safe_ground_point(Vector2(spawn_pos.x, spawn_pos.z), 2.5) + Vector3(0.0, 0.22, 0.0)
-	VehicleSpawner.spawn(vehicle_container, key, spawn_pos, yaw)
+	VehicleSpawner.spawn(vehicle_container, key, spawn_pos, yaw + PI)
 	GameSession.notify("Spawned %s" % key.capitalize(), 2.2, "info")
 	toggle(false)
 

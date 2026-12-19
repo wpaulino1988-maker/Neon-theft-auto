@@ -262,8 +262,14 @@ func _ready() -> void:
 	anchor.free()
 	ctrl.free()
 
-	assert(total_junc_crossings >= 3, "Gate 3 soak: expected >=3 Bezier junction crossings in 600 frames, got %d" % total_junc_crossings)
-	assert(max_non_red_stuck <= 8.0, "Gate 3 soak: traffic agent stuck %.2fs outside red light (>8.0s)" % max_non_red_stuck)
+	if total_junc_crossings < 3:
+		printerr("FAIL road_graph_audit: Gate 3 soak: expected >=3 Bezier junction crossings in 600 frames, got %d" % total_junc_crossings)
+		get_tree().quit(1)
+		return
+	if max_non_red_stuck > 8.0:
+		printerr("FAIL road_graph_audit: Gate 3 soak: traffic agent stuck %.2fs outside red light (>8.0s)" % max_non_red_stuck)
+		get_tree().quit(1)
+		return
 	print("[GATE3] all_red=%s police_api=OK soak_crossings=%d max_non_red_stuck=%.2fs" % [
 		str(saw_all_red), total_junc_crossings, max_non_red_stuck
 	])

@@ -28,6 +28,7 @@ extends Path3D
 @export var trim_end_m := 0.0
 
 var baked_surface_pts: PackedVector3Array = PackedVector3Array()
+var ref_splines: Array = []
 
 static func make_smooth_curve(pts: Array[Vector3], closed: bool, tension := 0.30) -> Curve3D:
 	var c := Curve3D.new()
@@ -42,6 +43,10 @@ static func make_smooth_curve(pts: Array[Vector3], closed: bool, tension := 0.30
 		var tangent := (nxt - prev) * tension
 		tangent.y = clampf(tangent.y, -4.5, 4.5)
 		c.add_point(pts[i], -tangent, tangent)
+	if closed and pts[0].distance_to(pts[n - 1]) > 0.05:
+		var t0 := (pts[1] - pts[n - 1]) * tension
+		t0.y = clampf(t0.y, -4.5, 4.5)
+		c.add_point(pts[0], -t0, t0)
 	return c
 
 func _ready() -> void:
@@ -73,20 +78,10 @@ func rebuild() -> void:
 		island_terrain = p_iter.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
 		p_iter = p_iter.get_parent()
 
+	var half_w := road_width * 0.5
 	for i in range(steps + 1):
 		var d := minf(d_start + float(i) * (active_len / float(steps)), d_end)
 		var raw_p := curve.sample_baked(d, true)
-		var p := raw_p + Vector3(0.0, surface_y_offset, 0.0)
-		if conform_to_terrain:
-			var gp := to_global(raw_p)
-			var ty := -999.0
-			if island_terrain != null:
-				ty = island_terrain.sample_height(gp.x, gp.z)
-			elif wr_terrain != null and wr_terrain.has_method("get_terrain_height"):
-				ty = float(wr_terrain.call("get_terrain_height", gp.x, gp.z))
-			if ty > -900.0:
-				var local_ty := to_local(Vector3(gp.x, ty + surface_y_offset, gp.z)).y
-				p.y = maxf(p.y, local_ty)
 		var p_next := curve.sample_baked(minf(d + 1.0, total_len), true)
 		var p_prev := curve.sample_baked(maxf(d - 1.0, 0.0), true)
 		var fwd_3d := p_next - p_prev
@@ -100,15 +95,153 @@ func rebuild() -> void:
 			up_n = right.cross(fwd_3d.normalized()).normalized()
 			if up_n.y < 0.0:
 				up_n = -up_n
+		var p := raw_p + Vector3(0.0, surface_y_offset, 0.0)
+		if conform_to_terrain:
+			var gp := to_global(raw_p)
+			var gp_l := to_global(raw_p - right * half_w)
+			var gp_r := to_global(raw_p + right * half_w)
+			var ty := -999.0
+			if island_terrain != null:
+				ty = maxf(
+					island_terrain.sample_height(gp.x, gp.z),
+					maxf(
+						island_terrain.sample_height(gp_l.x, gp_l.z),
+						island_terrain.sample_height(gp_r.x, gp_r.z)
+					)
+				)
+			elif wr_terrain != null and wr_terrain.has_method("get_terrain_height"):
+				ty = maxf(
+					float(wr_terrain.call("get_terrain_height", gp.x, gp.z)),
+					maxf(
+						float(wr_terrain.call("get_terrain_height", gp_l.x, gp_l.z)),
+						float(wr_terrain.call("get_terrain_height", gp_r.x, gp_r.z))
+					)
+				)
+			if ty > -900.0:
+				var local_ty := to_local(Vector3(gp.x, ty + surface_y_offset, gp.z)).y
+				p.y = maxf(p.y, local_ty)
 		pts.append(p)
-		baked_surface_pts.append(to_global(p))
 		rights.append(right)
 		ups.append(up_n)
+
+	# Smooth vertical profile so no road segment spikes into an undriveable cliff grade.
+	# Uses a multi-pass moving average that respects closed loops and preserves endpoints.
+	if conform_to_terrain and pts.size() >= 4:
+		var smooth_passes := 8 if closed_loop else 4
+		var n_pts := pts.size()
+		var y_buf := PackedFloat32Array()
+		y_buf.resize(n_pts)
+		for _pass_i in range(smooth_passes):
+			for i in range(n_pts):
+				if not closed_loop and (i == 0 or i == n_pts - 1):
+					y_buf[i] = pts[i].y
+					continue
+				var prev_i := (i - 1 + n_pts - 1) % (n_pts - 1) if closed_loop else i - 1
+				var next_i := (i + 1) % (n_pts - 1) if closed_loop else i + 1
+				y_buf[i] = pts[prev_i].y * 0.25 + pts[i].y * 0.5 + pts[next_i].y * 0.25
+			for i in range(n_pts):
+				pts[i].y = y_buf[i]
+		# Enforce max longitudinal grade (~0.24 m/m, ~13.5 deg; comfortably above normal.y >= 0.80).
+		const MAX_GRADE := 0.24
+		var grade_iters := 36 if closed_loop else 32
+		for _g in range(grade_iters):
+			for i in range(1, n_pts):
+				var dxz := Vector2(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z).length()
+				var max_dy := maxf(0.15, dxz * MAX_GRADE)
+				var dy := pts[i].y - pts[i - 1].y
+				if absf(dy) > max_dy:
+					var mid_y := (pts[i].y + pts[i - 1].y) * 0.5
+					var half_allowed := max_dy * 0.5
+					if dy > 0.0:
+						pts[i - 1].y = mid_y - half_allowed
+						pts[i].y = mid_y + half_allowed
+					else:
+						pts[i - 1].y = mid_y + half_allowed
+						pts[i].y = mid_y - half_allowed
+			if closed_loop:
+				pts[n_pts - 1].y = pts[0].y
+		# Harmonize junction/overlap heights to higher-priority splines so overlapping
+		# RoadCollider ribbons stay within ~0.02m of each other (eliminates road.height seams).
+		if not ref_splines.is_empty():
+			var pinned := PackedByteArray()
+			pinned.resize(n_pts)
+			var snap_pad := half_w + 1.5
+			var blend_pad := half_w + 14.0
+			for i in range(n_pts):
+				var gp_i := to_global(pts[i])
+				var best_d := 1e9
+				var best_y := 0.0
+				for ref_var: Variant in ref_splines:
+					var rs := ref_var as RoadSpline3D
+					if rs == null or rs == self or rs.baked_surface_pts.size() < 2:
+						continue
+					var rpts: PackedVector3Array = rs.baked_surface_pts
+					var r_hw := rs.road_width * 0.5
+					var eff_blend := r_hw + blend_pad
+					for j in range(rpts.size() - 1):
+						var a := rpts[j]
+						var b := rpts[j + 1]
+						var min_x := minf(a.x, b.x) - eff_blend
+						var max_x := maxf(a.x, b.x) + eff_blend
+						var min_z := minf(a.z, b.z) - eff_blend
+						var max_z := maxf(a.z, b.z) + eff_blend
+						if gp_i.x < min_x or gp_i.x > max_x or gp_i.z < min_z or gp_i.z > max_z:
+							continue
+						var abx := b.x - a.x
+						var abz := b.z - a.z
+						var denom := abx * abx + abz * abz
+						var t := 0.0
+						if denom > 0.0001:
+							t = clampf(((gp_i.x - a.x) * abx + (gp_i.z - a.z) * abz) / denom, 0.0, 1.0)
+						var dx := gp_i.x - (a.x + abx * t)
+						var dz := gp_i.z - (a.z + abz * t)
+						var d := sqrt(dx * dx + dz * dz) - r_hw
+						if d < best_d:
+							best_d = d
+							best_y = lerpf(a.y, b.y, t)
+				if best_d <= blend_pad:
+					var local_ref_y := to_local(Vector3(gp_i.x, best_y, gp_i.z)).y
+					if best_d <= snap_pad:
+						pts[i].y = local_ref_y
+						pinned[i] = 1
+					else:
+						var w := 1.0 - smoothstep(snap_pad, blend_pad, best_d)
+						pts[i].y = lerpf(pts[i].y, local_ref_y, w)
+			# Smooth transitions into pinned overlap points.
+			for _sp in range(3):
+				for i in range(n_pts):
+					if pinned[i] == 1:
+						y_buf[i] = pts[i].y
+						continue
+					if not closed_loop and (i == 0 or i == n_pts - 1):
+						y_buf[i] = pts[i].y
+						continue
+					var prev_i := (i - 1 + n_pts - 1) % (n_pts - 1) if closed_loop else i - 1
+					var next_i := (i + 1) % (n_pts - 1) if closed_loop else i + 1
+					y_buf[i] = pts[prev_i].y * 0.25 + pts[i].y * 0.5 + pts[next_i].y * 0.25
+				for i in range(n_pts):
+					pts[i].y = y_buf[i]
+		# Recompute surface normals after vertical smoothing.
+		for i in range(n_pts):
+			var p_p := pts[(i - 1 + n_pts - 1) % (n_pts - 1)] if closed_loop else pts[maxi(i - 1, 0)]
+			var p_n := pts[(i + 1) % (n_pts - 1)] if closed_loop else pts[mini(i + 1, n_pts - 1)]
+			var f3 := p_n - p_p
+			if f3.length_squared() >= 0.0001:
+				var un := rights[i].cross(f3.normalized()).normalized()
+				ups[i] = -un if un.y < 0.0 else un
+
+	if closed_loop and pts.size() >= 3:
+		pts[pts.size() - 1] = pts[0]
+		rights[rights.size() - 1] = rights[0]
+		ups[ups.size() - 1] = ups[0]
+
+	baked_surface_pts.resize(pts.size())
+	for i in range(pts.size()):
+		baked_surface_pts[i] = to_global(pts[i])
 
 	# Build indexed asphalt mesh with sloped side embankments (4 verts per row)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w := road_width * 0.5
 	var skirt_w := half_w + 1.6
 	var skirt_drop := Vector3(0.0, -0.65, 0.0)
 	var dist_m := 0.0
@@ -163,39 +296,50 @@ func rebuild() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-	# Solid thick per-segment BoxShape3D colliders on Layer 2 (prevents wheel raycast tunneling)
+	# Welded ConcavePolygonShape3D matching the exact rendered asphalt ribbon triangles
+	# (plus a small flat shoulder margin and end extension so edge probes never slip into a seam or gap).
 	var body := StaticBody3D.new()
 	body.name = "RoadCollider"
 	body.collision_layer = PhysicsLayers.STATIC
 	body.collision_mask = 0
 	body.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-	const COL_THICKNESS := 0.65
-	var col_width := road_width + 1.2
-	for i in range(pts.size() - 1):
-		var p0 := pts[i]
-		var p1 := pts[i + 1]
-		var seg_vec := p1 - p0
-		var seg_len := seg_vec.length()
-		if seg_len < 0.05:
-			continue
-		var fwd_3d := seg_vec / seg_len
-		var seg_right := fwd_3d.cross(Vector3.UP)
-		if seg_right.length_squared() < 0.0001:
-			seg_right = (rights[i] + rights[i + 1]).normalized()
-		else:
-			seg_right = seg_right.normalized()
-		var seg_up := seg_right.cross(fwd_3d).normalized()
-		if seg_up.y < 0.0:
-			seg_up = -seg_up
-			seg_right = -seg_right
-		var pad := 0.16 if (i > 0 and i < pts.size() - 2) else 0.08
-		var box := BoxShape3D.new()
-		box.size = Vector3(col_width, COL_THICKNESS, seg_len + pad)
-		var cs := CollisionShape3D.new()
-		cs.shape = box
-		var mid := (p0 + p1) * 0.5
-		cs.transform = Transform3D(Basis(seg_right, seg_up, -fwd_3d), mid - seg_up * (COL_THICKNESS * 0.5))
-		body.add_child(cs)
+	var col_half_w := half_w + 0.45
+	var col_pts: Array[Vector3] = pts.duplicate()
+	var col_rights: Array[Vector3] = rights.duplicate()
+	if not closed_loop and col_pts.size() >= 2:
+		var fwd_s := (col_pts[1] - col_pts[0])
+		fwd_s.y = 0.0
+		if fwd_s.length_squared() > 0.0001:
+			col_pts[0] -= fwd_s.normalized() * 0.65
+		var fwd_e := (col_pts[col_pts.size() - 1] - col_pts[col_pts.size() - 2])
+		fwd_e.y = 0.0
+		if fwd_e.length_squared() > 0.0001:
+			col_pts[col_pts.size() - 1] += fwd_e.normalized() * 0.65
+	var col_faces := PackedVector3Array()
+	col_faces.resize((col_pts.size() - 1) * 6)
+	var fi := 0
+	for i in range(col_pts.size() - 1):
+		var p0 := col_pts[i]
+		var p1 := col_pts[i + 1]
+		var r0 := col_rights[i] * col_half_w
+		var r1 := col_rights[i + 1] * col_half_w
+		var l0 := p0 - r0
+		var rr0 := p0 + r0
+		var l1 := p1 - r1
+		var rr1 := p1 + r1
+		col_faces[fi] = l0
+		col_faces[fi + 1] = l1
+		col_faces[fi + 2] = rr0
+		col_faces[fi + 3] = rr0
+		col_faces[fi + 4] = l1
+		col_faces[fi + 5] = rr1
+		fi += 6
+	var col_shape := ConcavePolygonShape3D.new()
+	col_shape.backface_collision = true
+	col_shape.set_faces(col_faces)
+	var cs := CollisionShape3D.new()
+	cs.shape = col_shape
+	body.add_child(cs)
 	add_child(body)
 
 	# Optional bridge guardrails (visual + solid curbs)

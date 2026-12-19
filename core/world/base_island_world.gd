@@ -7,19 +7,19 @@ extends Node3D
 
 # [id, name, kind (0=Gas,1=Wash,2=Store,3=Pit), x, z, color_hex]
 const ROADSIDE_STOPS := [
-	["stop_gas_northgate", "Northgate Fuel & Mart", 0, 24.0, -585.0, 0xFF8822],
+	["stop_gas_northgate", "Northgate Fuel & Mart", 0, 58.0, -585.0, 0xFF8822],
 	["stop_pit_foothill", "Summit Foothill Pit Stop", 3, -215.0, -485.0, 0x33B5FF],
 	["stop_gas_lookout", "Highlands Overlook Gas", 0, -645.0, -265.0, 0xFF8822],
-	["stop_store_westgate", "Westgate Liquor & Lotto", 2, -765.0, -95.0, 0xFF3366],
+	["stop_store_westgate", "Westgate Liquor & Lotto", 2, -765.0, -126.0, 0xFF3366],
 	["stop_wash_canyon", "Canyon Dust Jet Wash", 1, -610.0, 165.0, 0x22EEFF],
 	["stop_pit_tarmac", "Runway Approach Pit Stop", 3, -355.0, 295.0, 0x33B5FF],
 	["stop_gas_bridgeview", "Bridgeview River Gas", 0, -195.0, -145.0, 0xFF8822],
 	["stop_store_pawn", "Southside Cash & Pawn", 2, -175.0, 175.0, 0xFF3366],
 	["stop_pit_junction", "Crossroads Service Bay", 3, 155.0, 340.0, 0x33B5FF],
-	["stop_gas_dockside", "Dockworker Diesel & Gas", 0, -175.0, 655.0, 0xFF8822],
+	["stop_gas_dockside", "Dockworker Diesel & Gas", 0, -175.0, 622.0, 0xFF8822],
 	["stop_wash_bayfront", "Salt-Spray Auto Wash", 1, 185.0, 585.0, 0x22EEFF],
 	["stop_store_surf", "Tidewater QuickStop", 2, 655.0, 410.0, 0xFF3366],
-	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 695.0, 195.0, 0xFF8822],
+	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 660.0, 195.0, 0xFF8822],
 	["stop_pit_bluffs", "East Bluff Rest & Repair", 3, 845.0, -80.0, 0x33B5FF],
 	["stop_store_neon", "Afterhours Neon Liquor", 2, 535.0, -310.0, 0xFF3366],
 	["stop_wash_parkway", "Parkway Foam & Shine", 1, 225.0, -430.0, 0x22EEFF],
@@ -85,6 +85,8 @@ func _build_arterial_roads() -> void:
 	# 1) Organic Coastal Ring Highway following headlands & bays (inland of cliffs & Marina grid)
 	var ring_pts: Array[Vector3] = []
 	var ring_n := 72
+	var marina_center := Vector2(440.0, 520.0)
+	var marina_detour_inserted := false
 	for i in range(ring_n):
 		var a := float(i) / float(ring_n) * TAU
 		var r_mod := sin(a * 3.0 + 0.4) * 44.0 + cos(a * 5.0 - 0.8) * 22.0
@@ -101,12 +103,18 @@ func _build_arterial_roads() -> void:
 			var sc := max_r / cur_r
 			rx *= sc
 			rz *= sc
-		# Skirt Marina & South Beach exterior instead of cutting across its 0.9m interior grid
-		var mar_v := Vector2(rx - 440.0, rz - 520.0)
-		if mar_v.length() < 190.0:
-			var push_dir := mar_v.normalized() if mar_v.length_squared() > 1.0 else Vector2(0.7, 0.7)
-			rx = 440.0 + push_dir.x * 195.0
-			rz = 520.0 + push_dir.y * 195.0
+		# Skirt Marina & South Beach smoothly around its outer SE/S arc (r=165m clears
+		# the 129.5m district grid while staying 75m+ inland of the coast with zero fold).
+		if Vector2(rx, rz).distance_to(marina_center) < 185.0:
+			if not marina_detour_inserted:
+				marina_detour_inserted = true
+				const DETOUR_N := 7
+				for k in range(DETOUR_N):
+					var da := lerpf(-0.55, 2.61, float(k) / float(DETOUR_N - 1))
+					var dx := marina_center.x + cos(da) * 165.0
+					var dz := marina_center.y + sin(da) * 165.0
+					ring_pts.append(Vector3(dx, _sample_road_y(dx, dz, 1.5), dz))
+			continue
 		ring_pts.append(Vector3(rx, _sample_road_y(rx, rz, 1.5), rz))
 	_add_spline("coastal_ring_highway", ring_pts, 16.0, 32.0, true, false, 7.5)
 
@@ -123,7 +131,7 @@ func _build_arterial_roads() -> void:
 			var arch := sin(t * PI) * 6.5
 			var base_y := maxf(_sample_y(bx, bz), 1.5)
 			b_pts.append(Vector3(bx, maxf(base_y, 2.2 + arch), bz))
-		_add_spline("river_bridge_%d" % b_idx, b_pts, 14.0, 22.0, false, true, 6.5, false)
+		_add_spline("river_bridge_%d" % b_idx, b_pts, 14.0, 22.0, false, true, 6.5, true)
 		bridge_ends.append([b_pts[0], b_pts[b_pts.size() - 1]])
 
 	# 3) Re-curved North-South Arterial snapped cleanly to north & south coastal ring
@@ -164,7 +172,7 @@ func _build_arterial_roads() -> void:
 		Vector2(-365.0, -505.0), Vector2(-220.0, -475.0), Vector2(-70.0, -375.0),
 		Vector2(0.0, -360.0),
 	], 1.5)
-	_add_spline("highlands_scenic_road", hl_pts, 11.0, 18.0, false, true, 6.5)
+	_add_spline("highlands_scenic_road", hl_pts, 11.0, 18.0, false, false, 6.5)
 
 	# Bridge 0 West & East connectors (Highlands pass <-> River Bridge 0 <-> Midtown)
 	var b0_west: Array[Vector3] = [_pts_from_2d([Vector2(-545.0, -350.0)], 1.5)[0], bridge_ends[0][0] as Vector3]
@@ -221,20 +229,27 @@ func _build_arterial_roads() -> void:
 		Vector2(-700.0, 330.0), Vector2(-560.0, 395.0), Vector2(-560.0, 460.0),
 	]), 12.0, 25.0, false, false, 7.5)
 
-	# Canyon Jet Wash & Motorsport Park Infield link
+	# Canyon Jet Wash & Motorsport Park Infield link (smooth sweeping curve, no pit kink)
 	_add_spline("canyon_infield_link", _pts_from_2d([
-		Vector2(-560.0, -60.0), Vector2(-610.0, 165.0), Vector2(-560.0, 210.0), Vector2(-560.0, 395.0),
-	]), 11.0, 20.0, false, false, 9.0)
+		Vector2(-560.0, -60.0),
+		Vector2(-590.0, 40.0),
+		Vector2(-608.0, 130.0),
+		Vector2(-605.0, 195.0),
+		Vector2(-584.0, 260.0),
+		Vector2(-566.0, 325.0),
+		Vector2(-560.0, 395.0),
+	]), 11.0, 20.0, false, false, 5.0)
 
-	# Westgate Liquor link (Westside Estates -> Westgate Store -> West Ring)
-	var wg_pts := _pts_from_2d([Vector2(-691.4, -60.0), Vector2(-765.0, -95.0)], 1.5)
-	wg_pts.append(_nearest_pt_on(Vector2(-765.0, -95.0), ring_pts))
-	_add_spline("westgate_ring_link", wg_pts, 11.0, 20.0, false, false, 9.5)
+	# Westgate Liquor link (Westside Estates -> West Ring; smooth direct connector, no hairpin fold)
+	var wg_end := _nearest_pt_on(Vector2(-765.0, -95.0), ring_pts)
+	var wg_start := _pts_from_2d([Vector2(-691.4, -60.0)], 1.5)[0]
+	var wg_pts: Array[Vector3] = [wg_start, wg_start.lerp(wg_end, 0.5), wg_end]
+	_add_spline("westgate_ring_link", wg_pts, 11.0, 20.0, false, false, 6.5)
 
-	# South Haul West & East snapped to River Bridge 2, Airfield, Tarmac Pit Stop, and Harbor
+	# South Haul West & East snapped to River Bridge 2, Airfield, and Harbor
 	var shw_pts := _pts_from_2d([
-		Vector2(-560.0, 460.0), Vector2(-500.0, 445.0), Vector2(-560.0, 395.0),
-		Vector2(-355.0, 295.0), Vector2(-425.0, 360.0),
+		Vector2(-560.0, 460.0), Vector2(-525.0, 430.0), Vector2(-490.0, 395.0),
+		Vector2(-460.0, 370.0),
 	])
 	shw_pts.append(bridge_ends[2][0] as Vector3)
 	_add_spline("south_haul_west", shw_pts, 14.0, 24.0, false, false, 7.5)
@@ -271,10 +286,25 @@ func _build_arterial_roads() -> void:
 		var anchor := _nearest_pt_on(Vector2(tx, tz), ring_pts)
 		var end_pt := Vector3(tx, _sample_road_y(tx, tz, 1.5), tz)
 		if anchor.distance_to(end_pt) > 25.0:
-			_add_spline(str(sp[0]), [anchor, end_pt], 9.5, 18.0, false, false, 10.0)
+			_add_spline(str(sp[0]), [anchor, end_pt], 9.5, 18.0, false, false, 10.0, true, 7.2)
 
 	if not Engine.is_editor_hint():
 		_build_road_graph()
+		_trim_district_sidewalks()
+
+func _trim_district_sidewalks() -> void:
+	var districts_node := get_node_or_null("Districts")
+	if districts_node == null or _roads_root == null:
+		return
+	var splines: Array = []
+	for ch in _roads_root.get_children():
+		if ch is RoadSpline3D:
+			splines.append(ch)
+	if splines.is_empty():
+		return
+	for ch in districts_node.get_children():
+		if ch is DistrictChunk3D and ch.has_method("trim_sidewalks_for_arterials"):
+			(ch as DistrictChunk3D).trim_sidewalks_for_arterials(splines)
 
 func _build_road_graph() -> void:
 	if _roads_root == null or not has_node("/root/WorldRegistry"):
@@ -333,7 +363,7 @@ func _build_road_graph() -> void:
 	jb.rebuild_junctions(graph, Build.junction_road_mat())
 
 func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
-		closed: bool, guardrails: bool, interval := 7.5, conform := true) -> void:
+		closed: bool, guardrails: bool, interval := 7.5, conform := true, trim_start := 0.0) -> void:
 	var rs := RoadSpline3D.new()
 	rs.name = "Road_" + id
 	rs.road_id = id
@@ -343,7 +373,13 @@ func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 	rs.closed_loop = closed
 	rs.add_guardrails = guardrails
 	rs.conform_to_terrain = conform
+	rs.trim_start_m = trim_start
 	rs.curve = RoadSpline3D.make_smooth_curve(pts, closed)
+	var refs: Array = []
+	for ch in _roads_root.get_children():
+		if ch is RoadSpline3D:
+			refs.append(ch)
+	rs.ref_splines = refs
 	_roads_root.add_child(rs)
 	for p in pts:
 		_road_samples_2d.append(Vector2(p.x, p.z))

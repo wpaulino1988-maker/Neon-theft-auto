@@ -65,6 +65,20 @@ func _ready() -> void:
 	set_weather_ambience(GameSession.weather)
 	start_ambient()
 
+func _exit_tree() -> void:
+	for p: AudioStreamPlayer in [_ambient_player, _weather_player, _engine_player, _jet_player]:
+		if p != null:
+			p.stop()
+			p.stream = null
+	for p: AudioStreamPlayer in _players_2d:
+		p.stop()
+		p.stream = null
+	for p3: AudioStreamPlayer3D in _players_3d:
+		p3.stop()
+		p3.stream = null
+	_streams.clear()
+	_banks.clear()
+
 func _setup_buses() -> void:
 	for bname: String in ["SFX", "Vehicles", "Ambient", "UI"]:
 		if AudioServer.get_bus_index(bname) < 0:

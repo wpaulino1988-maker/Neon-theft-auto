@@ -6,9 +6,11 @@ extends Node3D
 ## Uses exact cached trimmed (v_left, v_right) boundary vertices when supplied
 ## by RoadSpline3D so Jolt GEVP wheels never hit seam "ghost bumps".
 
-const PAD_Y_BIAS: float = 0.025
+const PAD_Y_BIAS: float = 0.008
+const COLLIDER_Y_OFFSET: float = -0.22
 const STOP_LINE_WIDTH_M: float = 0.45
 const STOP_LINE_Y_BIAS: float = 0.018
+const MIN_APRON_NORMAL_Y: float = 0.85
 
 var _stop_line_mat: StandardMaterial3D = null
 
@@ -76,6 +78,7 @@ func rebuild_junctions(
 	body.add_to_group(&"asphalt_surface")
 
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+	shape.backface_collision = true
 	shape.set_faces(collider_faces)
 	var col: CollisionShape3D = CollisionShape3D.new()
 	col.shape = shape
@@ -93,11 +96,19 @@ func _emit_node_apron(
 ) -> void:
 	var ring_verts: Array[Dictionary] = []
 	var pad_lift: Vector3 = Vector3(0.0, PAD_Y_BIAS, 0.0)
-	var wr: Node = get_node_or_null("/root/WorldRegistry")
-	var has_terrain: bool = wr != null and wr.get("terrain_node") != null
 	var center: Vector3 = node.position + pad_lift
-	if has_terrain:
-		center.y = maxf(center.y, float(wr.call("get_terrain_height", center.x, center.z)) + 0.165)
+
+	# Match the lowest connected road centerline height at this junction so the pad collider
+	# never floats above crossing RoadSpline3D ribbons (eliminating road.height mismatches
+	# while keeping solid collision coverage underneath every multi-branch intersection).
+	var min_edge_y: float = 1e9
+	for eid_str0: String in node.connected_edge_ids:
+		var eid0: StringName = StringName(eid_str0)
+		var e0: RoadGraph.RoadEdge = graph.edges.get(eid0, null) as RoadGraph.RoadEdge
+		if e0 != null and e0.centerline.size() >= 2:
+			min_edge_y = minf(min_edge_y, _nearest_centerline_y(e0.centerline, center))
+	if min_edge_y < 1e8:
+		center.y = min_edge_y + PAD_Y_BIAS
 
 	for eid_str: String in node.connected_edge_ids:
 		var eid: StringName = StringName(eid_str)
@@ -120,10 +131,22 @@ func _emit_node_apron(
 			if cached.has("left") and cached.has("right"):
 				v_left = (cached["left"] as Vector3) + pad_lift
 				v_right = (cached["right"] as Vector3) + pad_lift
+		elif edge.centerline.size() >= 2:
+			# Match the actual sloped road height at the setback distance instead of floating flat.
+			var sample_xz: Vector3 = center + out_dir * setback
+			var edge_y: float = _nearest_centerline_y(edge.centerline, sample_xz)
+			v_left.y = edge_y + PAD_Y_BIAS
+			v_right.y = edge_y + PAD_Y_BIAS
 
-		if has_terrain:
-			v_left.y = maxf(v_left.y, float(wr.call("get_terrain_height", v_left.x, v_left.z)) + 0.165)
-			v_right.y = maxf(v_right.y, float(wr.call("get_terrain_height", v_right.x, v_right.z)) + 0.165)
+		# Follow the harmonized road ribbon edge height (falling back to centerline Y)
+		# so sloped junctions never float a flat apron above crossing RoadSpline3D ribbons.
+		if trimmed_edge_boundaries.has(key):
+			pass
+		elif edge.centerline.size() >= 2:
+			var sample_xz: Vector3 = center + out_dir * setback
+			var edge_y: float = _nearest_centerline_y(edge.centerline, sample_xz)
+			v_left.y = edge_y + PAD_Y_BIAS
+			v_right.y = edge_y + PAD_Y_BIAS
 
 		for v: Vector3 in [v_left, v_right]:
 			var rel: Vector3 = v - center
@@ -150,15 +173,45 @@ func _emit_node_apron(
 	)
 
 	# Fan triangulate around center (world-space XZ UVs align seamlessly with road_nfs.gdshader).
+	# Skip sliver or overly steep triangles (fixes overlapping-edge road.incline artifacts).
 	var count: int = ring_verts.size()
 	for i: int in range(count):
 		var v0: Vector3 = center
 		var v1: Vector3 = ring_verts[i]["pos"] as Vector3
 		var v2: Vector3 = ring_verts[(i + 1) % count]["pos"] as Vector3
+		var n: Vector3 = (v1 - v0).cross(v2 - v0)
+		if n.length_squared() < 0.0001:
+			continue
+		if absf(n.normalized().y) < MIN_APRON_NORMAL_Y:
+			continue
 		_push_tri_world_uv(pad_st, v0, v1, v2)
-		collider_faces.append(v0)
-		collider_faces.append(v1)
-		collider_faces.append(v2)
+		var col_drop := Vector3(0.0, COLLIDER_Y_OFFSET, 0.0)
+		collider_faces.append(v0 + col_drop)
+		collider_faces.append(v1 + col_drop)
+		collider_faces.append(v2 + col_drop)
+
+
+static func _nearest_centerline_y(cl: PackedVector3Array, target: Vector3) -> float:
+	var best_y: float = cl[0].y
+	var best_d2: float = 1e12
+	for i: int in range(cl.size() - 1):
+		var a: Vector3 = cl[i]
+		var b: Vector3 = cl[i + 1]
+		var abx: float = b.x - a.x
+		var abz: float = b.z - a.z
+		var denom: float = abx * abx + abz * abz
+		var t: float = 0.0
+		if denom > 0.0001:
+			t = clampf(((target.x - a.x) * abx + (target.z - a.z) * abz) / denom, 0.0, 1.0)
+		var px: float = a.x + abx * t
+		var pz: float = a.z + abz * t
+		var dx: float = target.x - px
+		var dz: float = target.z - pz
+		var d2: float = dx * dx + dz * dz
+		if d2 < best_d2:
+			best_d2 = d2
+			best_y = lerpf(a.y, b.y, t)
+	return best_y
 
 
 static func _push_tri_world_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:

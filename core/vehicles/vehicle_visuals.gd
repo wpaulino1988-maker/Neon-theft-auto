@@ -11,9 +11,11 @@ const SCENE_CACHE_MAX_LOW := 4
 const BODY_DUPLICATE_NODES := {
 	"mclaren_f1_1993": ["Object_50", "Object_51"],
 }
+const BODY_Y_OFFSETS := {}
 const BACKWARDS_MODELS := [
 	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus", "bmw_e36_m3",
-	"ghs_sports_car", "lamborghini_countach", "toyota_ae86", "toyota_celica",
+	"lamborghini_countach", "toyota_ae86", "toyota_celica",
+	"scooter",
 ]
 
 static var _scene_cache: Dictionary = {}
@@ -242,6 +244,8 @@ static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, whe
 		body.name = "BodyVisual"
 		if is_backwards:
 			body.rotation.y = PI
+		if BODY_Y_OFFSETS.has(model_id):
+			body.position.y = float(BODY_Y_OFFSETS[model_id])
 		_strip_body_artifacts(body, model_id)
 		apply_lod_culling(body, 210.0, true)
 		vehicle.add_child(body)
@@ -272,8 +276,8 @@ static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, whe
 		w.use_as_steering = (wz > 0.0) if is_backwards else (slot in ["FL", "FR", "F", "Front"])
 		w.use_as_traction = (wz <= 0.0) if is_backwards else (slot in ["RL", "RR", "ML", "MR", "R", "Rear"])
 		w.suspension_travel = 0.28 if not is_bike else 0.22
-		w.suspension_stiffness = 46.0 if not is_bike else 38.0
-		w.damping_compression = 4.2 if not is_bike else 3.6
+		w.suspension_stiffness = 62.0 if not is_bike else 180.0
+		w.damping_compression = 4.2 if not is_bike else 7.0
 		w.damping_relaxation = 5.0 if not is_bike else 4.2
 		w.wheel_friction_slip = 3.2 if not is_bike else 3.4
 
@@ -314,6 +318,8 @@ static func attach_body_and_wheel_pivots(vehicle: RigidBody3D, model_id: String,
 		body.name = "BodyVisual"
 		if is_backwards:
 			body.rotation.y = PI
+		if BODY_Y_OFFSETS.has(model_id):
+			body.position.y = float(BODY_Y_OFFSETS[model_id])
 		_strip_body_artifacts(body, model_id)
 		apply_lod_culling(body, 210.0, true)
 		vehicle.add_child(body)
@@ -562,6 +568,8 @@ static func attach_static_visuals(parent: Node3D, model_id: String, max_dist := 
 	if body != null:
 		if is_backwards:
 			body.rotation.y = PI
+		if BODY_Y_OFFSETS.has(model_id):
+			body.position.y = float(BODY_Y_OFFSETS[model_id])
 		_strip_body_artifacts(body, model_id)
 		apply_lod_culling(body, max_dist, true)
 		root.add_child(body)
@@ -620,5 +628,53 @@ static func spawn_parked_bike(parent: Node3D, bike_id: String, local_pos: Vector
 	sb.add_child(cs)
 	holder.add_child(sb)
 	parent.add_child(holder)
+	if parent.is_inside_tree():
+		_snap_parked_bike_to_ground.call_deferred(holder, sb)
+	else:
+		holder.ready.connect(func() -> void: _snap_parked_bike_to_ground.call_deferred(holder, sb), CONNECT_ONE_SHOT)
 	return holder
+
+
+static func _snap_parked_bike_to_ground(holder: Node3D, own_sb: StaticBody3D) -> void:
+	if not is_instance_valid(holder) or not holder.is_inside_tree():
+		return
+	var w3d: World3D = holder.get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return
+	var pos := holder.global_position
+	var rq := PhysicsRayQueryParameters3D.create(
+		Vector3(pos.x, pos.y + 1.8, pos.z),
+		Vector3(pos.x, pos.y - 2.5, pos.z),
+		PhysicsLayers.WORLD_SOLID
+	)
+	rq.collide_with_areas = false
+	if is_instance_valid(own_sb):
+		rq.exclude = [own_sb.get_rid()]
+	var hit: Dictionary = w3d.direct_space_state.intersect_ray(rq)
+	if hit.is_empty():
+		return
+	var ground_y := (hit["position"] as Vector3).y
+	var min_y := INF
+	for n in holder.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var aabb: AABB = mi.get_aabb()
+		var xf: Transform3D = mi.global_transform
+		for ix in [0, 1]:
+			for iy in [0, 1]:
+				for iz in [0, 1]:
+					var corner := Vector3(
+						aabb.position.x + aabb.size.x * ix,
+						aabb.position.y + aabb.size.y * iy,
+						aabb.position.z + aabb.size.z * iz
+					)
+					var wy: float = (xf * corner).y
+					if wy < min_y:
+						min_y = wy
+	if not is_finite(min_y):
+		return
+	var dy := ground_y - min_y
+	if absf(dy) > 0.02 and absf(dy) < 2.5:
+		holder.global_position.y += dy + 0.005
 

@@ -13,16 +13,16 @@ const EMERGENCY_IDS: Array[String] = [
 # Models with >=100MB uncompressed 4K/8K RGBA textures that eat the 900MB static RAM margin if prewarmed
 const TEXTURE_HEAVY_IDS: Array[String] = [
 	"bmw_m3_e30", "gmc_motorhome", "oldsmobile_cutlass_71", "lamborghini_countach",
-	"porsche_911_930", "toyota_ae86", "mclaren_elva", "ghs_sports_car", "mercedes_maybach_2022",
+	"porsche_911_930", "toyota_ae86", "mercedes_maybach_2022",
 	"toyota_hilux", "porsche_911_carrera_4s", "tesla_model_3", "audi_r8_v10", "toyota_celica",
 ]
 const EXOTIC_IDS: Array[String] = [
-	"mclaren_f1_1993", "lamborghini_countach", "ferrari_f40",
+	"mclaren_f1_1993", "lamborghini_countach", "porsche_911_930",
 ]
 const MODEL_POOL: Array[String] = [
 	"bmw_e34", "bmw_e36_m3",
 	"town_bus",
-	"mclaren_f1_1993", "ferrari_f40",
+	"mclaren_f1_1993", "porsche_911_930",
 ]
 const STYLES: Array[String] = ["sedan", "coupe", "sports"]
 const PAINTS: Array[int] = [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0x475569, 0xe2e8f0, 0x7c3aed, 0x0f172a]

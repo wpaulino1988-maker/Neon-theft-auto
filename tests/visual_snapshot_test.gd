@@ -752,16 +752,34 @@ func _ready() -> void:
 	print("[SNAP] 18_junction_ring saved")
 
 	# Audit all 10 Coastal Landmarks sit on real land (not detached in ocean)
+	# Exempt intentional boat-accessible sea caves, sea arches, and shipwreck cove.
+	var water_accessible_landmarks: Array[String] = [
+		"coast_smuggler_cave",
+		"coast_glowworm_cave",
+		"coast_basalt_stacks",
+		"coast_thunder_arch",
+		"coast_shipwreck_cove",
+	]
 	var coast_node := inst.find_child("_CoastalLandmarks", true, false)
 	if coast_node != null:
 		var land_ok := 0
+		var sea_ok := 0
 		for lm in coast_node.get_children():
 			if lm is Node3D:
+				var lm_name := String(lm.name)
+				var is_sea_cave := false
+				for exempt_id: String in water_accessible_landmarks:
+					if lm_name.ends_with(exempt_id):
+						is_sea_cave = true
+						break
+				if is_sea_cave:
+					sea_ok += 1
+					continue
 				var p := (lm as Node3D).global_position
 				var ty: float = float(wr.call("get_terrain_height", p.x, p.z))
 				_check(ty >= 0.4, "Coastal landmark %s sits in ocean! terrain_y=%.2f pos=%s" % [lm.name, ty, str(p)])
 				land_ok += 1
-		print("[COAST] Audited %d coastal landmarks for land grounding" % land_ok)
+		print("[COAST] Audited %d coastal landmarks for land grounding (%d sea caves/arches exempted)" % [land_ok, sea_ok])
 
 	# ------------------------------------------------------------------
 	# 8) Free Live World Before Full Catalog Audit (avoids iGPU Vulkan allocation limit)

@@ -52,6 +52,7 @@ func _ready() -> void:
 	_radar_ctrl.offset_right = 205
 	_radar_ctrl.offset_bottom = -20
 	_radar_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radar_ctrl.visible = false
 	if _radar_ctrl.draw.connect(_draw_radar) != OK:
 		push_warning("CoreHUD: failed to connect radar draw")
 	root.add_child(_radar_ctrl)
@@ -315,7 +316,8 @@ func _process(delta: float) -> void:
 		var suit_lbl: String = InputManager.action_label("suit_toggle")
 		_vehicle_label.text = "On Foot  |  %s\n[J] Job   [%s] Map   [%s] Sandbox   [%s] Exo-Suit" % [w_name, map_lbl, sb_lbl, suit_lbl]
 
-	_radar_ctrl.queue_redraw()
+	if _radar_ctrl.visible:
+		_radar_ctrl.queue_redraw()
 
 func _world_to_radar(world_pos: Vector3, p_pos: Vector3, cam_yaw: float, scale_f: float, max_r: float) -> Vector2:
 	var rel := Vector2(world_pos.x - p_pos.x, world_pos.z - p_pos.z)

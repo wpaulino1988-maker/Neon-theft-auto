@@ -9,6 +9,7 @@ extends CharacterBody3D
 @export var takeoff_speed := 24.0
 
 const MODEL_PATH := "res://assets/vehicles/plane_787/scene.gltf"
+const BACKWARDS_AIRCRAFT := ["f22_raptor", "supermarine_spitfire"]
 static var _plane_scene: PackedScene = null
 
 var driver: Node3D = null
@@ -47,6 +48,8 @@ func _build_plane() -> void:
 		var body := VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
 		if body != null:
 			body.name = "PlaneVisual"
+			if model_id in BACKWARDS_AIRCRAFT:
+				body.rotation.y = PI
 			add_child(body)
 			var sz: Array = entry.get("godot_size_m", [12.0, 3.6, 16.0])
 			_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
@@ -60,9 +63,9 @@ func _build_plane() -> void:
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(12.0, 3.6, 16.0)
+	box.size = Vector3(27.3, 7.8, 31.2)
 	col.shape = box
-	col.position = Vector3(0.0, 2.0, 0.0)
+	col.position = Vector3(0.0, 3.9, 0.0)
 	add_child(col)
 
 	if _plane_scene == null and ResourceLoader.exists(MODEL_PATH):
