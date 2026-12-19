@@ -6,7 +6,8 @@ const Report = preload("res://tests/demo/report.gd")
 const REQUIRED := [
 	"coastal_ring_highway", "central_ns_boulevard", "central_ew_boulevard_west",
 	"central_ew_boulevard_east", "river_bridge_0", "river_bridge_1", "river_bridge_2",
-	"highlands_scenic_road", "horizon_motorsport_circuit",
+	"highlands_scenic_road", "horizon_motorsport_circuit", "south_haul_east",
+	"west_canyon_rd", "canyon_infield_link", "central_west_stops_link", "northgate_ring_link",
 ]
 const MAX_DECK_ERROR_M := 0.14
 const MAX_LANE_ERROR_M := 0.25
@@ -30,6 +31,15 @@ func run(main: MainBootstrapper, report: Report) -> void:
 			var road := node as RoadSpline3D
 			roads[road.road_id] = true
 			_ribbon(road)
+			var peak_grade := 0.0
+			for i in range(1, road.baked_surface_pts.size()):
+				var delta := road.baked_surface_pts[i] - road.baked_surface_pts[i - 1]
+				peak_grade = maxf(peak_grade, absf(delta.y) / maxf(0.001, Vector2(delta.x, delta.z).length()))
+			# Use the final deck after junction matching. Allow only float rounding.
+			report.check(peak_grade <= 0.24001, "road.grade", road.road_id + " exceeds 24% grade",
+				{"road": road.road_id, "peak_grade": peak_grade})
+			if _by_road.has(road.road_id):
+				_by_road[road.road_id]["peak_grade"] = peak_grade
 	for road_id: String in REQUIRED:
 		report.check(roads.has(road_id), "road.required", road_id + " is missing")
 	report.metric("splines", roads.size())
@@ -62,6 +72,10 @@ func _ribbon(road: RoadSpline3D) -> void:
 	if not _report.check(mesh != null and mesh.is_visible_in_tree() and mesh.mesh != null
 			and mesh.mesh.get_surface_count() > 0, "road.visual", id + " has no visible mesh"):
 		return
+	# is_visible_in_tree() alone misses distance culling at a far end of a long road.
+	_report.check(mesh.visibility_range_end == 0.0
+		or mesh.visibility_range_end >= mesh.get_aabb().size.length() * 0.5 + 50.0,
+		"road.draw_range", id + " can disappear under a nearby camera")
 	# RoadSpline3D emits skirt, left edge, right edge, skirt. Probe each row
 	# and just inside both ends of each physical segment, including outer lanes.
 	var arrays := mesh.mesh.surface_get_arrays(0)
@@ -150,11 +164,22 @@ func _probe(id: String, p: Vector3, source: String, tolerance: float) -> void:
 		_report.check(true, "road.support", "")
 		return
 	stats.failed += 1
+	if not stats.has("failure_groups"):
+		stats["failure_groups"] = {}
 	var sample := {"road": id, "source": source, "expected": str(p), "tolerance_m": tolerance}
 	if not hit.is_empty():
 		sample["delta_y_m"] = at.y - p.y
 		sample["collider"] = str(body.get_path()) if body != null else str(hit.get("collider"))
 		sample["normal"] = str(normal)
+	var key := "%s | %s | %s" % [reason, source, sample.get("collider", "none")]
+	var group: Dictionary = stats.failure_groups.get(key, {"count": 0, "first": str(p)})
+	group.count += 1
+	group["last"] = str(p)
+	if sample.has("delta_y_m"):
+		var dy := float(sample.delta_y_m)
+		group["min_dy"] = minf(group.get("min_dy", dy), dy)
+		group["max_dy"] = maxf(group.get("max_dy", dy), dy)
+	stats.failure_groups[key] = group
 	if stats.failed == 1:
 		stats["first_failure"] = sample
 	_report.check(false, "road." + reason, id + " " + source + " at " + str(p), sample)

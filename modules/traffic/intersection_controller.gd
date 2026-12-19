@@ -169,7 +169,17 @@ func _spawn_node_signal_heads(node: RoadGraph.RoadNode) -> void:
 		var seg: Array = node.stop_line_segments[eid]
 		if seg.size() < 2:
 			continue
-		var curb_pt: Vector3 = seg[1] as Vector3
+		# At skewed junctions the stop-line end can lie inside another lane.
+		# Keep the mast on a clear shoulder without moving the stop line.
+		var side := ((seg[1] as Vector3) - (seg[0] as Vector3)).normalized()
+		var approach: Vector3 = -node.incoming_dirs[eid]
+		var curb_pt: Vector3 = (seg[1] as Vector3) + side * 1.25
+		for step in range(1, 10):
+			if not _graph.is_point_on_road(curb_pt, 0.75):
+				break
+			curb_pt = (seg[1] as Vector3) + side * 1.25 + approach * (step * 1.5)
+		if _graph.is_point_on_road(curb_pt, 0.75):
+			continue
 		var near_existing := false
 		for prev_pt: Vector3 in placed_curbs:
 			if curb_pt.distance_squared_to(prev_pt) < 3.5 * 3.5:

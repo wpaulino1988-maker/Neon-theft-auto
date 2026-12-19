@@ -29,6 +29,7 @@ extends Path3D
 
 var baked_surface_pts: PackedVector3Array = PackedVector3Array()
 var ref_splines: Array = []
+var level_turns: Array[Vector3] = []
 
 static func make_smooth_curve(pts: Array[Vector3], closed: bool, tension := 0.30) -> Curve3D:
 	var c := Curve3D.new()
@@ -160,12 +161,26 @@ func rebuild() -> void:
 						pts[i].y = mid_y - half_allowed
 			if closed_loop:
 				pts[n_pts - 1].y = pts[0].y
+		# Ease into level intersections while preserving the longitudinal grade limit.
+		for turn in level_turns:
+			var nearest := 0
+			for i in range(n_pts):
+				var d := pts[i] - turn
+				var prev := pts[nearest] - turn
+				if d.x * d.x + d.z * d.z < prev.x * prev.x + prev.z * prev.z:
+					nearest = i
+			var deck_y := pts[nearest].y
+			for i in range(n_pts):
+				var delta := pts[i] - pts[nearest]
+				var dist := Vector2(delta.x, delta.z).length()
+				var rise := maxf(0.0, dist - 22.0) * MAX_GRADE
+				pts[i].y = clampf(pts[i].y, deck_y - rise, deck_y + rise)
 		# Harmonize junction/overlap heights to higher-priority splines so overlapping
 		# RoadCollider ribbons stay within ~0.02m of each other (eliminates road.height seams).
 		if not ref_splines.is_empty():
 			var pinned := PackedByteArray()
 			pinned.resize(n_pts)
-			var snap_pad := half_w + 1.5
+			var snap_pad := half_w + 1.5 + trim_start_m
 			var blend_pad := half_w + 14.0
 			for i in range(n_pts):
 				var gp_i := to_global(pts[i])
@@ -221,6 +236,20 @@ func rebuild() -> void:
 					y_buf[i] = pts[prev_i].y * 0.25 + pts[i].y * 0.5 + pts[next_i].y * 0.25
 				for i in range(n_pts):
 					pts[i].y = y_buf[i]
+		# Relaxation alone can leave short samples above the grade limit. Carry
+		# summit heights down each approach, including across a loop seam.
+		for direction: int in [1, -1]:
+			var last := n_pts - 1
+			for step in range(1, last * (2 if closed_loop else 1) + 1):
+				var i := step if step <= last else step - last
+				if direction < 0:
+					i = last - i
+				var prev_i := i - direction
+				var delta := pts[i] - pts[prev_i]
+				pts[i].y = maxf(pts[i].y, pts[prev_i].y - Vector2(delta.x, delta.z).length() * MAX_GRADE)
+				if closed_loop and (i == 0 or i == last):
+					pts[0].y = maxf(pts[0].y, pts[last].y)
+					pts[last].y = pts[0].y
 		# Recompute surface normals after vertical smoothing.
 		for i in range(n_pts):
 			var p_p := pts[(i - 1 + n_pts - 1) % (n_pts - 1)] if closed_loop else pts[maxi(i - 1, 0)]
@@ -291,7 +320,8 @@ func rebuild() -> void:
 	mi.name = "RoadMesh"
 	mi.mesh = mesh
 	mi.material_override = Build.road_mat()
-	mi.visibility_range_end = cull_dist
+	# Godot measures from the mesh center, which can be across the island.
+	mi.visibility_range_end = cull_dist + mesh.get_aabb().size.length() * 0.5
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -455,7 +485,7 @@ func _build_guardrails(pts: Array[Vector3], rights: Array[Vector3], half_w: floa
 		cmi.name = "GuardrailParapet_%s" % ("L" if side < 0.0 else "R")
 		cmi.mesh = conc_mesh
 		cmi.material_override = concrete_mat
-		cmi.visibility_range_end = cull_dist
+		cmi.visibility_range_end = cull_dist + cmi.get_aabb().size.length() * 0.5
 		cmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		add_child(cmi)
 
@@ -474,7 +504,7 @@ func _build_guardrails(pts: Array[Vector3], rights: Array[Vector3], half_w: floa
 		smi.name = "GuardrailSteel_%s" % ("L" if side < 0.0 else "R")
 		smi.mesh = steel_mesh
 		smi.material_override = steel_mat
-		smi.visibility_range_end = cull_dist
+		smi.visibility_range_end = cull_dist + smi.get_aabb().size.length() * 0.5
 		smi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		add_child(smi)
 

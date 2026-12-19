@@ -7,7 +7,7 @@ extends Node3D
 ## by RoadSpline3D so Jolt GEVP wheels never hit seam "ghost bumps".
 
 const PAD_Y_BIAS: float = 0.008
-const COLLIDER_Y_OFFSET: float = -0.22
+const COLLIDER_Y_OFFSET: float = -PAD_Y_BIAS
 const STOP_LINE_WIDTH_M: float = 0.45
 const STOP_LINE_Y_BIAS: float = 0.018
 const MIN_APRON_NORMAL_Y: float = 0.85
@@ -54,7 +54,7 @@ func rebuild_junctions(
 	pad_mi.name = &"RoadJunctionPads"
 	pad_mi.mesh = pad_mesh
 	pad_mi.material_override = junction_material
-	pad_mi.visibility_range_end = cull_dist
+	pad_mi.visibility_range_end = cull_dist + pad_mesh.get_aabb().size.length() * 0.5
 	pad_mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	pad_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pad_mi)
@@ -64,7 +64,7 @@ func rebuild_junctions(
 	line_mi.name = &"RoadJunctionStopLines"
 	line_mi.mesh = line_st.commit()
 	line_mi.material_override = _stop_line_mat
-	line_mi.visibility_range_end = cull_dist
+	line_mi.visibility_range_end = cull_dist + line_mi.get_aabb().size.length() * 0.5
 	line_mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	line_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(line_mi)
@@ -133,16 +133,6 @@ func _emit_node_apron(
 				v_right = (cached["right"] as Vector3) + pad_lift
 		elif edge.centerline.size() >= 2:
 			# Match the actual sloped road height at the setback distance instead of floating flat.
-			var sample_xz: Vector3 = center + out_dir * setback
-			var edge_y: float = _nearest_centerline_y(edge.centerline, sample_xz)
-			v_left.y = edge_y + PAD_Y_BIAS
-			v_right.y = edge_y + PAD_Y_BIAS
-
-		# Follow the harmonized road ribbon edge height (falling back to centerline Y)
-		# so sloped junctions never float a flat apron above crossing RoadSpline3D ribbons.
-		if trimmed_edge_boundaries.has(key):
-			pass
-		elif edge.centerline.size() >= 2:
 			var sample_xz: Vector3 = center + out_dir * setback
 			var edge_y: float = _nearest_centerline_y(edge.centerline, sample_xz)
 			v_left.y = edge_y + PAD_Y_BIAS

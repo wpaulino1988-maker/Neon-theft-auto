@@ -198,6 +198,12 @@ func build_from_road_splines(splines: Array, extra_descriptors: Array[Dictionary
 		var cached_pts: Variant = path.get(&"baked_surface_pts")
 		if cached_pts is PackedVector3Array and (cached_pts as PackedVector3Array).size() >= 2:
 			world_pts = (cached_pts as PackedVector3Array).duplicate()
+			# Trim only the overlapping asphalt. Traffic still turns at the authored
+			# centerline, at the deck height pinned by the host road.
+			if path is RoadSpline3D and (path as RoadSpline3D).trim_start_m > 0.0:
+				var anchor := path.to_global(path.curve.get_point_position(0))
+				anchor.y = world_pts[0].y
+				world_pts.insert(0, anchor)
 		else:
 			var r_interval: Variant = path.get(&"sample_interval")
 			var step_m: float = maxf(6.0, float(r_interval) if r_interval != null else 6.5)

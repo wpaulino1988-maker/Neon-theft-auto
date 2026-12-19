@@ -124,6 +124,26 @@ func _ready() -> void:
 	assert(not above_road, "Point 18.5m above Downtown road should NOT be on road")
 
 	assert(comp_count == 1, "RoadGraph is disconnected: component_count=%d sizes=%s" % [comp_count, str(stats.get("component_sizes", []))])
+	# Every coastal spur needs a real ring turn, even if another road
+	# also happens to connect it to the main component.
+	var ring_turns := {}
+	for node_var: Variant in graph.nodes.values():
+		var junction := node_var as RoadGraph.RoadNode
+		var roads := PackedStringArray()
+		for edge_id: String in junction.connected_edge_ids:
+			roads.append(str((graph.edges[StringName(edge_id)] as RoadGraph.RoadEdge).source_road_id))
+		if "coastal_ring_highway" in roads:
+			for road in roads:
+				if road.begins_with("spur_"):
+					ring_turns[road] = true
+	assert(ring_turns.size() == 9, "Expected nine coastal spur turns, found %s" % str(ring_turns.keys()))
+
+	var overpass := RoadGraph.new()
+	overpass.build_from_road_descriptors([
+		{"road_id": &"lower", "points": PackedVector3Array([Vector3.LEFT * 20, Vector3.ZERO, Vector3.RIGHT * 20])},
+		{"road_id": &"upper", "points": PackedVector3Array([Vector3(0, 6, -20), Vector3(0, 6, 0), Vector3(0, 6, 20)])},
+	])
+	assert(overpass.compute_connectivity_stats().component_count == 2, "False turn onto overpass")
 	assert(int(stats.get("node_count", 0)) >= 20 and int(stats.get("edge_count", 0)) >= 25, "RoadGraph too small")
 	assert(districts_ok == wr.districts.size(), "Unreachable districts (>60m): %s" % ",".join(bad_districts))
 	assert(stops_ok == BaseIslandWorld.ROADSIDE_STOPS.size(), "Unreachable roadside stops (>60m): %s" % ",".join(bad_stops))
@@ -248,6 +268,8 @@ func _ready() -> void:
 			if spd < 0.5 and not agent.waiting_at_red_light:
 				var st: float = float(stuck_timers.get(aid, 0.0)) + (1.0 / 60.0)
 				stuck_timers[aid] = st
+				if st > 8.0 and max_non_red_stuck <= 8.0:
+					printerr("Traffic timeout at ", agent.global_position, " on ", agent.name)
 				max_non_red_stuck = maxf(max_non_red_stuck, st)
 			else:
 				stuck_timers[aid] = 0.0

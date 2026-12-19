@@ -23,6 +23,11 @@ if (-not $GodotExe) {
 }
 
 function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
+    # Let the 600-physics-frame traffic soak finish before the frame cap.
+    $graphAudit = $ArgsList[-1] -eq "res://tests/road_graph_audit.tscn"
+    if ($graphAudit) {
+        $ArgsList = @("--headless", "--fixed-fps", "60", "--quit-after", "900", "--path", $script:RepoRoot, $ArgsList[-1])
+    }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $GodotExe
     $psi.Arguments = (($ArgsList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' ')
@@ -76,6 +81,11 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
     $errors = @($allLines | Select-String -Pattern "SCRIPT ERROR:|PARSE ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|Invalid get index|Invalid set index|Invalid call|Invalid assignment" | Select-Object -First 25)
     $passLines = @($allLines | Select-String -Pattern "^PASS\b")
 
+    if ($graphAudit -and -not ($allLines -match '^PASS road_graph_audit:')) {
+        Write-Host "FAIL [$Label] missing road_graph_audit completion marker"
+        $allLines | Select-Object -Last 10 | ForEach-Object { Write-Host "  $_" }
+        return $false
+    }
     if ($errors.Count -gt 0 -or $exitCode -ne 0) {
         Write-Host "FAIL [$Label] (exit $exitCode, ${elapsed}s, peak ${peakMb}MB):"
         if ($errors.Count -gt 0) {

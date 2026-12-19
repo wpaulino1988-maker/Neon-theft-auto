@@ -8,19 +8,19 @@ extends Node3D
 # [id, name, kind (0=Gas,1=Wash,2=Store,3=Pit), x, z, color_hex]
 const ROADSIDE_STOPS := [
 	["stop_gas_northgate", "Northgate Fuel & Mart", 0, 58.0, -585.0, 0xFF8822],
-	["stop_pit_foothill", "Summit Foothill Pit Stop", 3, -215.0, -485.0, 0x33B5FF],
-	["stop_gas_lookout", "Highlands Overlook Gas", 0, -645.0, -265.0, 0xFF8822],
-	["stop_store_westgate", "Westgate Liquor & Lotto", 2, -765.0, -126.0, 0xFF3366],
-	["stop_wash_canyon", "Canyon Dust Jet Wash", 1, -610.0, 165.0, 0x22EEFF],
-	["stop_pit_tarmac", "Runway Approach Pit Stop", 3, -355.0, 295.0, 0x33B5FF],
-	["stop_gas_bridgeview", "Bridgeview River Gas", 0, -195.0, -145.0, 0xFF8822],
+	["stop_pit_foothill", "Summit Foothill Pit Stop", 3, -227.0, -508.0, 0x33B5FF],
+	["stop_gas_lookout", "Highlands Overlook Gas", 0, -590.0, -288.0, 0xFF8822],
+	["stop_store_westgate", "Westgate Liquor & Lotto", 2, -719.0, -107.0, 0xFF3366],
+	["stop_wash_canyon", "Canyon Dust Jet Wash", 1, -635.0, 130.0, 0x22EEFF],
+	["stop_pit_tarmac", "Runway Approach Pit Stop", 3, -365.0, 344.0, 0x33B5FF],
+	["stop_gas_bridgeview", "Bridgeview River Gas", 0, -220.0, -145.0, 0xFF8822],
 	["stop_store_pawn", "Southside Cash & Pawn", 2, -175.0, 175.0, 0xFF3366],
 	["stop_pit_junction", "Crossroads Service Bay", 3, 155.0, 340.0, 0x33B5FF],
 	["stop_gas_dockside", "Dockworker Diesel & Gas", 0, -175.0, 622.0, 0xFF8822],
 	["stop_wash_bayfront", "Salt-Spray Auto Wash", 1, 185.0, 585.0, 0x22EEFF],
 	["stop_store_surf", "Tidewater QuickStop", 2, 655.0, 410.0, 0xFF3366],
 	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 660.0, 195.0, 0xFF8822],
-	["stop_pit_bluffs", "East Bluff Rest & Repair", 3, 845.0, -80.0, 0x33B5FF],
+	["stop_pit_bluffs", "East Bluff Rest & Repair", 3, 846.0, -54.0, 0x33B5FF],
 	["stop_store_neon", "Afterhours Neon Liquor", 2, 535.0, -310.0, 0xFF3366],
 	["stop_wash_parkway", "Parkway Foam & Shine", 1, 225.0, -430.0, 0x22EEFF],
 ]
@@ -139,7 +139,7 @@ func _build_arterial_roads() -> void:
 	ns_pts.append(_nearest_pt_on(Vector2(0.0, -700.0), ring_pts))
 	for s in range(15):
 		var tz := lerpf(-660.0, 620.0, float(s) / 14.0)
-		var bend := 0.0 if absf(tz) < 210.0 else sin((tz - 210.0 * signf(tz)) * 0.007) * 28.0
+		var bend := 0.0 if absf(tz) < 210.0 else sin((tz - 210.0 * signf(tz)) * 0.007) * 8.0
 		ns_pts.append(Vector3(bend, _sample_road_y(bend, tz, 1.5), tz))
 	ns_pts.append(_nearest_pt_on(Vector2(0.0, 700.0), ring_pts))
 	_add_spline("central_ns_boulevard", ns_pts, 15.0, 22.0, false, false, 7.0)
@@ -150,7 +150,7 @@ func _build_arterial_roads() -> void:
 	for s in range(7):
 		var t := float(s) / 6.0
 		var tx := lerpf(-660.0, -425.0, t)
-		var tz := sin(t * PI) * -22.0
+		var tz := sin(t * PI) * -5.0
 		ew_west_pts.append(Vector3(tx, _sample_road_y(tx, tz, 1.5), tz))
 	ew_west_pts[ew_west_pts.size() - 1] = bridge_ends[1][0] as Vector3
 	_add_spline("central_ew_boulevard_west", ew_west_pts, 15.0, 22.0, false, false, 6.5)
@@ -167,48 +167,48 @@ func _build_arterial_roads() -> void:
 
 	# 5) Enhanced Emerald Highlands Switchback Mountain Pass (Westside -> Highlands -> Midtown + Bridge 0)
 	var hl_pts := _pts_from_2d([
-		Vector2(-560.0, -60.0), Vector2(-560.0, -140.0), Vector2(-625.0, -255.0),
-		Vector2(-545.0, -350.0), Vector2(-585.0, -455.0), Vector2(-505.0, -535.0),
+		Vector2(-560.0, -60.0), Vector2(-560.0, -192.0), Vector2(-548.0, -255.0),
+		Vector2(-494.0, -350.0), Vector2(-463.0, -455.0), Vector2(-423.0, -504.0),
 		Vector2(-365.0, -505.0), Vector2(-220.0, -475.0), Vector2(-70.0, -375.0),
 		Vector2(0.0, -360.0),
 	], 1.5)
 	_add_spline("highlands_scenic_road", hl_pts, 11.0, 18.0, false, false, 6.5)
 
 	# Bridge 0 West & East connectors (Highlands pass <-> River Bridge 0 <-> Midtown)
-	var b0_west: Array[Vector3] = [_pts_from_2d([Vector2(-545.0, -350.0)], 1.5)[0], bridge_ends[0][0] as Vector3]
+	var b0_west: Array[Vector3] = [_pts_from_2d([Vector2(-494.0, -350.0)], 1.5)[0], bridge_ends[0][0] as Vector3]
 	_add_spline("highlands_bridge0_link", b0_west, 13.0, 20.0, false, false, 8.0)
 	var b0_east: Array[Vector3] = [bridge_ends[0][1] as Vector3]
 	b0_east.append_array(_pts_from_2d([Vector2(-131.4, -360.0), Vector2(0.0, -360.0)], 1.5))
 	_add_spline("midtown_bridge0_link", b0_east, 14.0, 22.0, false, false, 8.0)
 
 	# North Foothill Loop (Highlands pass -> Northgate Fuel -> Coastal Ring)
-	var ng_pts := _pts_from_2d([Vector2(-220.0, -475.0), Vector2(24.0, -585.0)], 1.5)
-	ng_pts.append(_nearest_pt_on(Vector2(24.0, -680.0), ring_pts))
+	var ng_pts := _pts_from_2d([Vector2(-220.0, -475.0), Vector2(42.0, -585.0)], 1.5)
+	ng_pts.append(_nearest_pt_on(Vector2(65.0, -680.0), ring_pts))
 	_add_spline("northgate_ring_link", ng_pts, 12.0, 24.0, false, false, 9.0)
 
 	# 6) Curved Inter-District Connectors (snapped directly to district hubs & bridges)
 	_add_spline("neon_diagonal_pkwy", _pts_from_2d([
 		Vector2(0.0, -360.0), Vector2(60.0, -340.0), Vector2(155.0, -305.0),
-		Vector2(235.0, -235.0), Vector2(340.0, -180.0),
+		Vector2(235.0, -214.0), Vector2(275.0, -183.0), Vector2(340.0, -180.0),
 	]), 13.0, 22.0, false, false, 7.0)
 
 	# Parkway Foam & Shine loop (Midtown -> Parkway Car Wash -> North Ring & Arts)
-	var pk_pts := _pts_from_2d([Vector2(0.0, -360.0), Vector2(225.0, -430.0), Vector2(340.0, -180.0)], 1.5)
+	var pk_pts := _pts_from_2d([Vector2(0.0, -360.0), Vector2(72.0, -365.0), Vector2(225.0, -430.0), Vector2(340.0, -180.0)], 1.5)
 	_add_spline("parkway_wash_loop", pk_pts, 12.0, 22.0, false, false, 9.0)
 
 	_add_spline("oldtown_arts_ave", _pts_from_2d([
-		Vector2(340.0, -180.0), Vector2(385.0, -20.0), Vector2(315.0, 85.0), Vector2(340.0, 200.0),
+		Vector2(340.0, -180.0), Vector2(385.0, -20.0), Vector2(328.0, 85.0), Vector2(340.0, 200.0),
 	]), 12.0, 20.0, false, false, 7.0)
 
 	_add_spline("suburbs_foothill_rd", _pts_from_2d([
-		Vector2(340.0, -180.0), Vector2(530.0, -220.0), Vector2(640.0, -80.0),
+		Vector2(340.0, -180.0), Vector2(410.0, -184.0), Vector2(530.0, -220.0), Vector2(640.0, -80.0),
 		Vector2(640.0, 0.0), Vector2(525.0, 115.0), Vector2(340.0, 200.0),
 	]), 11.0, 20.0, false, false, 7.5)
 
 	# Eastside Bluffs & Eastgate Fuel loop (Eastside Suburbs -> Ring -> Bluffs -> Skywalk -> Eastgate -> Marina)
 	var eb_pts := _pts_from_2d([Vector2(640.0, -80.0)], 1.5)
 	eb_pts.append(_nearest_pt_on(Vector2(760.0, -80.0), ring_pts))
-	eb_pts.append_array(_pts_from_2d([Vector2(845.0, -80.0), Vector2(885.0, -185.0)], 1.5))
+	eb_pts.append_array(_pts_from_2d([Vector2(845.0, -80.0), Vector2(874.0, -163.0)], 1.5))
 	_add_spline("east_bluffs_link", eb_pts, 11.0, 20.0, false, false, 9.5)
 
 	var eg_pts := _pts_from_2d([Vector2(640.0, -80.0), Vector2(695.0, 195.0)], 1.5)
@@ -225,19 +225,21 @@ func _build_arterial_roads() -> void:
 	]), 13.0, 24.0, false, false, 7.5)
 
 	_add_spline("west_canyon_rd", _pts_from_2d([
-		Vector2(-560.0, -60.0), Vector2(-700.0, 95.0), Vector2(-735.0, 210.0),
-		Vector2(-700.0, 330.0), Vector2(-560.0, 395.0), Vector2(-560.0, 460.0),
+		Vector2(-560.0, -60.0), Vector2(-700.0, 95.0), Vector2(-705.0, 210.0),
+		Vector2(-673.0, 318.0), Vector2(-560.0, 355.0),
+		Vector2(-527.0, 374.0), Vector2(-525.0, 430.0),
 	]), 12.0, 25.0, false, false, 7.5)
 
-	# Canyon Jet Wash & Motorsport Park Infield link (smooth sweeping curve, no pit kink)
+	# Stay outside the closed race circuit and join West Canyon north of the hangar.
+	# West Canyon meets South Haul east of the hangar apron.
 	_add_spline("canyon_infield_link", _pts_from_2d([
 		Vector2(-560.0, -60.0),
 		Vector2(-590.0, 40.0),
-		Vector2(-608.0, 130.0),
-		Vector2(-605.0, 195.0),
-		Vector2(-584.0, 260.0),
-		Vector2(-566.0, 325.0),
-		Vector2(-560.0, 395.0),
+		Vector2(-636.0, 95.0),
+		Vector2(-671.0, 170.0),
+		Vector2(-670.0, 240.0),
+		Vector2(-610.0, 305.0),
+		Vector2(-560.0, 355.0),
 	]), 11.0, 20.0, false, false, 5.0)
 
 	# Westgate Liquor link (Westside Estates -> West Ring; smooth direct connector, no hairpin fold)
@@ -255,14 +257,19 @@ func _build_arterial_roads() -> void:
 	_add_spline("south_haul_west", shw_pts, 14.0, 24.0, false, false, 7.5)
 
 	var she_pts: Array[Vector3] = [bridge_ends[2][1] as Vector3]
-	she_pts.append_array(_pts_from_2d([Vector2(-115.0, 395.0), Vector2(-50.0, 440.0)]))
+	she_pts.append_array(_pts_from_2d([
+		# Leave bridge 2 tangent to the deck, then turn east of Harbor Freight.
+		Vector2(-88.0, 360.0), Vector2(-55.0, 380.0), Vector2(-50.0, 440.0),
+	]))
 	_add_spline("south_haul_east", she_pts, 14.0, 24.0, false, false, 7.5)
 
-	# Central Mid-Island Stop Links (Bridgeview Gas, Southside Pawn, Crossroads Pit Stop)
-	_add_spline("central_west_stops_link", _pts_from_2d([
+	# End the stops link at the bridge abutment. South Haul continues to the harbor.
+	var abutment := bridge_ends[2][1] as Vector3
+	var stops_link := _pts_from_2d([
 		Vector2(-131.4, -360.0), Vector2(-195.0, -145.0), Vector2(-155.0, 0.0),
-		Vector2(-175.0, 175.0), Vector2(-50.0, 440.0),
-	]), 11.0, 22.0, false, false, 9.0)
+		Vector2(-175.0, 175.0), Vector2(abutment.x, abutment.z),
+	])
+	_add_spline("central_west_stops_link", stops_link, 11.0, 22.0, false, false, 9.0)
 
 	_add_spline("crossroads_bayfront_link", _pts_from_2d([
 		Vector2(0.0, 110.0), Vector2(155.0, 340.0), Vector2(185.0, 585.0),
@@ -271,19 +278,39 @@ func _build_arterial_roads() -> void:
 	# 7) Scenic Coastal Landmark Access Spurs from nearest Coastal Ring point
 	const COAST_SPUR_TARGETS := [
 		["spur_mystery_pier", 910.0, 195.0],
-		["spur_shipwreck_cove", 130.0, 860.0],
-		["spur_thunder_arch", -400.0, 745.0],
+		["spur_shipwreck_cove", 140.0, 860.0],
+		["spur_thunder_arch", -410.0, 765.0],
 		["spur_smuggler_cave", -815.0, 395.0],
-		["spur_basalt_stacks", -825.0, -155.0],
+		["spur_basalt_stacks", -850.0, -155.0],
 		["spur_highlands_falls", -605.0, -605.0],
 		["spur_blacksand_spit", -195.0, -875.0],
-		["spur_glowworm_cave", 310.0, -845.0],
+		["spur_glowworm_cave", 315.0, -860.0],
 		["spur_twin_falls", 680.0, -530.0],
 	]
+	var ring := _roads_root.get_node("Road_coastal_ring_highway") as RoadSpline3D
 	for sp: Array in COAST_SPUR_TARGETS:
 		var tx := float(sp[1])
 		var tz := float(sp[2])
 		var anchor := _nearest_pt_on(Vector2(tx, tz), ring_pts)
+		# Prefer a level turnout within one control-point interval. A steep
+		# cross slope leaves a step across the mouth of a flat spur.
+		var best_cost := INF
+		var turnout := anchor
+		var deck := ring.baked_surface_pts
+		for i in range(2, deck.size() - 2):
+			var shift := Vector2(deck[i].x - anchor.x, deck[i].z - anchor.z).length()
+			if shift > 60.0:
+				continue
+			var rise := 0.0
+			for j in range(i - 2, i + 3):
+				rise = maxf(rise, absf(deck[j].y - deck[i].y))
+			# Treat variation under deck tolerance as level, then prefer
+			# a shorter detour (10 m per 0.1 m of additional rise).
+			var cost := maxf(0.12, rise) + shift * 0.01
+			if cost < best_cost:
+				turnout = deck[i] - Vector3.UP * ring.surface_y_offset
+				best_cost = cost
+		anchor = turnout
 		var end_pt := Vector3(tx, _sample_road_y(tx, tz, 1.5), tz)
 		if anchor.distance_to(end_pt) > 25.0:
 			_add_spline(str(sp[0]), [anchor, end_pt], 9.5, 18.0, false, false, 10.0, true, 7.2)
@@ -375,6 +402,22 @@ func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 	rs.conform_to_terrain = conform
 	rs.trim_start_m = trim_start
 	rs.curve = RoadSpline3D.make_smooth_curve(pts, closed)
+	# Keep the main deck level through side-road mouths, including the apron.
+	match id:
+		"coastal_ring_highway":
+			# North approaches and the Glowworm Cave turnoff.
+			rs.level_turns = [_nearest_pt_on(Vector2(0, -700), pts), _nearest_pt_on(Vector2(65, -680), pts),
+				Vector3(208, 0, -685)]
+		"highlands_scenic_road":
+			rs.level_turns = [pts[3], pts[7]]
+		"suburbs_foothill_rd":
+			rs.level_turns = [pts[1]]
+		"river_bridge_0":
+			rs.level_turns = [pts[0]]
+		"central_ns_boulevard":
+			rs.level_turns = [Vector3(0, 0, -552)]
+		"river_bridge_1", "river_bridge_2":
+			rs.level_turns = [pts[-1]]
 	var refs: Array = []
 	for ch in _roads_root.get_children():
 		if ch is RoadSpline3D:

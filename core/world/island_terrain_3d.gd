@@ -78,7 +78,7 @@ const ROADSIDE_PADS := [
 	[-215.0, -485.0, 18.0, 22.0],
 	[-645.0, -265.0, 18.0, 22.0],
 	[-765.0, -95.0, 18.0, 22.0],
-	[-610.0, 165.0, 18.0, 22.0],
+	[-635.0, 130.0, 18.0, 22.0],
 	[-355.0, 295.0, 18.0, 22.0],
 	[-195.0, -145.0, 18.0, 22.0],
 	[-175.0, 175.0, 18.0, 22.0],
@@ -214,6 +214,11 @@ func _sample_base_height(x: float, z: float) -> float:
 			var w := 1.0 - clampf((d - r_flat) / r_blend, 0.0, 1.0)
 			w = smoothstep(0.0, 1.0, w)
 			h = lerpf(h, target_h, w)
+
+	# The Eastside blend overlaps the east end of Arts' fixed-height avenue.
+	var arts_edge := Vector2(maxf(absf(x - 340.0) - 138.0, 0.0), z + 180.0).length()
+	if arts_edge < 40.0:
+		h = lerpf(1.5, h, smoothstep(18.0, 40.0, arts_edge))
 
 	# 3b) Local flat pads for dead-space roadside stops
 	for rpad: Array in ROADSIDE_PADS:

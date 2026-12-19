@@ -154,6 +154,7 @@ function Invoke-AuditStage {
         }
         $marker = ""
         if ($Name -eq "check") {
+            $start.EnvironmentVariables["DEMO_STAGE"] = "check"
             $options += @("--quit", "--check-only")
         } elseif ($Scene) {
             $options += $Scene

@@ -60,6 +60,9 @@ func _ready() -> void:
 	add_child(_weather_player)
 
 	SettingsManager._apply_audio()
+	# The one-frame startup check exits before the mixer can release looping streams.
+	if OS.get_environment("DEMO_STAGE") == "check":
+		_muted = true
 	if GameSession.weather_changed.connect(set_weather_ambience) != OK:
 		push_warning("AudioManager: failed to connect weather_changed")
 	set_weather_ambience(GameSession.weather)
