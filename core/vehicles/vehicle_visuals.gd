@@ -568,7 +568,10 @@ static func apply_lod_culling(root: Node, max_dist := 180.0, cast_shadows := tru
 
 	for gi: GeometryInstance3D in instances:
 		var eff_dist := max_dist
-		gi.lod_bias = 0.5 if low_q else 1.0
+		# Low quality pairs a 3.0 viewport LOD threshold with this bias. 0.5 on car
+		# bodies collapsed close-up panels (mashed pickup rear); keep bodies near
+		# full detail and only thin out wheels.
+		gi.lod_bias = (2.0 if cast_shadows else 0.5) if low_q else 1.0
 		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if not cast_shadows:
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -624,6 +627,12 @@ static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, whe
 		var wz := -float(gpos[2]) if is_backwards else float(gpos[2])
 		w.wheel_radius = radius
 		w.wheel_rest_length = 0.24 if not is_bike else 0.18
+		# A bike's two wheels must share the centerline. Catalog sockets come from
+		# wheel-mesh centroids, which brake discs and sprockets pull off-centre
+		# (motorcycle_sport: front 7 cm one way, rear 12 cm the other), and an
+		# off-centre driven wheel yaws the bike into spins.
+		if is_bike:
+			wx = 0.0
 		w.position = Vector3(wx, float(gpos[1]) + w.wheel_rest_length, wz)
 		w.use_as_steering = (wz > 0.0) if is_backwards else (slot in ["FL", "FR", "F", "Front"])
 		w.use_as_traction = (wz <= 0.0) if is_backwards else (slot in ["RL", "RR", "ML", "MR", "R", "Rear"])

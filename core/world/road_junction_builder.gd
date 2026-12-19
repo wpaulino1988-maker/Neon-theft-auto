@@ -9,6 +9,8 @@ extends Node3D
 const PAD_Y_BIAS: float = 0.008
 const COLLIDER_Y_OFFSET: float = -PAD_Y_BIAS
 const DECK_THICKNESS_M: float = 0.8
+const FLANGE_WIDTH_M: float = 1.6
+const FLANGE_DROP_M: float = 0.65
 const STOP_LINE_WIDTH_M: float = 0.45
 const STOP_LINE_Y_BIAS: float = 0.018
 const MIN_APRON_NORMAL_Y: float = 0.85
@@ -106,8 +108,17 @@ func rebuild_junctions(
 		out_dir.y = 0.0
 		if out_dir.length_squared() < 0.0001:
 			continue
-		_append_oriented_tri(shell_faces, ea, eb, ea + deck_drop, out_dir)
-		_append_oriented_tri(shell_faces, eb, eb + deck_drop, ea + deck_drop, out_dir)
+		# Sloped flange down to the carved grass (matches the road shoulders) instead
+		# of a vertical wall, so cars and people can leave and rejoin the junction.
+		var out_n: Vector3 = out_dir.normalized()
+		var fa: Vector3 = ea + out_n * FLANGE_WIDTH_M + Vector3(0.0, -FLANGE_DROP_M, 0.0)
+		var fb: Vector3 = eb + out_n * FLANGE_WIDTH_M + Vector3(0.0, -FLANGE_DROP_M, 0.0)
+		_append_oriented_tri(shell_faces, ea, eb, fa, Vector3.UP + out_n)
+		_append_oriented_tri(shell_faces, fa, eb, fb, Vector3.UP + out_n)
+		_append_oriented_tri(shell_faces, fa, fb, fa + deck_drop, out_n)
+		_append_oriented_tri(shell_faces, fb, fb + deck_drop, fa + deck_drop, out_n)
+		_append_oriented_tri(shell_faces, ea + deck_drop, eb + deck_drop, fa + deck_drop, Vector3.DOWN)
+		_append_oriented_tri(shell_faces, fa + deck_drop, eb + deck_drop, fb + deck_drop, Vector3.DOWN)
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
 	shape.backface_collision = false
 	shape.set_faces(shell_faces)

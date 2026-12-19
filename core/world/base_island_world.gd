@@ -456,14 +456,16 @@ func _build_roadside_stops() -> void:
 	var stops_root := Node3D.new()
 	stops_root.name = "_RoadsideStops"
 	add_child(stops_root)
+	var road_pts := _dense_road_points()
 	for spec: Array in ROADSIDE_STOPS:
-		var sx: float = float(spec[3])
-		var sz: float = float(spec[4])
+		var spot := _roadside_lot(Vector2(float(spec[3]), float(spec[4])), road_pts)
+		var sx: float = spot.x
+		var sz: float = spot.y
 		var stop := HeroRoadsideStop.new()
 		stop.name = "Stop_" + str(spec[0])
 		stop.configure(str(spec[0]), str(spec[1]), int(spec[2]), Color.hex(int(spec[5]) * 256 + 255))
 		stop.position = Vector3(sx, _sample_y(sx, sz), sz)
-		stop.rotation.y = _yaw_toward_nearest_road(Vector2(sx, sz))
+		stop.rotation.y = _yaw_toward_dense_road(spot, road_pts)
 		stops_root.add_child(stop)
 	_batch_roadside_stop_meshes(stops_root)
 
@@ -576,6 +578,73 @@ func _batch_roadside_stop_meshes(stops_root: Node3D) -> void:
 	for mi in to_free:
 		if is_instance_valid(mi):
 			mi.free()
+
+## Every baked road surface point as [Vector2 xz, float half_width, Vector2 tangent].
+func _dense_road_points() -> Array:
+	var out: Array = []
+	if _roads_root == null:
+		return out
+	for ch in _roads_root.get_children():
+		var rs := ch as RoadSpline3D
+		if rs == null:
+			continue
+		var bp := rs.baked_surface_pts
+		for i in bp.size():
+			var a := bp[maxi(i - 1, 0)]
+			var b := bp[mini(i + 1, bp.size() - 1)]
+			var t := Vector2(b.x - a.x, b.z - a.z)
+			t = t.normalized() if t.length_squared() > 0.0001 else Vector2(0.0, 1.0)
+			out.append([Vector2(bp[i].x, bp[i].z), rs.road_width * 0.5, t])
+	return out
+
+## Roadside stops are authored at road waypoints, which put some of them in the
+## carriageway. Move a stop that overlaps any road onto the nearest clear lot
+## beside it (stays well inside the 60 m reachability gate).
+func _roadside_lot(pos: Vector2, road_pts: Array) -> Vector2:
+	const LOT_CLEAR_M := 12.0
+	if road_pts.is_empty() or _lot_is_clear(pos, road_pts, LOT_CLEAR_M):
+		return pos
+	var best_i := 0
+	var best_d := 1e12
+	for i in road_pts.size():
+		var d := pos.distance_squared_to(road_pts[i][0] as Vector2)
+		if d < best_d:
+			best_d = d
+			best_i = i
+	var rp: Vector2 = road_pts[best_i][0]
+	var away := pos - rp
+	if away.length_squared() < 1.0:
+		var t: Vector2 = road_pts[best_i][2]
+		away = Vector2(t.y, -t.x)
+	away = away.normalized()
+	for dist in range(14, 46, 2):
+		for side: float in [1.0, -1.0]:
+			var cand := rp + away * side * float(dist)
+			if _lot_is_clear(cand, road_pts, LOT_CLEAR_M):
+				return cand
+	return pos
+
+func _lot_is_clear(pos: Vector2, road_pts: Array, clear_m: float) -> bool:
+	for rp: Array in road_pts:
+		var lim: float = float(rp[1]) + clear_m
+		if pos.distance_squared_to(rp[0] as Vector2) < lim * lim:
+			return false
+	return true
+
+func _yaw_toward_dense_road(pos2d: Vector2, road_pts: Array) -> float:
+	if road_pts.is_empty():
+		return _yaw_toward_nearest_road(pos2d)
+	var best_d := 1e12
+	var best_pt := Vector2.ZERO
+	for rp: Array in road_pts:
+		var d := pos2d.distance_squared_to(rp[0] as Vector2)
+		if d < best_d:
+			best_d = d
+			best_pt = rp[0]
+	var delta := best_pt - pos2d
+	if delta.length_squared() < 1.0:
+		return 0.0
+	return atan2(delta.x, delta.y)
 
 func _yaw_toward_nearest_road(pos2d: Vector2) -> float:
 	var best_d := 1e12

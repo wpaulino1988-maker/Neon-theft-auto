@@ -27,6 +27,14 @@
 - README rewritten for Windows-only Neon Theft Auto; stale `game.gd`/`world.gd` comments fixed in `car_mesh.gd`; `CODE_INDEX.tsv` rows pruned by hand (run `rebuild_indexes.cmd`).
 - **Verify before merge:** open the editor once so it drops the removed plugins, then the full check order below. Expect identical audit numbers.
 
+## Playtest fixes on the same branch (Claude, 2026-12-19, NOT yet verified)
+
+- Road edges: `RoadSpline3D` collider now has sloped shoulders matching the visual embankment (down to the carved grass, max 3 m drop, slope <= 0.45) instead of a flat +0.45 m deck lip and 0.8 m vertical wall; junction aprons got 1.6 m / 0.65 m sloped flanges. Deck stays 0.8 m thick below the shoulder foot.
+- Roadside stops authored on road waypoints (e.g. `stop_wash_bayfront` in a junction) are moved to the nearest clear lot (>= road half-width + 12 m from every road).
+- Bikes: physics wheels forced to x = 0 (catalog sockets off-centre up to 12 cm on `motorcycle_sport`).
+- Low quality: vehicle body `lod_bias` 0.5 -> 2.0 (wheels stay 0.5) to stop mashed close-up panels.
+- Fish spawn fully submerged (skip water shallower than 1 m); ducks float at y = 0. F3 overlay shows player position.
+
 ## What is left (from OpenAI Codex plan)
 
 1. **P0.3 — Two-way repaired-road playtest** (dry daylight, then rain at night with chase camera; extend `tests/demo/vehicles.gd` + live human drive): `river_bridge_2` + `south_haul_east`, `west_canyon_rd` + `canyon_infield_link`, `highlands_scenic_road`, full `coastal_ring_highway` (9 spurs).

@@ -234,6 +234,8 @@ func _update_debug_overlay(delta: float) -> void:
 	var vx: Dictionary = _dbg_stats(cm)
 	var avg_ms := (_dbg_dt_sum / maxf(1.0, float(_dbg_frames))) * 1000.0
 	var district: String = GameSession.current_district
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else GameSession.player
+	var ppos: Vector3 = pawn.global_position if is_instance_valid(pawn) else Vector3.ZERO
 	_dbg_label.text = (
 		"FPS %d  |  Frame %.2f ms avg / %.2f ms max\n"
 		+ "Process %.2f ms  |  Physics %.2f ms\n"
@@ -241,7 +243,7 @@ func _update_debug_overlay(delta: float) -> void:
 		+ "Nodes %d  |  Orphans %d\n"
 		+ "Traffic A:%d P:%d (T0:%d T1:%d)  |  Peds A:%d P:%d (T0:%d T1:%d)\n"
 		+ "Wildlife A:%d P:%d  |  Police A:%d P:%d (T0:%d T1:%d)  |  VFX A:%d P:%d\n"
-		+ "District: %s  [F3]"
+		+ "District: %s  |  Pos %.0f, %.0f, %.0f  [F3]"
 	) % [
 		int(Performance.get_monitor(Performance.TIME_FPS)), avg_ms, _dbg_dt_max * 1000.0,
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
@@ -256,7 +258,7 @@ func _update_debug_overlay(delta: float) -> void:
 		int(wl.get("active", 0)), int(wl.get("pooled", 0)),
 		int(pl.get("active", 0)), int(pl.get("pooled", 0)), int(pl.get("t0", 0)), int(pl.get("t1", 0)),
 		int(vx.get("active", 0)), int(vx.get("pooled", 0)),
-		district,
+		district, ppos.x, ppos.y, ppos.z,
 	]
 	_dbg_frames = 0
 	_dbg_dt_sum = 0.0

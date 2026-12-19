@@ -205,11 +205,21 @@ func _sync_wildlife() -> void:
 			continue
 		if is_aquatic and sy > 0.8:
 			continue
+		# Water surface is y = 0. Ducks float on it; fish stay fully submerged
+		# (their school mesh is ~1 m tall), so skip water too shallow to hide them.
+		var ay: float = sy
+		if is_aquatic:
+			if species == "wildlife_duck_animated":
+				ay = 0.0
+			else:
+				if sy > -1.0:
+					continue
+				ay = clampf(sy + 0.35, -2.5, -0.85)
 		var pool: NodePool = _get_species_pool(species)
 		var inst: Node3D = pool.acquire() as Node3D
 		if inst == null:
 			continue
-		inst.global_position = Vector3(sx, maxf(sy, -0.6) if is_aquatic else sy, sz)
+		inst.global_position = Vector3(sx, ay, sz)
 		inst.rotation.y = randf_range(0.0, TAU)
 		var sp_d2: float = dist * dist
 		_set_animal_shadow(inst, not is_low or sp_d2 <= SHADOW_DIST_SQ)

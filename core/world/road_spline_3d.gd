@@ -268,11 +268,19 @@ func rebuild() -> void:
 	for i in range(pts.size()):
 		baked_surface_pts[i] = to_global(pts[i])
 
+	# Sloped shoulders: one outer point per side per row, shared by the visual
+	# embankment and the collider so the drivable/walkable surface matches what is
+	# drawn. The shoulder reaches down to the (carved) grass instead of ending in
+	# a vertical collider wall, so cars and people can roll off and back on.
+	var shoulder_l: Array[Vector3] = []
+	var shoulder_r: Array[Vector3] = []
+	for i in pts.size():
+		shoulder_l.append(_shoulder_point(pts[i], -rights[i], half_w, island_terrain, wr_terrain))
+		shoulder_r.append(_shoulder_point(pts[i], rights[i], half_w, island_terrain, wr_terrain))
+
 	# Build indexed asphalt mesh with sloped side embankments (4 verts per row)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var skirt_w := half_w + 1.6
-	var skirt_drop := Vector3(0.0, -0.65, 0.0)
 	var dist_m := 0.0
 
 	for i in pts.size():
@@ -286,7 +294,7 @@ func rebuild() -> void:
 		var v := dist_m / 8.0
 		st.set_normal(n_left)
 		st.set_uv(Vector2(-0.15, v))
-		st.add_vertex(p - r * skirt_w + skirt_drop)
+		st.add_vertex(shoulder_l[i])
 		st.set_normal(u)
 		st.set_uv(Vector2(0.0, v))
 		st.add_vertex(p - r * half_w)
@@ -295,7 +303,7 @@ func rebuild() -> void:
 		st.add_vertex(p + r * half_w)
 		st.set_normal(n_right)
 		st.set_uv(Vector2(1.15, v))
-		st.add_vertex(p + r * skirt_w + skirt_drop)
+		st.add_vertex(shoulder_r[i])
 
 	for i in range(pts.size() - 1):
 		var base := i * 4
@@ -326,69 +334,82 @@ func rebuild() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-	# Closed volumetric 0.8m-thick ConcavePolygonShape3D deck shell:
-	# exact top deck (+Y), bottom deck (-Y at -0.8m), and outer perimeter side skirts ONLY
-	# (zero internal vertical walls between segments, preventing horizontal seam normals).
+	# Closed volumetric ConcavePolygonShape3D shell: exact top deck (+Y) out to the
+	# asphalt edge, sloped shoulders that match the visual embankment down to the
+	# grass, outer skirts 0.8m deep below the shoulder foot (buried under terrain),
+	# and a bottom face. No internal walls between segments.
 	const DECK_THICKNESS_M := 0.8
 	var body := StaticBody3D.new()
 	body.name = "RoadCollider"
 	body.collision_layer = PhysicsLayers.STATIC
 	body.collision_mask = 0
 	body.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-	var col_half_w := half_w + 0.45
 	var col_pts: Array[Vector3] = pts.duplicate()
-	var col_rights: Array[Vector3] = rights.duplicate()
+	var col_sl: Array[Vector3] = shoulder_l.duplicate()
+	var col_sr: Array[Vector3] = shoulder_r.duplicate()
 	if not closed_loop and col_pts.size() >= 2:
 		var fwd_s := (col_pts[1] - col_pts[0])
 		fwd_s.y = 0.0
 		if fwd_s.length_squared() > 0.0001:
-			col_pts[0] -= fwd_s.normalized() * 0.65
-		var fwd_e := (col_pts[col_pts.size() - 1] - col_pts[col_pts.size() - 2])
+			var ext_s := fwd_s.normalized() * 0.65
+			col_pts[0] -= ext_s
+			col_sl[0] -= ext_s
+			col_sr[0] -= ext_s
+		var last := col_pts.size() - 1
+		var fwd_e := (col_pts[last] - col_pts[last - 1])
 		fwd_e.y = 0.0
 		if fwd_e.length_squared() > 0.0001:
-			col_pts[col_pts.size() - 1] += fwd_e.normalized() * 0.65
+			var ext_e := fwd_e.normalized() * 0.65
+			col_pts[last] += ext_e
+			col_sl[last] += ext_e
+			col_sr[last] += ext_e
 	var deck_drop := Vector3(0.0, -DECK_THICKNESS_M, 0.0)
 	var col_faces := PackedVector3Array()
 	var n_col := col_pts.size()
 	for i in range(n_col - 1):
-		var p0 := col_pts[i]
-		var p1 := col_pts[i + 1]
-		var r0 := col_rights[i] * col_half_w
-		var r1 := col_rights[i + 1] * col_half_w
-		var l0 := p0 - r0
-		var rr0 := p0 + r0
-		var l1 := p1 - r1
-		var rr1 := p1 + r1
-		var l0b := l0 + deck_drop
-		var rr0b := rr0 + deck_drop
-		var l1b := l1 + deck_drop
-		var rr1b := rr1 + deck_drop
+		var r0 := rights[i] * half_w
+		var r1 := rights[i + 1] * half_w
+		var l0 := col_pts[i] - r0
+		var rr0 := col_pts[i] + r0
+		var l1 := col_pts[i + 1] - r1
+		var rr1 := col_pts[i + 1] + r1
+		var sl0 := col_sl[i]
+		var sl1 := col_sl[i + 1]
+		var sr0 := col_sr[i]
+		var sr1 := col_sr[i + 1]
+		var sl0b := sl0 + deck_drop
+		var sl1b := sl1 + deck_drop
+		var sr0b := sr0 + deck_drop
+		var sr1b := sr1 + deck_drop
+		var out_l := -(rights[i] + rights[i + 1])
+		var out_r := -out_l
 		# Top deck (+Y outward)
 		_append_oriented_tri(col_faces, l0, l1, rr0, Vector3.UP)
 		_append_oriented_tri(col_faces, rr0, l1, rr1, Vector3.UP)
-		# Bottom deck (-Y outward)
-		_append_oriented_tri(col_faces, l0b, l1b, rr0b, Vector3.DOWN)
-		_append_oriented_tri(col_faces, rr0b, l1b, rr1b, Vector3.DOWN)
-		# Outer left & right vertical side skirts ONLY (no internal cross-segment walls)
-		var out_l := -(col_rights[i] + col_rights[i + 1])
-		var out_r := -out_l
-		_append_oriented_tri(col_faces, l0, l0b, l1, out_l)
-		_append_oriented_tri(col_faces, l1, l0b, l1b, out_l)
-		_append_oriented_tri(col_faces, rr0, rr1, rr0b, out_r)
-		_append_oriented_tri(col_faces, rr1, rr1b, rr0b, out_r)
+		# Sloped shoulders (up and outward)
+		_append_oriented_tri(col_faces, sl0, sl1, l0, Vector3.UP + out_l)
+		_append_oriented_tri(col_faces, l0, sl1, l1, Vector3.UP + out_l)
+		_append_oriented_tri(col_faces, rr0, rr1, sr0, Vector3.UP + out_r)
+		_append_oriented_tri(col_faces, sr0, rr1, sr1, Vector3.UP + out_r)
+		# Outer skirts below the shoulder foot (buried)
+		_append_oriented_tri(col_faces, sl0, sl0b, sl1, out_l)
+		_append_oriented_tri(col_faces, sl1, sl0b, sl1b, out_l)
+		_append_oriented_tri(col_faces, sr0, sr1, sr0b, out_r)
+		_append_oriented_tri(col_faces, sr1, sr1b, sr0b, out_r)
+		# Bottom (-Y outward)
+		_append_oriented_tri(col_faces, sl0b, sl1b, sr0b, Vector3.DOWN)
+		_append_oriented_tri(col_faces, sr0b, sl1b, sr1b, Vector3.DOWN)
 	if not closed_loop and n_col >= 2:
-		var r_s := col_rights[0] * col_half_w
-		var sl := col_pts[0] - r_s
-		var sr := col_pts[0] + r_s
-		var out_s := col_pts[0] - col_pts[1]
-		_append_oriented_tri(col_faces, sl, sr, sl + deck_drop, out_s)
-		_append_oriented_tri(col_faces, sr, sr + deck_drop, sl + deck_drop, out_s)
-		var r_e := col_rights[n_col - 1] * col_half_w
-		var el := col_pts[n_col - 1] - r_e
-		var er := col_pts[n_col - 1] + r_e
-		var out_e := col_pts[n_col - 1] - col_pts[n_col - 2]
-		_append_oriented_tri(col_faces, el, er, el + deck_drop, out_e)
-		_append_oriented_tri(col_faces, er, er + deck_drop, el + deck_drop, out_e)
+		for cap: Array in [[0, col_pts[0] - col_pts[1]], [n_col - 1, col_pts[n_col - 1] - col_pts[n_col - 2]]]:
+			var ci: int = cap[0]
+			var out_c: Vector3 = cap[1]
+			var rc := rights[ci] * half_w
+			var ring: Array[Vector3] = [
+				col_pts[ci] - rc, col_pts[ci] + rc, col_sr[ci],
+				col_sr[ci] + deck_drop, col_sl[ci] + deck_drop, col_sl[ci],
+			]
+			for k in range(1, ring.size() - 1):
+				_append_oriented_tri(col_faces, ring[0], ring[k], ring[k + 1], out_c)
 	var col_shape := ConcavePolygonShape3D.new()
 	col_shape.backface_collision = false
 	col_shape.set_faces(col_faces)
@@ -426,6 +447,29 @@ func rebuild() -> void:
 				"speed_limit": speed_limit_mps,
 				"width": road_width * 0.5,
 			})
+
+## Outer foot of the sloped shoulder beside one asphalt edge. Default is the
+## original 1.6m-wide, 0.65m-drop embankment; where the grass sits lower it
+## reaches down to the grass (capped at 3m, keeping the slope <= ~0.45).
+func _shoulder_point(p: Vector3, out_dir: Vector3, half_w: float, island_terrain: IslandTerrain3D, wr_terrain: Node) -> Vector3:
+	const BASE_W := 1.6
+	const BASE_DROP := 0.65
+	const MAX_DROP := 3.0
+	const MAX_SLOPE := 0.45
+	var drop := BASE_DROP
+	if conform_to_terrain:
+		var foot := to_global(p + out_dir * (half_w + BASE_W))
+		var ty := -999.0
+		if island_terrain != null:
+			ty = island_terrain.sample_height(foot.x, foot.z)
+		elif wr_terrain != null and wr_terrain.has_method("get_terrain_height"):
+			ty = float(wr_terrain.call("get_terrain_height", foot.x, foot.z))
+		if ty > -900.0:
+			var below := to_global(p).y - ty + 0.08
+			if below > BASE_DROP and below <= MAX_DROP:
+				drop = below
+	var width := maxf(BASE_W, drop / MAX_SLOPE)
+	return p + out_dir * (half_w + width) + Vector3(0.0, -drop, 0.0)
 
 static func _append_oriented_tri(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, outward_dir: Vector3) -> void:
 	var n := (c - a).cross(b - a)
