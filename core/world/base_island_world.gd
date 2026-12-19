@@ -25,6 +25,8 @@ const ROADSIDE_STOPS := [
 	["stop_wash_parkway", "Parkway Foam & Shine", 1, 225.0, -430.0, 0x22EEFF],
 ]
 
+const STOP_SETBACK_M := 14.0
+
 var _roads_root: Node3D
 var _road_samples_2d: Array[Vector2] = []
 
@@ -457,6 +459,12 @@ func _build_roadside_stops() -> void:
 	stops_root.name = "_RoadsideStops"
 	add_child(stops_root)
 	var road_pts := _dense_road_points()
+	var old_drives := get_node_or_null("_RoadsideDriveways")
+	if old_drives != null:
+		old_drives.queue_free()
+	var drive_root := Node3D.new()
+	drive_root.name = "_RoadsideDriveways"
+	add_child(drive_root)
 	for spec: Array in ROADSIDE_STOPS:
 		var spot := _roadside_lot(Vector2(float(spec[3]), float(spec[4])), road_pts)
 		var sx: float = spot.x
@@ -467,6 +475,7 @@ func _build_roadside_stops() -> void:
 		stop.position = Vector3(sx, _sample_y(sx, sz), sz)
 		stop.rotation.y = _yaw_toward_dense_road(spot, road_pts)
 		stops_root.add_child(stop)
+		_build_stop_driveway(drive_root, stop.position, road_pts)
 	_batch_roadside_stop_meshes(stops_root)
 
 func _is_low_quality() -> bool:
@@ -579,7 +588,7 @@ func _batch_roadside_stop_meshes(stops_root: Node3D) -> void:
 		if is_instance_valid(mi):
 			mi.free()
 
-## Every baked road surface point as [Vector2 xz, float half_width, Vector2 tangent].
+## Every baked road surface point as [Vector2 xz, float half_width, Vector2 tangent, float y].
 func _dense_road_points() -> Array:
 	var out: Array = []
 	if _roads_root == null:
@@ -594,16 +603,33 @@ func _dense_road_points() -> Array:
 			var b := bp[mini(i + 1, bp.size() - 1)]
 			var t := Vector2(b.x - a.x, b.z - a.z)
 			t = t.normalized() if t.length_squared() > 0.0001 else Vector2(0.0, 1.0)
-			out.append([Vector2(bp[i].x, bp[i].z), rs.road_width * 0.5, t])
+			out.append([Vector2(bp[i].x, bp[i].z), rs.road_width * 0.5, t, bp[i].y])
 	return out
 
-## Roadside stops are authored at road waypoints, which put some of them in the
-## carriageway. Move a stop that overlaps any road onto the nearest clear lot
-## beside it (stays well inside the 60 m reachability gate).
+## Roadside stops were authored at road waypoints, which left some in the
+## carriageway and others out in open grass. Every stop is now set back a fixed
+## distance from its nearest road, on a lot clear of all roads, so a short
+## driveway can join it to the road (well inside the 60 m reachability gate).
 func _roadside_lot(pos: Vector2, road_pts: Array) -> Vector2:
-	const LOT_CLEAR_M := 12.0
-	if road_pts.is_empty() or _lot_is_clear(pos, road_pts, LOT_CLEAR_M):
+	if road_pts.is_empty():
 		return pos
+	var best_i := _nearest_road_index(pos, road_pts)
+	var rp: Vector2 = road_pts[best_i][0]
+	var hw: float = road_pts[best_i][1]
+	var away := pos - rp
+	if away.length_squared() < 1.0:
+		var t: Vector2 = road_pts[best_i][2]
+		away = Vector2(t.y, -t.x)
+	away = away.normalized()
+	var start := int(ceil(hw + STOP_SETBACK_M))
+	for dist in range(start, start + 24, 2):
+		for side: float in [1.0, -1.0]:
+			var cand := rp + away * side * float(dist)
+			if _lot_is_clear(cand, road_pts, STOP_SETBACK_M - 0.5):
+				return cand
+	return pos
+
+func _nearest_road_index(pos: Vector2, road_pts: Array) -> int:
 	var best_i := 0
 	var best_d := 1e12
 	for i in road_pts.size():
@@ -611,18 +637,52 @@ func _roadside_lot(pos: Vector2, road_pts: Array) -> Vector2:
 		if d < best_d:
 			best_d = d
 			best_i = i
-	var rp: Vector2 = road_pts[best_i][0]
-	var away := pos - rp
-	if away.length_squared() < 1.0:
-		var t: Vector2 = road_pts[best_i][2]
-		away = Vector2(t.y, -t.x)
-	away = away.normalized()
-	for dist in range(14, 46, 2):
-		for side: float in [1.0, -1.0]:
-			var cand := rp + away * side * float(dist)
-			if _lot_is_clear(cand, road_pts, LOT_CLEAR_M):
-				return cand
-	return pos
+	return best_i
+
+## Sloped concrete driveway from the nearest road edge to the stop's forecourt.
+func _build_stop_driveway(parent: Node3D, stop_pos: Vector3, road_pts: Array) -> void:
+	if road_pts.is_empty():
+		return
+	var spot := Vector2(stop_pos.x, stop_pos.z)
+	var rp: Array = road_pts[_nearest_road_index(spot, road_pts)]
+	var road_xz: Vector2 = rp[0]
+	var dir2 := spot - road_xz
+	if dir2.length_squared() < 1.0:
+		return
+	dir2 = dir2.normalized()
+	var edge2 := road_xz + dir2 * (float(rp[1]) - 0.3)
+	var front2 := spot - dir2 * 4.0
+	var a := Vector3(edge2.x, float(rp[3]), edge2.y)
+	var b := Vector3(front2.x, stop_pos.y + 0.05, front2.y)
+	var v := b - a
+	var length := v.length()
+	if length < 1.0:
+		return
+	var z_axis := v / length
+	var x_axis := Vector3.UP.cross(z_axis).normalized()
+	var y_axis := z_axis.cross(x_axis).normalized()
+	var size := Vector3(8.0, 0.4, length + 0.6)
+	var xf := Transform3D(Basis(x_axis, y_axis, z_axis), (a + b) * 0.5 - y_axis * (size.y * 0.5))
+	var body := StaticBody3D.new()
+	body.name = "Driveway"
+	body.collision_layer = PhysicsLayers.STATIC
+	body.collision_mask = 0
+	body.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+	body.transform = xf
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	body.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = Build.matte(Color(0.46, 0.47, 0.49), 0.85)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 260.0
+	body.add_child(mi)
+	parent.add_child(body)
 
 func _lot_is_clear(pos: Vector2, road_pts: Array, clear_m: float) -> bool:
 	for rp: Array in road_pts:

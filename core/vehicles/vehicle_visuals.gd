@@ -43,7 +43,8 @@ const _LOW_WHEEL_MIN_EXTENT_M := 0.14
 const _LOW_MULTI_SURFACE_REBUILD_MIN := 4
 const BODY_Y_OFFSETS := {}
 const BACKWARDS_MODELS := [
-	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus", "bmw_e36_m3",
+	# bmw_e36_m3 removed 2026-12-19: playtest shows its GLB already faces +Z.
+	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus",
 	"lamborghini_countach", "toyota_ae86", "toyota_celica",
 	"scooter",
 ]

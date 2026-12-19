@@ -13,7 +13,7 @@ const RING := "coastal_ring_highway"
 # Imported body axes are TEST fixtures, separate from the runtime flip logic.
 # Review new/replaced GLBs in profile. Unlisted sources follow catalog +Z.
 const SOURCE_MINUS_Z := [
-	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus", "bmw_e36_m3",
+	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus",
 	"lamborghini_countach", "toyota_ae86", "toyota_celica",
 ]
 

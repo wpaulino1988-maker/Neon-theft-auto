@@ -20,6 +20,8 @@ const AudioBusBootstrapScript := preload("res://modules/audio/audio_bus_bootstra
 const ReverbZoneControllerScript := preload("res://modules/audio/reverb_zone_controller.gd")
 const SurfaceTireAudioScript := preload("res://modules/audio/surface_tire_audio.gd")
 const AmbientVFXRigScript := preload("res://modules/vfx/ambient_vfx_rig.gd")
+const AmbientZoneDirectorScript := preload("res://modules/audio/ambient_zone_director.gd")
+const AmbientOneshotSpawnerScript := preload("res://modules/audio/ambient_oneshot_spawner.gd")
 const VehicleWheelVFXScript := preload("res://modules/vfx/vehicle_wheel_vfx.gd")
 
 @onready var world: Node3D = $BaseIslandWorld
@@ -48,6 +50,9 @@ func _ready() -> void:
 			modules_root.add_child(gm)
 		_ensure_module(modules_root, "AudioBusBootstrap", AudioBusBootstrapScript)
 		_ensure_module(modules_root, "ReverbZoneController", ReverbZoneControllerScript)
+		# Biome ambience beds (city, beach, countryside day/night) and wildlife/city one-shots.
+		_ensure_module(modules_root, "AmbientZoneDirector", AmbientZoneDirectorScript)
+		_ensure_module(modules_root, "AmbientOneshotSpawner", AmbientOneshotSpawnerScript)
 		_ensure_module(modules_root, "WeatherDirector", WeatherDirectorScript)
 		_ensure_module(modules_root, "SurfaceTireAudio", SurfaceTireAudioScript)
 		_ensure_module(modules_root, "AmbientVFXRig", AmbientVFXRigScript)

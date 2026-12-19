@@ -23,16 +23,18 @@
 ## Cleanup branch `cleanup/remove-unused-addons-and-dead-code` (Claude, 2026-12-19, NOT yet verified on Windows)
 
 - Removed unused editor addons `road-generator`, `phantom_camera`, `proton_scatter` (zero refs outside `addons/`, incl. UIDs); `[editor_plugins]` now empty.
-- Removed orphan scripts `auto_exposure_controller.gd`, `ambient_zone_director.gd`, `ambient_oneshot_spawner.gd` and the disabled legacy `TrafficManager` (node in `main.tscn` + `core/ai/traffic_manager.gd`). `TrafficCar` base stays (used by `TrafficAgent3D`). `[F3]` debug traffic line now reads `TrafficDirector.get_pool_stats()`.
+- Removed orphan `auto_exposure_controller.gd` and the disabled legacy `TrafficManager` (node in `main.tscn` + `core/ai/traffic_manager.gd`). `TrafficCar` base stays (used by `TrafficAgent3D`). `[F3]` debug traffic line now reads `TrafficDirector.get_pool_stats()`.
 - README rewritten for Windows-only Neon Theft Auto; stale `game.gd`/`world.gd` comments fixed in `car_mesh.gd`; `CODE_INDEX.tsv` rows pruned by hand (run `rebuild_indexes.cmd`).
 - **Verify before merge:** open the editor once so it drops the removed plugins, then the full check order below. Expect identical audit numbers.
 
 ## Playtest fixes on the same branch (Claude, 2026-12-19, NOT yet verified)
 
 - Road edges: `RoadSpline3D` collider now has sloped shoulders matching the visual embankment (down to the carved grass, max 3 m drop, slope <= 0.45) instead of a flat +0.45 m deck lip and 0.8 m vertical wall; junction aprons got 1.6 m / 0.65 m sloped flanges. Deck stays 0.8 m thick below the shoulder foot.
-- Roadside stops authored on road waypoints (e.g. `stop_wash_bayfront` in a junction) are moved to the nearest clear lot (>= road half-width + 12 m from every road).
 - Bikes: physics wheels forced to x = 0 (catalog sockets off-centre up to 12 cm on `motorcycle_sport`).
 - Low quality: vehicle body `lod_bias` 0.5 -> 2.0 (wheels stay 0.5) to stop mashed close-up panels.
+- Audio: `AmbientZoneDirector` + `AmbientOneshotSpawner` were never instantiated (only a 55 Hz synth drone played); now wired in `main.gd`, beds fall back to `assets/audio/ambience/audio/ogg` packs when `assets/audio/world` is absent.
+- `bmw_e36_m3` removed from `BACKWARDS_MODELS` (and test `SOURCE_MINUS_Z`): user saw it reversed both driven and in traffic.
+- Roadside stops: every stop set back 14 m + road half-width from its nearest road and joined by a sloped 8 m driveway (`_RoadsideDriveways`).
 - Fish spawn fully submerged (skip water shallower than 1 m); ducks float at y = 0. F3 overlay shows player position.
 
 ## What is left (from OpenAI Codex plan)
