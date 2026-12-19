@@ -2,7 +2,7 @@
 
 Shared repo rules for **OpenAI Codex** and **Google Antigravity** (used sequentially, one agent at a time).
 
-Start with [GEMINI.md](GEMINI.md) for the Google takeover, [HANDOFF.md](HANDOFF.md) for verified results, [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
+Start with [LEAD_DEV.md](LEAD_DEV.md) (lead developer rules, priorities and open list), then [GEMINI.md](GEMINI.md) for the Google takeover, [HANDOFF.md](HANDOFF.md) for verified results, [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
 
 ## Project Map (Do Not Re-Discover)
 - **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Vulkan on Win), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).

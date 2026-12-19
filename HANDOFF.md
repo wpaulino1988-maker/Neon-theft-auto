@@ -1,6 +1,6 @@
 # NTA | Handoff to Next Session | 2026-12-19
 
-**Sprints 01–04 (P0.1, P0.2, P1.1, P1.2) are COMPLETE, verified 100% GREEN, and pushed at `d68dcde`.** Read [GEMINI.md](GEMINI.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md).
+**Sprints 01–04 (P0.1, P0.2, P1.1, P1.2) are COMPLETE, verified 100% GREEN, and pushed at `d68dcde`.** Read [LEAD_DEV.md](LEAD_DEV.md) first, then [GEMINI.md](GEMINI.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md).
 
 ## What is saved
 

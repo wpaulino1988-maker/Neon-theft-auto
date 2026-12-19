@@ -2,7 +2,7 @@
 
 An original open-world driving and crime game for **Windows PC**, built in Godot 4.7 (Forward+, Jolt Physics) on a **2.4 km × 2.4 km island**. It grew out of a modular "FreeRoam Base World" template; this README describes what the game contains today.
 
-Agents and contributors: start with [AGENTS.md](AGENTS.md), [HANDOFF.md](HANDOFF.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md). Binary assets (models, textures, audio) are kept outside Git; see the toolkit's recovery section.
+Agents and contributors: start with [LEAD_DEV.md](LEAD_DEV.md), then [AGENTS.md](AGENTS.md), [HANDOFF.md](HANDOFF.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md). Binary assets (models, textures, audio) are kept outside Git; see the toolkit's recovery section.
 
 ## What's Inside
 

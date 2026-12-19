@@ -1,5 +1,7 @@
 # NTA | Start here, Google Antigravity
 
+> Read [LEAD_DEV.md](LEAD_DEV.md) first: it sets the current lead developer's rules, priorities and open list, and overrides this file where they differ.
+
 **Sprints 01–04 (`P0.1`, `P0.2`, `P1.1`, `P1.2`) are complete and pushed to `origin/main` at `d68dcde`.** Read [AGENTS.md](AGENTS.md) for shared rules, [HANDOFF.md](HANDOFF.md) for verified results, [PROJECT_PLAN.md](PROJECT_PLAN.md) for the remaining roadmap, and [tools/TOOLKIT.md](tools/TOOLKIT.md) for commands and recovery.
 
 1. Run `git status -sb` and `git log -5 --oneline` first to orient on `d68dcde` (clean working tree; zero binary assets in Git).
