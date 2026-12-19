@@ -239,7 +239,7 @@ func _check_hud(tag: String, pawn: Node3D) -> void:
 	var screen := _main.get_viewport().get_visible_rect().grow(1.0)
 	var regions := {}
 	var radars := 0
-	for layer: CanvasLayer in [hud, _main.get_node_or_null("UI/JobHUD") as CanvasLayer]:
+	for layer: CanvasLayer in [hud]:
 		if layer == null or not layer.visible:
 			continue
 		for node in layer.find_children("*", "Control", true, false):

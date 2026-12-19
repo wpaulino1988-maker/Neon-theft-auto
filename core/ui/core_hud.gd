@@ -1,23 +1,54 @@
 class_name CoreHUD
 extends CanvasLayer
-## Genre-neutral open-world HUD:
-## - Rotating player-centered Radar (bottom-left) with speed zoom, PoIs, and Waypoint.
-## - District / Clock / Cash / Health / Armor / Wanted status bar (top-right).
-## - Vehicle Speedometer & Altimeter (bottom-right).
-## - Interaction Prompt & Toast Notifications + center Crosshair.
+## The one in-game HUD (JobHUD, the pursuit panel and the garage nitro bar were
+## folded in here on 2026-12-19 so nothing overlaps or shows twice):
+## - Corner radar (NeonRadar, bottom-left): job beacon, garage, police, traffic,
+##   waypoint, personal ride, race checkpoints.
+## - Top-right: district, clock, wanted stars; HP, armour, cash (flashes green on income).
+## - Under it: police evade / busted progress while wanted.
+## - Top-centre: active delivery card (target, distance, timer, direction hint).
+## - One toast line for every notification, queued so messages never overwrite each other.
+## - Bottom-right: vehicle speed / altitude / hull and the nitrous bar.
+## - Bottom-centre interaction prompt, centre reticle with hit marker, F3 debug overlay.
+
+const NeonRadarScript := preload("res://ui/neon_radar.gd")
+const UI_REFRESH := 0.05
+const OBJECTIVE_REFRESH := 0.1
+const TOAST_QUEUE_MAX := 4
+const CASH_FLASH_SEC := 0.85
+const CASH_COLOR := Color(0.92, 0.98, 0.94)
+const CASH_GAIN_COLOR := Color(0.26, 1.0, 0.46)
 
 var _radar_ctrl: Control
 var _top_info: Label
 var _stats_label: Label
 var _vehicle_label: Label
+var _nitro_box: VBoxContainer
+var _nitro_bar: ProgressBar
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 var _toast_label: Label
 var _toast_timer := 0.0
+var _toast_queue: Array[Dictionary] = []
 var _crosshair: Control
 var _ui_accum := 0.0
 var _cached_speed_mps := 0.0
 var _hitmarker_timer: float = 0.0
+var _last_cash := -1
+var _cash_flash_t := 0.0
+
+# Police status
+var _police_panel: PanelContainer
+var _police_label: Label
+var _police_bar: ProgressBar
+
+# Delivery objective
+var _job_director: Node = null
+var _obj_panel: PanelContainer
+var _obj_title_label: Label
+var _obj_meta_label: Label
+var _compass_label: Label
+var _obj_accum := 0.0
 
 # F3 debug telemetry overlay (PC baseline). Hidden by default; when hidden,
 # _process skips it entirely => zero per-frame string allocations.
@@ -43,31 +74,27 @@ func _ready() -> void:
 		root.theme = theme_res
 	add_child(root)
 
-	# 1) Rotating Radar (bottom-left)
-	_radar_ctrl = Control.new()
-	_radar_ctrl.position = Vector2(20, 0)
+	# 1) Corner radar (bottom-left)
+	_radar_ctrl = NeonRadarScript.new() as Control
+	_radar_ctrl.name = "NeonRadar"
 	_radar_ctrl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_radar_ctrl.offset_left = 20
-	_radar_ctrl.offset_top = -205
-	_radar_ctrl.offset_right = 205
-	_radar_ctrl.offset_bottom = -20
-	_radar_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_radar_ctrl.visible = false
-	if _radar_ctrl.draw.connect(_draw_radar) != OK:
-		push_warning("CoreHUD: failed to connect radar draw")
+	_radar_ctrl.offset_left = 18.0
+	_radar_ctrl.offset_right = 178.0
+	_radar_ctrl.offset_top = -178.0
+	_radar_ctrl.offset_bottom = -18.0
 	root.add_child(_radar_ctrl)
 
-	# 2) Top-right District / Clock / Stats Panel
+	# 2) Top-right district / clock / stats
 	var top_panel := PanelContainer.new()
 	top_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	top_panel.offset_left = -330
 	top_panel.offset_top = 16
 	top_panel.offset_right = -16
-	top_panel.offset_bottom = 112
+	top_panel.offset_bottom = 84
 	top_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top_panel)
-
 	var top_vb := VBoxContainer.new()
+	top_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_panel.add_child(top_vb)
 	_top_info = Label.new()
 	_top_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -76,21 +103,86 @@ func _ready() -> void:
 	_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	top_vb.add_child(_stats_label)
 
-	# 3) Bottom-right Vehicle Telemetry & Controls Hint
+	# 3) Police evade / busted bar (under the stats, only while wanted)
+	_police_panel = PanelContainer.new()
+	_police_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_police_panel.offset_left = -246
+	_police_panel.offset_top = 96
+	_police_panel.offset_right = -16
+	_police_panel.offset_bottom = 152
+	_police_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_police_panel.visible = false
+	root.add_child(_police_panel)
+	var police_vb := VBoxContainer.new()
+	police_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_police_panel.add_child(police_vb)
+	_police_label = Label.new()
+	_police_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_police_label.add_theme_font_size_override("font_size", 14)
+	police_vb.add_child(_police_label)
+	_police_bar = ProgressBar.new()
+	_police_bar.custom_minimum_size = Vector2(200.0, 10.0)
+	_police_bar.max_value = 1.0
+	_police_bar.show_percentage = false
+	_police_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	police_vb.add_child(_police_bar)
+
+	# 4) Top-centre delivery objective card
+	_obj_panel = PanelContainer.new()
+	_obj_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_obj_panel.offset_left = -210.0
+	_obj_panel.offset_right = 210.0
+	_obj_panel.offset_top = 16.0
+	_obj_panel.offset_bottom = 104.0
+	_obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_panel.visible = false
+	root.add_child(_obj_panel)
+	var obj_vb := VBoxContainer.new()
+	obj_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	_obj_panel.add_child(obj_vb)
+	_obj_title_label = _make_center_label(15, Color(1.0, 0.86, 0.30))
+	obj_vb.add_child(_obj_title_label)
+	_obj_meta_label = _make_center_label(18, Color(0.95, 0.97, 1.0))
+	obj_vb.add_child(_obj_meta_label)
+	_compass_label = _make_center_label(14, Color(0.32, 0.96, 1.0))
+	obj_vb.add_child(_compass_label)
+
+	# 5) Bottom-right vehicle telemetry + nitrous bar
 	var veh_panel := PanelContainer.new()
 	veh_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	veh_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	veh_panel.offset_left = -380
 	veh_panel.offset_top = -98
 	veh_panel.offset_right = -16
 	veh_panel.offset_bottom = -16
 	veh_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(veh_panel)
-
+	var veh_vb := VBoxContainer.new()
+	veh_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veh_panel.add_child(veh_vb)
 	_vehicle_label = Label.new()
 	_vehicle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	veh_panel.add_child(_vehicle_label)
+	veh_vb.add_child(_vehicle_label)
+	_nitro_box = VBoxContainer.new()
+	_nitro_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nitro_box.visible = false
+	veh_vb.add_child(_nitro_box)
+	var nitro_lbl := Label.new()
+	nitro_lbl.text = "NITROUS [SHIFT]"
+	nitro_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	nitro_lbl.add_theme_font_size_override("font_size", 11)
+	nitro_lbl.add_theme_color_override("font_color", Color(0.35, 0.90, 1.0))
+	_nitro_box.add_child(nitro_lbl)
+	_nitro_bar = ProgressBar.new()
+	_nitro_bar.custom_minimum_size = Vector2(160.0, 10.0)
+	_nitro_bar.max_value = 1.0
+	_nitro_bar.value = 1.0
+	_nitro_bar.show_percentage = false
+	_nitro_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nitro_box.add_child(_nitro_bar)
 
-	# 4) Bottom-center Interaction Prompt
+	# 6) Bottom-centre interaction prompt
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -190
@@ -100,27 +192,27 @@ func _ready() -> void:
 	_prompt_panel.visible = false
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_prompt_panel)
-
 	_prompt_label = Label.new()
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_panel.add_child(_prompt_label)
 
-	# 5) Top-center Toast Banner (below JobHUD objective card, outlined for sky contrast)
+	# 7) Top-centre toast line (below the objective card, outlined for sky contrast)
 	_toast_label = Label.new()
 	_toast_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast_label.offset_left = -300
 	_toast_label.offset_top = 122
 	_toast_label.offset_right = 300
-	_toast_label.offset_bottom = 158
+	_toast_label.offset_bottom = 176
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.add_theme_font_size_override("font_size", 16)
 	_toast_label.add_theme_constant_override("outline_size", 5)
 	_toast_label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.92))
-	_toast_label.modulate = Color(0.98, 0.86, 0.34)
+	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_label.visible = false
 	root.add_child(_toast_label)
 
-	# 6) Subtle Center Reticle
+	# 8) Subtle centre reticle
 	_crosshair = Control.new()
 	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
 	_crosshair.offset_left = -12
@@ -128,20 +220,11 @@ func _ready() -> void:
 	_crosshair.offset_right = 12
 	_crosshair.offset_bottom = 12
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if _crosshair.draw.connect(func() -> void:
-		var c := Vector2(12, 12)
-		_crosshair.draw_circle(c, 2.2, Color(1, 1, 1, 0.85))
-		if _hitmarker_timer > 0.0:
-			var col := Color(1.0, 0.25, 0.22, 0.95)
-			_crosshair.draw_line(c + Vector2(-7, -7), c + Vector2(-3, -3), col, 2.0)
-			_crosshair.draw_line(c + Vector2(7, -7), c + Vector2(3, -3), col, 2.0)
-			_crosshair.draw_line(c + Vector2(-7, 7), c + Vector2(-3, 3), col, 2.0)
-			_crosshair.draw_line(c + Vector2(7, 7), c + Vector2(3, 3), col, 2.0)
-	) != OK:
+	if _crosshair.draw.connect(_draw_crosshair) != OK:
 		push_warning("CoreHUD: failed to connect crosshair draw")
 	root.add_child(_crosshair)
 
-	# 7) F3 Debug Telemetry Overlay (top-left, hidden by default)
+	# 9) F3 debug telemetry overlay (top-left, hidden by default)
 	_dbg_panel = PanelContainer.new()
 	_dbg_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_dbg_panel.offset_left = 16
@@ -158,6 +241,26 @@ func _ready() -> void:
 		push_warning("CoreHUD: failed to connect toast_requested")
 	if GameSession.hit_confirmed.connect(_on_hit_confirmed) != OK:
 		push_warning("CoreHUD: failed to connect hit_confirmed")
+	if GameSession.cash_changed.connect(_on_cash_changed) != OK:
+		push_warning("CoreHUD: failed to connect cash_changed")
+	_last_cash = GameSession.cash
+
+func _make_center_label(font_size: int, col: Color) -> Label:
+	var l := Label.new()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func _draw_crosshair() -> void:
+	var c := Vector2(12, 12)
+	_crosshair.draw_circle(c, 2.2, Color(1, 1, 1, 0.85))
+	if _hitmarker_timer > 0.0:
+		var col := Color(1.0, 0.25, 0.22, 0.95)
+		_crosshair.draw_line(c + Vector2(-7, -7), c + Vector2(-3, -3), col, 2.0)
+		_crosshair.draw_line(c + Vector2(7, -7), c + Vector2(3, -3), col, 2.0)
+		_crosshair.draw_line(c + Vector2(-7, 7), c + Vector2(-3, 3), col, 2.0)
+		_crosshair.draw_line(c + Vector2(7, 7), c + Vector2(3, 3), col, 2.0)
 
 func _on_hit_confirmed(_target: Node3D, _damage: float) -> void:
 	flash_hitmarker()
@@ -167,15 +270,85 @@ func bind_player(p: PlayerController) -> void:
 		if p.prompt_changed.connect(_on_prompt) != OK:
 			push_warning("CoreHUD: failed to connect prompt_changed")
 
+## Shows the delivery card and announces job events for this JobDirector.
+func bind_jobs(director: Node) -> void:
+	_job_director = director
+	if _radar_ctrl != null:
+		_radar_ctrl.set("job_director", director)
+	if director == null:
+		return
+	for sig: String in ["job_started", "job_completed", "job_failed", "state_changed"]:
+		if not director.has_signal(sig):
+			continue
+		var cb: Callable
+		match sig:
+			"job_started":
+				cb = _on_job_started
+			"job_completed":
+				cb = _on_job_completed
+			"job_failed":
+				cb = _on_job_failed
+			_:
+				cb = _on_job_state_changed
+		if not director.is_connected(sig, cb):
+			director.connect(sig, cb)
+	_sync_objective_visibility()
+
+func _on_job_started(job: Resource) -> void:
+	_sync_objective_visibility()
+	var title := str(job.get("title")) if job != null else "Delivery"
+	GameSession.notify("DELIVERY STARTED: %s" % title, 3.2, "info")
+
+func _on_job_completed(_job: Resource, payout: int) -> void:
+	_sync_objective_visibility()
+	GameSession.notify("DELIVERY COMPLETE!  +%s" % GameSession.format_money(payout), 3.2, "info")
+
+func _on_job_failed(_job: Resource) -> void:
+	_sync_objective_visibility()
+	GameSession.notify("DELIVERY FAILED", 3.2, "warn")
+
+func _on_job_state_changed(_new_state: int) -> void:
+	_sync_objective_visibility()
+
+func _sync_objective_visibility() -> void:
+	if _obj_panel == null or _job_director == null or not is_instance_valid(_job_director):
+		if _obj_panel != null:
+			_obj_panel.visible = false
+		return
+	var is_active := int(_job_director.call("get_state")) == 1 # JobDirector.JobState.ACTIVE_DELIVERY
+	_obj_panel.visible = is_active
+	if is_active:
+		var job: Resource = _job_director.call("get_active_job") as Resource
+		var title := str(job.get("title")) if job != null else "Express Drop"
+		_obj_title_label.text = "DELIVER: %s" % title
+		_obj_accum = OBJECTIVE_REFRESH
+
 func _on_prompt(text: String) -> void:
 	_prompt_label.text = text
 	_prompt_panel.visible = not text.is_empty()
 
+func _on_cash_changed(new_cash: int) -> void:
+	if new_cash > _last_cash and _last_cash >= 0:
+		_cash_flash_t = CASH_FLASH_SEC
+	_last_cash = new_cash
+
 func _on_toast(text: String, duration: float, kind: String) -> void:
-	_toast_label.text = text
-	_toast_label.modulate = Color(1.0, 0.42, 0.36) if kind == "warn" else Color(0.32, 0.94, 0.98)
+	var item := {"text": text, "duration": duration, "kind": kind}
+	if _toast_timer <= 0.0:
+		_show_toast(item)
+		return
+	# Something is on screen: queue this one and let the current one finish sooner.
+	if _toast_queue.size() >= TOAST_QUEUE_MAX:
+		_toast_queue.pop_front()
+	_toast_queue.append(item)
+	_toast_timer = minf(_toast_timer, 1.4)
+
+func _show_toast(item: Dictionary) -> void:
+	_toast_label.text = str(item.get("text", ""))
+	var warn := str(item.get("kind", "info")) == "warn"
+	_toast_label.modulate = Color(1.0, 0.42, 0.36) if warn else Color(0.32, 0.94, 0.98)
 	_toast_label.visible = true
-	_toast_timer = duration
+	_toast_timer = float(item.get("duration", 3.0))
 
 func flash_hitmarker() -> void:
 	_hitmarker_timer = 0.14
@@ -228,10 +401,8 @@ func _update_debug_overlay(delta: float) -> void:
 	var tr_stats: Dictionary = _dbg_stats(_dbg_traffic)
 	var pd: Dictionary = _dbg_stats(_dbg_peds)
 	var wl: Dictionary = _dbg_stats(_dbg_wildlife)
-	var pm: Node = GameSession.get_module("police")
-	var cm: Node = GameSession.get_module("combat")
-	var pl: Dictionary = _dbg_stats(pm)
-	var vx: Dictionary = _dbg_stats(cm)
+	var pl: Dictionary = _dbg_stats(GameSession.get_module("police"))
+	var vx: Dictionary = _dbg_stats(GameSession.get_module("combat"))
 	var avg_ms := (_dbg_dt_sum / maxf(1.0, float(_dbg_frames))) * 1000.0
 	var district: String = GameSession.current_district
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else GameSession.player
@@ -274,19 +445,30 @@ func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
-			_toast_label.visible = false
+			if _toast_queue.is_empty():
+				_toast_label.visible = false
+			else:
+				_show_toast(_toast_queue.pop_front())
+	if _cash_flash_t > 0.0:
+		_cash_flash_t = maxf(0.0, _cash_flash_t - delta)
+		_stats_label.modulate = Color.WHITE.lerp(CASH_GAIN_COLOR, clampf(_cash_flash_t / CASH_FLASH_SEC, 0.0, 1.0))
+
+	if _obj_panel.visible:
+		_obj_accum += delta
+		if _obj_accum >= OBJECTIVE_REFRESH:
+			_obj_accum = 0.0
+			_update_objective()
 
 	_ui_accum += delta
-	if _ui_accum < 0.05:
+	if _ui_accum < UI_REFRESH:
 		return
 	_ui_accum = 0.0
 
-	var wanted_str := ""
 	var pm := GameSession.get_module("police") as PoliceModule
-	if pm != null and pm.wanted_stars > 0:
-		wanted_str = "  |  " + "★".repeat(pm.wanted_stars)
-
+	var stars: int = pm.wanted_stars if pm != null else 0
+	var wanted_str := ("  |  " + "★".repeat(stars)) if stars > 0 else ""
 	_top_info.text = "%s  |  %s%s" % [GameSession.current_district, GameSession.format_clock(), wanted_str]
+	_update_police_panel(pm)
 
 	var hp_val := 100
 	var ar_val := 50
@@ -296,8 +478,9 @@ func _process(delta: float) -> void:
 		ar_val = int(round(pl.armor))
 	_stats_label.text = "HP %d  |  ARM %d  |  %s" % [hp_val, ar_val, GameSession.format_money(GameSession.cash)]
 
-	if GameSession.active_pawn != null and GameSession.active_pawn.has_method("get_telemetry"):
-		var t: Dictionary = GameSession.active_pawn.call("get_telemetry") as Dictionary
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	if pawn != null and pawn.has_method("get_telemetry"):
+		var t: Dictionary = pawn.call("get_telemetry") as Dictionary
 		_cached_speed_mps = float(t.get("speed_mps", 0.0))
 		var kmh := int(round(_cached_speed_mps * 3.6))
 		var alt := int(round(float(t.get("altitude_m", 0.0))))
@@ -306,7 +489,8 @@ func _process(delta: float) -> void:
 			var hp_pct := int(round(float(t.get("hp_pct", 1.0)) * 100.0))
 			if hp_pct < 100:
 				hp_suffix = "  |  HULL %d%%" % hp_pct
-		_vehicle_label.text = "%s\n%d km/h  |  ALT %dm%s\n[J] Job   [R] Flip   [F] Exit" % [str(t.get("name", "Vehicle")), kmh, alt, hp_suffix]
+		var exit_lbl: String = InputManager.action_label("enter_exit")
+		_vehicle_label.text = "%s\n%d km/h  |  ALT %dm%s\n[J] Job   [Hold R] Flip   [%s] Exit" % [str(t.get("name", "Vehicle")), kmh, alt, hp_suffix, exit_lbl]
 	else:
 		_cached_speed_mps = 0.0
 		var w_name := "Unarmed"
@@ -318,81 +502,84 @@ func _process(delta: float) -> void:
 		var suit_lbl: String = InputManager.action_label("suit_toggle")
 		_vehicle_label.text = "On Foot  |  %s\n[J] Job   [%s] Map   [%s] Sandbox   [%s] Exo-Suit" % [w_name, map_lbl, sb_lbl, suit_lbl]
 
-	if _radar_ctrl.visible:
-		_radar_ctrl.queue_redraw()
+	var show_nitro := false
+	if pawn is CarVehicle and pawn.has_method("get_nitro_state"):
+		var ns: Dictionary = pawn.call("get_nitro_state") as Dictionary
+		show_nitro = bool(ns.get("unlocked", false))
+		if show_nitro:
+			_nitro_bar.value = float(ns.get("fuel", 0.0))
+	_nitro_box.visible = show_nitro
 
-func _world_to_radar(world_pos: Vector3, p_pos: Vector3, cam_yaw: float, scale_f: float, max_r: float) -> Vector2:
-	var rel := Vector2(world_pos.x - p_pos.x, world_pos.z - p_pos.z)
-	var rot := rel.rotated(cam_yaw) * scale_f
-	if rot.length() > max_r:
-		rot = rot.normalized() * max_r
-	return rot
-
-func _draw_radar() -> void:
-	var sz := _radar_ctrl.size
-	var center := sz * 0.5
-	var radius := minf(sz.x, sz.y) * 0.5 - 4.0
-
-	_radar_ctrl.draw_circle(center, radius + 3.0, Color(0.05, 0.07, 0.11, 0.92))
-	_radar_ctrl.draw_circle(center, radius, Color(0.09, 0.14, 0.20, 0.92))
-	_radar_ctrl.draw_arc(center, radius, 0.0, TAU, 48, Color(0.24, 0.80, 0.92, 0.75), 2.0)
-
-	if GameSession.active_pawn == null or not is_instance_valid(GameSession.active_pawn):
+func _update_police_panel(pm: PoliceModule) -> void:
+	if pm == null or pm.wanted_stars <= 0:
+		_police_panel.visible = false
 		return
+	var st: Dictionary = pm.get_hud_state()
+	var bust: float = float(st.get("bust_progress", 0.0))
+	_police_panel.visible = true
+	if bust > 0.02:
+		_police_label.text = "BUSTED..."
+		_police_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
+		_police_bar.value = bust
+	elif bool(st.get("evading", false)):
+		_police_label.text = "EVADING — stay out of sight"
+		_police_label.add_theme_color_override("font_color", Color(0.32, 0.92, 1.0))
+		_police_bar.value = float(st.get("evade_progress", 0.0))
+	else:
+		_police_label.text = "POLICE CAN SEE YOU"
+		_police_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+		_police_bar.value = 0.0
 
-	var p_pos: Vector3 = GameSession.active_pawn.global_position
-	var cam_yaw: float = (GameSession.camera_rig as CameraRig).get_yaw() if (GameSession.camera_rig is CameraRig) else 0.0
-	var radar_range := clampf(260.0 + _cached_speed_mps * 5.0, 260.0, 520.0)
-	var scale_f := radius / radar_range
+func _update_objective() -> void:
+	if _job_director == null or not is_instance_valid(_job_director):
+		return
+	var rem := float(_job_director.call("get_time_remaining"))
+	var mins := int(rem) / 60
+	var secs := int(rem) % 60
+	var target_pos: Vector3 = _job_director.call("get_beacon_position") as Vector3
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	var dist_m := 0
+	if pawn != null:
+		var dx := target_pos.x - pawn.global_position.x
+		var dz := target_pos.z - pawn.global_position.z
+		dist_m = int(round(sqrt(dx * dx + dz * dz)))
+	_obj_meta_label.text = "%d m   |   %02d:%02d" % [dist_m, mins, secs]
+	if rem < 5.0:
+		_obj_meta_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
+	elif rem < 15.0:
+		_obj_meta_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.20))
+	else:
+		_obj_meta_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+	_update_compass_chevron(target_pos)
 
-	# 1) Registered PoIs rotated relative to camera heading
-	for poi: Dictionary in WorldRegistry.pois:
-		var wp: Vector3 = poi.get("pos", Vector3.ZERO)
-		var rot := _world_to_radar(wp, p_pos, cam_yaw, scale_f, radius - 6.0)
-		_radar_ctrl.draw_circle(center + rot, 3.4, poi.get("color", Color.CYAN) as Color)
-
-	# 2) Personal Signature Ride blip (when parked in world)
-	var gm := GameSession.get_module("garage") as GarageModule
-	if gm != null and is_instance_valid(gm.spawned_personal_vehicle) and gm.spawned_personal_vehicle != GameSession.active_pawn:
-		var prot := _world_to_radar(gm.spawned_personal_vehicle.global_position, p_pos, cam_yaw, scale_f, radius - 6.0)
-		_radar_ctrl.draw_circle(center + prot, 4.6, Color(0.18, 0.96, 0.68))
-		_radar_ctrl.draw_arc(center + prot, 6.2, 0.0, TAU, 16, Color(1.0, 1.0, 1.0, 0.85), 1.4)
-
-	# 3) Active Race next checkpoint & rival racers
-	var rm := GameSession.get_module("racing") as RacingModule
-	if rm != null and rm.active_event:
-		var cp_v: Variant = rm.get_next_checkpoint_pos()
-		if cp_v is Vector3:
-			var cprot := _world_to_radar(cp_v as Vector3, p_pos, cam_yaw, scale_f, radius - 5.0)
-			_radar_ctrl.draw_arc(center + cprot, 5.8, 0.0, TAU, 20, Color(0.25, 0.95, 1.0), 2.2)
-		for rv: RivalRacerAgent in rm.get_active_rivals():
-			if is_instance_valid(rv):
-				var rrot := _world_to_radar(rv.global_position, p_pos, cam_yaw, scale_f, radius - 6.0)
-				_radar_ctrl.draw_circle(center + rrot, 3.8, Color(1.0, 0.52, 0.14))
-
-	# 4) Active Police pursuit cruisers & foot officers
-	var pm := GameSession.get_module("police") as PoliceModule
-	if pm != null and pm.wanted_stars > 0:
-		var siren_alt := (Time.get_ticks_msec() / 220) % 2 == 0
-		var cruiser_col := Color(1.0, 0.22, 0.28) if siren_alt else Color(0.24, 0.56, 1.0)
-		for cr: PoliceCruiserAgent in pm.get_active_cruisers():
-			if is_instance_valid(cr):
-				var crot := _world_to_radar(cr.global_position, p_pos, cam_yaw, scale_f, radius - 5.0)
-				_radar_ctrl.draw_circle(center + crot, 4.4, cruiser_col)
-		for off: PedestrianAgent in pm.get_active_officers():
-			if is_instance_valid(off):
-				var orot := _world_to_radar(off.global_position, p_pos, cam_yaw, scale_f, radius - 6.0)
-				_radar_ctrl.draw_circle(center + orot, 3.0, Color(1.0, 0.32, 0.32))
-
-	# 5) Custom Waypoint
-	if GameSession.has_waypoint:
-		var wrot := _world_to_radar(GameSession.waypoint_pos, p_pos, cam_yaw, scale_f, radius - 5.0)
-		_radar_ctrl.draw_circle(center + wrot, 5.0, Color(1.0, 0.82, 0.18))
-
-	# 6) Player center arrow
-	var tri := PackedVector2Array([
-		center + Vector2(0, -7),
-		center + Vector2(-5, 6),
-		center + Vector2(5, 6),
-	])
-	_radar_ctrl.draw_colored_polygon(tri, Color(1.0, 1.0, 1.0))
+func _update_compass_chevron(target_pos: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if cam == null:
+		_compass_label.text = "^"
+		return
+	var to_t := target_pos - cam.global_position
+	to_t.y = 0.0
+	if to_t.length_squared() < 1.0:
+		_compass_label.text = "[ TARGET ]"
+		return
+	var dir := to_t.normalized()
+	var cam_fwd := -cam.global_transform.basis.z
+	cam_fwd.y = 0.0
+	cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.001 else Vector3.FORWARD
+	var cam_right := cam.global_transform.basis.x
+	cam_right.y = 0.0
+	cam_right = cam_right.normalized() if cam_right.length_squared() > 0.001 else Vector3.RIGHT
+	var fwd_dot := dir.dot(cam_fwd)
+	var right_dot := dir.dot(cam_right)
+	if fwd_dot < -0.35:
+		_compass_label.text = "<<  TURN AROUND  >>"
+	elif right_dot < -0.55:
+		_compass_label.text = "<<<   LEFT"
+	elif right_dot < -0.18:
+		_compass_label.text = "<   SLIGHT LEFT"
+	elif right_dot > 0.55:
+		_compass_label.text = "RIGHT   >>>"
+	elif right_dot > 0.18:
+		_compass_label.text = "SLIGHT RIGHT   >"
+	else:
+		_compass_label.text = "^   AHEAD   ^"

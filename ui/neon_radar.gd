@@ -1,8 +1,9 @@
 class_name NeonRadar
 extends Control
-## Lightweight 15 Hz procedural corner radar showing camera-aligned player
-## heading, active job beacon (edge-clamped), green garage station, flashing
-## pursuit interceptors, and nearby traffic — zero extra viewports/textures.
+## The game's one radar (hosted by CoreHUD). 15 Hz procedural, camera-aligned:
+## places of interest in range, nearby traffic, the green garage, the job beacon,
+## police (flashing), race checkpoint and rivals, your personal ride and the map
+## waypoint (edge-clamped). Zero extra viewports/textures.
 
 const RADAR_RADIUS := 74.0
 const RADAR_RANGE_M := 260.0
@@ -88,6 +89,13 @@ func _draw() -> void:
 					if bool(ti["visible"]):
 						draw_circle(center + (ti["pos"] as Vector2), 2.2, Color(0.65, 0.72, 0.80, 0.55))
 
+	# Places of interest inside radar range (small dots, not edge-clamped)
+	for poi: Dictionary in WorldRegistry.pois:
+		var pi_info := _world_to_radar(poi.get("pos", Vector3.ZERO) as Vector3, origin, cam_fwd, cam_right, false)
+		if bool(pi_info["visible"]):
+			var pc: Color = poi.get("color", Color.CYAN) as Color
+			draw_circle(center + (pi_info["pos"] as Vector2), 2.6, Color(pc.r, pc.g, pc.b, 0.8))
+
 	# Drive-in Garage Upgrade Station (green square)
 	if _garage_station != null and is_instance_valid(_garage_station):
 		var gi := _world_to_radar(_garage_station.global_position, origin, cam_fwd, cam_right, true)
@@ -122,6 +130,32 @@ func _draw() -> void:
 				var oi := _world_to_radar(off.global_position, origin, cam_fwd, cam_right, false)
 				if bool(oi["visible"]):
 					draw_circle(center + (oi["pos"] as Vector2), 3.0, Color(1.0, 0.32, 0.32))
+
+	# Active race: next checkpoint (ring) and rivals (orange)
+	var rm := GameSession.get_module("racing") as RacingModule
+	if rm != null and rm.active_event:
+		var cp_v: Variant = rm.get_next_checkpoint_pos()
+		if cp_v is Vector3:
+			var ci := _world_to_radar(cp_v as Vector3, origin, cam_fwd, cam_right, true)
+			draw_arc(center + (ci["pos"] as Vector2), 5.8, 0.0, TAU, 20, Color(0.25, 0.95, 1.0), 2.2, true)
+		for rv: RivalRacerAgent in rm.get_active_rivals():
+			if is_instance_valid(rv):
+				var ri := _world_to_radar(rv.global_position, origin, cam_fwd, cam_right, false)
+				if bool(ri["visible"]):
+					draw_circle(center + (ri["pos"] as Vector2), 3.6, Color(1.0, 0.52, 0.14))
+
+	# Personal ride, when parked somewhere else
+	var gm := GameSession.get_module("garage") as GarageModule
+	if gm != null and is_instance_valid(gm.spawned_personal_vehicle) and gm.spawned_personal_vehicle != pawn:
+		var gi2 := _world_to_radar(gm.spawned_personal_vehicle.global_position, origin, cam_fwd, cam_right, true)
+		var gp2: Vector2 = center + (gi2["pos"] as Vector2)
+		draw_circle(gp2, 4.2, Color(0.18, 0.96, 0.68))
+		draw_arc(gp2, 6.0, 0.0, TAU, 16, Color(1.0, 1.0, 1.0, 0.85), 1.4, true)
+
+	# Map waypoint (gold, always edge-clamped)
+	if GameSession.has_waypoint:
+		var wi := _world_to_radar(GameSession.waypoint_pos, origin, cam_fwd, cam_right, true)
+		draw_circle(center + (wi["pos"] as Vector2), 5.0, Color(1.0, 0.82, 0.18))
 
 	# Player center chevron pointing up (camera-forward)
 	var tri := PackedVector2Array([
