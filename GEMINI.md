@@ -1,11 +1,13 @@
 # NTA | Start here, Google Antigravity
 
-Continue P1.1 in `C:\Dev\Neon-theft-auto`. The next job is **validate the local 35-vehicle fleet**, then fix reproducible failures. The road checkpoint `2e6677a` is on GitHub. The vehicle changes and these instructions are local.
+**Sprints 01–04 (`P0.1`, `P0.2`, `P1.1`, `P1.2`) are complete and pushed to `origin/main` at `d68dcde`.** Read [AGENTS.md](AGENTS.md) for shared rules, [HANDOFF.md](HANDOFF.md) for verified results, [PROJECT_PLAN.md](PROJECT_PLAN.md) for the remaining roadmap, and [tools/TOOLKIT.md](tools/TOOLKIT.md) for commands and recovery.
 
-1. Read [AGENTS.md](AGENTS.md) for shared rules and [HANDOFF.md](HANDOFF.md) for the exact state. Run `git status -sb`, `git log -10 --stat` and `git diff --stat`. Keep the existing work. A clean checkout of the checkpoint alone lacks P1.1.
-2. Check for `BUILTIN_FLEET` in `core/vehicles/vehicle_visuals.gd` and `_audit_fleet` in `tests/world_collision_audit.gd`. If either is missing, locate the working copy or the portable handoff before proceeding. Never apply the patch over the working copy.
-3. Read [the P1.1 plan](PROJECT_PLAN.md#p11-vehicle-integrity) and [asset rules](.agents/rules/asset-import.md). Run the [Windows check sequence](tools/TOOLKIT.md#vehicle-verification) with the editor closed. Use one agent at a time.
-4. Focus the first playtest on the runway jet, 787, marina craft and vehicle menu. Prove which model spawned, its heading, collision fit and seat exit. Save the failing vehicle ID, screenshot, location, seed and test output before editing.
-5. Report actual passes, failures, skipped checks and report paths in `HANDOFF.md`. The open performance budget is a separate issue. Keep the vehicle changes reviewable as a separate checkpoint.
+1. Run `git status -sb` and `git log -5 --oneline` first to orient on `d68dcde` (clean working tree; zero binary assets in Git).
+2. **Next up:**
+   - **P0.3** — Two-way driving playtest over the repaired roads (dry daylight, then rain at night with chase camera), extending `tests/demo/vehicles.gd` from `baked_surface_pts` and pairing automated logs with live human observations.
+   - **Sprint 05** — Handling and chase camera polish (distinct vehicle-class feel, progressive steering/braking, weight transfer, wet grip, occlusion, audio/vibration).
+   - **Sprints 06–10** — Character movement, traffic/pedestrians, police/pursuit, environment, and the full end-to-end downtown-to-canyon-to-garage playtest.
+3. Follow the [Windows verification sequence](tools/TOOLKIT.md#verification) with the interactive Godot editor closed. Use one active test run at a time, and keep `project.godot` on Windows PC **Forward+**.
+4. Protect all verified invariants listed in [HANDOFF.md](HANDOFF.md) (35 unique playable / 30 imported vehicles, retired 4 models absent, car `-Z` / non-car `+Z` axes, `0.8m` volumetric road/junction decks, dry-land terrain carving clamp, strict road/airfield clearances, `perf_audit < 480,000` tris, and `20/20` visual QA).
 
-The user wants an original open world with responsive driving, convincing physical weight and a world that reacts to the player. They approved better player-facing vehicle names. Preserve IDs and existing saves. Use the Godot and Blender MCPs when connected. Never assume a tool from a previous client is available in this session.
+The user wants an original Windows PC open world with responsive driving, convincing physical weight, solid ~60 FPS, and a world that reacts to the player. Use the Godot and Blender MCPs when connected; never assume a tool from a previous client is available.
