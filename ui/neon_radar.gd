@@ -9,7 +9,6 @@ const RADAR_RANGE_M := 260.0
 const REFRESH_INTERVAL := 1.0 / 15.0
 
 var job_director: Node = null
-var _pursuit_dir: Node = null
 var _garage_station: Node3D = null
 var _traffic_dir: Node = null
 
@@ -29,7 +28,6 @@ func _resolve_nodes() -> void:
 		return
 	if job_director == null:
 		job_director = tree.get_first_node_in_group(&"job_director")
-	_pursuit_dir = tree.get_first_node_in_group(&"pursuit_director")
 	_garage_station = tree.get_first_node_in_group(&"garage_upgrade_station") as Node3D
 	_traffic_dir = tree.get_first_node_in_group(&"traffic_director")
 	_resolved = true
@@ -109,17 +107,21 @@ func _draw() -> void:
 			draw_circle(bp, 4.8 * pulse, bcol)
 			draw_arc(bp, 7.5 * pulse, 0.0, TAU, 16, Color(bcol.r, bcol.g, bcol.b, 0.55), 1.5, true)
 
-	# Active Pursuit Interceptors (flashing red/blue blips)
-	if _pursuit_dir != null and is_instance_valid(_pursuit_dir) and int(_pursuit_dir.get("heat_level")) > 0:
-		var pool_v: Variant = _pursuit_dir.get("_pool")
-		if pool_v is Array:
-			var red_on := fmod(_pulse_t * 5.0, 1.0) < 0.5
-			var pcol := Color(1.0, 0.18, 0.20) if red_on else Color(0.20, 0.52, 1.0)
-			for c: Variant in (pool_v as Array):
-				if c is Node3D and is_instance_valid(c) and bool((c as Node).get("active")):
-					var pi := _world_to_radar((c as Node3D).global_position, origin, cam_fwd, cam_right, true)
-					if bool(pi["visible"]):
-						draw_circle(center + (pi["pos"] as Vector2), 4.5, pcol)
+	# Police cruisers (flashing red/blue blips) and foot officers
+	var pm := GameSession.get_module("police") as PoliceModule
+	if pm != null and pm.wanted_stars > 0:
+		var red_on := fmod(_pulse_t * 5.0, 1.0) < 0.5
+		var pcol := Color(1.0, 0.18, 0.20) if red_on else Color(0.20, 0.52, 1.0)
+		for cr: PoliceCruiserAgent in pm.get_active_cruisers():
+			if is_instance_valid(cr):
+				var pi := _world_to_radar(cr.global_position, origin, cam_fwd, cam_right, true)
+				if bool(pi["visible"]):
+					draw_circle(center + (pi["pos"] as Vector2), 4.5, pcol)
+		for off: PedestrianAgent in pm.get_active_officers():
+			if is_instance_valid(off):
+				var oi := _world_to_radar(off.global_position, origin, cam_fwd, cam_right, false)
+				if bool(oi["visible"]):
+					draw_circle(center + (oi["pos"] as Vector2), 3.0, Color(1.0, 0.32, 0.32))
 
 	# Player center chevron pointing up (camera-forward)
 	var tri := PackedVector2Array([

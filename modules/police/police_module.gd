@@ -1,11 +1,17 @@
 class_name PoliceModule
 extends Node3D
-## Optional Plug-In Police / Wanted Heat Module (0-5 stars).
-## 1★: Armed foot officers (glock_17).
-## 2-3★: 1-2 PoliceCruiserAgent pursuit cars (police_crown_vic / civil_police_sedan).
-## 4-5★: Up to 3 high-speed PoliceCruiserAgent interceptors + tactical rifle/SMG officers.
+## The one police / wanted system (0-5 stars). Crimes, witnessed hits and risky
+## delivery jobs raise stars; cruisers (PoliceCruiserAgent) and foot officers chase.
+## 1★: foot officers when you are on foot, one cruiser when you are driving.
+## 2-3★: 1-2 cruisers. 4-5★: 3 fast cruisers + rifle/SMG officers.
+## Lose them: break line of sight until the evade timer runs out (car wash and the
+## precinct desk also help). Stop next to a cruiser for 4 s and you are busted
+## (fine, active job fails). Only the lead cruiser runs real lights and siren.
+## (Replaces the old separate PursuitDirector / PursuitCar3D, merged 2026-12-19.)
 
 signal wanted_changed(stars: int)
+signal player_busted(fine: int)
+signal wanted_evaded()
 
 const CRUISER_LOD0_DIST_SQ := 150.0 * 150.0
 const CRUISER_LOD0_DIST_LOW_SQ := 95.0 * 95.0
@@ -17,11 +23,24 @@ const OFFICER_CULL_DIST_SQ := 175.0 * 175.0
 const OFFICER_CULL_DIST_LOW_SQ := 115.0 * 115.0
 const SHADOW_DIST_SQ := 28.0 * 28.0
 
+const BUST_CRUISER_DIST := 12.0
+const BUST_OFFICER_DIST := 4.0
+const BUST_SPEED_MPS := 2.0
+const BUST_TIME_SEC := 4.0
+const BUST_FINE_PER_STAR := 150
+
+const CRUISER_MODEL := "police_crown_vic"
+const PISTOL_GLB := "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_glock_17.glb"
+const RIFLE_GLB := "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_ak47_akm.glb"
+const SMG_GLB := "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_hk_mp5a3.glb"
+
 var enabled := true
 var wanted_stars := 0
 var last_known_pos: Vector3 = Vector3.ZERO
 var has_los := false
 var _cooldown := 0.0
+var _evade_total := 1.0
+var _bust_timer := 0.0
 var _officers: Array[PedestrianAgent] = []
 var _cruisers: Array[PoliceCruiserAgent] = []
 var _cruiser_pools: Dictionary = {} # String (model_id) -> NodePool
@@ -30,6 +49,9 @@ var _spawn_timer := 0.0
 var _engage_timer := 0.0
 var _los_accum := 0.0
 var _lod_timer := 0.0
+var _job_director: Node = null
+var _spawn_box: BoxShape3D = null
+var _rules: WantedRules = WantedRules.new()
 
 func _ready() -> void:
 	GameSession.register_module("police", self)
@@ -44,6 +66,29 @@ func _ready() -> void:
 			clear_wanted()
 	) != OK:
 		push_warning("PoliceModule: failed to connect SettingsManager.changed")
+	# JobDirector is created by main.gd after this module, so look it up next frame.
+	call_deferred("_connect_job_director")
+
+func _connect_job_director() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	_job_director = tree.get_first_node_in_group(&"job_director")
+	if _job_director != null and _job_director.has_signal("job_started"):
+		if not _job_director.is_connected("job_started", _on_job_started):
+			_job_director.connect("job_started", _on_job_started)
+
+func _on_job_started(job: Resource) -> void:
+	if job == null or not enabled:
+		return
+	var risk := int(job.get("risk_level"))
+	if risk < 2:
+		return
+	var target_stars := 3 if risk >= 3 else 2
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	var pos: Vector3 = pawn.global_position if pawn != null else last_known_pos
+	if target_stars > wanted_stars:
+		report_crime(target_stars - wanted_stars, pos)
 
 func _on_crime_committed(_crime_type: StringName, world_pos: Vector3, severity: int) -> void:
 	report_crime(severity, world_pos)
@@ -52,6 +97,8 @@ func _on_interaction_triggered(_actor: Node3D, _interactable: Node3D, action_id:
 	if action_id == &"precinct_desk":
 		clear_wanted()
 		GameSession.notify("Precinct Desk — Wanted status cleared.", 2.8, "info")
+
+# --- Pools -------------------------------------------------------------------
 
 func _get_cruiser_pool(model_id: String) -> NodePool:
 	if _cruiser_pools.has(model_id):
@@ -87,10 +134,7 @@ func _on_cruiser_release(n: Node) -> void:
 	if c == null:
 		return
 	WorldRegistry.unregister_vehicle(c)
-	if c._red_light != null:
-		c._red_light.visible = false
-	if c._blue_light != null:
-		c._blue_light.visible = false
+	c.set_lead(false)
 	if c._ray != null:
 		c._ray.enabled = false
 	c.velocity = Vector3.ZERO
@@ -163,7 +207,7 @@ func _release_officer(cop: PedestrianAgent) -> void:
 	else:
 		cop.queue_free()
 
-var _rules: WantedRules = WantedRules.new()
+# --- Wanted level ------------------------------------------------------------
 
 func report_crime(severity: int, pos: Vector3) -> void:
 	if not enabled:
@@ -172,10 +216,11 @@ func report_crime(severity: int, pos: Vector3) -> void:
 	var changed: bool = _rules.report_crime(severity)
 	has_los = _rules.has_los
 	_cooldown = _rules.evade_cooldown
+	_evade_total = maxf(_cooldown, 0.1)
 	if changed:
 		wanted_stars = _rules.stars
 		wanted_changed.emit(wanted_stars)
-		GameSession.notify("Wanted Level: %d ★" % wanted_stars, 3.0, "warn")
+		GameSession.notify("Wanted Level: %s" % "★".repeat(wanted_stars), 3.0, "warn")
 
 func reduce_wanted_if_hidden(amount: int) -> int:
 	if wanted_stars <= 0:
@@ -195,6 +240,7 @@ func clear_wanted() -> void:
 	wanted_stars = 0
 	has_los = false
 	_cooldown = 0.0
+	_bust_timer = 0.0
 	for i in range(_officers.size() - 1, -1, -1):
 		var o: PedestrianAgent = _officers[i]
 		if is_instance_valid(o):
@@ -217,27 +263,62 @@ func get_active_cruisers() -> Array[PoliceCruiserAgent]:
 func get_active_officers() -> Array[PedestrianAgent]:
 	return _officers
 
+## Everything the HUD needs in one read: stars, whether police can see you,
+## how far the evade timer has run (0..1) and how close you are to being busted (0..1).
+func get_hud_state() -> Dictionary:
+	return {
+		"stars": wanted_stars,
+		"evading": wanted_stars > 0 and not has_los,
+		"evade_progress": clampf(1.0 - _cooldown / maxf(_evade_total, 0.1), 0.0, 1.0),
+		"bust_progress": clampf(_bust_timer / BUST_TIME_SEC, 0.0, 1.0),
+	}
+
+func _is_player_in_vehicle() -> bool:
+	return GameSession.player != null and GameSession.player.get("is_in_vehicle") == true
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not OS.is_debug_build() or not enabled:
+		return
+	if event is InputEventKey:
+		var kev := event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode == KEY_F7:
+			if wanted_stars >= WantedRules.MAX_STARS:
+				clear_wanted()
+				GameSession.notify("[F7] Wanted cleared", 1.8, "info")
+			else:
+				var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+				report_crime(1, pawn.global_position if pawn != null else Vector3.ZERO)
+
 func _process(delta: float) -> void:
 	if not enabled or wanted_stars <= 0:
 		return
 	if GameSession.paused or not GameSession.started:
 		return
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	if pawn == null:
+		return
+	var pawn_pos: Vector3 = pawn.global_position
 
 	# Staggered shared pursuit blackboard LOS update (4 Hz std, 2.5 Hz low)
 	_los_accum += delta
 	var los_interval: float = 0.4 if SettingsManager.get_effective_quality() == "low" else 0.25
-	if _los_accum >= los_interval and GameSession.active_pawn != null:
+	if _los_accum >= los_interval:
 		_los_accum = 0.0
-		_update_pursuit_blackboard(GameSession.active_pawn.global_position)
+		var had_los := has_los
+		_update_pursuit_blackboard(pawn_pos)
+		if had_los and not has_los:
+			_evade_total = maxf(_rules.evade_cooldown, 0.1)
+		_pick_lead_cruiser(pawn_pos)
 
 	# 2 Hz AI/Physics LOD sweep
 	_lod_timer += delta
-	if _lod_timer >= 0.5 and GameSession.active_pawn != null:
+	if _lod_timer >= 0.5:
 		_lod_timer = 0.0
-		_update_lod(GameSession.active_pawn.global_position)
+		_update_lod(pawn_pos)
 
 	if _rules.step_cooldown(delta, has_los):
 		clear_wanted()
+		wanted_evaded.emit()
 		GameSession.notify("Wanted Level Evaded.", 2.8, "info")
 		return
 	_cooldown = _rules.evade_cooldown
@@ -249,35 +330,85 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(_cruisers[i]):
 			_cruisers.remove_at(i)
 
-	var pursue_pos: Vector3 = GameSession.active_pawn.global_position if (has_los and is_instance_valid(GameSession.active_pawn)) else last_known_pos
+	if _step_bust_check(delta, pawn):
+		return
+
+	var pursue_pos: Vector3 = pawn_pos if has_los else last_known_pos
 	for o in _officers:
 		o.pursuit_target = pursue_pos
 		o.has_pursuit_target = pursue_pos != Vector3.ZERO
 
+	var in_vehicle := _is_player_in_vehicle()
 	_spawn_timer += delta
-	if _spawn_timer > 4.0 and GameSession.active_pawn != null:
+	if _spawn_timer > 4.0:
 		_spawn_timer = 0.0
-		var target_cops: int = _rules.target_officer_count()
+		# Foot officers only make sense when the player is on foot; a driving
+		# player always gets at least one cruiser instead.
+		var target_cops: int = 0 if in_vehicle else _rules.target_officer_count()
 		if _officers.size() < target_cops:
-			_spawn_officer(GameSession.active_pawn.global_position)
+			_spawn_officer(pawn_pos)
 		var target_cruisers: int = _rules.target_cruiser_count()
-		if target_cruisers > 0 and _cruisers.size() < target_cruisers:
-			_spawn_cruiser(GameSession.active_pawn.global_position)
+		if in_vehicle:
+			target_cruisers = maxi(target_cruisers, 1)
+		if _cruisers.size() < target_cruisers:
+			_spawn_cruiser(pawn_pos)
 
 	# Periodic armed officer engagement when close with LOS
 	_engage_timer += delta
 	if _engage_timer > 1.6 and has_los and GameSession.player != null and not GameSession.godmode:
 		_engage_timer = 0.0
-		var p_pos: Vector3 = GameSession.active_pawn.global_position if GameSession.active_pawn != null else GameSession.player.global_position
 		for o in _officers:
-			if is_instance_valid(o) and o.global_position.distance_squared_to(p_pos) < 32.0 * 32.0:
+			if is_instance_valid(o) and o.global_position.distance_squared_to(pawn_pos) < 32.0 * 32.0:
 				if randf() < 0.35:
 					var cv: Node3D = GameSession.player.get("current_vehicle") as Node3D
-					if GameSession.player.get("is_in_vehicle") == true and is_instance_valid(cv) and cv.has_method("take_damage"):
+					if in_vehicle and is_instance_valid(cv) and cv.has_method("take_damage"):
 						cv.call("take_damage", 8.0)
 					elif GameSession.player.has_method("take_damage"):
 						GameSession.player.call("take_damage", 5.0)
 				break
+
+## Busted: player (nearly) stopped with a cruiser alongside, or an officer at arm's length on foot.
+## Returns true when the player was busted this frame.
+func _step_bust_check(delta: float, pawn: Node3D) -> bool:
+	if GameSession.godmode:
+		_bust_timer = 0.0
+		return false
+	var spd := 0.0
+	if pawn is RigidBody3D:
+		spd = (pawn as RigidBody3D).linear_velocity.length()
+	elif pawn is CharacterBody3D:
+		spd = (pawn as CharacterBody3D).velocity.length()
+	var pos := pawn.global_position
+	var near_unit := false
+	for c in _cruisers:
+		if is_instance_valid(c) and c._ai_lod == 0 and c.global_position.distance_squared_to(pos) <= BUST_CRUISER_DIST * BUST_CRUISER_DIST:
+			near_unit = true
+			break
+	if not near_unit and not _is_player_in_vehicle():
+		for o in _officers:
+			if is_instance_valid(o) and o.global_position.distance_squared_to(pos) <= BUST_OFFICER_DIST * BUST_OFFICER_DIST:
+				near_unit = true
+				break
+	if near_unit and spd < BUST_SPEED_MPS:
+		_bust_timer += delta
+		if _bust_timer >= BUST_TIME_SEC:
+			_trigger_busted()
+			return true
+	else:
+		_bust_timer = maxf(0.0, _bust_timer - delta * 2.0)
+	return false
+
+func _trigger_busted() -> void:
+	if _job_director == null or not is_instance_valid(_job_director):
+		_connect_job_director()
+	if _job_director != null and _job_director.has_method("fail_active_job"):
+		_job_director.call("fail_active_job")
+	var fine: int = mini(BUST_FINE_PER_STAR * maxi(1, wanted_stars), GameSession.cash)
+	if fine > 0:
+		GameSession.spend_cash(fine)
+	clear_wanted()
+	player_busted.emit(fine)
+	GameSession.notify("BUSTED!  -%s fine" % GameSession.format_money(fine), 3.5, "warn")
 
 func _update_lod(focus_pos: Vector3) -> void:
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
@@ -337,9 +468,27 @@ func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 		has_los = true
 		last_known_pos = target_pos
 
-func _biased_spawn_angle() -> float:
+## Only the cruiser nearest the player runs real OmniLights and the siren; the rest
+## flash their emissive light bars only. Keeps light count and audio voices low.
+func _pick_lead_cruiser(focus_pos: Vector3) -> void:
+	var lead: PoliceCruiserAgent = null
+	var best_d2 := INF
+	for c in _cruisers:
+		if is_instance_valid(c) and c._ai_lod == 0:
+			var d2 := c.global_position.distance_squared_to(focus_pos)
+			if d2 < best_d2:
+				best_d2 = d2
+				lead = c
+	for c in _cruisers:
+		if is_instance_valid(c):
+			c.set_lead(c == lead)
+
+func _travel_forward() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
-	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
+	return NodePool.get_travel_forward(pawn, get_viewport())
+
+func _biased_spawn_angle() -> float:
+	var fwd: Vector3 = _travel_forward()
 	if fwd != Vector3.ZERO:
 		var half_cone: float = deg_to_rad(70.0)
 		return atan2(fwd.z, fwd.x) + randf_range(-half_cone, half_cone)
@@ -356,9 +505,9 @@ func _spawn_officer(near_pos: Vector3, exact_pos := Vector3.INF) -> void:
 		sy = WorldRegistry.get_terrain_height(sx, sz)
 	if sy < 0.6:
 		return
-	var gun_glb := "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_glock_17.glb"
+	var gun_glb := PISTOL_GLB
 	if wanted_stars >= 4:
-		gun_glb = "res://assets/weapons/guns/models/firearms_rifles_assault_iconic/gun_rifle_ak47_akm.glb" if randf() < 0.5 else "res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_hk_mp5a3.glb"
+		gun_glb = RIFLE_GLB if randf() < 0.5 else SMG_GLB
 	var pool: NodePool = _get_officer_pool(gun_glb)
 	var cop: PedestrianAgent = pool.acquire() as PedestrianAgent
 	if cop == null:
@@ -370,22 +519,69 @@ func _spawn_officer(near_pos: Vector3, exact_pos := Vector3.INF) -> void:
 	cop.set_primary_shadow_enabled(not is_low or sp.distance_squared_to(near_pos) <= SHADOW_DIST_SQ)
 	_officers.append(cop)
 
+## Cruisers arrive from behind the player, on the nearest road, in a spot clear of
+## buildings and other cars (no more cruisers dropped inside walls or on roofs).
 func _spawn_cruiser(near_pos: Vector3) -> void:
-	var ang := _biased_spawn_angle()
-	var dist := randf_range(55.0, 75.0)
-	var sx := near_pos.x + cos(ang) * dist
-	var sz := near_pos.z + sin(ang) * dist
-	var sy: float = WorldRegistry.get_terrain_height(sx, sz)
-	if sy < 0.6:
+	var fwd: Vector3 = _travel_forward()
+	var base_ang: float = atan2(fwd.z, fwd.x) + PI if fwd != Vector3.ZERO else randf_range(0.0, TAU)
+	var spawn_pt := Vector3.INF
+	for _attempt in 4:
+		var ang: float = base_ang + randf_range(-1.05, 1.05)
+		var dist: float = randf_range(65.0, 95.0)
+		var cand := Vector3(near_pos.x + cos(ang) * dist, 0.0, near_pos.z + sin(ang) * dist)
+		cand.y = WorldRegistry.get_terrain_height(cand.x, cand.z)
+		if cand.y < 0.6:
+			continue
+		cand = _snap_to_road(cand)
+		spawn_pt = _find_clear_spot(cand)
+		if spawn_pt != Vector3.INF:
+			break
+	if spawn_pt == Vector3.INF:
 		return
-	var mid: String = "police_crown_vic"
-	var pool: NodePool = _get_cruiser_pool(mid)
+	var pool: NodePool = _get_cruiser_pool(CRUISER_MODEL)
 	var cruiser: PoliceCruiserAgent = pool.acquire() as PoliceCruiserAgent
 	if cruiser == null:
 		return
 	var spd: float = 34.0 if wanted_stars >= 4 else 26.0
-	cruiser.reset_for_pursuit(Vector3(sx, sy + 0.4, sz), spd, self)
+	cruiser.reset_for_pursuit(spawn_pt, spd, self, near_pos)
 	_cruisers.append(cruiser)
+
+func _snap_to_road(pos: Vector3) -> Vector3:
+	var rg := WorldRegistry.road_graph as RoadGraph
+	if rg == null:
+		return pos
+	var hit: Dictionary = rg.find_nearest_edge(pos, 40.0)
+	if hit.is_empty():
+		return pos
+	return hit["point"] as Vector3
+
+## Ground point at `pos` with room for a car, or Vector3.INF if blocked, under water or on a roof.
+func _find_clear_spot(pos: Vector3) -> Vector3:
+	var w3d := get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return pos + Vector3(0.0, 0.4, 0.0)
+	var space := w3d.direct_space_state
+	var ty: float = WorldRegistry.get_terrain_height(pos.x, pos.z)
+	if ty < 0.4:
+		return Vector3.INF
+	var top: float = maxf(ty, pos.y) + 6.0
+	var q := PhysicsRayQueryParameters3D.create(Vector3(pos.x, top, pos.z), Vector3(pos.x, ty - 12.0, pos.z), PhysicsLayers.WORLD_SOLID)
+	q.collide_with_areas = false
+	var hit := space.intersect_ray(q)
+	var ground: Vector3 = (hit["position"] as Vector3) if not hit.is_empty() else Vector3(pos.x, ty, pos.z)
+	if ground.y > maxf(ty, pos.y) + 3.0:
+		return Vector3.INF # roof or overpass
+	if _spawn_box == null:
+		_spawn_box = BoxShape3D.new()
+		_spawn_box.size = Vector3(2.4, 1.4, 5.2)
+	var sq := PhysicsShapeQueryParameters3D.new()
+	sq.shape = _spawn_box
+	sq.transform = Transform3D(Basis.IDENTITY, ground + Vector3(0.0, 1.15, 0.0))
+	sq.collision_mask = PhysicsLayers.STATIC | PhysicsLayers.VEHICLE
+	sq.collide_with_areas = false
+	if not space.intersect_shape(sq, 1).is_empty():
+		return Vector3.INF
+	return ground + Vector3(0.0, 0.4, 0.0)
 
 func get_pool_stats() -> Dictionary:
 	var active: int = 0

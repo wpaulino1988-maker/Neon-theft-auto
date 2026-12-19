@@ -12,7 +12,6 @@ const TrafficDirectorScript := preload("res://modules/traffic/traffic_director.g
 const PlayerEconomyScript := preload("res://core/player_economy.gd")
 const JobDirectorScript := preload("res://modules/jobs/job_director.gd")
 const JobHUDScript := preload("res://ui/job_hud.gd")
-const PursuitDirectorScript := preload("res://modules/pursuit/pursuit_director.gd")
 const GarageUpgradeStationScript := preload("res://modules/garage/garage_upgrade_station.gd")
 const VehicleRecoveryScript := preload("res://modules/vehicle/vehicle_recovery.gd")
 const WeatherDirectorScript := preload("res://modules/weather/weather_director.gd")
@@ -97,12 +96,6 @@ func _ready() -> void:
 		else:
 			add_child(jhud)
 		jhud.call("bind", econ, jd)
-
-	if get_node_or_null("PursuitDirector") == null:
-		var pd: Node3D = PursuitDirectorScript.new()
-		pd.name = "PursuitDirector"
-		add_child(pd)
-		pd.call("bind", econ, jd)
 
 	if get_node_or_null("GarageUpgradeStation") == null:
 		var gs: Node3D = GarageUpgradeStationScript.new()

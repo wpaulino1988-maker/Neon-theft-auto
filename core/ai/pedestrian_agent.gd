@@ -302,12 +302,6 @@ func _is_witnessed_by_police(world_pos: Vector3) -> bool:
 			for c in police_mod.call("get_active_cruisers") as Array:
 				if c is Node3D and is_instance_valid(c):
 					units.append(c as Node3D)
-	var tree := get_tree()
-	var pd: Node = tree.get_first_node_in_group(&"pursuit_director") if tree != null else null
-	if pd != null and pd.has_method("get_active_interceptors"):
-		for ic in pd.call("get_active_interceptors") as Array:
-			if ic is Node3D and is_instance_valid(ic):
-				units.append(ic as Node3D)
 	for u in units:
 		if u.global_position.distance_squared_to(world_pos) > POLICE_WITNESS_RANGE_SQ:
 			continue

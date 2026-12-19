@@ -32,7 +32,6 @@ const UPGRADES: Array[Dictionary] = [
 @export var station_position: Vector3 = STATION_DEFAULT_POS
 
 var economy: Node = null
-var _pursuit_dir: Node = null
 var _locked_vehicle: CarVehicle = null
 
 var _area: Area3D = null
@@ -104,8 +103,6 @@ func _resolve_refs() -> void:
 		return
 	if economy == null:
 		economy = tree.get_first_node_in_group(&"player_economy")
-	if _pursuit_dir == null or not is_instance_valid(_pursuit_dir):
-		_pursuit_dir = tree.get_first_node_in_group(&"pursuit_director")
 	_connect_economy()
 
 func _connect_economy() -> void:
@@ -371,7 +368,8 @@ func _refresh_menu_buttons() -> void:
 
 func _open_menu() -> void:
 	_resolve_refs()
-	if _pursuit_dir != null and is_instance_valid(_pursuit_dir) and int(_pursuit_dir.get("heat_level")) > 0:
+	var pm := GameSession.get_module("police") as PoliceModule
+	if pm != null and pm.wanted_stars > 0:
 		if _toast_label != null:
 			_toast_label.text = "Lose the heat first!"
 			_toast_label.visible = true

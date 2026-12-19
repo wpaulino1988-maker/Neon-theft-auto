@@ -103,11 +103,10 @@ func _ready() -> void:
 	var td: Node = inst.get_node_or_null("TrafficDirector")
 	var econ: Node = inst.get_node_or_null("PlayerEconomy")
 	var jd: Node = inst.get_node_or_null("JobDirector")
-	var pd: Node = inst.get_node_or_null("PursuitDirector")
 	var gus: Node = inst.get_node_or_null("GarageUpgradeStation")
 	var wd: Node = inst.get_node_or_null("Modules/WeatherDirector")
 	var vr: Node = inst.get_node_or_null("Modules/VehicleRecovery")
-	assert(td != null and econ != null and jd != null and pd != null and gus != null and wd != null and vr != null, "Missing Milestone 1-5 directors")
+	assert(td != null and econ != null and jd != null and gus != null and wd != null and vr != null, "Missing Milestone 1-5 directors")
 
 	var hcfg: Variant = car.get("handling_config")
 	assert(hcfg is Resource, "CarVehicle missing VehicleHandlingConfig")
@@ -129,10 +128,11 @@ func _ready() -> void:
 	jd.call("fail_active_job")
 	assert(int(jd.call("get_state")) == 2, "JobDirector failed to transition to COOLDOWN")
 
-	pd.call("start_pursuit", 1)
-	assert(int(pd.get("heat_level")) == 1, "PursuitDirector failed to activate heat")
-	pd.call("clear_pursuit")
-	assert(int(pd.get("heat_level")) == 0, "PursuitDirector failed to clear heat")
+	# Risky jobs raise police heat (PursuitDirector was merged into PoliceModule)
+	pm.report_crime(1, player.global_position)
+	assert(int(pm.wanted_stars) >= 1, "PoliceModule failed to raise wanted level")
+	pm.clear_wanted()
+	assert(int(pm.wanted_stars) == 0, "PoliceModule failed to clear wanted level")
 
 	# 7) Verify PBR textures are actually loaded & bound on terrain, roads, sidewalks, and buildings
 	var t_mat := Build.terrain_mat() as ShaderMaterial

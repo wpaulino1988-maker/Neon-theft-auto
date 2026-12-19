@@ -504,7 +504,7 @@ func _ready() -> void:
 	# 7) Phase 3 Gameplay Loop: Job + Pursuit Grounding + HUD + Garage ECU Upgrade
 	# ------------------------------------------------------------------
 	var jd := inst.get_node_or_null("JobDirector")
-	var pd := inst.get_node_or_null("PursuitDirector")
+	var pm := GameSession.get_module("police") as PoliceModule
 	var gs_station := inst.get_node_or_null("GarageUpgradeStation")
 	var econ := inst.get_node_or_null("PlayerEconomy")
 	if car != null:
@@ -521,17 +521,18 @@ func _ready() -> void:
 		_check(bool(jd.call("is_beacon_active")), "Job beacon failed to activate on job start")
 		_check(absf(bpos.y - ground_y) < 3.5, "Job beacon floating/buried (beacon_y=%.2f terrain_y=%.2f)" % [bpos.y, ground_y])
 
-	if pd != null:
-		pd.call("start_pursuit", 1)
+	if pm != null and pm.enabled:
+		var chase_from: Vector3 = (GameSession.active_pawn as Node3D).global_position if is_instance_valid(GameSession.active_pawn) else player.global_position
+		pm.report_crime(2, chase_from)
+		pm._spawn_cruiser(chase_from)
 		for _i in 25:
 			await get_tree().physics_frame
 			await get_tree().process_frame
-		_check(int(pd.get("heat_level")) == 1, "Pursuit failed to reach heat 1")
-		var interceptors: Array = pd.call("get_active_interceptors") as Array
-		_check(interceptors.size() >= 1, "Pursuit heat 1 spawned 0 interceptors")
-		for ic_v: Variant in interceptors:
-			if ic_v is Node3D:
-				var ic := ic_v as Node3D
+		_check(pm.wanted_stars >= 2, "Police failed to reach 2 stars")
+		var interceptors: Array[PoliceCruiserAgent] = pm.get_active_cruisers()
+		_check(interceptors.size() >= 1, "Police 2 stars spawned 0 cruisers")
+		for ic: PoliceCruiserAgent in interceptors:
+			if is_instance_valid(ic):
 				var ic_ty: float = float(wr.call("get_terrain_height", ic.global_position.x, ic.global_position.z))
 				print("[PURSUIT] interceptor pos=%s terrain_y=%.2f dy=%.2fm" % [str(ic.global_position), ic_ty, ic.global_position.y - ic_ty])
 				_check(absf(ic.global_position.y - ic_ty) < 3.0, "Pursuit interceptor spawned on roof or floating! y=%.2f terrain=%.2f" % [ic.global_position.y, ic_ty])
@@ -539,8 +540,8 @@ func _ready() -> void:
 	await _save_shot(out_dir.path_join("07_job_and_pursuit.png"))
 	print("[SNAP] 07_job_and_pursuit saved")
 
-	if pd != null:
-		pd.call("clear_pursuit")
+	if pm != null:
+		pm.clear_wanted()
 	if jd != null:
 		jd.call("fail_active_job")
 
