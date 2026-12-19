@@ -1,27 +1,33 @@
-# NTA - P0.2 road surfaces - 2026-12-19
+# NTA | Handoff to Next Session | 2026-12-19
 
-- See [PROJECT_PLAN.md](PROJECT_PLAN.md). Road checkpoint based on 1af0553, covering P0.1 and P0.2.
-- P0.1 preserved the 7.2 m spur asphalt trim and restored routing to authored ring anchors. Keep 4.5 m XZ and 2.5 m vertical thresholds, nine direct spur turns, separate overpasses and the mandatory 600-frame traffic PASS.
-- P0.2 Roads PASS 0/109,926 (previous 1,151/111,573) seed 41729. See build/p02-draw/20261219-131233-09fc258e/roads/result.json. All 36 splines remain. Changed routes alter sample counts. No tolerance reductions in test coverage. Added required roads, 24% grade and draw-range gates plus failure groups.
-- Rerouted South Haul past Harbor Freight, ended stops link at bridge 2, separated airport approach from hangar and circuit. Adjusted Midtown, Westside, Arts, Northgate and Highlands approaches. Moved foothill, wash, bluffs and Bridgeview stops. Fixed Arts terrain overlap and stale wash pad.
-- Preserve level approaches, grade envelope after height matching, deck-aligned apron colliders, shoulder signal clearance and mesh-radius-aware road/rail/apron render ranges.
-- Graph PASS 108 nodes, 152 edges, 1 component, 10/10 districts, 16/16 stops, coast max 93.5 m. Visual PASS 20/20 PNGs and zero runtime errors. Verified ring visible again at build/p02-visual-draw/18_junction_ring.png.
-- Full check suite during P0.2 passed movement, natural world, road graph, systems and visual. Known failures remain performance (534,984 estimated vs <480,000) and world_collision (30 vehicles vs >=34). Demo startup check mutes playback only for its one-frame run. Watch for occasional audio cleanup warnings.
-- Next verify behind-the-wheel ride quality both directions around bridge 2, airfield, Highlands and the ring. Then P1.1 roster reconciliation. Preserve shared coastal rock materials, baked carving, vehicle axes and pool resets.
+**All road fall-through, water bleed, duplicate road, building/tree clearance, runway crossing & P1.1 vehicle fixes are applied and verified.** Read [GEMINI.md](GEMINI.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md) and [tools/TOOLKIT.md](tools/TOOLKIT.md).
 
-# Local development and asset sync
+## What is saved
 
-- Open C:\Dev\Neon-theft-auto\project.godot for development. This checkout came from the Desktop snapshot. Leave Desktop and any older Drive copies intact.
-- Godot 4.7.2 and its console launcher are in .godot\bin. Preserve that directory when clearing import caches.
-- GitHub main contains filtered history, scripts, scenes, project configuration, tests, UID and import sidecars, indexes and text manifests. Never merge pre-migration branches back into main.
-- The external pre-migration Git backup is C:\Dev\Neon-migration-backups\desktop-20261218-203730\.git.
-- Binary assets use G:\My Drive\Neon-theft-auto-assets. From the repo root preview with tools\sync_assets.cmd Push -DryRun, then run tools\sync_assets.cmd Push to seed Drive. Use Pull -DryRun and Pull on a fresh checkout before importing in Godot.
-- Push and Pull copy missing binary files. Different existing content is reported as a conflict (exit 2). Review and back up conflicting files manually. Neither direction removes files. DryRun prints relative paths without creating folders.
-- tools\sync_to_gdrive.cmd is retired. tools\sync_lib.cmd is a separate model-library import workflow that can update versioned metadata.
-- The migrated project passed tools\check.cmd and all seven tools\check.cmd -Audit scenes with the editor closed. Next step is the initial asset Push after reviewing the dry-run.
+- Git HEAD `2e6677a` (`main...origin/main`). **22 modified + 2 untracked (`GEMINI.md`, `tools/TOOLKIT.md`) uncommitted files.** Do not reset or overwrite.
+- **Retired vehicles removed completely:** 0 leftover dirs or code/TSV/JSON refs for `business_jet`, `ferrari_f40`, `ghs_sports_car`, `mclaren_elva`. Roster stays **35 playable** (30 imported + 5 `BUILTIN_FLEET`).
 
-# MCP setup
+## Fixes applied in this session
 
-- tools\godot_mcp.cmd launches the installed Coding-Solo server with the absolute .godot\bin GUI executable. Tested via stdio get_godot_version and get_project_info (4.7.2, Neon-theft-auto). Use --path to print it.
-- Built-in Godot MCP verified after user configuration. Saved and active GODOT_PATH both match the project executable. get_godot_version returned 4.7.2 and get_project_info identified Neon-theft-auto.
-- Blender MCP connected to a default scene with no project roads. Roads are generated in Godot. Keep the interactive Godot editor closed for check wrappers.
+- **Solid volumetric road/junction collision + CCD** (`road_spline_3d.gd`, `road_junction_builder.gd`, `car_vehicle.gd`, `bike_vehicle.gd`): replaced zero-thickness sheets with single closed `0.8m`-thick CW-outward `ConcavePolygonShape3D` deck shells (outer skirts only, zero internal walls, `backface_collision=false`). Enabled `continuous_cd=true` and added `_check_ground_recovery` on `CarVehicle`/`BikeVehicle`.
+- **Dry Marina/Harbor & Airfield runway reroute** (`island_terrain_3d.gd`, `base_island_world.gd`): `CARVE_DEPTH=0.45`, `CARVE_TRENCH_PAD=3.0`, `CARVE_BLEND_WIDTH=10.0`, dry-land clamp `base_h>0.45 -> target_y>=0.70`, `arts_ns_edge` pad. Rerouted `coastal_ring_highway`, `south_haul_west`, and `west_canyon_rd` cleanly around the Horizon Airfield runway and taxiway.
+- **Removed duplicate flat-grey roads & enforced clearance** (`district_chunk_3d.gd`): removed visual non-downtown `ew_road`/`ns_road` boxes and orphan sidewalks; subdivided urban plazas; enforced `RoadSpline3D`/junction/airfield/dry-land clearance for ALL buildings, trees, palms, bushes, lamps, props, and kits.
+- **P1.1 vehicle fixes** (`watercraft_vehicle.gd`, `sandbox_quick_menu.gd`, `assets/vehicles/INDEX.tsv`): flipped `boat_fishing` (`-Z` -> bow-first), fixed procedural watercraft collider bottoms, tuned `boat_fishing_ship` trawler mass/thrust/camera, mapped P-menu `"plane"` -> `"f22_raptor"` (`12.45m` spawn dist), updated stale `INDEX.tsv` rows (`prop_plane` `53458` tris, `boat_fishing` `1.31x0.80x3.19`).
+
+## Verified evidence (Seed 41729, Godot 4.7.2, real Vulkan AMD Radeon)
+
+| Check | Result | Report |
+| --- | --- | --- |
+| `check.cmd` | PASS (`13.14s`) | Zero parse/type errors |
+| `road_graph_audit` | PASS (`12.86s`) | `108` nodes, `152` edges, `1` component, `10/10` districts, `16/16` stops |
+| `world_collision_audit` | PASS (`12.76s`) | `10` districts, `46` PoIs, `86` lanes, `135` weapons, `35` vehicles |
+| `demo_audit -Stage Roads` | PASS (`111,000/111,000`, `0` fail) | `build\road-fix2-roads\20261219-141328-390792d2\` (`36` splines) |
+| `demo_audit -Stage Vehicles` | PASS (`826/826`, `0` fail) | `build\road-fix2-vehicles\20261219-141405-626f0dc4\` (`22` catalog drives) |
+| `visual_test.cmd` (full, 20 shots) | 19/20 PASS, 1 pre-existing FPS fail | `build\road-fix2-visual\`; `11_marina_roads.png` **100% dry**; `mclaren_f1_1993` `moved=2.43m` at `FPS=1` (`downtown_3cars` `tris=794k`) |
+
+## Next steps
+
+1. **User live test-drive:** confirm cars stay solid on roads/junctions, Marina/Harbor stay dry, Airfield runway is clear, zero buildings/trees on roads, Harbor Skiff drives bow-first, and F-22 P-menu spawns clear.
+2. **Commit checkpoint** of the P1.1 + road/world fix diff once test-drive passes.
+3. **Next priority — P1.2 performance & visual polish:** `est_tris=574k` headless / `794k` downtown (`FPS=1..14` on integrated AMD Radeon); `PlaneVehicle`/`WatercraftVehicle` skip `_should_skip_poly` (`global_6000_jet` is `508k` tris on Low). Re-profile and optimize LOD/tri counts, plus P0.3 night/rain drive & vehicle feel polish.
+4. Preserve `.godot\bin`, Desktop snapshot, external backup, car `-Z`/non-car `+Z` axes, physics layers, pool resets, and 35-vehicle / 30-import checks.

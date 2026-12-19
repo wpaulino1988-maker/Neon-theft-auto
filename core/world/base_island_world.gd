@@ -87,6 +87,17 @@ func _build_arterial_roads() -> void:
 	var ring_n := 72
 	var marina_center := Vector2(440.0, 520.0)
 	var marina_detour_inserted := false
+	var airfield_detour_inserted := false
+	var airfield_detour: Array[Vector2] = [
+		Vector2(-495.0, 558.0),
+		Vector2(-575.0, 556.0),
+		Vector2(-655.0, 556.0),
+		Vector2(-735.0, 556.0),
+		Vector2(-782.0, 532.0),
+		Vector2(-786.0, 480.0),
+		Vector2(-774.0, 425.0),
+		Vector2(-746.0, 368.0),
+	]
 	for i in range(ring_n):
 		var a := float(i) / float(ring_n) * TAU
 		var r_mod := sin(a * 3.0 + 0.4) * 44.0 + cos(a * 5.0 - 0.8) * 22.0
@@ -114,6 +125,14 @@ func _build_arterial_roads() -> void:
 					var dx := marina_center.x + cos(da) * 165.0
 					var dz := marina_center.y + sin(da) * 165.0
 					ring_pts.append(Vector3(dx, _sample_road_y(dx, dz, 1.5), dz))
+			continue
+		# Skirt Horizon Regional Airfield cleanly around its outer SW runway & taxiway perimeter
+		# (runway world x[-750..-370], z[491..525]; taxiway x[-730..-390], z[441..455]).
+		if rx < -450.0 and rx > -800.0 and rz > 340.0 and rz < 580.0:
+			if not airfield_detour_inserted:
+				airfield_detour_inserted = true
+				for dp: Vector2 in airfield_detour:
+					ring_pts.append(Vector3(dp.x, _sample_road_y(dp.x, dp.y, 1.5), dp.y))
 			continue
 		ring_pts.append(Vector3(rx, _sample_road_y(rx, rz, 1.5), rz))
 	_add_spline("coastal_ring_highway", ring_pts, 16.0, 32.0, true, false, 7.5)
@@ -227,7 +246,7 @@ func _build_arterial_roads() -> void:
 	_add_spline("west_canyon_rd", _pts_from_2d([
 		Vector2(-560.0, -60.0), Vector2(-700.0, 95.0), Vector2(-705.0, 210.0),
 		Vector2(-673.0, 318.0), Vector2(-560.0, 355.0),
-		Vector2(-527.0, 374.0), Vector2(-525.0, 430.0),
+		Vector2(-527.0, 374.0), Vector2(-525.0, 429.0),
 	]), 12.0, 25.0, false, false, 7.5)
 
 	# Stay outside the closed race circuit and join West Canyon north of the hangar.
@@ -248,12 +267,15 @@ func _build_arterial_roads() -> void:
 	var wg_pts: Array[Vector3] = [wg_start, wg_start.lerp(wg_end, 0.5), wg_end]
 	_add_spline("westgate_ring_link", wg_pts, 11.0, 20.0, false, false, 6.5)
 
-	# South Haul West & East snapped to River Bridge 2, Airfield, and Harbor
+	# South Haul West & East snapped to River Bridge 2, Airfield apron (north of taxiway), and Harbor
+	var b2_west := bridge_ends[2][0] as Vector3
 	var shw_pts := _pts_from_2d([
-		Vector2(-560.0, 460.0), Vector2(-525.0, 430.0), Vector2(-490.0, 395.0),
-		Vector2(-460.0, 370.0),
+		Vector2(-560.0, 430.0), Vector2(-525.0, 429.0), Vector2(-460.0, 426.0),
+		Vector2(-416.0, 412.0), Vector2(-418.0, 382.0),
+		# Enter bridge 2 tangent along z=360 so the approach never overlaps the rising deck edge.
+		Vector2(b2_west.x - 24.0, 360.0), Vector2(b2_west.x - 10.0, 360.0),
 	])
-	shw_pts.append(bridge_ends[2][0] as Vector3)
+	shw_pts.append(b2_west)
 	_add_spline("south_haul_west", shw_pts, 14.0, 24.0, false, false, 7.5)
 
 	var she_pts: Array[Vector3] = [bridge_ends[2][1] as Vector3]

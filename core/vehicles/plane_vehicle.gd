@@ -41,7 +41,7 @@ func _exit_tree() -> void:
 	WorldRegistry.unregister_vehicle(self)
 
 func _build_plane() -> void:
-	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
+	if model_id != "" and model_id != "airliner_787" and VehicleVisuals.has_vehicle(model_id):
 		var entry := VehicleVisuals.load_vehicle_entry(model_id)
 		if str(entry.get("category", "")) == "flying_car":
 			takeoff_speed = 8.0
@@ -63,7 +63,8 @@ func _build_plane() -> void:
 
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(27.3, 7.8, 31.2)
+	_size_m = Vector3(27.3, 7.8, 31.2)
+	box.size = _size_m
 	col.shape = box
 	col.position = Vector3(0.0, 3.9, 0.0)
 	add_child(col)
@@ -72,8 +73,14 @@ func _build_plane() -> void:
 		_plane_scene = load(MODEL_PATH) as PackedScene
 	if _plane_scene != null:
 		var inst := _plane_scene.instantiate()
+		inst.name = "PlaneVisual"
 		inst.scale = Vector3(0.45, 0.45, 0.45)
 		add_child(inst)
+		var visual_size := VehicleVisuals.fit_body_to_origin(inst as Node3D)
+		if AABB(Vector3.ZERO, visual_size).has_volume():
+			_size_m = visual_size
+			box.size = visual_size
+			col.position.y = visual_size.y * 0.5
 	else:
 		var white := Build.matte(Color(0.94, 0.95, 0.97), 0.35)
 		var blue := Build.matte(Color(0.14, 0.44, 0.84), 0.4)

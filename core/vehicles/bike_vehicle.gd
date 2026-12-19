@@ -4,6 +4,9 @@ extends VehicleBody3D
 ## agile acceleration, and impact wobble recovery.
 
 const IMPACT_WOBBLE_DURATION: float = 0.55
+const GROUND_CLIP_DEPTH_M := 3.5
+const VOID_FALL_Y_M := -30.0
+const GROUND_RECOVER_COOLDOWN_S := 0.5
 
 @export var display_name := "Apex Street Bike"
 @export var model_id := ""
@@ -36,10 +39,12 @@ var _npc_sensor: VehicleNpcHitSensor = null
 var _impact_wobble_timer: float = 0.0
 var _impact_wobble_side: float = 1.0
 var _impact_wobble_amp: float = 0.0
+var _ground_recover_cd: float = 0.0
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
+	continuous_cd = true
 	mass = 260.0
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, -0.35, 0.0)
@@ -286,6 +291,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_park_settle_t = 0.0
 
+	_check_ground_recovery(delta)
+
 	var wobble_lean: float = 0.0
 	if _impact_wobble_timer > 0.0:
 		_impact_wobble_timer = maxf(0.0, _impact_wobble_timer - delta)
@@ -306,6 +313,35 @@ func _physics_process(delta: float) -> void:
 	if gyro_torque.length_squared() > 650.0 * 650.0:
 		gyro_torque = gyro_torque.normalized() * 650.0
 	apply_torque(gyro_torque)
+
+func _check_ground_recovery(delta: float) -> void:
+	if _ground_recover_cd > 0.0:
+		_ground_recover_cd = maxf(0.0, _ground_recover_cd - delta)
+		return
+	if WorldRegistry.terrain_node == null:
+		return
+	var pos := global_position
+	var terrain_y := WorldRegistry.get_terrain_height(pos.x, pos.z)
+	if pos.y >= terrain_y - GROUND_CLIP_DEPTH_M and pos.y >= VOID_FALL_Y_M:
+		return
+	var target_y := terrain_y + 0.9
+	var w3d := get_world_3d()
+	if w3d != null and w3d.direct_space_state != null:
+		var q := PhysicsRayQueryParameters3D.create(
+			Vector3(pos.x, maxf(terrain_y, pos.y) + 25.0, pos.z),
+			Vector3(pos.x, terrain_y - 2.0, pos.z),
+			PhysicsLayers.WORLD_SOLID
+		)
+		q.collide_with_areas = false
+		q.exclude = [get_rid()]
+		var hit := w3d.direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			target_y = (hit["position"] as Vector3).y + 0.9
+	var preserved_yaw := global_rotation.y
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	global_transform = Transform3D(Basis(Vector3.UP, preserved_yaw), Vector3(pos.x, target_y, pos.z))
+	_ground_recover_cd = GROUND_RECOVER_COOLDOWN_S
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:

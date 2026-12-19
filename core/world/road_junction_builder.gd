@@ -8,6 +8,7 @@ extends Node3D
 
 const PAD_Y_BIAS: float = 0.008
 const COLLIDER_Y_OFFSET: float = -PAD_Y_BIAS
+const DECK_THICKNESS_M: float = 0.8
 const STOP_LINE_WIDTH_M: float = 0.45
 const STOP_LINE_Y_BIAS: float = 0.018
 const MIN_APRON_NORMAL_Y: float = 0.85
@@ -77,9 +78,39 @@ func rebuild_junctions(
 	body.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 	body.add_to_group(&"asphalt_surface")
 
+	# Closed volumetric 0.8m-thick ConcavePolygonShape3D shell:
+	# exact top deck (+Y), bottom deck (-Y at -0.8m), and outer perimeter side skirts ONLY
+	# (zero internal vertical walls between adjacent fan triangles).
+	var deck_drop: Vector3 = Vector3(0.0, -DECK_THICKNESS_M, 0.0)
+	var shell_faces: PackedVector3Array = PackedVector3Array()
+	var edge_map: Dictionary = {}
+	for i: int in range(0, collider_faces.size() - 2, 3):
+		var a: Vector3 = collider_faces[i]
+		var b: Vector3 = collider_faces[i + 1]
+		var c: Vector3 = collider_faces[i + 2]
+		if (c - a).cross(b - a).length_squared() < 0.0001:
+			continue
+		_append_oriented_tri(shell_faces, a, b, c, Vector3.UP)
+		_append_oriented_tri(shell_faces, a + deck_drop, b + deck_drop, c + deck_drop, Vector3.DOWN)
+		var tri_center: Vector3 = (a + b + c) / 3.0
+		_register_edge(edge_map, a, b, tri_center)
+		_register_edge(edge_map, b, c, tri_center)
+		_register_edge(edge_map, c, a, tri_center)
+	for edge_var: Variant in edge_map.values():
+		var ed: Dictionary = edge_var as Dictionary
+		if int(ed["count"]) != 1:
+			continue
+		var ea: Vector3 = ed["a"] as Vector3
+		var eb: Vector3 = ed["b"] as Vector3
+		var out_dir: Vector3 = (ea.lerp(eb, 0.5) - (ed["center"] as Vector3))
+		out_dir.y = 0.0
+		if out_dir.length_squared() < 0.0001:
+			continue
+		_append_oriented_tri(shell_faces, ea, eb, ea + deck_drop, out_dir)
+		_append_oriented_tri(shell_faces, eb, eb + deck_drop, ea + deck_drop, out_dir)
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(collider_faces)
+	shape.backface_collision = false
+	shape.set_faces(shell_faces)
 	var col: CollisionShape3D = CollisionShape3D.new()
 	col.shape = shape
 	body.add_child(col)
@@ -202,6 +233,31 @@ static func _nearest_centerline_y(cl: PackedVector3Array, target: Vector3) -> fl
 			best_d2 = d2
 			best_y = lerpf(a.y, b.y, t)
 	return best_y
+
+
+static func _register_edge(edge_map: Dictionary, a: Vector3, b: Vector3, tri_center: Vector3) -> void:
+	var ka: String = "%d,%d,%d" % [roundi(a.x * 100.0), roundi(a.y * 100.0), roundi(a.z * 100.0)]
+	var kb: String = "%d,%d,%d" % [roundi(b.x * 100.0), roundi(b.y * 100.0), roundi(b.z * 100.0)]
+	var key: String = (ka + "|" + kb) if ka < kb else (kb + "|" + ka)
+	if edge_map.has(key):
+		var existing: Dictionary = edge_map[key] as Dictionary
+		existing["count"] = int(existing["count"]) + 1
+	else:
+		edge_map[key] = {"count": 1, "a": a, "b": b, "center": tri_center}
+
+
+static func _append_oriented_tri(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, outward_dir: Vector3) -> void:
+	var n: Vector3 = (c - a).cross(b - a)
+	if n.length_squared() < 0.0001:
+		return
+	if n.dot(outward_dir) >= 0.0:
+		faces.append(a)
+		faces.append(b)
+		faces.append(c)
+	else:
+		faces.append(a)
+		faces.append(c)
+		faces.append(b)
 
 
 static func _push_tri_world_uv(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:

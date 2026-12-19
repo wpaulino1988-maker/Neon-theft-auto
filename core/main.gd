@@ -152,11 +152,11 @@ func _spawn_starter_fleet() -> void:
 	VehicleSpawner.spawn(vehicles_root, "speedboat", Vector3(475.0, 0.5, 635.0), -0.6)
 	VehicleSpawner.spawn(vehicles_root, "jetski", Vector3(458.0, 0.5, 632.0), -0.6)
 	VehicleSpawner.spawn(vehicles_root, "submarine", Vector3(492.0, 0.5, 648.0), -0.8)
-	# 4. Helicopter at Civic Police Precinct & Horizon Airfield
+	# 3. Helicopter at Civic Police Precinct & Horizon Airfield
 	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(308.0, 10.2, 172.0), 0.0)
 	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(-520.0, 2.4, 412.0), 0.0)
-	# 5. Fixed-Wing 787 Airliner on Horizon Regional Airfield Runway
-	VehicleSpawner.spawn(vehicles_root, "business_jet", Vector3(-690.0, 2.5, 508.0), PI * 0.5)
+	# 4. Light business jet on Horizon Regional Airfield runway
+	VehicleSpawner.spawn(vehicles_root, "prop_plane", Vector3(-690.0, 2.5, 508.0), PI * 0.5)
 
 func _process(delta: float) -> void:
 	if DisplayServer.get_name() == "headless":

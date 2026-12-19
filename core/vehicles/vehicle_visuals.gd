@@ -20,6 +20,16 @@ const BACKWARDS_MODELS := [
 
 static var _scene_cache: Dictionary = {}
 static var _scene_lru: Array[String] = []
+# Dedicated controllers and procedural hulls are playable but have no body.glb.
+# Keep each distinct vehicle here once. Preset aliases stay in VehicleSpawner.
+const BUILTIN_FLEET := {
+	"airliner_787": {"display_name": "Horizon 787 Airliner", "vehicle_class": "plane", "godot_size_m": [27.3, 7.8, 31.2]},
+	"helicopter": {"display_name": "UH-60 Utility Helicopter", "vehicle_class": "helicopter"},
+	"speedboat": {"display_name": "Bayrunner Speedboat", "vehicle_class": "watercraft"},
+	"jetski": {"display_name": "AquaJet Water Scooter", "vehicle_class": "watercraft"},
+	"submarine": {"display_name": "DeepSea Mini-Sub", "vehicle_class": "watercraft"},
+}
+
 static var _catalog_by_id: Dictionary = {}
 static var _catalog_loaded := false
 static var _pack_widths: Dictionary = {}
@@ -30,6 +40,10 @@ static func _ensure_catalog() -> void:
 	if _catalog_loaded:
 		return
 	_catalog_loaded = true
+	for id: String in BUILTIN_FLEET:
+		var entry: Dictionary = BUILTIN_FLEET[id].duplicate(true)
+		entry["id"] = id
+		_catalog_by_id[id] = entry
 	if not FileAccess.file_exists(CATALOG_PATH):
 		return
 	var file := FileAccess.open(CATALOG_PATH, FileAccess.READ)
@@ -45,7 +59,11 @@ static func _ensure_catalog() -> void:
 					if v is Dictionary:
 						var vd: Dictionary = v as Dictionary
 						if vd.has("id"):
-							_catalog_by_id[str(vd["id"])] = vd
+							var model_id := str(vd["id"])
+							if model_id.is_empty() or _catalog_by_id.has(model_id):
+								push_error("Empty or duplicate vehicle ID: " + model_id)
+								continue
+							_catalog_by_id[model_id] = vd
 
 
 static func has_vehicle(model_id: String) -> bool:
@@ -184,6 +202,23 @@ static func _get_pack_width(wheel_pack_glb: String) -> float:
 					if cols.size() >= 5:
 						_pack_widths[cols[4]] = float(cols[2])
 	return float(_pack_widths.get(wheel_pack_glb, 0.3666))
+
+
+# Imported aircraft and hulls use different model origins. Align their visual
+# bounds with the vehicle-local collision box before physics starts.
+static func fit_body_to_origin(body: Node3D) -> Vector3:
+	var bounds := AABB()
+	var inv := body.get_parent_node_3d().global_transform.affine_inverse()
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.visible:
+			continue
+		var box := (inv * mesh.global_transform) * mesh.get_aabb()
+		bounds = bounds.merge(box) if bounds.has_surface() else box
+	if bounds.has_volume():
+		var center := bounds.get_center()
+		body.position -= Vector3(center.x, bounds.position.y, center.z)
+	return bounds.size
 
 
 static func _center_wheel_mesh(wheel_mesh: Node3D) -> void:

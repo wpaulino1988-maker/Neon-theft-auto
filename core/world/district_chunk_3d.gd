@@ -36,6 +36,11 @@ var _props_colliders: Array[CollisionShape3D] = []
 var _props_knockables: Array[KnockableProp3D] = []
 var _batch_buckets: Dictionary = {}
 var _batch_colliders: Dictionary = {}
+var _road_segments: Array[Dictionary] = []
+var _junction_positions: Array[Vector2] = []
+var _airfield_rects: Array[Rect2] = []
+var _arterials_applied: bool = false
+var _deferred_rebuild_queued: bool = false
 
 static var _glb_mesh_cache: Dictionary = {}
 static var _unit_box_mesh: BoxMesh = null
@@ -56,7 +61,26 @@ func _ready() -> void:
 				"node": self,
 			})
 	_ensure_expansion_heroes()
-	rebuild()
+	var wait_for_world_arterials := (
+		not Engine.is_editor_hint()
+		and get_parent() != null
+		and get_parent().name == "Districts"
+		and _find_arterial_roads_node() == null
+	)
+	if wait_for_world_arterials:
+		_deferred_rebuild_queued = true
+		call_deferred("_ensure_rebuilt_with_roads")
+	else:
+		_collect_road_clearance_data()
+		rebuild()
+
+func _ensure_rebuilt_with_roads() -> void:
+	if not _deferred_rebuild_queued:
+		return
+	_deferred_rebuild_queued = false
+	if not _arterials_applied:
+		_collect_road_clearance_data()
+		rebuild()
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or not spawn_props:
@@ -119,6 +143,11 @@ func rebuild() -> void:
 	_gen_root = Node3D.new()
 	_gen_root.name = "_GeneratedDistrict"
 	add_child(_gen_root)
+
+	if not _arterials_applied and _road_segments.is_empty():
+		_collect_road_clearance_data()
+	elif _airfield_rects.is_empty():
+		_populate_airfield_rects()
 
 	# Collect exclusion zones from any hand-placed child Hero Buildings or PoiMarkers
 	var exclusions: Array[Vector3] = []
@@ -233,11 +262,13 @@ func _build_district_streets() -> void:
 	var span := district_radius * 1.48
 
 	if architectural_style == "airfield":
-		# 380m paved runway + parallel taxiway
-		var runway := Build.add_solid_box(_gen_root, Vector3(380.0, 0.24, 34.0), Vector3(0.0, -0.04, 48.0), road_mat)
+		# 380m paved runway + parallel taxiway seated cleanly at local terrain height
+		var runway_base_y := _sample_local_terrain_y(0.0, 48.0)
+		var taxi_base_y := _sample_local_terrain_y(0.0, -12.0)
+		var runway := Build.add_solid_box(_gen_root, Vector3(380.0, 0.24, 34.0), Vector3(0.0, runway_base_y - 0.04, 48.0), road_mat)
 		runway.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		_apply_road_culling(runway)
-		var taxiway := Build.add_solid_box(_gen_root, Vector3(340.0, 0.20, 14.0), Vector3(0.0, -0.06, -12.0), walk_mat)
+		var taxiway := Build.add_solid_box(_gen_root, Vector3(340.0, 0.20, 14.0), Vector3(0.0, taxi_base_y - 0.06, -12.0), walk_mat)
 		taxiway.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		_apply_road_culling(taxiway)
 		# Runway centerline dashes (batched MultiMesh)
@@ -245,7 +276,7 @@ func _build_district_streets() -> void:
 		var unit_box := _get_unit_box_mesh()
 		var dash_mats: Array[Material] = []
 		for i in range(-8, 9):
-			var dash_tf := Transform3D(Basis.IDENTITY, Vector3(float(i) * 20.0, 0.1, 48.0)).scaled_local(Vector3(11.0, 0.04, 1.2))
+			var dash_tf := Transform3D(Basis.IDENTITY, Vector3(float(i) * 20.0, runway_base_y + 0.1, 48.0)).scaled_local(Vector3(11.0, 0.04, 1.2))
 			_push_batch_mesh(unit_box, dash_tf, dash_mats, dash_mat, 450.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		return
 
@@ -254,87 +285,100 @@ func _build_district_streets() -> void:
 	var walk_w := 3.6
 	var walk_center := road_half_w + walk_w * 0.5 # 9.3 downtown, 8.8 others
 	var inter_edge := walk_center + walk_w * 0.5 # 11.1 downtown, 10.6 others
-
-	# Cross avenues (East-West and North-South) with solid Jolt road decks.
-	# In Downtown, arterial RoadSpline3D ribbons already render crisp road visuals at y=0.14,
-	# so keep solid backup Jolt colliders underneath without z-fighting duplicate flat meshes.
-	if is_downtown_spline:
-		var ew_col := Build.static_box_body(Vector3(span, 0.22, 14.0), Vector3(0.0, -0.02, 0.0))
-		ew_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-		_gen_root.add_child(ew_col)
-		var ns_col := Build.static_box_body(Vector3(14.0, 0.22, span), Vector3(0.0, -0.02, 0.0))
-		ns_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-		_gen_root.add_child(ns_col)
-	else:
-		var ew_road := Build.add_solid_box(_gen_root, Vector3(span, 0.22, 14.0), Vector3(0.0, 0.03, 0.0), road_mat)
-		ew_road.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-		_apply_road_culling(ew_road)
-		var ns_road := Build.add_solid_box(_gen_root, Vector3(14.0, 0.22, span), Vector3(0.0, 0.03, 0.0), road_mat)
-		ns_road.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-		_apply_road_culling(ns_road)
-
-	# Sidewalk pads raised cleanly to top y=0.24 (crisp 10cm curb above 0.14 arterial road)
-	_sidewalks_root = Node3D.new()
-	_sidewalks_root.name = "_Sidewalks"
-	_gen_root.add_child(_sidewalks_root)
 	var half_span := span * 0.5
 	var arm_len := maxf(4.0, half_span - inter_edge)
 	var arm_mid := inter_edge + arm_len * 0.5
-	for side: float in [-1.0, 1.0]:
-		for dir_s: float in [-1.0, 1.0]:
-			_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
-			_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
-			_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
 
-	# Paved urban concrete plaza/block pads beneath building zones (clear of road corridors)
+	# Keep invisible backup Jolt asphalt colliders under district cross-lanes so RoadGraph
+	# district_descs lanes remain drivable & pass demo_audit road probes without drawing
+	# duplicate unstriped flat-grey boxes across beaches, water, or RoadSpline3D highways.
+	# Top sits at local y=0.09 (5cm below RoadSpline3D y=0.14) to prevent z-fighting.
+	var ew_col := Build.static_box_body(Vector3(span, 0.22, 14.0), Vector3(0.0, -0.02, 0.0))
+	ew_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+	_gen_root.add_child(ew_col)
+	var ns_col := Build.static_box_body(Vector3(14.0, 0.22, span), Vector3(0.0, -0.02, 0.0))
+	ns_col.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+	_gen_root.add_child(ns_col)
+
 	var unit_box := _get_unit_box_mesh()
 	var empty_mats: Array[Material] = []
+
+	# Paved urban concrete plaza tiles beneath building zones, clipped strictly away from
+	# RoadSpline3D corridors, airfield runway/taxiway, beaches, and water.
 	if architectural_style in ["downtown", "midtown", "neon", "civic"]:
 		var plaza_mat := Build.facade(Color(0.24, 0.26, 0.30), "sidewalk")
 		var plaza_outer := maxf(inter_edge + 12.0, half_span * 0.88)
-		var plaza_sz := plaza_outer - inter_edge
-		var plaza_mid := inter_edge + plaza_sz * 0.5
-		for qx: float in [-1.0, 1.0]:
-			for qz: float in [-1.0, 1.0]:
-				var plaza_tf := Transform3D(Basis.IDENTITY, Vector3(qx * plaza_mid, -0.06, qz * plaza_mid)).scaled_local(Vector3(plaza_sz, 0.24, plaza_sz))
-				_push_batch_mesh(unit_box, plaza_tf, empty_mats, plaza_mat, 680.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		var tile_sz := 18.0
+		var tile_half := tile_sz * 0.5
+		var min_plaza_y := 1.15
+		var t_x := inter_edge + tile_half
+		while t_x < plaza_outer - tile_half + 1.0:
+			var cur_w := minf(tile_sz, plaza_outer - (t_x - tile_half))
+			if cur_w >= 6.0:
+				var cx := (t_x - tile_half) + cur_w * 0.5
+				var t_z := inter_edge + tile_half
+				while t_z < plaza_outer - tile_half + 1.0:
+					var cur_d := minf(tile_sz, plaza_outer - (t_z - tile_half))
+					if cur_d >= 6.0:
+						var cz := (t_z - tile_half) + cur_d * 0.5
+						var tile_r := sqrt((cur_w * 0.5) * (cur_w * 0.5) + (cur_d * 0.5) * (cur_d * 0.5))
+						for qx: float in [-1.0, 1.0]:
+							for qz: float in [-1.0, 1.0]:
+								var p_tile := Vector3(qx * cx, 0.0, qz * cz)
+								if (
+									_is_clear_of_roads(p_tile, tile_r + 1.5)
+									and _is_clear_of_airfield(p_tile, tile_r + 6.0)
+									and _is_building_site_valid(p_tile, cur_w, cur_d, min_plaza_y)
+								):
+									var local_y := _sample_local_terrain_y(p_tile.x, p_tile.z)
+									var plaza_tf := Transform3D(Basis.IDENTITY, Vector3(p_tile.x, local_y - 0.06, p_tile.z)).scaled_local(Vector3(cur_w, 0.24, cur_d))
+									_push_batch_mesh(unit_box, plaza_tf, empty_mats, plaza_mat, 680.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+					t_z += tile_sz
+			t_x += tile_sz
 
-	# Batched granite curbs, zebra crosswalks, and (non-spline) lane markings
-	var yellow_mat := Build.matte(Color(0.92, 0.68, 0.12), 0.62)
-	var white_mat := Build.matte(Color(0.88, 0.90, 0.92), 0.64)
-	var curb_mat := Build.matte(Color(0.32, 0.34, 0.38), 0.78)
-	var line_y := 0.152 if is_downtown_spline else 0.098
-	var curb_offset := road_half_w + 0.08
-	for dir_s: float in [-1.0, 1.0]:
-		var line_len := maxf(4.0, half_span - (inter_edge + 0.6))
-		var line_mid := (inter_edge + 0.6) + line_len * 0.5
-		if not is_downtown_spline:
-			# Crisp double-yellow centerlines along EW and NS arms
-			for off: float in [-0.18, 0.18]:
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * line_mid, line_y, off)).scaled_local(Vector3(line_len, 0.015, 0.12)), empty_mats, yellow_mat, 380.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(off, line_y, dir_s * line_mid)).scaled_local(Vector3(0.12, 0.015, line_len)), empty_mats, yellow_mat, 380.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	# Only Downtown's cross-avenues physically align with the orthogonal RoadSpline3D arterials.
+	# Other districts rely on curved/diagonal RoadSpline3D roads and must NOT spawn orphan
+	# sidewalks, granite curbs, zebra crosswalks, or floating boulevard rows.
+	if is_downtown_spline:
+		_sidewalks_root = Node3D.new()
+		_sidewalks_root.name = "_Sidewalks"
+		_gen_root.add_child(_sidewalks_root)
+		var trim_segs := _build_sidewalk_trim_segs(0.4)
 		for side: float in [-1.0, 1.0]:
-			if not is_downtown_spline:
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * line_mid, line_y, side * 6.55)).scaled_local(Vector3(line_len, 0.015, 0.12)), empty_mats, white_mat, 320.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * 6.55, line_y, dir_s * line_mid)).scaled_local(Vector3(0.12, 0.015, line_len)), empty_mats, white_mat, 320.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-			# Granite curb lips flush with y=0.24 sidewalks
-			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * arm_mid, 0.11, side * curb_offset)).scaled_local(Vector3(arm_len, 0.26, 0.24)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * curb_offset, 0.11, dir_s * arm_mid)).scaled_local(Vector3(0.24, 0.26, arm_len)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		# Zebra crosswalk bars on all 4 sides of the central intersection
-		var cw_off := road_half_w + 1.8
-		for stripe_i in range(-5, 6):
-			var s_off := float(stripe_i) * 1.15
-			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.018, 0.46)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-			_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.018, 2.4)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			for dir_s: float in [-1.0, 1.0]:
+				if trim_segs.is_empty():
+					_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
+					_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
+					_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
+				else:
+					_emit_trimmed_sidewalk_arm(true, dir_s, side, inter_edge, arm_len, walk_w, walk_center, 4.0, trim_segs, walk_mat)
+					_emit_trimmed_sidewalk_arm(false, dir_s, side, inter_edge, arm_len, walk_w, walk_center, 4.0, trim_segs, walk_mat)
+					var c_local := Vector3(dir_s * walk_center, 0.08, side * walk_center)
+					var c_world := to_global(c_local)
+					if not _point_hits_arterials(Vector2(c_world.x, c_world.z), trim_segs, 0.0):
+						_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), c_local, walk_mat))
 
-	# Batched Blender-sculpted palms, broadleaf trees, bushes, modern streetlamps, benches & bus shelters!
-	if architectural_style in ["downtown", "midtown", "neon", "civic", "marina", "suburbs", "estates"]:
+		# Granite curbs & zebra crosswalks along Downtown's real arterial axes
+		var white_mat := Build.matte(Color(0.88, 0.90, 0.92), 0.64)
+		var curb_mat := Build.matte(Color(0.32, 0.34, 0.38), 0.78)
+		var line_y := 0.152
+		var curb_offset := road_half_w + 0.08
+		for dir_s: float in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * arm_mid, 0.11, side * curb_offset)).scaled_local(Vector3(arm_len, 0.26, 0.24)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * curb_offset, 0.11, dir_s * arm_mid)).scaled_local(Vector3(0.24, 0.26, arm_len)), empty_mats, curb_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			var cw_off := road_half_w + 1.8
+			for stripe_i in range(-5, 6):
+				var s_off := float(stripe_i) * 1.15
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.018, 0.46)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.018, 2.4)), empty_mats, white_mat, 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+		# Downtown boulevard planters, palms/trees, benches, modern streetlamps & bus shelters
+		# (all strictly cleared >= road_half_w + 2.5m from every RoadSpline3D edge)
 		var soil_mat := Build.matte(Color(0.14, 0.11, 0.08), 0.96)
 		var planter_mat := Build.facade(Color(0.46, 0.48, 0.52), "concrete")
-		var use_urban_lamps := architectural_style in ["downtown", "midtown", "neon", "civic", "marina"]
-		var is_coastal_palm := architectural_style in ["marina", "downtown", "neon", "civic"]
 		var tree_offset := inter_edge + 2.0
-		var lamp_offset := road_half_w + 0.72
+		var lamp_offset := road_half_w + 2.65
 		var d_step := 30.0
 		var max_t := half_span - 16.0
 		var t_pos := 24.0
@@ -347,43 +391,34 @@ func _build_district_streets() -> void:
 					for p_idx in 2:
 						var is_ew := (p_idx == 0)
 						var p_tree := Vector3(dir_s * t_pos, 0.0, side * tree_offset) if is_ew else Vector3(side * tree_offset, 0.0, dir_s * t_pos)
-						if not _is_excluded(p_tree, _exclusions):
+						if _is_prop_spot_valid(p_tree, 3.2, 1.0, _exclusions):
 							var yaw_t := lamp_rng.randf_range(0.0, TAU)
 							var sc_t := lamp_rng.randf_range(0.88, 1.18)
-							# Stone planter + recessed soil bed + coastal shrub
 							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.34, 0.0)).scaled_local(Vector3(2.0, 0.42, 2.0)), empty_mats, planter_mat, 260.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 							_push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 							_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.32, 0.54, 0.25)).scaled_local(Vector3.ONE * 0.68), 220.0)
-							if is_coastal_palm:
-								var palm_asset := "palm_tree_curved" if (t_idx + p_idx) % 3 == 0 else "palm_tree_tall"
-								if architectural_style != "marina" and (t_idx + p_idx) % 4 == 2:
-									palm_asset = "urban_tree_broadleaf"
-								_push_world_prop(palm_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 420.0)
-							else:
-								var res_asset := "urban_tree_broadleaf" if (t_idx + p_idx) % 3 != 0 else "palm_tree_tall"
-								_push_world_prop(res_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 400.0)
-							# Sidewalk benches beside alternate tree planters facing the boulevard
-							if t_idx % 2 == 1 and use_urban_lamps:
+							var palm_asset := "palm_tree_curved" if (t_idx + p_idx) % 3 == 0 else "palm_tree_tall"
+							if (t_idx + p_idx) % 4 == 2:
+								palm_asset = "urban_tree_broadleaf"
+							_push_world_prop(palm_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 420.0)
+							if t_idx % 2 == 1:
 								var bench_pos := p_tree + (Vector3(2.8, 0.24, -side * 0.45) if is_ew else Vector3(-side * 0.45, 0.24, 2.8))
 								var bench_yaw := (0.0 if side > 0.0 else PI) if is_ew else (PI * 0.5 if side < 0.0 else -PI * 0.5)
-								if not _is_excluded(bench_pos, _exclusions):
+								if _is_prop_spot_valid(bench_pos, 2.6, 1.0, _exclusions):
 									_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), bench_pos), 220.0)
-					# Sleek Blender-sculpted streetlamps flanking avenues (world_night emissive lens!)
-					if use_urban_lamps:
-						var is_cyan_lamp := (architectural_style == "neon") or (architectural_style == "downtown" and t_idx % 3 == 0)
-						var l_col := Color(0.28, 0.90, 1.0) if is_cyan_lamp else Color(1.0, 0.80, 0.48)
-						var lp_ew := Vector3(dir_s * (t_pos - 12.0), 0.24, side * lamp_offset)
-						if not _is_excluded(lp_ew, _exclusions):
-							var ew_yaw := PI if side > 0.0 else 0.0
-							_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ew_yaw), lp_ew), 360.0, l_col)
-						var lp_ns := Vector3(side * lamp_offset, 0.24, dir_s * (t_pos - 12.0))
-						if not _is_excluded(lp_ns, _exclusions):
-							var ns_yaw := -PI * 0.5 if side > 0.0 else PI * 0.5
-							_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ns_yaw), lp_ns), 360.0, l_col)
-					# Modern glass bus shelters near primary avenue blocks
-					if t_idx == 1 and architectural_style in ["downtown", "midtown", "neon", "civic"]:
+					var is_cyan_lamp := (t_idx % 3 == 0)
+					var l_col := Color(0.28, 0.90, 1.0) if is_cyan_lamp else Color(1.0, 0.80, 0.48)
+					var lp_ew := Vector3(dir_s * (t_pos - 12.0), 0.24, side * lamp_offset)
+					if _is_prop_spot_valid(lp_ew, 2.5, 1.0, _exclusions):
+						var ew_yaw := PI if side > 0.0 else 0.0
+						_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ew_yaw), lp_ew), 360.0, l_col)
+					var lp_ns := Vector3(side * lamp_offset, 0.24, dir_s * (t_pos - 12.0))
+					if _is_prop_spot_valid(lp_ns, 2.5, 1.0, _exclusions):
+						var ns_yaw := -PI * 0.5 if side > 0.0 else PI * 0.5
+						_push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ns_yaw), lp_ns), 360.0, l_col)
+					if t_idx == 1:
 						var bs_pos := Vector3(dir_s * 54.0, 0.24, side * (road_half_w + 2.65))
-						if not _is_excluded(bs_pos, _exclusions):
+						if _is_prop_spot_valid(bs_pos, 2.5, 1.0, _exclusions):
 							var bs_yaw := PI if side > 0.0 else 0.0
 							_push_world_prop("bus_shelter", Transform3D(Basis(Vector3.UP, bs_yaw), bs_pos), 280.0)
 			t_pos += d_step
@@ -409,56 +444,189 @@ func _build_district_streets() -> void:
 				"width": 6.5,
 			})
 
-func trim_sidewalks_for_arterials(arterial_splines: Array) -> void:
-	if architectural_style == "highlands" or architectural_style == "airfield":
-		return
-	if _sidewalks_root == null or not is_instance_valid(_sidewalks_root):
-		return
-	# Collect 2D arterial polyline segments (with clearance margin) near this district
+func _find_arterial_roads_node() -> Node:
+	var p := get_parent()
+	while p != null:
+		var roads := p.get_node_or_null("_ArterialRoads")
+		if roads != null:
+			return roads
+		p = p.get_parent()
+	return null
+
+func _populate_airfield_rects() -> void:
+	_airfield_rects.clear()
+	var af_xz := Vector2(-560.0, 460.0)
+	var p := get_parent()
+	if p != null:
+		var af_node := p.get_node_or_null("DistrictAirfield") as Node3D
+		if af_node != null:
+			af_xz = Vector2(af_node.global_position.x, af_node.global_position.z)
+	# Runway: 380x34m at local (0, 48); Taxiway: 340x14m at local (0, -12)
+	_airfield_rects.append(Rect2(af_xz.x - 190.0, af_xz.y + 31.0, 380.0, 34.0))
+	_airfield_rects.append(Rect2(af_xz.x - 170.0, af_xz.y - 19.0, 340.0, 14.0))
+
+func _collect_road_clearance_data(arterial_splines: Array = []) -> void:
+	_road_segments.clear()
+	_junction_positions.clear()
+	_populate_airfield_rects()
+
+	var splines: Array = arterial_splines
+	if splines.is_empty():
+		var roads_node := _find_arterial_roads_node()
+		if roads_node != null:
+			for ch in roads_node.get_children():
+				if ch is RoadSpline3D:
+					splines.append(ch)
+
 	var district_xz := Vector2(global_position.x, global_position.z)
-	var span := district_radius * 1.48
-	var half_span := span * 0.5
-	var search_r_sq := (half_span + 45.0) * (half_span + 45.0)
-	var segs: Array[Dictionary] = []
-	for sp_var: Variant in arterial_splines:
+	var max_dist := district_radius * 1.15 + 65.0
+	var max_dist_sq := max_dist * max_dist
+
+	for sp_var: Variant in splines:
 		var sp := sp_var as RoadSpline3D
-		if sp == null or sp.baked_surface_pts.size() < 2:
+		if sp == null:
 			continue
-		var clearance := sp.road_width * 0.5 + 2.2
-		var bpts := sp.baked_surface_pts
-		for i in range(bpts.size() - 1):
-			var a2 := Vector2(bpts[i].x, bpts[i].z)
-			var b2 := Vector2(bpts[i + 1].x, bpts[i + 1].z)
+		var half_w := sp.road_width * 0.5
+		var world_pts: PackedVector3Array = PackedVector3Array()
+		if sp.baked_surface_pts.size() >= 2:
+			world_pts = sp.baked_surface_pts
+		elif sp.curve != null and sp.curve.point_count >= 2:
+			# Fallback when a sibling RoadSpline3D has not executed _ready() yet
+			var total_len := sp.curve.get_baked_length()
+			var step := maxf(4.0, sp.sample_interval)
+			var n := maxi(2, int(ceil(total_len / step)))
+			world_pts.resize(n + 1)
+			for i in range(n + 1):
+				var d := minf(float(i) * (total_len / float(n)), total_len)
+				world_pts[i] = sp.to_global(sp.curve.sample_baked(d, true))
+		if world_pts.size() < 2:
+			continue
+		for i in range(world_pts.size() - 1):
+			var a2 := Vector2(world_pts[i].x, world_pts[i].z)
+			var b2 := Vector2(world_pts[i + 1].x, world_pts[i + 1].z)
+			var seg_len_half := a2.distance_to(b2) * 0.5
 			var mid := (a2 + b2) * 0.5
-			if mid.distance_squared_to(district_xz) > search_r_sq:
+			var eff_r := max_dist + seg_len_half
+			if mid.distance_squared_to(district_xz) > eff_r * eff_r:
 				continue
-			segs.append({"a": a2, "b": b2, "r": clearance})
-	if segs.is_empty():
-		return
+			_road_segments.append({"a": a2, "b": b2, "half_w": half_w})
 
-	for ch in _sidewalks_root.get_children():
-		ch.queue_free()
+	if not Engine.is_editor_hint():
+		var wr: Node = get_node_or_null("/root/WorldRegistry")
+		if wr != null:
+			var graph: Variant = wr.get("road_graph")
+			if graph is RoadGraph:
+				for n_var: Variant in (graph as RoadGraph).nodes.values():
+					var rn := n_var as RoadGraph.RoadNode
+					if rn == null or rn.connected_edge_ids.size() < 2:
+						continue
+					var j2 := Vector2(rn.position.x, rn.position.z)
+					if j2.distance_squared_to(district_xz) <= max_dist_sq:
+						_junction_positions.append(j2)
 
-	var walk_mat := Build.footpath_mat()
-	var is_downtown_spline := (district_id == "downtown")
-	var road_half_w := 7.5 if is_downtown_spline else 7.0
-	var walk_w := 3.6
-	var walk_center := road_half_w + walk_w * 0.5
-	var inter_edge := walk_center + walk_w * 0.5
-	var arm_len := maxf(4.0, half_span - inter_edge)
-	const STEP := 4.0
+func _build_sidewalk_trim_segs(pad: float) -> Array[Dictionary]:
+	var segs: Array[Dictionary] = []
+	for s: Dictionary in _road_segments:
+		segs.append({"a": s["a"], "b": s["b"], "r": float(s["half_w"]) + pad})
+	return segs
 
-	for side: float in [-1.0, 1.0]:
-		for dir_s: float in [-1.0, 1.0]:
-			# EW sidewalk arm split around arterial crossings
-			_emit_trimmed_sidewalk_arm(true, dir_s, side, inter_edge, arm_len, walk_w, walk_center, STEP, segs, walk_mat)
-			# NS sidewalk arm split around arterial crossings
-			_emit_trimmed_sidewalk_arm(false, dir_s, side, inter_edge, arm_len, walk_w, walk_center, STEP, segs, walk_mat)
-			# Corner sidewalk pad (skip if overlapping an arterial road corridor)
-			var c_local := Vector3(dir_s * walk_center, 0.08, side * walk_center)
-			var c_world := to_global(c_local)
-			if not _point_hits_arterials(Vector2(c_world.x, c_world.z), segs, walk_w * 0.5):
-				_apply_road_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), c_local, walk_mat))
+func _dist_to_road_edge(local_pos: Vector3) -> float:
+	if _road_segments.is_empty():
+		return INF
+	var p := Vector2(global_position.x + local_pos.x, global_position.z + local_pos.z)
+	var best := INF
+	for s: Dictionary in _road_segments:
+		var a: Vector2 = s["a"]
+		var b: Vector2 = s["b"]
+		var ab := b - a
+		var denom := ab.length_squared()
+		var t := 0.0
+		if denom > 0.0001:
+			t = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
+		var closest := a + ab * t
+		var d := p.distance_to(closest) - float(s["half_w"])
+		if d < best:
+			best = d
+	return best
+
+func _is_clear_of_roads(local_pos: Vector3, margin_from_edge: float) -> bool:
+	if not _road_segments.is_empty():
+		return _dist_to_road_edge(local_pos) >= margin_from_edge
+	if not Engine.is_editor_hint():
+		var wr: Node = get_node_or_null("/root/WorldRegistry")
+		if wr != null:
+			var wpt := global_position + Vector3(local_pos.x, _sample_local_terrain_y(local_pos.x, local_pos.z), local_pos.z)
+			return not bool(wr.call("is_point_on_road", wpt, margin_from_edge))
+	return true
+
+func _is_clear_of_junctions(local_pos: Vector3, radius: float) -> bool:
+	if _junction_positions.is_empty():
+		return true
+	var p := Vector2(global_position.x + local_pos.x, global_position.z + local_pos.z)
+	var r_sq := radius * radius
+	for j2: Vector2 in _junction_positions:
+		if p.distance_squared_to(j2) < r_sq:
+			return false
+	return true
+
+func _is_clear_of_airfield(local_pos: Vector3, pad: float) -> bool:
+	if _airfield_rects.is_empty():
+		return true
+	var p := Vector2(global_position.x + local_pos.x, global_position.z + local_pos.z)
+	for rect: Rect2 in _airfield_rects:
+		if rect.grow(pad).has_point(p):
+			return false
+	return true
+
+func _is_clear_of_district_lanes(local_pos: Vector3, half_extent: float) -> bool:
+	if architectural_style == "highlands" or architectural_style == "airfield":
+		return true
+	# Keep district_descs backup traffic corridors (±6.5m) unobstructed by solid buildings/props.
+	var clear := 6.5 + half_extent
+	return absf(local_pos.x) >= clear and absf(local_pos.z) >= clear
+
+func _is_on_dry_land(local_pos: Vector3, min_world_y: float) -> bool:
+	return _sample_world_terrain_y(global_position.x + local_pos.x, global_position.z + local_pos.z) >= min_world_y
+
+func _is_building_site_valid(local_pos: Vector3, w: float, d: float, min_world_y: float) -> bool:
+	var wx := global_position.x + local_pos.x
+	var wz := global_position.z + local_pos.z
+	var hw := w * 0.5
+	var hd := d * 0.5
+	var h_c := _sample_world_terrain_y(wx, wz)
+	if h_c < min_world_y:
+		return false
+	var h_min := h_c
+	var h_max := h_c
+	for sx: float in [-hw, hw]:
+		for sz: float in [-hd, hd]:
+			var h_corner := _sample_world_terrain_y(wx + sx, wz + sz)
+			if h_corner < min_world_y:
+				return false
+			h_min = minf(h_min, h_corner)
+			h_max = maxf(h_max, h_corner)
+	return (h_max - h_min) <= 2.2
+
+func _is_prop_spot_valid(local_pos: Vector3, road_margin: float, min_world_y: float, exclusions: Array[Vector3], excl_override: float = -1.0) -> bool:
+	if excl_override >= 0.0:
+		for ex in exclusions:
+			if local_pos.distance_to(ex) < excl_override:
+				return false
+	elif _is_excluded(local_pos, exclusions):
+		return false
+	if not _is_clear_of_roads(local_pos, road_margin):
+		return false
+	if not _is_clear_of_airfield(local_pos, 10.0):
+		return false
+	if not _is_on_dry_land(local_pos, min_world_y):
+		return false
+	return true
+
+func trim_sidewalks_for_arterials(arterial_splines: Array) -> void:
+	_collect_road_clearance_data(arterial_splines)
+	_arterials_applied = true
+	_deferred_rebuild_queued = false
+	rebuild()
 
 func _emit_trimmed_sidewalk_arm(is_ew: bool, dir_s: float, side: float, inter_edge: float, arm_len: float,
 		walk_w: float, walk_center: float, step: float, segs: Array[Dictionary], walk_mat: Material) -> void:
@@ -471,7 +639,7 @@ func _emit_trimmed_sidewalk_arm(is_ew: bool, dir_s: float, side: float, inter_ed
 		var mid := (a + b) * 0.5
 		var p_local := Vector3(dir_s * mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * mid)
 		var p_world := to_global(p_local)
-		var blocked := _point_hits_arterials(Vector2(p_world.x, p_world.z), segs, walk_w * 0.5 + 0.35)
+		var blocked := _point_hits_arterials(Vector2(p_world.x, p_world.z), segs, 0.0)
 		if not blocked:
 			if run_start < 0.0:
 				run_start = a
@@ -509,8 +677,10 @@ static func _point_hits_arterials(p: Vector2, segs: Array[Dictionary], extra_r: 
 	return false
 
 func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3]) -> void:
-	var placed: Array[Vector3] = []
-	var attempts := building_count * 4
+	var placed: Array[Dictionary] = []
+	var placed_positions: Array[Vector3] = []
+	var min_dry_y := 0.85 if architectural_style in ["marina", "industrial"] else 1.2
+	var attempts := building_count * 10
 	for _i in attempts:
 		if placed.size() >= building_count:
 			break
@@ -518,25 +688,7 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 		var r := rng.randf_range(26.0, district_radius * 0.78)
 		var lx := cos(angle) * r
 		var lz := sin(angle) * r
-		# Keep clear of the central cross avenues
-		if absf(lx) < 22.0 or absf(lz) < 22.0:
-			continue
-		var pos := Vector3(lx, 0.0, lz)
-		var blocked := false
-		for ex in exclusions:
-			if Vector2(pos.x - ex.x, pos.z - ex.z).length() < hero_exclusion_radius:
-				blocked = true
-				break
-		if blocked:
-			continue
-		for prev in placed:
-			if Vector2(pos.x - prev.x, pos.z - prev.z).length() < 24.0:
-				blocked = true
-				break
-		if blocked:
-			continue
 
-		placed.append(pos)
 		var w := rng.randf_range(12.0, 22.0)
 		var d := rng.randf_range(12.0, 22.0)
 		var h := 14.0
@@ -600,9 +752,87 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 				style = "stucco"
 				tint = Color(0.94, 0.93, 0.90)
 
+		var half_extent := sqrt((w * 0.5) * (w * 0.5) + (d * 0.5) * (d * 0.5))
+		var pos := Vector3(lx, 0.0, lz)
+
+		# Keep clear of central cross avenues & district_descs backup traffic corridors
+		if absf(lx) < maxf(22.0, half_extent + 11.0) or absf(lz) < maxf(22.0, half_extent + 11.0):
+			continue
+		# Strict RoadSpline3D, junction, airfield runway/taxiway, and dry-land clearance
+		if not _is_clear_of_roads(pos, half_extent + 4.5):
+			continue
+		if not _is_clear_of_junctions(pos, half_extent + 10.0):
+			continue
+		if not _is_clear_of_airfield(pos, half_extent + 10.0):
+			continue
+		if not _is_building_site_valid(pos, w, d, min_dry_y):
+			continue
+
+		var blocked := false
+		for ex in exclusions:
+			if Vector2(pos.x - ex.x, pos.z - ex.z).length() < hero_exclusion_radius:
+				blocked = true
+				break
+		if blocked:
+			continue
+		for prev: Dictionary in placed:
+			var ppos := prev["pos"] as Vector3
+			var min_sep := maxf(24.0, half_extent + float(prev["r"]) + 3.5)
+			if Vector2(pos.x - ppos.x, pos.z - ppos.z).length() < min_sep:
+				blocked = true
+				break
+		if blocked:
+			continue
+
+		pos.y = _sample_local_terrain_y(lx, lz)
+		placed.append({"pos": pos, "r": half_extent})
+		placed_positions.append(pos)
 		arch.add_building(pos, w, d, h, style, tint, 0.0, add_neon)
 	if architectural_style == "marina":
-		_build_marina_landscaping(rng, exclusions, placed)
+		_build_marina_landscaping(rng, exclusions, placed_positions)
+	elif architectural_style in ["midtown", "neon", "civic", "suburbs", "estates"]:
+		_build_urban_greenery(rng, exclusions, placed_positions)
+
+func _build_urban_greenery(rng: RandomNumberGenerator, exclusions: Array[Vector3], placed_buildings: Array[Vector3]) -> void:
+	# Organic urban trees & shrubs scattered strictly clear of RoadSpline3D corridors,
+	# district_descs lanes, Hero POIs, buildings, beaches, and water.
+	var target_trees := 28 if architectural_style in ["suburbs", "estates"] else 20
+	var placed_trees := 0
+	var is_palm_mix := architectural_style in ["neon", "civic"]
+	for _i in target_trees * 8:
+		if placed_trees >= target_trees:
+			break
+		var ang := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(24.0, district_radius * 0.78)
+		var tx := cos(ang) * r
+		var tz := sin(ang) * r
+		var tp := Vector3(tx, 0.0, tz)
+		if not _is_clear_of_district_lanes(tp, 3.0):
+			continue
+		if not _is_prop_spot_valid(tp, 3.2, 1.0, exclusions, 26.0):
+			continue
+		var near_bldg := false
+		for pb: Vector3 in placed_buildings:
+			if Vector2(tx - pb.x, tz - pb.z).length() < 15.0:
+				near_bldg = true
+				break
+		if near_bldg:
+			continue
+		var ty := _sample_local_terrain_y(tx, tz)
+		var asset := "urban_tree_broadleaf"
+		if is_palm_mix and rng.randf() < 0.45:
+			asset = "palm_tree_curved" if rng.randf() < 0.5 else "palm_tree_tall"
+		elif architectural_style == "estates" and rng.randf() < 0.35:
+			asset = "palm_tree_tall"
+		_push_world_prop(asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.12, tz)).scaled_local(Vector3.ONE * rng.randf_range(0.88, 1.24)), 400.0)
+		if rng.randf() < 0.55:
+			var bx := tx + rng.randf_range(-2.8, 2.8)
+			var bz := tz + rng.randf_range(-2.8, 2.8)
+			var bp := Vector3(bx, 0.0, bz)
+			if _is_clear_of_district_lanes(bp, 2.5) and _is_prop_spot_valid(bp, 2.5, 1.0, exclusions, 22.0):
+				var by := _sample_local_terrain_y(bx, bz)
+				_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.06, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.15)), 220.0)
+		placed_trees += 1
 
 func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vector3], placed_buildings: Array[Vector3]) -> void:
 	var grove_offsets: Array[Vector2] = [
@@ -619,7 +849,7 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 				if absf(lx) < 15.5 or absf(lz) < 15.5:
 					continue
 				var lp := Vector3(lx, 0.0, lz)
-				if _is_excluded(lp, exclusions):
+				if not _is_clear_of_district_lanes(lp, 3.0) or not _is_prop_spot_valid(lp, 3.2, 0.65, exclusions):
 					continue
 				var near_bldg := false
 				for pb: Vector3 in placed_buildings:
@@ -636,24 +866,28 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 				for _bi in bush_n:
 					var bx := lx + rng.randf_range(-3.2, 3.2)
 					var bz := lz + rng.randf_range(-3.2, 3.2)
-					if absf(bx) >= 14.8 and absf(bz) >= 14.8:
+					var bp := Vector3(bx, 0.0, bz)
+					if absf(bx) >= 14.8 and absf(bz) >= 14.8 and _is_prop_spot_valid(bp, 2.5, 0.65, exclusions):
 						var by := _sample_local_terrain_y(bx, bz)
 						_push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.25)), 260.0)
 				var tuft_n := 2 + (rng.randi() % 2)
 				for _gi in tuft_n:
 					var gx := lx + rng.randf_range(-4.5, 4.5)
 					var gz := lz + rng.randf_range(-4.5, 4.5)
-					if absf(gx) >= 14.2 and absf(gz) >= 14.2:
+					var gp := Vector3(gx, 0.0, gz)
+					if absf(gx) >= 14.2 and absf(gz) >= 14.2 and _is_prop_spot_valid(gp, 2.5, 0.55, exclusions):
 						var gy := _sample_local_terrain_y(gx, gz)
 						_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.55)), 240.0)
-			# Corner boardwalk apron bollard lamps and bench facing the intersection
+			# Corner boardwalk apron bollard lamps and bench (strictly clear of roads)
 			var apron_pos := Vector3(qx * 16.5, 0.0, qz * 16.5)
-			if not _is_excluded(apron_pos, exclusions):
+			if _is_prop_spot_valid(apron_pos, 2.6, 0.65, exclusions):
 				var ay := _sample_local_terrain_y(apron_pos.x, apron_pos.z)
 				var lamp_a := Vector3(qx * 15.2, ay, qz * 17.8)
 				var lamp_b := Vector3(qx * 17.8, ay, qz * 15.2)
-				_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_a), 280.0)
-				_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_b), 280.0)
+				if _is_clear_of_roads(lamp_a, 2.5):
+					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_a), 280.0)
+				if _is_clear_of_roads(lamp_b, 2.5):
+					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, lamp_b), 280.0)
 				var bench_yaw := atan2(-qx, -qz)
 				_push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), Vector3(apron_pos.x, ay + 0.04, apron_pos.z)), 240.0)
 
@@ -666,7 +900,8 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 		var r := rng.randf_range(22.0, 72.0)
 		var gx := cos(ang) * r
 		var gz := sin(ang) * r
-		if absf(gx) <= 15.0 or absf(gz) <= 15.0 or _is_excluded(Vector3(gx, 0.0, gz), exclusions):
+		var gp := Vector3(gx, 0.0, gz)
+		if absf(gx) <= 15.0 or absf(gz) <= 15.0 or not _is_prop_spot_valid(gp, 2.5, 0.55, exclusions):
 			continue
 		var bad := false
 		for pb: Vector3 in placed_buildings:
@@ -687,7 +922,8 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 		var r := rng.randf_range(22.0, 72.0)
 		var bx := cos(ang) * r
 		var bz := sin(ang) * r
-		if absf(bx) <= 15.0 or absf(bz) <= 15.0 or _is_excluded(Vector3(bx, 0.0, bz), exclusions):
+		var bp := Vector3(bx, 0.0, bz)
+		if absf(bx) <= 15.0 or absf(bz) <= 15.0 or not _is_prop_spot_valid(bp, 2.5, 0.65, exclusions):
 			continue
 		var bad := false
 		for pb: Vector3 in placed_buildings:
@@ -708,7 +944,8 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 		var r := rng.randf_range(22.0, 72.0)
 		var rx := cos(ang) * r
 		var rz := sin(ang) * r
-		if absf(rx) <= 15.0 or absf(rz) <= 15.0 or _is_excluded(Vector3(rx, 0.0, rz), exclusions):
+		var rp := Vector3(rx, 0.0, rz)
+		if absf(rx) <= 15.0 or absf(rz) <= 15.0 or not _is_prop_spot_valid(rp, 3.0, 0.55, exclusions):
 			continue
 		var bad := false
 		for pb: Vector3 in placed_buildings:
@@ -724,11 +961,19 @@ func _build_marina_landscaping(rng: RandomNumberGenerator, exclusions: Array[Vec
 
 func _build_airfield_features(arch: BuildingArchitect, _rng: RandomNumberGenerator, _exclusions: Array[Vector3] = []) -> void:
 	# Air Traffic Control Tower
-	arch.add_building(Vector3(-85.0, 0.0, -58.0), 10.0, 10.0, 24.0, "concrete", Color(0.88, 0.90, 0.92))
-	arch.add_building(Vector3(-85.0, 24.0, -58.0), 13.0, 13.0, 5.0, "glass", Color(0.65, 0.88, 0.96))
-	# Secondary cargo hangars
-	arch.add_building(Vector3(75.0, 0.0, -68.0), 28.0, 22.0, 11.0, "industrial", Color(0.76, 0.80, 0.84))
-	arch.add_building(Vector3(115.0, 0.0, -68.0), 24.0, 20.0, 10.0, "industrial", Color(0.72, 0.76, 0.80))
+	var atc_pos := Vector3(-85.0, 0.0, -58.0)
+	if _is_clear_of_roads(atc_pos, 14.0) and _is_clear_of_airfield(atc_pos, 12.0):
+		arch.add_building(atc_pos, 10.0, 10.0, 24.0, "concrete", Color(0.88, 0.90, 0.92))
+		arch.add_building(atc_pos + Vector3(0.0, 24.0, 0.0), 13.0, 13.0, 5.0, "glass", Color(0.65, 0.88, 0.96))
+	# Secondary cargo hangars (skip or shift clear of south_haul_west road & taxiway)
+	var hangar_a := Vector3(75.0, 0.0, -68.0)
+	var hangar_a_r := sqrt(14.0 * 14.0 + 11.0 * 11.0)
+	if _is_clear_of_roads(hangar_a, hangar_a_r + 4.5) and _is_clear_of_airfield(hangar_a, hangar_a_r + 6.0):
+		arch.add_building(hangar_a, 28.0, 22.0, 11.0, "industrial", Color(0.76, 0.80, 0.84))
+	var hangar_b := Vector3(115.0, 0.0, -68.0)
+	var hangar_b_r := sqrt(12.0 * 12.0 + 10.0 * 10.0)
+	if _is_clear_of_roads(hangar_b, hangar_b_r + 4.5) and _is_clear_of_airfield(hangar_b, hangar_b_r + 6.0):
+		arch.add_building(hangar_b, 24.0, 20.0, 10.0, "industrial", Color(0.72, 0.76, 0.80))
 
 func _resolve_terrain() -> IslandTerrain3D:
 	if terrain_ref != null and is_instance_valid(terrain_ref):
@@ -741,15 +986,18 @@ func _resolve_terrain() -> IslandTerrain3D:
 				return terrain_ref
 	return null
 
-func _sample_local_terrain_y(tx: float, tz: float) -> float:
+func _sample_world_terrain_y(wx: float, wz: float) -> float:
 	if not Engine.is_editor_hint():
 		var wr: Node = get_node_or_null("/root/WorldRegistry")
 		if wr != null:
-			return float(wr.call("get_terrain_height", global_position.x + tx, global_position.z + tz)) - global_position.y
+			return float(wr.call("get_terrain_height", wx, wz))
 	var terrain := _resolve_terrain()
 	if terrain != null:
-		return terrain.sample_height(global_position.x + tx, global_position.z + tz) - global_position.y
-	return 0.0
+		return terrain.sample_height(wx, wz)
+	return global_position.y
+
+func _sample_local_terrain_y(tx: float, tz: float) -> float:
+	return _sample_world_terrain_y(global_position.x + tx, global_position.z + tz) - global_position.y
 
 func _is_excluded(local_pos: Vector3, exclusions: Array[Vector3]) -> bool:
 	for ex in exclusions:
@@ -762,6 +1010,11 @@ func _add_pine_cluster(center: Vector3, offsets: PackedVector2Array, sample_terr
 		var off := offsets[i]
 		var tx := center.x + off.x
 		var tz := center.z + off.y
+		var tp := Vector3(tx, 0.0, tz)
+		if not _is_clear_of_roads(tp, 3.0) or not _is_clear_of_airfield(tp, 10.0):
+			continue
+		if not _is_on_dry_land(tp, 0.85):
+			continue
 		var ty := _sample_local_terrain_y(tx, tz) if sample_terrain else center.y
 		var sc := 0.92 + float((i * 17) % 10) * 0.045
 		_push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, float(i) * 1.9), Vector3(tx, ty, tz)).scaled_local(Vector3.ONE * sc), 460.0)
@@ -774,6 +1027,9 @@ func _build_highlands_features(arch: BuildingArchitect, rng: RandomNumberGenerat
 		var dist := rng.randf_range(26.0, district_radius * 0.80)
 		var tx := cos(ang) * dist
 		var tz := sin(ang) * dist
+		var tp := Vector3(tx, 0.0, tz)
+		if not _is_clear_of_roads(tp, 6.0) or not _is_clear_of_airfield(tp, 10.0):
+			continue
 		var ty := _sample_local_terrain_y(tx, tz)
 		var wpt := global_position + Vector3(tx, ty, tz)
 		if wr_h != null and bool(wr_h.call("is_point_on_road", wpt, 13.5)):
@@ -783,25 +1039,29 @@ func _build_highlands_features(arch: BuildingArchitect, rng: RandomNumberGenerat
 		if i % 3 == 0:
 			var bx := tx + rng.randf_range(-6.0, 6.0)
 			var bz := tz + rng.randf_range(-6.0, 6.0)
-			var by := _sample_local_terrain_y(bx, bz)
-			if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(bx, by, bz), 11.0)):
-				var boulder := "coastal_boulder_a" if i % 6 == 0 else "coastal_boulder_b"
-				_push_world_prop(boulder, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.25, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.7, 1.3)), 380.0)
+			var bp := Vector3(bx, 0.0, bz)
+			if _is_clear_of_roads(bp, 4.0):
+				var by := _sample_local_terrain_y(bx, bz)
+				if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(bx, by, bz), 11.0)):
+					var boulder := "coastal_boulder_a" if i % 6 == 0 else "coastal_boulder_b"
+					_push_world_prop(boulder, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.25, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.7, 1.3)), 380.0)
 		var gx := tx + rng.randf_range(-5.0, 5.0)
 		var gz := tz + rng.randf_range(-5.0, 5.0)
-		var gy := _sample_local_terrain_y(gx, gz)
-		if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(gx, gy, gz), 8.5)):
-			_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), 220.0)
+		var gp := Vector3(gx, 0.0, gz)
+		if _is_clear_of_roads(gp, 2.5):
+			var gy := _sample_local_terrain_y(gx, gz)
+			if wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(gx, gy, gz), 8.5)):
+				_push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), 220.0)
 	if not Engine.is_editor_hint():
 		var barn_pos := Vector3(-95.0, _sample_local_terrain_y(-95.0, -75.0), -75.0)
-		if not _is_excluded(barn_pos, exclusions):
+		if not _is_excluded(barn_pos, exclusions) and _is_clear_of_roads(barn_pos, 13.8):
 			arch.add_building(barn_pos, 14.0, 12.0, 5.0, "brick", Color(0.68, 0.26, 0.22), 0.3)
 		var cabin_pos := Vector3(88.0, _sample_local_terrain_y(88.0, -82.0), -82.0)
-		if not _is_excluded(cabin_pos, exclusions):
+		if not _is_excluded(cabin_pos, exclusions) and _is_clear_of_roads(cabin_pos, 10.2):
 			arch.add_building(cabin_pos, 9.0, 7.0, 4.5, "stucco", Color(0.72, 0.56, 0.40), -0.6)
 		var grove_pos := Vector3(-110.0, 0.0, 95.0)
 		var grove_y := _sample_local_terrain_y(grove_pos.x, grove_pos.z)
-		if not _is_excluded(grove_pos, exclusions) and (wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(grove_pos.x, grove_y, grove_pos.z), 16.0))):
+		if not _is_excluded(grove_pos, exclusions) and _is_clear_of_roads(grove_pos, 8.0) and (wr_h == null or not bool(wr_h.call("is_point_on_road", global_position + Vector3(grove_pos.x, grove_y, grove_pos.z), 16.0))):
 			_add_pine_cluster(grove_pos, PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.2, -2.5), Vector2(-3.8, 3.1), Vector2(2.6, 4.4)]), true)
 
 func _spawn_street_props(rng: RandomNumberGenerator, exclusions: Array[Vector3]) -> void:
@@ -809,18 +1069,17 @@ func _spawn_street_props(rng: RandomNumberGenerator, exclusions: Array[Vector3])
 		return
 	if _props_root == null or not is_instance_valid(_props_root):
 		return
+	if district_id != "downtown":
+		return
 	var types := ["lamppost", "hydrant", "cone", "trash_can"]
 	var span := district_radius * 0.65
 	for i in range(-4, 5):
 		if i == 0:
 			continue
-		var pos := Vector3(float(i) * (span * 0.22), 0.16, 8.2 if i % 2 == 0 else -8.2)
-		var blocked := false
-		for ex in exclusions:
-			if pos.distance_to(ex) < 14.0:
-				blocked = true
-				break
-		if blocked:
+		var lx := float(i) * (span * 0.22)
+		var lz := 10.2 if i % 2 == 0 else -10.2
+		var pos := Vector3(lx, _sample_local_terrain_y(lx, lz) + 0.16, lz)
+		if not _is_prop_spot_valid(pos, 2.5, 0.85, exclusions, 14.0):
 			continue
 		var prop := KnockableProp3D.new()
 		prop.prop_type = "lamppost" if abs(i) % 2 == 1 else types[rng.randi() % types.size()]
@@ -828,7 +1087,8 @@ func _spawn_street_props(rng: RandomNumberGenerator, exclusions: Array[Vector3])
 		_props_root.add_child(prop)
 
 func _place_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3], _parent_node: Node3D = null) -> void:
-	if _is_excluded(local_pos, exclusions):
+	var pad := maxf(box_size.x, box_size.z) * 0.5 + 2.5
+	if not _is_prop_spot_valid(local_pos, pad, 0.65, exclusions):
 		return
 	var submeshes := _get_glb_submeshes(res_path)
 	if submeshes.is_empty():
@@ -849,7 +1109,8 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 	match architectural_style:
 		"suburbs":
 			var house_pos := Vector3(110.0, 0.0, 95.0)
-			if not _is_excluded(house_pos, exclusions):
+			if not _is_excluded(house_pos, exclusions) and _is_clear_of_roads(house_pos, 10.0) and _is_clear_of_airfield(house_pos, 12.0) and _is_building_site_valid(house_pos, 8.5, 6.5, 1.2):
+				house_pos.y = _sample_local_terrain_y(house_pos.x, house_pos.z)
 				var house_basis := Basis(Vector3.UP, 0.5)
 				var wall_size := Vector3(8.5, 4.2, 6.5)
 				var wall_tf := Transform3D(house_basis, house_pos + Vector3(0.0, 2.1, 0.0))
@@ -859,18 +1120,24 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 				_push_batch_mesh(unit_box, roof_tf, empty_mats, Build.roof_tiles(Color(0.75, 0.50, 0.38)), 300.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 			var grove_pos := Vector3(-115.0, 0.0, 90.0)
 			if not _is_excluded(grove_pos, exclusions):
-				_add_pine_cluster(grove_pos, PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.0, -2.5), Vector2(-3.5, 3.0), Vector2(2.5, 4.0)]), false)
+				_add_pine_cluster(grove_pos, PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.0, -2.5), Vector2(-3.5, 3.0), Vector2(2.5, 4.0)]), true)
 		"marina":
 			var b_pos := Vector3(118.0, 0.0, 108.0)
-			if not _is_excluded(b_pos, exclusions):
+			if _is_prop_spot_valid(b_pos, 4.5, 0.55, exclusions):
+				b_pos.y = _sample_local_terrain_y(b_pos.x, b_pos.z)
 				_push_world_prop("lifeguard_tower", Transform3D(Basis(Vector3.UP, -0.75), b_pos), 380.0)
 				_push_batch_box_collider(Transform3D(Basis(Vector3.UP, -0.75), b_pos + Vector3(0.0, 2.5, 0.0)), Vector3(3.4, 5.0, 3.4))
 			for pi in 6:
 				var px := 68.0 + float(pi) * 14.0
-				_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, Vector3(px, 0.2, 128.0)), 260.0)
+				var pp := Vector3(px, 0.2, 128.0)
+				if _is_clear_of_roads(pp, 2.5) and _is_clear_of_airfield(pp, 10.0):
+					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, pp), 260.0)
 
 func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3]) -> void:
-	if _props_root == null or not is_instance_valid(_props_root) or _is_excluded(local_pos, exclusions):
+	if _props_root == null or not is_instance_valid(_props_root):
+		return
+	var pad := maxf(box_size.x, box_size.z) * 0.5 + 2.5
+	if not _is_prop_spot_valid(local_pos, pad, 0.65, exclusions):
 		return
 	var vis := VehicleVisuals.instantiate_glb(res_path)
 	if vis == null:
@@ -893,7 +1160,9 @@ func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Ve
 	_props_root.add_child(sb)
 
 func _spawn_visual_glb_prop(res_path: String, local_pos: Vector3, yaw: float, max_dist: float, exclusions: Array[Vector3]) -> void:
-	if _props_root == null or not is_instance_valid(_props_root) or _is_excluded(local_pos, exclusions):
+	if _props_root == null or not is_instance_valid(_props_root):
+		return
+	if not _is_prop_spot_valid(local_pos, 2.5, 0.65, exclusions):
 		return
 	var vis := VehicleVisuals.instantiate_glb(res_path)
 	if vis == null:
@@ -904,7 +1173,9 @@ func _spawn_visual_glb_prop(res_path: String, local_pos: Vector3, yaw: float, ma
 	_props_root.add_child(vis)
 
 func _spawn_parked_bike(bike_id: String, local_pos: Vector3, yaw: float, exclusions: Array[Vector3]) -> void:
-	if _props_root == null or not is_instance_valid(_props_root) or _is_excluded(local_pos, exclusions):
+	if _props_root == null or not is_instance_valid(_props_root):
+		return
+	if not _is_prop_spot_valid(local_pos, 2.5, 0.65, exclusions):
 		return
 	VehicleVisuals.spawn_parked_bike(_props_root, bike_id, local_pos, yaw, 6.0, 220.0)
 
@@ -956,7 +1227,8 @@ func _spawn_dynamic_kits(exclusions: Array[Vector3]) -> void:
 			_spawn_streamed_glb_prop("res://assets/props_env/prop_cargo_asset_set.glb", Vector3(82.0, 0.0, -96.0), Vector3(12.26, 2.44, 8.93), 0.2, exclusions)
 			_spawn_parked_bike("jawa_custom_bike", Vector3(8.4, 0.15, -20.0), 0.18, exclusions)
 			var rusty_pos := Vector3(-92.0, 0.0, 88.0)
-			if not _is_excluded(rusty_pos, exclusions):
+			if _is_prop_spot_valid(rusty_pos, 3.5, 0.75, exclusions):
+				rusty_pos.y = _sample_local_terrain_y(rusty_pos.x, rusty_pos.z)
 				var rusty := KnockableProp3D.new()
 				rusty.prop_type = "rusty_car"
 				rusty.position = rusty_pos

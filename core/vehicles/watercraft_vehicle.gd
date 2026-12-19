@@ -4,11 +4,13 @@ extends RigidBody3D
 ## Works across the entire 2.4km Ocean & River WaterVolume3D and allows the player
 ## to beach or exit ANYWHERE into swimmable water or onto shore.
 
-@export var display_name := "WaveRunner Speedboat"
+@export var display_name := "Bayrunner Speedboat"
 @export var model_id := ""
 @export_enum("speedboat", "jetski", "submarine") var craft_kind := "speedboat"
 @export var paint_color := Color(0.95, 0.96, 0.98)
 @export var accent_color := Color(0.12, 0.62, 0.92)
+
+const BACKWARDS_WATERCRAFT := ["boat_fishing"]
 
 var driver: Node3D = null
 var max_hp := 700.0
@@ -20,7 +22,10 @@ var _size_m := Vector3(2.4, 1.25, 6.2)
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
-	mass = 950.0 if craft_kind == "speedboat" else (320.0 if craft_kind == "jetski" else 1600.0)
+	if model_id == "boat_fishing_ship":
+		mass = 12000.0
+	else:
+		mass = 950.0 if craft_kind == "speedboat" else (320.0 if craft_kind == "jetski" else 1600.0)
 	linear_damp = 1.4
 	angular_damp = 3.2
 	_build_hull()
@@ -37,9 +42,14 @@ func _build_hull() -> void:
 		var body := VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
 		if body != null:
 			body.name = "HullVisual"
+			if model_id in BACKWARDS_WATERCRAFT:
+				body.rotation.y = PI
 			add_child(body)
 			var sz: Array = entry.get("godot_size_m", [2.4, 1.25, 6.2])
 			_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+			var visual_size := VehicleVisuals.fit_body_to_origin(body)
+			if AABB(Vector3.ZERO, visual_size).has_volume():
+				_size_m = visual_size
 			var glb_col := CollisionShape3D.new()
 			var glb_box := BoxShape3D.new()
 			glb_box.size = _size_m
@@ -68,8 +78,9 @@ func _build_hull() -> void:
 		Build.put_box(self, Vector3(2.3, 0.72, 5.8), Vector3(0, 0.35, 0), hull_mat)
 		Build.put_box(self, Vector3(2.36, 0.22, 5.9), Vector3(0, 0.68, 0), acc_mat)
 		Build.put_box(self, Vector3(1.9, 0.52, 0.18), Vector3(0, 1.02, 0.9), glass_mat)
+	_size_m = box.size
 	col.shape = box
-	col.position = Vector3(0, 0.5, 0)
+	col.position = Vector3(0.0, box.size.y * 0.5, 0.0)
 	add_child(col)
 
 func repair_full() -> void:
@@ -101,15 +112,16 @@ func exit_seat(_actor: Node3D) -> Vector3:
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.4, _size_m.y + 1.2, 1.0, 1.1)
 
 func get_telemetry() -> Dictionary:
+	var is_trawler := model_id == "boat_fishing_ship"
 	return {
 		"type": "boat",
 		"name": display_name,
 		"speed_mps": linear_velocity.length(),
 		"altitude_m": global_position.y,
 		"hp_pct": hp / maxf(1.0, max_hp),
-		"cam_dist": maxf(5.8 if craft_kind == "jetski" else 8.6, _size_m.z * 1.45),
-		"cam_offset": Vector3(0.0, maxf(2.2, _size_m.y * 0.85), 0.0),
-		"fpv_offset": Vector3(0.0, maxf(1.35, _size_m.y * 0.65), 0.3),
+		"cam_dist": 28.0 if is_trawler else maxf(5.8 if craft_kind == "jetski" else 8.6, _size_m.z * 1.45),
+		"cam_offset": Vector3(0.0, 5.8, 0.0) if is_trawler else Vector3(0.0, maxf(2.2, _size_m.y * 0.85), 0.0),
+		"fpv_offset": Vector3(0.0, 4.2, 2.2) if is_trawler else Vector3(0.0, maxf(1.35, _size_m.y * 0.65), 0.3),
 	}
 
 func _physics_process(_delta: float) -> void:
@@ -155,6 +167,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		elif cmd.jump_pressed:
 			_sub_depth = clampf(_sub_depth - 4.0 * delta, 0.2, 16.0)
 
-	var thrust := (34.0 if craft_kind == "jetski" else 28.0) * mass
+	var thrust_ratio := 14.0 if model_id == "boat_fishing_ship" else (34.0 if craft_kind == "jetski" else 28.0)
+	var thrust := thrust_ratio * mass
 	apply_central_force(global_transform.basis.z * throttle * thrust)
 	apply_torque(Vector3(0.0, steer * mass * 5.2, 0.0))

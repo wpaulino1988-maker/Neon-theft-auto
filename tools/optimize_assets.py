@@ -2,7 +2,7 @@
 
 Usage:
   blender.exe --background --python tools/optimize_assets.py
-  blender.exe --background --python tools/optimize_assets.py -- --mode=vehicles --only=ferrari_f40
+  blender.exe --background --python tools/optimize_assets.py -- --mode=vehicles --only=mclaren_f1_1993
   blender.exe --background --python tools/optimize_assets.py -- --mode=wheels --limit=2
   blender.exe --background --python tools/optimize_assets.py -- --mode=sky
   blender.exe --background --python tools/optimize_assets.py -- --mode=all

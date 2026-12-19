@@ -38,6 +38,8 @@ func _ready() -> void:
 	assert(VehicleVisuals.list_all_vehicles().size() >= 34, "Expected >= 34 vehicles in VehicleVisuals")
 	assert(VehicleVisuals.list_wheel_pack().size() == 10, "Expected 10 wheel pack rims")
 
+	_audit_fleet()
+
 	var rm := RacingModule.new()
 	add_child(rm)
 	await get_tree().process_frame
@@ -64,3 +66,59 @@ func _ready() -> void:
 	print("PASS world_collision_audit: %d districts, %d PoIs, %d road lanes, %d weapons, %d vehicles" % [
 		wr.districts.size(), wr.pois.size(), wr.road_lanes.size(), all_w.size(), VehicleVisuals.list_all_vehicles().size()])
 	get_tree().quit(0)
+
+
+# Compare the asset index to the runtime loader independently of preset aliases.
+func _audit_fleet() -> void:
+	var index := FileAccess.open("res://assets/vehicles/INDEX.tsv", FileAccess.READ)
+	assert(index != null, "Missing vehicle index")
+	index.get_line()
+	var expected := {}
+	var paths := {}
+	while not index.eof_reached():
+		var row := index.get_line().strip_edges()
+		if row.is_empty():
+			continue
+		var cols := row.split("\t")
+		assert(cols.size() == 8, "Malformed vehicle index row: " + row)
+		var id := cols[0]
+		assert(not expected.has(id) and not paths.has(cols[7]), "Duplicate vehicle or model: " + id)
+		var entry := VehicleVisuals.load_vehicle_entry(id)
+		assert(entry.get("vehicle_class") == cols[3] and entry.get("display_name") == cols[1], "Index mismatch: " + id)
+		assert(entry.get("body_glb") == cols[7] and ResourceLoader.exists(cols[7]), "Missing vehicle body: " + id)
+		expected[id] = cols[3]
+		paths[cols[7]] = true
+		if cols[3] in ["car", "bike"]:
+			var sockets: Dictionary = entry.get("wheel_sockets", {})
+			var slots := ["F", "R"] if cols[3] == "bike" else ["FL", "FR", "RL", "RR"]
+			for slot: String in slots:
+				var wheel: Dictionary = sockets.get(slot, {})
+				assert(float(wheel.get("radius_m", 0)) > 0 and float(wheel.get("width_m", 0)) > 0, "Bad wheel: " + id + slot)
+				assert(ResourceLoader.exists(str(wheel.get("stock_glb", ""))), "Missing stock wheel: " + id + slot)
+	assert(expected.size() >= 30, "Imported vehicle roster shrank")
+	assert(ResourceLoader.exists(PlaneVehicle.MODEL_PATH) and ResourceLoader.exists(HelicopterVehicle.MODEL_PATH), "Missing dedicated aircraft")
+	expected.merge({"airliner_787": "plane", "helicopter": "helicopter",
+		"speedboat": "watercraft", "jetski": "watercraft", "submarine": "watercraft"})
+	assert(expected.size() == VehicleVisuals.list_all_vehicles().size(), "Unexpected fleet membership")
+	var classes := {"car": CarVehicle, "bike": BikeVehicle, "plane": PlaneVehicle,
+		"helicopter": HelicopterVehicle, "watercraft": WatercraftVehicle}
+	for id: String in expected:
+		var vehicle := VehicleSpawner.spawn(self, id, Vector3(0, 150, 0), PI * 0.5)
+		assert(is_instance_of(vehicle, classes[expected[id]]), "Wrong controller: " + id)
+		assert(vehicle.get("display_name") == VehicleVisuals.load_vehicle_entry(id).get("display_name"), "Incorrect badge: " + id)
+		var solid := false
+		for child in vehicle.get_children():
+			if child is CollisionShape3D and child.shape != null and not child.disabled:
+				solid = true
+		assert(solid and vehicle.get("collision_layer") == PhysicsLayers.VEHICLE, "Missing vehicle collision: " + id)
+		assert(not vehicle.find_children("*", "MeshInstance3D", true, false).is_empty(), "Missing vehicle visual: " + id)
+		if vehicle is PlaneVehicle or vehicle is HelicopterVehicle:
+			assert(is_equal_approx(float(vehicle.get("_yaw")), PI * 0.5), "Heading reset: " + id)
+		if vehicle is PlaneVehicle:
+			assert(vehicle.has_node("PlaneVisual"), "Placeholder aircraft: " + id)
+		if vehicle is WatercraftVehicle:
+			assert(vehicle.has_node("HullVisual") == paths.has(VehicleVisuals.load_vehicle_entry(id).get("body_glb", "")), "Wrong hull: " + id)
+		vehicle.free()
+	for rim in VehicleVisuals.list_wheel_pack():
+		assert(ResourceLoader.exists(rim.glb), "Missing aftermarket wheel: " + str(rim.id))
+	VehicleVisuals.clear_scene_cache()

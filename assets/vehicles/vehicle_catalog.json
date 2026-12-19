@@ -590,7 +590,7 @@
                      },
                      {
                          "id":  "mercedes_maybach_2022",
-                         "display_name":  "Mercedes-Benz Maybach 2022",
+                         "display_name":  "2022 Mercedes-Maybach",
                          "category":  "car",
                          "vehicle_class":  "car",
                          "body_glb":  "res://assets/vehicles/cars/mercedes_maybach_2022/body.glb",
@@ -880,7 +880,7 @@
                      },
                      {
                          "id":  "town_bus",
-                         "display_name":  "City Town Bus",
+                         "display_name":  "Metro City Bus",
                          "category":  "bus",
                          "vehicle_class":  "car",
                          "body_glb":  "res://assets/vehicles/cars/town_bus/body.glb",
@@ -938,7 +938,7 @@
                      },
                      {
                          "id":  "motorcycle_sport",
-                         "display_name":  "Sport Motorcycle",
+                         "display_name":  "Sport Bike",
                          "category":  "bike",
                          "vehicle_class":  "bike",
                          "body_glb":  "res://assets/vehicles/bikes/motorcycle_sport/body.glb",
@@ -1052,7 +1052,7 @@
                      },
                      {
                          "id":  "motorcycle_street",
-                         "display_name":  "Street Motorcycle",
+                         "display_name":  "Street Bike",
                          "category":  "bike",
                          "vehicle_class":  "bike",
                          "body_glb":  "res://assets/vehicles/bikes/motorcycle_street/body.glb",
@@ -1128,7 +1128,7 @@
                      },
                      {
                          "id":  "merc_hovercar",
-                         "display_name":  "Merc Hovercar (Flying Car)",
+                         "display_name":  "Merc Hovercar",
                          "category":  "flying_car",
                          "vehicle_class":  "plane",
                          "body_glb":  "res://assets/vehicles/aircraft/merc_hovercar/body.glb",
@@ -1185,7 +1185,7 @@
                      },
                      {
                          "id":  "f22_raptor",
-                         "display_name":  "F-22 Raptor Fighter Jet",
+                         "display_name":  "F-22 Raptor",
                          "category":  "aircraft",
                          "vehicle_class":  "plane",
                          "body_glb":  "res://assets/vehicles/aircraft/f22_raptor/body.glb",
@@ -1223,7 +1223,7 @@
                      },
                      {
                          "id":  "boat_fishing",
-                         "display_name":  "Fishing Boat",
+                         "display_name":  "Harbor Skiff",
                          "category":  "boat",
                          "vehicle_class":  "watercraft",
                          "body_glb":  "res://assets/vehicles/boats/boat_fishing/body.glb",
@@ -1242,7 +1242,7 @@
                      },
                      {
                          "id":  "boat_fishing_ship",
-                         "display_name":  "Fishing Ship",
+                         "display_name":  "Offshore Trawler",
                          "category":  "boat",
                          "vehicle_class":  "watercraft",
                          "body_glb":  "res://assets/vehicles/boats/boat_fishing_ship/body.glb",
@@ -1261,7 +1261,7 @@
                      },
                      {
                          "id":  "boat_old_rowboat",
-                         "display_name":  "Old Rowboat",
+                         "display_name":  "Wooden Rowboat",
                          "category":  "boat",
                          "vehicle_class":  "watercraft",
                          "body_glb":  "res://assets/vehicles/boats/boat_old_rowboat/body.glb",
@@ -1280,7 +1280,7 @@
                      },
                      {
                          "id":  "gmc_motorhome",
-                         "display_name":  "GMC Motorhome RV",
+                         "display_name":  "GMC Motorhome",
                          "category":  "truck",
                          "vehicle_class":  "car",
                          "body_glb":  "res://assets/vehicles/cars/gmc_motorhome/body.glb",

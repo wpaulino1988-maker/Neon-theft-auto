@@ -16,9 +16,9 @@ const CHUNK_SUBDIV := 40          # 40x40 quads -> 41x41 vertices per 300m chunk
 
 # Road-corridor carving constants (carves terrain cleanly beneath asphalt ribbons)
 const ROAD_GRID_CELL := 48.0
-const CARVE_DEPTH := 1.15         # meters below road centerline inside flat trench
-const CARVE_TRENCH_PAD := 7.0     # extra meters beyond asphalt half-width at full depth
-const CARVE_BLEND_WIDTH := 14.0   # smooth outer embankment transition width
+const CARVE_DEPTH := 0.45         # meters below road centerline inside flat trench
+const CARVE_TRENCH_PAD := 3.0     # extra meters beyond asphalt half-width at full depth
+const CARVE_BLEND_WIDTH := 10.0   # smooth outer embankment transition width
 
 @export var terrain_seed := 4219:
 	set(v):
@@ -215,10 +215,13 @@ func _sample_base_height(x: float, z: float) -> float:
 			w = smoothstep(0.0, 1.0, w)
 			h = lerpf(h, target_h, w)
 
-	# The Eastside blend overlaps the east end of Arts' fixed-height avenue.
+	# The Civic/Eastside blends overlap the edges of Arts' fixed-height cross avenues.
 	var arts_edge := Vector2(maxf(absf(x - 340.0) - 138.0, 0.0), z + 180.0).length()
 	if arts_edge < 40.0:
 		h = lerpf(1.5, h, smoothstep(18.0, 40.0, arts_edge))
+	var arts_ns_edge := Vector2(x - 340.0, maxf(absf(z + 180.0) - 130.0, 0.0)).length()
+	if arts_ns_edge < 36.0:
+		h = lerpf(1.5, h, smoothstep(16.0, 36.0, arts_ns_edge))
 
 	# 3b) Local flat pads for dead-space roadside stops
 	for rpad: Array in ROADSIDE_PADS:
@@ -282,6 +285,9 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 				if dist >= outer_w:
 					continue
 				var target_y := py - CARVE_DEPTH
+				if base_h > 0.45:
+					# Keep dry coastal land above ocean surface (0.0m) + wave/foam crest (~0.13m) + swim trigger (0.35m)
+					target_y = maxf(target_y, 0.70)
 				if target_y >= carved:
 					continue
 				if dist <= flat_w:

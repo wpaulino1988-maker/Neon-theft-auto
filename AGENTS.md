@@ -2,6 +2,8 @@
 
 Shared repo rules for **OpenAI Codex** and **Google Antigravity** (used sequentially, one agent at a time).
 
+Start with [GEMINI.md](GEMINI.md) for the Google takeover, [HANDOFF.md](HANDOFF.md) for verified results, [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
+
 ## Project Map (Do Not Re-Discover)
 - **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Vulkan on Win), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).
 - **Autoloads (`core/autoload/`):** `SettingsManager`, `GameSession`, `WorldRegistry`, `Gamepad`, `InputManager`, `AudioManager`, `SaveSystem`.
@@ -23,7 +25,7 @@ Shared repo rules for **OpenAI Codex** and **Google Antigravity** (used sequenti
 - **Indexes & lookup first:** Query `CODE_INDEX.tsv` (`class_name`, `signals`, `exports`, `func:line`), `WORLD_INDEX.tsv` (10 Districts, Hero POIs, Landmarks), or `.\tools\lookup.cmd <vehicle|weapon|world|code|audio|wheel|wildlife|building|prop> <id_or_regex>` first, then read only the target line range. Refresh after script/POI changes via `.\tools\rebuild_indexes.cmd`.
 - **Asset rules:** Read `.agents/rules/asset-import.md` whenever touching `assets/`, vehicle/wheel fitting, weapons, or audio. Use `tools/optimize_assets.py` for batch headless decimation/EXR/wheel optimization.
 - **Available MCP & CLI tools (choose what fits):**
-  - `godot` MCP (`@coding-solo/godot-mcp`): live scene/node tree inspection, runtime launch, and debug output without reading raw `.tscn` files.
+  - `godot` MCP (`@coding-solo/godot-mcp`): check engine version and project info, work with resource UIDs, launch and stop the runtime, and collect debug output. Use the audits for live scene checks.
   - `blender` MCP (`ahujasid/mcp-for-blender`, Blender 5.3 on `localhost:9876`): interactive 3D mesh/material/bounds inspection (one client connected at a time).
   - `rtk`: route verbose shell output through `rtk` when available to keep logs concise.
 - **Minimal edits:** Anchor on `class_name` + `func:line`, keep diffs targeted, and keep code/comments terse.
@@ -34,4 +36,5 @@ Shared repo rules for **OpenAI Codex** and **Google Antigravity** (used sequenti
 - **Check order:**
   1. `.\tools\check.cmd` (`--check-only`, `$env:GODOT` -> `Godot_*_console.exe`) — run first.
   2. `.\tools\check.cmd -Audit` (all headless `tests/*_audit.tscn`) — run after `check.cmd` passes.
-  3. `.\tools\visual_test.cmd -OutDir <dir>` (real Vulkan GPU visual + chase-cam + steering + exit + hero-showcase + catalog QA + strict zero-error/valid-PNG gate) — **mandatory** after any visual, vehicle, camera, or world change; visually inspect captured PNGs before signing off.
+  3. `.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729` for vehicle changes and `.\tools\demo_audit.cmd -Stage Roads -Seed 41729` for road changes. Review stage results.
+  4. `.\tools\visual_test.cmd -OutDir <dir>` (real Vulkan GPU visual + chase-cam + steering + exit + hero-showcase + catalog QA + strict zero-error/valid-PNG gate) — **mandatory** after any visual, vehicle, camera, or world change; visually inspect captured PNGs before signing off.

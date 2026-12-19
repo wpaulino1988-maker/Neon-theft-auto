@@ -6,7 +6,7 @@ const MAX_CARJACKED_VEHICLES := 4
 const CAR_PRESETS := {
 	"sedan": ["Metro Sedan", "bmw_e34", "sedan", 0x3b82f6, 3400.0, 0.0],
 	"sports": ["Veloce Sports", "porsche_911_carrera_4s", "sports", 0xe11d48, 4600.0, 50.0],
-	"suv": ["Highland SUV", "toyota_hilux", "suv", 0x1e293b, 4800.0, 0.0],
+	"suv": ["Highland Pickup", "toyota_hilux", "suv", 0x1e293b, 4800.0, 0.0],
 	"hyper": ["Apex Hypercar", "audi_r8_v10", "hyper", 0xf59e0b, 5800.0, 58.0],
 	"f1": ["1993 McLaren F1", "mclaren_f1_1993", "hyper", 0xff8000, 6800.0, 66.0],
 }
@@ -30,26 +30,24 @@ static func spawn(parent: Node, vehicle_key: String, world_pos: Vector3, yaw := 
 		match vehicle_key:
 			"bike":
 				var b := BikeVehicle.new()
-				b.display_name = "Apex Street Bike"
-				b.model_id = "motorcycle_sport"
+				b.display_name = "Street Bike"
+				b.model_id = "motorcycle_street"
 				b.paint_hex = 0x16a34a
 				v = b
 			"speedboat", "jetski", "submarine":
 				var w := WatercraftVehicle.new()
 				w.craft_kind = vehicle_key
-				w.display_name = "WaveRunner Speedboat" if vehicle_key == "speedboat" else ("AquaJet Personal Craft" if vehicle_key == "jetski" else "DeepSea Mini-Sub")
-				if vehicle_key == "speedboat":
-					w.model_id = "boat_fishing"
-				elif vehicle_key == "jetski":
+				w.display_name = VehicleVisuals.BUILTIN_FLEET[vehicle_key].display_name
+				if vehicle_key == "jetski":
 					w.accent_color = Color(0.96, 0.42, 0.14)
 				v = w
 			"helicopter":
 				var h := HelicopterVehicle.new()
-				h.display_name = "UH-60 Utility Helicopter"
+				h.display_name = VehicleVisuals.BUILTIN_FLEET[vehicle_key].display_name
 				v = h
 			"plane":
 				var p := PlaneVehicle.new()
-				p.display_name = "F-22 Raptor Fighter Jet"
+				p.display_name = "F-22 Raptor"
 				p.model_id = "f22_raptor"
 				v = p
 			_:
@@ -85,9 +83,10 @@ static func spawn(parent: Node, vehicle_key: String, world_pos: Vector3, yaw := 
 					c.display_name = "Metro Sedan"
 					c.style = "sedan"
 					v = c
+	# Aircraft capture heading in _ready, so set it before entering the tree.
+	v.rotation.y = (yaw + PI) if (v is CarVehicle) else yaw
 	parent.add_child(v)
 	v.global_position = world_pos
-	v.rotation.y = (yaw + PI) if (v is CarVehicle) else yaw
 	if v is CarVehicle:
 		var cv := v as CarVehicle
 		cv.linear_velocity = Vector3.ZERO

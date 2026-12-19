@@ -51,9 +51,9 @@ func _ready() -> void:
 	v_grid.columns = 4
 	vb.add_child(v_grid)
 	for spec: Array in [
-		["Sedan", "sedan"], ["Sports Car", "sports"], ["SUV", "suv"], ["Hypercar", "hyper"],
-		["McLaren F1", "f1"], ["Street Bike", "bike"], ["Speedboat", "speedboat"], ["Jetski", "jetski"],
-		["Mini-Sub", "submarine"], ["Helicopter", "helicopter"], ["787 Airliner", "plane"],
+		["Sedan", "sedan"], ["Sports Car", "sports"], ["Pickup", "suv"], ["Hypercar", "hyper"],
+		["McLaren F1", "f1"], ["Street Bike", "bike"], ["Speedboat", "speedboat"], ["Water Scooter", "jetski"],
+		["Mini-Sub", "submarine"], ["Helicopter", "helicopter"], ["787 Airliner", "airliner_787"], ["F-22 Raptor", "plane"],
 	]:
 		var btn := Button.new()
 		btn.text = str(spec[0])
@@ -63,7 +63,7 @@ func _ready() -> void:
 			push_warning("SandboxQuickMenu: failed to connect spawn button")
 		v_grid.add_child(btn)
 
-	# 1b) Full 54-Vehicle Fleet Catalog Selector
+	# 1b) Full playable fleet
 	var fleet_row := HBoxContainer.new()
 	vb.add_child(fleet_row)
 	var fleet_opt := OptionButton.new()
@@ -164,15 +164,18 @@ func _spawn_vehicle_near_player(key: String) -> void:
 		return
 	var yaw: float = float(GameSession.camera_rig.call("get_yaw")) if (GameSession.camera_rig != null and GameSession.camera_rig.has_method("get_yaw")) else 0.0
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var spawn_pos: Vector3 = GameSession.active_pawn.global_position + fwd * 8.0 + Vector3(0.0, 1.4, 0.0)
-	var v_entry := VehicleVisuals.load_vehicle_entry(key)
+	var lookup_key := "f22_raptor" if key == "plane" else key
+	var v_entry := VehicleVisuals.load_vehicle_entry(lookup_key)
+	var size_m: Array = v_entry.get("godot_size_m", [])
+	var distance := maxf(8.0, float(size_m[2]) * 0.5 + 3.0) if size_m.size() == 3 else 8.0
+	var spawn_pos: Vector3 = GameSession.active_pawn.global_position + fwd * distance + Vector3(0.0, 1.4, 0.0)
 	var is_water := key in ["speedboat", "jetski", "submarine"] or str(v_entry.get("vehicle_class", "")) == "watercraft"
 	if is_water:
 		spawn_pos.y = 0.6
 	else:
 		spawn_pos = WorldRegistry.find_safe_ground_point(Vector2(spawn_pos.x, spawn_pos.z), 2.5) + Vector3(0.0, 0.22, 0.0)
-	VehicleSpawner.spawn(vehicle_container, key, spawn_pos, yaw + PI)
-	GameSession.notify("Spawned %s" % key.capitalize(), 2.2, "info")
+	var vehicle := VehicleSpawner.spawn(vehicle_container, key, spawn_pos, yaw + PI)
+	GameSession.notify("Spawned %s" % vehicle.get("display_name"), 2.2, "info")
 	toggle(false)
 
 func toggle(force_state: Variant = null) -> void:

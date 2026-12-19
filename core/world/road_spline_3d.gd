@@ -2,7 +2,7 @@
 class_name RoadSpline3D
 extends Path3D
 ## Editor-editable 3D spline road, highway, bridge, or mountain road builder.
-## Generates an indexed asphalt ribbon ArrayMesh + Jolt ConcavePolygonShape3D on Layer 2,
+## Generates an indexed asphalt ribbon ArrayMesh + solid volumetric Jolt deck prisms on Layer 2,
 ## optional bridge guardrails, and registers 2 opposing traffic lanes with WorldRegistry.
 
 @export var road_id := "highway"
@@ -326,8 +326,10 @@ func rebuild() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-	# Welded ConcavePolygonShape3D matching the exact rendered asphalt ribbon triangles
-	# (plus a small flat shoulder margin and end extension so edge probes never slip into a seam or gap).
+	# Closed volumetric 0.8m-thick ConcavePolygonShape3D deck shell:
+	# exact top deck (+Y), bottom deck (-Y at -0.8m), and outer perimeter side skirts ONLY
+	# (zero internal vertical walls between segments, preventing horizontal seam normals).
+	const DECK_THICKNESS_M := 0.8
 	var body := StaticBody3D.new()
 	body.name = "RoadCollider"
 	body.collision_layer = PhysicsLayers.STATIC
@@ -345,10 +347,10 @@ func rebuild() -> void:
 		fwd_e.y = 0.0
 		if fwd_e.length_squared() > 0.0001:
 			col_pts[col_pts.size() - 1] += fwd_e.normalized() * 0.65
+	var deck_drop := Vector3(0.0, -DECK_THICKNESS_M, 0.0)
 	var col_faces := PackedVector3Array()
-	col_faces.resize((col_pts.size() - 1) * 6)
-	var fi := 0
-	for i in range(col_pts.size() - 1):
+	var n_col := col_pts.size()
+	for i in range(n_col - 1):
 		var p0 := col_pts[i]
 		var p1 := col_pts[i + 1]
 		var r0 := col_rights[i] * col_half_w
@@ -357,15 +359,38 @@ func rebuild() -> void:
 		var rr0 := p0 + r0
 		var l1 := p1 - r1
 		var rr1 := p1 + r1
-		col_faces[fi] = l0
-		col_faces[fi + 1] = l1
-		col_faces[fi + 2] = rr0
-		col_faces[fi + 3] = rr0
-		col_faces[fi + 4] = l1
-		col_faces[fi + 5] = rr1
-		fi += 6
+		var l0b := l0 + deck_drop
+		var rr0b := rr0 + deck_drop
+		var l1b := l1 + deck_drop
+		var rr1b := rr1 + deck_drop
+		# Top deck (+Y outward)
+		_append_oriented_tri(col_faces, l0, l1, rr0, Vector3.UP)
+		_append_oriented_tri(col_faces, rr0, l1, rr1, Vector3.UP)
+		# Bottom deck (-Y outward)
+		_append_oriented_tri(col_faces, l0b, l1b, rr0b, Vector3.DOWN)
+		_append_oriented_tri(col_faces, rr0b, l1b, rr1b, Vector3.DOWN)
+		# Outer left & right vertical side skirts ONLY (no internal cross-segment walls)
+		var out_l := -(col_rights[i] + col_rights[i + 1])
+		var out_r := -out_l
+		_append_oriented_tri(col_faces, l0, l0b, l1, out_l)
+		_append_oriented_tri(col_faces, l1, l0b, l1b, out_l)
+		_append_oriented_tri(col_faces, rr0, rr1, rr0b, out_r)
+		_append_oriented_tri(col_faces, rr1, rr1b, rr0b, out_r)
+	if not closed_loop and n_col >= 2:
+		var r_s := col_rights[0] * col_half_w
+		var sl := col_pts[0] - r_s
+		var sr := col_pts[0] + r_s
+		var out_s := col_pts[0] - col_pts[1]
+		_append_oriented_tri(col_faces, sl, sr, sl + deck_drop, out_s)
+		_append_oriented_tri(col_faces, sr, sr + deck_drop, sl + deck_drop, out_s)
+		var r_e := col_rights[n_col - 1] * col_half_w
+		var el := col_pts[n_col - 1] - r_e
+		var er := col_pts[n_col - 1] + r_e
+		var out_e := col_pts[n_col - 1] - col_pts[n_col - 2]
+		_append_oriented_tri(col_faces, el, er, el + deck_drop, out_e)
+		_append_oriented_tri(col_faces, er, er + deck_drop, el + deck_drop, out_e)
 	var col_shape := ConcavePolygonShape3D.new()
-	col_shape.backface_collision = true
+	col_shape.backface_collision = false
 	col_shape.set_faces(col_faces)
 	var cs := CollisionShape3D.new()
 	cs.shape = col_shape
@@ -401,6 +426,19 @@ func rebuild() -> void:
 				"speed_limit": speed_limit_mps,
 				"width": road_width * 0.5,
 			})
+
+static func _append_oriented_tri(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, outward_dir: Vector3) -> void:
+	var n := (c - a).cross(b - a)
+	if n.length_squared() < 0.0001:
+		return
+	if n.dot(outward_dir) >= 0.0:
+		faces.append(a)
+		faces.append(b)
+		faces.append(c)
+	else:
+		faces.append(a)
+		faces.append(c)
+		faces.append(b)
 
 func _add_extruded_rail(st: SurfaceTool, pts: Array[Vector3], rights: Array[Vector3],
 		side: float, inner_off: float, outer_off: float, y_bot: float, y_top: float) -> void:

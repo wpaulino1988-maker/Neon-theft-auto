@@ -7,6 +7,9 @@ const DEFAULT_ENGINE_POWER := 4400.0
 const DEFAULT_MAX_SPEED_MPS := 46.0
 const WETNESS_POLL_INTERVAL := 0.2
 const WHEEL_RAY_ORIGIN_LIFT := 0.15
+const GROUND_CLIP_DEPTH_M := 3.5
+const VOID_FALL_Y_M := -30.0
+const GROUND_RECOVER_COOLDOWN_S := 0.5
 const VehicleHandlingConfigScript := preload("res://modules/vehicle/vehicle_handling_config.gd")
 
 @export var display_name := "Sports Coupe"
@@ -53,6 +56,7 @@ var _atmo_searched: bool = false
 var _wetness_accum: float = 0.0
 var _cached_wetness: float = 0.0
 var _npc_sensor: VehicleNpcHitSensor = null
+var _ground_recover_cd: float = 0.0
 
 const EXOTIC_IDS := [
 	"audi_r8_v10", "lamborghini_countach",
@@ -63,6 +67,7 @@ func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
 	can_sleep = true
+	continuous_cd = true
 	_configure_gevp_defaults()
 	_build_chassis_and_wheels()
 	_build_brake_lights()
@@ -496,6 +501,8 @@ func _physics_process(delta: float) -> void:
 		if sleeping:
 			return
 
+	_check_ground_recovery(delta)
+
 	var braking_now := (not parked) and (brake_input > 0.15 or _handbrake)
 	if _brake_light_mat != null and braking_now != _brake_lights_lit:
 		_brake_lights_lit = braking_now
@@ -522,6 +529,36 @@ func _physics_process(delta: float) -> void:
 			_park_settle_t = 0.0
 	else:
 		_park_settle_t = 0.0
+
+func _check_ground_recovery(delta: float) -> void:
+	if _ground_recover_cd > 0.0:
+		_ground_recover_cd = maxf(0.0, _ground_recover_cd - delta)
+		return
+	if WorldRegistry.terrain_node == null:
+		return
+	var pos := global_position
+	var terrain_y := WorldRegistry.get_terrain_height(pos.x, pos.z)
+	if pos.y >= terrain_y - GROUND_CLIP_DEPTH_M and pos.y >= VOID_FALL_Y_M:
+		return
+	var target_y := terrain_y + 0.9
+	var w3d := get_world_3d()
+	if w3d != null and w3d.direct_space_state != null:
+		var q := PhysicsRayQueryParameters3D.create(
+			Vector3(pos.x, maxf(terrain_y, pos.y) + 25.0, pos.z),
+			Vector3(pos.x, terrain_y - 2.0, pos.z),
+			PhysicsLayers.WORLD_SOLID
+		)
+		q.collide_with_areas = false
+		q.exclude = [get_rid()]
+		var hit := w3d.direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			target_y = (hit["position"] as Vector3).y + 0.9
+	var preserved_yaw := global_rotation.y
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	global_transform = Transform3D(Basis(Vector3.UP, preserved_yaw), Vector3(pos.x, target_y, pos.z))
+	sync_physics_origin()
+	_ground_recover_cd = GROUND_RECOVER_COOLDOWN_S
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:
