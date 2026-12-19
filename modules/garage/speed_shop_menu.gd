@@ -201,15 +201,9 @@ func _discount_mult() -> float:
 
 func _try_spend(base_cost: int) -> bool:
 	var cost := int(round(float(base_cost) * _discount_mult()))
-	if GameSession.cash < cost:
+	if not GameSession.spend_cash(cost):
 		GameSession.notify("Need %s (have %s)" % [GameSession.format_money(cost), GameSession.format_money(GameSession.cash)], 2.5, "warn")
 		return false
-	var econ := get_tree().get_first_node_in_group(&"player_economy") if get_tree() != null else null
-	if econ != null and econ.has_method("spend_cash"):
-		if not bool(econ.call("spend_cash", cost)):
-			return false
-	else:
-		GameSession.cash -= cost
 	AudioManager.play_sfx("coin", -2.5, 1.1)
 	return true
 

@@ -103,10 +103,9 @@ func buy_weapon(wid: String) -> bool:
 	if w.is_empty():
 		return false
 	var price := int(w.get("price", 500))
-	if GameSession.cash < price:
+	if not GameSession.spend_cash(price):
 		GameSession.notify("Need %s to buy %s!" % [GameSession.format_money(price), w["name"]], 2.5, "warn")
 		return false
-	GameSession.cash -= price
 	if not is_owned(wid):
 		owned_weapons.append(wid)
 	var msize := int(w.get("mag_size", 15))
@@ -122,10 +121,9 @@ func buy_ammo(wid: String) -> bool:
 	if w.is_empty():
 		return false
 	var ap := int(w.get("ammo_price", 60))
-	if GameSession.cash < ap:
+	if not GameSession.spend_cash(ap):
 		GameSession.notify("Need %s for ammo!" % GameSession.format_money(ap), 2.2, "warn")
 		return false
-	GameSession.cash -= ap
 	var cat := str(w.get("slot_category", "sidearms"))
 	var msize := maxi(1, int(w.get("mag_size", 15)))
 	ammo_reserve[cat] = int(ammo_reserve.get(cat, 0)) + msize * 3

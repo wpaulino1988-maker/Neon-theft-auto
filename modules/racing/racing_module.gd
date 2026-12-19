@@ -156,10 +156,9 @@ func _on_select_crew_race(tier_key: String) -> void:
 	var t: Dictionary = RACE_TIERS[tier_key]
 	var entry := int(t["entry"])
 	if entry > 0:
-		if GameSession.cash < entry:
+		if not GameSession.spend_cash(entry):
 			GameSession.notify("Need %s entry fee!" % GameSession.format_money(entry), 2.5, "warn")
 			return
-		GameSession.cash -= entry
 	close_race_menu()
 	start_crew_race(tier_key)
 
@@ -270,7 +269,7 @@ func _finish_event() -> void:
 		var prize := int(t["prize"])
 		var payout := prize if pos == 1 else ((prize >> 1) if pos == 2 else ((prize >> 2) if pos == 3 else 0))
 		if payout > 0:
-			GameSession.cash += payout
+			GameSession.add_cash(payout)
 		var gm: GarageModule = GameSession.get_module("garage") as GarageModule
 		var my_crew := gm.pledged_crew_id if (gm != null and gm.pledged_crew_id != "") else "speed_shop_apex"
 		if pos == 1:
@@ -286,7 +285,7 @@ func _finish_event() -> void:
 		GameSession.notify("Race Finished! P%d / %d  (%s)" % [pos, total_ent, GameSession.format_money(payout)], 4.5, "info")
 		_cleanup_timer = 5.0
 	elif event_mode == "solo":
-		GameSession.cash += 750
+		GameSession.add_cash(750)
 		GameSession.notify("Solo Time Trial Complete! +$750 (Best Lap: %.2fs)" % best_lap_time, 4.0, "info")
 	active_event = false
 	active_race = false

@@ -24,6 +24,9 @@ signal vehicle_exited(actor: Node3D, vehicle: Node3D)
 signal interaction_triggered(actor: Node3D, interactable: Node3D, action_id: StringName)
 @warning_ignore("unused_signal")
 signal hit_confirmed(target: Node3D, damage: float)
+## The one money balance in the game. Every purchase, payout and fine goes through
+## `cash` (or add_cash / spend_cash), so HUDs, shops and saves always agree.
+signal cash_changed(new_cash: int)
 
 var started: bool = false
 var paused: bool = false
@@ -34,8 +37,15 @@ var time_hours: float = 11.5
 var day_speed_hours_per_min: float = 0.5   # 48 real minutes per full 24h cycle
 var weather: String = "clear"              # "clear" | "overcast" | "sunset_haze" | "rain"
 
-# Optional generic currency & reputation hooks useful across heist/life-sim/racing games.
-var cash: int = 5_000
+# Money. `cash` is the single source of truth (PlayerEconomy persists it between launches).
+const STARTING_CASH: int = 500
+var cash: int = STARTING_CASH:
+	set(value):
+		var clamped: int = maxi(0, value)
+		if clamped == cash:
+			return
+		cash = clamped
+		cash_changed.emit(cash)
 var bank: int = 10_000
 
 # Active world references populated by scenes/main.tscn.
@@ -105,6 +115,20 @@ func set_active_pawn(pawn: Node3D) -> void:
 	active_pawn = pawn
 	pawn_changed.emit(pawn)
 
+func add_cash(amount: int) -> void:
+	if amount > 0:
+		cash += amount
+
+## Takes `amount` if the player can afford it. Returns false (and changes nothing) otherwise.
+func spend_cash(amount: int) -> bool:
+	if amount < 0 or cash < amount:
+		return false
+	cash -= amount
+	return true
+
+func can_afford(amount: int) -> bool:
+	return cash >= amount
+
 func notify(text: String, duration := 3.5, kind := "info") -> void:
 	toast_requested.emit(text, duration, kind)
 
@@ -133,7 +157,7 @@ func format_money(amount: int) -> String:
 func reset_session() -> void:
 	time_hours = 11.5
 	weather = "clear"
-	cash = 5_000
+	cash = STARTING_CASH
 	bank = 10_000
 	godmode = false
 	_open_modals.clear()

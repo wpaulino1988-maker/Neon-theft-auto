@@ -73,7 +73,7 @@ func trigger(actor: Node3D) -> void:
 					actor.call("heal_full")
 				gs.call("notify", "%s — Health & Stamina restored." % prompt_text, 2.8, "info")
 			ACT_BANK_VAULT:
-				gs.set("cash", int(gs.get("cash")) + 2500)
+				gs.call("add_cash", 2500)
 				gs.call("notify", "Vault Terminal accessed (+$2,500 sandbox test funds).", 3.2, "info")
 			ACT_SHOP_BROWSE:
 				gs.call("notify", "24/7 Market Counter — hook your Life-Sim inventory here.", 3.0, "info")
@@ -85,7 +85,7 @@ func trigger(actor: Node3D) -> void:
 					return
 				_cooldown_until_ms = Time.get_ticks_msec() + 180_000
 				var loot := randi_range(450, 1200)
-				gs.set("cash", int(gs.get("cash")) + loot)
+				gs.call("add_cash", loot)
 				gs.emit_signal("crime_committed", &"store_robbery", global_position, 2)
 				gs.call("notify", "Grabbed $%d! Police alerted!" % loot, 3.2, "warn")
 			ACT_PIT_SERVICE, ACT_GAS_PUMP:
