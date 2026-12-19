@@ -10,6 +10,10 @@ const BRAKE_DECEL_THRESHOLD := 1.5
 const HAZARD_PAUSE_SEC := 3.0
 const MIN_CRUISE_MPS := 11.0
 const MAX_CRUISE_MPS := 18.0
+const JUNCTION_TURN_MPS := 7.5
+const CURVE_SLOW_MPS := 6.0
+const HONK_AFTER_SEC := 2.5
+const RECYCLE_HIDDEN_DIST_SQ := 70.0 * 70.0
 
 var ray_phase_offset: float = 0.0
 var junctions_crossed: int = 0
@@ -30,6 +34,7 @@ var _next_dir: int = 1
 var _next_resume_wp: int = 0
 var _stop_wait_t: float = 0.0
 var _blocked_t: float = 0.0
+var _honked: bool = false
 var _rng := RandomNumberGenerator.new()
 
 var _headlight_mat: StandardMaterial3D = null
@@ -164,6 +169,7 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	_next_resume_wp = 0
 	_stop_wait_t = 0.0
 	_blocked_t = 0.0
+	_honked = false
 	waiting_at_red_light = false
 	_ray_accum = ray_phase_offset
 	_hazard_pause_t = 0.0
@@ -265,6 +271,17 @@ func _physics_process(delta: float) -> void:
 
 	var desired_spd := speed_limit
 	var signal_brake := false
+	# Slow down for junction turns and bends instead of taking them at cruise speed
+	# and swinging wide (the heading lags the waypoint at speed).
+	if _in_junction:
+		desired_spd = minf(desired_spd, JUNCTION_TURN_MPS)
+	elif _wp_idx + 1 < lane_points.size():
+		var nxt := lane_points[_wp_idx + 1] - target
+		nxt.y = 0.0
+		if nxt.length_squared() > 0.25 and to_target.length_squared() > 0.25:
+			var bend := to_target.normalized().angle_to(nxt.normalized())
+			if bend > 0.25:
+				desired_spd = minf(desired_spd, lerpf(speed_limit, CURVE_SLOW_MPS, clampf((bend - 0.25) / 0.65, 0.0, 1.0)))
 
 	# Signal / Stop-Line approach evaluation on RoadGraph edges
 	if _graph != null and not _in_junction:
@@ -330,11 +347,18 @@ func _physics_process(delta: float) -> void:
 
 	if _blocked and not waiting_at_red_light and _speed < 0.5:
 		_blocked_t += dt
-		if _blocked_t > 6.5:
+		var blocker: Object = _ray.get_collider() if _ray != null else null
+		var by_player: bool = blocker != null and (blocker == GameSession.active_pawn or blocker == GameSession.player)
+		if by_player and not _honked and _blocked_t > HONK_AFTER_SEC:
+			_honked = true
+			AudioManager.play_3d("horn", global_position, -6.0, _rng.randf_range(0.9, 1.1))
+		# Give up and recycle only when nobody can see it vanish.
+		if _blocked_t > 6.5 and _is_out_of_sight():
 			_recycle_or_free()
 			return
 	else:
 		_blocked_t = 0.0
+		_honked = false
 
 	if _blocked:
 		desired_spd = 0.0
@@ -368,6 +392,13 @@ func _physics_process(delta: float) -> void:
 			_set_brake_lights(true)
 			break
 
+
+func _is_out_of_sight() -> bool:
+	var vp := get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if cam == null:
+		return true
+	return cam.global_position.distance_squared_to(global_position) > RECYCLE_HIDDEN_DIST_SQ or not cam.is_position_in_frustum(global_position)
 
 func _advance_end_of_polyline() -> bool:
 	if _graph != null:

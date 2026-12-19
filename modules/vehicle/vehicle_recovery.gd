@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 	if _cooldown_t > 0.0:
 		_cooldown_t = maxf(0.0, _cooldown_t - delta)
 
-	if GameSession.paused or not GameSession.started or bool(GameSession.get_meta(&"garage_menu_open", false)):
+	if GameSession.paused or not GameSession.started:
 		_reset_hold()
 		return
 

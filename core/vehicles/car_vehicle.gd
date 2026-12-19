@@ -693,3 +693,18 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	else:
 		throttle_input = 0.0
 		brake_input = 0.08 if spd < 2.0 else 0.0
+	_apply_top_speed_governor(fwd_speed)
+
+## GEVP has no top-speed setting: every car shared the same gearbox, so a bus could
+## run with a sports car and the "+top speed" upgrades changed nothing. Fade the
+## throttle out over the last 8% of this car's max_speed_mps (class value x engine /
+## ECU stages x Street Tune; nitrous raises the cap while it burns).
+func _apply_top_speed_governor(fwd_speed: float) -> void:
+	if throttle_input <= 0.0 or current_gear <= 0:
+		return
+	var cap := max_speed_mps * (_boost_mult if _boost_active else 1.0)
+	if cap <= 1.0:
+		return
+	var over := (fwd_speed - cap * 0.92) / (cap * 0.08)
+	if over > 0.0:
+		throttle_input *= clampf(1.0 - over, 0.0, 1.0)

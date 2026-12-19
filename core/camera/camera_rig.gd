@@ -119,7 +119,7 @@ func add_shake(amount: float) -> void:
 	_shake_trauma = minf(1.0, _shake_trauma + amount)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if GameSession.paused or not GameSession.started or bool(GameSession.get_meta(&"garage_menu_open", false)):
+	if GameSession.paused or not GameSession.started:
 		return
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		var sens := SettingsManager.mouse_sensitivity
@@ -136,14 +136,12 @@ func _process(delta: float) -> void:
 
 	var dt := minf(delta, 0.05)
 
-	var garage_open := bool(GameSession.get_meta(&"garage_menu_open", false))
-
 	# Toggle 1st / 3rd person view
-	if not garage_open and Input.is_action_just_pressed("camera_toggle"):
+	if Input.is_action_just_pressed("camera_toggle"):
 		first_person = not first_person
 
 	# Right-stick look
-	var rstick: Vector2 = Vector2.ZERO if garage_open else Gamepad.right_stick()
+	var rstick: Vector2 = Gamepad.right_stick()
 	if rstick.length() > 0.05:
 		var psens := SettingsManager.pad_sensitivity
 		var inv := SettingsManager.invert_y
