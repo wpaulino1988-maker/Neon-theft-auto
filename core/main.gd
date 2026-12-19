@@ -11,7 +11,6 @@ const IntersectionControllerScript := preload("res://modules/traffic/intersectio
 const TrafficDirectorScript := preload("res://modules/traffic/traffic_director.gd")
 const PlayerEconomyScript := preload("res://core/player_economy.gd")
 const JobDirectorScript := preload("res://modules/jobs/job_director.gd")
-const GarageUpgradeStationScript := preload("res://modules/garage/garage_upgrade_station.gd")
 const VehicleRecoveryScript := preload("res://modules/vehicle/vehicle_recovery.gd")
 const WeatherDirectorScript := preload("res://modules/weather/weather_director.gd")
 const AudioBusBootstrapScript := preload("res://modules/audio/audio_bus_bootstrap.gd")
@@ -88,12 +87,6 @@ func _ready() -> void:
 
 	var ui_parent := get_node_or_null("UI")
 	hud.bind_jobs(jd)
-
-	if get_node_or_null("GarageUpgradeStation") == null:
-		var gs: Node3D = GarageUpgradeStationScript.new()
-		gs.name = "GarageUpgradeStation"
-		add_child(gs)
-		gs.call("bind", econ)
 
 	if OS.is_debug_build() and get_node_or_null("UI/PerfMonitorHUD") == null:
 		var perf_hud: CanvasLayer = PerfMonitorHUDScript.new()

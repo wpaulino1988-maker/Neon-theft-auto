@@ -103,7 +103,7 @@ func _ready() -> void:
 	var td: Node = inst.get_node_or_null("TrafficDirector")
 	var econ: Node = inst.get_node_or_null("PlayerEconomy")
 	var jd: Node = inst.get_node_or_null("JobDirector")
-	var gus: Node = inst.get_node_or_null("GarageUpgradeStation")
+	var gus: Node = gs.get_module("garage")
 	var wd: Node = inst.get_node_or_null("Modules/WeatherDirector")
 	var vr: Node = inst.get_node_or_null("Modules/VehicleRecovery")
 	assert(td != null and econ != null and jd != null and gus != null and wd != null and vr != null, "Missing Milestone 1-5 directors")

@@ -9,6 +9,7 @@ var _sign_btn: Button
 var _status_lbl: Label
 var _rim_opt: OptionButton
 var _stage_box: VBoxContainer
+var _perm_box: VBoxContainer
 
 var _shop_id := "speed_shop_apex"
 var _vehicle: Node3D = null
@@ -170,6 +171,13 @@ func _ready() -> void:
 	_stage_box = VBoxContainer.new()
 	vb.add_child(_stage_box)
 
+	# Permanent upgrades (apply to every car you drive)
+	var perm_lbl := Label.new()
+	perm_lbl.text = "Permanent Upgrades (every car you drive):"
+	vb.add_child(perm_lbl)
+	_perm_box = VBoxContainer.new()
+	vb.add_child(_perm_box)
+
 	var close_btn := Button.new()
 	close_btn.text = "Exit Speed Shop [Esc]"
 	if close_btn.pressed.connect(close_menu) != OK:
@@ -226,6 +234,7 @@ func _refresh() -> void:
 		var cash_str: String = GameSession.format_money(GameSession.cash)
 		_status_lbl.text = "Vehicle: %s  |  Chassis HP: %d/%d  |  Cash: %s" % [vname, int(hp_val), int(max_hp), cash_str]
 
+	_refresh_permanent_upgrades()
 	for ch in _stage_box.get_children():
 		ch.queue_free()
 	if not is_instance_valid(_vehicle) or not _vehicle.has_method("get_mod_state"):
@@ -255,6 +264,35 @@ func _refresh() -> void:
 				btn.text = "Upgrade Stage %d ($%d)" % [next_s, cost]
 				if btn.pressed.connect(func() -> void: _on_upgrade_stage(cat, next_s, STAGE_PRICES[next_s])) != OK:
 					push_warning("SpeedShopMenu: failed to connect upgrade button")
+		row.add_child(btn)
+
+func _refresh_permanent_upgrades() -> void:
+	for ch in _perm_box.get_children():
+		ch.queue_free()
+	if _garage == null:
+		return
+	for u: Dictionary in GarageModule.PERMANENT_UPGRADES:
+		var uid: String = str(u["id"])
+		var price: int = int(round(float(int(u["cost"])) * _discount_mult()))
+		var row := HBoxContainer.new()
+		_perm_box.add_child(row)
+		var lbl := Label.new()
+		lbl.text = "%s — %s" % [str(u["name"]), str(u["desc"])]
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(lbl)
+		var btn := Button.new()
+		if _garage.has_upgrade(uid):
+			btn.text = "OWNED"
+			btn.disabled = true
+		else:
+			btn.text = "Buy (%s)" % GameSession.format_money(price)
+			btn.disabled = not GameSession.can_afford(price)
+			if btn.pressed.connect(func() -> void:
+				if _garage != null and _garage.buy_permanent_upgrade(uid, price):
+					_refresh()
+			) != OK:
+				push_warning("SpeedShopMenu: failed to connect permanent upgrade button")
 		row.add_child(btn)
 
 func _on_repair() -> void:

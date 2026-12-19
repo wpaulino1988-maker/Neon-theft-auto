@@ -362,9 +362,11 @@ func apply_mod_state(state: Dictionary) -> void:
 	var cfg_accel := float(handling_config.get("accel_mult")) if handling_config != null else 1.0
 	var cfg_speed := float(handling_config.get("speed_mult")) if handling_config != null else 1.0
 	_nitro_unlocked = bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
-	engine_power = _base_power * (1.0 + 0.10 * float(eng_s)) * cfg_accel
-	max_speed_mps = _base_max_speed * (1.0 + 0.05 * float(eng_s)) * cfg_speed
-	max_torque = _base_torque * (1.0 + 0.12 * float(eng_s)) * cfg_accel
+	# ECU stages used to only scale nitrous (useless without it); they now add a little
+	# power and top speed of their own on top of the engine stages.
+	engine_power = _base_power * (1.0 + 0.10 * float(eng_s) + 0.04 * float(ecu_s)) * cfg_accel
+	max_speed_mps = _base_max_speed * (1.0 + 0.05 * float(eng_s) + 0.03 * float(ecu_s)) * cfg_speed
+	max_torque = _base_torque * (1.0 + 0.12 * float(eng_s) + 0.04 * float(ecu_s)) * cfg_accel
 	max_clutch_torque = max_torque * max_clutch_torque_ratio
 	_boost_mult = 1.45 * (1.0 + 0.15 * float(ecu_s))
 	_base_grip = base_lat_grip + 0.35 * float(hnd_s)

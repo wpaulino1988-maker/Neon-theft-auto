@@ -505,7 +505,7 @@ func _ready() -> void:
 	# ------------------------------------------------------------------
 	var jd := inst.get_node_or_null("JobDirector")
 	var pm := GameSession.get_module("police") as PoliceModule
-	var gs_station := inst.get_node_or_null("GarageUpgradeStation")
+	var gs_station: Node = GameSession.get_module("garage")
 	var econ := inst.get_node_or_null("PlayerEconomy")
 	if car != null:
 		if game_cam != null:
