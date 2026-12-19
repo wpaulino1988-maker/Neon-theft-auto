@@ -573,9 +573,6 @@ func _step_night_light_budget() -> void:
 				break
 		a.call("set_spotlight_enabled", in_top)
 
-func get_active_count() -> int:
-	return _active.size()
-
 func get_pool_stats() -> Dictionary:
 	return {"active": _active.size(), "pooled": _pool.pooled_count() if _pool != null else 0, "t0": 0, "t1": 0}
 

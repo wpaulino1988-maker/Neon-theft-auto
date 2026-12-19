@@ -66,11 +66,7 @@ var _arterials_applied: bool = false
 var _deferred_rebuild_queued: bool = false
 var _low_quality: bool = false
 
-static var _glb_mesh_cache: Dictionary = {}
 static var _unit_box_mesh: BoxMesh = null
-static var _pine_trunk_mesh: CylinderMesh = null
-static var _pine_leaf_mesh: CylinderMesh = null
-static var _urban_canopy_mesh: SphereMesh = null
 
 func _ready() -> void:
 	_low_quality = _check_low_quality()
@@ -1108,25 +1104,6 @@ func _spawn_street_props(rng: RandomNumberGenerator, exclusions: Array[Vector3])
 		prop.position = pos
 		_props_root.add_child(prop)
 
-func _place_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3], _parent_node: Node3D = null) -> void:
-	var pad := maxf(box_size.x, box_size.z) * 0.5 + 2.5
-	if not _is_prop_spot_valid(local_pos, pad, 0.65, exclusions):
-		return
-	var submeshes := _get_glb_submeshes(res_path)
-	if submeshes.is_empty():
-		return
-	var prop_tf := Transform3D(Basis(Vector3.UP, yaw), local_pos)
-	var prop_cs := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _low_quality else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var prop_cull := 120.0 if _low_quality else 300.0
-	for sm in submeshes:
-		var mesh: Mesh = sm["mesh"]
-		var surface_mats: Array[Material] = sm["surface_mats"]
-		var mat_ovr: Material = sm["material_override"]
-		var local_tf: Transform3D = sm["local_to_root"]
-		_push_batch_mesh(mesh, prop_tf * local_tf, surface_mats, mat_ovr, prop_cull, prop_cs)
-	var col_tf := prop_tf * Transform3D(Basis.IDENTITY, Vector3(0.0, box_size.y * 0.5, 0.0))
-	_push_batch_box_collider(col_tf, box_size)
-
 func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 	var unit_box := _get_unit_box_mesh()
 	var empty_mats: Array[Material] = []
@@ -1264,66 +1241,6 @@ static func _get_unit_box_mesh() -> BoxMesh:
 		_unit_box_mesh = BoxMesh.new()
 		_unit_box_mesh.size = Vector3.ONE
 	return _unit_box_mesh
-
-static func _get_urban_canopy_mesh() -> SphereMesh:
-	if _urban_canopy_mesh == null:
-		_urban_canopy_mesh = SphereMesh.new()
-		_urban_canopy_mesh.radius = 1.0
-		_urban_canopy_mesh.height = 1.8
-		_urban_canopy_mesh.radial_segments = 8
-		_urban_canopy_mesh.rings = 4
-	return _urban_canopy_mesh
-
-static func _get_pine_trunk_mesh() -> CylinderMesh:
-	if _pine_trunk_mesh == null:
-		_pine_trunk_mesh = CylinderMesh.new()
-		_pine_trunk_mesh.top_radius = 0.36
-		_pine_trunk_mesh.bottom_radius = 0.36
-		_pine_trunk_mesh.height = 3.6
-		_pine_trunk_mesh.radial_segments = 6
-		_pine_trunk_mesh.rings = 1
-	return _pine_trunk_mesh
-
-static func _get_pine_leaf_mesh() -> CylinderMesh:
-	if _pine_leaf_mesh == null:
-		_pine_leaf_mesh = CylinderMesh.new()
-		_pine_leaf_mesh.top_radius = 0.0
-		_pine_leaf_mesh.bottom_radius = 2.2
-		_pine_leaf_mesh.height = 6.2
-		_pine_leaf_mesh.radial_segments = 6
-		_pine_leaf_mesh.rings = 1
-	return _pine_leaf_mesh
-
-static func _get_glb_submeshes(res_path: String) -> Array[Dictionary]:
-	if _glb_mesh_cache.has(res_path):
-		return _glb_mesh_cache[res_path] as Array[Dictionary]
-	var out: Array[Dictionary] = []
-	var inst := VehicleVisuals.instantiate_glb(res_path)
-	if inst != null:
-		_collect_glb_submeshes(inst, Transform3D.IDENTITY, true, out)
-		inst.queue_free()
-	_glb_mesh_cache[res_path] = out
-	return out
-
-static func _collect_glb_submeshes(node: Node, parent_tf: Transform3D, is_root: bool, out: Array[Dictionary]) -> void:
-	var cur_tf := parent_tf
-	if not is_root and node is Node3D:
-		cur_tf = parent_tf * (node as Node3D).transform
-	if node is MeshInstance3D:
-		var mi := node as MeshInstance3D
-		if mi.mesh != null:
-			var surf_mats: Array[Material] = []
-			var surf_count := mi.mesh.get_surface_count()
-			for i in surf_count:
-				surf_mats.append(mi.get_surface_override_material(i))
-			out.append({
-				"mesh": mi.mesh,
-				"surface_mats": surf_mats,
-				"material_override": mi.material_override,
-				"local_to_root": cur_tf,
-			})
-	for ch in node.get_children():
-		_collect_glb_submeshes(ch, cur_tf, false, out)
 
 func _push_world_prop(asset_name: String, local_tf: Transform3D, cull_dist: float, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
 	var eff_cull := cull_dist

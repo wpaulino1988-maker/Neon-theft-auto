@@ -240,12 +240,6 @@ func get_wind_velocity() -> Vector3:
 func get_wind_strength() -> float:
 	return _blend_wind
 
-func _ensure_volumetric_spotlights() -> void:
-	var tree := get_tree()
-	if tree == null or tree.current_scene == null:
-		return
-	_boost_spotlights_recursive(tree.current_scene)
-
 func _boost_spotlights_recursive(node: Node) -> void:
 	if node is SpotLight3D:
 		var spot := node as SpotLight3D

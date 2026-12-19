@@ -586,6 +586,7 @@ func enter_vehicle(vehicle: Node3D) -> void:
 	_combat_face_timer = 0.0
 	is_in_vehicle = true
 	current_vehicle = vehicle
+	VehicleVisuals.set_player_detail(vehicle, true)
 	_driving_car = vehicle as CarVehicle
 	_driving_bike = vehicle as BikeVehicle
 	var open_seat := vehicle.has_method("has_open_seat") and bool(vehicle.call("has_open_seat")) and vehicle.has_method("get_rider_seat_transform")
@@ -621,6 +622,7 @@ func exit_current_vehicle() -> void:
 		exit_pos = v.call("exit_seat", self) as Vector3
 	is_in_vehicle = false
 	current_vehicle = null
+	VehicleVisuals.set_player_detail(v, false)
 	_driving_car = null
 	_driving_bike = null
 	_in_open_seat = false

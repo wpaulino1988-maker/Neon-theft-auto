@@ -165,6 +165,26 @@ static func is_low_quality() -> bool:
 	return false
 
 
+const LOW_Q_LOD_BIAS := 0.5
+const PLAYER_VEHICLE_LOD_BIAS := 2.0
+
+## Full mesh detail for the one vehicle the player is driving (it fills the screen and
+## low LODs showed mashed panels); back to the low-quality bias when they get out.
+static func set_player_detail(vehicle: Node, on: bool) -> void:
+	if vehicle == null or not is_low_quality():
+		return
+	var body := vehicle.get_node_or_null("BodyVisual")
+	if body == null:
+		return
+	var bias := PLAYER_VEHICLE_LOD_BIAS if on else LOW_Q_LOD_BIAS
+	var stack: Array[Node] = [body]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is GeometryInstance3D:
+			(n as GeometryInstance3D).lod_bias = bias
+		for ch in n.get_children():
+			stack.append(ch)
+
 static func body_lod_dist(default_dist: float = 210.0, low_dist: float = 95.0) -> float:
 	return minf(default_dist, low_dist) if is_low_quality() else default_dist
 
@@ -569,10 +589,11 @@ static func apply_lod_culling(root: Node, max_dist := 180.0, cast_shadows := tru
 
 	for gi: GeometryInstance3D in instances:
 		var eff_dist := max_dist
-		# Low quality pairs a 3.0 viewport LOD threshold with this bias. 0.5 on car
-		# bodies collapsed close-up panels (mashed pickup rear); keep bodies near
-		# full detail and only thin out wheels.
-		gi.lod_bias = (2.0 if cast_shadows else 0.5) if low_q else 1.0
+		# Low quality pairs a 3.0 viewport LOD threshold with this 0.5 bias (the P1.2
+		# 60 FPS setting). A 2.0 bias on every body (tried 2026-12-19 for the mashed
+		# pickup rear) multiplied triangles on screen and cost ~half the frame rate,
+		# so only the vehicle the player is in gets full detail (set_player_detail).
+		gi.lod_bias = LOW_Q_LOD_BIAS if low_q else 1.0
 		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if not cast_shadows:
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -667,81 +688,6 @@ static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, whe
 		vehicle.add_child(w)
 		wheels.append(w)
 	return wheels
-
-
-static func attach_body_and_wheel_pivots(vehicle: RigidBody3D, model_id: String, wheel_pack_glb := "") -> Array[Dictionary]:
-	var pivots: Array[Dictionary] = []
-	var entry := load_vehicle_entry(model_id)
-	if entry.is_empty() or _should_skip_poly(entry):
-		return pivots
-
-	var is_backwards := model_id in BACKWARDS_MODELS
-	var body := instantiate_glb(str(entry.get("body_glb", "")))
-	if body != null:
-		body.name = "BodyVisual"
-		if is_backwards:
-			body.rotation.y = PI
-		if BODY_Y_OFFSETS.has(model_id):
-			body.position.y = float(BODY_Y_OFFSETS[model_id])
-		_strip_body_artifacts(body, model_id)
-		cull_low_quality_submeshes(body, model_id)
-		apply_lod_culling(body, body_lod_dist(210.0), true)
-		vehicle.add_child(body)
-
-	var sockets_raw: Variant = entry.get("wheel_sockets", {})
-	if not (sockets_raw is Dictionary):
-		return pivots
-	var sockets: Dictionary = sockets_raw as Dictionary
-
-	for slot_key: Variant in sockets.keys():
-		var slot := str(slot_key)
-		var s_raw: Variant = sockets[slot_key]
-		if not (s_raw is Dictionary):
-			continue
-		var s: Dictionary = s_raw as Dictionary
-		var gpos: Array = s.get("godot_pos", [0.0, 0.35, 0.0])
-		var radius := float(s.get("radius_m", 0.35))
-		var width := float(s.get("width_m", 0.25))
-
-		var pivot := Node3D.new()
-		pivot.name = slot
-		var wx := -float(gpos[0]) if is_backwards else float(gpos[0])
-		var wz := -float(gpos[2]) if is_backwards else float(gpos[2])
-		var rest_pos := Vector3(wx, float(gpos[1]), wz)
-		pivot.position = rest_pos
-
-		var wheel_mesh: Node3D = null
-		if wheel_pack_glb == "":
-			wheel_mesh = instantiate_glb(str(s.get("stock_glb", "")))
-			if wheel_mesh != null and is_backwards:
-				wheel_mesh.rotation.y = PI
-		else:
-			wheel_mesh = instantiate_glb(wheel_pack_glb)
-			if wheel_mesh != null:
-				var pack_w := _get_pack_width(wheel_pack_glb)
-				if pack_w <= 0.0:
-					pack_w = 0.3666
-				wheel_mesh.scale = Vector3(width / pack_w, radius / 0.5, radius / 0.5)
-				if wx < 0.0:
-					wheel_mesh.rotation.y = PI
-		if wheel_mesh != null:
-			wheel_mesh.name = "WheelMesh"
-			_cull_low_quality_wheel_submeshes(wheel_mesh)
-			apply_lod_culling(wheel_mesh, wheel_lod_dist(110.0), false)
-			pivot.add_child(wheel_mesh)
-
-		vehicle.add_child(pivot)
-		pivots.append({
-			"slot": slot,
-			"pivot": pivot,
-			"rest_pos": rest_pos,
-			"radius": radius,
-			"rest_length": 0.24,
-			"travel": 0.28,
-			"is_steer": (wz > 0.0) if is_backwards else (slot in ["FL", "FR", "F", "Front"]),
-			"is_drive": slot in ["FL", "FR", "ML", "MR", "RL", "RR", "R", "Rear"],
-		})
-	return pivots
 
 
 static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, wheel_pack_glb := "") -> bool:

@@ -505,30 +505,6 @@ static func build_turn_polyline(
 	return resampled
 
 
-## Backward-compatible lane array matching WorldRegistry.road_lanes consumers.
-func build_legacy_road_lanes() -> Array[Dictionary]:
-	var lanes: Array[Dictionary] = []
-	for edge_var: Variant in edges.values():
-		var edge: RoadEdge = edge_var as RoadEdge
-		for lane_pts: PackedVector3Array in edge.fwd_lanes:
-			lanes.append({
-				"id": "%s_fwd" % String(edge.edge_id),
-				"edge_id": edge.edge_id,
-				"points": lane_pts,
-				"speed_limit": edge.get_speed_limit_mps(),
-				"width": edge.lane_width,
-			})
-		for lane_pts: PackedVector3Array in edge.rev_lanes:
-			lanes.append({
-				"id": "%s_rev" % String(edge.edge_id),
-				"edge_id": edge.edge_id,
-				"points": lane_pts,
-				"speed_limit": edge.get_speed_limit_mps(),
-				"width": edge.lane_width,
-			})
-	return lanes
-
-
 ## Graph connectivity report for tests/road_graph_audit.gd (Gate 2A).
 func compute_connectivity_stats() -> Dictionary:
 	var visited: Dictionary = {}
