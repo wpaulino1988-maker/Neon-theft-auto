@@ -54,6 +54,14 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 | Real world sounds: 4 beds, 5 place/driving loops, bird x4, owl x2, frog x2, seagull x3, siren x2, horn x2, splash x3 | Will rejected the procedural pack (too fake) and is sourcing real recordings (CC0 Freesound / Pixabay) from a search list Claude gave him. When files arrive: convert to WAV/OGG, rename to slot names, zip for `_audio_inbox`. Procedural pack (`tools/gen_world_audio.py`) stays as fallback |
 | Fish turning ripples (Will's idea) | Not started — polish backlog |
 
+## Road audit — paused 2026-12-19 21:52 (Will asked to set up Claude Code + Godot/Blender MCP on his PC first)
+
+Done and pushed: roadside stops now use the road graph (district streets included) to stay clear of every road; new `tests/road_clearance_audit.tscn` lists any building or solid prop standing on a road (runs with `check.cmd -Audit`).
+
+**Main finding, not fixed yet:** for 7 districts (midtown, neon, civic, harbor, marina, suburbs, estates) `BaseIslandWorld` adds straight `<district>_ew` / `<district>_ns` cross streets to the road graph, and `DistrictChunk3D` gives them invisible 14 m-wide asphalt collider slabs with no visible road (`district_chunk_3d.gd` ~line 340, `base_island_world.gd` ~line 375). Traffic, pedestrian sidewalks and junction pads follow these ghost streets across lawns and beaches, and the slabs are likely the "invisible boxes" Will hit. Fix options: make them real visible roads routed around buildings and water, or drop them and their slabs (check `road_graph_audit` district reach and connectivity afterwards). Decide with Will after testing in the editor.
+
+Still to review: prop and building clearance beyond stops, traffic paths and junction pads, sidewalks downtown.
+
 ## Asset audit (2026-12-19)
 
 `tools/check_assets.py` found 680 literal asset paths. The only ones with no Godot import record in Git are 109 ammo and attachment models listed in `assets/weapons/weapon_catalog.json` (`assets/weapons/extras/...`). Every vehicle, building, character, texture and sound the game loads directly has a record, so it existed on the machine that pushed. Will's local folder may still be missing files: run the script on his PC.

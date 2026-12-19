@@ -591,6 +591,29 @@ func _batch_roadside_stop_meshes(stops_root: Node3D) -> void:
 ## Every baked road surface point as [Vector2 xz, float half_width, Vector2 tangent, float y].
 func _dense_road_points() -> Array:
 	var out: Array = []
+	# Prefer the road graph: it also holds the district street grids, which are
+	# not RoadSpline3D nodes.
+	var graph: RoadGraph = WorldRegistry.road_graph as RoadGraph
+	if graph != null and not graph.edges.is_empty():
+		for e_var: Variant in graph.edges.values():
+			var edge := e_var as RoadGraph.RoadEdge
+			if edge == null:
+				continue
+			var cl := edge.centerline
+			for j in range(cl.size() - 1):
+				var a := cl[j]
+				var b := cl[j + 1]
+				var t := Vector2(b.x - a.x, b.z - a.z)
+				var seg_len := t.length()
+				if seg_len < 0.01:
+					continue
+				t /= seg_len
+				var steps := maxi(1, int(ceil(seg_len / 6.0)))
+				for k in steps:
+					var q := a.lerp(b, float(k) / float(steps))
+					out.append([Vector2(q.x, q.z), edge.total_width * 0.5, t, q.y])
+		if not out.is_empty():
+			return out
 	if _roads_root == null:
 		return out
 	for ch in _roads_root.get_children():
@@ -684,11 +707,30 @@ func _build_stop_driveway(parent: Node3D, stop_pos: Vector3, road_pts: Array) ->
 	body.add_child(mi)
 	parent.add_child(body)
 
+const LOT_GRID_M := 32.0
+var _lot_grid: Dictionary = {}
+var _lot_grid_src: Array = []
+
 func _lot_is_clear(pos: Vector2, road_pts: Array, clear_m: float) -> bool:
-	for rp: Array in road_pts:
-		var lim: float = float(rp[1]) + clear_m
-		if pos.distance_squared_to(rp[0] as Vector2) < lim * lim:
-			return false
+	if not is_same(_lot_grid_src, road_pts):
+		_lot_grid.clear()
+		_lot_grid_src = road_pts
+		for rp: Array in road_pts:
+			var p2: Vector2 = rp[0]
+			var key := Vector2i(floori(p2.x / LOT_GRID_M), floori(p2.y / LOT_GRID_M))
+			if not _lot_grid.has(key):
+				_lot_grid[key] = []
+			(_lot_grid[key] as Array).append(rp)
+	var c := Vector2i(floori(pos.x / LOT_GRID_M), floori(pos.y / LOT_GRID_M))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var bucket: Variant = _lot_grid.get(Vector2i(c.x + dx, c.y + dz), null)
+			if bucket == null:
+				continue
+			for rp: Array in bucket as Array:
+				var lim: float = float(rp[1]) + clear_m
+				if pos.distance_squared_to(rp[0] as Vector2) < lim * lim:
+					return false
 	return true
 
 func _yaw_toward_dense_road(pos2d: Vector2, road_pts: Array) -> float:
