@@ -2,12 +2,24 @@
 
 Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), [tools/TOOLKIT.md](tools/TOOLKIT.md) and [docs/PC_TEST_PLAN.md](docs/PC_TEST_PLAN.md).
 
-## Road layout rework (branch `road-fixes`, worktree C:\Dev\nta-roads), stopped 2026-12-20 by Will
+## Latest (cloud session, 2026-12-20, main `f6f0dfb` and later)
 
-- Not merged or pushed; rebased on main `f89cf71`. Full notes: [docs/ROADS_LAYOUT_HANDOFF.md](docs/ROADS_LAYOUT_HANDOFF.md).
-- Done: city grid east of the river, 10 duplicate/diagonal roads removed, streets trimmed so the only dead ends are the coast spurs, three stops moved. Will chose to keep the game's own road builder (no Road Generator addon).
-- Verified headless: road_graph_audit and road_clearance_audit PASS before the last commit; demo Roads 0 road failures of 113,467.
-- Left: re-run road_graph_audit + road_clearance_audit on the last commit (stopped mid-run), then check.cmd -Audit and visual_test on a checkout with the art, Will's drive test, then merge to main with his OK.
+Will asked to "finish the work that wasn't completed" after he fast-forwarded main to the road rework (`c0adff4`).
+
+- **Roads are on main.** City grid east of the river, 10 duplicate/diagonal roads removed, streets trimmed so the only dead ends are the coast spurs. Full notes: [docs/ROADS_LAYOUT_HANDOFF.md](docs/ROADS_LAYOUT_HANDOFF.md). Map of the final layout: `road_map_final.png` in the project files (regenerate with `tests/road_map_dump.tscn`, which needs `build/` to exist).
+- **Fixed on main (`f6f0dfb`):** Eastgate Highway Fuel moved beside the coastal ring (its link road was removed, so road_graph_audit failed at 101 m). Calm pedestrians who are already off the pavement may walk round a parked car again (never onto the road); the pavement-only rule from the population checkpoint failed movement_audit Gate1-4.
+- **Cloud results on `f6f0dfb` (no art files):** compile, natural_world, perf (160k tris without wildlife art), road_clearance (435 bodies, 0 on a road), road_graph (80 nodes, 1 piece, 10/10 districts, 16/16 stops), systems (157), world_collision and visual (texture asserts skipped) PASS. movement_audit only the known art-related Gate1-7 lines. Demo Roads 0 road failures of 113,467; Population 32 failures, all missing-art items except pedestrian.coverage 1. Handling 16: car top speeds ~6% under real (R8 304/324 km/h), scooter dry and wet right lock turns left, McLaren wet brake runs off the strip (same as the open handling items below).
+- **Road ledges:** every road has the designed sloped shoulder (1.6 m wide, 0.65 m drop). Real drop-offs where a raised deck sits more than 3 m above the ground, because `RoadSpline3D._shoulder_point` falls back to the 0.65 m shoulder past `MAX_DROP` 3.0: the west end of `city_st_s200` (ramp up to 6 m near x -159..-172, ~2.6 m drop beside it), the junction pad at the west end of `city_st_s360` (~0.7 m), plus bridges and coast spurs (expected, but no rails). Clamping the shoulder to 3 m would change the look of every high road and bridge, so it is Will's call. Estates and Suburbs no longer have their own cross streets (Suburbs is grid), so the old Estates/Suburbs ledge item is closed.
+- **Police reactions (Sprint 08) finished on branch `police-reactions-wip` (`d99409a`, rebased on main), not merged; merge only with Will's OK.** Witnesses: police in view or already wanted report at once, store alarms after 2.5 s, a civilian in view within 30 m after 3-6 s (not the victim or anyone knocked down), gunfire and explosions heard within 60 m; calls about one spot merge; unseen crimes go unreported. Search: out of sight 6 s, units sweep points round the last known position that spread to 60 m. Cooling off: one star per 12 s hidden down to 1, the evade timer clears the last, and units beyond the new budget go home (farthest first, never within 70 m of the player); the car wash drop does the same. `tests/police_reactions_audit.tscn` 37 checks (fails on main's police code). All other audits pass on the branch as on main. Not done: roadblocks (in the Sprint 08 plan, never started); `vehicular_assault` is still only emitted when police see it, so bystanders cannot call in a knockdown; in `fps_gate --gate-police=chase` the stars now cool 3 -> 2 every 12 s and the gate tops them back up, so chase numbers on this branch are not comparable with main.
+
+## Needs Will's PC (report only, in this order)
+
+1. `git pull` on main, then `tools\check.cmd -Audit` (texture and vehicle-model asserts need the art).
+2. `visual_test` with the art: buildings, sidewalks, pedestrians and traffic on the new grid streets; downtown curbs on the new downtown streets.
+3. FPS gate: `fps_gate.cmd -Quality low -Res 1600x900` and `-Quality medium -Res 1920x1080` (confirms the prewarm revert brought Low p95 back near 17.5 ms and the Estates hitch down).
+4. `demo_audit -Stage Vehicles` (includes `vehicle.backwards_list`, buses) and `-Stage Population` with the art.
+5. Police branch, only if Will wants to try it: `git checkout police-reactions-wip`, `tools\check.cmd -Audit`, and the chase gate.
+6. Will's drive test: the city grid both ways, the raised `city_st_s200` west end, buses facing forward, `town_bus` clearance downtown (was -0.079 m, measured from the model, so it needs the art), Hot Cargo, police evade and bust, garage upgrades.
 
 ## Rules (Will, 2026-12-19/20)
 
@@ -60,7 +72,7 @@ Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJE
 
 ## Older plan notes (OpenAI Codex plan, still valid after the open items above)
 
-1. **P0.3 — Two-way repaired-road playtest** (dry daylight, then rain at night with chase camera; extend `tests/demo/vehicles.gd` + live human drive): `river_bridge_2` + `south_haul_east`, `west_canyon_rd` + `canyon_infield_link`, `highlands_scenic_road`, full `coastal_ring_highway` (9 spurs).
+1. **P0.3 — Two-way repaired-road playtest** (dry daylight, then rain at night with chase camera; extend `tests/demo/vehicles.gd` + live human drive): `river_bridge_2`, `west_canyon_rd`, `highlands_scenic_road`, the city grid, full `coastal_ring_highway` (9 spurs). (`south_haul_east` and `canyon_infield_link` were removed in the road rework.)
 2. **Sprint 05 — Handling & chase camera polish:** distinct class feel, progressive steering/braking, suspension, weight transfer, wet grip, reverse/corners/impacts/occlusion/sound/vibration.
 3. **Sprints 06–10:** Character movement (`06`), Traffic & pedestrians (`07`), Police & world reactions (`08`), Environment (`09`), Integrated gameplay end-to-end playtest (`10`).
 4. **Carry-over manual spot-checks:** airfield (`prop_plane` twin-jet, 787 runway clearance, F-22 P-menu `12.45m`, UH-60 H-pad/buildings), marina (`boat_fishing` bow-first, trawler handling, dock exits, coastal boulders), downtown (`town_bus` `-0.079m` clearance margin, live `[F3]` frame pacing).

@@ -1,6 +1,8 @@
 # Road layout rework: handoff (branch `road-fixes`, worktree C:\Dev\nta-roads), 2026-12-20
 
-Not merged or pushed. Will asked for roads that "make sense"; he chose to keep the game's own
+**Update 2026-12-20:** now on main (Will fast-forwarded main to `c0adff4`); road audits re-run and passing, status in HANDOFF.md.
+
+Will asked for roads that "make sense"; he chose to keep the game's own
 road builder (no Road Generator addon).
 
 ## What changed (core/world/base_island_world.gd)
