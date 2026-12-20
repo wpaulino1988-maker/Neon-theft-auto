@@ -30,7 +30,7 @@ Most checks now run in the cloud (Godot 4.7.2 Linux, headless, no art files): co
 
 0. **Setup.** Charger plugged in, Godot editor closed. `git checkout -- .` (drops leftover regenerated files such as `CODE_INDEX.tsv`), `git checkout cleanup/remove-unused-addons-and-dead-code`, `git pull`. Confirm `git log -1 --oneline` matches the commit in the message.
 1. **Audits with art files.** `.\tools\check.cmd -Audit`. All must pass (texture binding and vehicle models are only checked here).
-2. **FPS A/B.** `.\tools\fps_ab.cmd` (about 5 minutes, opens a game window four times): the same gate on `origin/main` and the branch head, alternating, Low 1600x900, V-Sync off, commit printed before each run. Then once `.\tools\fps_gate.cmd -Quality own`. Report every `FPS_AB` and `FPS_GATE` line.
+2. **FPS A/B.** `.\tools\fps_ab.cmd` (about 6 minutes, opens a game window four times): the same gate on `origin/main` and the branch head, alternating, Low 1600x900, V-Sync off, commit printed before each run. It rescans scripts after each checkout; a run marked `FPS_AB INVALID` had a script fail to load and measured an empty world. `FPS_GATE spike` lines name what was added in a frame over 60 ms. Then once `.\tools\fps_gate.cmd -Quality own`. Report every `FPS_AB` and `FPS_GATE` line.
 3. **Vehicles.** `.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729`. Report PASS/FAIL and any failing rule.
 4. **Report** in a few lines with the numbers and any commit ids. Don't commit a regenerated `CODE_INDEX.tsv` on its own.
 
