@@ -44,7 +44,9 @@ const _LOW_MULTI_SURFACE_REBUILD_MIN := 4
 const BODY_Y_OFFSETS := {}
 const BACKWARDS_MODELS := [
 	# bmw_e36_m3 removed 2026-12-19: playtest shows its GLB already faces +Z.
-	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus",
+	# town_bus removed 2026-12-20: Will saw buses driving backwards in traffic
+	# (attach_static_visuals flips listed models), so its GLB already faces +Z.
+	"mclaren_f1_1993", "toyota_hilux", "bmw_e34",
 	"toyota_ae86", "toyota_celica",
 	# audi_r8_v10 added 2026-12-19: demo_audit vehicle.taillights found its red lamps at the front.
 	# lamborghini_countach removed 2026-12-20: the same check found its red lamps at the front

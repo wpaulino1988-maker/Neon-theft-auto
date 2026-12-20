@@ -13,7 +13,7 @@ const RING := "coastal_ring_highway"
 # Imported body axes are TEST fixtures, separate from the runtime flip logic.
 # Review new/replaced GLBs in profile. Unlisted sources follow catalog +Z.
 const SOURCE_MINUS_Z := [
-	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus",
+	"mclaren_f1_1993", "toyota_hilux", "bmw_e34",
 	"toyota_ae86", "toyota_celica", "audi_r8_v10",
 ]
 
@@ -89,6 +89,7 @@ func run(main: MainBootstrapper, report: Report) -> void:
 	for i in 95:
 		await main.get_tree().physics_frame
 	await _sandbox_spawn(main)
+	_check_backwards_list(main)
 
 	var expected := indexed_models()
 	report.check(expected.values().count("car") >= 17 and expected.values().count("bike") >= 5 and expected.has("scooter"),
@@ -270,11 +271,58 @@ func _check_landmarks(body: Node3D, direction: Vector3, length_m: float) -> void
 			_report.check(front == (offset > 0.0), "vehicle.landmark", _case + "/" + str(mi.name), {"forward_m": offset})
 
 
+## Every model with a body GLB, whatever its class (buses, trucks and planes never go
+## through the car/bike drives, so a bus on the wrong list drove backwards in traffic
+## and nothing failed). The raw GLB, unrotated, must agree with the list the game
+## uses: red lamps toward +Z mean the nose points -Z, which is exactly what
+## BACKWARDS_MODELS claims. Independent of the list, so it checks the list itself.
+func _check_backwards_list(main: MainBootstrapper) -> void:
+	var holder := Node3D.new()
+	holder.name = "BackwardsListProbe"
+	holder.position = Vector3(0.0, -200.0, 0.0)
+	main.add_child(holder)
+	for entry in VehicleVisuals.list_all_vehicles():
+		var model_id := str(entry.get("id", ""))
+		var kind := str(entry.get("vehicle_class", ""))
+		var glb := str(entry.get("body_glb", ""))
+		if model_id == "" or glb == "" or kind in ["plane", "helicopter", "boat", "watercraft"]:
+			continue
+		var body := VehicleVisuals.instantiate_glb(glb)
+		if body == null:
+			continue
+		holder.add_child(body)
+		var hull := _bounds(body, holder)
+		var verdict := _taillight_offset(body, Vector3.BACK, hull.size.z)
+		if verdict.has("offset"):
+			var lamps_toward_plus_z := float(verdict["offset"]) > 0.0
+			var listed := model_id in VehicleVisuals.BACKWARDS_MODELS
+			_report.check(lamps_toward_plus_z == listed, "vehicle.backwards_list",
+					"%s (%s): red lamps toward %s Z but BACKWARDS_MODELS says %s" % [model_id, kind,
+					"+" if lamps_toward_plus_z else "-", "backwards" if listed else "forward"],
+					{"offset_m": verdict["offset"]})
+		else:
+			_report.metric(model_id + "/backwards_list", verdict)
+		holder.remove_child(body)
+		body.free()
+	holder.free()
+
+
 ## visual_forward() trusts the same BACKWARDS_MODELS list the game uses, so it can
 ## never catch a model on the wrong list (the BMW E36 drove backwards and passed).
 ## Independent check: small red surfaces (tail lights, brake lights) must sit at the
 ## back. Large red surfaces (red paint) and models without red lights give no verdict.
 func _check_taillights(body: Node3D, direction: Vector3, length_m: float) -> void:
+	var verdict := _taillight_offset(body, direction, length_m)
+	if not verdict.has("offset"):
+		_report.metric(_case + "/taillights", verdict)
+		return
+	var offset := float(verdict["offset"])
+	_report.check(offset < 0.0, "vehicle.taillights", _case + " red tail lights are at the front: model faces backwards", {"offset_m": offset})
+
+
+## Mean position of small red surfaces along `direction` (negative = behind centre),
+## or {verdict} when there are none or they sit too close to the middle to say.
+func _taillight_offset(body: Node3D, direction: Vector3, length_m: float) -> Dictionary:
 	var sum := 0.0
 	var weight := 0.0
 	for node in body.find_children("*", "MeshInstance3D", true, false):
@@ -309,13 +357,11 @@ func _check_taillights(body: Node3D, direction: Vector3, length_m: float) -> voi
 			sum += acc
 			weight += float(verts.size())
 	if weight <= 0.0:
-		_report.metric(_case + "/taillights", {"verdict": "no red lamp surfaces"})
-		return
+		return {"verdict": "no red lamp surfaces"}
 	var offset := sum / weight
 	if absf(offset) < 0.2 * length_m:
-		_report.metric(_case + "/taillights", {"verdict": "ambiguous", "offset_m": offset})
-		return
-	_report.check(offset < 0.0, "vehicle.taillights", _case + " red tail lights are at the front: model faces backwards", {"offset_m": offset})
+		return {"verdict": "ambiguous", "offset_m": offset}
+	return {"offset": offset}
 
 
 static func _bounds(root: Node3D, reference: Node3D) -> AABB:
