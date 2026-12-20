@@ -6,8 +6,8 @@ const Report = preload("res://tests/demo/report.gd")
 const REQUIRED := [
 	"coastal_ring_highway", "central_ns_boulevard", "central_ew_boulevard_west",
 	"central_ew_boulevard_east", "river_bridge_0", "river_bridge_1", "river_bridge_2",
-	"highlands_scenic_road", "horizon_motorsport_circuit", "south_haul_east",
-	"west_canyon_rd", "canyon_infield_link", "central_west_stops_link", "northgate_ring_link",
+	"highlands_scenic_road", "horizon_motorsport_circuit", "south_haul_west",
+	"west_canyon_rd", "central_west_stops_link", "northgate_ring_link", "city_ave_340", "city_st_s360",
 ]
 const MAX_DECK_ERROR_M := 0.14
 const MAX_LANE_ERROR_M := 0.25

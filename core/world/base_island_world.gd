@@ -11,7 +11,7 @@ const ROADSIDE_STOPS := [
 	["stop_pit_foothill", "Summit Foothill Pit Stop", 3, -227.0, -508.0, 0x33B5FF],
 	["stop_gas_lookout", "Highlands Overlook Gas", 0, -590.0, -288.0, 0xFF8822],
 	["stop_store_westgate", "Westgate Liquor & Lotto", 2, -719.0, -107.0, 0xFF3366],
-	["stop_wash_canyon", "Canyon Dust Jet Wash", 1, -635.0, 130.0, 0x22EEFF],
+	["stop_wash_canyon", "Canyon Dust Jet Wash", 1, -680.0, 140.0, 0x22EEFF],
 	["stop_pit_tarmac", "Runway Approach Pit Stop", 3, -365.0, 344.0, 0x33B5FF],
 	["stop_gas_bridgeview", "Bridgeview River Gas", 0, -220.0, -145.0, 0xFF8822],
 	["stop_store_pawn", "Southside Cash & Pawn", 2, -175.0, 175.0, 0xFF3366],
@@ -22,7 +22,7 @@ const ROADSIDE_STOPS := [
 	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 660.0, 195.0, 0xFF8822],
 	["stop_pit_bluffs", "East Bluff Rest & Repair", 3, 846.0, -54.0, 0x33B5FF],
 	["stop_store_neon", "Afterhours Neon Liquor", 2, 535.0, -310.0, 0xFF3366],
-	["stop_wash_parkway", "Parkway Foam & Shine", 1, 225.0, -430.0, 0x22EEFF],
+	["stop_wash_parkway", "Parkway Foam & Shine", 1, 255.0, -395.0, 0x22EEFF],
 ]
 
 const STOP_SETBACK_M := 14.0
@@ -190,8 +190,7 @@ func _build_arterial_roads() -> void:
 	var hl_pts := _pts_from_2d([
 		Vector2(-560.0, -60.0), Vector2(-560.0, -192.0), Vector2(-548.0, -255.0),
 		Vector2(-494.0, -350.0), Vector2(-463.0, -455.0), Vector2(-423.0, -504.0),
-		Vector2(-365.0, -505.0), Vector2(-220.0, -475.0), Vector2(-70.0, -375.0),
-		Vector2(0.0, -360.0),
+		Vector2(-365.0, -505.0), Vector2(-220.0, -475.0),
 	], 1.5)
 	_add_spline("highlands_scenic_road", hl_pts, 11.0, 18.0, false, false, 6.5)
 
@@ -199,7 +198,8 @@ func _build_arterial_roads() -> void:
 	var b0_west: Array[Vector3] = [_pts_from_2d([Vector2(-494.0, -350.0)], 1.5)[0], bridge_ends[0][0] as Vector3]
 	_add_spline("highlands_bridge0_link", b0_west, 13.0, 20.0, false, false, 8.0)
 	var b0_east: Array[Vector3] = [bridge_ends[0][1] as Vector3]
-	b0_east.append_array(_pts_from_2d([Vector2(-131.4, -360.0), Vector2(0.0, -360.0)], 1.5))
+	# Ends where the River Road joins; city_st_n360 carries on east across the boulevard.
+	b0_east.append_array(_pts_from_2d([Vector2(-131.4, -360.0)], 1.5))
 	_add_spline("midtown_bridge0_link", b0_east, 14.0, 22.0, false, false, 8.0)
 
 	# North Foothill Loop (Highlands pass -> Northgate Fuel -> Coastal Ring)
@@ -207,41 +207,14 @@ func _build_arterial_roads() -> void:
 	ng_pts.append(_nearest_pt_on(Vector2(65.0, -680.0), ring_pts))
 	_add_spline("northgate_ring_link", ng_pts, 12.0, 24.0, false, false, 9.0)
 
-	# 6) Curved Inter-District Connectors (snapped directly to district hubs & bridges)
-	_add_spline("neon_diagonal_pkwy", _pts_from_2d([
-		Vector2(0.0, -360.0), Vector2(60.0, -340.0), Vector2(155.0, -305.0),
-		Vector2(235.0, -214.0), Vector2(275.0, -183.0), Vector2(340.0, -180.0),
-	]), 13.0, 22.0, false, false, 7.0)
-
-	# Parkway Foam & Shine loop (Midtown -> Parkway Car Wash -> North Ring & Arts)
-	var pk_pts := _pts_from_2d([Vector2(0.0, -360.0), Vector2(72.0, -365.0), Vector2(225.0, -430.0), Vector2(340.0, -180.0)], 1.5)
-	_add_spline("parkway_wash_loop", pk_pts, 12.0, 22.0, false, false, 9.0)
-
-	_add_spline("oldtown_arts_ave", _pts_from_2d([
-		Vector2(340.0, -180.0), Vector2(385.0, -20.0), Vector2(328.0, 85.0), Vector2(340.0, 200.0),
-	]), 12.0, 20.0, false, false, 7.0)
-
-	_add_spline("suburbs_foothill_rd", _pts_from_2d([
-		Vector2(340.0, -180.0), Vector2(410.0, -184.0), Vector2(530.0, -220.0), Vector2(640.0, -80.0),
-		Vector2(640.0, 0.0), Vector2(525.0, 115.0), Vector2(340.0, 200.0),
-	]), 11.0, 20.0, false, false, 7.5)
-
 	# Eastside Bluffs & Eastgate Fuel loop (Eastside Suburbs -> Ring -> Bluffs -> Skywalk -> Eastgate -> Marina)
 	var eb_pts := _pts_from_2d([Vector2(640.0, -80.0)], 1.5)
 	eb_pts.append(_nearest_pt_on(Vector2(760.0, -80.0), ring_pts))
 	eb_pts.append_array(_pts_from_2d([Vector2(845.0, -80.0), Vector2(874.0, -163.0)], 1.5))
 	_add_spline("east_bluffs_link", eb_pts, 11.0, 20.0, false, false, 9.5)
 
-	var eg_pts := _pts_from_2d([Vector2(640.0, -80.0), Vector2(695.0, 195.0)], 1.5)
-	eg_pts.append(_nearest_pt_on(Vector2(695.0, 260.0), ring_pts))
-	_add_spline("eastgate_ring_link", eg_pts, 12.0, 22.0, false, false, 9.5)
-
-	_add_spline("marina_palm_causeway", _pts_from_2d([
-		Vector2(340.0, 200.0), Vector2(355.0, 260.0), Vector2(425.0, 345.0), Vector2(440.0, 520.0),
-	]), 13.0, 22.0, false, false, 7.0)
-
 	_add_spline("harbor_bayfront_rd", _pts_from_2d([
-		Vector2(-50.0, 440.0), Vector2(20.0, 455.0), Vector2(185.0, 585.0),
+		Vector2(8.0, 450.0), Vector2(40.0, 470.0), Vector2(185.0, 585.0),
 		Vector2(285.0, 575.0), Vector2(440.0, 520.0),
 	]), 13.0, 24.0, false, false, 7.5)
 
@@ -251,41 +224,18 @@ func _build_arterial_roads() -> void:
 		Vector2(-527.0, 374.0), Vector2(-525.0, 429.0),
 	]), 12.0, 25.0, false, false, 7.5)
 
-	# Stay outside the closed race circuit and join West Canyon north of the hangar.
-	# West Canyon meets South Haul east of the hangar apron.
-	_add_spline("canyon_infield_link", _pts_from_2d([
-		Vector2(-560.0, -60.0),
-		Vector2(-590.0, 40.0),
-		Vector2(-636.0, 95.0),
-		Vector2(-671.0, 170.0),
-		Vector2(-670.0, 240.0),
-		Vector2(-610.0, 305.0),
-		Vector2(-560.0, 355.0),
-	]), 11.0, 20.0, false, false, 5.0)
-
-	# Westgate Liquor link (Westside Estates -> West Ring; smooth direct connector, no hairpin fold)
-	var wg_end := _nearest_pt_on(Vector2(-765.0, -95.0), ring_pts)
-	var wg_start := _pts_from_2d([Vector2(-691.4, -60.0)], 1.5)[0]
-	var wg_pts: Array[Vector3] = [wg_start, wg_start.lerp(wg_end, 0.5), wg_end]
-	_add_spline("westgate_ring_link", wg_pts, 11.0, 20.0, false, false, 6.5)
+	# (westgate_ring_link removed: it ran beside central_ew_boulevard_west to the same ring stretch.)
 
 	# South Haul West & East snapped to River Bridge 2, Airfield apron (north of taxiway), and Harbor
 	var b2_west := bridge_ends[2][0] as Vector3
 	var shw_pts := _pts_from_2d([
-		Vector2(-560.0, 430.0), Vector2(-525.0, 429.0), Vector2(-460.0, 426.0),
+		Vector2(-525.0, 429.0), Vector2(-460.0, 426.0),
 		Vector2(-416.0, 412.0), Vector2(-418.0, 382.0),
 		# Enter bridge 2 tangent along z=360 so the approach never overlaps the rising deck edge.
 		Vector2(b2_west.x - 24.0, 360.0), Vector2(b2_west.x - 10.0, 360.0),
 	])
 	shw_pts.append(b2_west)
 	_add_spline("south_haul_west", shw_pts, 14.0, 24.0, false, false, 7.5)
-
-	var she_pts: Array[Vector3] = [bridge_ends[2][1] as Vector3]
-	she_pts.append_array(_pts_from_2d([
-		# Leave bridge 2 tangent to the deck, then turn east of Harbor Freight.
-		Vector2(-88.0, 360.0), Vector2(-55.0, 380.0), Vector2(-50.0, 440.0),
-	]))
-	_add_spline("south_haul_east", she_pts, 14.0, 24.0, false, false, 7.5)
 
 	# End the stops link at the bridge abutment. South Haul continues to the harbor.
 	var abutment := bridge_ends[2][1] as Vector3
@@ -294,10 +244,6 @@ func _build_arterial_roads() -> void:
 		Vector2(-175.0, 175.0), Vector2(abutment.x, abutment.z),
 	])
 	_add_spline("central_west_stops_link", stops_link, 11.0, 22.0, false, false, 9.0)
-
-	_add_spline("crossroads_bayfront_link", _pts_from_2d([
-		Vector2(0.0, 110.0), Vector2(155.0, 340.0), Vector2(185.0, 585.0),
-	]), 11.0, 22.0, false, false, 9.5)
 
 	# 7) Scenic Coastal Landmark Access Spurs from nearest Coastal Ring point
 	const COAST_SPUR_TARGETS := [
@@ -339,39 +285,71 @@ func _build_arterial_roads() -> void:
 		if anchor.distance_to(end_pt) > 25.0:
 			_add_spline(str(sp[0]), [anchor, end_pt], 9.5, 18.0, false, false, 10.0, true, 7.2)
 
+	_build_city_grid()
 	_build_district_cross_streets()
+	_emit_street_candidates()
 
 	if not Engine.is_editor_hint():
 		_build_road_graph()
 		_trim_district_sidewalks()
 
-## Real, visible cross streets through each district (east-west and north-south
-## through the district centre, in the corridor the district builder keeps free of
-## buildings). They replace the old invisible "ghost" lanes: those were flat 14 m
-## collider slabs at the district's base height with no road drawn on top, so cars
-## hit invisible ledges or floated over dips, and traffic, pedestrians, the map and
-## vehicle recovery all followed them across lawns, beaches and water.
-## Only dry-land stretches become roads; stretches that would run along an existing
-## arterial are skipped so decks never overlap lengthwise.
+## Road layout (2026-12-20 rework). Three tiers:
+##  1. Coastal ring highway, the three river bridges and the two cross-island boulevards.
+##  2. A city grid east of the river (CITY_GRID_*): straight avenues and streets about
+##     170 m apart, so Midtown, Downtown, Arts, Civic and Suburbs sit on its crossings.
+##  3. Cross streets through the districts the grid does not cover.
+## Every grid and district street is trimmed back to its first and last crossing with
+## another road (_emit_street_candidates), so the network has no dead-end stubs; only
+## the coastal landmark spurs end on purpose.
 const DISTRICT_STREET_WIDTH := 12.0
 const DISTRICT_STREET_SPEED := 16.0
 const DISTRICT_STREET_STEP := 8.0
 const DISTRICT_STREET_MIN_RUN := 40.0
 const DISTRICT_STREET_DRY_Y := 0.75 # same dry-land line the road carver uses (>= 0.70)
+const CITY_GRID_WIDTH := 13.0
+const CITY_GRID_SPEED := 18.0
+## [id, axis, fixed coordinate, from, to]. "ns" runs along z at x = fixed; "ew" along x at z = fixed.
+## Lines reach past their last crossing on purpose: the trim cuts them back to it.
+const CITY_GRID_LINES := [
+	["city_ave_170", "ns", 170.0, -420.0, 420.0],
+	["city_ave_340", "ns", 340.0, -420.0, 420.0],
+	["city_ave_490", "ns", 490.0, -420.0, 640.0],
+	["city_ave_640", "ns", 640.0, -420.0, 420.0],
+	["city_st_n360", "ew", -360.0, -260.0, 900.0],
+	["city_st_n180", "ew", -180.0, -260.0, 900.0],
+	["city_st_s180", "ew", 180.0, -260.0, 655.0], # stops at city_ave_640: the pier spur leaves the ring here
+	["city_st_s360", "ew", 360.0, -200.0, 900.0],
+	# Downtown half-block streets (blocks about 90 m instead of 180 m).
+	["downtown_st_n90", "ew", -90.0, -260.0, 175.0],
+	["downtown_st_s90", "ew", 90.0, -260.0, 175.0],
+	["downtown_ave_w90", "ns", -90.0, -185.0, 185.0],
+	["downtown_ave_e85", "ns", 85.0, -185.0, 185.0],
+]
+## Districts the city grid already serves; they get no extra cross streets.
+const CITY_GRID_DISTRICTS := ["downtown", "midtown", "arts_neon", "civic_oldtown", "suburbs_east"]
+const STREET_TOUCH_M := 3.0       # an end this close to another road's edge counts as joined
+const STREET_MIN_JUNCTION_GAP := 25.0
+
+var _street_candidates: Array[Dictionary] = []
+
+func _build_city_grid() -> void:
+	var arterials := _current_arterials()
+	for line: Array in CITY_GRID_LINES:
+		var fixed := float(line[2])
+		var a := Vector2(fixed, float(line[3])) if line[1] == "ns" else Vector2(float(line[3]), fixed)
+		var b := Vector2(fixed, float(line[4])) if line[1] == "ns" else Vector2(float(line[4]), fixed)
+		_collect_line_runs(str(line[0]), a, b, arterials, CITY_GRID_WIDTH, CITY_GRID_SPEED)
 
 func _build_district_cross_streets() -> void:
 	var districts_node := get_node_or_null("Districts")
 	if districts_node == null:
 		return
-	var arterials: Array[RoadSpline3D] = []
-	for ch in _roads_root.get_children():
-		if ch is RoadSpline3D:
-			arterials.append(ch as RoadSpline3D)
+	var arterials := _current_arterials()
 	for ch in districts_node.get_children():
 		if not (ch is DistrictChunk3D):
 			continue
 		var dc := ch as DistrictChunk3D
-		if dc.architectural_style == "highlands" or dc.architectural_style == "airfield" or dc.district_id == "downtown":
+		if dc.architectural_style == "highlands" or dc.architectural_style == "airfield" or CITY_GRID_DISTRICTS.has(dc.district_id):
 			continue
 		var half := dc.district_radius * 1.48 * 0.48
 		for axis: String in ["ew", "ns"]:
@@ -379,37 +357,48 @@ func _build_district_cross_streets() -> void:
 			var b_local := Vector3(half, 0.0, 0.0) if axis == "ew" else Vector3(0.0, 0.0, half)
 			var a_w := dc.to_global(a_local)
 			var b_w := dc.to_global(b_local)
-			var dir2 := Vector2(b_w.x - a_w.x, b_w.z - a_w.z).normalized()
-			var steps := maxi(2, int(ceil(a_w.distance_to(b_w) / DISTRICT_STREET_STEP)))
-			var run: Array[Vector2] = []
-			var run_idx := 0
-			# Where a run starts or stops because an arterial runs alongside, the street
-			# is joined onto that arterial, so it becomes part of the network instead of
-			# a dead stub (a stub with no junction is an island traffic can never reach).
-			var pending_join := Vector2.INF
-			for s in range(steps + 1):
-				var t := float(s) / float(steps)
-				var p2 := Vector2(lerpf(a_w.x, b_w.x, t), lerpf(a_w.z, b_w.z, t))
-				var spot := _district_street_spot(p2, dir2, arterials)
-				if bool(spot["ok"]):
-					if run.is_empty() and pending_join != Vector2.INF:
-						run.append(pending_join)
-					pending_join = Vector2.INF
-					run.append(p2)
-					continue
-				var join: Vector2 = spot["join"]
-				if not run.is_empty() and join != Vector2.INF:
-					run.append(join)
-				if _emit_district_street(dc.district_id, axis, run_idx, run):
-					run_idx += 1
-				run.clear()
-				pending_join = join
-			if _emit_district_street(dc.district_id, axis, run_idx, run):
-				run_idx += 1
+			_collect_line_runs("%s_%s" % [dc.district_id, axis], Vector2(a_w.x, a_w.z), Vector2(b_w.x, b_w.z),
+				arterials, DISTRICT_STREET_WIDTH, DISTRICT_STREET_SPEED)
+
+func _current_arterials() -> Array[RoadSpline3D]:
+	var arterials: Array[RoadSpline3D] = []
+	for ch in _roads_root.get_children():
+		if ch is RoadSpline3D:
+			arterials.append(ch as RoadSpline3D)
+	return arterials
+
+## Splits the straight line a->b into dry-land runs that do not lie along an arterial and
+## queues each run as a street candidate.
+func _collect_line_runs(base_id: String, a: Vector2, b: Vector2, arterials: Array[RoadSpline3D], width: float, speed: float) -> void:
+	var dir2 := (b - a).normalized()
+	var steps := maxi(2, int(ceil(a.distance_to(b) / DISTRICT_STREET_STEP)))
+	var run: Array[Vector2] = []
+	var run_idx := 0
+	# Where a run starts or stops because an arterial runs alongside, the street is
+	# joined onto that arterial so it meets the network instead of stopping short.
+	var pending_join := Vector2.INF
+	for s in range(steps + 1):
+		var p2 := a.lerp(b, float(s) / float(steps))
+		var spot := _district_street_spot(p2, dir2, arterials, width)
+		if bool(spot["ok"]):
+			if run.is_empty() and pending_join != Vector2.INF:
+				run.append(pending_join)
+			pending_join = Vector2.INF
+			run.append(p2)
+			continue
+		var join: Vector2 = spot["join"]
+		if not run.is_empty() and join != Vector2.INF:
+			run.append(join)
+		if _queue_street(base_id, run_idx, run, width, speed):
+			run_idx += 1
+		run = []
+		pending_join = join
+	if _queue_street(base_id, run_idx, run, width, speed):
+		run_idx += 1
 
 ## {ok: bool, join: Vector2}. join is the nearest point on an arterial that runs
 ## alongside this spot (Vector2.INF when the spot is blocked by water or the river).
-func _district_street_spot(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpline3D]) -> Dictionary:
+func _district_street_spot(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpline3D], width := DISTRICT_STREET_WIDTH) -> Dictionary:
 	var blocked := {"ok": false, "join": Vector2.INF}
 	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
 	if terrain != null and terrain.sample_height(p2.x, p2.y) < DISTRICT_STREET_DRY_Y:
@@ -420,7 +409,7 @@ func _district_street_spot(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpli
 	# Skip stretches that would lie along (not across) an existing arterial.
 	for rs in arterials:
 		var pts := rs.baked_surface_pts
-		var reach := rs.road_width * 0.5 + DISTRICT_STREET_WIDTH * 0.5 + 3.0
+		var reach := rs.road_width * 0.5 + width * 0.5 + 3.0
 		for j in range(pts.size() - 1):
 			var a := Vector2(pts[j].x, pts[j].z)
 			var b := Vector2(pts[j + 1].x, pts[j + 1].z)
@@ -434,31 +423,169 @@ func _district_street_spot(p2: Vector2, dir2: Vector2, arterials: Array[RoadSpli
 				continue
 			if absf(dir2.dot(ab / sqrt(len_sq))) > 0.6:
 				# Join only where it keeps the street straight: at the arterial's end
-				# (connectors end on the district hub, on this axis) or where the
-				# arterial lies on the axis itself. A sideways join would put a
-				# diagonal of asphalt across the sidewalk corridor.
+				# or where the arterial lies on the axis itself. A sideways join would
+				# put a diagonal of asphalt across the sidewalk corridor.
 				var at_end := (j == 0 and t <= 0.0) or (j == pts.size() - 2 and t >= 1.0)
 				var lateral := absf(dir2.x * (q.y - p2.y) - dir2.y * (q.x - p2.x))
 				return {"ok": false, "join": q if (at_end or lateral <= 3.0) else Vector2.INF}
 	return {"ok": true, "join": Vector2.INF}
 
-func _emit_district_street(district_id: String, axis: String, run_idx: int, run: Array[Vector2]) -> bool:
-	if run.size() < 2:
+func _queue_street(base_id: String, run_idx: int, run: Array[Vector2], width: float, speed: float) -> bool:
+	if run.size() < 2 or run[0].distance_to(run[run.size() - 1]) < DISTRICT_STREET_MIN_RUN:
 		return false
-	if run[0].distance_to(run[run.size() - 1]) < DISTRICT_STREET_MIN_RUN:
-		return false
-	var road_id := "%s_%s" % [district_id, axis]
-	if run_idx > 0:
-		road_id += "_%d" % (run_idx + 1)
-	_add_spline(road_id, _pts_from_2d(run, 1.5), DISTRICT_STREET_WIDTH, DISTRICT_STREET_SPEED, false, false, 7.5)
-	var rs := _roads_root.get_node_or_null("Road_" + road_id)
-	if rs != null:
-		rs.set_meta(&"district_street", true)
-		var samples: Array = []
-		for v: Vector2 in run:
-			samples.append(v)
-		rs.set_meta(&"samples_2d", samples)
+	var road_id := base_id if run_idx == 0 else "%s_%d" % [base_id, run_idx + 1]
+	_street_candidates.append({"id": road_id, "run": run.duplicate(), "w": width, "speed": speed})
 	return true
+
+## Cuts every candidate back to its first and last crossing with another road (an
+## arterial or another surviving candidate) and drops candidates that meet fewer than
+## two roads. Repeats until stable, since dropping one street can strand another.
+## Then builds the survivors as real RoadSpline3D roads.
+func _emit_street_candidates() -> void:
+	var fixed: Array = [] # [PackedVector2Array, half_width]
+	for rs in _current_arterials():
+		var p2 := PackedVector2Array()
+		for p in rs.baked_surface_pts:
+			p2.append(Vector2(p.x, p.z))
+		fixed.append([p2, rs.road_width * 0.5])
+	# Reach each end a little past where it stops, so an end that stops just short of
+	# (or just past) a road becomes an exact crossing and the trim cuts it right there.
+	var alive: Array[Dictionary] = []
+	for c: Dictionary in _street_candidates:
+		var run: Array[Vector2] = []
+		run.assign(c["run"])
+		var ext := STREET_TOUCH_M + 8.0
+		run[0] = run[0] + (run[0] - run[1]).normalized() * ext
+		var n := run.size()
+		run[n - 1] = run[n - 1] + (run[n - 1] - run[n - 2]).normalized() * ext
+		var nc := c.duplicate()
+		nc["run"] = run
+		alive.append(nc)
+	for _iter in range(6):
+		var changed := false
+		var next: Array[Dictionary] = []
+		for c: Dictionary in alive:
+			var others: Array = fixed.duplicate()
+			for o: Dictionary in alive:
+				if o != c:
+					others.append([PackedVector2Array(o["run"]), float(o["w"]) * 0.5])
+			var run: Array[Vector2] = []
+			run.assign(c["run"])
+			var cuts := _street_cut_params(run, float(c["w"]) * 0.5, others)
+			if cuts.size() < 2 or cuts[cuts.size() - 1] - cuts[0] < DISTRICT_STREET_MIN_RUN:
+				changed = true
+				continue
+			var total := _polyline_len_2d(run)
+			if cuts[0] > 0.01 or cuts[cuts.size() - 1] < total - 0.01:
+				run = _sub_polyline_2d(run, cuts[0], cuts[cuts.size() - 1])
+				changed = true
+			var nc := c.duplicate()
+			nc["run"] = run
+			next.append(nc)
+		alive = next
+		if not changed:
+			break
+	for c: Dictionary in alive:
+		var run: Array[Vector2] = []
+		run.assign(c["run"])
+		_add_spline(str(c["id"]), _pts_from_2d(run, 1.5), float(c["w"]), float(c["speed"]), false, false, 7.5)
+		var rs := _roads_root.get_node_or_null("Road_" + str(c["id"]))
+		if rs != null:
+			rs.set_meta(&"district_street", true)
+			var samples: Array = []
+			for v: Vector2 in run:
+				samples.append(v)
+			rs.set_meta(&"samples_2d", samples)
+	_street_candidates.clear()
+
+## Distances along `run` where it meets another road: crossings and other roads' ends
+## touching it. Sorted; near-duplicates merged.
+func _street_cut_params(run: Array[Vector2], half_w: float, others: Array) -> Array[float]:
+	var params: Array[float] = []
+	var total := _polyline_len_2d(run)
+	for o: Array in others:
+		var opts: PackedVector2Array = o[0]
+		var o_half: float = o[1]
+		if opts.size() < 2:
+			continue
+		# Interior crossings.
+		var acc := 0.0
+		for i in range(run.size() - 1):
+			var a0 := run[i]
+			var a1 := run[i + 1]
+			var seg_len := a0.distance_to(a1)
+			for j in range(opts.size() - 1):
+				var hit: Variant = Geometry2D.segment_intersects_segment(a0, a1, opts[j], opts[j + 1])
+				if hit != null:
+					params.append(acc + a0.distance_to(hit as Vector2))
+			acc += seg_len
+		# Ends already cut onto this road's centreline (a crossing found on an earlier pass;
+		# segment tests miss a point lying exactly on the line).
+		if _dist_to_polyline_2d(run[0], opts) <= 0.5:
+			params.append(0.0)
+		if _dist_to_polyline_2d(run[run.size() - 1], opts) <= 0.5:
+			params.append(total)
+		# The other road's ends touching this street (T junction).
+		for e in [opts[0], opts[opts.size() - 1]]:
+			var proj := _project_on_polyline_2d(e, run)
+			if float(proj["d"]) <= half_w + STREET_TOUCH_M:
+				params.append(float(proj["s"]))
+	params.sort()
+	var merged: Array[float] = []
+	for v in params:
+		if merged.is_empty() or v - merged[merged.size() - 1] > STREET_MIN_JUNCTION_GAP * 0.2:
+			merged.append(v)
+	# Two crossings this close at an end would make two junctions on top of each other
+	# (the end reached past a road that itself ends there): keep the inner one.
+	while merged.size() >= 3 and merged[1] - merged[0] < STREET_MIN_JUNCTION_GAP:
+		merged.remove_at(0)
+	while merged.size() >= 3 and merged[merged.size() - 1] - merged[merged.size() - 2] < STREET_MIN_JUNCTION_GAP:
+		merged.remove_at(merged.size() - 1)
+	return merged
+
+static func _polyline_len_2d(run: Array[Vector2]) -> float:
+	var l := 0.0
+	for i in range(run.size() - 1):
+		l += run[i].distance_to(run[i + 1])
+	return l
+
+static func _dist_to_polyline_2d(p: Vector2, pts: PackedVector2Array) -> float:
+	var best := INF
+	for j in range(pts.size() - 1):
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[j], pts[j + 1])))
+	return best
+
+static func _project_on_polyline_2d(p: Vector2, run: Array[Vector2]) -> Dictionary:
+	var best := {"d": INF, "s": 0.0}
+	var acc := 0.0
+	for i in range(run.size() - 1):
+		var q := Geometry2D.get_closest_point_to_segment(p, run[i], run[i + 1])
+		var d := p.distance_to(q)
+		if d < float(best["d"]):
+			best = {"d": d, "s": acc + run[i].distance_to(q)}
+		acc += run[i].distance_to(run[i + 1])
+	return best
+
+static func _sub_polyline_2d(run: Array[Vector2], s0: float, s1: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var acc := 0.0
+	for i in range(run.size() - 1):
+		var a := run[i]
+		var b := run[i + 1]
+		var l := a.distance_to(b)
+		if l < 0.0001:
+			continue
+		var t0 := clampf((s0 - acc) / l, 0.0, 1.0)
+		var t1 := clampf((s1 - acc) / l, 0.0, 1.0)
+		if acc + l >= s0 and acc <= s1:
+			var pa := a.lerp(b, t0)
+			if out.is_empty() or out[out.size() - 1].distance_to(pa) > 0.01:
+				out.append(pa)
+			var pb := a.lerp(b, t1)
+			if out[out.size() - 1].distance_to(pb) > 0.01:
+				out.append(pb)
+		acc += l
+	return out
 
 ## Takes out district streets that still meet no other road (a run cut off by
 ## water at both ends, say). Runs before the terrain carves under the roads, so
@@ -561,8 +688,6 @@ func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 				Vector3(208, 0, -685)]
 		"highlands_scenic_road":
 			rs.level_turns = [pts[3], pts[7]]
-		"suburbs_foothill_rd":
-			rs.level_turns = [pts[1]]
 		"river_bridge_0":
 			rs.level_turns = [pts[0]]
 		"central_ns_boulevard":
