@@ -60,11 +60,23 @@ func rebuild() -> void:
 	add_child(_built_root)
 	_build_structure(_built_root)
 	if not Engine.is_editor_hint():
-		# Build the near details during world load and keep them hidden, so models
-		# load and shader pipelines compile behind the loading screen, not mid-drive.
-		_set_near_details_active(true)
-		_set_near_details_active(false)
+		_prewarm_near_details.call_deferred()
 	_ensure_poi()
+
+## Build the near details while the world loads and keep them hidden, so models load
+## and shader pipelines compile behind the loading screen, not mid-drive (a ~113 ms
+## hitch at the Estates speed shop). Waits a few physics frames first so the floor
+## and the carved terrain exist when parked bikes snap to the ground.
+func _prewarm_near_details() -> void:
+	if not is_inside_tree():
+		return
+	for _i in 3:
+		await get_tree().physics_frame
+	if not is_inside_tree() or _near_details_loaded:
+		return # already shown because the player is close
+	_set_near_details_active(true)
+	if not _near_details_loaded:
+		_set_near_details_active(false)
 
 func _build_structure(_root: Node3D) -> void:
 	pass

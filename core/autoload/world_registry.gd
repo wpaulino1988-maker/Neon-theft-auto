@@ -146,6 +146,20 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 					best = {"line": line, "seg": i, "point": c}
 	return best
 
+## A free-wander spot that is paved: inside a plaza district's paved core, or
+## within a few metres of a sidewalk line elsewhere (suburbs, estates, marina and
+## industrial districts have lawns, not plazas).
+func is_paved_walk_spot(world_pos: Vector3) -> bool:
+	for d: Dictionary in districts:
+		var node := d.get("node", null) as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		if str(node.get("architectural_style")) in ["downtown", "midtown", "neon", "civic"]:
+			var local := node.to_local(world_pos).abs()
+			if maxf(local.x, local.z) <= float(d.get("radius", 0.0)) * 0.65:
+				return true
+	return not nearest_sidewalk(world_pos, 3.0).is_empty()
+
 ## True inside a town district's built-up square, where DistrictChunk3D lays real
 ## sidewalks and plazas (not the airfield or highlands, and not open countryside,
 ## where a road's sidewalk line is only grass beside the asphalt).

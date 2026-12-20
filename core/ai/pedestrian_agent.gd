@@ -173,6 +173,7 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 
 
 const MAX_WANDER_FROM_HOME_M := 70.0
+var _retarget_wait := 0.0
 
 ## Dry, inside a town district's built-up area, and not far from where this
 ## pedestrian spawned (sidewalk walks used to chain across the map).
@@ -208,7 +209,7 @@ func _pick_next_target() -> void:
 		var dist: float = randf_range(12.0, 38.0)
 		var cand: Vector3 = _home + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
 		cand.y = global_position.y
-		if not _is_walkable_target(cand):
+		if not _is_walkable_target(cand) or not WorldRegistry.is_paved_walk_spot(cand):
 			continue
 		fallback_target = cand
 		if WorldRegistry.is_point_on_road(cand, 1.5):
@@ -575,7 +576,11 @@ func _physics_process(delta: float) -> void:
 		if dir.length() < 2.0:
 			_crosswalk_wait_t = 0.0
 			_cw_blocked = false
-			_pick_next_target()
+			_retarget_wait -= delta
+			if _retarget_wait <= 0.0:
+				_pick_next_target()
+				# Nothing walkable nearby: idle a moment instead of searching every frame.
+				_retarget_wait = 1.5 if _target.distance_squared_to(global_position) < 4.0 else 0.0
 		elif WorldRegistry.intersection_controller != null and WorldRegistry.road_graph != null:
 			_cw_accum += delta
 			if _cw_accum >= 0.15:
