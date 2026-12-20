@@ -6,6 +6,8 @@ extends Node
 signal changed
 
 const SAVE_PATH := "user://settings.json"
+const MEDIUM_3D_SCALE := 0.75
+const MEDIUM_FSR_SHARPNESS := 0.2 # 0 = sharpest, 2 = softest
 
 var window_mode: String = "windowed"     # "windowed" | "borderless" | "fullscreen"
 var vsync_enabled: bool = true
@@ -92,8 +94,12 @@ func _apply_display() -> void:
 			RenderingServer.directional_shadow_atlas_set_size(2048, false)
 			vp.msaa_3d = Viewport.MSAA_2X
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-			vp.scaling_3d_scale = 1.0
+			# Medium renders 3D at 75% and upscales with FSR 1 sharpening (Will's pick,
+			# 2026-12-20): at 1080p on an integrated GPU full resolution held ~30 FPS.
+			# The HUD stays at full resolution.
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			vp.scaling_3d_scale = MEDIUM_3D_SCALE
+			vp.fsr_sharpness = MEDIUM_FSR_SHARPNESS
 			vp.mesh_lod_threshold = 1.0
 			vp.positional_shadow_atlas_size = 2048
 
