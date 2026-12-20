@@ -21,7 +21,7 @@ The bar for every visual and realism change is **Red Dead Redemption 2 / GTA VI 
 
 ## Will's decisions (2026-12-20 12:50Z)
 
-Guard rails at road drop-offs past 3 m, a real harbor with people, the coastal ring crest as a deliberate jump, fallen bikes settle, wrecks towed 3 minutes after leaving sight and 150 m (cap 8), a jetty and dock for the South Beach boats, mechanics crouch once the clips exist. Downtown Medium ~57 FPS accepted; bikes at speed left as is. Details and owners: `HANDOFF.md`.
+On main: guard rails at road drop-offs past 3 m (`f347395`), fallen bikes settle (`8864198`), wrecks towed 3 minutes after leaving sight and 150 m, cap 8 (`4aeda6a`, `7cb84c5`), a jetty and dock for the South Beach boats (`c39bd7f`), mechanics crouch (clip baked in `34b6c56`). Unfinished: a real harbor with people (`neon-theft-auto/handoff/harbor_wip.patch` in the project files). Dropped by Will: the coastal crest jump. Downtown Medium ~57 FPS accepted; bikes at speed left as is. Details and owners: `HANDOFF.md`.
 
 ## Delivery order
 

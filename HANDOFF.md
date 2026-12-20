@@ -2,6 +2,37 @@
 
 Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), [tools/TOOLKIT.md](tools/TOOLKIT.md) and [docs/PC_TEST_PLAN.md](docs/PC_TEST_PLAN.md).
 
+## Where things stand (lead dev, 2026-12-20 13:35Z; main `c39bd7f`; all agents stopped)
+
+Will: "pass everything to lead dev and then stop all agents". Nothing below is done until it runs on Will's PC (rule 2).
+
+**Landed on 2026-12-20, every push reviewed by the lead dev and passing the headless checks:**
+- Overnight: staff NPCs and their motion slots, voice AI with Will's four rules, voice v3, 6-station radio, real top speeds and braking, per-vehicle engine sounds, weather performance patch and smooth weather changes, hero building draw merge, police roadblocks, bystanders reporting knockdowns, traffic that turns back from blocked lanes and thins at night, rain quieting birds and frogs, safe vehicle exits, bike flip key, starter boats in the water, on-foot arrests that work; demo stages Drive, Camera, Traffic and Playtest; `check.cmd -Audit` runs audits to their end and rescans scripts first.
+- Will's decisions (answers table below): fallen bikes settle (`8864198`), wrecks towed by the rule below (`4aeda6a`, fixed in `7cb84c5`), guard rails on 48 runs of road edge over 3 m drops (`f347395`), South Beach jetty with the three boats moored (`c39bd7f`, `starter_fleet_audit` 33).
+- From Will's PC: `.gd.uid` files for every new script (`d9d8203`); staff clips TALK, HAND_OVER, CROUCH_WRENCH (mechanics crouch) and POINT baked from UAL1 (`34b6c56`); the 19 engine `.ogg` recordings are installed on the PC only.
+
+**Unfinished work, saved as patches in the project files (`neon-theft-auto/handoff/`):**
+- `harbor_wip.patch` with `harbor_wip.md` (Will's decision 4, real harbor with people): made against `4aeda6a`, applies cleanly. About 810 m of footpaths beside Harbor streets, a west quay walk, pedestrians allowed on those walks, dock workers and fishermen with voices (fewer at night), and a new 14-check Harbor test with 3 failing (the staff don't land on the quay). The east quay was not found; the Population coverage check and the full audits were not run. Apply, then finish and check it.
+- `guard_rails_drop_offs.patch`: superseded, its work is on main in `f347395`.
+
+**Three audits fail on Will's PC** (run at about `d9d8203`, 24 of 27 pass):
+1. `movement_audit` Gate1-7: a car that knocks the player down keeps 9.21 m/s from 12 (the test wants 9.6), and a tumbled pedestrian is not returned to its pool. The cloud shows the same two failures on every commit back to `d8c4091`, so they predate tonight; it needs a look at car-on-pedestrian impacts (vehicle and pedestrian code).
+2. `perf_audit`: 488,560 triangles against its 480,000 budget at `d9d8203`; the guard rails (+9.2k) and the jetty (+3.9k) since then make it about 502k. The audit adds up every visible mesh's full-detail triangles in the whole scene, at any distance; the FPS gate on the same PC shows Midtown and Estates at 60 and Downtown as before (Medium 1080p 55.4-58.8 FPS). Next: list on the PC which parts grew, then cut or raise the budget (Will's OK for a raise). Its failed assert also leaves it running until the 240 s timeout instead of failing at once.
+3. `weather_transition_audit` "the first weather sound starts at its volume": the check assumes no weather sound is playing yet, but on the PC the game's own weather loop already plays, so it cross-fades. A test fix: stop and clear the weather player before that check.
+
+**Still missing or dead:** HANDS_UP, COWER and LEAN clips are not in UAL part 1 (those motions use the idle pose); POINT uses a spell idle as a stand-in (worth a look on the PC). The Pad Haptics menu switch does nothing (no controller vibration anywhere).
+
+**Open question for Will:** should a fallen bike stand back up by itself (as built in `8864198`) or stay on its side until the flip key? The coastal crest jump was dropped (Will: "Forget about the jump"), so the crest stays as it is.
+
+## Next steps (in order)
+
+1. Apply and finish `harbor_wip.patch` (staff on the quay, east quay, Population coverage, full audits).
+2. Fix the `weather_transition_audit` test start (above).
+3. `perf_audit`: per-part triangle list on the PC, then cut or raise the budget with Will's OK.
+4. `movement_audit` Gate1-7 (car-on-pedestrian impacts).
+5. Will's drive test (last item of the PC list): guard rails, a fallen bike, a wreck left for 3+ minutes, the South Beach jetty, and the Harbor once it lands.
+6. Then Realism L1 and the rest of Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`); controller vibration for the Pad Haptics switch.
+
 ## Latest (cloud session, 2026-12-20, main `f6f0dfb` and later)
 
 - **Voice NPC AI + smarter police (`93c34ec`, Will's bundle with his four changes):** voice chat is off by default (Settings asks before a ~1.4 GB download; a default start makes no request and starts no process), 2 CPU threads and AI only in face-to-face talk, chase lines ready-made and 12 s apart, hard rules on bribes, let-go and discounts. Tests `voice_npc_audit` (55) and `police_pursuit_audit` (18). Contract for new NPCs: [docs/VOICE_NPC_CONTRACT.md](docs/VOICE_NPC_CONTRACT.md).
@@ -37,24 +68,6 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 - **Road ledges:** every road has the designed sloped shoulder (1.6 m wide, 0.65 m drop). Real drop-offs where a raised deck sits more than 3 m above the ground, because `RoadSpline3D._shoulder_point` falls back to the 0.65 m shoulder past `MAX_DROP` 3.0: the west end of `city_st_s200` (ramp up to 6 m near x -159..-172, ~2.6 m drop beside it), the junction pad at the west end of `city_st_s360` (~0.7 m), plus bridges and coast spurs (expected, but no rails). Clamping the shoulder to 3 m would change the look of every high road and bridge, so it is Will's call. Estates and Suburbs no longer have their own cross streets (Suburbs is grid), so the old Estates/Suburbs ledge item is closed.
 - **Police reactions (Sprint 08) are on main** (merged with Will's OK, 2026-12-20; branch `police-reactions-wip` kept as history). Witnesses: police in view or already wanted report at once, store alarms after 2.5 s, a civilian in view within 30 m after 3-6 s (not the victim or anyone knocked down), gunfire and explosions heard within 60 m; calls about one spot merge; unseen crimes go unreported. Search: out of sight 6 s, units sweep points round the last known position that spread to 60 m. Cooling off: one star per 12 s hidden down to 1, the evade timer clears the last, and units beyond the new budget go home (farthest first, never within 70 m of the player); the car wash drop does the same. `tests/police_reactions_audit.tscn` 40 checks (fails on main's police code). All other headless audits pass as before. Not done: roadblocks (now on main, see above); in `fps_gate --gate-police=chase` the stars now cool 3 -> 2 every 12 s and the gate tops them back up, so chase numbers from now on are not comparable with earlier chase runs (calm runs are unaffected).
 
-## Night of 2026-12-20 in short (lead dev reviewer, 10:40Z; main `fc211fb`)
-
-- **On main and passing every headless check (none of it run on Will's PC yet):** staff NPCs with motion slots, voice AI with Will's four rules, voice v3, 6-station radio, real top speeds and braking fixes, per-vehicle engine sounds, weather performance patch and smooth weather changes, hero building draw merge, police roadblocks and bystanders reporting knockdowns, traffic that turns back from blocked lanes and thins at night, rain quieting birds and frogs, safe vehicle exits, bike flip key, starter boats in the water, on-foot police arrests that work.
-- **New automated checks:** demo stages Drive, Camera, Traffic and Playtest (the whole game loop, day and night), plus audits for roadblocks, staff motions, weather, exits, starter vehicles and mesh merging. `check.cmd -Audit` now runs every audit to its end and rescans scripts first (untested on the PC).
-- **Will answered the decisions at 12:50Z** (table below); the "Needs Will's PC" check still waits for him. Both agents stopped after their queues (agent 2 at 10:14Z, agent 1 idle since 08:11Z); Duet credit $271 of $500.
-
-## Next steps (in order; lead dev reviewer, updated 2026-12-20 12:55Z)
-
-1. **Will's PC check** below (report only). Nothing from the night is done until it runs there.
-2. **Agent 1** ("Code overhaul and road fixes"): fallen bike settles (#6, `8864198`; Will asked whether it should stand back up or stay lying), wreck rule (#7, `4aeda6a`, fix needed: see the review note).
-3. **Agent 2** ("Port v3 voice and radio bundles"): a real harbor with people (#4).
-   **Agent 3** ("Guard rails and crest jump", from 13:10Z): guard rails at drop-offs past 3 m (#1) on main (agent 1's patch, checked and pushed by agent 3), then stopped. The coastal crest jump (#5) was dropped by Will at 13:18Z ("Forget about the jump"): the crest stays as it is.
-   **Agent 4** ("South Beach jetty and dock", from 13:10Z): the jetty and dock for the starter boats (#9).
-   A second PC session may bake the staff motion clips once the PC FPS runs finish.
-4. Every push gets the lead dev review. Everyone stops at $400 of the $500 weekly Duet credit ($273 at 12:50Z).
-5. Then Realism L1 and the rest of Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`).
-6. Later: the Pad Haptics switch in the menu does nothing; no controller vibration exists anywhere yet (found by agent 1, 2026-12-20).
-
 ## Will's answers to the decisions (2026-12-20 12:50Z) and who builds them
 
 Will: "1. Add gard rails. 2. I'm happy with the fps. 3. Let's leave it for now. 4. We need to make it feel like a real harbor with people. 5. Make it a cool jump. 6. Make it settle. 7. Make up something that makes sense for what we have going here. 8. Make a jetty and dock for them. 9. Use it." (His 8 = the dock item, his 9 = mechanics crouching.)
@@ -65,7 +78,7 @@ Will: "1. Add gard rails. 2. I'm happy with the fps. 3. Let's leave it for now. 
 | 2 | Downtown Medium ~57 FPS | Happy with it | Nothing; closed | - |
 | 3 | Bikes turn wider at speed | Leave it for now | Nothing; closed for now | - |
 | 4 | No pedestrians in the Harbor | Make it feel like a real harbor with people | Footpaths beside the Harbor's streets and along the quays (option a), then harbor life: dock workers, fishermen and walkers on the quays by day, fewer at night, using the existing pedestrian and staff systems; `pedestrian.coverage` passes | Agent 2 |
-| 5 | Sharp coastal ring hilltop flips the street bike | Make it a cool jump | Shape the crest near (200, 21, -698) into a deliberate jump: a kicker and a long downhill landing, so cars and bikes fly and land upright at road speed; traffic still drives it; a Drive check that the street bike lands | Dropped by Will (13:18Z, "Forget about the jump"). The crest stays as it is, so the street bike can still flip there westbound |
+| 5 | Sharp coastal ring hilltop flips the street bike | "Make it a cool jump", then "Forget about the jump" (13:18Z) | Nothing; the crest stays as it is | - |
 | 6 | A fallen bike rocks by itself | Make it settle | **Done** (agent 1, 2026-12-20): a bike that goes over while nearly stopped switches its balance assist for heavy damping, so it rises once (its centre of mass sits below the wheels, which is what made it rock) and stops upright within about 1.5 s; the flip key still rights it at once; `-Stage Drive` checks it settles | Agent 1 |
 | 7 | How long wrecks stay | Our call | **Done** (agent 1, 2026-12-20): the rule below, as its own module `modules/vehicle/wreck_tow.gd` (added in `core/main.gd`, checks once a second). "In sight" = within 150 m of the player, or inside the camera view within 600 m. A roadblock holds wrecks within 45 m of it; a search holds wrecks within 60 m of the last known position while the police have lost sight. Only wrecked vehicles are towed, so the last-driven car goes only once wrecked and out of sight. Traffic cars (no `wrecked` field) are skipped; 4aeda6a stopped at them, fixed in the next commit. `wreck_tow_audit` 16 (includes a traffic car) | Agent 1 |
 | 9 | No dock for the South Beach boats | Make a jetty and dock | **Done** (agent 4, 2026-12-20): `core/world/south_beach_jetty.gd`, built from `core/main.gd`. A 40 m timber pier with railings runs from the sand below the coastal ring road (x 475, z 697) past the surf line, a gangway steps down to a 32 m floating dock (top 0.5 m above the sea), and the speedboat, jetski and Mini-Sub lie along its south face, bows east, starboard side in, so getting out lands on the dock. Pilings, floats, cleats and four lamp posts are visual only; 5 merged draws, about 3.9k triangles, culled past 480 m, no script cost. `starter_fleet_audit` 33: jetty clear of roads and buildings, each boat at its berth and still there after 300 running frames, each exit on the dock, and a walk from each exit back to the sand | Agent 4 |
@@ -93,7 +106,7 @@ Not on the list and so not asked: the 10 s wait before traffic turns back from a
 11. Police roadblock: get 3 stars, drive along a long road and meet the roadblock ahead (two cruisers, lights, a gap), thread the gap, then try stopping at it (bust).
 12. Will's drive test: the city grid both ways, the raised `city_st_s200` west end, buses facing forward, `town_bus` clearance downtown (was -0.079 m, measured from the model, so it needs the art), Hot Cargo, police evade and bust, garage upgrades, and the new police reactions (witnesses calling it in, police searching, stars cooling off while hidden).
 13. Staff motion clips (Will, 2026-12-20: "Use it", mechanics crouch included): bake `TALK_LOOP`, `POINT_LOOP`, `HANDS_UP_LOOP`, `COWER_LOOP`, `HAND_OVER_LOOP` and `CROUCH_WRENCH_LOOP` (and `LEAN_LOOP` for later roles) into `scripts/pedestrian_clips.gd` the same way as the five Quaternius clips (32 samples, 13 channels; check the CC0 Universal Animation Library first). No other code change is needed; `staff_motion_audit` then lists fewer missing clips. Look at a clerk talking, a clerk alarm (hands up, then cower), a cargo pickup hand-over and a mechanic resting crouched; if mechanics should stand instead, drop `base_motion` from the mechanic's entry in `StaffManager.LOOKS`.
-14. After the decision work lands: look at the new guard rails (city street west end, bridges), jump the coastal crest by car and by street bike, knock a bike over and watch it settle, leave a wreck and come back after 3+ minutes, walk the Harbor quays (people, footpaths), and use the South Beach jetty (get in and out of each boat).
+14. After the decision work lands: look at the new guard rails (city street west end, bridges), knock a bike over and watch it settle, leave a wreck and come back after 3+ minutes, walk the Harbor quays (people, footpaths), and use the South Beach jetty (get in and out of each boat).
 
 ## Rules (Will, 2026-12-19/20)
 

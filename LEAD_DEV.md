@@ -40,7 +40,7 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 
 Done and merged to main 2026-12-20: one money balance, one police system, one HUD, one garage (overhaul), road rework, police reactions (Sprint 08 part 1).
 
-## Agents working on main (2026-12-20 night)
+## Agents working on main (2026-12-20; all stopped at 13:35Z, see `HANDOFF.md` "Where things stand")
 
 | Agent | Owns (don't edit while it works) | Queue |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 | Police reactions (merge) | Merged `91ab71e`. Roadblocks (`b82472e`) and bystanders reporting knockdowns (`e2e72af`) on main 2026-12-20, awaiting Will's drive |
 | Lighter downtown models or textures if the DJ costs frames | Not needed so far (DJ work moved off the main thread); offer options only if the PC shows a cost |
 | Second agent, third agent (lead dev) | Running |
-| Decisions (12:50Z): guard rails at drop-offs, real harbor with people, coastal crest as a jump, fallen bike settles, wreck rule (our call), South Beach jetty and dock, mechanics crouch | Answers and the wreck rule in `HANDOFF.md`. Agent 1: settle, wrecks. Agent 2: harbor. Agent 3: rails, jump. Agent 4: jetty. Crouch waits for the PC clips. Downtown Medium FPS accepted; bikes at speed left as is |
+| Decisions (12:50Z): guard rails at drop-offs, real harbor with people, coastal crest as a jump, fallen bike settles, wreck rule (our call), South Beach jetty and dock, mechanics crouch | On main: bike settle `8864198`, wreck rule `4aeda6a`/`7cb84c5`, rails `f347395`, jetty `c39bd7f`, crouch clip `34b6c56`. Harbor unfinished (patch in the project files). Jump dropped by Will. Open: fallen bike stands up or stays down. Awaiting Will's PC |
 | His Gemini chat for the lead dev | Not read: the share site can't be opened from the cloud browser and his Chrome isn't connected. Paste the text or save it in the project files |
 
 ## Open list (from Will's playtest, 2026-12-19; all on main since the 2026-12-20 merge)
