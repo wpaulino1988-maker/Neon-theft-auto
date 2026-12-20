@@ -1,6 +1,6 @@
 # NTA project plan
 
-Adopted 2026-12-19. Updated at pushed checkpoint **`d68dcde`** (`main...origin/main`). Read [GEMINI.md](GEMINI.md) and [HANDOFF.md](HANDOFF.md) for the current state. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
+Adopted 2026-12-19. Updated 2026-12-20 at main **`9751aef`** by the lead dev reviewer; [LEAD_DEV.md](LEAD_DEV.md) has the open requests and [HANDOFF.md](HANDOFF.md) the next steps and decisions for Will. Read [GEMINI.md](GEMINI.md) and [HANDOFF.md](HANDOFF.md) for the current state. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
 ## What the player should feel
 
@@ -27,14 +27,16 @@ The bar for every visual and realism change is **Red Dead Redemption 2 / GTA VI 
 | 02 · P0.2 | Physical surfaces | **Complete** (`2e6677a`) | Zero Roads failures; full visual captures; dry Marina verified in `7f9b7e4` |
 | 03 · P1.1 | Vehicle integrity & road/world fixes | **Complete** (`7f9b7e4`) | 4 retired models removed; `35` playable (`30` imported + `5` built-in); `0.8m` volumetric road/junction decks; Airfield reroutes; duplicate grey roads removed; `Roads 111,000/111,000`; `Vehicles 826/826` |
 | 04 · P1.2 | Performance & real-world look/feel | **Complete** (`d68dcde`) | Windows PC Forward+ **~60 FPS** (`gpu_ms 9.75–9.81 ms`, `cpu_rt 1.96–2.06 ms`); `check -Audit` **8/8** (`tris=458,816`, `meshes=766`); `Roads 111k/111k` (0 leaks); `Vehicles 826/826` (0 leaks); `visual_test` **20/20** (0 errors, 0 warnings) |
-| C1 | Cleanup: unused addons, dead scripts, legacy traffic node, stale docs | **In review** (branch `cleanup/remove-unused-addons-and-dead-code`) | `check.cmd`, `-Audit 8/8`, `visual_test 20/20` unchanged |
-| C2 | Merge doubled systems: one police+pursuit (`PoliceModule` + `PursuitDirector`), one garage (`GarageModule` + `GarageUpgradeStation`), one HUD/radar (`CoreHUD` + `JobHUD`/`NeonRadar`), one cash source (`GameSession.cash` vs `PlayerEconomy`) | **Done on branch, awaiting PC test** (2026-12-19) | Same audits; jobs, pursuit, garage and save/reload still work; see `docs/PC_TEST_PLAN.md` |
-| R1 | Roads: district cross streets become real `RoadSpline3D` roads; invisible slabs and ghost lanes removed | **Done on branch, awaiting PC test** | `road_graph_audit`, `demo_audit -Stage Roads`, `road_clearance_audit`, drive Estates/Suburbs |
-| 03 follow-up · P0.3 | Two-way repaired-road playtest | After C2 | Extend `tests/demo/vehicles.gd` + live human drive both directions (dry day, then rain at night) |
-| 05 | Handling and chase camera | After P0.3 | Distinct class feel, progressive steering and braking, suspension, weight transfer, wet grip. Test reverse, corners, impacts, occlusion, recovery, sound and vibration |
+| C1 | Cleanup: unused addons, dead scripts, legacy traffic node, stale docs | **Complete** (merged to main 2026-12-20) | Old branch kept as history only |
+| C2 | Merge doubled systems: one police+pursuit (`PoliceModule` + `PursuitDirector`), one garage (`GarageModule` + `GarageUpgradeStation`), one HUD/radar (`CoreHUD` + `JobHUD`/`NeonRadar`), one cash source (`GameSession.cash` vs `PlayerEconomy`) | **On main** (merged 2026-12-20, `b97549e`), awaiting Will's play test | Same audits; jobs, pursuit, garage and save/reload still work; see `docs/PC_TEST_PLAN.md` |
+| R1 | Roads: district cross streets become real `RoadSpline3D` roads; invisible slabs and ghost lanes removed | **On main** (plus the road rework `c0adff4`, `f6f0dfb`), awaiting Will's drive | `road_graph_audit` (80 nodes, 1 piece), `demo_audit -Stage Roads` (1 art-only miss of 113,467), `road_clearance_audit`; ledge drop-offs past 3 m are Will's call |
+| 03 follow-up · P0.3 | Two-way repaired-road playtest | Next for agent 1 after Sprint 05 | Extend `tests/demo/vehicles.gd` + live human drive both directions (dry day, then rain at night) |
+| 05 | Handling and chase camera | **In progress** (agent 1): real top speeds, scooter spin-out and McLaren braking fixed (`28a576d`), per-vehicle engine sounds (`72b3e2b`); chase camera next | Distinct class feel, progressive steering and braking, suspension, weight transfer, wet grip. Test reverse, corners, impacts, occlusion, recovery, sound and vibration |
 | 06 | Character movement | Pending | Responsive starts, turns and stops, planted feet on slopes and curbs, blended animation, aligned seats and clear exits |
 | 07 | Traffic and pedestrians | Pending | Signals, anticipation, blocked-route recovery, district and time-based density, routines and hazard reactions |
-| 08 | Police and world reactions | In progress (witnesses, search, loss of sight and de-escalation on main 2026-12-20; roadblocks not started) | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
+| 08 | Police and world reactions | In progress (witnesses, search, loss of sight and de-escalation on main 2026-12-20; junction intercepts `21684a9`; roadblocks not started, agent 2 queue) | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
+| V1 | Voice NPCs, radio and staff (Will's bundles) | **On main, awaiting PC** | Voice bundle with Will's four changes `93c34ec`, v3 `21684a9`, 6-station radio `d1c45a1`, staff `ca59ff5`; audits voice 75, radio 23, staff 29, police_pursuit 21 |
+| W1 | Weather performance (Will's patch) | **On main, awaiting PC** | `9751aef`, weather_perf 21; GPU gain needs the PC |
 | 09 | Environment | Pending | Smooth weather transitions, wet materials and sound, wildlife, day/night routines and persistent consequences |
 | 10 | Integrated gameplay | Pending | Complete the playtest above, including economy, jobs, pursuit and garage progression |
 

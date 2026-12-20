@@ -31,36 +31,73 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 
 Ideas for animals, everyday objects and routines, by area, with easy wins first: **[docs/IMMERSION_LIST.md](docs/IMMERSION_LIST.md)** (source of truth; Will's "Neon Theft Auto immersion list" page matches it).
 
-## Priority order
+## Priority order (updated 2026-12-20 night by the lead dev reviewer)
 
-1. **Open items in `HANDOFF.md`**, in its order (Low regression check, buses, Downtown CPU stutter, Estates hitch, pedestrians, Will's 5-minute drive).
-2. ~~Merge doubled systems~~ done and merged to main 2026-12-20: one money balance, one police system, one HUD, one garage.
-3. **P0.3** two-way road playtest.
-4. **Realism L1** (image & lighting) alongside **Sprint 05** handling & chase camera.
-5. Sprints 06–10 per `PROJECT_PLAN.md`.
+1. **Will's PC check** in `HANDOFF.md` "Needs Will's PC": nothing below counts as done until it runs there (rule 2).
+2. **Open requests from 2026-12-20** (table below), in the owners' queues: agent 1 Sprint 05 chase camera then P0.3 drive checks; agent 2 Downtown Medium slow frames, pedestrian coverage, police roadblocks.
+3. **Decisions for Will** in `HANDOFF.md` (look or feel changes): nobody builds them until he picks.
+4. **Realism L1** (image & lighting), then Sprints 06, 07, 09, 10 per `PROJECT_PLAN.md`.
 
-## Open list (from Will's playtest, 2026-12-19)
+Done and merged to main 2026-12-20: one money balance, one police system, one HUD, one garage (overhaul), road rework, police reactions (Sprint 08 part 1).
+
+## Agents working on main (2026-12-20 night)
+
+| Agent | Owns (don't edit while it works) | Queue |
+| --- | --- | --- |
+| 1 "Code overhaul and road fixes" | vehicle scripts, `core/camera/camera_rig.gd`, `tests/demo/handling.gd` | Sprint 05 handling and chase camera, P0.3 drive checks |
+| 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Downtown Medium slow frames, pedestrian coverage, police roadblocks |
+| 3 Lead dev reviewer | this file, `HANDOFF.md`, `PROJECT_PLAN.md` | Reviews every push to main; writes up breaks; fixes only a blocking break once its owner is finished |
+| PC sessions (Will's "NTA the game" and the debug check) | settings Medium preset, committing `tests/*.gd.uid` | GPU, window and art checks only |
+
+Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% of any usage limit.
+
+## Lead dev review checklist (every push to main)
+
+- Builds: `--check-only` and `compile_audit`; every `tests/*_audit.tscn` prints its own `PASS <name>:` line (run uncapped: see the note on `check.cmd -Audit` below).
+- Claims in the commit message and `HANDOFF.md` match the code and the test numbers.
+- Nothing lost: police reactions (Sprint 08), staff, Will's voice rules, 60 FPS settings (`d68dcde`, vehicle LOD bias 0.5), Medium option D, bus fix (`town_bus` off `BACKWARDS_MODELS`), road rework, handling calibration.
+- No binaries or personal audio in Git (`.ogg`, `.wav`, `.glb`, models, music, podcasts); `.import` records are fine.
+- No new draw or script cost without a number from the FPS gate.
+- Will's standing rules: one version on main, no new branches; voice chat opt-in (a default start downloads nothing and starts no process); `llama -t 2`; hard intent rules (bribe only at 1-2 stars and affordable, let-go never above 2 stars, one discount per shop per game day at most 15%, talking never cancels an alarm or a witness call); police chase lines ready-made only, 12 s apart across all units; bark cache only for NPCs on foot while the player is on foot and not wanted, never while driving or chased; the radio AI DJ may use the model while driving when voice chat is on; anything that changes the look or feel is Will's call.
+- Known test gap (2026-12-20): `tools\check.cmd -Audit` stops each audit after 300 frames and only demands a PASS line from `road_graph_audit`, so `police_pursuit_audit` (~600 frames) and `staff_npc_audit` (~5,000) are cut off and still reported as passing. `demo_audit -Stage Legacy` runs them to the end. Until `check.ps1` is fixed, trust `demo_audit -Stage Legacy` for those two.
+
+## Open requests (Will, 2026-12-20)
+
+| Request | State |
+| --- | --- |
+| NPC list for shops and buildings | Done: `docs/NPC_LIST.md` (`59909d5`) |
+| Build the four staff setups (cargo contact, mechanic, precinct, counter clerk) | On main `ca59ff5`, headless audit 29 checks. Idle pose only until the PC imports talk/lean/hand-over clips. Awaiting Will's look on the PC |
+| Voice NPC AI + smarter police bundle with his four changes | On main `93c34ec`; rules verified in code by the reviewer. Awaiting PC |
+| Voice v3 (keep chase lines ready-made; bark cache for every NPC on foot) | On main `21684a9`. Awaiting PC |
+| 6-station radio v4 ("Let the AI DJ run") | On main `d1c45a1`. Awaiting PC FPS check with the DJ talking |
+| Handling: fix all, real-life speeds | On main `28a576d`. Feel decision open (bikes turn wider at speed). Awaiting Will's drive |
+| Per-vehicle engine sounds (immersion audio v3) | On main `72b3e2b`. The 19 `.ogg` files must be copied on the PC from his zip (never in Git) |
+| Weather performance patch | On main `9751aef`. GPU gain needs the PC |
+| Police reactions (merge) | Merged `91ab71e`. Roadblocks not started (agent 2 queue) |
+| Lighter downtown models or textures if the DJ costs frames | Not needed so far (DJ work moved off the main thread); offer options only if the PC shows a cost |
+| Second agent, third agent (lead dev) | Running |
+| His Gemini chat for the lead dev | Not read: the share site can't be opened from the cloud browser and his Chrome isn't connected. Paste the text or save it in the project files |
+
+## Open list (from Will's playtest, 2026-12-19; all on main since the 2026-12-20 merge)
 
 | Item | State |
 | --- | --- |
-| Road / junction ledges (car floats, invisible boxes, can't drive back on) | Fixed on branch: sloped shoulders, and the district "ghost street" slabs replaced by real roads. Awaiting Will's test |
-| Game "too buggy, not fun, not real life" (Will, 2026-12-19) | Overhaul on branch: doubled systems merged, overlapping HUD text fixed, police chase cars spawn on roads, car top speeds per class, traffic slows for turns. Awaiting test |
-| 27 FPS on the PC run (was ~60 after P1.2) | Likely the vehicle LOD bias change in 102737c; reverted to 0.5 except the player's car. Confirm with the FPS A/B in the test plan |
-| Car wash in junction at Open Coast; gas stations out in grass | Fixed on branch (set back + driveway), awaiting test |
+| Road / junction ledges (car floats, invisible boxes, can't drive back on) | On main: sloped shoulders, ghost slabs replaced by real roads, road rework. Drop-offs past 3 m (`city_st_s200` west end, bridges) are a decision for Will. Awaiting his drive |
+| Game "too buggy, not fun, not real life" | Overhaul on main (one money, police, HUD, garage). Awaiting test |
+| 27 FPS on the PC run | LOD bias back to 0.5; Low 1600x900 60 FPS on the PC at `847b2b1`. Medium downtown ~57 FPS after option D |
+| Car wash in junction at Open Coast; gas stations out in grass | On main (set back + driveway), awaiting test |
 | Red & blue motorcycle wheels misaligned, spins | Wheels centred, awaiting test. If still broken, get the bike's name |
-| BMW E36 backwards (driven and traffic) | Fixed on branch, awaiting test |
-| Pedestrians off sidewalks | Fixed on branch (sidewalk walking), awaiting test |
-| Pickup rear polygons mashed | LOD change on branch; if still mashed on High graphics, the model file is damaged |
-| Fish poke out of water | Fixed on branch, awaiting test |
-| Silent ambience | Ambience scripts wired on branch, awaiting test |
-| Real world sounds: 4 beds, 5 place/driving loops, bird x4, owl x2, frog x2, seagull x3, siren x2, horn x2, splash x3 | Will rejected the procedural pack (too fake) and is sourcing real recordings (CC0 Freesound / Pixabay) from a search list Claude gave him. When files arrive: convert to WAV/OGG, rename to slot names, zip for `_audio_inbox`. Procedural pack (`tools/gen_world_audio.py`) stays as fallback |
+| BMW E36 backwards | On main, awaiting test |
+| Pedestrians off sidewalks | On main, plus dry paved spots (`1121ea8`); headless Population still 1 coverage miss (agent 2 queue) |
+| Pickup rear polygons mashed | LOD change on main; if still mashed on High, the model file is damaged |
+| Fish poke out of water | On main, awaiting test |
+| Silent ambience | Ambience scripts wired; 40 immersion OGGs installed on the PC only (`beaca01`). Awaiting Will's ear check |
+| Real world sounds | Immersion pack recordings installed locally on the PC; slot list in `docs/SOUND_LIST.md`. Awaiting Will's ear check |
 | Fish turning ripples (Will's idea) | Not started — polish backlog |
 
-## Road audit (resumed 2026-12-19 22:40)
+## Road audit
 
-Fixed on the branch: the 7 districts' straight cross streets were invisible 14 m collider slabs at the district base height plus graph-only lanes (traffic, sidewalks, junction pads, the map and Hold-R recovery all used them across lawns, beaches and water). `BaseIslandWorld._build_district_cross_streets()` now builds them as real `RoadSpline3D` roads on dry land only (terrain >= 0.75, runs >= 40 m, river band skipped, no lengthwise overlap with arterials); slabs and ghost lanes are removed.
-
-Still to review after the PC run: anything `road_clearance_audit` lists, junction pads on the new crossings, traffic on the new streets.
+District cross streets are real `RoadSpline3D` roads (invisible slabs gone), then the road rework (`c0adff4`, `f6f0dfb`) built the city grid east of the river; details in `docs/ROADS_LAYOUT_HANDOFF.md`. Still to review on the PC: junction pads on the new crossings, traffic on the new streets.
 
 ## Asset audit (2026-12-19)
 
