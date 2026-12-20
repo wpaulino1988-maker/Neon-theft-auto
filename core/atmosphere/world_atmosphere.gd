@@ -26,6 +26,8 @@ var _update_accum: float = 0.0
 var _last_hours: float = -1.0
 var _last_weather: String = ""
 var _last_applied_quality: String = ""
+var _last_volfog_want: bool = false
+var _volfog_want_initialized: bool = false
 
 var storm_intensity: float = 0.0
 var storm_darken: float = 0.0
@@ -113,16 +115,20 @@ func _ensure_nodes() -> void:
 	_env.fog_height_density = 0.0012
 	var in_editor := Engine.is_editor_hint()
 	var is_low := _is_low_quality()
+	var is_high := _get_quality_preset() == "high"
 	_env.glow_enabled = (not in_editor) and (not is_low)
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	_env.glow_hdr_threshold = 1.10
 	_env.glow_intensity = 0.45
 	_env.glow_bloom = 0.12
 	_env.sdfgi_enabled = false
-	_env.volumetric_fog_enabled = (not in_editor) and (not is_low)
+	var want_volfog: bool = _should_enable_volumetric_fog()
+	_env.volumetric_fog_enabled = want_volfog
+	_last_volfog_want = want_volfog
+	_volfog_want_initialized = true
 	_env.volumetric_fog_density = lerpf(0.0010, 0.014, storm_intensity)
 	_env.volumetric_fog_anisotropy = 0.65
-	_env.volumetric_fog_length = 180.0
+	_env.volumetric_fog_length = 180.0 if is_high else 110.0
 	_env.volumetric_fog_detail_spread = 2.0
 	_sun.shadow_bias = 0.08 if is_low else 0.04
 	_sun.shadow_normal_bias = 2.0 if is_low else 1.35
@@ -273,7 +279,11 @@ func apply_state(hours: float, weather: String) -> void:
 	_env.fog_height = 1.0
 	_env.fog_height_density = 0.0055 if weather == "rain" else (0.0032 if weather == "overcast" else 0.0012)
 	_env.fog_density = 0.00105 if weather == "rain" else (0.00058 if weather == "overcast" else lerpf(0.00038, 0.00014, day_amt))
-	_env.volumetric_fog_enabled = (not Engine.is_editor_hint()) and (not _is_low_quality())
+	var want_volfog: bool = _should_enable_volumetric_fog()
+	if not _volfog_want_initialized or want_volfog != _last_volfog_want:
+		_env.volumetric_fog_enabled = want_volfog
+		_last_volfog_want = want_volfog
+		_volfog_want_initialized = true
 	_env.volumetric_fog_density = lerpf(0.0010, 0.014, storm_intensity)
 	_env.volumetric_fog_anisotropy = 0.65
 	_env.ambient_light_energy = lerpf(0.045, 0.38, day_amt) * lerpf(1.0, 0.72, storm_intensity)
@@ -297,6 +307,9 @@ func get_world_night() -> float:
 func get_storm_intensity() -> float:
 	return storm_intensity
 
+func get_lightning_flash() -> float:
+	return lightning_flash
+
 func get_world_environment() -> WorldEnvironment:
 	return _env_node
 
@@ -314,7 +327,11 @@ func set_storm_intensity(intensity: float, overcast_blend: float = -1.0) -> void
 	if _sky_mat != null:
 		_sky_mat.set_shader_parameter("storm_darken", storm_darken)
 	if _env != null:
-		_env.volumetric_fog_enabled = (not Engine.is_editor_hint()) and (not _is_low_quality())
+		var want_volfog: bool = _should_enable_volumetric_fog()
+		if not _volfog_want_initialized or want_volfog != _last_volfog_want:
+			_env.volumetric_fog_enabled = want_volfog
+			_last_volfog_want = want_volfog
+			_volfog_want_initialized = true
 		_env.volumetric_fog_density = lerpf(0.002, 0.018, storm_intensity)
 		_env.volumetric_fog_anisotropy = 0.65
 	if _sun != null:
@@ -356,12 +373,25 @@ func _get_quality_preset() -> String:
 func _is_low_quality() -> bool:
 	return _get_quality_preset() == "low"
 
+func _should_enable_volumetric_fog() -> bool:
+	if Engine.is_editor_hint():
+		return false
+	var quality := _get_quality_preset()
+	if quality == "low":
+		return false
+	if quality == "high":
+		return true
+	# Medium: storms-only volumetric fog (clear weather uses analytical distance/height fog).
+	# On above 0.05, off below 0.03, so it can't flicker at the edge of a storm.
+	return storm_intensity > (0.03 if _last_volfog_want else 0.05)
+
 func _apply_quality_preset() -> void:
 	if Engine.is_editor_hint() or _sun == null or _env == null:
 		return
 	var quality := _get_quality_preset()
 	_last_applied_quality = quality
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	var want_volfog: bool = _should_enable_volumetric_fog()
 	match quality:
 		"low":
 			_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -375,6 +405,7 @@ func _apply_quality_preset() -> void:
 				_env.sky.radiance_size = Sky.RADIANCE_SIZE_128
 			_env.glow_enabled = false
 			_env.volumetric_fog_enabled = false
+			_env.volumetric_fog_length = 110.0
 			_env.ssr_enabled = false
 			_env.ssao_enabled = false
 			_env.ssil_enabled = false
@@ -394,6 +425,7 @@ func _apply_quality_preset() -> void:
 			_env.glow_bloom = 0.15
 			_env.glow_hdr_threshold = 1.08
 			_env.volumetric_fog_enabled = true
+			_env.volumetric_fog_length = 180.0
 			_env.sdfgi_enabled = false
 			_env.ssr_enabled = true
 			_env.ssr_max_steps = 48
@@ -423,10 +455,13 @@ func _apply_quality_preset() -> void:
 			_env.glow_intensity = 0.45
 			_env.glow_bloom = 0.12
 			_env.glow_hdr_threshold = 1.12
-			_env.volumetric_fog_enabled = true
+			_env.volumetric_fog_enabled = want_volfog
+			_env.volumetric_fog_length = 110.0
 			_env.sdfgi_enabled = false
 			# Option D (Will's pick, 2026-12-20): SSR (~2.6 ms GPU) and SSAO (~1.2 ms)
 			# off on Medium to reach ~60 FPS at 1080p.
 			_env.ssr_enabled = false
 			_env.ssao_enabled = false
 			_env.ssil_enabled = false
+	_last_volfog_want = want_volfog
+	_volfog_want_initialized = true

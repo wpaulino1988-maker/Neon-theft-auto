@@ -34,6 +34,10 @@ var _blend_wind: float = 0.2
 var _wind_velocity: Vector3 = Vector3(3.0, 0.0, 1.5)
 var _local_storm_intensity: float = 0.0
 var _spotlight_scan_accum: float = 0.0
+var _last_pushed_wind_vel: Vector3 = Vector3.INF
+var _last_pushed_wind_str: float = -1.0
+var _last_pushed_storm_int: float = -1.0
+var _last_pushed_overcast: float = -1.0
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -220,8 +224,12 @@ func _process(delta: float) -> void:
 		base_dir = storm_cell.drift_velocity.normalized()
 	var wind_speed := lerpf(3.35, 16.0, _blend_wind)
 	_wind_velocity = _wind_velocity.lerp(base_dir * wind_speed, clampf(dt * 0.8, 0.0, 1.0))
-	RenderingServer.global_shader_parameter_set(&"world_wind_velocity", _wind_velocity)
-	RenderingServer.global_shader_parameter_set(&"world_wind_strength", _blend_wind)
+	if not _last_pushed_wind_vel.is_finite() or _wind_velocity.distance_squared_to(_last_pushed_wind_vel) > 0.0004:
+		_last_pushed_wind_vel = _wind_velocity
+		RenderingServer.global_shader_parameter_set(&"world_wind_velocity", _wind_velocity)
+	if absf(_blend_wind - _last_pushed_wind_str) > 0.002:
+		_last_pushed_wind_str = _blend_wind
+		RenderingServer.global_shader_parameter_set(&"world_wind_strength", _blend_wind)
 
 	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
 	var cam_pos := cam.global_position if cam != null else Vector3.ZERO
@@ -232,7 +240,10 @@ func _process(delta: float) -> void:
 		rain_rig.set_wind_intensity(_blend_wind)
 
 	if _atmosphere != null and _atmosphere.has_method("set_storm_intensity"):
-		_atmosphere.call("set_storm_intensity", _local_storm_intensity, _blend_overcast)
+		if absf(_local_storm_intensity - _last_pushed_storm_int) > 0.002 or absf(_blend_overcast - _last_pushed_overcast) > 0.002:
+			_last_pushed_storm_int = _local_storm_intensity
+			_last_pushed_overcast = _blend_overcast
+			_atmosphere.call("set_storm_intensity", _local_storm_intensity, _blend_overcast)
 
 func get_wind_velocity() -> Vector3:
 	return _wind_velocity

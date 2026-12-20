@@ -11,6 +11,7 @@ uniform float detail_scale : hint_range(0.5, 16.0) = 3.8;
 uniform float coverage : hint_range(0.0, 1.0) = 0.58;
 uniform float edge_softness : hint_range(0.05, 0.95) = 0.45;
 uniform float night_darken : hint_range(0.0, 1.0) = 0.0;
+uniform bool single_octave = false;
 
 void fog() {
 	vec3 centered = UVW * 2.0 - 1.0;
@@ -22,10 +23,13 @@ void fog() {
 	float height_mask = bottom_fade * top_fade;
 
 	vec3 p1 = UVW * noise_scale + wind_velocity * TIME;
-	vec3 p2 = UVW * detail_scale + wind_velocity * TIME * 1.65 + vec3(0.37, 0.19, 0.53);
 	float n1 = texture(noise_tex, p1).r;
-	float n2 = texture(noise_tex, p2).r;
-	float n = n1 * 0.68 + n2 * 0.32;
+	float n = n1;
+	if (!single_octave) {
+		vec3 p2 = UVW * detail_scale + wind_velocity * TIME * 1.65 + vec3(0.37, 0.19, 0.53);
+		float n2 = texture(noise_tex, p2).r;
+		n = n1 * 0.68 + n2 * 0.32;
+	}
 
 	float thresh = 1.0 - coverage;
 	float cloud = smoothstep(thresh - 0.18, thresh + 0.24, n);

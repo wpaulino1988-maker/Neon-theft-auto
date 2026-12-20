@@ -30,6 +30,14 @@ var _next_thunder_idx: int = 0
 var _last_thunder_stream_idx: int = -1
 var _warned_missing_thunder: bool = false
 
+var _atmosphere: Node = null
+var _sm: Node = null
+var _last_pushed_density: float = -1.0
+var _last_pushed_coverage: float = -1.0
+var _last_pushed_night: float = -1.0
+var _last_single_octave: bool = false
+var _single_octave_applied: bool = false
+
 var _target_strength: float = 0.0
 var _current_strength: float = 0.0
 var _fade: float = 0.0
@@ -45,9 +53,30 @@ static var _shared_noise_tex: NoiseTexture3D = null
 
 func _ready() -> void:
 	_rng.randomize()
+	_sm = get_node_or_null("/root/SettingsManager")
+	if _sm != null and _sm.has_signal("changed"):
+		if not _sm.is_connected("changed", _on_settings_changed):
+			_sm.connect("changed", _on_settings_changed)
+	if get_tree() != null:
+		_atmosphere = get_tree().get_first_node_in_group(&"world_atmosphere")
 	_ensure_lightning_light()
 	_ensure_thunder_audio()
 	_lightning_timer = _rng.randf_range(lightning_min_interval, lightning_max_interval)
+
+func _on_settings_changed() -> void:
+	_apply_quality_to_fog()
+
+func _apply_quality_to_fog() -> void:
+	if _fog_mat == null:
+		return
+	var quality := "medium"
+	if _sm != null and _sm.has_method("get_effective_quality"):
+		quality = str(_sm.call("get_effective_quality"))
+	var use_single: bool = quality != "high"
+	if not _single_octave_applied or use_single != _last_single_octave:
+		_fog_mat.set_shader_parameter("single_octave", use_single)
+		_last_single_octave = use_single
+		_single_octave_applied = true
 
 func _ensure_fog_volume() -> void:
 	if _fog_volume != null:
@@ -63,6 +92,9 @@ func _ensure_fog_volume() -> void:
 	_fog_mat.set_shader_parameter("noise_tex", _get_or_create_noise_tex())
 	_fog_mat.set_shader_parameter("density", 0.0)
 	_fog_mat.set_shader_parameter("lightning_emission", 0.0)
+	_last_pushed_density = 0.0
+	_single_octave_applied = false
+	_apply_quality_to_fog()
 	_fog_volume.material = _fog_mat
 	add_child(_fog_volume)
 
@@ -203,11 +235,23 @@ func _process(delta: float) -> void:
 	if _fog_volume != null:
 		_fog_volume.visible = eff > 0.001
 	if _fog_mat != null and eff > 0.001:
-		_fog_mat.set_shader_parameter("density", max_density * eff)
-		_fog_mat.set_shader_parameter("coverage", lerpf(0.42, 0.68, eff))
-		var atmo_n := get_tree().get_first_node_in_group(&"world_atmosphere")
-		if atmo_n != null and atmo_n.has_method("get_world_night"):
-			_fog_mat.set_shader_parameter("night_darken", float(atmo_n.call("get_world_night")))
+		var target_density: float = max_density * eff
+		if absf(target_density - _last_pushed_density) > max_density * 0.005:
+			_fog_mat.set_shader_parameter("density", target_density)
+			_last_pushed_density = target_density
+		var target_coverage: float = lerpf(0.42, 0.68, eff)
+		if absf(target_coverage - _last_pushed_coverage) > 0.002:
+			_fog_mat.set_shader_parameter("coverage", target_coverage)
+			_last_pushed_coverage = target_coverage
+		if _atmosphere == null or not is_instance_valid(_atmosphere):
+			var tree := get_tree()
+			if tree != null:
+				_atmosphere = tree.get_first_node_in_group(&"world_atmosphere")
+		if _atmosphere != null and _atmosphere.has_method("get_world_night"):
+			var night_val: float = float(_atmosphere.call("get_world_night"))
+			if absf(night_val - _last_pushed_night) > 0.002:
+				_fog_mat.set_shader_parameter("night_darken", night_val)
+				_last_pushed_night = night_val
 
 	_step_lightning(dt, eff)
 	_step_pending_thunders(dt)
