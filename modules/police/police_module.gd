@@ -87,6 +87,23 @@ var _search_age := 0.0
 var _search_pos := Vector3.ZERO
 var _search_road_pos := Vector3.ZERO
 
+## Roadblocks (Sprint 08): at 3+ stars, two cruisers park across the road ahead of a driving
+## player, out of sight, with a car-width gap between them. Removed once passed, when the
+## heat drops below 3 stars or after a while (only out of sight, so nothing pops away).
+const ROADBLOCK_MIN_STARS := 3
+const ROADBLOCK_AHEAD_M := 190.0
+const ROADBLOCK_AHEAD_FAR_M := 260.0
+const ROADBLOCK_MIN_SPEED_MPS := 10.0
+const ROADBLOCK_PLAN_SEC := 2.0
+const ROADBLOCK_COOLDOWN_SEC := 20.0
+const ROADBLOCK_MAX_AGE_SEC := 75.0
+const ROADBLOCK_PASSED_M := 45.0
+const ROADBLOCK_RELEASE_M := 90.0
+var _roadblock: Dictionary = {} # {pos, dir, cruisers: Array[PoliceCruiserAgent], age}
+var _roadblock_cd := 0.0
+var _roadblock_plan_t := 0.0
+var roadblocks_set: int = 0
+
 func _ready() -> void:
 	GameSession.register_module("police", self)
 	if GameSession.crime_committed.connect(_on_crime_committed) != OK:
@@ -174,6 +191,9 @@ func _police_can_see(pos: Vector3) -> bool:
 	for c in _cruisers:
 		if is_instance_valid(c):
 			units.append(c)
+	for c_var: Variant in _roadblock.get("cruisers", []) as Array:
+		if is_instance_valid(c_var):
+			units.append(c_var as Node3D)
 	# Officers standing outside the precinct (StaffManager) watch the street too.
 	for s in get_tree().get_nodes_in_group(&"police_staff"):
 		if s is Node3D:
@@ -300,6 +320,7 @@ func _on_cruiser_release(n: Node) -> void:
 	if c == null:
 		return
 	WorldRegistry.unregister_vehicle(c)
+	c.parked = false
 	c.set_lead(false)
 	if c._ray != null:
 		c._ray.enabled = false
@@ -315,6 +336,8 @@ func _release_cruiser(cruiser: PoliceCruiserAgent) -> void:
 	var idx: int = _cruisers.find(cruiser)
 	if idx != -1:
 		_cruisers.remove_at(idx)
+	if not _roadblock.is_empty():
+		(_roadblock["cruisers"] as Array).erase(cruiser)
 	if _cruiser_pools.has(cruiser.model_id):
 		var pool: NodePool = _cruiser_pools[cruiser.model_id] as NodePool
 		pool.release(cruiser)
@@ -431,6 +454,7 @@ func clear_wanted(keep_pending_reports := false) -> void:
 		else:
 			_cruisers.remove_at(i)
 	_cruisers.clear()
+	_clear_roadblock()
 	wanted_changed.emit(0)
 
 func set_bust_paused_for_dialogue(paused: bool) -> void:
@@ -541,6 +565,7 @@ func _process(delta: float) -> void:
 
 	if _step_bust_check(delta, pawn):
 		return
+	_step_roadblock(delta, pawn)
 
 	var pursue_pos: Vector3 = pawn_pos if has_los else get_search_target()
 	for o in _officers:
@@ -596,6 +621,14 @@ func _step_bust_check(delta: float, pawn: Node3D) -> bool:
 		if is_instance_valid(c) and c._ai_lod == 0 and c.global_position.distance_squared_to(pos) <= BUST_CRUISER_DIST * BUST_CRUISER_DIST:
 			near_unit = true
 			break
+	if not near_unit and not _roadblock.is_empty():
+		for c_var: Variant in _roadblock["cruisers"] as Array:
+			if not is_instance_valid(c_var):
+				continue
+			var rc := c_var as PoliceCruiserAgent
+			if rc._ai_lod == 0 and rc.global_position.distance_squared_to(pos) <= BUST_CRUISER_DIST * BUST_CRUISER_DIST:
+				near_unit = true
+				break
 	if not near_unit and not _is_player_in_vehicle():
 		for o in _officers:
 			if is_instance_valid(o) and o.global_position.distance_squared_to(pos) <= BUST_OFFICER_DIST * BUST_OFFICER_DIST:
@@ -653,6 +686,119 @@ func _update_lod(focus_pos: Vector3) -> void:
 			o.set_ai_lod(1 if d2 >= of_lod0_sq else 0)
 			o.set_primary_shadow_enabled(not is_low or d2 <= SHADOW_DIST_SQ)
 
+func _step_roadblock(delta: float, pawn: Node3D) -> void:
+	_roadblock_cd = maxf(0.0, _roadblock_cd - delta)
+	var pawn_pos: Vector3 = pawn.global_position
+	if not _roadblock.is_empty():
+		_roadblock["age"] = float(_roadblock["age"]) + delta
+		var rb_pos: Vector3 = _roadblock["pos"]
+		var rb_dir: Vector3 = _roadblock["dir"]
+		var cars: Array = _roadblock["cruisers"]
+		var is_low: bool = SettingsManager.get_effective_quality() == "low"
+		var lod0_sq: float = CRUISER_LOD0_DIST_LOW_SQ if is_low else CRUISER_LOD0_DIST_SQ
+		for c_var: Variant in cars:
+			if is_instance_valid(c_var):
+				var c := c_var as PoliceCruiserAgent
+				c.set_ai_lod(0 if c.global_position.distance_squared_to(pawn_pos) < lod0_sq else 1)
+		var passed: bool = (pawn_pos - rb_pos).dot(rb_dir) > ROADBLOCK_PASSED_M
+		var done: bool = passed or wanted_stars < ROADBLOCK_MIN_STARS or float(_roadblock["age"]) > ROADBLOCK_MAX_AGE_SEC or cars.is_empty()
+		if done and (cars.is_empty() or pawn_pos.distance_to(rb_pos) > ROADBLOCK_RELEASE_M or not _is_on_screen(rb_pos)):
+			_clear_roadblock()
+		return
+	if _roadblock_cd > 0.0 or wanted_stars < ROADBLOCK_MIN_STARS or not has_los or not _is_player_in_vehicle():
+		return
+	_roadblock_plan_t -= delta
+	if _roadblock_plan_t > 0.0:
+		return
+	_roadblock_plan_t = ROADBLOCK_PLAN_SEC
+	var vel: Vector3 = PoliceCruiserAgent._pawn_velocity(pawn)
+	vel.y = 0.0
+	if vel.length() < ROADBLOCK_MIN_SPEED_MPS:
+		return
+	try_set_roadblock(pawn_pos, vel.normalized())
+
+## Plans and parks a roadblock ahead of `from` (travelling along `fwd`). True when one was set.
+func try_set_roadblock(from: Vector3, fwd: Vector3) -> bool:
+	if not _roadblock.is_empty():
+		return false
+	var rg := WorldRegistry.road_graph as RoadGraph
+	var plan: Dictionary = RoadblockPlanner.plan(rg, from, fwd, ROADBLOCK_AHEAD_M)
+	if not plan.is_empty() and _is_on_screen(plan["pos"] as Vector3):
+		plan = RoadblockPlanner.plan(rg, from, fwd, ROADBLOCK_AHEAD_FAR_M)
+	if plan.is_empty() or _is_on_screen(plan["pos"] as Vector3):
+		return false
+	var slots: Array[Transform3D] = RoadblockPlanner.car_slots(plan["pos"] as Vector3, plan["dir"] as Vector3, float(plan["width"]))
+	for slot: Transform3D in slots:
+		if _is_on_screen(slot.origin):
+			return false
+	var cars: Array = []
+	for slot: Transform3D in slots:
+		var spot: Vector3 = _roadblock_spot(slot)
+		if spot == Vector3.INF:
+			continue
+		var pool: NodePool = _get_cruiser_pool(CRUISER_MODEL)
+		var cruiser: PoliceCruiserAgent = pool.acquire() as PoliceCruiserAgent
+		if cruiser == null:
+			break
+		cruiser.reset_for_pursuit(spot, 0.0, self, spot + slot.basis.z)
+		cruiser.set_parked(true)
+		cars.append(cruiser)
+	if cars.is_empty():
+		return false
+	_roadblock = {"pos": plan["pos"], "dir": plan["dir"], "cruisers": cars, "age": 0.0}
+	roadblocks_set += 1
+	_emit_callout("roadblock_set", {}, 15.0)
+	return true
+
+## A parking spot on the road surface at `p` with room for a cruiser, or Vector3.INF.
+func _roadblock_spot(slot: Transform3D) -> Vector3:
+	var p: Vector3 = slot.origin
+	var w3d := get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return p + Vector3(0.0, 0.4, 0.0)
+	var space := w3d.direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 4.0, p - Vector3.UP * 4.0, PhysicsLayers.WORLD_SOLID)
+	q.collide_with_areas = false
+	var hit := space.intersect_ray(q)
+	var ground: Vector3 = (hit["position"] as Vector3) if not hit.is_empty() else p
+	if _spawn_box == null:
+		_spawn_box = BoxShape3D.new()
+		_spawn_box.size = Vector3(2.4, 1.4, 5.2)
+	var sq := PhysicsShapeQueryParameters3D.new()
+	sq.shape = _spawn_box
+	sq.transform = Transform3D(slot.basis, ground + Vector3(0.0, 1.15, 0.0))
+	sq.collision_mask = PhysicsLayers.STATIC | PhysicsLayers.VEHICLE
+	sq.collide_with_areas = false
+	if not space.intersect_shape(sq, 1).is_empty():
+		return Vector3.INF
+	return ground + Vector3(0.0, 0.4, 0.0)
+
+func _clear_roadblock() -> void:
+	if _roadblock.is_empty():
+		return
+	var cars: Array = (_roadblock["cruisers"] as Array).duplicate()
+	_roadblock = {}
+	_roadblock_cd = ROADBLOCK_COOLDOWN_SEC
+	for c_var: Variant in cars:
+		if is_instance_valid(c_var):
+			var c := c_var as PoliceCruiserAgent
+			c.set_parked(false)
+			_release_cruiser(c)
+
+func get_roadblock() -> Dictionary:
+	return _roadblock
+
+## True when the point is in front of the camera within view range (so a car placed or
+## removed there would visibly pop). With no camera (headless), nothing is on screen.
+func _is_on_screen(p: Vector3) -> bool:
+	var vp := get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	if cam == null:
+		return false
+	if cam.global_position.distance_to(p) > cam.far:
+		return false
+	return cam.is_position_in_frustum(p + Vector3.UP)
+
 func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 	has_los = false
 	var nearest: Node3D = null
@@ -663,6 +809,13 @@ func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 			if d2 < best_d2:
 				best_d2 = d2
 				nearest = c
+	for c_var: Variant in _roadblock.get("cruisers", []) as Array:
+		if is_instance_valid(c_var):
+			var rc := c_var as Node3D
+			var d2 := rc.global_position.distance_squared_to(target_pos)
+			if d2 < best_d2:
+				best_d2 = d2
+				nearest = rc
 	for o in _officers:
 		if is_instance_valid(o):
 			var d2 := o.global_position.distance_squared_to(target_pos)

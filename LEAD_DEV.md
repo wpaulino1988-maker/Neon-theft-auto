@@ -73,7 +73,7 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 | Handling: fix all, real-life speeds | On main `28a576d`. Feel decision open (bikes turn wider at speed). Awaiting Will's drive |
 | Per-vehicle engine sounds (immersion audio v3) | On main `72b3e2b`. The 19 `.ogg` files must be copied on the PC from his zip (never in Git) |
 | Weather performance patch | On main `9751aef`. GPU gain needs the PC |
-| Police reactions (merge) | Merged `91ab71e`. Roadblocks not started (agent 2 queue) |
+| Police reactions (merge) | Merged `91ab71e`. Roadblocks on main 2026-12-20, awaiting Will's drive |
 | Lighter downtown models or textures if the DJ costs frames | Not needed so far (DJ work moved off the main thread); offer options only if the PC shows a cost |
 | Second agent, third agent (lead dev) | Running |
 | His Gemini chat for the lead dev | Not read: the share site can't be opened from the cloud browser and his Chrome isn't connected. Paste the text or save it in the project files |

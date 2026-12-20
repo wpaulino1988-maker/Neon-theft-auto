@@ -1,7 +1,7 @@
 class_name PoliceCruiserAgent
 extends CharacterBody3D
 ## Pooled police cruiser (police_crown_vic) driven by PoliceModule.
-## Supports tactical squad roles (CHASER / FLANKER / BLOCKER), 5-ray context steering,
+## Supports tactical squad roles (CHASER / FLANKER / BLOCKER), parked roadblock duty, 5-ray context steering,
 ## corner-speed braking, stuck-recovery reversing, PIT flank-matching, and megaphone voice.
 
 signal officer_requested(pos: Vector3)
@@ -49,6 +49,8 @@ var _stuck_timer: float = 0.0
 var _reverse_timer: float = 0.0
 var _reverse_steer: float = 1.0
 var _last_pos: Vector3 = Vector3.ZERO
+## Parked across the road as part of a roadblock: lights flash, the car doesn't move.
+var parked: bool = false
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -148,6 +150,12 @@ func set_lead(on: bool) -> void:
 		if _blue_light != null:
 			_blue_light.visible = false
 
+func set_parked(on: bool) -> void:
+	parked = on
+	if on:
+		_speed = 0.0
+		velocity = Vector3.ZERO
+
 func set_tactical_order(role: int, target_pos: Vector3) -> void:
 	tactical_role = role
 	tactical_target = target_pos
@@ -185,6 +193,7 @@ func reset_for_pursuit(spawn_pos: Vector3, spd: float, module_ref: Node, face_po
 	tactical_role = TacticalRole.CHASER
 	tactical_target = Vector3.ZERO
 	velocity = Vector3.ZERO
+	parked = false
 	pursuit_speed = spd
 	pursuit_module = module_ref as PoliceModule
 	global_position = spawn_pos
@@ -239,6 +248,11 @@ func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
 	if not is_instance_valid(GameSession.active_pawn):
+		return
+
+	if parked:
+		if _ai_lod == 0:
+			_step_lightbar(maxf(delta, 0.001))
 		return
 
 	if _ai_lod == 1:
