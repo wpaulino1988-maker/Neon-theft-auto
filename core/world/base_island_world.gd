@@ -19,7 +19,7 @@ const ROADSIDE_STOPS := [
 	["stop_gas_dockside", "Dockworker Diesel & Gas", 0, -175.0, 622.0, 0xFF8822],
 	["stop_wash_bayfront", "Salt-Spray Auto Wash", 1, 175.0, 548.0, 0x22EEFF],
 	["stop_store_surf", "Tidewater QuickStop", 2, 655.0, 410.0, 0xFF3366],
-	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 660.0, 195.0, 0xFF8822],
+	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 726.0, 228.0, 0xFF8822], # beside the coastal ring since eastgate_ring_link was removed
 	["stop_pit_bluffs", "East Bluff Rest & Repair", 3, 846.0, -54.0, 0x33B5FF],
 	["stop_store_neon", "Afterhours Neon Liquor", 2, 535.0, -310.0, 0xFF3366],
 	["stop_wash_parkway", "Parkway Foam & Shine", 1, 255.0, -395.0, 0x22EEFF],

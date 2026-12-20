@@ -46,6 +46,7 @@ var _ai_lod: int = 0
 var _lod_accum: float = 0.0
 var _avoid_accum: float = 0.0
 var _cached_avoid_vec: Vector3 = Vector3.ZERO
+var _avoid_steer_ok: bool = true
 var _cw_accum: float = 0.0
 var _cw_blocked: bool = false
 
@@ -154,6 +155,7 @@ func reset_pooled_state() -> void:
 	_crosswalk_wait_t = 0.0
 	_avoid_accum = 0.0
 	_cached_avoid_vec = Vector3.ZERO
+	_avoid_steer_ok = true
 	_cw_accum = 0.0
 	_cw_blocked = false
 	_flee_timer = 0.0
@@ -659,9 +661,17 @@ func _physics_process(delta: float) -> void:
 		if _avoid_accum >= 0.1:
 			_avoid_accum = 0.0
 			_cached_avoid_vec = _compute_parked_vehicle_avoidance(dir)
+			_avoid_steer_ok = true
+			if is_civilian and _cached_avoid_vec.length_squared() > 0.001:
+				# Calm civilians keep to the pavement: a dodge may not step off it,
+				# but one already off the pavement may still walk round the car,
+				# as long as the dodge doesn't put them on the road.
+				var probe := global_position + (dir + _cached_avoid_vec).normalized() * 0.65
+				_avoid_steer_ok = WorldRegistry.is_paved_walk_spot(probe) or (
+						not WorldRegistry.is_paved_walk_spot(global_position) and not WorldRegistry.is_point_on_road(probe, 0.0))
 		if _cached_avoid_vec.length_squared() > 0.001:
 			var steered := (dir + _cached_avoid_vec).normalized()
-			if not is_civilian or _flee_timer > 0.0 or _dodge_timer > 0.0 or WorldRegistry.is_paved_walk_spot(global_position + steered * 0.65):
+			if not is_civilian or _flee_timer > 0.0 or _dodge_timer > 0.0 or _avoid_steer_ok:
 				dir = steered
 		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, 8.0 * delta))
 
