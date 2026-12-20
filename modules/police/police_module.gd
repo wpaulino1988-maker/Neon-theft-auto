@@ -147,96 +147,24 @@ func _on_job_started(job: Resource) -> void:
 ## Sprint 08 witness reports: police who see a crime (or are already chasing) report it
 ## at once, alarms and bystanders call it in after a delay, and unseen crimes go unreported.
 func _on_crime_committed(crime_type: StringName, world_pos: Vector3, severity: int) -> void:
-	if not enabled:
-		return
-	if wanted_stars > 0 or _police_can_see(world_pos):
-		report_crime(severity, world_pos)
-	elif crime_type in ALARM_CRIMES:
-		_queue_report(severity, world_pos, ALARM_DELAY_SEC)
-	elif _civilian_witness(world_pos, crime_type in HEARD_CRIMES):
-		_queue_report(severity, world_pos, randf_range(WITNESS_DELAY_MIN, WITNESS_DELAY_MAX))
-
+	PoliceWitnessSystem.on_crime_committed(self, crime_type, world_pos, severity)
 
 func _queue_report(severity: int, pos: Vector3, delay: float) -> void:
-	for r: Dictionary in _pending_reports:
-		if (r["pos"] as Vector3).distance_squared_to(pos) <= REPORT_MERGE_RADIUS * REPORT_MERGE_RADIUS:
-			r["severity"] = maxi(int(r["severity"]), severity)
-			r["t"] = minf(float(r["t"]), delay)
-			return
-	_pending_reports.append({"t": delay, "severity": severity, "pos": pos})
-
+	PoliceWitnessSystem.queue_report(self, severity, pos, delay)
 
 func _step_pending_reports(delta: float) -> void:
-	for i in range(_pending_reports.size() - 1, -1, -1):
-		var r: Dictionary = _pending_reports[i]
-		r["t"] = float(r["t"]) - delta
-		if float(r["t"]) <= 0.0:
-			_pending_reports.remove_at(i)
-			var was := wanted_stars
-			report_crime(int(r["severity"]), r["pos"] as Vector3)
-			if was == 0 and wanted_stars > 0:
-				GameSession.notify("A witness called the police.", 2.6, "warn")
-
+	PoliceWitnessSystem.step_pending_reports(self, delta)
 
 func _has_clear_view(from: Vector3, to: Vector3) -> bool:
-	var w3d := get_world_3d()
-	if w3d == null or w3d.direct_space_state == null:
-		return true
-	var q := PhysicsRayQueryParameters3D.create(from + Vector3(0.0, 1.5, 0.0), to + Vector3(0.0, 1.0, 0.0), PhysicsLayers.WORLD_SOLID)
-	return w3d.direct_space_state.intersect_ray(q).is_empty()
-
+	return PoliceWitnessSystem.has_clear_view(self, from, to)
 
 func _police_can_see(pos: Vector3) -> bool:
-	var units: Array[Node3D] = []
-	for o in _officers:
-		if is_instance_valid(o):
-			units.append(o)
-	for c in _cruisers:
-		if is_instance_valid(c):
-			units.append(c)
-	for c_var: Variant in _roadblock.get("cruisers", []) as Array:
-		if is_instance_valid(c_var):
-			units.append(c_var as Node3D)
-	# Officers standing outside the precinct (StaffManager) watch the street too.
-	for s in get_tree().get_nodes_in_group(&"police_staff"):
-		if s is Node3D:
-			units.append(s as Node3D)
-	for u in units:
-		if u.global_position.distance_squared_to(pos) <= POLICE_WITNESS_RANGE * POLICE_WITNESS_RANGE and _has_clear_view(u.global_position, pos):
-			return true
-	return false
-
+	return PoliceWitnessSystem.police_can_see(self, pos)
 
 ## True when a civilian (not the victim, not someone knocked down) saw the crime from
 ## within CIVILIAN_WITNESS_RANGE, or for a loud crime heard it from within HEARD_RANGE.
 func _civilian_witness(pos: Vector3, heard: bool) -> bool:
-	if _ped_mgr == null or not is_instance_valid(_ped_mgr):
-		_ped_mgr = get_tree().root.find_child("PedestrianManager", true, false) as PedestrianManager
-	var watchers: Array[Node3D] = []
-	if _ped_mgr != null:
-		for p in _ped_mgr._peds:
-			if not is_instance_valid(p) or not p.is_civilian or p.hp <= 0.0:
-				continue
-			if p._state == PedestrianAgent.PedState.KNOCKDOWN_RECOVER or p._state == PedestrianAgent.PedState.LETHAL_TUMBLE:
-				continue
-			watchers.append(p)
-	# Shop staff (clerks, mechanics, cargo contacts) behind their counters see the street too.
-	for s in get_tree().get_nodes_in_group(&"staff_witness"):
-		if s is Node3D:
-			watchers.append(s as Node3D)
-	var rays := 0
-	for w in watchers:
-		var d2 := w.global_position.distance_squared_to(pos)
-		if d2 <= VICTIM_RADIUS * VICTIM_RADIUS:
-			continue
-		if heard and d2 <= HEARD_RANGE * HEARD_RANGE:
-			return true
-		if d2 > CIVILIAN_WITNESS_RANGE * CIVILIAN_WITNESS_RANGE or rays >= 4:
-			continue
-		rays += 1
-		if _has_clear_view(w.global_position, pos):
-			return true
-	return false
+	return PoliceWitnessSystem.civilian_witness(self, pos, heard)
 
 
 ## After the stars cool off, send home the units beyond the new budget, farthest
@@ -711,103 +639,18 @@ func _update_lod(focus_pos: Vector3) -> void:
 			o.set_primary_shadow_enabled(not is_low or d2 <= SHADOW_DIST_SQ)
 
 func _step_roadblock(delta: float, pawn: Node3D) -> void:
-	_roadblock_cd = maxf(0.0, _roadblock_cd - delta)
-	var pawn_pos: Vector3 = pawn.global_position
-	if not _roadblock.is_empty():
-		_roadblock["age"] = float(_roadblock["age"]) + delta
-		var rb_pos: Vector3 = _roadblock["pos"]
-		var rb_dir: Vector3 = _roadblock["dir"]
-		var cars: Array = _roadblock["cruisers"]
-		var is_low: bool = SettingsManager.get_effective_quality() == "low"
-		var lod0_sq: float = CRUISER_LOD0_DIST_LOW_SQ if is_low else CRUISER_LOD0_DIST_SQ
-		for c_var: Variant in cars:
-			if is_instance_valid(c_var):
-				var c := c_var as PoliceCruiserAgent
-				c.set_ai_lod(0 if c.global_position.distance_squared_to(pawn_pos) < lod0_sq else 1)
-		var passed: bool = (pawn_pos - rb_pos).dot(rb_dir) > ROADBLOCK_PASSED_M
-		var done: bool = passed or wanted_stars < ROADBLOCK_MIN_STARS or float(_roadblock["age"]) > ROADBLOCK_MAX_AGE_SEC or cars.is_empty()
-		if done and (cars.is_empty() or pawn_pos.distance_to(rb_pos) > ROADBLOCK_RELEASE_M or not _is_on_screen(rb_pos)):
-			_clear_roadblock()
-		return
-	if _roadblock_cd > 0.0 or wanted_stars < ROADBLOCK_MIN_STARS or not has_los or not _is_player_in_vehicle():
-		return
-	_roadblock_plan_t -= delta
-	if _roadblock_plan_t > 0.0:
-		return
-	_roadblock_plan_t = ROADBLOCK_PLAN_SEC
-	var vel: Vector3 = PoliceCruiserAgent._pawn_velocity(pawn)
-	vel.y = 0.0
-	if vel.length() < ROADBLOCK_MIN_SPEED_MPS:
-		return
-	try_set_roadblock(pawn_pos, vel.normalized())
+	PoliceRoadblockSystem.step_roadblock(self, delta, pawn)
 
 ## Plans and parks a roadblock ahead of `from` (travelling along `fwd`). True when one was set.
 func try_set_roadblock(from: Vector3, fwd: Vector3) -> bool:
-	if not _roadblock.is_empty():
-		return false
-	var rg := WorldRegistry.road_graph as RoadGraph
-	var plan: Dictionary = RoadblockPlanner.plan(rg, from, fwd, ROADBLOCK_AHEAD_M)
-	if not plan.is_empty() and _is_on_screen(plan["pos"] as Vector3):
-		plan = RoadblockPlanner.plan(rg, from, fwd, ROADBLOCK_AHEAD_FAR_M)
-	if plan.is_empty() or _is_on_screen(plan["pos"] as Vector3):
-		return false
-	var slots: Array[Transform3D] = RoadblockPlanner.car_slots(plan["pos"] as Vector3, plan["dir"] as Vector3, float(plan["width"]))
-	for slot: Transform3D in slots:
-		if _is_on_screen(slot.origin):
-			return false
-	var cars: Array = []
-	for slot: Transform3D in slots:
-		var spot: Vector3 = _roadblock_spot(slot)
-		if spot == Vector3.INF:
-			continue
-		var pool: NodePool = _get_cruiser_pool(CRUISER_MODEL)
-		var cruiser: PoliceCruiserAgent = pool.acquire() as PoliceCruiserAgent
-		if cruiser == null:
-			break
-		cruiser.reset_for_pursuit(spot, 0.0, self, spot + slot.basis.z)
-		cruiser.set_parked(true)
-		cars.append(cruiser)
-	if cars.is_empty():
-		return false
-	_roadblock = {"pos": plan["pos"], "dir": plan["dir"], "cruisers": cars, "age": 0.0}
-	roadblocks_set += 1
-	_emit_callout("roadblock_set", {}, 15.0)
-	return true
+	return PoliceRoadblockSystem.try_set_roadblock(self, from, fwd)
 
 ## A parking spot on the road surface at `p` with room for a cruiser, or Vector3.INF.
 func _roadblock_spot(slot: Transform3D) -> Vector3:
-	var p: Vector3 = slot.origin
-	var w3d := get_world_3d()
-	if w3d == null or w3d.direct_space_state == null:
-		return p + Vector3(0.0, 0.4, 0.0)
-	var space := w3d.direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 4.0, p - Vector3.UP * 4.0, PhysicsLayers.WORLD_SOLID)
-	q.collide_with_areas = false
-	var hit := space.intersect_ray(q)
-	var ground: Vector3 = (hit["position"] as Vector3) if not hit.is_empty() else p
-	if _spawn_box == null:
-		_spawn_box = BoxShape3D.new()
-		_spawn_box.size = Vector3(2.4, 1.4, 5.2)
-	var sq := PhysicsShapeQueryParameters3D.new()
-	sq.shape = _spawn_box
-	sq.transform = Transform3D(slot.basis, ground + Vector3(0.0, 1.15, 0.0))
-	sq.collision_mask = PhysicsLayers.STATIC | PhysicsLayers.VEHICLE
-	sq.collide_with_areas = false
-	if not space.intersect_shape(sq, 1).is_empty():
-		return Vector3.INF
-	return ground + Vector3(0.0, 0.4, 0.0)
+	return PoliceRoadblockSystem.roadblock_spot(self, slot)
 
 func _clear_roadblock() -> void:
-	if _roadblock.is_empty():
-		return
-	var cars: Array = (_roadblock["cruisers"] as Array).duplicate()
-	_roadblock = {}
-	_roadblock_cd = ROADBLOCK_COOLDOWN_SEC
-	for c_var: Variant in cars:
-		if is_instance_valid(c_var):
-			var c := c_var as PoliceCruiserAgent
-			c.set_parked(false)
-			_release_cruiser(c)
+	PoliceRoadblockSystem.clear_roadblock(self)
 
 func get_roadblock() -> Dictionary:
 	return _roadblock
@@ -815,13 +658,7 @@ func get_roadblock() -> Dictionary:
 ## True when the point is in front of the camera within view range (so a car placed or
 ## removed there would visibly pop). With no camera (headless), nothing is on screen.
 func _is_on_screen(p: Vector3) -> bool:
-	var vp := get_viewport()
-	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
-	if cam == null:
-		return false
-	if cam.global_position.distance_to(p) > cam.far:
-		return false
-	return cam.is_position_in_frustum(p + Vector3.UP)
+	return PoliceRoadblockSystem.is_on_screen(self, p)
 
 func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 	has_los = false
@@ -861,116 +698,15 @@ func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 ## Only the cruiser nearest the player runs real OmniLights and the siren; the rest
 ## flash their emissive light bars only. Keeps light count and audio voices low.
 func _pick_lead_cruiser(focus_pos: Vector3) -> void:
-	var lead: PoliceCruiserAgent = null
-	var best_d2 := INF
-	for c in _cruisers:
-		if is_instance_valid(c) and c._ai_lod == 0:
-			var d2 := c.global_position.distance_squared_to(focus_pos)
-			if d2 < best_d2:
-				best_d2 = d2
-				lead = c
-	var fwd: Vector3 = _travel_forward()
-	var intercepts: Dictionary = _plan_roadgraph_intercepts(focus_pos, fwd) if _cruisers.size() > 1 else {}
-	var non_lead_idx: int = 0
-	for c in _cruisers:
-		if not is_instance_valid(c):
-			continue
-		var is_l: bool = (c == lead)
-		c.set_lead(is_l)
-		if is_l:
-			c.set_tactical_order(PoliceCruiserAgent.TacticalRole.CHASER, focus_pos)
-			if has_los and c.global_position.distance_squared_to(focus_pos) < 20.0 * 20.0:
-				_emit_callout("close_taunt", {"speaker_node": c}, 12.0)
-		else:
-			non_lead_idx += 1
-			if non_lead_idx == 1:
-				var intercept_pt: Vector3 = intercepts["flanker"] as Vector3 if intercepts.has("flanker") else _snap_to_road(focus_pos + fwd * 72.0)
-				c.set_tactical_order(PoliceCruiserAgent.TacticalRole.FLANKER, intercept_pt)
-				if has_los:
-					_emit_callout("flanker_cutoff", {}, 14.0)
-			else:
-				var block_pt: Vector3 = intercepts["blocker"] as Vector3 if intercepts.has("blocker") else _snap_to_road(focus_pos + fwd * 105.0)
-				c.set_tactical_order(PoliceCruiserAgent.TacticalRole.BLOCKER, block_pt)
-				if has_los and wanted_stars >= 3:
-					_emit_callout("roadblock_set", {}, 15.0)
+	PoliceTacticsPlanner.pick_lead_cruiser(self, focus_pos)
 
 ## Queries RoadGraph for the next actual intersection ahead of the player:
 ## routes BLOCKER to seal the forward exit edge and FLANKER onto the best perpendicular cross-street.
 func _plan_roadgraph_intercepts(focus_pos: Vector3, fwd: Vector3) -> Dictionary:
-	# Empty result: the caller falls back to points straight ahead on the road.
-	var rg: RoadGraph = WorldRegistry.road_graph as RoadGraph
-	if rg == null or fwd.length_squared() < 0.01:
-		return {}
-	var hit: Dictionary = rg.find_nearest_edge(focus_pos, 40.0)
-	if hit.is_empty():
-		return {}
-	var edge: RoadGraph.RoadEdge = hit.get("edge", null) as RoadGraph.RoadEdge
-	var edge_dir: Vector3 = hit.get("dir", fwd) as Vector3
-	if edge == null:
-		return {}
-	var ahead_node_id: StringName = edge.end_node_id if fwd.dot(edge_dir) >= 0.0 else edge.start_node_id
-	var node: RoadGraph.RoadNode = rg.nodes.get(ahead_node_id, null) as RoadGraph.RoadNode
-	# A dead end or a bend (2 edges) is not a junction to cut off.
-	if node == null or node.connected_edge_ids.size() <= 2:
-		return {}
-
-	var best_block_pt: Vector3 = node.position
-	var best_block_dot: float = -2.0
-	var best_flank_pt: Vector3 = Vector3.ZERO
-	var has_flank: bool = false
-	var best_flank_perp: float = 2.0
-
-	for eid_str: String in node.connected_edge_ids:
-		var eid: StringName = StringName(eid_str)
-		if eid == edge.edge_id:
-			continue
-		var oe: RoadGraph.RoadEdge = rg.edges.get(eid, null) as RoadGraph.RoadEdge
-		if oe == null or oe.centerline.size() < 2:
-			continue
-		var pt: Vector3 = _point_along_edge_from_node(oe, ahead_node_id, 34.0)
-		var out_v: Vector3 = pt - node.position
-		out_v.y = 0.0
-		if out_v.length_squared() < 0.1:
-			continue
-		var out_dir: Vector3 = out_v.normalized()
-		var d: float = out_dir.dot(fwd)
-		if d > 0.45 and d > best_block_dot:
-			best_block_dot = d
-			best_block_pt = pt
-		var perp_err: float = absf(d)
-		if perp_err < best_flank_perp and perp_err < 0.6:
-			best_flank_perp = perp_err
-			best_flank_pt = pt
-			has_flank = true
-
-	var plan: Dictionary = {"blocker": best_block_pt if best_block_dot > 0.45 else node.position}
-	if has_flank:
-		plan["flanker"] = best_flank_pt
-	return plan
+	return PoliceTacticsPlanner.plan_roadgraph_intercepts(focus_pos, fwd)
 
 func _point_along_edge_from_node(edge: RoadGraph.RoadEdge, node_id: StringName, dist_m: float) -> Vector3:
-	var pts: PackedVector3Array = edge.centerline
-	var n: int = pts.size()
-	if n == 0:
-		return Vector3.ZERO
-	if n == 1:
-		return pts[0]
-	var from_start: bool = (edge.start_node_id == node_id)
-	var accum: float = 0.0
-	if from_start:
-		for i: int in range(n - 1):
-			var seg: float = pts[i].distance_to(pts[i + 1])
-			if accum + seg >= dist_m and seg > 0.001:
-				return pts[i].lerp(pts[i + 1], (dist_m - accum) / seg)
-			accum += seg
-		return pts[n - 1]
-	else:
-		for i: int in range(n - 1, 0, -1):
-			var seg: float = pts[i].distance_to(pts[i - 1])
-			if accum + seg >= dist_m and seg > 0.001:
-				return pts[i].lerp(pts[i - 1], (dist_m - accum) / seg)
-			accum += seg
-		return pts[0]
+	return PoliceTacticsPlanner.point_along_edge_from_node(edge, node_id, dist_m)
 
 func _travel_forward() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
