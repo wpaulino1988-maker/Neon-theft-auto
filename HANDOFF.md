@@ -53,6 +53,7 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
    A second PC session may bake the staff motion clips once the PC FPS runs finish.
 4. Every push gets the lead dev review. Everyone stops at $400 of the $500 weekly Duet credit ($273 at 12:50Z).
 5. Then Realism L1 and the rest of Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`).
+6. Later: the Pad Haptics switch in the menu does nothing; no controller vibration exists anywhere yet (found by agent 1, 2026-12-20).
 
 ## Will's answers to the decisions (2026-12-20 12:50Z) and who builds them
 
@@ -73,7 +74,7 @@ Will: "1. Add gard rails. 2. I'm happy with the fps. 3. Let's leave it for now. 
 
 Not on the list and so not asked: the 10 s wait before traffic turns back from a blocked lane, and night traffic at 55%. Both stay as built.
 
-**Review note on `4aeda6a` (13:10Z):** `WreckTow.tick` reads `bool(v.get("wrecked"))` for every vehicle in `WorldRegistry.active_vehicles`, but traffic cars (`TrafficCar`) are in that list and have no `wrecked`, so in the real game it raises "Nonexistent 'bool' constructor" every second (1,386 lines in one demo Traffic run) and the loop stops at the first traffic car, so wrecks are never towed. `wreck_tow_audit` passes because it spawns no traffic. Fix: `if v.get("wrecked") != true: continue`, and add a traffic car to the audit.
+**Review note on `4aeda6a`, fixed in `7cb84c5`:** the tow check stopped at traffic cars (no `wrecked` field) with an error every second, so wrecks were never towed; it now skips them, `wreck_tow_audit` (16) includes a traffic car, and a demo Traffic run has no tow errors.
 
 **Wreck rule (Will left it to us, 2026-12-20):** a wreck stays where it happened while the player can see it or is within 150 m. Once it has been out of sight and more than 150 m away for 3 minutes, it is towed away. At most 8 wrecks at once: a ninth tows the oldest one that is out of sight. A wreck inside a police roadblock or a search area stays until that ends. The car the player last drove is never towed unless it is wrecked and out of sight.
 
