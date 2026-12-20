@@ -30,9 +30,12 @@ func run(main: MainBootstrapper, report: Report) -> void:
 		report.check(not hit.is_empty() and absf(p.y - deck.y) <= 0.18 and body.global_basis.y.y > 0.96,
 			"boot.fleet_floor", "Starter fell, floated or tipped", {"vehicle": str(body.name), "at": str(p), "floor": str(deck)})
 	var spawn := player.global_position
+	# Walk right toward the McLaren at the kerb until beside its door (or 2 s).
 	Input.action_press("move_right")
-	for tick: int in 21:
+	for tick: int in 120:
 		await tree.physics_frame
+		if tick >= 21 and Vector2(player.global_position.x, player.global_position.z).distance_to(Vector2(car.global_position.x, car.global_position.z)) < 2.6:
+			break
 	Input.action_release("move_right")
 	for tick: int in 10:
 		await tree.physics_frame

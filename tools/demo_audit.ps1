@@ -1,7 +1,7 @@
 # Run through demo_audit.cmd. Each stage has a fresh Godot process and user://.
 [CmdletBinding()]
 param(
-    [ValidateSet("All", "Boot", "Roads", "Vehicles", "Population", "Framing", "Profiles", "Legacy", "Gallery", "Handling", "Drive")]
+    [ValidateSet("All", "Boot", "Roads", "Vehicles", "Population", "Framing", "Profiles", "Legacy", "Gallery", "Handling", "Drive", "Camera")]
     [string]$Stage = "All",
     [ValidateRange(1, 2147483647)][int]$Seed = 41729,
     [ValidateRange(1, 3600)][int]$BootTimeoutSec = 90,
@@ -247,6 +247,8 @@ try {
     if ($Stage -eq "Handling") { Invoke-AuditStage -Name "handling" -Probe "handling" }
     # P0.3 two-way drive of the repaired roads (car, dry and wet), opt-in: not part of All.
     if ($Stage -eq "Drive") { Invoke-AuditStage -Name "drive" -Probe "drive" -Limit ([Math]::Max($TimeoutSec, 1500)) }
+    # Sprint 05 chase camera checks on downtown streets, opt-in: not part of All.
+    if ($Stage -eq "Camera") { Invoke-AuditStage -Name "camera" -Probe "camera" -Limit ([Math]::Max($TimeoutSec, 900)) }
     if ($Stage -in "All", "Framing") {
         foreach ($size in "1280x720", "1570x890", "1024x768") {
             Invoke-AuditStage -Name "framing_$size" -Probe "framing" -Resolution $size

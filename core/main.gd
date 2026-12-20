@@ -133,9 +133,11 @@ func _ensure_module(parent_node: Node, mod_name: String, script_res: GDScript) -
 	return inst
 
 func _spawn_starter_fleet() -> void:
-	# 1. Hero Car & Bike parked cleanly on the asphalt avenue outside Downtown Plaza (facing north, yaw = PI)
-	VehicleSpawner.spawn(vehicles_root, "mclaren_f1_1993", Vector3(4.2, 1.75, 16.0), PI)
-	VehicleSpawner.spawn(vehicles_root, "motorcycle_street", Vector3(-4.2, 1.75, 16.0), PI)
+	# 1. Hero Car & Bike parked at the kerbs of the avenue outside Downtown Plaza (facing north,
+	# yaw = PI). At x = +/-4.2 they stood in central_ns_boulevard's traffic lanes (lane centre
+	# +/-3.6 m) and a southbound car drove into the McLaren (camera test, 2026-12-20).
+	VehicleSpawner.spawn(vehicles_root, "mclaren_f1_1993", Vector3(6.2, 1.75, 16.0), PI)
+	VehicleSpawner.spawn(vehicles_root, "motorcycle_street", Vector3(-6.4, 1.75, 16.0), PI)
 	# 2. Watercraft at Marina & South Beach
 	VehicleSpawner.spawn(vehicles_root, "speedboat", Vector3(475.0, 0.5, 635.0), -0.6)
 	VehicleSpawner.spawn(vehicles_root, "jetski", Vector3(458.0, 0.5, 632.0), -0.6)

@@ -27,6 +27,8 @@ var _main: MainBootstrapper
 var _atmo: Node = null
 var _wet := 0.0
 var _trace := OS.get_environment("DRIVE_TRACE") == "1"
+## Called every physics tick of a drive with the vehicle (the camera stage samples here).
+var tick_hook: Callable
 
 
 func run(main: MainBootstrapper, report: Report) -> void:
@@ -62,7 +64,25 @@ func run(main: MainBootstrapper, report: Report) -> void:
 ## stood on the west end of west_canyon_rd and stopped a westbound car (2026-12-20).
 const AIRCRAFT_CLEARANCE_M := 9.0 # rotor or wing reach past the asphalt edge
 
+const LANE_CLEAR_M := 2.0 # half a passing car plus half a parked one
+
 func _check_parked_aircraft() -> void:
+	# Parked cars and bikes keep out of the traffic lanes: the starter McLaren stood in
+	# central_ns_boulevard's southbound lane and a car drove into it (2026-12-20).
+	for child: Node in _main.vehicles_root.get_children():
+		if not (child is CarVehicle or child is BikeVehicle):
+			continue
+		var cp := (child as Node3D).global_position
+		var in_lane := ""
+		for lane: Dictionary in WorldRegistry.road_lanes:
+			var lpts: PackedVector3Array = lane["points"]
+			for i in range(1, lpts.size()):
+				if absf(_lateral(lpts, i, cp)) < LANE_CLEAR_M and absf(lpts[i].y - cp.y) < 4.0:
+					in_lane = str(lane.get("id", ""))
+					break
+			if in_lane != "":
+				break
+		_report.check(in_lane == "", "drive.parked_in_lane", "%s at %s is parked in %s" % [str(child.get("model_id")), str(cp.round()), in_lane])
 	for child: Node in _main.vehicles_root.get_children():
 		if not (child is HelicopterVehicle or child is PlaneVehicle):
 			continue
@@ -78,6 +98,18 @@ func _check_parked_aircraft() -> void:
 			if worst != "":
 				break
 		_report.check(worst == "", "drive.parked_aircraft", "%s at %s is parked on %s" % [child.get_script().resource_path.get_file(), str(p.round()), worst])
+
+
+## Drive one lane (for other stages): returns once the run is reported.
+func drive_lane(main: MainBootstrapper, report: Report, model: String, lane_id: String, case: String, wet: float) -> void:
+	_main = main
+	_report = report
+	_wet = wet
+	if _atmo == null:
+		_atmo = main.get_tree().get_first_node_in_group(&"world_atmosphere")
+	var lane := _lane(lane_id)
+	if report.check(not lane.is_empty(), "drive.lane", lane_id + " is not registered"):
+		await _drive(model, lane, case)
 
 
 func _lane(id: String) -> Dictionary:
@@ -177,6 +209,8 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 		if idx >= end_i and p.distance_to(pts[end_i]) < 8.0:
 			break
 		# Faults.
+		if tick_hook.is_valid():
+			tick_hook.call(v)
 		if _trace and ticks % 15 == 0:
 			print("[DRIVE] trace %s t=%.2f idx=%d kmh=%.1f p=%s up=%.2f lat=%.2f touching=%s" % [case, ticks / 60.0, idx, spd * KMH, str(p.round()), v.global_basis.y.y, _lateral(pts, idx, p), _touching(v)])
 		var lat := _lateral(pts, idx, p)

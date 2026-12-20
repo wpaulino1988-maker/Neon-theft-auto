@@ -46,6 +46,7 @@ var _smoke_node: MeshInstance3D = null
 var _smoke_t := 0.0
 var _prev_speed: float = 0.0
 var _handbrake: bool = false
+var _handbrake_bias_comp := 1.0
 var _boost_active: bool = false
 var _nitro_fuel: float = 1.0
 var _nitro_exhaust_light: OmniLight3D = null
@@ -268,6 +269,10 @@ func _ensure_headlight_spot() -> void:
 	_headlight_spot.visible = false
 	add_child(_headlight_spot)
 
+func calculate_brake_force() -> void:
+	super.calculate_brake_force()
+	max_handbrake_force *= _handbrake_bias_comp
+
 func _ensure_handling_config() -> void:
 	if handling_config == null:
 		var cfg: Resource = VehicleHandlingConfigScript.new()
@@ -454,7 +459,11 @@ func _apply_real_specs() -> void:
 	# brake; add the share that moves forward under hard braking. Front-heavy cars keep
 	# GEVP's split.
 	if front_weight_distribution < 0.45:
+		var gevp_front := 0.6 * front_weight_distribution / (0.6 * front_weight_distribution + 0.4 * (1.0 - front_weight_distribution))
 		front_brake_bias = front_weight_distribution + 0.2
+		# GEVP scales the handbrake by the rear brake share, so keep the handbrake as strong
+		# as before (a weaker one let the starter McLaren roll on in the boot check).
+		_handbrake_bias_comp = (1.0 - gevp_front) / (1.0 - front_brake_bias)
 	# Launch: with real torque and mass, an 1250 rpm clutch take-up bogged the engine to
 	# idle, the clutch let go, revved, grabbed and bogged again, so a 7.6 s car took
 	# 17 s or 5 s depending on a few Nm. Real cars slip the clutch higher up the rev range.
