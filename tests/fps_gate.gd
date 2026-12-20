@@ -12,6 +12,9 @@ extends Node
 ##       chase: wanted cleared, then 3 stars held for the whole spot (same police load each run)
 ##       live:  leave police alone (the old behaviour; results vary run to run)
 ##   --gate-seed=N                        default 41729, seeds the global RNG
+##   --gate-breakdown                     after downtown, hide each top-level part of
+##       Main and of the world in turn and print what it costs (draws, tris, GPU ms),
+##       then pause each one's scripts and physics in turn and print the frame time saved
 ## Police state (stars, cruisers, officers) is printed for every spot, and every
 ## crime, bust or job start during the run is logged, so two runs can be compared.
 ## Godmode is on for the whole run: police cannot shoot or bust the standing player
@@ -49,6 +52,11 @@ var _cpu_ms := 0.0
 var _proc_ms := 0.0
 var _phys_ms := 0.0
 var _samples := 0
+# Slow frames (> SLOW_FRAME_MS) vs the rest: where the extra time goes.
+const SLOW_FRAME_MS := 25.0
+var _slow := PackedFloat64Array([0, 0, 0, 0, 0]) # count, process, physics, gpu, physics steps
+var _fast := PackedFloat64Array([0, 0, 0, 0, 0])
+var _phys_steps := 0
 var _all_ok := true
 var _vp_rid := RID()
 # Hitch log: nodes added this frame, by script or class, so a spike can be named.
@@ -64,6 +72,22 @@ var _police_max_cruisers := 0
 var _police_max_officers := 0
 var _crimes_this_spot := 0
 var _moved_spot := false
+var _breakdown := false
+var _bd_queue: Array[Node] = []
+var _bd_node: Node = null
+var _bd_pass := "draw" # draw: hide the part; cpu: pause its processing
+var _bd_ms := 0.0
+var _bd_last_us := 0
+var _bd_frames := 0
+var _bd_draws := 0
+var _bd_tris := 0
+var _bd_gpu := 0.0
+var _bd_base := Vector3.ZERO # draws, tris, gpu with everything shown
+var _bd_done := false
+var _bd_base_ms := 0.0
+var _bd_saved_mode := Node.PROCESS_MODE_INHERIT
+const BD_SETTLE := 20
+const BD_MEASURE := 60
 const MOVED_DIST := 40.0
 const MAX_SPIKES_PER_SPOT := 4
 
@@ -76,6 +100,8 @@ func _ready() -> void:
 		if arg.begins_with("--gate-police="):
 			var m := arg.get_slice("=", 1).to_lower()
 			_police_mode = m if m in ["calm", "chase", "live"] else "calm"
+		elif arg == "--gate-breakdown":
+			_breakdown = true
 		elif arg.begins_with("--gate-seed="):
 			rng_seed = arg.get_slice("=", 1).to_int()
 		elif arg.begins_with("--gate-quality="):
@@ -136,6 +162,8 @@ func _next_spot() -> void:
 	_phys_ms = 0.0
 	_samples = 0
 	_spikes_logged = 0
+	_slow = PackedFloat64Array([0, 0, 0, 0, 0])
+	_fast = PackedFloat64Array([0, 0, 0, 0, 0])
 	_crimes_this_spot = 0
 	_moved_spot = false
 	_police_max_stars = 0
@@ -144,8 +172,14 @@ func _next_spot() -> void:
 	_set_police_for_spot()
 	_last_us = Time.get_ticks_usec()
 
+func _physics_process(_delta: float) -> void:
+	_phys_steps += 1
+
 func _process(delta: float) -> void:
 	if _spot < 0 or _spot >= SPOTS.size():
+		return
+	if _bd_frames > 0 or _bd_node != null or not _bd_queue.is_empty():
+		_step_breakdown()
 		return
 	var now := Time.get_ticks_usec()
 	var frame_ms := float(now - _last_us) / 1000.0
@@ -170,6 +204,17 @@ func _process(delta: float) -> void:
 	_proc_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_phys_ms += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	_samples += 1
+	var bucket := _slow if frame_ms > SLOW_FRAME_MS else _fast
+	bucket[0] += 1
+	bucket[1] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	bucket[2] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	bucket[3] += RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
+	bucket[4] += _phys_steps
+	if frame_ms > SLOW_FRAME_MS:
+		_slow = bucket
+	else:
+		_fast = bucket
+	_phys_steps = 0
 	var pawn := GameSession.active_pawn as Node3D
 	if not _moved_spot and is_instance_valid(pawn):
 		var xz: Vector2 = SPOTS[_spot][1]
@@ -187,7 +232,94 @@ func _process(delta: float) -> void:
 	_police_max_officers = maxi(_police_max_officers, ps.z)
 	if _t >= MEASURE_SEC:
 		_report_spot()
+		if _breakdown and not _bd_done and _spot == 0:
+			_start_breakdown()
+			return
 		_next_spot()
+
+# --- Breakdown: what each top-level part costs to draw at this spot -----------
+
+func _start_breakdown() -> void:
+	_bd_done = true
+	_bd_pass = "draw"
+	_bd_fill_queue()
+	_bd_node = null
+	_bd_begin_window()
+	print("FPS_GATE breakdown %s: %d parts, %d frames each" % [_spot_name(), _bd_queue.size(), BD_MEASURE])
+
+func _bd_fill_queue() -> void:
+	_bd_queue.clear()
+	var parents: Array[Node] = [_main]
+	var world := _main.get("world") as Node
+	if world != null:
+		parents.append(world)
+	for parent in parents:
+		for c in parent.get_children():
+			if c == world:
+				continue
+			if _bd_pass == "draw" and c is Node3D and (c as Node3D).visible:
+				_bd_queue.append(c)
+			elif _bd_pass == "cpu" and c != GameSession.player and c.process_mode != Node.PROCESS_MODE_DISABLED:
+				_bd_queue.append(c)
+
+func _bd_begin_window() -> void:
+	_bd_frames = BD_SETTLE + BD_MEASURE
+	_bd_draws = 0
+	_bd_tris = 0
+	_bd_gpu = 0.0
+	_bd_ms = 0.0
+	_bd_last_us = Time.get_ticks_usec()
+
+func _step_breakdown() -> void:
+	_bd_frames -= 1
+	var now := Time.get_ticks_usec()
+	var frame_ms := float(now - _bd_last_us) / 1000.0
+	_bd_last_us = now
+	if _bd_frames < BD_MEASURE:
+		_bd_ms += frame_ms
+		_bd_draws += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		_bd_tris += int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		_bd_gpu += RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
+	if _bd_frames > 0:
+		return
+	var avg := Vector3(float(_bd_draws) / BD_MEASURE, float(_bd_tris) / BD_MEASURE, _bd_gpu / BD_MEASURE)
+	var avg_ms := _bd_ms / BD_MEASURE
+	if _bd_node == null:
+		_bd_base = avg
+		_bd_base_ms = avg_ms
+		print("FPS_GATE breakdown %s base: frame %.2f ms, draws %d, tris %d, gpu %.2f ms" % [
+			_bd_pass, avg_ms, int(avg.x), int(avg.y), avg.z])
+	else:
+		var saved := _bd_base - avg
+		var saved_ms := _bd_base_ms - avg_ms
+		if _bd_pass == "draw":
+			(_bd_node as Node3D).visible = true
+			if saved.x >= 5.0 or saved.z >= 0.25:
+				print("FPS_GATE breakdown draw %s: draws %d, tris %d, gpu %.2f ms, frame %.2f ms" % [
+					str(_main.get_path_to(_bd_node)), int(saved.x), int(saved.y), saved.z, saved_ms])
+		else:
+			_bd_node.process_mode = _bd_saved_mode
+			if absf(saved_ms) >= 0.4:
+				print("FPS_GATE breakdown cpu %s: frame %.2f ms" % [str(_main.get_path_to(_bd_node)), saved_ms])
+	if _bd_queue.is_empty():
+		if _bd_pass == "draw":
+			_bd_pass = "cpu"
+			_bd_fill_queue()
+			_bd_node = null
+			_bd_begin_window()
+			return
+		_bd_node = null
+		_bd_frames = 0
+		print("FPS_GATE breakdown end (draw: parts under 5 draws and 0.25 ms GPU not listed; cpu: under 0.4 ms not listed)")
+		_next_spot()
+		return
+	_bd_node = _bd_queue.pop_front()
+	if _bd_pass == "draw":
+		(_bd_node as Node3D).visible = false
+	else:
+		_bd_saved_mode = _bd_node.process_mode
+		_bd_node.process_mode = Node.PROCESS_MODE_DISABLED
+	_bd_begin_window()
 
 # --- Police: hold the same state every run, and say what it was ---------------
 
@@ -301,6 +433,13 @@ func _report_spot() -> void:
 		"ok  " if ok else ("MOVED" if _moved_spot else "SLOW"), SPOTS[_spot][0], avg_fps, avg_ms, p95, worst, over17, over33,
 		_gpu_ms / s, _cpu_ms / s, _proc_ms / s, _phys_ms / s,
 		_draws / maxi(1, _samples), _tris / maxi(1, _samples)])
+	var parts: PackedStringArray = []
+	for pair in [["slow", _slow], ["fast", _fast]]:
+		var b: PackedFloat64Array = pair[1]
+		var c := maxf(1.0, b[0])
+		parts.append("%s %d: process %.2f, physics %.2f, gpu %.2f ms, physics steps %.2f" % [
+			pair[0], int(b[0]), b[1] / c, b[2] / c, b[3] / c, b[4] / c])
+	print("FPS_GATE frames %s (> %.0f ms is slow): %s" % [SPOTS[_spot][0], SLOW_FRAME_MS, "; ".join(parts)])
 	var ps := _police_state()
 	print("FPS_GATE police %s: mode %s, end stars %d cruisers %d officers %d, max stars %d cruisers %d officers %d, crimes %d" % [
 		SPOTS[_spot][0], _police_mode, ps.x, ps.y, ps.z, _police_max_stars, _police_max_cruisers,
