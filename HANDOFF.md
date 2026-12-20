@@ -31,7 +31,13 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 
 1. **Will's PC check** below (report only). Nothing tonight is done until it runs there.
 2. **Agent 1:** P0.3 automated drive (`-Stage Drive`) and Sprint 05 camera checks (`-Stage Camera`) done; next, Sprint 05 class-feel checks that need no feel change.
-3. **Agent 2:** done tonight: Downtown draws without a look change (hero building mesh merge `2376e92`; the PC gate shows the real gain), `pedestrian.coverage` (the Harbor has no walking surface: decision 4), police roadblocks (`b82472e`), bystanders reporting knockdowns (`e2e72af`, `9dae92a`). Nothing left from its queue.
+3. **Agent 2:** done tonight: Downtown draws without a look change (hero building mesh merge `2376e92`; the PC gate shows the real gain), `pedestrian.coverage` (the Harbor has no walking surface: decision 4), police roadblocks (`b82472e`), bystanders reporting knockdowns (`e2e72af`, `9dae92a`).
+   **Agent 2 queue from 08:30Z** (Will: keep working on the plan overnight; stop at $400 of Duet credit; outside agent 1's files; anything that changes the look or feel goes in "Decisions for Will" instead):
+   1. Sprint 07 (in progress): cars stuck over 20 s behind a pedestrian standing in the road in Civic Oldtown.
+   2. Sprint 07: traffic meeting a blocked lane (a wreck, a stalled car, a police roadblock) waits, then goes round or turns back instead of queuing for ever; night traffic thinner than day, like pedestrians.
+   3. Will's audio design (LEAD_DEV.md, 2026-12-19): list which one-shots `AmbientOneshotSpawner` still plays at random spots that now have an owner (wildlife calls, horns and sirens since `beaca01`) and retire the doubles; tyre splashes from `SurfaceTireAudio`; birds and frogs go quiet as rain starts and rain volume follows storm strength (check first: some may exist).
+   4. Sprint 06, the parts a headless test can check: on-foot starts, turns and stops; feet on slopes and kerbs (no floating or sinking); exits from every vehicle land on open ground, not in walls or water (exit points only; seat fitting is in agent 1's vehicle scripts).
+   5. Sprint 09 without a look change: weather changes blend over time instead of snapping; wildlife by time and weather (birds roost at night, shelter in rain); wrecks and knocked props stay a while before they clear.
 4. Then Realism L1 and Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`).
 
 ## Decisions for Will (look or feel; nobody builds these until he picks)
