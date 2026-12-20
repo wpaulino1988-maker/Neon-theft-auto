@@ -5,7 +5,7 @@ extends Node3D
 ## so the look of each weather is unchanged. Loading a game, the debug keys and snapshot tools
 ## (apply_state) still set the look at once. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 21
+const EXPECTED_CHECKS := 25
 const HOURS := 12.0
 
 var _failures := 0
@@ -77,6 +77,23 @@ func _audit_load_snaps(atmo2: WorldAtmosphere, rain: Dictionary, sun_span: float
 	GameSession.started = prev_started
 	GameSession.cash = prev_cash
 	GameSession.bank = prev_bank
+
+
+## Will's audio design: birds and frogs go quiet as rain starts. The countryside day bed
+## (birdsong) and night bed (crickets and frogs) duck with the storm; town and surf do not.
+func _audit_wildlife_beds() -> void:
+	var calm: Dictionary = AmbientZoneDirector.bed_targets("rural", 0.0, 0.0)
+	var storm: Dictionary = AmbientZoneDirector.bed_targets("rural", 0.0, 1.0)
+	var night_storm: Dictionary = AmbientZoneDirector.bed_targets("rural", 1.0, 1.0)
+	_check(is_equal_approx(float(calm["rural_day_loop"]), 1.0) and float(storm["rural_day_loop"]) <= 0.15,
+		"birdsong goes quiet in a storm (%.2f)" % float(storm["rural_day_loop"]))
+	_check(float(night_storm["rural_night_loop"]) <= 0.15, "crickets and frogs go quiet in a storm at night")
+	var light: Dictionary = AmbientZoneDirector.bed_targets("rural", 0.0, 0.2)
+	_check(float(light["rural_day_loop"]) < 1.0 and float(light["rural_day_loop"]) > float(storm["rural_day_loop"]),
+		"light rain ducks birdsong part of the way (%.2f)" % float(light["rural_day_loop"]))
+	_check(is_equal_approx(float(AmbientZoneDirector.bed_targets("urban", 0.0, 1.0)["urban_loop"]), 1.0)
+		and is_equal_approx(float(AmbientZoneDirector.bed_targets("beach", 0.0, 1.0)["beach_loop"]), 1.0),
+		"the town hum and the surf keep their level in a storm")
 
 
 ## The weather sound (wind, rain) fades from one loop to the next instead of cutting.
@@ -190,6 +207,7 @@ func _ready() -> void:
 	atmo.free()
 	atmo2.free()
 	await _audit_ambience_fade()
+	_audit_wildlife_beds()
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS weather_transition_audit: %d checks" % _checks if _failures == 0 else "FAIL weather_transition_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)

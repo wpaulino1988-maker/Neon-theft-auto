@@ -130,15 +130,13 @@ func _process(delta: float) -> void:
 		_active_biome = _sample_biome()
 
 	var night := 0.0
+	var storm := 0.0
 	if _atmosphere != null and _atmosphere.has_method("get_world_night"):
 		night = clampf(float(_atmosphere.call("get_world_night")), 0.0, 1.0)
+	if _atmosphere != null and _atmosphere.has_method("get_storm_intensity"):
+		storm = clampf(float(_atmosphere.call("get_storm_intensity")), 0.0, 1.0)
 
-	var targets: Dictionary = {
-		"urban_loop": 1.0 if _active_biome == "urban" else 0.0,
-		"beach_loop": 1.0 if _active_biome == "beach" else 0.0,
-		"rural_day_loop": (1.0 - night) if _active_biome == "rural" else 0.0,
-		"rural_night_loop": night if _active_biome == "rural" else 0.0,
-	}
+	var targets: Dictionary = bed_targets(_active_biome, night, storm)
 
 	var step := dt / maxf(fade_duration, 0.1)
 	for key: String in BED_KEYS:
@@ -158,6 +156,19 @@ func _process(delta: float) -> void:
 			p.volume_db = FLOOR_DB
 			if p.playing:
 				p.stop()
+
+## Bed levels for a biome, night amount and storm strength. Birdsong (the countryside day bed)
+## and crickets and frogs (the night bed) duck as rain starts and fall nearly silent in a storm
+## (Will's audio design, LEAD_DEV.md); the town hum and the surf have no animals to hush.
+const WILDLIFE_STORM_FLOOR := 0.1
+static func bed_targets(biome: String, night: float, storm: float) -> Dictionary:
+	var hush := lerpf(1.0, WILDLIFE_STORM_FLOOR, smoothstep(0.05, 0.5, storm))
+	return {
+		"urban_loop": 1.0 if biome == "urban" else 0.0,
+		"beach_loop": 1.0 if biome == "beach" else 0.0,
+		"rural_day_loop": (1.0 - night) * hush if biome == "rural" else 0.0,
+		"rural_night_loop": night * hush if biome == "rural" else 0.0,
+	}
 
 func _sample_biome() -> String:
 	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
