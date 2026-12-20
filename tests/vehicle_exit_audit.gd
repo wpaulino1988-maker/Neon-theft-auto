@@ -1,0 +1,107 @@
+extends Node3D
+## Headless checks for Sprint 06 vehicle exits: getting out lands the player on open ground
+## next to the vehicle, never inside a wall and never off the edge of a pier or deck over a
+## drop. The vehicle's own exit side is kept when it is safe. Failures print "Assertion failed: ...".
+
+const EXPECTED_CHECKS := 6
+const DECK_EDGE_X := 20.0
+
+var _failures := 0
+var _checks := 0
+var _player: PlayerController
+
+
+func _check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if not cond:
+		_failures += 1
+		push_error("Assertion failed: " + msg)
+
+
+func _box(pos: Vector3, size: Vector3, layer: int) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = layer
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	add_child(body)
+	body.global_position = pos
+	return body
+
+
+func _ground_drop(pos: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.2, pos + Vector3.DOWN * 30.0, PhysicsLayers.WORLD_SOLID)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return INF if hit.is_empty() else pos.y - (hit["position"] as Vector3).y
+
+
+func _exit_from(car_pos: Vector3) -> Dictionary:
+	var car := VehicleSpawner.spawn(self, "sedan", car_pos, 0.0)
+	for _i in 20:
+		await get_tree().physics_frame
+	_player.enter_vehicle(car)
+	await get_tree().physics_frame
+	_player.exit_current_vehicle()
+	var pos := _player.global_position
+	var side := pos.x - car.global_position.x # world x: which side of the car they got out
+	var res := {"pos": pos, "side": side, "drop": _ground_drop(pos), "car": car}
+	return res
+
+
+func _ready() -> void:
+	var prev_started: bool = GameSession.started
+	var prev_paused: bool = GameSession.paused
+	GameSession.started = true
+	GameSession.paused = false
+	# A 40 m square deck with its edge at x = 20, and the sea floor 12 m below.
+	_box(Vector3(0.0, -0.5, 0.0), Vector3(2.0 * DECK_EDGE_X, 1.0, 40.0), PhysicsLayers.TERRAIN)
+	_box(Vector3(0.0, -12.5, 0.0), Vector3(400.0, 1.0, 400.0), PhysicsLayers.TERRAIN)
+	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
+	add_child(_player)
+	_player.global_position = Vector3(-10.0, 1.0, 10.0)
+	await get_tree().physics_frame
+
+	# Open ground: the vehicle's own exit side is kept.
+	var open := await _exit_from(Vector3(0.0, 0.4, 0.0))
+	var default_side: float = signf(float(open.side))
+	_check(float(open.drop) < 2.0, "on open ground the player lands on the ground (drop %.2f m)" % float(open.drop))
+	(open.car as Node).queue_free()
+
+	# Deck edge on the exit side: the player gets out on the other side, not over the drop.
+	var edge_x := DECK_EDGE_X - 1.3 if default_side > 0.0 else -DECK_EDGE_X + 1.3
+	var edge := await _exit_from(Vector3(edge_x, 0.4, 0.0))
+	_check(float(edge.drop) < 2.0, "at a deck edge the player does not step off over the drop (drop %.2f m at %s)" % [float(edge.drop), str(edge.pos)])
+	_check(signf(float(edge.side)) == -default_side, "they get out on the deck side instead")
+	(edge.car as Node).queue_free()
+
+	# A wall on the exit side: out the other side, clear of the wall.
+	var wall := _box(Vector3(6.0 * default_side, 1.5, -8.0), Vector3(0.4, 3.0, 8.0), PhysicsLayers.STATIC)
+	var walled := await _exit_from(Vector3(6.0 * default_side - 1.6 * default_side, 0.4, -8.0))
+	_check(signf(float(walled.side)) == -default_side and float(walled.drop) < 2.0, "with a wall on the exit side they get out the other side (side %.2f)" % float(walled.side))
+	(walled.car as Node).queue_free()
+	wall.free()
+
+	# Deck edge on the exit side and a wall on the other: out at the front or back, on the deck.
+	var w2 := _box(Vector3(edge_x - 1.6 * default_side, 1.5, 10.0), Vector3(0.4, 3.0, 6.0), PhysicsLayers.STATIC)
+	var boxed := await _exit_from(Vector3(edge_x, 0.4, 10.0))
+	_check(not _player.is_in_vehicle and float(boxed.drop) < 2.0, "between a wall and the edge they still land on the deck (drop %.2f m at %s)" % [float(boxed.drop), str(boxed.pos)])
+	(boxed.car as Node).queue_free()
+	w2.free()
+
+	# A narrow alley, walls close on both sides: out at the front or back, on the ground, not the roof.
+	var a1 := _box(Vector3(-1.5, 1.5, -15.0), Vector3(0.4, 3.0, 6.0), PhysicsLayers.STATIC)
+	var a2 := _box(Vector3(1.5, 1.5, -15.0), Vector3(0.4, 3.0, 6.0), PhysicsLayers.STATIC)
+	var alley := await _exit_from(Vector3(0.0, 0.4, -15.0))
+	_check(float(alley.drop) < 2.0 and absf(float(alley.side)) < 1.2, "in a narrow alley they get out at the front or back on the ground (drop %.2f m at %s)" % [float(alley.drop), str(alley.pos)])
+	(alley.car as Node).queue_free()
+	a1.free()
+	a2.free()
+
+	GameSession.started = prev_started
+	GameSession.paused = prev_paused
+	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
+	print("PASS vehicle_exit_audit: %d checks" % _checks if _failures == 0 else "FAIL vehicle_exit_audit: %d of %d" % [_failures, _checks])
+	get_tree().quit(1 if _failures > 0 else 0)

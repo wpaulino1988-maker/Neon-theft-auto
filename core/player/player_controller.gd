@@ -621,6 +621,7 @@ func exit_current_vehicle() -> void:
 	var exit_pos := v.global_position + v.global_transform.basis.x * 2.6 + Vector3(0.0, 0.6, 0.0)
 	if v.has_method("exit_seat"):
 		exit_pos = v.call("exit_seat", self) as Vector3
+	exit_pos = _grounded_exit_spot(v, exit_pos)
 	is_in_vehicle = false
 	current_vehicle = null
 	VehicleVisuals.set_player_detail(v, false)
@@ -645,6 +646,36 @@ func exit_current_vehicle() -> void:
 	velocity = Vector3.ZERO
 	GameSession.set_active_pawn(self)
 	GameSession.vehicle_exited.emit(self, v)
+
+## Sprint 06: the vehicle's own exit spot unless it would leave the player over a drop (a pier
+## or deck edge, a bridge side) or on the roof in a narrow alley. Then the other side, behind or in front of the vehicle, the
+## first that is clear of walls and has ground within EXIT_MAX_DROP_M below; else the original.
+const EXIT_MAX_DROP_M := 2.0
+func _grounded_exit_spot(v: Node3D, spot: Vector3) -> Vector3:
+	if v is WatercraftVehicle or _exit_spot_grounded(spot):
+		return spot # boats let you step into the water on purpose
+	var flat := spot - v.global_position
+	flat.y = 0.0
+	var lat := maxf(flat.length(), 2.2)
+	var b := v.global_transform.basis
+	var half_len := 2.6
+	if v.get("_size_m") is Vector3:
+		half_len = maxf((v.get("_size_m") as Vector3).z * 0.5 + 1.0, 1.8)
+	# Fallback spots sit at standing height, also when the original was the roof (both sides walled).
+	var up := Vector3(0.0, clampf(spot.y - v.global_position.y, 0.6, 1.2), 0.0)
+	var space := get_world_3d().direct_space_state
+	for offset: Vector3 in [-flat.normalized() * lat if flat.length_squared() > 0.01 else -b.x * lat, -b.z * half_len, b.z * half_len]:
+		var cand := v.global_position + offset + up
+		var q := PhysicsRayQueryParameters3D.create(v.global_position + Vector3(0.0, 1.0, 0.0), cand, PhysicsLayers.WORLD_SOLID)
+		if not space.intersect_ray(q).is_empty():
+			continue
+		if _exit_spot_grounded(cand):
+			return cand
+	return spot
+
+func _exit_spot_grounded(spot: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.3, spot + Vector3.DOWN * (EXIT_MAX_DROP_M + 0.3), PhysicsLayers.WORLD_SOLID)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 ## Deprecated wrapper kept for backwards compatibility; use serialize_state().
 func get_save_state() -> Dictionary:
