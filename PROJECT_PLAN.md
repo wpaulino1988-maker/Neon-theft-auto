@@ -34,7 +34,7 @@ The bar for every visual and realism change is **Red Dead Redemption 2 / GTA VI 
 | 05 | Handling and chase camera | After P0.3 | Distinct class feel, progressive steering and braking, suspension, weight transfer, wet grip. Test reverse, corners, impacts, occlusion, recovery, sound and vibration |
 | 06 | Character movement | Pending | Responsive starts, turns and stops, planted feet on slopes and curbs, blended animation, aligned seats and clear exits |
 | 07 | Traffic and pedestrians | Pending | Signals, anticipation, blocked-route recovery, district and time-based density, routines and hazard reactions |
-| 08 | Police and world reactions | Pending | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
+| 08 | Police and world reactions | In progress (witnesses, search, loss of sight and de-escalation on main 2026-12-20; roadblocks not started) | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
 | 09 | Environment | Pending | Smooth weather transitions, wet materials and sound, wildlife, day/night routines and persistent consequences |
 | 10 | Integrated gameplay | Pending | Complete the playtest above, including economy, jobs, pursuit and garage progression |
 
