@@ -13,6 +13,15 @@ const MAX_CRUISE_MPS := 18.0
 const JUNCTION_TURN_MPS := 7.5
 const CURVE_SLOW_MPS := 6.0
 const HONK_AFTER_SEC := 2.5
+## Sprint 07 blocked-route recovery: stopped this long by something that will not move (a wreck,
+## a stalled or abandoned car, a police roadblock), a car on a two-way road turns back along the
+## other lane once that lane is clear. The player and pedestrians are waited for (and honked at).
+const TURN_BACK_AFTER_SEC := 10.0
+const TURN_BACK_RETRY_SEC := 2.0
+const TURN_BACK_CLEAR_AHEAD_M := 24.0
+var _turning_back := false
+var _turn_back_retry_t := 0.0
+var _turn_back_from: int = 0 # instance id of the obstacle being turned away from
 const RECYCLE_HIDDEN_DIST_SQ := 70.0 * 70.0
 
 var ray_phase_offset: float = 0.0
@@ -206,6 +215,9 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	_ray_accum = ray_phase_offset
 	_hazard_pause_t = 0.0
 	_blocked = false
+	_turning_back = false
+	_turn_back_retry_t = 0.0
+	_turn_back_from = 0
 	_set_brake_lights(false)
 	set_spotlight_enabled(false)
 
@@ -400,6 +412,9 @@ func _physics_process(delta: float) -> void:
 		if _ray != null:
 			_ray.force_raycast_update()
 			_blocked = _ray.is_colliding()
+			# Turning back away from a wreck: the wreck itself no longer holds the car up.
+			if _blocked and _turning_back and _ray.get_collider() != null and _ray.get_collider().get_instance_id() == _turn_back_from:
+				_blocked = false
 			if _blocked:
 				var hit_obj := _ray.get_collider()
 				if hit_obj is TrafficAgent3D and (hit_obj as TrafficAgent3D).waiting_at_red_light:
@@ -419,6 +434,13 @@ func _physics_process(delta: float) -> void:
 		if _blocked_t > 6.5 and _is_out_of_sight():
 			_recycle_or_free()
 			return
+		if _blocked_t > TURN_BACK_AFTER_SEC and not by_player and not _in_junction:
+			_turn_back_retry_t -= dt
+			if _turn_back_retry_t <= 0.0:
+				_turn_back_retry_t = TURN_BACK_RETRY_SEC
+				if _is_lasting_obstacle(blocker) and _try_turn_back():
+					_turn_back_from = blocker.get_instance_id()
+					return
 	else:
 		_blocked_t = 0.0
 		_honked = false
@@ -586,9 +608,91 @@ func _begin_junction_turn(node: RoadGraph.RoadNode) -> bool:
 	return true
 
 
+## Something blocking the lane that will not clear by itself: not another traffic car (a queue),
+## not a person (they walk on) and not the player (honked at instead).
+func _is_lasting_obstacle(blocker: Object) -> bool:
+	if blocker == null or not is_instance_valid(blocker):
+		return false
+	if blocker is TrafficAgent3D or blocker is PedestrianAgent:
+		return false
+	if blocker == GameSession.active_pawn or blocker == GameSession.player:
+		return false
+	return blocker is PhysicsBody3D
+
+## U-turn onto the other lane of this two-way road, along the same curve a dead-end U-turn uses,
+## once nothing is in the way on that lane. True when the turn started.
+func _try_turn_back() -> bool:
+	if _graph == null:
+		return false
+	var edge: RoadGraph.RoadEdge = _graph.edges.get(_edge_id, null) as RoadGraph.RoadEdge
+	if edge == null or edge.one_way:
+		return false
+	var back_pts: PackedVector3Array = TrafficDirector.get_edge_lane(edge, -_dir)
+	if back_pts.size() < 2:
+		return false
+	var nearest := 0
+	var best_d2 := INF
+	for k in back_pts.size():
+		var d2 := Vector2(back_pts[k].x - global_position.x, back_pts[k].z - global_position.z).length_squared()
+		if d2 < best_d2:
+			best_d2 = d2
+			nearest = k
+	var end_pos: Vector3 = back_pts[nearest]
+	var next_k := mini(nearest + 1, back_pts.size() - 1)
+	var prev_k := maxi(nearest - 1, 0)
+	var end_tan := Vector3(back_pts[next_k].x - back_pts[prev_k].x, 0.0, back_pts[next_k].z - back_pts[prev_k].z)
+	if end_tan.length_squared() < 0.001:
+		return false
+	var end_dir := end_tan.normalized()
+	var fwd := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+	if not _turn_back_clear(end_pos, end_dir):
+		return false
+	var turn_pts: PackedVector3Array = RoadGraph.build_turn_polyline(global_position, fwd, end_pos, end_dir, 8)
+	if turn_pts.size() < 2:
+		return false
+	_next_edge_id = _edge_id
+	_next_dir = -_dir
+	_next_resume_wp = mini(nearest + 1, back_pts.size() - 1)
+	lane_points = turn_pts
+	lane_closed = false
+	_wp_idx = 1
+	_in_junction = true
+	_turning_back = true
+	_blocked = false
+	_blocked_t = 0.0
+	_stop_wait_t = 0.0
+	return true
+
+## The other lane is clear where the car turns onto it and for a stretch the oncoming
+## traffic would come from.
+func _turn_back_clear(end_pos: Vector3, end_dir: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
+	if space == null:
+		return false
+	var up := Vector3(0.0, _body_light_y, 0.0)
+	var mask := PhysicsLayers.VEHICLE | PhysicsLayers.PLAYER | PhysicsLayers.NPC
+	# Oncoming traffic would come from where the obstacle is. Wrecks and parked roadblock cars
+	# on that lane do not move, so look past them for moving traffic only.
+	var q := PhysicsRayQueryParameters3D.create(end_pos + up + end_dir * 3.0, end_pos + up - end_dir * TURN_BACK_CLEAR_AHEAD_M, mask)
+	var skip: Array[RID] = [get_rid()]
+	for _i in 4:
+		q.exclude = skip
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			break
+		var col: Object = hit.get("collider")
+		if not _is_lasting_obstacle(col):
+			return false
+		skip.append(hit.get("rid") as RID)
+	var q2 := PhysicsRayQueryParameters3D.create(global_position + up, end_pos + up, mask)
+	q2.exclude = [get_rid()]
+	return space.intersect_ray(q2).is_empty()
+
 func _finish_junction_turn() -> bool:
 	_in_junction = false
 	_stop_wait_t = 0.0
+	var was_turning_back := _turning_back
+	_turning_back = false
 	if _graph == null:
 		return false
 	var next_edge: RoadGraph.RoadEdge = _graph.edges.get(_next_edge_id, null) as RoadGraph.RoadEdge
@@ -597,7 +701,8 @@ func _finish_junction_turn() -> bool:
 	var next_pts: PackedVector3Array = TrafficDirector.get_edge_lane(next_edge, _next_dir)
 	if next_pts.size() < 2:
 		return false
-	junctions_crossed += 1
+	if not was_turning_back:
+		junctions_crossed += 1
 	_edge_id = _next_edge_id
 	_dir = _next_dir
 	lane_points = next_pts
