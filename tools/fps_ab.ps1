@@ -1,19 +1,22 @@
 <#
 .SYNOPSIS
-Branch vs main frame-rate comparison with the same FPS gate and the same settings.
-Runs tests/fps_gate.tscn on origin/main and on the branch head, alternating
-(main, branch, branch, main by default), and prints the exact commit before each run.
-The gate files are copied from the branch, so main is measured with the same tool.
+Old vs new frame-rate comparison with the same FPS gate and the same settings.
+Runs tests/fps_gate.tscn on two commits, alternating (old, new, new, old by default),
+and prints the exact commit before each run. Defaults: old = 14da67c (main before the
+2026-12-19 overhaul), new = origin/main. The gate files are copied from origin/main,
+so the old commit is measured with the same tool.
 Needs a clean working tree. Returns to the branch you started on when done.
   .\tools\fps_ab.cmd                         # Low, 1600x900 (the P1.2 benchmark)
   .\tools\fps_ab.cmd -Quality own            # your own saved settings
+  .\tools\fps_ab.cmd -Old abc1234 -New def5678
 Output is also saved to build\fps_ab.log.
 #>
 param(
     [string]$GodotPath = $env:GODOT,
     [string]$Quality = "low",
     [string]$Res = "1600x900",
-    [string]$Branch = "cleanup/remove-unused-addons-and-dead-code",
+    [string]$Old = "14da67c",
+    [string]$New = "origin/main",
     [int]$Rounds = 2
 )
 $ErrorActionPreference = "Stop"
@@ -30,21 +33,21 @@ try {
         Say "FPS_AB stop: the working tree has changes. Run 'git checkout -- .' and try again."
         exit 1
     }
-    git fetch --quiet origin main $Branch
+    git fetch --quiet origin main
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "nta_fps_ab"
     [void][IO.Directory]::CreateDirectory($tmp)
     foreach ($f in @("fps_gate.gd", "fps_gate.tscn")) {
-        $text = (git show "origin/${Branch}:tests/$f") -join "`n"
+        $text = (git show "origin/main:tests/$f") -join "`n"
         [IO.File]::WriteAllText((Join-Path $tmp $f), $text + "`n", (New-Object System.Text.UTF8Encoding($false)))
     }
     $order = @()
     for ($i = 1; $i -le $Rounds; $i++) {
-        if ($i % 2 -eq 1) { $order += @("main", "branch") } else { $order += @("branch", "main") }
+        if ($i % 2 -eq 1) { $order += @("old", "new") } else { $order += @("new", "old") }
     }
     $n = 0
     foreach ($which in $order) {
         $n++
-        $ref = if ($which -eq "main") { "origin/main" } else { "origin/$Branch" }
+        $ref = if ($which -eq "old") { $Old } else { $New }
         git checkout --quiet --detach $ref
         $created = @()
         foreach ($f in @("fps_gate.gd", "fps_gate.tscn")) {

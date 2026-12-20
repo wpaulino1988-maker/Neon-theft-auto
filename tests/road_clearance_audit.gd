@@ -82,6 +82,8 @@ func _ready() -> void:
 
 
 func _skip_invisible_check(body: StaticBody3D) -> bool:
+	if not body.can_process():
+		return true # disabled bodies are out of the physics world (hidden near details)
 	# Unlike _skip, asphalt-tagged bodies ARE checked: the ghost slabs were asphalt.
 	if (body.collision_layer & (PhysicsLayers.TERRAIN | PhysicsLayers.WATER)) != 0 and (body.collision_layer & PhysicsLayers.STATIC) == 0:
 		return true
@@ -245,6 +247,8 @@ func _check_visible(body: StaticBody3D, cs: CollisionShape3D) -> void:
 
 
 func _skip(body: StaticBody3D) -> bool:
+	if not body.can_process():
+		return true # disabled bodies are out of the physics world (hidden near details)
 	if body.has_meta(&"surface_type") and int(body.get_meta(&"surface_type")) == SurfaceRegistry.SurfaceType.ASPHALT:
 		return true
 	if (body.collision_layer & (PhysicsLayers.TERRAIN | PhysicsLayers.WATER)) != 0 and (body.collision_layer & PhysicsLayers.STATIC) == 0:

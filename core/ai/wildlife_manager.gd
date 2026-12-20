@@ -210,6 +210,8 @@ func _sync_wildlife() -> void:
 		var ay: float = sy
 		if is_aquatic:
 			if species == "wildlife_duck_animated":
+				if sy > -0.1:
+					continue # a bank or sandbar, not open water: the duck would sit in the ground
 				ay = 0.0
 			else:
 				if sy > -1.0:

@@ -172,6 +172,18 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	set_ai_lod(0)
 
 
+const MAX_WANDER_FROM_HOME_M := 70.0
+
+## Dry, inside a town district's built-up area, and not far from where this
+## pedestrian spawned (sidewalk walks used to chain across the map).
+func _is_walkable_target(p: Vector3) -> bool:
+	if Vector2(p.x - _home.x, p.z - _home.z).length() > MAX_WANDER_FROM_HOME_M:
+		return false
+	if WorldRegistry.get_terrain_height(p.x, p.z) < 0.7:
+		return false
+	return WorldRegistry.is_urban_walk_area(p)
+
+
 func _pick_next_target() -> void:
 	# Near a road, walk along its sidewalk; elsewhere (parks, plazas) wander.
 	for _sw_try: int in range(3):
@@ -180,6 +192,11 @@ func _pick_next_target() -> void:
 		if sw.is_empty():
 			break
 		var sp: Vector3 = sw["point"]
+		# A sidewalk line well above or below us is a bridge deck or an underpass:
+		# following it at our own height walked pedestrians off bridge ends into the
+		# river. Stay on dry, built-up ground near home.
+		if absf(sp.y - global_position.y) > 1.5 or not _is_walkable_target(sp):
+			continue
 		sp.y = global_position.y
 		if WorldRegistry.is_point_on_road(sp, 0.6) or WorldRegistry.is_segment_crossing_road(global_position, sp, 0.6, 4):
 			continue
@@ -191,6 +208,8 @@ func _pick_next_target() -> void:
 		var dist: float = randf_range(12.0, 38.0)
 		var cand: Vector3 = _home + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
 		cand.y = global_position.y
+		if not _is_walkable_target(cand):
+			continue
 		fallback_target = cand
 		if WorldRegistry.is_point_on_road(cand, 1.5):
 			continue

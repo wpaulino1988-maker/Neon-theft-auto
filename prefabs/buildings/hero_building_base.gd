@@ -59,6 +59,11 @@ func rebuild() -> void:
 	_built_root.name = "_HeroGeometry"
 	add_child(_built_root)
 	_build_structure(_built_root)
+	if not Engine.is_editor_hint():
+		# Build the near details during world load and keep them hidden, so models
+		# load and shader pipelines compile behind the loading screen, not mid-drive.
+		_set_near_details_active(true)
+		_set_near_details_active(false)
 	_ensure_poi()
 
 func _build_structure(_root: Node3D) -> void:

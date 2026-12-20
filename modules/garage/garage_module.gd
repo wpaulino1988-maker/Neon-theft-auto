@@ -171,7 +171,12 @@ func apply_owned_upgrades_to_vehicle(car: CarVehicle) -> void:
 	r.set("accel_mult", 1.20 if has_ecu else 1.0)
 	r.set("wet_penalty_mult", 0.40 if has_upgrade("all_weather_tires") else 1.0)
 	r.set("nitro_unlocked", has_upgrade("nitrous_system"))
-	car.apply_mod_state(car.get_mod_state())
+	# Re-apply performance only. Passing the paint keys back forced a repaint, which
+	# duplicated every painted material on each call (boot, purchase, pawn change).
+	var st := car.get_mod_state()
+	st.erase("paint_hex")
+	st.erase("custom_painted")
+	car.apply_mod_state(st)
 
 # --- Drive-in bay ------------------------------------------------------------
 

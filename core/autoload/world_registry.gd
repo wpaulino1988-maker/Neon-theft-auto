@@ -118,24 +118,19 @@ func is_segment_crossing_road(a: Vector3, b: Vector3, margin_m: float = 1.5, sam
 ## Nearest point on any road-graph sidewalk line (RoadEdge left/right_sidewalk)
 ## within max_dist. Returns {} when none, else {"line", "seg", "point"}.
 func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
-	if road_graph == null:
-		return {}
-	var edges_var: Variant = road_graph.get("edges")
-	if not (edges_var is Dictionary):
+	var graph := road_graph as RoadGraph
+	if graph == null:
 		return {}
 	var best: Dictionary = {}
 	var best_d2 := max_dist * max_dist
-	for e_var: Variant in (edges_var as Dictionary).values():
-		var e: Object = e_var as Object
+	# Only the edges near this point, from the graph's spatial hash (this used to scan
+	# every edge with dynamic property lookups, several times per pedestrian per pick).
+	var cand: Dictionary = graph._gather_candidate_edges(world_pos, max_dist + 16.0)
+	for eid_var: Variant in cand.keys():
+		var e := graph.edges.get(eid_var, null) as RoadGraph.RoadEdge
 		if e == null:
 			continue
-		var lo: Vector3 = e.get("aabb_min")
-		var hi: Vector3 = e.get("aabb_max")
-		var pad: float = max_dist + float(e.get("total_width")) + 4.0
-		if world_pos.x < lo.x - pad or world_pos.x > hi.x + pad or world_pos.z < lo.z - pad or world_pos.z > hi.z + pad:
-			continue
-		for key: String in ["left_sidewalk", "right_sidewalk"]:
-			var line: PackedVector3Array = e.get(key)
+		for line: PackedVector3Array in [e.left_sidewalk, e.right_sidewalk]:
 			for i: int in range(line.size() - 1):
 				var a := line[i]
 				var b := line[i + 1]
@@ -150,6 +145,22 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 					best_d2 = d2
 					best = {"line": line, "seg": i, "point": c}
 	return best
+
+## True inside a town district's built-up square, where DistrictChunk3D lays real
+## sidewalks and plazas (not the airfield or highlands, and not open countryside,
+## where a road's sidewalk line is only grass beside the asphalt).
+func is_urban_walk_area(world_pos: Vector3) -> bool:
+	for d: Dictionary in districts:
+		var node := d.get("node", null) as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		var style := str(node.get("architectural_style"))
+		if style == "airfield" or style == "highlands":
+			continue
+		var local := node.to_local(world_pos).abs()
+		if maxf(local.x, local.z) <= float(d.get("radius", 0.0)) * 0.74:
+			return true
+	return false
 
 ## A point along_m metres further along the nearest sidewalk (negative walks
 ## backwards), so pedestrians stroll the sidewalk instead of across lawns.

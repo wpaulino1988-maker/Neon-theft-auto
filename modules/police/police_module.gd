@@ -304,10 +304,9 @@ func _process(delta: float) -> void:
 	var los_interval: float = 0.4 if SettingsManager.get_effective_quality() == "low" else 0.25
 	if _los_accum >= los_interval:
 		_los_accum = 0.0
-		var had_los := has_los
 		_update_pursuit_blackboard(pawn_pos)
-		if had_los and not has_los:
-			_evade_total = maxf(_rules.evade_cooldown, 0.1)
+		# _evade_total stays at the full timer from report_crime: the rules keep counting
+		# down while seen, so restarting the bar here showed 0% when nearly escaped.
 		_pick_lead_cruiser(pawn_pos)
 
 	# 2 Hz AI/Physics LOD sweep

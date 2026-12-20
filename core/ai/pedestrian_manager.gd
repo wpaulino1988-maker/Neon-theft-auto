@@ -128,10 +128,17 @@ func _sync_population() -> void:
 			var swp: Vector3 = sw["point"]
 			sx = swp.x
 			sz = swp.z
+		# The sidewalk snap can move the spot a long way: re-check the spawn distance
+		# and use the real distance for LOD and shadows below.
+		dist = Vector2(sx - focus.x, sz - focus.z).length()
+		if dist < min_spawn or dist > max_spawn:
+			continue
 		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
 		if sy < 0.7:
 			continue # Don't spawn pedestrians underwater
 		var spawn_pt := Vector3(sx, sy + 0.25, sz)
+		if not WorldRegistry.is_urban_walk_area(spawn_pt):
+			continue # only town districts have real sidewalks; elsewhere is grass
 		if WorldRegistry.is_point_on_road(spawn_pt, 1.5):
 			continue # Keep pedestrians off asphalt carriageways
 		var ped: PedestrianAgent = _pool.acquire() as PedestrianAgent

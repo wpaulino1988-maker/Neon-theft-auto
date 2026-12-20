@@ -454,6 +454,10 @@ func _emit_district_street(district_id: String, axis: String, run_idx: int, run:
 	var rs := _roads_root.get_node_or_null("Road_" + road_id)
 	if rs != null:
 		rs.set_meta(&"district_street", true)
+		var samples: Array = []
+		for v: Vector2 in run:
+			samples.append(v)
+		rs.set_meta(&"samples_2d", samples)
 	return true
 
 ## Takes out district streets that still meet no other road (a run cut off by
@@ -481,6 +485,13 @@ func _prune_unconnected_district_streets(graph: RoadGraph) -> int:
 			if not lane_ids.has(str(lane.get("id", ""))):
 				kept.append(lane)
 		WorldRegistry.road_lanes = kept
+		# Leave no trace: other roads' height references and the roadside-facing samples.
+		for other in _roads_root.get_children():
+			if other is RoadSpline3D and other != rs:
+				(other as RoadSpline3D).ref_splines.erase(rs)
+		var samples: Variant = rs.get_meta(&"samples_2d", [])
+		for p2: Variant in (samples as Array):
+			_road_samples_2d.erase(p2)
 		_roads_root.remove_child(rs)
 		rs.queue_free()
 		removed += 1
