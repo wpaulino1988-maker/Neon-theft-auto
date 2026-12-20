@@ -13,6 +13,11 @@ var _next_3d: int = 0
 
 var _ambient_player: AudioStreamPlayer
 var _weather_player: AudioStreamPlayer
+## Weather sound changes (wind to rain) fade across instead of cutting (Sprint 09).
+const WEATHER_FADE_SEC := 2.5
+const WEATHER_FADE_FLOOR_DB := -60.0
+var _weather_fading_out: AudioStreamPlayer = null
+var _weather_tween: Tween = null
 var _engine_player: AudioStreamPlayer
 var _turbo_player: AudioStreamPlayer
 var _jet_player: AudioStreamPlayer
@@ -85,8 +90,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	set_cabin_muffle(false)
-	for p: AudioStreamPlayer in [_ambient_player, _weather_player, _engine_player, _turbo_player, _jet_player]:
-		if p != null:
+	if _weather_tween != null:
+		_weather_tween.kill()
+	for p: AudioStreamPlayer in [_ambient_player, _weather_player, _weather_fading_out, _engine_player, _turbo_player, _jet_player]:
+		if p != null and is_instance_valid(p):
 			p.stop()
 			p.stream = null
 	for p: AudioStreamPlayer in _players_2d:
@@ -386,10 +393,55 @@ func set_weather_ambience(weather: String) -> void:
 		if s != null:
 			if s is AudioStreamOggVorbis:
 				(s as AudioStreamOggVorbis).loop = true
-			_weather_player.stream = s
-			_weather_player.volume_db = vol
-			if not _muted and not _weather_player.playing:
-				_weather_player.play()
+			_set_weather_stream(s, vol)
+
+## Plays this weather loop: at once when nothing plays yet, otherwise the old loop fades out
+## while the new one fades in over WEATHER_FADE_SEC.
+func _set_weather_stream(s: AudioStream, vol: float) -> void:
+	if _weather_tween != null and _weather_player.stream == s:
+		return # already fading in
+	if _weather_player.stream == s or _muted or not _weather_player.playing or _weather_player.stream == null:
+		if _weather_tween != null:
+			_weather_tween.kill()
+			_finish_weather_fade()
+		_weather_player.stream = s
+		_weather_player.volume_db = vol
+		if not _muted and not _weather_player.playing:
+			_weather_player.play()
+		return
+	if _weather_tween != null:
+		_weather_tween.kill()
+		_weather_tween = null
+	_drop_fading_out()
+	var incoming := AudioStreamPlayer.new()
+	incoming.bus = _weather_player.bus
+	incoming.stream = s
+	incoming.volume_db = WEATHER_FADE_FLOOR_DB
+	add_child(incoming)
+	incoming.play()
+	_weather_fading_out = _weather_player
+	_weather_player = incoming
+	_weather_tween = create_tween().set_parallel(true)
+	_weather_tween.tween_property(incoming, "volume_db", vol, WEATHER_FADE_SEC)
+	_weather_tween.tween_property(_weather_fading_out, "volume_db", WEATHER_FADE_FLOOR_DB, WEATHER_FADE_SEC)
+	_weather_tween.chain().tween_callback(_finish_weather_fade)
+
+func _finish_weather_fade() -> void:
+	if _weather_fading_out != null and is_instance_valid(_weather_fading_out):
+		_weather_fading_out.stop()
+		_weather_fading_out.queue_free()
+	_weather_fading_out = null
+	_weather_tween = null
+
+## A change mid-fade: the loop that was fading out drops out over a short fade, not a cut.
+func _drop_fading_out() -> void:
+	var p := _weather_fading_out
+	_weather_fading_out = null
+	if p == null or not is_instance_valid(p):
+		return
+	var t := create_tween()
+	t.tween_property(p, "volume_db", WEATHER_FADE_FLOOR_DB, 0.4)
+	t.tween_callback(p.queue_free)
 
 func set_cabin_muffle(enabled: bool) -> void:
 	if _cabin_muffle_active == enabled:

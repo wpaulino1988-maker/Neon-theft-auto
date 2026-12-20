@@ -39,6 +39,12 @@ var _unstormed_day_energy: float = 1.0
 var _base_sun_color: Color = Color.WHITE
 var _day_amt: float = 1.0
 var _has_global_wetness: bool = false
+## How much of each weather's look is showing (Sprint 09: weather turns ease instead of jumping).
+## At rest one is 1 and the rest 0, which gives exactly the old per-weather look.
+const WEATHER_BLEND_RATE := 0.35 # per second, the same pace as WeatherDirector's cloud cover
+var _w_overcast := 0.0
+var _w_rain := 0.0
+var _w_haze := 0.0
 var _has_global_storm: bool = false
 
 func _ready() -> void:
@@ -183,19 +189,70 @@ func _process(delta: float) -> void:
 	_update_accum += delta
 	if _update_accum < 0.25:
 		return
+	var dt := _update_accum
 	_update_accum = 0.0
-	_apply_if_changed(float(_gs.time_hours), str(_gs.weather))
+	_apply_if_changed(float(_gs.time_hours), str(_gs.weather), dt)
 
-func _apply_if_changed(hours: float, weather: String) -> void:
-	if weather == _last_weather and absf(hours - _last_hours) < 0.002:
+func _apply_if_changed(hours: float, weather: String, dt: float = 0.0) -> void:
+	# The first update from the game session sets the look at once (a saved game loads as it was).
+	var first := _last_weather == ""
+	var blending := _step_weather_blend(weather, dt) if not first else false
+	if not first and not blending and weather == _last_weather and absf(hours - _last_hours) < 0.002:
 		return
 	_last_hours = hours
 	_last_weather = weather
-	apply_state(hours, weather)
+	if first:
+		apply_state(hours, weather)
+	else:
+		_apply_blended(hours, weather)
 
+## SaveSystem.load_slot: a loaded game shows its own time and weather at once.
+func snap_to_session() -> void:
+	if _gs == null:
+		return
+	_last_hours = float(_gs.time_hours)
+	_last_weather = str(_gs.weather)
+	apply_state(_last_hours, _last_weather)
+
+static func _weather_targets(weather: String) -> Vector3:
+	match weather:
+		"overcast":
+			return Vector3(1.0, 0.0, 0.0)
+		"rain":
+			return Vector3(0.0, 1.0, 0.0)
+		"sunset_haze":
+			return Vector3(0.0, 0.0, 1.0)
+	return Vector3.ZERO
+
+## Eases the weather weights toward this weather; true while they still move.
+func _step_weather_blend(weather: String, dt: float) -> bool:
+	var cur := Vector3(_w_overcast, _w_rain, _w_haze)
+	var target := _weather_targets(weather)
+	if cur.is_equal_approx(target):
+		return false
+	var nxt := cur.lerp(target, 1.0 - exp(-WEATHER_BLEND_RATE * dt))
+	if nxt.distance_to(target) < 0.002:
+		nxt = target
+	_w_overcast = nxt.x
+	_w_rain = nxt.y
+	_w_haze = nxt.z
+	return true
+
+## Sets the look for this hour and weather at once (debug keys, snapshots, editor preview).
 func apply_state(hours: float, weather: String) -> void:
+	var t := _weather_targets(weather)
+	_w_overcast = t.x
+	_w_rain = t.y
+	_w_haze = t.z
+	_apply_blended(hours, weather)
+
+func _apply_blended(hours: float, weather: String) -> void:
 	if _sun == null or _env == null:
 		_ensure_nodes()
+	var w_o := _w_overcast
+	var w_r := _w_rain
+	var w_h := _w_haze
+	var w_clear := clampf(1.0 - w_o - w_r - w_h, 0.0, 1.0)
 	var day_phase := (hours - 6.0) / 12.0 * PI
 	var sun_elev := sin(day_phase)
 	var day_amt := clampf((sun_elev + 0.14) / 0.42, 0.0, 1.0)
@@ -215,12 +272,11 @@ func apply_state(hours: float, weather: String) -> void:
 	_sun.rotation = Vector3(pitch, yaw, 0.0)
 
 	var sun_col := Color(1.0, 0.94, 0.84).lerp(Color(1.0, 0.48, 0.20), golden)
-	if weather == "overcast" or weather == "rain":
-		sun_col = sun_col.lerp(Color(0.68, 0.76, 0.86), 0.52)
+	sun_col = sun_col.lerp(Color(0.68, 0.76, 0.86), 0.52 * clampf(w_o + w_r, 0.0, 1.0))
 	var moon_col := Color(0.38, 0.56, 0.94)
 	var storm_moon_dim := 1.0 - clampf((storm_intensity - 0.3) / 0.7, 0.0, 1.0) * 0.45
 	var moon_energy := 0.14 * storm_moon_dim
-	var weather_mul := 0.52 if weather == "rain" else (0.70 if weather == "overcast" else 1.0)
+	var weather_mul := 1.0 + w_o * (0.70 - 1.0) + w_r * (0.52 - 1.0)
 	_unstormed_day_energy = lerpf(0.32, 2.85, day_amt) * weather_mul
 	var day_energy := _unstormed_day_energy * lerpf(1.0, 0.62, storm_intensity)
 	_base_sun_color = moon_col.lerp(sun_col, day_amt)
@@ -230,15 +286,8 @@ func apply_state(hours: float, weather: String) -> void:
 	# Sky & Fog (deep midnight neon night -> vivid sunlit coastal midday)
 	var top_day := Color(0.06, 0.28, 0.78)
 	var hor_day := Color(0.56, 0.77, 0.95).lerp(Color(1.0, 0.48, 0.22), golden)
-	if weather == "overcast":
-		top_day = Color(0.38, 0.45, 0.54)
-		hor_day = Color(0.58, 0.64, 0.72)
-	elif weather == "rain":
-		top_day = Color(0.20, 0.25, 0.33)
-		hor_day = Color(0.36, 0.42, 0.50)
-	elif weather == "sunset_haze":
-		top_day = Color(0.16, 0.24, 0.56)
-		hor_day = Color(1.0, 0.44, 0.20)
+	top_day = top_day.lerp(Color(0.38, 0.45, 0.54), w_o).lerp(Color(0.20, 0.25, 0.33), w_r).lerp(Color(0.16, 0.24, 0.56), w_h)
+	hor_day = hor_day.lerp(Color(0.58, 0.64, 0.72), w_o).lerp(Color(0.36, 0.42, 0.50), w_r).lerp(Color(1.0, 0.44, 0.20), w_h)
 	var sky_top := Color(0.004, 0.010, 0.036).lerp(top_day, day_amt)
 	var sky_hor := Color(0.014, 0.026, 0.072).lerp(hor_day, day_amt)
 	var gnd_bot := Color(0.004, 0.008, 0.022).lerp(Color(0.12, 0.16, 0.20), day_amt)
@@ -246,8 +295,8 @@ func apply_state(hours: float, weather: String) -> void:
 	if _sky_mat != null:
 		if night_amt > 0.05:
 			_ensure_night_panorama()
-		var overcast_amt := 1.0 if weather == "rain" else (0.75 if weather == "overcast" else 0.0)
-		var sunset_amt := maxf(golden, 0.85 if weather == "sunset_haze" else 0.0)
+		var overcast_amt := w_r * 1.0 + w_o * 0.75
+		var sunset_amt := maxf(golden, 0.85 * w_h)
 		_sky_mat.set_shader_parameter("sky_top_color", sky_top)
 		_sky_mat.set_shader_parameter("sky_horizon_color", sky_hor)
 		_sky_mat.set_shader_parameter("ground_bottom_color", gnd_bot)
@@ -261,7 +310,7 @@ func apply_state(hours: float, weather: String) -> void:
 		_sky_mat.set_shader_parameter("lightning_flash", lightning_flash)
 
 	if not _external_wetness_active:
-		var target_wetness := 0.88 if weather == "rain" else (0.32 if weather == "overcast" else 0.06)
+		var target_wetness := 0.06 + w_o * (0.32 - 0.06) + w_r * (0.88 - 0.06)
 		wetness = target_wetness
 		Build.set_world_wetness(wetness)
 		if _has_global_wetness:
@@ -272,13 +321,16 @@ func apply_state(hours: float, weather: String) -> void:
 	_env.adjustment_enabled = true
 	_env.adjustment_contrast = 1.14
 	_env.adjustment_saturation = 1.20
-	_env.fog_light_color = sky_hor.lerp(Color(0.74, 0.86, 0.98), day_amt * 0.25 if weather == "clear" else 0.0)
+	# Only the four named weathers have weights; any other name keeps its old untinted fog.
+	var tint_clear := w_clear if weather in ["clear", "overcast", "rain", "sunset_haze"] else 0.0
+	_env.fog_light_color = sky_hor.lerp(Color(0.74, 0.86, 0.98), day_amt * 0.25 * tint_clear)
 	_env.fog_aerial_perspective = 0.28
 	_env.fog_sun_scatter = 0.38
 	_env.fog_sky_affect = 0.18
 	_env.fog_height = 1.0
-	_env.fog_height_density = 0.0055 if weather == "rain" else (0.0032 if weather == "overcast" else 0.0012)
-	_env.fog_density = 0.00105 if weather == "rain" else (0.00058 if weather == "overcast" else lerpf(0.00038, 0.00014, day_amt))
+	_env.fog_height_density = 0.0012 + w_o * (0.0032 - 0.0012) + w_r * (0.0055 - 0.0012)
+	var clear_fog := lerpf(0.00038, 0.00014, day_amt)
+	_env.fog_density = clear_fog + w_o * (0.00058 - clear_fog) + w_r * (0.00105 - clear_fog)
 	var want_volfog: bool = _should_enable_volumetric_fog()
 	if not _volfog_want_initialized or want_volfog != _last_volfog_want:
 		_env.volumetric_fog_enabled = want_volfog
@@ -359,7 +411,9 @@ func _apply_sun_with_lightning() -> void:
 
 func _on_settings_changed() -> void:
 	_last_applied_quality = ""
-	if _gs != null:
+	if _gs != null and _last_weather != "":
+		_apply_blended(float(_gs.time_hours), str(_gs.weather)) # keep a weather fade going
+	elif _gs != null:
 		apply_state(float(_gs.time_hours), str(_gs.weather))
 	else:
 		apply_state(preview_time_hours, preview_weather)

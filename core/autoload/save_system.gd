@@ -172,6 +172,8 @@ func load_slot(slot: int = active_slot) -> bool:
 	GameSession.time_hours = clampf(raw_time if is_finite(raw_time) else 11.5, 0.0, 24.0)
 	var raw_weather: String = str(d.get("weather", "clear"))
 	GameSession.set_weather(raw_weather if raw_weather in VALID_WEATHERS else "clear")
+	# The sky shows the loaded time and weather at once (weather changes in play fade instead).
+	get_tree().call_group(&"world_atmosphere", "snap_to_session")
 	GameSession.cash = maxi(0, int(d.get("cash", 5000)))
 	GameSession.bank = maxi(0, int(d.get("bank", 10000)))
 	var dist_name: String = str(d.get("district", "Downtown Financial Core"))
