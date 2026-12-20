@@ -7,11 +7,17 @@ Manages the full local AI stack on CPU (zero Vulkan VRAM contention):
   - TTS: Kokoro-82M ONNX (int8, Apache 2.0, 54 voices)
 
 Endpoints on http://127.0.0.1:8787:
-  GET  /health   -> live backend status (llm_ready, stt, tts, mock)
+  GET  /health   -> live backend status (llm_ready, stt, tts, mock, bark_cache_entries)
   POST /converse -> {audio_wav_base64 | text_override, role, archetype, patience, ...}
                  -> {transcript, reply, intent, patience_delta, wav_base64, llm_source}
-  POST /bark     -> {event_kind, channel, role, archetype, voice_id, district, wanted_stars, ...}
-                 -> {line, wav_base64, llm_source}
+  POST /bark     -> {event_kind, channel, role, archetype, voice_id, district, refill_allowed, ...}
+                 -> {line, wav_base64, llm_source, cached}
+                 Instant answer from a RAM + disk bark cache (up to 4 lines per event/voice) for
+                 NPCs on foot. A miss returns an empty line at once (the game plays a ready-made
+                 one). Chase channels (radio, megaphone) never use the model.
+  POST /bark/state -> {refill_allowed}: one background worker refills the cache, one line at a
+                 time, only while allowed (player on foot, voice on, not wanted) and never during
+                 a conversation.
 """
 
 from __future__ import annotations
@@ -29,6 +35,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -39,6 +46,8 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 MODELS_DIR = HERE / "models"
+BARK_CACHE_PATH = MODELS_DIR / "bark_cache.json"
+BARK_CACHE_MAX_VARIANTS = 4
 
 LLM_HOST = os.environ.get("NTA_LLM_HOST", "127.0.0.1")
 LLM_PORT = int(os.environ.get("NTA_LLM_PORT", "8080"))
@@ -57,6 +66,47 @@ _stt_module = None
 _tts_backend = None
 _llama_proc: subprocess.Popen[bytes] | None = None
 _mock_mode = False
+
+_bark_lock = threading.Lock()
+_bark_cache: dict[str, list[dict[str, str]]] = {}
+_bark_last_line: dict[str, str] = {}
+_bark_refilling: set[str] = set()
+_bark_queue: list[tuple[str, dict[str, Any]]] = []
+_bark_wake = threading.Event()
+_refill_allowed = False
+_converse_active = 0
+# One model request at a time (llama-server runs with 2 threads): cache refills and
+# conversations take turns.
+_llm_gate = threading.Lock()
+
+
+def _load_bark_cache() -> None:
+    if _mock_mode or not BARK_CACHE_PATH.exists():
+        return
+    try:
+        raw = json.loads(BARK_CACHE_PATH.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            with _bark_lock:
+                for k, v in raw.items():
+                    if isinstance(v, list):
+                        _bark_cache[str(k)] = [x for x in v if isinstance(x, dict) and x.get("line") and x.get("wav_base64")][:BARK_CACHE_MAX_VARIANTS]
+            print(f"[sidecar] Loaded bark cache ({sum(len(v) for v in _bark_cache.values())} clips)")
+    except Exception as exc:
+        print(f"[sidecar] Skipping bark cache load ({exc})")
+
+
+def _save_bark_cache() -> None:
+    if _mock_mode:
+        return
+    try:
+        MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        with _bark_lock:
+            snapshot = {k: v[:BARK_CACHE_MAX_VARIANTS] for k, v in _bark_cache.items()}
+        tmp = BARK_CACHE_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(snapshot), encoding="utf-8")
+        os.replace(tmp, BARK_CACHE_PATH)
+    except Exception:
+        pass
 
 
 def make_sine_wav(freq_hz: float = 520.0, duration_sec: float = 0.28, sample_rate: int = 24000) -> bytes:
@@ -144,6 +194,7 @@ def init_backends(mock: bool, autostart_llm: bool, local_gguf: str, llama_exe: s
     if kokoro_voices:
         KOKORO_VOICES = Path(kokoro_voices)
     ensure_llama_server(autostart_llm, local_gguf, llama_exe)
+    _load_bark_cache()
 
     try:
         import moonshine_onnx  # type: ignore
@@ -285,8 +336,10 @@ def build_system_prompt(req: dict[str, Any]) -> str:
             f"Set intent='alarm' IMMEDIATELY if they threaten robbery, weapons, or violence."
         )
 
+    deeds = [str(d).strip() for d in (req.get("recent_deeds") or [])[-3:] if str(d).strip()]
+    rumor = f" Recent street rumor about this player: {'; '.join(deeds)}. Reference it naturally if relevant." if deeds else ""
     return (
-        f"{persona}\n"
+        f"{persona}{rumor}\n"
         "Reply in 1 to 2 punchy spoken sentences (under 25 words, no stage directions, no markdown)."
     )
 
@@ -454,7 +507,6 @@ MOCK_BARKS: dict[str, list[str]] = {
         "End of the line, speed racer. Enjoy the ride downtown.",
         "Hands on the hood! That's what you get for running from NCPD.",
     ],
-    # Staff / Job Action Barks
     "shop_mod": [
         "What are we doing to her today? Pull her onto the lift!",
         "She'll slide all day once we're done tuning her.",
@@ -533,9 +585,11 @@ def build_bark_prompt(req: dict[str, Any]) -> str:
     }
     event_desc = event_desc_map.get(event_kind, "Active street interaction.")
 
+    deeds = [str(d).strip() for d in (req.get("recent_deeds") or [])[-2:] if str(d).strip()]
+    rumor = f" Street rumor: {'; '.join(deeds)}." if deeds else ""
     return (
         f"You are {speaker_role} in {district}. "
-        f"The player has {stars} wanted star(s) and is {mode_desc}. "
+        f"The player has {stars} wanted star(s) and is {mode_desc}.{rumor} "
         f"Situation: {event_desc} "
         "Write ONE short, punchy, witty spoken callout (6 to 14 words max). "
         "No quotes, no stage directions, no speaker prefix, no profanity beyond PG-13 action movie banter."
@@ -625,6 +679,127 @@ def synthesize_tts(text: str, voice_id: str) -> bytes:
     return buf.getvalue()
 
 
+# Chase channels never use the model (Will: police chase barks are ready-made lines only).
+CHASE_CHANNELS = ("radio", "megaphone")
+
+
+def _cache_key(req: dict[str, Any]) -> str:
+    return (f"{req.get('event_kind', 'close_taunt')}|{req.get('channel', 'npc_3d')}|"
+            f"{req.get('archetype', 'store_clerk')}|{req.get('voice_id', 'am_michael')}")
+
+
+def _generate_bark_entry(req: dict[str, Any], voice_id: str) -> dict[str, str]:
+    # Cached lines are replayed later by any NPC with this voice and job, so they carry no names
+    # and no street rumour (both go into face-to-face conversations).
+    generic = {k: v for k, v in req.items() if k not in ("recent_deeds", "npc_name", "shop_name")}
+    bark_out = query_bark_llm(generic)
+    wav_out = synthesize_tts(bark_out["line"], voice_id)
+    return {
+        "line": bark_out["line"],
+        "llm_source": str(bark_out.get("llm_source", "mock")),
+        "wav_base64": base64.b64encode(wav_out).decode("ascii"),
+    }
+
+
+def set_refill_allowed(allowed: bool) -> None:
+    """The game allows refills only while the player is on foot, voice is on and nobody is chasing."""
+    global _refill_allowed
+    with _bark_lock:
+        _refill_allowed = bool(allowed)
+        if not _refill_allowed:
+            _bark_queue.clear()
+            _bark_refilling.clear()
+    if allowed:
+        _bark_wake.set()
+
+
+def _enqueue_refill(cache_key: str, req: dict[str, Any]) -> None:
+    with _bark_lock:
+        if not _refill_allowed or cache_key in _bark_refilling:
+            return
+        if len(_bark_cache.get(cache_key, [])) >= BARK_CACHE_MAX_VARIANTS:
+            return
+        _bark_refilling.add(cache_key)
+        _bark_queue.append((cache_key, dict(req)))
+    _bark_wake.set()
+
+
+def _bark_worker() -> None:
+    """One refill at a time, never during a conversation, and only while refills are allowed."""
+    while True:
+        _bark_wake.wait(1.0)
+        _bark_wake.clear()
+        while True:
+            with _bark_lock:
+                if not _refill_allowed or not _bark_queue:
+                    break
+                if _converse_active > 0:
+                    item = None
+                else:
+                    item = _bark_queue.pop(0)
+            if item is None:
+                time.sleep(0.25)
+                continue
+            cache_key, req_copy = item
+            try:
+                with _llm_gate:
+                    # Re-check after waiting: the player may have got in a car or started talking.
+                    with _bark_lock:
+                        go = _refill_allowed and _converse_active == 0 and cache_key in _bark_refilling
+                    if not go:
+                        with _bark_lock:
+                            _bark_refilling.discard(cache_key)
+                        continue
+                    entry = _generate_bark_entry(req_copy, str(req_copy.get("voice_id", "am_michael")))
+                with _bark_lock:
+                    keep = _refill_allowed and cache_key in _bark_refilling
+                    pool = _bark_cache.setdefault(cache_key, [])
+                    if keep and len(pool) < BARK_CACHE_MAX_VARIANTS and not any(x["line"] == entry["line"] for x in pool):
+                        pool.append(entry)
+                    _bark_refilling.discard(cache_key)
+                    again = keep and len(pool) < BARK_CACHE_MAX_VARIANTS
+                if keep:
+                    _save_bark_cache()
+                if again:
+                    _enqueue_refill(cache_key, req_copy)
+            except Exception as exc:  # noqa: BLE001
+                print(f"[sidecar] bark refill failed ({exc})")
+                with _bark_lock:
+                    _bark_refilling.discard(cache_key)
+
+
+def get_cached_bark(req: dict[str, Any]) -> dict[str, Any]:
+    """Instant answer: a cached line, or an empty line (the game then plays a ready-made one).
+
+    A miss never waits on the model; it only queues a refill when refills are allowed.
+    """
+    channel = str(req.get("channel", "npc_3d"))
+    if channel in CHASE_CHANNELS:
+        return {"line": "", "llm_source": "offline", "wav_base64": "", "cached": False}
+    # A bark may arrive after a later "stop" on another connection, so it can only switch the
+    # refill off; only POST /bark/state switches it on.
+    if "refill_allowed" in req and not bool(req.get("refill_allowed")):
+        set_refill_allowed(False)
+    cache_key = _cache_key(req)
+    with _bark_lock:
+        pool = list(_bark_cache.get(cache_key, []))
+        last_line = _bark_last_line.get(cache_key, "")
+    if not pool:
+        _enqueue_refill(cache_key, req)
+        return {"line": "", "llm_source": "offline", "wav_base64": "", "cached": False}
+    choices = [x for x in pool if x["line"] != last_line] or pool
+    picked = random.choice(choices)
+    with _bark_lock:
+        _bark_last_line[cache_key] = picked["line"]
+    _enqueue_refill(cache_key, req)
+    return {
+        "line": picked["line"],
+        "llm_source": picked["llm_source"],
+        "wav_base64": picked["wav_base64"],
+        "cached": True,
+    }
+
+
 class VoiceHandler(BaseHTTPRequestHandler):
     def _send_json(self, code: int, payload: dict[str, Any]) -> None:
         raw = json.dumps(payload).encode("utf-8")
@@ -636,6 +811,8 @@ class VoiceHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
+            with _bark_lock:
+                cache_count = sum(len(v) for v in _bark_cache.values())
             self._send_json(
                 200,
                 {
@@ -645,13 +822,14 @@ class VoiceHandler(BaseHTTPRequestHandler):
                     "llm_model": LLM_HF_REPO,
                     "stt": "moonshine_base_q" if _stt_module else "none",
                     "tts": "kokoro_82m" if _tts_backend else "chime_fallback",
+                    "bark_cache_entries": cache_count,
                 },
             )
             return
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
-        if self.path not in ("/converse", "/bark"):
+        if self.path not in ("/converse", "/bark", "/bark/state"):
             self._send_json(404, {"error": "not_found"})
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -662,19 +840,25 @@ class VoiceHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": "invalid_json"})
             return
 
-        if self.path == "/bark":
-            bark_out = query_bark_llm(req)
-            voice_id = str(req.get("voice_id", "am_adam"))
-            wav_out = synthesize_tts(bark_out["line"], voice_id)
-            self._send_json(
-                200,
-                {
-                    "line": bark_out["line"],
-                    "llm_source": bark_out.get("llm_source", "mock"),
-                    "wav_base64": base64.b64encode(wav_out).decode("ascii"),
-                },
-            )
+        if self.path == "/bark/state":
+            set_refill_allowed(bool(req.get("refill_allowed", False)))
+            self._send_json(200, {"refill_allowed": _refill_allowed})
             return
+
+        if self.path == "/bark":
+            self._send_json(200, get_cached_bark(req))
+            return
+
+        global _converse_active
+        with _bark_lock:
+            _converse_active += 1
+        try:
+            self._converse(req)
+        finally:
+            with _bark_lock:
+                _converse_active -= 1
+
+    def _converse(self, req: dict[str, Any]) -> None:
 
         transcript = str(req.get("text_override", "")).strip()
         if not transcript:
@@ -683,9 +867,10 @@ class VoiceHandler(BaseHTTPRequestHandler):
                 wav_in = base64.b64decode(audio_b64)
                 transcript = transcribe_wav(wav_in)
 
-        llm_out = query_llm(req, transcript)
         voice_id = str(req.get("voice_id", "am_michael"))
-        wav_out = synthesize_tts(llm_out["reply"], voice_id)
+        with _llm_gate:
+            llm_out = query_llm(req, transcript)
+            wav_out = synthesize_tts(llm_out["reply"], voice_id)
 
         self._send_json(
             200,
@@ -716,6 +901,7 @@ def main() -> None:
     args = parser.parse_args()
 
     init_backends(args.mock, not args.no_autostart_llm, args.gguf, args.llama_exe, args.kokoro_model, args.kokoro_voices)
+    threading.Thread(target=_bark_worker, name="bark-refill", daemon=True).start()
     server = ThreadingHTTPServer((args.host, args.port), VoiceHandler)
     print(f"[sidecar] Listening on http://{args.host}:{args.port}")
     try:

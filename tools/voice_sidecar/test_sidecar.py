@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Quick smoke test for Neon Theft Auto's local Voice NPC sidecar (/health, /converse, /bark)."""
+"""Quick smoke test for Neon Theft Auto's local Voice NPC sidecar (/health, /converse, /bark + cache)."""
 
 import base64
 import json
 import sys
+import time
 import urllib.request
 
 BASE = "http://127.0.0.1:8787"
@@ -71,50 +72,40 @@ def main() -> int:
         print(f"[{label}] intent={out['intent']} delta={out['patience_delta']} wav_bytes={wav_len} reply={out['reply']!r}")
         assert wav_len > 44, "Expected valid WAV payload"
 
-    for label, payload in [
-        (
-            "Megaphone Smack-Talk",
-            {
-                "event_kind": "close_taunt",
-                "channel": "megaphone",
-                "voice_id": "am_adam",
-                "district": "Downtown",
-                "wanted_stars": 2,
-                "in_vehicle": True,
-            },
-        ),
-        (
-            "Dispatch Flanker Callout",
-            {
-                "event_kind": "flanker_cutoff",
-                "channel": "radio",
-                "voice_id": "af_bella",
-                "district": "Harbor",
-                "wanted_stars": 3,
-                "in_vehicle": True,
-            },
-        ),
-        (
-            "Speed Shop Mechanic Bark",
-            {
-                "event_kind": "shop_mod",
-                "channel": "npc_3d",
-                "role": "mechanic",
-                "archetype": "mechanic",
-                "npc_name": "Voltwerks Mechanic",
-                "shop_name": "Voltwerks Underground Speed Shop",
-                "voice_id": "am_michael",
-                "district": "Downtown",
-                "wanted_stars": 0,
-                "in_vehicle": False,
-            },
-        ),
-    ]:
-        out = _post("/bark", payload)
-        wav_len = len(base64.b64decode(out.get("wav_base64", "")))
-        print(f"[{label}] wav_bytes={wav_len} line={out['line']!r}")
-        assert out.get("line", "").strip(), "Expected non-empty bark line"
-        assert wav_len > 44, "Expected valid WAV payload"
+    # Chase channels never use the model: always an empty line (the game plays its own).
+    for channel in ("megaphone", "radio"):
+        out = _post("/bark", {"event_kind": "close_taunt", "channel": channel, "voice_id": "am_adam",
+                              "wanted_stars": 2, "in_vehicle": True, "refill_allowed": True})
+        print(f"[Chase {channel}] cached={out.get('cached')} line={out['line']!r}")
+        assert out.get("line", "") == "" and out.get("llm_source") == "offline", "chase barks must stay offline"
+
+    # Refill paused (driving / chased): a miss answers at once and queues nothing.
+    _post("/bark/state", {"refill_allowed": False})
+    staff = {"event_kind": "store_browse", "channel": "npc_3d", "role": "store_clerk",
+             "archetype": "store_clerk", "voice_id": "am_liam", "district": "Downtown"}
+    out = _post("/bark", staff)
+    assert out.get("line", "") == "" and out.get("cached") is False, "a miss must answer at once with no line"
+    time.sleep(0.6)
+    out = _post("/bark", staff)
+    assert out.get("line", "") == "", "no refill may run while refills are paused"
+    print("[Paused] miss stays empty while driving or chased")
+
+    # On foot, voice on: the miss queues a refill and the next bark is served from the cache.
+    walker = dict(staff, event_kind="close_taunt", role="tourist", archetype="ops_staff",
+                  voice_id="af_bella", refill_allowed=True)
+    _post("/bark/state", {"refill_allowed": True})
+    out = _post("/bark", walker)
+    assert out.get("line", "") == "", "the first bark is a miss"
+    deadline = time.time() + 8.0
+    while time.time() < deadline:
+        out = _post("/bark", dict(walker, refill_allowed=True))
+        if out.get("cached"):
+            break
+        time.sleep(0.2)
+    wav_len = len(base64.b64decode(out.get("wav_base64", "")))
+    print(f"[On foot] cached={out.get('cached')} wav_bytes={wav_len} line={out['line']!r}")
+    assert out.get("cached") is True and out.get("line", "").strip() and wav_len > 44, "the cache should serve on-foot NPCs"
+    _post("/bark/state", {"refill_allowed": False})
 
     print("ALL SIDECAR CHECKS PASSED")
     return 0

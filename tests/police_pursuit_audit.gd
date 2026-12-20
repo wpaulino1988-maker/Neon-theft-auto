@@ -2,11 +2,12 @@ extends Node3D
 ## Headless police pursuit checks: far (LOD 1) cruisers glide over the terrain without
 ## errors, every squad role slows down next to a stopped player, a stopped player car
 ## ahead does not send a cruiser into the ram / reverse loop, and chase callouts from all
-## units share one minimum gap. Failures print "Assertion failed: ...".
+## units share one minimum gap, and at a junction ahead the blocker takes the far exit and
+## the flanker the cross street. Failures print "Assertion failed: ...".
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 
-const EXPECTED_CHECKS := 17
+const EXPECTED_CHECKS := 20
 
 var _failures := 0
 var _checks := 0
@@ -34,6 +35,7 @@ func _ready() -> void:
 	await _audit_stopped_player_car()
 	_audit_callout_gap()
 	await _audit_steer_away()
+	_audit_roadgraph_intercepts()
 
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	GameSession.started = prev_started
@@ -205,3 +207,32 @@ func _audit_steer_away() -> void:
 	wall.queue_free()
 	c.queue_free()
 	pawn.queue_free()
+
+
+## A crossroads 60 m ahead: the blocker seals the exit straight on, the flanker takes a cross street.
+func _audit_roadgraph_intercepts() -> void:
+	var prev_graph: RefCounted = WorldRegistry.road_graph
+	var rg := RoadGraph.new()
+	var ew := PackedVector3Array()
+	var ns := PackedVector3Array()
+	for i: int in range(-10, 11):
+		ew.append(Vector3(float(i) * 20.0, 0.0, 0.0))
+		ns.append(Vector3(0.0, 0.0, float(i) * 20.0))
+	var descs: Array[Dictionary] = [
+		{"road_id": &"ew", "points": ew, "road_width": 10.0},
+		{"road_id": &"ns", "points": ns, "road_width": 10.0},
+	]
+	rg.build_from_road_descriptors(descs)
+	WorldRegistry.road_graph = rg
+	var police: Node = PoliceModuleScript.new()
+	add_child(police)
+	var plan: Dictionary = police._plan_roadgraph_intercepts(Vector3(-60.0, 0.0, 0.0), Vector3.RIGHT)
+	var blocker: Vector3 = plan.get("blocker", Vector3.ZERO) as Vector3
+	var flanker: Vector3 = plan.get("flanker", Vector3.ZERO) as Vector3
+	_check(blocker.x > 20.0 and absf(blocker.z) < 3.0, "the blocker should seal the exit straight past the junction (got %s)" % str(blocker))
+	_check(absf(flanker.x) < 3.0 and absf(flanker.z) > 20.0, "the flanker should take the cross street (got %s)" % str(flanker))
+	var back: Dictionary = police._plan_roadgraph_intercepts(Vector3(60.0, 0.0, 0.0), Vector3.LEFT)
+	var back_block: Vector3 = back.get("blocker", Vector3.ZERO) as Vector3
+	_check(back_block.x < -20.0 and absf(back_block.z) < 3.0, "driving the other way the blocker should sit past the junction on the west side (got %s)" % str(back_block))
+	police.queue_free()
+	WorldRegistry.road_graph = prev_graph

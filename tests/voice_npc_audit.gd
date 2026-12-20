@@ -4,19 +4,25 @@ extends Node3D
 ## request, turning it on asks before the ~1.4 GB download, chase callouts and staff barks
 ## only use the offline lines, the hard game rules beat whatever the local AI answers
 ## (bribes, let-go, discounts, alarms), police are only held during a live conversation,
-## and the microphone closes when push-to-talk ends. Failures print "Assertion failed: ...".
+## the microphone closes when push-to-talk ends, cached AI barks only serve on-foot NPCs while
+## the player is on foot and not wanted (the cache refill stops otherwise), and street
+## reputation and the voice HUD work. Failures print "Assertion failed: ...".
 
 const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd")
 const MicCaptureScript := preload("res://modules/voice_npc/mic_capture.gd")
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
 
-const EXPECTED_CHECKS := 54
+const EXPECTED_CHECKS := 74
 
 var _failures := 0
 var _checks := 0
 var _barks_played := 0
 var _last_reply_intent := ""
 var _robbery_reports := 0
+
+
+class FakePlayer extends Node3D:
+	var is_in_vehicle: bool = false
 
 
 class FakePolice extends Node:
@@ -79,6 +85,8 @@ func _ready() -> void:
 	var mod: Node = _make_module(false)
 	await get_tree().process_frame
 	await _audit_barks_offline(mod, pawn)
+	await _audit_bark_cache(mod, police, pawn)
+	await _audit_voice_hud()
 	_audit_cop_rules(mod, police, pawn)
 	_audit_shop_rules(mod, pawn)
 	await _audit_bust_pause(mod, police, pawn)
@@ -236,6 +244,132 @@ func _audit_barks_offline(mod: Node, pawn: Node3D) -> void:
 	_check(_counter(bridge, "bark_request_count") == 0, "staff action barks must not ask the local AI")
 	_check(_barks_played == 3, "staff action barks must play ready-made lines (played %d)" % _barks_played)
 	clerk.queue_free()
+	await get_tree().process_frame
+
+
+# ---------------------------------------------------------------- bark cache
+func _audit_bark_cache(mod: Node, police: FakePolice, pawn: Node3D) -> void:
+	var bridge: Node = mod.get("_bridge")
+	var prev_player: Node3D = GameSession.player
+	var fp := FakePlayer.new()
+	fp.name = "FakeOnFootPlayer"
+	add_child(fp)
+	GameSession.player = fp
+	mod.set("enabled", true)
+	mod.set("sidecar_ready", true)
+	mod.set("_voice_activated", true)
+	police.wanted_stars = 0
+	var clerk := Node3D.new()
+	clerk.name = "CacheClerk"
+	add_child(clerk)
+	clerk.global_position = pawn.global_position + Vector3(2.0, 0.0, 0.0)
+	clerk.add_to_group(&"voice_npc")
+	clerk.set_meta(&"voice_role", "store_clerk")
+	var walker := Node3D.new()
+	walker.name = "CacheWalker"
+	add_child(walker)
+	walker.global_position = pawn.global_position + Vector3(0.0, 0.0, 3.0)
+	walker.add_to_group(&"voice_npc")
+	walker.set_meta(&"voice_role", "tourist")
+
+	var before: int = _counter(bridge, "bark_request_count")
+	var played_before: int = _barks_played
+	mod.set("_bark_cd", 0.0)
+	mod.call("trigger_npc_bark", clerk, "store_browse")
+	var sent: Dictionary = bridge.get("last_bark_payload") as Dictionary
+	_check(_counter(bridge, "bark_request_count") == before + 1, "on foot with voice on, a staff bark should ask the bark cache")
+	_check(str(sent.get("channel", "")) == "npc_3d" and bool(sent.get("refill_allowed", false)), "a cache bark must be an on-foot npc_3d bark that may refill (got %s)" % str(sent))
+	_check(_barks_played == played_before + 1, "with no cached line a ready-made line must still play")
+	mod.set("_bark_cd", 0.0)
+	mod.call("trigger_npc_bark", walker, "close_taunt")
+	_check(_counter(bridge, "bark_request_count") == before + 2, "the cache serves any NPC on foot, not just staff")
+
+	police.wanted_stars = 2
+	mod.set("_bark_cd", 0.0)
+	mod.call("trigger_npc_bark", clerk, "store_browse")
+	_check(_counter(bridge, "bark_request_count") == before + 2, "while wanted, staff barks must use ready-made lines")
+	police.wanted_stars = 0
+	fp.is_in_vehicle = true
+	mod.set("_bark_cd", 0.0)
+	mod.call("trigger_npc_bark", clerk, "store_browse")
+	_check(_counter(bridge, "bark_request_count") == before + 2, "while driving, barks must use ready-made lines")
+	mod.set("_bark_cd", 0.0)
+	mod.call("_on_pursuit_callout", "close_taunt", {"district": "Downtown"})
+	_check(_counter(bridge, "bark_request_count") == before + 2, "chase callouts never ask the local AI, even with voice on")
+
+	fp.is_in_vehicle = false
+	var heard: Array[String] = []
+	var on_heard := func(_k: String, line: String, ch: String) -> void: heard.append(ch + ":" + line)
+	mod.connect("pursuit_bark_played", on_heard)
+	mod.set("_cache_req", {"speaker": clerk, "name": "Clerk", "event": "store_browse", "district": "Downtown"})
+	mod.call("_on_bark_completed", {"line": "Cached hello"}, null)
+	_check(heard.size() == 1 and heard[0] == "npc_3d:Cached hello", "a cached line should play from the NPC (got %s)" % str(heard))
+	fp.is_in_vehicle = true
+	mod.set("_cache_req", {"speaker": clerk, "name": "Clerk", "event": "store_browse", "district": "Downtown"})
+	mod.call("_on_bark_completed", {"line": "Cached hello"}, null)
+	_check(heard.size() == 2 and heard[1] != "npc_3d:Cached hello", "a cached line that arrives after the player drove off becomes a ready-made line (got %s)" % str(heard))
+	mod.disconnect("pursuit_bark_played", on_heard)
+	fp.is_in_vehicle = false
+	mod.call("_update_bark_refill_state")
+	_check(_counter(bridge, "bark_state_count") >= 1 and bool(bridge.get("last_bark_refill_state")), "on foot with voice on the cache may refill")
+	fp.is_in_vehicle = true
+	mod.call("_update_bark_refill_state")
+	_check(not bool(bridge.get("last_bark_refill_state")), "getting in a car must stop the cache refill")
+	fp.is_in_vehicle = false
+	mod.call("_update_bark_refill_state")
+	police.wanted_stars = 1
+	mod.call("_update_bark_refill_state")
+	_check(not bool(bridge.get("last_bark_refill_state")), "a chase must stop the cache refill")
+	police.wanted_stars = 0
+	mod.call("_update_bark_refill_state")
+	mod.call("_deactivate_voice")
+	_check(not bool(bridge.get("last_bark_refill_state")), "turning voice off must stop the cache refill")
+
+	# Street reputation
+	mod.set("_recent_deeds", [] as Array[String])
+	GameSession.crime_committed.emit(&"store_robbery", Vector3.ZERO, 2)
+	var deeds: Array = mod.get("_recent_deeds") as Array
+	_check(deeds.size() == 1 and str(deeds[0]).contains("robbed a store"), "a robbery should go on the street rumour list (got %s)" % str(deeds))
+	for d: String in ["a", "b", "c", "d"]:
+		mod.call("record_street_deed", d)
+	deeds = mod.get("_recent_deeds") as Array
+	_check(deeds.size() == 3 and str(deeds[2]) == "d", "the rumour list keeps the last 3 deeds (got %s)" % str(deeds))
+	_setup_talk(mod, clerk, "store_clerk")
+	mod.set("enabled", true)
+	mod.set("sidecar_ready", true)
+	mod.call("_send_turn_to_sidecar", "hello", "")
+	var turn: Dictionary = bridge.get("last_turn_payload") as Dictionary
+	_check((turn.get("recent_deeds", []) as Array).size() == 3, "a conversation turn should carry the rumour list")
+	mod.call("_end_dialogue", "test")
+	if bridge.has_method("_on_request_completed"):
+		bridge.set("_busy", false)
+
+	GameSession.player = prev_player
+	clerk.queue_free()
+	walker.queue_free()
+	fp.queue_free()
+	await get_tree().process_frame
+
+
+func _audit_voice_hud() -> void:
+	var mic: Node = MicCaptureScript.new()
+	add_child(mic)
+	_check(is_zero_approx(float(mic.call("get_input_level"))), "the mic level is 0 when not recording")
+	mic.queue_free()
+	var hud := VoiceHud.new()
+	hud.force_build_for_test = true
+	add_child(hud)
+	await get_tree().process_frame
+	hud.set_proximity_prompt("Night Clerk")
+	var prompt: Control = hud.get("_prompt_panel") as Control
+	_check(prompt != null and prompt.visible, "the [T] prompt should show near a talkable NPC")
+	hud.show_dialogue("Night Clerk", 2, 3, "Listening...", true)
+	_check(not prompt.visible, "the prompt hides while talking")
+	hud.hide_dialogue()
+	hud.show_bark("NCPD Radio", "Visual lost.", "radio", 1.0)
+	var bark: Control = hud.get("_bark_panel") as Control
+	_check(bark != null and bark.visible, "a bark banner should show")
+	hud.queue_free()
 	await get_tree().process_frame
 
 

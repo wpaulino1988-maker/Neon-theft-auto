@@ -37,9 +37,12 @@ if vmod != null and vmod.has_method("register_voice_npc"):
 | `nightlife_host` | `dj`, `bartender`, `club_goer` | `af_nova` / `am_eric` | `none`, `warn`, `kick_out`, `alarm` |
 | `ops_staff` | `warehouse_foreman`, `dock_worker`, `forklift_driver`, `dockmaster`, `flight_ops`, `ground_crew`, `booth_attendant`, `pump_attendant`, `wash_attendant`, `cook`, `bank_manager`, `tourist`, `fisherman`, `diner_customer` | `am_michael` / `af_bella` / `am_eric` / `am_liam` | `none`, `warn`, `kick_out`, `alarm` |
 
-## 3. Triggering One-Line Action Barks (offline lines only)
+## 3. Triggering One-Line Action Barks
 
-Voice chat is opt-in (`SettingsManager.module_voice_npc`, off by default; the ~1.4 GB model download only starts after the player accepts a confirm dialog). The local AI runs only during a face-to-face push-to-talk conversation. Barks and chase callouts never call the sidecar (`POST /bark` is unused by the game); they pick a ready-made line from `FALLBACK_BARKS` / `VoiceRoleCatalog.ACTION_FALLBACK_BARKS`, at most one every 12 s. Game rules beat the AI: each turn sends `allowed_intents` (bribe only at 1-2 stars with the cash, let-go never above 2 stars, one 15% discount per shop per in-game day, alarms and kick-outs stick) and any other intent becomes `warn`/`none`.
+Voice chat is opt-in (`SettingsManager.module_voice_npc`, off by default; the ~1.4 GB model download only starts after the player accepts a confirm dialog). Game rules beat the AI: each turn sends `allowed_intents` (bribe only at 1-2 stars with the cash, let-go never above 2 stars, one 15% discount per shop per in-game day, alarms and kick-outs stick) and any other intent becomes `warn`/`none`. Barks are at most one every 12 s.
+
+- **Police chase callouts** (radio, megaphone) always use the ready-made `FALLBACK_BARKS` lines and never reach the local AI (the sidecar also refuses those channels).
+- **On-foot NPC barks** (any `"voice_npc"`, walking or standing, staff or not) are served from the sidecar's bark cache when voice chat is on, the runtime is ready, the player is on foot and not wanted. The cache answers at once; a miss plays a ready-made line from `VoiceRoleCatalog.ACTION_FALLBACK_BARKS`. The cache only refills (one line at a time, never during a conversation) while those same conditions hold: the game sends `POST /bark/state {"refill_allowed": false}` the moment the player gets in a vehicle, becomes wanted or turns voice off. Cached lines are generic; street reputation (`record_street_deed`, last 3 deeds) goes into face-to-face conversations.
 
 `VoiceNpcModule` already listens to `GameSession.interaction_triggered` (speed shop, precinct desk, robbery, diner, car wash, flight ops, store browse) and automatically speaks from the nearest `"voice_npc"` within `22 m`.
 

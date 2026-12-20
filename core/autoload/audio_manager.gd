@@ -1,6 +1,7 @@
 extends Node
 ## Bus-routed audio manager with pre-baked procedural WAV effects, CC0 combat
 ## banks, 2D UI pool, and 3D spatial AudioStreamPlayer3D pool (zero runtime allocations).
+## Includes dedicated PoliceRadio and Megaphone FX sub-buses routed into Voice.
 
 const MIX_RATE := 22050
 
@@ -85,10 +86,42 @@ func _exit_tree() -> void:
 func _setup_buses() -> void:
 	for bname: String in ["SFX", "Vehicles", "Ambient", "UI", "Voice"]:
 		if AudioServer.get_bus_index(bname) < 0:
-			var idx := AudioServer.bus_count
+			var idx: int = AudioServer.bus_count
 			AudioServer.add_bus(idx)
 			AudioServer.set_bus_name(idx, bname)
 			AudioServer.set_bus_send(idx, &"Master")
+
+	if AudioServer.get_bus_index("PoliceRadio") < 0:
+		var ridx: int = AudioServer.bus_count
+		AudioServer.add_bus(ridx)
+		AudioServer.set_bus_name(ridx, "PoliceRadio")
+		AudioServer.set_bus_send(ridx, &"Voice")
+		var bp := AudioEffectBandPassFilter.new()
+		bp.cutoff_hz = 1650.0
+		bp.resonance = 0.65
+		AudioServer.add_bus_effect(ridx, bp)
+		var dist := AudioEffectDistortion.new()
+		dist.mode = AudioEffectDistortion.MODE_OVERDRIVE
+		dist.drive = 0.28
+		dist.pre_gain = 2.0
+		dist.post_gain = -2.0
+		AudioServer.add_bus_effect(ridx, dist)
+
+	if AudioServer.get_bus_index("Megaphone") < 0:
+		var midx: int = AudioServer.bus_count
+		AudioServer.add_bus(midx)
+		AudioServer.set_bus_name(midx, "Megaphone")
+		AudioServer.set_bus_send(midx, &"Voice")
+		var mbp := AudioEffectBandPassFilter.new()
+		mbp.cutoff_hz = 1400.0
+		mbp.resonance = 0.72
+		AudioServer.add_bus_effect(midx, mbp)
+		var mdist := AudioEffectDistortion.new()
+		mdist.mode = AudioEffectDistortion.MODE_CLIP
+		mdist.drive = 0.35
+		mdist.pre_gain = 3.0
+		mdist.post_gain = -2.0
+		AudioServer.add_bus_effect(midx, mdist)
 
 func _bake_procedural() -> void:
 	_streams["hit"] = _tone(180.0, 0.08, "sawtooth", 0.55)
@@ -104,6 +137,7 @@ func _bake_procedural() -> void:
 	_streams["horn"] = _tone(415.0, 0.28, "sawtooth", 0.42)
 	_streams["repulsor"] = _tone(520.0, 0.22, "sawtooth", 0.55)
 	_streams["missile"] = _noise(0.45, 0.8)
+	_streams["radio_squelch"] = _radio_squelch(0.085, 0.42)
 
 func _load_combat_banks() -> void:
 	for k: String in ["pistol", "revolver", "smg", "rifle", "shotgun", "sniper", "repulsor"]:
@@ -314,6 +348,19 @@ func _tone(freq: float, dur: float, wave: String, vol: float) -> AudioStreamWAV:
 			_: s = sin(phase * TAU)
 		phase += inc
 		data.encode_s16(i * 2, int(clampf(s * env * vol, -1.0, 1.0) * 32767.0))
+	return _wav(data, false)
+
+func _radio_squelch(dur: float, vol: float) -> AudioStreamWAV:
+	var n: int = int(MIX_RATE * dur)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i: int in n:
+		var t: float = float(i) / float(n)
+		var env: float = sin(t * PI)
+		var chirp: float = sin(TAU * 1180.0 * (float(i) / float(MIX_RATE))) * (0.65 if t < 0.45 else 0.0)
+		var static_burst: float = (randf() * 2.0 - 1.0) * 0.55
+		var s: float = (chirp + static_burst) * env * vol
+		data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32767.0))
 	return _wav(data, false)
 
 func _noise(dur: float, vol: float) -> AudioStreamWAV:

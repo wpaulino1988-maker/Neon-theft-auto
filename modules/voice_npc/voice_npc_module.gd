@@ -5,11 +5,14 @@ extends Node3D
 ## request, no health check and starts no process. When the player turns "Voice chat with NPCs"
 ## on, missing models are only downloaded (~1.4 GB, into user://ai_models/) after the player
 ## accepts a confirm dialog; then the bundled ai_runtime/ (or the sidecar's own .venv in the
-## editor) is launched. The local AI only runs during a face-to-face push-to-talk conversation;
-## chase callouts and staff barks always use the ready-made offline lines below.
+## editor) is launched. With voice chat on, the local AI answers face-to-face push-to-talk,
+## fills a bark cache for NPCs on foot (only while the player is on foot and not wanted) and
+## writes the radio DJ's talk. Police chase callouts always use the ready-made lines below.
 ## Game rules beat the AI: each turn sends the intents allowed right now and replaces any other.
 ## Hold [T] near any "voice_npc" (cops, mechanics, clerks, cargo contacts, guards, etc.) to talk;
 ## press [F5] in debug builds for text-mode test.
+## Short-term street reputation (_recent_deeds) goes into conversation prompts and cached
+## on-foot barks so staff react to what the player just did across town.
 
 signal dialogue_started(npc: Node3D, role: String)
 signal dialogue_reply(npc: Node3D, reply_text: String, intent: String, patience: int)
@@ -42,15 +45,17 @@ const BASE_INTENTS: Dictionary = {
 }
 ## Roles whose refused intents fall back to "warn"; everyone else falls back to "none".
 const HOSTILE_ARCHETYPES: Array[String] = ["cop", "desk_sergeant", "armed_guard"]
+const PROXIMITY_POLL_SEC := 0.22
+const MAX_RECENT_DEEDS := 3
 
 const FALLBACK_BARKS: Dictionary = {
 	"chase_started": [
-		"Dispatch: All units, suspect fleeing in %s. Light 'em up!",
-		"Dispatch: Code 3 pursuit active in %s. Box that clown in!",
+		"All units, suspect fleeing in %s. Light 'em up!",
+		"Code 3 pursuit active in %s. Box that clown in!",
 	],
 	"star_escalated": [
-		"Dispatch: Suspect just escalated the heat in %s — authorized to PIT!",
-		"Dispatch: Priority upgrade! Bring extra cruisers to %s now!",
+		"Suspect just escalated the heat in %s — authorized to PIT!",
+		"Priority upgrade! Bring extra cruisers to %s now!",
 	],
 	"close_taunt": [
 		"Pull over, hotshot! Your bumper's about to meet my pushbar!",
@@ -58,20 +63,20 @@ const FALLBACK_BARKS: Dictionary = {
 		"Nowhere left to run! Kill the engine before we peel your doors off!",
 	],
 	"flanker_cutoff": [
-		"Unit 2: Moving up to flank and cut off their next intersection!",
-		"Unit 2: I've got the parallel lane — pinching them at the corner!",
+		"Unit 2 moving up the cross-street to cut off their next turn!",
+		"I've got the perpendicular lane — pinching them at the intersection!",
 	],
 	"roadblock_set": [
-		"Unit 3: Roadblock is live ahead. Hope they brought good brakes!",
-		"Unit 3: Lane sealed up front — nowhere through!",
+		"Roadblock is live past the intersection. Hope they brought good brakes!",
+		"Forward lane sealed up ahead — nowhere through!",
 	],
 	"lost_sight": [
-		"Dispatch: Visual lost in %s. Fan out and sweep the alleys!",
-		"Dispatch: Rat slipped into the side streets — keep your floodlights moving!",
+		"Visual lost in %s. Fan out and sweep the alleys!",
+		"Rat slipped into the side streets — keep your floodlights moving!",
 	],
 	"player_busted": [
-		"NCPD: End of the line, speed racer. Enjoy the ride downtown.",
-		"NCPD: Hands behind your back — that's what happens when you run.",
+		"End of the line, speed racer. Enjoy the ride downtown.",
+		"Hands behind your back — that's what happens when you run.",
 	],
 }
 
@@ -106,7 +111,7 @@ var _discount_mult_by_shop: Dictionary = {} # shop_id -> price multiplier for th
 var _models: AiModelManager = null
 var _mic: MicCapture = null
 var _bridge: LocalAIBridge = null
-var _radio_player: AudioStreamPlayer = null
+var _hud: VoiceHud = null
 var _active_npc: Node3D = null
 var _active_role: String = ""
 var _active_archetype: String = ""
@@ -117,9 +122,16 @@ var _active_voice_id: String = "am_michael"
 var _patience: int = 3
 var _max_patience: int = 3
 var _history: Array[Dictionary] = []
+var _recent_deeds: Array[String] = []
 var _idle_timer: float = 0.0
 var _talking_held: bool = false
 var _bark_cd: float = 0.0
+var _prox_timer: float = 0.0
+var _hud_shown: bool = false
+var _bark_refill_allowed: bool = false
+## The on-foot bark waiting for the cache (only npc_3d barks ever reach the runtime).
+var _cache_req: Dictionary = {}
+var _refill_state_t: float = 0.0
 var _pending_bark_speaker: Node3D = null
 var _pending_bark_speaker_name: String = "NCPD Radio"
 var _pending_bark_event: String = ""
@@ -138,6 +150,12 @@ func _ready() -> void:
 		push_warning("VoiceNpcModule: failed to connect SettingsManager.changed")
 	if GameSession.interaction_triggered.connect(_on_interaction_triggered) != OK:
 		push_warning("VoiceNpcModule: failed to connect interaction_triggered")
+	if GameSession.crime_committed.connect(_on_crime_committed) != OK:
+		push_warning("VoiceNpcModule: failed to connect crime_committed")
+	if GameSession.vehicle_entered.connect(_on_vehicle_changed_refill) != OK:
+		push_warning("VoiceNpcModule: failed to connect vehicle_entered")
+	if GameSession.vehicle_exited.connect(_on_vehicle_changed_refill) != OK:
+		push_warning("VoiceNpcModule: failed to connect vehicle_exited")
 
 	_models = AiModelManager.new()
 	_models.name = "AiModelManager"
@@ -151,11 +169,10 @@ func _ready() -> void:
 	_mic.name = "MicCapture"
 	add_child(_mic)
 
-	_radio_player = AudioStreamPlayer.new()
-	_radio_player.name = "PoliceRadioAudio"
-	_radio_player.bus = &"Voice" if AudioServer.get_bus_index(&"Voice") >= 0 else &"SFX"
-	_radio_player.volume_db = -2.0
-	add_child(_radio_player)
+	if DisplayServer.get_name() != "headless":
+		_hud = VoiceHud.new()
+		_hud.name = "VoiceHud"
+		add_child(_hud)
 
 	_bridge = LocalAIBridge.new()
 	_bridge.name = "LocalAIBridge"
@@ -171,13 +188,31 @@ func _ready() -> void:
 	if _bridge.bark_failed.connect(_on_bark_failed) != OK:
 		push_warning("VoiceNpcModule: failed to connect bark_failed")
 
-	call_deferred("_connect_police_callouts")
+	call_deferred("_connect_police_signals")
 
 	if enabled and not _is_headless():
 		_activate_voice()
 
 func _is_headless() -> bool:
 	return DisplayServer.get_name() == "headless" and not force_non_headless_for_test
+
+func _pick_bus(preferred: StringName, fallback: StringName) -> StringName:
+	if AudioServer.get_bus_index(preferred) >= 0:
+		return preferred
+	if AudioServer.get_bus_index(fallback) >= 0:
+		return fallback
+	return &"SFX"
+
+## Public helper to record a short-term street-reputation deed (capped to last 3).
+func record_street_deed(deed: String) -> void:
+	var clean: String = deed.strip_edges()
+	if clean == "":
+		return
+	if not _recent_deeds.is_empty() and _recent_deeds[_recent_deeds.size() - 1] == clean:
+		return
+	_recent_deeds.append(clean)
+	while _recent_deeds.size() > MAX_RECENT_DEEDS:
+		_recent_deeds.pop_front()
 
 ## Public helper for any NPC spawner (shops, jobs, precinct, landmarks) to opt into Voice AI in 1 call.
 func register_voice_npc(npc: Node3D, role: String, info: Dictionary = {}) -> void:
@@ -196,7 +231,7 @@ func register_voice_npc(npc: Node3D, role: String, info: Dictionary = {}) -> voi
 
 ## Public helper so job/building scripts can trigger a 1-line contextual voice bark from an NPC.
 ## Uses the ready-made offline lines only: nothing is generated in the background.
-func trigger_npc_bark(npc: Node3D, event_kind: String, _extra: Dictionary = {}) -> void:
+func trigger_npc_bark(npc: Node3D, event_kind: String, extra: Dictionary = {}) -> void:
 	if not enabled or _is_headless() or _active_npc != null:
 		return
 	if npc == null or not is_instance_valid(npc):
@@ -214,29 +249,90 @@ func trigger_npc_bark(npc: Node3D, event_kind: String, _extra: Dictionary = {}) 
 	_pending_bark_event = event_kind
 	_pending_bark_channel = "npc_3d"
 	_pending_bark_district = district
-	_emit_fallback_bark(event_kind, district, "npc_3d")
+	if not _can_use_bark_cache() or _bridge == null or _bridge.is_bark_busy():
+		_emit_fallback_bark(event_kind, district, "npc_3d")
+		return
+	var payload: Dictionary = {}
+	for k: Variant in extra.keys():
+		if str(k) != "speaker_node":
+			payload[str(k)] = extra[k]
+	payload.merge({
+		"event_kind": event_kind,
+		"channel": "npc_3d",
+		"role": str(prof.get("role", "store_clerk")),
+		"archetype": str(prof.get("archetype", "store_clerk")),
+		"npc_name": _pending_bark_speaker_name,
+		"shop_name": str(prof.get("shop_name", "")),
+		"voice_id": str(prof.get("voice_id", "am_michael")),
+		"district": district,
+		"wanted_stars": 0,
+		"in_vehicle": false,
+		"refill_allowed": true,
+	}, true)
+	if _bridge.send_bark(payload):
+		_cache_req = {"speaker": npc, "name": _pending_bark_speaker_name, "event": event_kind, "district": district}
+	else:
+		_emit_fallback_bark(event_kind, district, "npc_3d")
 
-func _connect_police_callouts() -> void:
+func _connect_police_signals() -> void:
 	var police: Node = _get_police_module()
-	if police != null and police.has_signal("pursuit_callout"):
-		if not police.is_connected("pursuit_callout", _on_pursuit_callout):
-			police.connect("pursuit_callout", _on_pursuit_callout)
+	if police == null:
+		return
+	if police.has_signal("pursuit_callout") and not police.is_connected("pursuit_callout", _on_pursuit_callout):
+		police.connect("pursuit_callout", _on_pursuit_callout)
+	if police.has_signal("wanted_evaded") and not police.is_connected("wanted_evaded", _on_wanted_evaded):
+		police.connect("wanted_evaded", _on_wanted_evaded)
+	if police.has_signal("player_busted") and not police.is_connected("player_busted", _on_player_busted):
+		police.connect("player_busted", _on_player_busted)
+	if police.has_signal("wanted_changed") and not police.is_connected("wanted_changed", _on_wanted_changed_refill):
+		police.connect("wanted_changed", _on_wanted_changed_refill)
+
+## Stop (or allow) the bark cache refill the moment the player gets in a car or the heat changes.
+func _on_wanted_changed_refill(_stars: int) -> void:
+	_update_bark_refill_state()
+
+func _on_vehicle_changed_refill(_actor: Node3D, _vehicle: Node3D) -> void:
+	_update_bark_refill_state()
+
+func _on_wanted_evaded() -> void:
+	var district: String = GameSession.current_district if GameSession.current_district != "" else "the city"
+	record_street_deed("escaped a police chase in %s" % district)
+
+func _on_player_busted(_fine: int) -> void:
+	var district: String = GameSession.current_district if GameSession.current_district != "" else "the city"
+	record_street_deed("just got busted by NCPD in %s" % district)
+
+func _on_crime_committed(crime_type: StringName, _world_pos: Vector3, _severity: int) -> void:
+	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
+	var ct: String = String(crime_type)
+	if ct == "store_robbery":
+		record_street_deed("robbed a store in %s" % district)
+	elif ct == "gunshot" or ct == "explosion":
+		record_street_deed("started a shootout in %s" % district)
+	elif ct == "carjack":
+		record_street_deed("jacked a car in %s" % district)
+	elif ct == "vehicular_assault" or ct == "vehicular_manslaughter":
+		record_street_deed("ran someone down in %s" % district)
 
 func _on_interaction_triggered(kind: StringName, _meta: Dictionary) -> void:
 	if not enabled or _is_headless():
 		return
-	var k: String = String(kind)
+	var k: String = String(kind).to_lower()
+	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
 	var bark_event: String = ""
 	if k.contains("speed_shop") or k.contains("mod_vehicle") or k.contains("pit_stop"):
 		bark_event = "shop_mod"
+		record_street_deed("upgraded their ride in %s" % district)
 	elif k.contains("precinct") or k.contains("clear_wanted"):
 		bark_event = "precinct_clear"
+		record_street_deed("paid off a warrant at the precinct")
 	elif k.contains("rob"):
 		bark_event = "robbery_alarm"
 	elif k.contains("diner") or k.contains("meal") or k.contains("snack"):
 		bark_event = "diner_order"
 	elif k.contains("wash"):
 		bark_event = "car_wash"
+		record_street_deed("washed off police heat at a car wash")
 	elif k.contains("flight"):
 		bark_event = "flight_ops"
 	elif k.contains("armory") or k.contains("gun") or k.contains("browse") or k.contains("store"):
@@ -360,6 +456,9 @@ func _activate_voice() -> void:
 
 ## The player turned voice chat off: end any talk, close the mic, stop downloads and the runtime.
 func _deactivate_voice() -> void:
+	if _bark_refill_allowed and _bridge != null:
+		_bridge.send_bark_state(false)
+	_bark_refill_allowed = false
 	_voice_activated = false
 	_end_voice_session("disabled")
 	_hide_download_confirm()
@@ -466,7 +565,16 @@ func _process(delta: float) -> void:
 	if _bark_cd > 0.0:
 		_bark_cd = maxf(0.0, _bark_cd - delta)
 	if not enabled or _is_headless():
+		if _hud != null and _hud_shown:
+			_hud.set_proximity_prompt("")
+			_hud.hide_dialogue()
+			_hud_shown = false
 		return
+	_hud_shown = true
+	_refill_state_t -= delta
+	if _refill_state_t <= 0.0:
+		_refill_state_t = 0.5
+		_update_bark_refill_state()
 	if _health_poll_left > 0 and not sidecar_ready:
 		_health_poll_t -= delta
 		if _health_poll_t <= 0.0:
@@ -478,7 +586,12 @@ func _process(delta: float) -> void:
 			_talking_held = false
 			var _discard: PackedByteArray = _mic.stop_and_encode_wav()
 		_ptt_down = false
+		if _hud != null:
+			_hud.set_proximity_prompt("")
 		return
+
+	if _talking_held and _hud != null:
+		_hud.update_mic_level(_mic.get_input_level())
 
 	if _active_npc != null:
 		if not is_instance_valid(_active_npc) or _distance_to_player(_active_npc) > TALK_RANGE_M + 3.0:
@@ -493,6 +606,11 @@ func _process(delta: float) -> void:
 					_end_dialogue("cop_lost_patience")
 			if _active_npc != null and _idle_timer >= DIALOGUE_IDLE_TIMEOUT_SEC and not _talking_held and not _bridge.is_busy():
 				_end_dialogue("timeout")
+	else:
+		_prox_timer += delta
+		if _prox_timer >= PROXIMITY_POLL_SEC:
+			_prox_timer = 0.0
+			_update_proximity_hud()
 
 	var held: bool = InputManager.is_held("voice_talk")
 	if held and not _ptt_down:
@@ -502,6 +620,19 @@ func _process(delta: float) -> void:
 		_ptt_down = false
 		if _talking_held:
 			_finish_ptt()
+
+func _update_proximity_hud() -> void:
+	if _hud == null:
+		return
+	var near: Node3D = _find_nearest_talkable(TALK_RANGE_M)
+	if near == null:
+		_hud.set_proximity_prompt("")
+		return
+	if _is_active_police_officer(near) and not near.has_meta(&"voice_role"):
+		_hud.set_proximity_prompt("NCPD Officer")
+	else:
+		var prof: Dictionary = VoiceRoleCatalog.resolve_npc_profile(near)
+		_hud.set_proximity_prompt(str(prof.get("display_name", "Staff")))
 
 # ---------------------------------------------------------------------------
 # Police Pursuit Smack-Talk & Tactical Radio + Action Barks (/bark)
@@ -532,24 +663,36 @@ func _on_pursuit_callout(event_kind: String, context: Dictionary) -> void:
 	_emit_fallback_bark(event_kind, district, channel)
 
 func _on_bark_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
-	var line: String = str(data.get("line", "")).strip_edges()
-	if line == "":
-		_emit_fallback_bark(_pending_bark_event, _pending_bark_district, _pending_bark_channel)
+	var req: Dictionary = _cache_req
+	_cache_req = {}
+	if req.is_empty():
 		return
-	var tone: String = "warn" if (_pending_bark_channel == "megaphone" or _pending_bark_event == "robbery_alarm") else "info"
-	GameSession.notify("%s: \"%s\"" % [_pending_bark_speaker_name, line], 3.8, tone)
-	if stream != null:
-		if _pending_bark_channel == "megaphone" and _pending_bark_speaker != null and is_instance_valid(_pending_bark_speaker):
-			_play_cruiser_megaphone(_pending_bark_speaker, stream)
-		elif _pending_bark_channel == "npc_3d" and _pending_bark_speaker != null and is_instance_valid(_pending_bark_speaker):
-			if _distance_to_player(_pending_bark_speaker) <= BARK_NEAR_RANGE_M + 6.0:
-				_play_npc_voice(_pending_bark_speaker, stream)
-		else:
-			_play_radio_voice(stream)
-	pursuit_bark_played.emit(_pending_bark_event, line, _pending_bark_channel)
+	var speaker_var: Variant = req.get("speaker", null)
+	var speaker: Node3D = speaker_var as Node3D if (speaker_var is Node3D and is_instance_valid(speaker_var)) else null
+	var speaker_name: String = str(req.get("name", "Staff"))
+	var event_kind: String = str(req.get("event", ""))
+	var district: String = str(req.get("district", "Downtown"))
+	_pending_bark_speaker_name = speaker_name
+	var line: String = str(data.get("line", "")).strip_edges()
+	# A miss, a speaker who is gone, or a player who drove off: play a ready-made line instead.
+	if line == "" or speaker == null or not is_instance_valid(speaker) or not _can_use_bark_cache():
+		_emit_fallback_bark(event_kind, district, "npc_3d")
+		return
+	if _hud != null:
+		_hud.show_bark(speaker_name, line, "npc_3d", 4.0)
+	else:
+		GameSession.notify("%s: \"%s\"" % [speaker_name, line], 3.8, "warn" if event_kind == "robbery_alarm" else "info")
+	if stream != null and _distance_to_player(speaker) <= BARK_NEAR_RANGE_M + 6.0:
+		_play_npc_voice(speaker, stream)
+	pursuit_bark_played.emit(event_kind, line, "npc_3d")
 
 func _on_bark_failed(_reason: String) -> void:
-	_emit_fallback_bark(_pending_bark_event, _pending_bark_district, _pending_bark_channel)
+	var req: Dictionary = _cache_req
+	_cache_req = {}
+	if req.is_empty():
+		return
+	_pending_bark_speaker_name = str(req.get("name", "Staff"))
+	_emit_fallback_bark(str(req.get("event", "")), str(req.get("district", "Downtown")), "npc_3d")
 
 func _emit_fallback_bark(event_kind: String, district: String, channel: String) -> void:
 	var pool_var: Variant = FALLBACK_BARKS.get(event_kind, VoiceRoleCatalog.ACTION_FALLBACK_BARKS.get(event_kind, []))
@@ -560,39 +703,13 @@ func _emit_fallback_bark(event_kind: String, district: String, channel: String) 
 		return
 	var raw_line: String = str(pool[randi() % pool.size()])
 	var line: String = raw_line % district if raw_line.contains("%s") else raw_line
-	if channel == "npc_3d":
-		GameSession.notify("%s: \"%s\"" % [_pending_bark_speaker_name, line], 3.4, "info")
+	if _hud != null:
+		_hud.show_bark(_pending_bark_speaker_name, line, channel, 3.6)
 	else:
-		GameSession.notify(line, 3.4, "warn" if channel == "megaphone" else "info")
+		GameSession.notify("%s: \"%s\"" % [_pending_bark_speaker_name, line], 3.4, "warn" if channel == "megaphone" else "info")
+	if channel == "radio":
+		AudioManager.play_2d("radio_squelch", -12.0, 1.0, _pick_bus(&"PoliceRadio", &"Voice"))
 	pursuit_bark_played.emit(event_kind, line, channel)
-
-func _play_radio_voice(stream: AudioStreamWAV) -> void:
-	if _radio_player == null or stream == null:
-		return
-	_radio_player.stop()
-	_radio_player.stream = stream
-	_radio_player.play()
-
-func _play_cruiser_megaphone(cruiser: Node3D, stream: AudioStreamWAV) -> void:
-	if cruiser == null or not is_instance_valid(cruiser) or stream == null:
-		_play_radio_voice(stream)
-		return
-	var p3d: AudioStreamPlayer3D = cruiser.get_node_or_null("VoiceAudio3D") as AudioStreamPlayer3D
-	if p3d == null:
-		p3d = AudioStreamPlayer3D.new()
-		p3d.name = "VoiceAudio3D"
-		p3d.position = Vector3(0.0, 2.0, 0.0)
-		p3d.bus = &"Voice" if AudioServer.get_bus_index(&"Voice") >= 0 else &"SFX"
-		p3d.unit_size = 14.0
-		p3d.max_distance = 55.0
-		cruiser.add_child(p3d)
-	p3d.stop()
-	p3d.stream = stream
-	p3d.play()
-
-# ---------------------------------------------------------------------------
-# Interactive Push-to-Talk Confrontations (All 54 NPC Roles + Police Officers)
-# ---------------------------------------------------------------------------
 
 func _begin_ptt() -> void:
 	if _bridge.is_busy():
@@ -616,13 +733,18 @@ func _begin_ptt() -> void:
 		return
 	_talking_held = true
 	_idle_timer = 0.0
-	GameSession.notify("Listening to you (%s)..." % _active_name, 1.8, "info")
+	if _hud != null:
+		_hud.show_dialogue(_active_name, _patience, _max_patience, "Listening... (release [T] when done)", true)
 
 func _finish_ptt() -> void:
 	_talking_held = false
 	var wav_bytes: PackedByteArray = _mic.stop_and_encode_wav()
 	if wav_bytes.size() <= 44 or _active_npc == null:
+		if _hud != null and _active_npc != null:
+			_hud.show_dialogue(_active_name, _patience, _max_patience, "Hold [T] to speak...", false)
 		return
+	if _hud != null:
+		_hud.show_dialogue(_active_name, _patience, _max_patience, "Thinking...", false)
 	_send_turn_to_sidecar("", Marshalls.raw_to_base64(wav_bytes))
 
 ## A conversation needs voice chat on, the models in place and the local runtime answering.
@@ -655,7 +777,8 @@ func _trigger_debug_text_turn() -> void:
 		sample_line = "How hot is the route and how much time do I have?"
 	elif _active_archetype == "armed_guard":
 		sample_line = "Relax, I'm just looking around, I don't want trouble."
-	GameSession.notify("[TEST] You: \"%s\"" % sample_line, 2.4, "info")
+	if _hud != null:
+		_hud.show_dialogue(_active_name, _patience, _max_patience, "[TEST] You: \"%s\"" % sample_line, false)
 	_send_turn_to_sidecar(sample_line, "")
 
 func _start_dialogue(npc: Node3D) -> void:
@@ -701,6 +824,8 @@ func _end_dialogue(outcome: String) -> void:
 	_active_shop_id = ""
 	_history.clear()
 	_idle_timer = 0.0
+	if _hud != null:
+		_hud.hide_dialogue()
 	dialogue_ended.emit(prev, outcome)
 
 func _send_turn_to_sidecar(text_override: String, wav_b64: String) -> void:
@@ -718,6 +843,7 @@ func _send_turn_to_sidecar(text_override: String, wav_b64: String) -> void:
 		"max_patience": _max_patience,
 		"history": _history.slice(maxi(0, _history.size() - 6)),
 		"allowed_intents": Array(compute_allowed_intents()),
+		"recent_deeds": _recent_deeds.duplicate(),
 		"text_override": text_override,
 		"audio_wav_base64": wav_b64,
 	}
@@ -738,7 +864,10 @@ func _on_converse_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 		_history.append({"speaker": "player", "text": transcript})
 	if reply != "":
 		_history.append({"speaker": "npc", "text": reply})
-		GameSession.notify("%s: \"%s\"" % [_active_name, reply], 4.2, "info")
+		if _hud != null:
+			_hud.show_dialogue(_active_name, _patience, _max_patience, "\"%s\"" % reply, false)
+		else:
+			GameSession.notify("%s: \"%s\"" % [_active_name, reply], 4.2, "info")
 
 	_play_npc_voice(_active_npc, stream)
 	if _active_npc.has_method("on_voice_reaction"):
@@ -767,7 +896,7 @@ func _play_npc_voice(npc: Node3D, stream: AudioStreamWAV) -> void:
 		p3d = AudioStreamPlayer3D.new()
 		p3d.name = "VoiceAudio3D"
 		p3d.position = Vector3(0.0, 1.62, 0.0)
-		p3d.bus = &"Voice" if AudioServer.get_bus_index(&"Voice") >= 0 else &"SFX"
+		p3d.bus = _pick_bus(&"Voice", &"SFX")
 		p3d.unit_size = 5.5
 		p3d.max_distance = 28.0
 		npc.add_child(p3d)
@@ -820,6 +949,7 @@ func _apply_gameplay_consequence(raw_intent: String) -> void:
 		if intent == "bribe_ok" and GameSession.spend_cash(BRIBE_COST):
 			if police != null and police.has_method("clear_wanted"):
 				police.call("clear_wanted", true)
+			record_street_deed("bribed a cop in %s" % GameSession.current_district)
 			GameSession.notify("%s cleared your heat for %s." % [_active_name, GameSession.format_money(BRIBE_COST)], 3.2, "info")
 			_end_dialogue("bribed")
 		elif intent == "let_go" and _patience >= 2:
@@ -927,6 +1057,25 @@ func _distance_to_player(node: Node3D) -> float:
 
 func _get_police_module() -> Node:
 	return GameSession.get_module("police")
+
+## Cached AI barks are for NPCs on foot (walking or standing) while the player is on foot
+## and not wanted. Driving or a chase always uses the ready-made lines.
+func _player_on_foot() -> bool:
+	return GameSession.player == null or GameSession.player.get("is_in_vehicle") != true
+
+func _can_use_bark_cache() -> bool:
+	return enabled and _voice_activated and sidecar_ready and _active_npc == null \
+		and _player_on_foot() and _get_wanted_stars() == 0
+
+## Tells the runtime whether it may fill the bark cache (only on foot, voice on, not chased).
+func _update_bark_refill_state() -> void:
+	var allow: bool = _can_use_bark_cache()
+	if allow == _bark_refill_allowed or _bridge == null:
+		return
+	if not (enabled and _voice_activated and sidecar_ready) and not _bark_refill_allowed:
+		return
+	_bark_refill_allowed = allow
+	_bridge.send_bark_state(allow)
 
 func _get_wanted_stars() -> int:
 	var police: Node = _get_police_module()

@@ -2,8 +2,8 @@ class_name LocalAIBridge
 extends Node
 ## Async HTTPRequest client talking to the local Voice NPC sidecar (127.0.0.1:8787).
 ## Keeps STT (Moonshine) + LLM (Qwen3.5-2B) + TTS (Kokoro-82M) off Godot's main thread and Vulkan GPU.
-## Only used during a face-to-face push-to-talk conversation; the game never asks it for barks
-## (send_bark stays for tools/tests, chase callouts use the module's ready-made lines).
+## Used during a face-to-face push-to-talk conversation and for cached on-foot NPC barks
+## (voice chat on, player on foot, not wanted). Chase callouts never reach it.
 
 signal health_checked(ok: bool, info: Dictionary)
 signal converse_completed(result: Dictionary, stream: AudioStreamWAV)
@@ -17,12 +17,18 @@ signal bark_failed(reason: String)
 var _http: HTTPRequest = null
 var _health_http: HTTPRequest = null
 var _bark_http: HTTPRequest = null
+var _state_http: HTTPRequest = null
+var _state_busy: bool = false
+var _state_pending: int = -1
 var _busy: bool = false
 var _bark_busy: bool = false
 ## Request counters (tests check a default boot and barks never reach the sidecar).
 var health_check_count: int = 0
 var turn_request_count: int = 0
 var bark_request_count: int = 0
+var bark_state_count: int = 0
+var last_bark_payload: Dictionary = {}
+var last_bark_refill_state: bool = false
 var last_turn_payload: Dictionary = {}
 ## Test hook: record requests but never touch the network.
 var dry_run_for_test: bool = false
@@ -48,6 +54,13 @@ func _ready() -> void:
 	add_child(_bark_http)
 	if _bark_http.request_completed.connect(_on_bark_completed) != OK:
 		push_warning("LocalAIBridge: failed to connect bark request_completed")
+
+	_state_http = HTTPRequest.new()
+	_state_http.name = "VoiceStateHTTP"
+	_state_http.timeout = 3.0
+	add_child(_state_http)
+	if _state_http.request_completed.connect(_on_state_completed) != OK:
+		push_warning("LocalAIBridge: failed to connect state request_completed")
 
 func is_busy() -> bool:
 	return _busy
@@ -91,6 +104,7 @@ func send_bark(payload: Dictionary) -> bool:
 	if _bark_busy or _bark_http == null:
 		return false
 	bark_request_count += 1
+	last_bark_payload = payload.duplicate(true)
 	if dry_run_for_test:
 		return false
 	var body: String = JSON.stringify(payload)
@@ -101,6 +115,28 @@ func send_bark(payload: Dictionary) -> bool:
 		return false
 	_bark_busy = true
 	return true
+
+## Lets the runtime fill its bark cache (true) or makes it stop at once (false).
+## The newest state wins if one is still in flight.
+func send_bark_state(refill_allowed: bool) -> void:
+	bark_state_count += 1
+	last_bark_refill_state = refill_allowed
+	if dry_run_for_test or _state_http == null or DisplayServer.get_name() == "headless":
+		return
+	if _state_busy:
+		_state_pending = 1 if refill_allowed else 0
+		return
+	var body: String = JSON.stringify({"refill_allowed": refill_allowed})
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	if _state_http.request(base_url + "/bark/state", headers, HTTPClient.METHOD_POST, body) == OK:
+		_state_busy = true
+
+func _on_state_completed(_result_code: int, _response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	_state_busy = false
+	if _state_pending >= 0:
+		var next: bool = _state_pending == 1
+		_state_pending = -1
+		send_bark_state(next)
 
 func _on_request_completed(result_code: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_busy = false
