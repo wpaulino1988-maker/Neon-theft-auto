@@ -1,7 +1,7 @@
 # Run through demo_audit.cmd. Each stage has a fresh Godot process and user://.
 [CmdletBinding()]
 param(
-    [ValidateSet("All", "Boot", "Roads", "Vehicles", "Population", "Framing", "Profiles", "Legacy", "Gallery")]
+    [ValidateSet("All", "Boot", "Roads", "Vehicles", "Population", "Framing", "Profiles", "Legacy", "Gallery", "Handling")]
     [string]$Stage = "All",
     [ValidateRange(1, 2147483647)][int]$Seed = 41729,
     [ValidateRange(1, 3600)][int]$BootTimeoutSec = 90,
@@ -243,6 +243,8 @@ try {
     foreach ($probe in "roads", "vehicles", "population") {
         if ($Stage -in "All", $probe) { Invoke-AuditStage -Name $probe -Probe $probe }
     }
+    # Handling is a measurement (Sprint 05 baseline), opt-in only: not part of All.
+    if ($Stage -eq "Handling") { Invoke-AuditStage -Name "handling" -Probe "handling" }
     if ($Stage -in "All", "Framing") {
         foreach ($size in "1280x720", "1570x890", "1024x768") {
             Invoke-AuditStage -Name "framing_$size" -Probe "framing" -Resolution $size

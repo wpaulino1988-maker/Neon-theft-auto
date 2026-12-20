@@ -2,7 +2,7 @@ extends Node
 ## Opt-in observer. Use the project's configured entry scene, autoloads and normal
 ## SceneTree transition. No changes to main.tscn or project.godot are needed.
 const Report = preload("res://tests/demo/report.gd")
-const STAGES := ["boot", "roads", "vehicles", "population", "framing", "profiles"]
+const STAGES := ["boot", "roads", "vehicles", "population", "framing", "profiles", "handling"]
 
 var _report: Report
 var _stage: String

@@ -26,6 +26,26 @@ Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJE
 - `--gate-breakdown` (hide each top-level part downtown, then pause each one's processing): Vehicles 223 draws / 146k tris, Districts 278 draws, WorldAtmosphere 266 draws / 295k tris, WildlifeManager 62 draws / 51k tris (new pigeons; `pigeon.glb` has 6 materials, so 6 draws per bird), PedestrianManager 32, player 29 draws / 210k tris. Each part saves at most ~0.2-0.5 ms GPU when hidden, and the CPU pass is within the ~2 ms run noise, so no single part explains the misses. Log: `build/gate-breakdown-medium-2.log`.
 - No-look-change savings are small (pigeon materials merged into one: ~50 draws, best done by whoever owns the bird animation work; player LODs already generated on import). Getting Downtown Medium to a steady 60 on this PC needs a look change (for example 3D scale 0.75 -> 0.70, or cheaper shadows downtown), which is Will's call.
 
+## Sprint 05 handling baseline (2026-12-20, PC, measurements only, nothing tuned)
+
+`tools\demo_audit.cmd -Stage Handling -Seed 41729` (opt-in, not in All; `tests/demo/handling.gd`). Airfield runway, lanes z=496 (accel/brake) and z=508 (step steer, past the parked jet at x -695, z 508), both scanned clear each run. Dry, then wetness held at 1.0. Metrics `handling/<model>/<dry|wet>`.
+
+| Class (model) | 0-100 km/h | Speed at 235 m | 100+ -> 0 | Brake g | 50 km/h full lock, avg lateral g (dry / wet) | Yaw in 1 s (dry / wet) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sports (mclaren_f1_1993) | 2.75 s | 150 km/h | 64 m from 150 | 1.37 | 2.16 / 1.65 | 91 / 64 deg |
+| Sedan (bmw_e34) | 4.55 s | 129 | 51 m from 129 | 1.28 | 2.17 / 1.81 | 90 / 75 |
+| Pickup (toyota_hilux) | 4.95 s | 124 | 46 m from 124 | 1.32 | 2.00 / 1.72 | 82 / 69 |
+| Bus (town_bus) | 8.85 s | 108 | 35 m from 108 | 1.33 | 1.45 / 1.26 | 53 / 45 |
+| Scooter | 4.47 s | 162 | 61 m from 162 | 1.69 | turns LEFT 139 deg, leans to up.y 0.73 | - |
+
+Findings for Will to judge (feel is his call; none changed):
+1. **Scooter, full right at 50 km/h, spins left 139 deg** and nearly falls. Car steering is correct. Needs a human check on a bike before tuning (check `handling.steer` fails for the scooter on purpose).
+2. **City Scooter is the fastest road vehicle** (162 km/h at 235 m, bike default `max_speed_mps` 48).
+3. **Wet only cuts car cornering grip** (about 15-25%). Braking and acceleration are the same wet and dry, and bikes ignore wetness entirely.
+4. **Grip is arcade-high:** 2 g sustained cornering and 1.3 g braking for road cars (a real road car is about 0.9-1.0 g).
+5. **Sports car twitches under hard braking:** 17-23 deg heading drift from 150 km/h; other cars under 2 deg.
+Class order is sensible (sports > sedan > pickup > bus in acceleration; bus turns least).
+
 ## PC checkpoint on d8c4091 (local changes on main)
 
 - Preserve local work. Population seed 41729 went from 38 failures to zero. Real footpath runs, obstacle and floor checks, reset pooled contact state, slope support and hull overhangs. Coverage now requires walkers in eight town districts.
