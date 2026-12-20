@@ -45,7 +45,7 @@ Done and merged to main 2026-12-20: one money balance, one police system, one HU
 | Agent | Owns (don't edit while it works) | Queue |
 | --- | --- | --- |
 | 1 "Code overhaul and road fixes" | vehicle scripts, `core/camera/camera_rig.gd`, `tests/demo/handling.gd` | Done: P0.3 drive stage (`7e369cb`), camera stage (`9412f27`), bike flip key (`2c62dce`). Next: Sprint 05 class-feel checks that need no feel change |
-| 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Done: hero mesh merge (`2376e92`), Harbor coverage written up for Will, roadblocks (`b82472e`), knockdown reports (`e2e72af`, `9dae92a`), traffic flow gate (`069525f`). Queue from 08:30Z in `HANDOFF.md` Next steps: Sprint 07 traffic, Will's audio design leftovers, Sprint 06 headless parts, Sprint 09 without look changes |
+| 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Done: hero mesh merge (`2376e92`), Harbor coverage written up for Will, roadblocks (`b82472e`), knockdown reports (`e2e72af`, `9dae92a`), traffic flow gate (`069525f`). Queue from 08:30Z done (`bc41f2f`, `fba8b05`, `b164cb8`, `534ad60`, `63727c8`). Queue from 09:20Z in `HANDOFF.md` Next steps 6-8: Sprint 10 headless playtest stage, `visual_audit` running in the cloud, built-in fleet spawn checks |
 | 3 Lead dev reviewer | this file, `HANDOFF.md`, `PROJECT_PLAN.md` | Reviews every push to main; writes up breaks; fixes only a blocking break once its owner is finished |
 | PC sessions (Will's "NTA the game" and the debug check) | settings Medium preset, committing `tests/*.gd.uid` | GPU, window and art checks only |
 
