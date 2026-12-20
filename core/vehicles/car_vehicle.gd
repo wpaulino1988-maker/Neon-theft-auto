@@ -86,6 +86,13 @@ const REAL_SPECS := {
 	"toyota_celica": [245.0, 5.9, 100.0, 1380.0, 304.0, 0.60],
 	"toyota_hilux": [175.0, 10.0, 100.0, 2100.0, 500.0, 0.55],
 }
+## Air drag scale for cars whose real top speed is past what their real power reaches
+## against GEVP's shared drag and rolling resistance (that rolling resistance grows with
+## speed squared and is several times a real tyre's above 300 km/h). The McLaren F1 stalled
+## at 301 of 386 km/h at full power (2026-12-20). Only drag changes, so 0-100 stays the same.
+const DRAG_CAL := {
+	"mclaren_f1_1993": 0.47,
+}
 ## Measured torque scale per model so the game car matches its real 0-target time
 ## (from tools: demo_audit -Stage Handling with HANDLING_CALIBRATE=1). 1.0 = not yet measured.
 const TORQUE_CAL := {
@@ -396,6 +403,14 @@ func _apply_real_specs() -> void:
 	vehicle_mass = float(spec[3])
 	max_torque = float(spec[4]) * float(TORQUE_CAL.get(model_id, 1.0))
 	front_weight_distribution = float(spec[5])
+	coefficient_of_drag = 0.3 * float(DRAG_CAL.get(model_id, 1.0))
+	# Brake balance: GEVP sets it from static spring load, which put mid and rear-engine cars
+	# near 50/50, so the rear tyres locked first as weight moved forward and the McLaren
+	# swung sideways under hard braking. Real cars this light at the front run more front
+	# brake; add the share that moves forward under hard braking. Front-heavy cars keep
+	# GEVP's split.
+	if front_weight_distribution < 0.45:
+		front_brake_bias = front_weight_distribution + 0.2
 	# Launch: with real torque and mass, an 1250 rpm clutch take-up bogged the engine to
 	# idle, the clutch let go, revved, grabbed and bogged again, so a 7.6 s car took
 	# 17 s or 5 s depending on a few Nm. Real cars slip the clutch higher up the rev range.
@@ -403,9 +418,8 @@ func _apply_real_specs() -> void:
 	# The shared gearbox tops out near 300 km/h on a typical tyre. Only cars faster
 	# than that get a taller final drive; slower cars keep the shared gearing and the
 	# governor caps them. TORQUE_CAL was measured with this gearing.
-	# TODO (next session): car top speeds come out 5-40% short of REAL_SPECS because the
-	# overdrive top gear runs the engine well below peak power at top speed. Gear each car
-	# so top speed lands near peak power, then re-run HANDLING_CALIBRATE=1.
+	# All 13 real-spec cars reach their real top speed within 5% with this gearing
+	# (handling run 2026-12-20, after the governor and wheel-spin fixes).
 	var radius := maxf(0.22, rear_tire_radius)
 	var top_ratio := float(gear_ratios[gear_ratios.size() - 1]) if not gear_ratios.is_empty() else 0.84
 	var needed := (max_rpm * 0.94 / 60.0) * TAU * radius / (top_ratio * top_mps * 1.04)
@@ -812,14 +826,19 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 ## GEVP has no top-speed setting: every car shared the same gearbox, so a bus could
 ## run with a sports car and the "+top speed" upgrades changed nothing. Fade the
-## throttle out over the last 8% of this car's max_speed_mps (class value x engine /
-## ECU stages x Street Tune; nitrous raises the cap while it burns).
+## throttle out between GOVERNOR_FADE_START and GOVERNOR_FADE_END of this car's
+## max_speed_mps (class value x engine / ECU stages x Street Tune; nitrous raises the cap
+## while it burns). The fade used to start at 92%, where drag balanced the faded throttle,
+## so every real-spec car topped out about 6% under its real top speed.
+const GOVERNOR_FADE_START := 0.985
+const GOVERNOR_FADE_END := 1.02
+
 func _apply_top_speed_governor(fwd_speed: float) -> void:
 	if throttle_input <= 0.0 or current_gear <= 0:
 		return
 	var cap := max_speed_mps * (_boost_mult if _boost_active else 1.0)
 	if cap <= 1.0:
 		return
-	var over := (fwd_speed - cap * 0.92) / (cap * 0.08)
+	var over := (fwd_speed - cap * GOVERNOR_FADE_START) / (cap * (GOVERNOR_FADE_END - GOVERNOR_FADE_START))
 	if over > 0.0:
 		throttle_input *= clampf(1.0 - over, 0.0, 1.0)

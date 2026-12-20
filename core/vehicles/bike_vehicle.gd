@@ -34,6 +34,8 @@ const AIR_DENSITY := 1.225
 const DRAG_AREA_M2 := 0.55 # Cd x frontal area, bike and rider tucked in
 const ROLLING_COEF := 0.015
 const WET_BRAKE_SCALE := 0.68
+const MAX_CORNER_ACCEL := 9.0 # m/s^2 (about 0.9 g) a dry tyre holds sideways before the bike slides
+const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
 
 @export var display_name := "Apex Street Bike"
 @export var model_id := ""
@@ -407,10 +409,11 @@ func _physics_process(delta: float) -> void:
 
 	# Active upright gyro stabilization torque in local space so stability is heading-independent
 	var up := global_transform.basis.y
-	# TODO (next session): at full lock above ~40 km/h the bike turns the WRONG way
-	# (right lock: right at 12 and 25 km/h, 130 deg left at 50). Flipping this lean sign
-	# did not fix it, so the sign is unchanged; look at the gyro torque vs steering.
-	var raw_lean := -steering * clampf(linear_velocity.length() / 13.0, 0.0, 0.92) * 0.72 + wobble_lean
+	# Lean into the turn: basis.x is the bike's left, and right lock is negative steering, so
+	# the lean target follows the steering sign. The target stays small on purpose: the tyre
+	# forces already roll the bike 30-50 deg in a hard turn, and a gyro aiming for that much
+	# (tried 20-45 deg from the sideways g) let the scooter slide out at 50 km/h.
+	var raw_lean := steering * clampf(linear_velocity.length() / 13.0, 0.0, 0.92) * 0.72 + wobble_lean
 	_smoothed_lean = lerpf(_smoothed_lean, raw_lean, 1.0 - exp(-10.0 * delta))
 	var desired_up := (Vector3.UP + global_transform.basis.x * _smoothed_lean).normalized()
 	var tilt_axis := up.cross(desired_up)
@@ -476,7 +479,12 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		var decay: float = _impact_wobble_timer / IMPACT_WOBBLE_DURATION
 		var osc: float = sin((IMPACT_WOBBLE_DURATION - _impact_wobble_timer) * 26.0)
 		wobble_offset = osc * decay * 0.14 * _impact_wobble_amp * _impact_wobble_side
-	steering = move_toward(steering, clampf(steer_in * 0.42 * speed_factor + wobble_offset, -0.48, 0.48), bike_steer_rate * delta)
+	# Cap the steer angle at what the tyres can hold: a lock that asks for more sideways grip
+	# than the tyres have spins the bike (scooter at 50 km/h spun 255 deg in a second).
+	# The stick scales to that lock, so its whole travel still steers.
+	var grip_lock := minf(0.48, atan(MAX_CORNER_ACCEL * _wet_scale * WHEELBASE_M / maxf(spd * spd, 0.01)))
+	var steer_target := steer_in * minf(0.42 * speed_factor, grip_lock) + wobble_offset
+	steering = move_toward(steering, clampf(steer_target, -0.48, 0.48), bike_steer_rate * delta)
 	var boost := _boost_mult if cmd.sprint else 1.0
 	AudioManager.set_engine_loop(true, spd / maxf(1.0, max_speed_mps))
 	if absf(throttle) > 0.04:

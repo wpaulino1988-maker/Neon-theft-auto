@@ -17,6 +17,8 @@ extends RayCast3D
 ## try parenting it to a [Node3D] and using that as the wheel node instead.
 @export var wheel_node : Node3D
 
+const MAX_SPIN_RAD_S := 420.0
+
 var wheel_mass := 15.0
 var tire_radius := 0.3
 var tire_width := 205.0
@@ -143,7 +145,10 @@ func process_torque(drive : float, drive_inertia : float, brake_torque : float, 
 		var new_spin : float = spin + ((net_torque / (wheel_moment + drive_inertia)) * delta)
 		if signf(spin) != signf(new_spin) and brake_torque > absf(drive):
 			new_spin = 0.0
-		spin = clampf(new_spin, -260.0, 260.0)
+		# Runaway-spin guard. It was 260 rad/s, which is 296 km/h on a 0.316 m tyre: the
+		# McLaren and Countach front tyres hit it and dragged the cars to a stop 30-90 km/h
+		# under their real top speed (2026-12-20). 420 rad/s is about 478 km/h on that tyre.
+		spin = clampf(new_spin, -MAX_SPIN_RAD_S, MAX_SPIN_RAD_S)
 	
 	## The returned value is used to track wheel speed difference
 	if is_zero_approx(drive * delta):

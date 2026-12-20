@@ -25,6 +25,8 @@ const MODELS := [
 const START := Vector2(-735.0, 496.0) # accel/brake lane, clear of the parked jet at z ~508
 const STEER_START := Vector2(-680.0, 498.0) # past the jet; right lock turns toward +Z
 const BRAKE_AT_X := -500.0 # leaves ~130 m of runway to stop
+const BRAKE_ENTRY_KMH := 160.0
+const MAX_BRAKE_SWING_DEG := 5.0 # heading change allowed in a straight-line stop
 const RUNWAY_END_X := -372.0
 const SETTLE := 60
 const ACCEL_MAX_TICKS := 60 * 14
@@ -345,7 +347,9 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 		if v.global_basis.y.y < 0.5:
 			bad = "rolled at %.1f s, %.0f km/h, x=%.0f" % [ticks / 60.0, spd * KMH, v.global_position.x]
 			break
-		if v.global_position.x >= BRAKE_AT_X:
+		# Brake at the marker, or once at BRAKE_ENTRY_KMH: the fastest cars reached ~180 km/h
+		# at the marker, and no tyre stops that in the wet in the ~130 m left.
+		if v.global_position.x >= BRAKE_AT_X or spd * KMH >= BRAKE_ENTRY_KMH:
 			break
 	if bad == "":
 		var v0 := v.linear_velocity.dot(dir)
@@ -375,6 +379,8 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 				"stopped_before_runway_end": v.global_position.x < RUNWAY_END_X}
 			_report.check(v.global_position.x < RUNWAY_END_X, "handling.brake", case + " ran off the runway end",
 				{"x": v.global_position.x})
+			_report.check(rad_to_deg(max_yaw_drift) < MAX_BRAKE_SWING_DEG, "handling.brake_swing",
+				case + " swung sideways under hard braking", {"heading_drift_deg": rad_to_deg(max_yaw_drift)})
 	_report.check(bad == "", "handling.run", case + " " + bad)
 	await _finish(v)
 	# --- Step steer at 50 km/h ---
@@ -402,12 +408,21 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 		var sum_lat := 0.0
 		var peak_lat := 0.0
 		var rolled := false
+		# Heading summed frame by frame: a spin of more than half a turn wraps the end-to-end
+		# angle and used to read as a turn the wrong way (scooter, 2026-12-20).
+		var yaw_total := 0.0
+		var prev_heading := heading0
+		var peak_slide := 0.0
 		for t in 60:
 			_hold_wetness()
 			await tree.physics_frame
 			if not is_instance_valid(v):
 				rolled = true
 				break
+			var cur_heading := _forward(v)
+			yaw_total += prev_heading.signed_angle_to(cur_heading, Vector3.UP)
+			prev_heading = cur_heading
+			peak_slide = maxf(peak_slide, absf(v.linear_velocity.dot(cur_heading.cross(Vector3.UP).normalized())))
 			var right := _forward(v).cross(Vector3.UP).normalized()
 			var lat := absf((v.linear_velocity - prev_vel).dot(right) * 60.0) / G
 			prev_vel = v.linear_velocity
@@ -421,8 +436,14 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 			var yaw := heading0.signed_angle_to(_forward(v), Vector3.UP)
 			out["steer"] = {"up_y_end": v.global_basis.y.y, "entry_kmh": entry_kmh, "avg_lat_g": sum_lat / 60.0, "peak_lat_g": peak_lat,
 				"yaw_1s_deg": rad_to_deg(-yaw), "exit_kmh": v.linear_velocity.length() * KMH, "rolled": rolled}
+			out["steer"]["yaw_total_deg"] = rad_to_deg(-yaw_total)
+			out["steer"]["peak_slide_mps"] = peak_slide
 			_report.check(not rolled, "handling.steer_roll", case + " rolled in the step steer")
-			_report.check(-yaw > 0.05, "handling.steer", case + " right lock did not turn right", {"yaw_rad": yaw})
+			_report.check(-yaw_total > 0.05, "handling.steer", case + " right lock did not turn right", {"yaw_rad": yaw, "yaw_total_rad": yaw_total})
+			# A full-lock step at 50 km/h should turn hard, not spin: under 120 degrees in the
+			# second and the tyres sliding sideways less than 4 m/s.
+			_report.check(absf(yaw_total) < deg_to_rad(120.0) and peak_slide < 4.0, "handling.steer_spin",
+				case + " spun out in the step steer", {"yaw_total_deg": rad_to_deg(-yaw_total), "peak_slide_mps": peak_slide})
 	else:
 		_report.check(false, "handling.steer_speed", case + " could not reach 45 km/h for the step steer")
 	await _finish(v)
