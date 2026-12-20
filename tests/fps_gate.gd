@@ -40,6 +40,12 @@ var _phys_ms := 0.0
 var _samples := 0
 var _all_ok := true
 var _vp_rid := RID()
+# Hitch log: nodes added this frame, by script or class, so a spike can be named.
+var _added_this_frame: Dictionary = {}
+var _added_count := 0
+var _spikes_logged := 0
+const SPIKE_MS := 60.0
+const MAX_SPIKES_PER_SPOT := 4
 
 func _ready() -> void:
 	SaveSystem.save_dir = OS.get_user_data_dir().path_join("fps_gate_saves")
@@ -66,6 +72,7 @@ func _ready() -> void:
 	var vp := get_viewport()
 	_vp_rid = vp.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
+	get_tree().node_added.connect(_on_node_added)
 	print("FPS_GATE setup: mode=%s quality=%s window=%s scale3d=%.2f vsync=%d max_fps=%d adapter=%s" % [
 		quality, SettingsManager.get_effective_quality(), str(DisplayServer.window_get_size()),
 		vp.scaling_3d_scale, DisplayServer.window_get_vsync_mode(), Engine.max_fps,
@@ -94,6 +101,7 @@ func _next_spot() -> void:
 	_proc_ms = 0.0
 	_phys_ms = 0.0
 	_samples = 0
+	_spikes_logged = 0
 	_last_us = Time.get_ticks_usec()
 
 func _process(delta: float) -> void:
@@ -109,6 +117,11 @@ func _process(delta: float) -> void:
 			_t = 0.0
 		return
 	_frames.append(frame_ms)
+	if frame_ms >= SPIKE_MS and _spikes_logged < MAX_SPIKES_PER_SPOT:
+		_spikes_logged += 1
+		_log_spike(frame_ms)
+	_added_this_frame.clear()
+	_added_count = 0
 	_draws += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	_tris += int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
@@ -119,6 +132,30 @@ func _process(delta: float) -> void:
 	if _t >= MEASURE_SEC:
 		_report_spot()
 		_next_spot()
+
+func _on_node_added(n: Node) -> void:
+	_added_count += 1
+	var key := ""
+	var scr := n.get_script() as Script
+	if scr != null and scr.resource_path != "":
+		key = scr.resource_path.get_file()
+	else:
+		key = n.get_class()
+	_added_this_frame[key] = int(_added_this_frame.get(key, 0)) + 1
+
+func _log_spike(frame_ms: float) -> void:
+	var keys := _added_this_frame.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return int(_added_this_frame[a]) > int(_added_this_frame[b]))
+	var top: PackedStringArray = []
+	for i in mini(6, keys.size()):
+		top.append("%s x%d" % [str(keys[i]), int(_added_this_frame[keys[i]])])
+	print("FPS_GATE spike %s: %.1f ms at t=%.1fs, process %.1f ms, physics %.1f ms, nodes added %d [%s], objects %d, resources %d, video %.0f MB, pipeline compiles surface %d mesh %d draw %d specialization %d" % [
+		SPOTS[_spot][0], frame_ms, _t, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, _added_count, ", ".join(top),
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)), int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)), int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))])
 
 func _report_spot() -> void:
 	var n := _frames.size()

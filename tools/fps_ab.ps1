@@ -57,12 +57,18 @@ try {
         $commit = (git rev-parse --short HEAD).Trim()
         Say ""
         Say "FPS_AB run $n of $($order.Count): $which commit=$commit quality=$Quality res=$Res"
+        # Each checkout has its own script classes; without a rescan Godot keeps the other
+        # checkout's class cache and main.gd fails to load (no player, traffic or police).
+        $imp = Invoke-GodotImport $GodotExe $root 600
+        if ($imp.bad.Count) { $imp.bad | ForEach-Object { Say "  [$which $commit] import: $_" } }
         $r = Invoke-FpsGate $GodotExe $root $Quality $Res 300
         $r.lines | ForEach-Object { Say "  [$which $commit] $_" }
+        if ($r.invalid) { Say "  [$which $commit] FPS_AB INVALID: a script failed to load, so this run did not measure the real game" }
         foreach ($c in $created) { Remove-Item -LiteralPath $c -Force -ErrorAction SilentlyContinue }
     }
 } finally {
     git checkout --quiet $start
+    [void](Invoke-GodotImport $GodotExe $root 600)
     $buildDir = Join-Path $root "build"
     [void][IO.Directory]::CreateDirectory($buildDir)
     [IO.File]::WriteAllLines((Join-Path $buildDir "fps_ab.log"), $log)

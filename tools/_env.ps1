@@ -73,6 +73,28 @@ function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [in
         return @{ code = 1; lines = @("FPS_GATE FAIL: timeout after ${Timeout}s") }
     }
     $all = ($outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult()) -split "\r?\n"
-    $keep = @($all | Where-Object { $_ -match "^FPS_GATE|SCRIPT ERROR|Parse Error|resources? still in use" })
-    return @{ code = $proc.ExitCode; lines = $keep }
+    $bad = "Could not find type|Failed to load script|Parse Error|Compile Error"
+    $keep = @($all | Where-Object { $_ -match "^FPS_GATE|SCRIPT ERROR|resources? still in use|$bad" } | Select-Object -First 40)
+    $invalid = @($all | Where-Object { $_ -match $bad }).Count -gt 0
+    return @{ code = $proc.ExitCode; lines = $keep; invalid = $invalid }
+}
+
+# Rescans scripts and imports for the checkout in $Root (headless editor, then quits).
+function Invoke-GodotImport([string]$Exe, [string]$Root, [int]$Timeout) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Exe
+    $psi.Arguments = "--headless --path `"$Root`" --import"
+    $psi.WorkingDirectory = $Root
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $proc.StandardOutput.ReadToEndAsync()
+    $errTask = $proc.StandardError.ReadToEndAsync()
+    if (-not $proc.WaitForExit($Timeout * 1000)) {
+        try { $proc.Kill() } catch {}
+        return @{ bad = @("import timed out after ${Timeout}s") }
+    }
+    $all = ($outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult()) -split "\r?\n"
+    return @{ bad = @($all | Where-Object { $_ -match "Parse Error|Failed to load script|Could not find type" } | Select-Object -Unique -First 5) }
 }

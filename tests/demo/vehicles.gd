@@ -14,7 +14,7 @@ const RING := "coastal_ring_highway"
 # Review new/replaced GLBs in profile. Unlisted sources follow catalog +Z.
 const SOURCE_MINUS_Z := [
 	"mclaren_f1_1993", "toyota_hilux", "bmw_e34", "town_bus",
-	"lamborghini_countach", "toyota_ae86", "toyota_celica", "audi_r8_v10",
+	"toyota_ae86", "toyota_celica", "audi_r8_v10",
 ]
 
 class Tire:
