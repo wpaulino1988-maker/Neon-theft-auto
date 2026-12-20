@@ -530,3 +530,114 @@ static func add_solid_box(parent: Node3D, size: Vector3, local_pos: Vector3, mat
 	body.add_child(mesh)
 	parent.add_child(body)
 	return body
+
+# --- Static mesh merging (draw-call reduction, identical look) -----------------------------
+
+## Test hook: build without merging (to compare before / after).
+static var merge_disabled_for_test: bool = false
+
+## Merges the plain, static meshes under `root` into one mesh per material (and shadow / layer
+## setting), so a hero building draws in a handful of calls instead of one per wall, shelf
+## and trim box. Colliders and every other node stay as they are. Only safe meshes merge:
+## no script anywhere above them (props, clerks, interactables keep their own), opaque
+## StandardMaterial3D / ORMMaterial3D with UVs or world triplanar (so textures land exactly
+## where they did), no billboards, no visibility ranges, no children, triangles only.
+## Returns the number of draw calls saved.
+static func merge_static_meshes(root: Node3D) -> int:
+	if merge_disabled_for_test or root == null:
+		return 0
+	var inv: Transform3D = root.global_transform.affine_inverse()
+	var groups: Dictionary = {} # key -> {mat, shadow, layers, gi, items: Array[[Mesh, surface, Transform3D, node id]]}
+	var stack: Array[Node] = []
+	for c in root.get_children():
+		stack.append(c)
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.get_script() != null or n.is_in_group(&"no_mesh_merge"):
+			continue
+		if n is Node3D and not (n as Node3D).visible:
+			continue
+		if n is MeshInstance3D:
+			_collect_mergeable(n as MeshInstance3D, inv, groups)
+		for c in n.get_children():
+			stack.append(c)
+	var saved: int = 0
+	var idx: int = 0
+	for key: Variant in groups.keys():
+		var g: Dictionary = groups[key]
+		var items: Array = g["items"]
+		if items.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		for it: Array in items:
+			st.append_from(it[0] as Mesh, int(it[1]), it[2] as Transform3D)
+		var merged: ArrayMesh = st.commit()
+		if merged == null or merged.get_surface_count() != 1:
+			continue
+		merged.surface_set_material(0, g["mat"] as Material)
+		var mi := MeshInstance3D.new()
+		mi.name = "MergedStatic_%d" % idx
+		idx += 1
+		mi.mesh = merged
+		mi.cast_shadow = g["shadow"] as GeometryInstance3D.ShadowCastingSetting
+		mi.layers = int(g["layers"])
+		mi.gi_mode = g["gi"] as GeometryInstance3D.GIMode
+		root.add_child(mi)
+		saved += items.size() - 1
+		g["merged"] = true
+	# Remove the originals that went into a merged mesh (each holds exactly one surface).
+	for key: Variant in groups.keys():
+		var g: Dictionary = groups[key]
+		if not g.has("merged"):
+			continue
+		for it: Array in g["items"]:
+			var mi_node: MeshInstance3D = instance_from_id(int(it[3])) as MeshInstance3D
+			if mi_node != null and is_instance_valid(mi_node):
+				mi_node.get_parent().remove_child(mi_node)
+				mi_node.free()
+	return saved
+
+static func _collect_mergeable(mi: MeshInstance3D, inv: Transform3D, groups: Dictionary) -> void:
+	var mesh: Mesh = mi.mesh
+	# One surface only, so a mesh is either merged whole or left alone (never drawn twice).
+	if mesh == null or mesh.get_surface_count() != 1 or mi.get_child_count() > 0 or mi.skin != null:
+		return
+	if not (mesh is PrimitiveMesh or mesh is ArrayMesh):
+		return
+	if mi.visibility_range_begin > 0.0 or mi.visibility_range_end > 0.0 or mi.transparency > 0.0:
+		return
+	if mesh is ArrayMesh and (mesh as ArrayMesh).get_blend_shape_count() > 0:
+		return
+	if mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+		return
+	var mat: Material = mi.material_override
+	if mat == null:
+		mat = mi.get_surface_override_material(0)
+	if mat == null:
+		mat = mesh.surface_get_material(0)
+	if not _merge_safe_material(mat):
+		return
+	# Which vertex attributes the surface has: only like with like is merged.
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var fmt: int = 0
+	for ai: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+		if arrays[ai] != null:
+			fmt |= 1 << ai
+	var key: String = "%d|%d|%d|%d|%d" % [mat.get_instance_id(), int(mi.cast_shadow), mi.layers, int(mi.gi_mode), fmt]
+	if not groups.has(key):
+		groups[key] = {"mat": mat, "shadow": mi.cast_shadow, "layers": mi.layers, "gi": mi.gi_mode, "items": []}
+	(groups[key]["items"] as Array).append([mesh, 0, inv * mi.global_transform, mi.get_instance_id()])
+
+static func _merge_safe_material(mat: Material) -> bool:
+	if not (mat is BaseMaterial3D):
+		return false
+	var m := mat as BaseMaterial3D
+	if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
+		return false
+	if m.uv1_triplanar and not m.uv1_world_triplanar:
+		return false
+	if m.uv2_triplanar and not m.uv2_world_triplanar:
+		return false
+	if m.next_pass != null or m.grow or m.use_particle_trails or m.use_point_size:
+		return false
+	return true

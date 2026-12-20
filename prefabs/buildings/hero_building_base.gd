@@ -17,6 +17,8 @@ var _is_built: bool = false
 var _interior_lights: Array[Light3D] = []
 var _lights_enabled: bool = true
 var _near_details_loaded: bool = false
+## Draw calls saved by merging this building's static meshes (tests and perf notes read it).
+var merged_draws_saved: int = 0
 
 static var _registered_heroes: Array[HeroBuildingBase] = []
 static var _light_timer: Timer = null
@@ -59,10 +61,18 @@ func rebuild() -> void:
 	_built_root.name = "_HeroGeometry"
 	add_child(_built_root)
 	_build_structure(_built_root)
+	# One draw per material instead of one per wall, shelf and trim box (same look).
+	if not Engine.is_editor_hint() and _merge_static_meshes_enabled():
+		merged_draws_saved = Build.merge_static_meshes(_built_root)
 	_ensure_poi()
 
 func _build_structure(_root: Node3D) -> void:
 	pass
+
+## Roadside stops are batched across every stop into MultiMeshes by BaseIslandWorld, which
+## beats a per-building merge, so they turn this off.
+func _merge_static_meshes_enabled() -> bool:
+	return true
 
 func _set_near_details_active(_active: bool) -> void:
 	pass

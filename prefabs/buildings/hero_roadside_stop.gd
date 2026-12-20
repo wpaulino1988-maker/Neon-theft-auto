@@ -43,6 +43,9 @@ func _build_structure(root: Node3D) -> void:
 		StopKind.PIT_STOP:
 			_build_pit_stop(root)
 
+func _merge_static_meshes_enabled() -> bool:
+	return false # BaseIslandWorld._batch_roadside_stop_meshes batches all stops together
+
 func _set_near_details_active(active: bool) -> void:
 	if Engine.is_editor_hint() or _built_root == null or not is_instance_valid(_built_root):
 		return
