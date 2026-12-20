@@ -17,7 +17,7 @@ const ROADSIDE_STOPS := [
 	["stop_store_pawn", "Southside Cash & Pawn", 2, -175.0, 175.0, 0xFF3366],
 	["stop_pit_junction", "Crossroads Service Bay", 3, 155.0, 340.0, 0x33B5FF],
 	["stop_gas_dockside", "Dockworker Diesel & Gas", 0, -175.0, 622.0, 0xFF8822],
-	["stop_wash_bayfront", "Salt-Spray Auto Wash", 1, 185.0, 585.0, 0x22EEFF],
+	["stop_wash_bayfront", "Salt-Spray Auto Wash", 1, 175.0, 548.0, 0x22EEFF],
 	["stop_store_surf", "Tidewater QuickStop", 2, 655.0, 410.0, 0xFF3366],
 	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 660.0, 195.0, 0xFF8822],
 	["stop_pit_bluffs", "East Bluff Rest & Repair", 3, 846.0, -54.0, 0x33B5FF],
@@ -317,13 +317,13 @@ const CITY_GRID_LINES := [
 	["city_ave_640", "ns", 640.0, -420.0, 420.0],
 	["city_st_n360", "ew", -360.0, -260.0, 900.0],
 	["city_st_n180", "ew", -180.0, -260.0, 900.0],
-	["city_st_s180", "ew", 180.0, -260.0, 655.0], # stops at city_ave_640: the pier spur leaves the ring here
+	["city_st_s200", "ew", 200.0, -260.0, 655.0], # through the Civic centre corridor; stops at city_ave_640 (the pier spur leaves the ring here)
 	["city_st_s360", "ew", 360.0, -200.0, 900.0],
 	# Downtown half-block streets (blocks about 90 m instead of 180 m).
 	["downtown_st_n90", "ew", -90.0, -260.0, 175.0],
 	["downtown_st_s90", "ew", 90.0, -260.0, 175.0],
-	["downtown_ave_w90", "ns", -90.0, -185.0, 185.0],
-	["downtown_ave_e85", "ns", 85.0, -185.0, 185.0],
+	["downtown_ave_w90", "ns", -90.0, -185.0, 210.0],
+	["downtown_ave_e85", "ns", 85.0, -185.0, 210.0],
 ]
 ## Districts the city grid already serves; they get no extra cross streets.
 const CITY_GRID_DISTRICTS := ["downtown", "midtown", "arts_neon", "civic_oldtown", "suburbs_east"]
