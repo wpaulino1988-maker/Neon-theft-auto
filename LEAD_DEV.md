@@ -44,8 +44,8 @@ Done and merged to main 2026-12-20: one money balance, one police system, one HU
 
 | Agent | Owns (don't edit while it works) | Queue |
 | --- | --- | --- |
-| 1 "Code overhaul and road fixes" | vehicle scripts, `core/camera/camera_rig.gd`, `tests/demo/handling.gd` | Sprint 05 handling and chase camera, P0.3 drive checks |
-| 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Downtown Medium slow frames, pedestrian coverage, police roadblocks |
+| 1 "Code overhaul and road fixes" | vehicle scripts, `core/camera/camera_rig.gd`, `tests/demo/handling.gd` | Done: P0.3 drive stage (`7e369cb`), camera stage (`9412f27`), bike flip key (`2c62dce`). Next: Sprint 05 class-feel checks that need no feel change |
+| 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Done: hero mesh merge (`2376e92`), Harbor coverage written up for Will, roadblocks (`b82472e`), knockdown reports (`e2e72af`, `9dae92a`). Queue empty |
 | 3 Lead dev reviewer | this file, `HANDOFF.md`, `PROJECT_PLAN.md` | Reviews every push to main; writes up breaks; fixes only a blocking break once its owner is finished |
 | PC sessions (Will's "NTA the game" and the debug check) | settings Medium preset, committing `tests/*.gd.uid` | GPU, window and art checks only |
 
@@ -66,14 +66,14 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 | Request | State |
 | --- | --- |
 | NPC list for shops and buildings | Done: `docs/NPC_LIST.md` (`59909d5`) |
-| Build the four staff setups (cargo contact, mechanic, precinct, counter clerk) | On main `ca59ff5`, headless audit 29 checks. Idle pose only until the PC imports talk/lean/hand-over clips. Awaiting Will's look on the PC |
+| Build the four staff setups (cargo contact, mechanic, precinct, counter clerk) | On main `ca59ff5`, motions wired by name `f7559b6` (staff 31, staff_motion 29 checks). Idle pose only until the PC imports the talk/point/hand-over/crouch clips. Awaiting Will's look on the PC |
 | Voice NPC AI + smarter police bundle with his four changes | On main `93c34ec`; rules verified in code by the reviewer. Awaiting PC |
 | Voice v3 (keep chase lines ready-made; bark cache for every NPC on foot) | On main `21684a9`. Awaiting PC |
 | 6-station radio v4 ("Let the AI DJ run") | On main `d1c45a1`. Awaiting PC FPS check with the DJ talking |
 | Handling: fix all, real-life speeds | On main `28a576d`. Feel decision open (bikes turn wider at speed). Awaiting Will's drive |
 | Per-vehicle engine sounds (immersion audio v3) | On main `72b3e2b`. The 19 `.ogg` files must be copied on the PC from his zip (never in Git) |
 | Weather performance patch | On main `9751aef`. GPU gain needs the PC |
-| Police reactions (merge) | Merged `91ab71e`. Roadblocks on main 2026-12-20, awaiting Will's drive |
+| Police reactions (merge) | Merged `91ab71e`. Roadblocks (`b82472e`) and bystanders reporting knockdowns (`e2e72af`) on main 2026-12-20, awaiting Will's drive |
 | Lighter downtown models or textures if the DJ costs frames | Not needed so far (DJ work moved off the main thread); offer options only if the PC shows a cost |
 | Second agent, third agent (lead dev) | Running |
 | His Gemini chat for the lead dev | Not read: the share site can't be opened from the cloud browser and his Chrome isn't connected. Paste the text or save it in the project files |

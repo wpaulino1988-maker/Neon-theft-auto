@@ -30,7 +30,7 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 
 1. **Will's PC check** below (report only). Nothing tonight is done until it runs there.
 2. **Agent 1:** P0.3 automated drive (`-Stage Drive`) and Sprint 05 camera checks (`-Stage Camera`) done; next, Sprint 05 class-feel checks that need no feel change.
-3. **Agent 2:** Downtown Medium slow frames (no look change; options for Will if only a look change gets 60), `pedestrian.coverage`, then police roadblocks (Sprint 08 part 2).
+3. **Agent 2:** done tonight: Downtown draws without a look change (hero building mesh merge `2376e92`; the PC gate shows the real gain), `pedestrian.coverage` (the Harbor has no walking surface: decision 4), police roadblocks (`b82472e`), bystanders reporting knockdowns (`e2e72af`, `9dae92a`). Nothing left from its queue.
 4. Then Realism L1 and Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`).
 
 ## Decisions for Will (look or feel; nobody builds these until he picks)
