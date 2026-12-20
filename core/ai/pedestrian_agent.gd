@@ -27,6 +27,8 @@ var model_kind_override: String = ""
 var pursuit_target: Vector3 = Vector3.ZERO
 var has_pursuit_target: bool = false
 var _walk_speed := 1.85
+var _formal_walk := false
+var _anim_elapsed := 0.0
 var _target := Vector3.ZERO
 var _home := Vector3.ZERO
 var _phase := 0.0
@@ -77,6 +79,8 @@ func _ready() -> void:
 	if chosen_kind == "":
 		chosen_kind = Human.GUARD_KIND if not is_civilian else Human.CIVILIAN_KINDS[randi() % Human.CIVILIAN_KINDS.size()]
 	_visual = Human.build_model(chosen_kind, skins[randi() % skins.size()], shirt_hex, pants_hex, 0x2a1a08, hat_hex, female)
+	Human.prepare_pedestrian(_visual)
+	_formal_walk = chosen_kind == "vip_suit"
 	add_child(_visual)
 	_apply_npc_shadow_hierarchy(_visual)
 
@@ -136,6 +140,7 @@ func set_ai_lod(tier: int) -> void:
 
 
 func reset_pooled_state() -> void:
+	_retarget_wait = 0.0
 	_state = PedState.PATROL
 	_tumble_vel = Vector3.ZERO
 	_tumble_timer = 0.0
@@ -167,6 +172,9 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	is_civilian = civilian
 	global_position = spawn_pos
 	_home = spawn_pos
+	_phase = fposmod(spawn_pos.x + spawn_pos.z, TAU)
+	_anim_elapsed = 0.3
+	_walk_speed = (1.55 if _formal_walk else 1.8) + 0.22 * sin(_phase)
 	_pick_next_target()
 	_ai_lod = -1
 	set_ai_lod(0)
@@ -182,7 +190,34 @@ func _is_walkable_target(p: Vector3) -> bool:
 		return false
 	if WorldRegistry.get_terrain_height(p.x, p.z) < 0.7:
 		return false
-	return WorldRegistry.is_urban_walk_area(p)
+	return WorldRegistry.is_paved_walk_spot(p)
+
+
+static func has_patrol_clearance(world: World3D, start: Vector3, dest: Vector3) -> bool:
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.35
+	capsule.height = 1.5
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.collision_mask = PhysicsLayers.STATIC
+	query.transform = Transform3D(Basis.IDENTITY, start + Vector3.UP)
+	var space := world.direct_space_state
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	if start == dest:
+		return true
+	query.motion = dest - start
+	return space.cast_motion(query)[0] >= 1.0
+
+
+func _clear_patrol_path(dest: Vector3) -> bool:
+	if not has_patrol_clearance(get_world_3d(), global_position, dest):
+		return false
+	var steps := ceili(global_position.distance_to(dest) / 1.5)
+	for i in range(1, steps):
+		if not WorldRegistry.is_paved_walk_spot(global_position.lerp(dest, float(i) / steps)):
+			return false
+	return true
 
 
 func _pick_next_target() -> void:
@@ -201,24 +236,26 @@ func _pick_next_target() -> void:
 		sp.y = global_position.y
 		if WorldRegistry.is_point_on_road(sp, 0.6) or WorldRegistry.is_segment_crossing_road(global_position, sp, 0.6, 4):
 			continue
+		if not _clear_patrol_path(sp):
+			continue
 		_target = sp
 		return
-	var fallback_target: Vector3 = _home
 	for _attempt: int in range(10):
 		var ang: float = randf_range(0.0, TAU)
 		var dist: float = randf_range(12.0, 38.0)
 		var cand: Vector3 = _home + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
 		cand.y = global_position.y
-		if not _is_walkable_target(cand) or not WorldRegistry.is_paved_walk_spot(cand):
+		if not _is_walkable_target(cand):
 			continue
-		fallback_target = cand
+		if not _clear_patrol_path(cand):
+			continue
 		if WorldRegistry.is_point_on_road(cand, 1.5):
 			continue
 		if WorldRegistry.is_segment_crossing_road(global_position, cand, 1.5, 4):
 			continue
 		_target = cand
 		return
-	_target = fallback_target
+	_target = global_position
 
 
 func alert_flee(threat_pos: Vector3) -> void:
@@ -532,13 +569,23 @@ func _physics_process(delta: float) -> void:
 			dir1 = _target - global_position
 			dir1.y = 0.0
 			if dir1.length_squared() < 4.0:
-				_pick_next_target()
+				_retarget_wait -= dt
+				if _retarget_wait <= 0.0:
+					_pick_next_target()
+					_retarget_wait = 1.5 if _target == global_position else 0.0
+				return
 		if dir1.length_squared() > 0.01:
 			dir1 = dir1.normalized()
 			rotation.y = lerp_angle(rotation.y, atan2(dir1.x, dir1.z), minf(1.0, 8.0 * dt))
 			var nx: float = global_position.x + dir1.x * spd1 * dt
 			var nz: float = global_position.z + dir1.z * spd1 * dt
 			var ny: float = WorldRegistry.get_terrain_height(nx, nz) + 0.25
+			if is_civilian and _state == PedState.PATROL and _flee_timer <= 0.0:
+				var floor_point := WorldRegistry.walk_floor(Vector3(nx, ny, nz))
+				if not floor_point.is_finite():
+					_target = global_position
+					return
+				ny = floor_point.y + 0.03
 			global_position = Vector3(nx, ny, nz)
 		return
 
@@ -574,6 +621,7 @@ func _physics_process(delta: float) -> void:
 		dir = _target - global_position
 		dir.y = 0.0
 		if dir.length() < 2.0:
+			dir = Vector3.ZERO
 			_crosswalk_wait_t = 0.0
 			_cw_blocked = false
 			_retarget_wait -= delta
@@ -609,7 +657,9 @@ func _physics_process(delta: float) -> void:
 			_avoid_accum = 0.0
 			_cached_avoid_vec = _compute_parked_vehicle_avoidance(dir)
 		if _cached_avoid_vec.length_squared() > 0.001:
-			dir = (dir + _cached_avoid_vec).normalized()
+			var steered := (dir + _cached_avoid_vec).normalized()
+			if not is_civilian or _flee_timer > 0.0 or _dodge_timer > 0.0 or WorldRegistry.is_paved_walk_spot(global_position + steered * 0.65):
+				dir = steered
 		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, 8.0 * delta))
 
 	velocity.x = dir.x * spd
@@ -618,7 +668,13 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	if _visual != null:
-		_phase += spd * delta * 1.4
+		# Drive cadence from actual horizontal travel so blocked walkers idle.
+		var travel := get_position_delta()
+		var distance := Vector2(travel.x, travel.z).length()
+		var actual := distance / maxf(delta, 0.001)
+		var stride := 3.1 if actual > 4.6 else (2.65 if actual > 2.4 else 1.78)
+		_phase = fposmod(_phase + TAU * (distance / stride if actual > 0.15 else delta * 0.4), TAU)
+		_anim_elapsed += delta
 		var d2 := (global_position.distance_squared_to(GameSession.active_pawn.global_position) if is_instance_valid(GameSession.active_pawn) else 0.0)
 		var is_low := SettingsManager.get_effective_quality() == "low"
 		var max_anim_sq := (45.0 * 45.0) if is_low else (75.0 * 75.0)
@@ -626,4 +682,5 @@ func _physics_process(delta: float) -> void:
 		if d2 <= max_anim_sq:
 			_anim_tick = (_anim_tick + 1) % 2
 			if d2 <= full_anim_sq or _anim_tick == 0:
-				Human.animate(_visual, _phase, spd > 0.15)
+				Human.animate_pedestrian(_visual, _phase, actual, _formal_walk, _anim_elapsed)
+				_anim_elapsed = 0.0

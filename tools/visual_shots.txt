@@ -18,3 +18,4 @@
 16_road_graph_island.png
 17_junction_downtown.png
 18_junction_ring.png
+20_pedestrian_gaits.png

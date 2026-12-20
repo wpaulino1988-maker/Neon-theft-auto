@@ -50,6 +50,7 @@ const TREE_PROPS := {
 
 var _gen_root: Node3D
 var _sidewalks_root: Node3D
+var footpaths: Array[PackedVector3Array] = []
 var _props_root: Node3D
 var _exclusions: Array[Vector3] = []
 var _stream_accum: float = 0.0
@@ -289,6 +290,7 @@ func _get_batch_cell_size() -> float:
 	return LOW_QUALITY_BATCH_CELL_SIZE if _low_quality else BATCH_CELL_SIZE
 
 func _apply_sidewalk_culling(body: Node3D) -> void:
+	body.set_meta(&"sidewalk", true)
 	var cull := 220.0 if _low_quality else 420.0
 	for ch in body.get_children():
 		if ch is GeometryInstance3D:
@@ -297,7 +299,42 @@ func _apply_sidewalk_culling(body: Node3D) -> void:
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# Lay flush pavement only alongside surviving street runs on dry, level ground.
+# The same centerlines drive pedestrian spawning and patrols.
+func _build_footpaths(half_span: float, mat: Material) -> void:
+	var empty: Array[Material] = []
+	for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		for side: float in [-1.0, 1.0]:
+			var offset := axis.cross(Vector3.UP) * side * 8.8
+			var start := Vector3.INF
+			var finish := Vector3.ZERO
+			var limit := floori(half_span / 4.0)
+			for i in range(-limit, limit + 1):
+				var mid := offset + axis * (4.0 * i + 2.0)
+				var y := _sample_local_terrain_y(mid.x, mid.z)
+				var clear := i < limit and absf(y) < 0.46 and global_position.y + y >= 0.7
+				for step: float in [-2.0, 0.0, 2.0]:
+					if not clear:
+						break
+					var p := mid + axis * step
+					var gap := _dist_to_road_edge(p)
+					clear = gap >= 1.35 and gap <= 3.5 and absf(_sample_local_terrain_y(p.x, p.z) - y) < 0.08
+				if clear:
+					mid.y = y
+					var size := Vector3(4.0, 0.14, 2.2) if axis.x != 0.0 else Vector3(2.2, 0.14, 4.0)
+					var tf := Transform3D(Basis.IDENTITY, mid - Vector3.UP * 0.035).scaled_local(size)
+					_push_batch_mesh(_get_unit_box_mesh(), tf, empty, mat, 230.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+					if not start.is_finite():
+						start = mid - axis * 1.5
+					finish = mid + axis * 1.5
+				elif start.is_finite():
+					if start.distance_to(finish) > 6.0:
+						footpaths.append(PackedVector3Array([to_global(start), to_global(finish)]))
+					start = Vector3.INF
+
+
 func _build_district_streets() -> void:
+	footpaths.clear()
 	if architectural_style == "highlands":
 		return
 	var road_mat := Build.district_road_mat()
@@ -372,9 +409,10 @@ func _build_district_streets() -> void:
 					t_z += tile_sz
 			t_x += tile_sz
 
-	# Only Downtown's cross-avenues physically align with the orthogonal RoadSpline3D arterials.
-	# Other districts rely on curved/diagonal RoadSpline3D roads and must NOT spawn orphan
-	# sidewalks, granite curbs, zebra crosswalks, or floating boulevard rows.
+	if not is_downtown_spline and not _road_segments.is_empty():
+		_build_footpaths(half_span, walk_mat)
+
+	# Downtown retains its raised sidewalks, granite curbs and zebra crossings.
 	if is_downtown_spline:
 		_sidewalks_root = Node3D.new()
 		_sidewalks_root.name = "_Sidewalks"

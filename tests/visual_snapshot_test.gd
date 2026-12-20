@@ -752,6 +752,29 @@ func _ready() -> void:
 	await _save_shot(out_dir.path_join("18_junction_ring.png"))
 	print("[SNAP] 18_junction_ring saved")
 
+	# Inspect the same gait on different skeletons in a fixed street-level view.
+	var lineup := Node3D.new()
+	inst.add_child(lineup)
+	lineup.global_position = WorldRegistry.find_safe_ground_point(Vector2(0.0, -32.0))
+	for i in Human.CIVILIAN_KINDS.size():
+		var actor := Human.build_model(Human.CIVILIAN_KINDS[i], 0xc68642, 0x2563eb)
+		Human.prepare_pedestrian(actor)
+		var pivot := Node3D.new()
+		lineup.add_child(pivot)
+		pivot.position.x = (i - 1) * 1.5
+		pivot.rotation.y = 0.95
+		pivot.add_child(actor)
+		_check(actor.has_meta("skel"), "Missing pedestrian skeleton")
+		await get_tree().process_frame
+		Human.animate_pedestrian(actor, 0.7 + i * 2.1, 1.8 if i < 2 else 4.9, i == 0, 1.0)
+	snap_cam.global_position = lineup.global_position + Vector3(0.0, 1.25, 2.6)
+	snap_cam.look_at(lineup.global_position + Vector3.UP * 0.95, Vector3.UP)
+	snap_cam.make_current()
+	for i in 3:
+		await get_tree().process_frame
+	await _save_shot(out_dir.path_join("20_pedestrian_gaits.png"))
+	lineup.queue_free()
+
 	# Audit all 10 Coastal Landmarks sit on real land (not detached in ocean)
 	# Exempt intentional boat-accessible sea caves, sea arches, and shipwreck cove.
 	var water_accessible_landmarks: Array[String] = [

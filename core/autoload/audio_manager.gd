@@ -147,6 +147,34 @@ func play_stream_2d(stream: AudioStream, volume_db := -3.0, pitch := 1.0, bus :=
 	p.pitch_scale = pitch
 	p.play()
 
+func play_vehicle_call(vehicle: Node3D, id: String, pitch: float) -> void:
+	if _muted:
+		return
+	var key := "%s_%02d" % [id, 1 if pitch <= 1.0 else 2]
+	var path := "res://assets/audio/world/%s.ogg" % key
+	if not ResourceLoader.exists(path):
+		play_3d(id, vehicle.global_position, -6.0, pitch)
+		return
+	var voice := vehicle.get_node_or_null("VehicleCall") as AudioStreamPlayer3D
+	if voice == null:
+		voice = AudioStreamPlayer3D.new()
+		voice.name = "VehicleCall"
+		voice.bus = &"Vehicles"
+		voice.max_distance = 140.0
+		voice.unit_size = 10.0
+		voice.volume_db = -7.0
+		vehicle.add_child(voice)
+	if not voice.playing:
+		voice.stream = load(path)
+		voice.play()
+
+
+func stop_vehicle_call(vehicle: Node) -> void:
+	var voice := vehicle.get_node_or_null("VehicleCall") as AudioStreamPlayer3D
+	if voice != null:
+		voice.stop()
+
+
 func play_3d(id: String, world_pos: Vector3, volume_db := -2.0, pitch := 1.0) -> void:
 	if _muted or not _streams.has(id):
 		return

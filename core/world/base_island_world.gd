@@ -720,9 +720,8 @@ func _batch_roadside_stop_meshes(stops_root: Node3D) -> void:
 ## Every baked road surface point as [Vector2 xz, float half_width, Vector2 tangent, float y].
 func _dense_road_points() -> Array:
 	var out: Array = []
-	# Prefer the road graph: it also holds the district street grids, which are
-	# not RoadSpline3D nodes.
-	var graph: RoadGraph = WorldRegistry.road_graph as RoadGraph
+	# Editor imports have no runtime registry. Use the spline fallback there.
+	var graph: RoadGraph = null if Engine.is_editor_hint() else WorldRegistry.road_graph as RoadGraph
 	if graph != null and not graph.edges.is_empty():
 		for e_var: Variant in graph.edges.values():
 			var edge := e_var as RoadGraph.RoadEdge

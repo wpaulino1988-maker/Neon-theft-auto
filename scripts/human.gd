@@ -199,6 +199,74 @@ static func _get_anim_fast(node: Node3D) -> Dictionary:
 	node.set_meta("_anim_fast", fast)
 	return fast
 
+const Gaits := preload("res://scripts/pedestrian_clips.gd")
+
+# Retarget the sampled motion in model space, using each skeleton's rest axes.
+# Only pedestrians opt in. The player and vehicle seat poses stay independent.
+static func prepare_pedestrian(node: Node3D) -> void:
+	if not node.has_meta("skel"):
+		return
+	var sk := node.get_meta("skel") as Skeleton3D
+	if node.has_meta("anim_player"):
+		var player := node.get_meta("anim_player") as AnimationPlayer
+		player.stop()
+		sk.reset_bone_poses()
+		node.remove_meta("anim_player")
+		node.remove_meta("_anim_fast")
+	var fast := _get_anim_fast(node)
+	var idxs: PackedInt32Array = fast["idxs"]
+	var inv: Array[Quaternion] = fast["pb_invs"]
+	var rest: Array[Quaternion] = fast["pb_rests"]
+	for i in 2:
+		var foot := -1
+		if idxs[i] >= 0:
+			for child in sk.get_bone_children(idxs[i]):
+				if sk.get_bone_name(child).to_lower().contains("foot"):
+					foot = child
+					break
+		idxs.append(foot)
+		var parent := sk.get_bone_global_rest(idxs[i]).basis.get_rotation_quaternion() if foot >= 0 else Quaternion.IDENTITY
+		inv.append(parent.inverse())
+		rest.append(parent * sk.get_bone_rest(foot).basis.get_rotation_quaternion() if foot >= 0 else Quaternion.IDENTITY)
+	fast["idxs"] = idxs
+	fast["pose"] = PackedFloat32Array(Gaits.IDLE_LOOP[0])
+
+
+static func animate_pedestrian(node: Node3D, phase: float, speed: float, formal: bool, elapsed: float) -> void:
+	var fast := _get_anim_fast(node)
+	if not fast.has("pose"):
+		animate(node, phase, speed > 0.1)
+		return
+	var clip: Array = Gaits.WALK_FORMAL_LOOP if formal else Gaits.WALK_LOOP
+	if speed < 0.15:
+		clip = Gaits.IDLE_LOOP
+	elif speed > 4.6:
+		clip = Gaits.SPRINT_LOOP
+	elif speed > 2.4:
+		clip = Gaits.JOG_FWD_LOOP
+	var cursor := fposmod(phase, TAU) * clip.size() / TAU
+	var a: Array = clip[int(cursor)]
+	var b: Array = clip[(int(cursor) + 1) % clip.size()]
+	var pose: PackedFloat32Array = fast["pose"]
+	var blend := 1.0 - exp(-22.0 * elapsed)
+	for i in pose.size():
+		pose[i] = lerpf(pose[i], lerpf(a[i], b[i], cursor - int(cursor)), blend)
+	var sk: Skeleton3D = fast["sk"]
+	var idxs: PackedInt32Array = fast["idxs"]
+	var inv: Array[Quaternion] = fast["pb_invs"]
+	var rest: Array[Quaternion] = fast["pb_rests"]
+	var axis: Vector3 = fast["sk_x"]
+	for i in 10:
+		if idxs[i] < 0:
+			continue
+		var q := Quaternion(axis, pose[i])
+		if i == 6 or i == 7:
+			q = q * (fast["q_arm_r_down" if i == 6 else "q_arm_l_down"] as Quaternion)
+		sk.set_bone_pose_rotation(idxs[i], inv[i] * q * rest[i])
+	node.position = Vector3(pose[11], pose[10], 0.0)
+	node.rotation.y = pose[12] * 0.8
+
+
 static func animate(node: Node3D, phase: float, moving: bool, leg_amp := 0.7, arm_amp := 0.49, force := false) -> void:
 	var fast: Dictionary = _get_anim_fast(node)
 	var mode: int = int(fast["mode"])

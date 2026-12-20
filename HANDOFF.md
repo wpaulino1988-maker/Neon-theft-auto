@@ -6,7 +6,7 @@ Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJE
 
 - One version: everything is on `main`. No new branches. The old `cleanup/remove-unused-addons-and-dead-code` branch is merged and kept only as history.
 - `git pull --rebase` before every push; the cloud session and the PC session both push to `main`.
-- The cloud session does the coding and runs Godot 4.7.2 headless (no art files in Git). The PC (Envy, `C:\Dev\Neon-theft-auto`) only runs what needs the real GPU, the game window or the art files, and reports back.
+- Will authorized code changes and testing on this PC on main. Keep binary assets local and back up new originals under Desktop/Raw Game 3D models/OG Models. Warn at 20% remaining in any Codex usage window.
 - A cheaper way must look and play the same; anything that changes the look is Will's call (he picked the Medium settings himself).
 
 ## Where main stands (head: see `git log -1`)
@@ -17,38 +17,16 @@ Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJE
 - **Reverted** (`6999750`): the hero near-detail prewarm. With it, Low p95 rose from 17.5 to ~24 ms on the PC and the Estates hitch grew to 177-188 ms. Headless script and physics time per frame did not change, so the cost was on the drawing side.
 - **Buses** (`9ee60cc`): `town_bus` taken off `BACKWARDS_MODELS` (Will saw buses driving backwards in traffic). New `vehicle.backwards_list` check in `demo_audit -Stage Vehicles` tests the list itself for every model with a body GLB, buses and trucks included.
 
-## Open items, in order
+## PC checkpoint on d8c4091 (local changes on main)
 
-1. **Confirm the Low regression is gone** after `6999750`: `tools\fps_ab.cmd -Old b97549e` on Low should match (p95 ~17.5 ms). If not, bisect the pedestrian changes in `1121ea8`/`5dbda9c` next (`core/ai/pedestrian_agent.gd`, `pedestrian_manager.gd`, `WorldRegistry.is_urban_walk_area` / `is_paved_walk_spot` / `nearest_sidewalk`).
-2. **Confirm the buses**: `demo_audit -Stage Vehicles` must pass `vehicle.backwards_list`. If it flags other models, fix their list entries the same way.
-3. **Downtown CPU stutter on Medium**: p95 22-26 ms with the GPU at ~14 ms, and a one-off ~125 ms spike in 3 of 17 runs. Headless, no single system dominates (traffic and pedestrians each about a third of physics time; physics ~6 ms downtown on the PC). The `FPS_GATE spike` lines name what was added in a slow frame. Next ideas: cheaper far-away traffic (no `move_and_slide` beyond view), and render-side CPU (draw calls ~800 downtown on Medium).
-4. **Estates hitch** (~113 ms on arrival, 52 meshes plus shader compiles from the speed shop's display car, bike and wheel). Prewarming everything at load made things worse; try loading only that shop's models a few seconds before arrival, or the PackedScenes only (no instances).
-5. **Pedestrians**: headless demo Population is ~56-67 failures vs main's 99 before the pass. Remaining: spawns about a metre off the built sidewalk beside arterials inside districts, and Marina beach edges.
-6. **Will's 5-minute drive**: cross streets in Estates and Suburbs, a Hot Cargo job to bring the police (evade and bust), the garage drive-in bay and permanent upgrades.
-7. **Then the sprints**: driving feel and chase camera first (Sprint 05), then plan steps 4-9 (character movement, traffic and pedestrians, police and world reactions, environment, integrated playtest).
-
-## Next PC check (report only, change nothing)
-
-```
-git checkout -- .   then   git pull --rebase
-tools\check.cmd -Audit
-tools\fps_ab.cmd -Old b97549e                      (Low; report every FPS_AB, FPS_GATE and spike line)
-tools\fps_gate.cmd -Quality medium -Res 1920x1080   (report every FPS_GATE line)
-tools\demo_audit.cmd -Stage Vehicles -Seed 41729    (vehicle.backwards_list must pass)
-tools\demo_audit.cmd -Stage Population -Seed 41729
-```
-
-## Verified `d68dcde` baseline (before the overhaul; kept for comparison) (Seed 41729, Godot 4.7.2, Windows PC Forward+)
-
-| Check / Metric | Result | Latest Evidence |
-| --- | --- | --- |
-| Live `spawn_day` (no readback) | `330d / 178k`, **`9.75 ms` GPU**, `2.06 ms` CPU, `2.18 ms` phys | **41% GPU headroom** under `16.67 ms` (60 FPS) |
-| Live `downtown_3cars` (no readback) | **`59.7 FPS`**, **`9.81 ms` GPU**, `1.96 ms` CPU, `4.19 ms` phys, `364d / 204k` | `-1.80 ms` GPU, `-1.28 ms` phys, `-92d`, `-45k` vs pre-P1.2 |
-| `check.cmd` | **PASS** (`15.93s`) | Zero parse/type errors |
-| `check.cmd -Audit` | **8/8 ALL PASS** | `perf_audit: tris=458,816, meshes=766, static_mb=358.9`; `road_graph` `108n/152e/10d/16s`; `systems` `139`; `world_collision` `35v/46poi/86l/135w` |
-| `demo_audit -Stage Roads` | **PASS (`111,000/111,000`, 0 errors, 0 leaks)** | `build\fps60-roads\` (`16.19s`) |
-| `demo_audit -Stage Vehicles` | **PASS (`826/826`, 0 errors, 0 leaks)** | `build\fps60-vehicles\` (`24.3s`) |
-| `visual_test.cmd` (full, 20 shots) | **20/20 ALL PASS, 0 warnings, 0 errors, 0 orphans** | `build\fps60-visual\`; `LUMA ratio=0.62`; `mclaren_f1` `4.0m / 10.0m/s`; river glint & sand acne fixed |
+- Preserve local work. Population seed 41729 went from 38 failures to zero. Real footpath runs, obstacle and floor checks, reset pooled contact state, slope support and hull overhangs. Coverage now requires walkers in eight town districts.
+- Five Quaternius CC0 clips baked for pedestrian rigs, timed from traveled distance. Visual QA includes a new rig lineup. All nine headless audits, Vehicles, Roads, Population and 21/21 visual captures passed before the immersion import. Demo wrappers reported some shutdown resources in use.
+- FPS trace identified the 52-mesh hitch as traffic BMW E34. Retain just its PackedScenes. No hero prewarm. Final FPS gates failed Downtown. Low 60 FPS p95 23.02 ms, Medium 53.1 FPS p95 29.22 ms. Estates worst Low 20.0 ms and Medium 89.6 ms during PoliceModule additions. See build/town-{low,medium}.log. First priority is repeatable FPS tests with police state logged. Older baseline Low p95 ~17.5 ms, Estates spike ~115 ms.
+- Installed 27 GLBs and 40 OGGs, verified ZIP build/Neon-Immersion.zip. Runtime scripts are in the working tree. Source guide in docs/WILDLIFE_AND_SOUND_SOURCES.md. Original 27 models plus UAL1 and credits hash-verified in OG Models/Immersion-20261220. Regenerate via build/make_pack.py. Credits docs/IMMERSION_CREDITS.md. Keep local binaries outside Git. Check the editor is closed before importing.
+- Added 15 prop sites, wildlife pools, local calls, horns and sirens. Sites skip blocked ground. Remaining immersion routines include shops, jobs, traffic stops, weather reactions and detailed wildlife AI. Gravel and wind are interim loops. Verify model placement, animation and sound by ear.
+- Final pack validation 67/67, population 177/177 (15/15 sites, three resources still in use at shutdown), visual 21/21 zero runtime errors. Earlier audits, Vehicles and Roads passed before last placement and static-animation guard edits. Rerun all after further edits.
+- Will asked for animal animations. Bat has flight, frog/crab/cow/pug/sheep use idle. Clips confirmed in exported models (build/animal-clips.json). Pigeon/gull/pelican/owl/songbird/bee still need articulated motion. Other actions are not wired. Prioritize real flight, ground contacts, and scatter over translation-only movement. Keep original copies on Desktop.
+- Will still needs a live bus orientation check (no detectable red lights), a 5-minute drive including Hot Cargo, police evade/bust, garage upgrades and the manual checks below.
 
 ## Older plan notes (OpenAI Codex plan, still valid after the open items above)
 

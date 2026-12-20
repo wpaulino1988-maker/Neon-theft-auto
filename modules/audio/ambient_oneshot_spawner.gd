@@ -9,8 +9,8 @@ const POOL_DEFS: Dictionary = {
 	"owl": 2,
 	"frog": 2,
 	"seagull": 3,
-	"siren": 2,
-	"horn": 2,
+	"cat": 2, "chicken": 2, "crow": 2,
+	"cow": 1, "dog": 1, "sheep": 1, "bee": 1,
 }
 
 @export var min_interval: float = 6.0
@@ -62,6 +62,7 @@ func _setup_pool() -> void:
 	for i in 3:
 		var p := AudioStreamPlayer3D.new()
 		p.name = "Oneshot3D_%d" % i
+		p.add_to_group(&"wildlife_voice")
 		p.bus = bus_name
 		p.max_distance = 90.0
 		p.unit_size = 12.0
@@ -112,10 +113,6 @@ func _try_spawn_oneshot() -> void:
 	if cam == null or _players.is_empty():
 		return
 
-	var biome := "urban"
-	if _zone_director != null and _zone_director.has_method("get_active_biome"):
-		biome = str(_zone_director.call("get_active_biome"))
-
 	var night := 0.0
 	var storm := 0.0
 	if _atmosphere != null:
@@ -130,41 +127,45 @@ func _try_spawn_oneshot() -> void:
 		if enc_val is float:
 			enclosure = float(enc_val)
 
-	# Storm & enclosure suppression for wildlife biomes (rural & beach)
-	if (biome == "rural" or biome == "beach") and (storm > 0.4 or enclosure > 0.5):
+	if enclosure > 0.5 or AudioManager.is_muted():
 		return
-
-	var categories: Array[String] = []
-	match biome:
-		"rural":
-			if night < 0.5:
-				categories = ["bird"]
-			else:
-				categories = ["owl", "frog"]
-		"beach":
-			categories = ["seagull"]
-		_:
-			categories = ["siren", "horn"]
-
-	var chosen_cat := categories[_rng.randi() % categories.size()]
-	var bank: Array = _banks.get(chosen_cat, [])
+	var candidates: Array[Node3D] = []
+	for node in get_tree().get_nodes_in_group(&"wildlife_calls"):
+		var animal := node as Node3D
+		if not is_instance_valid(animal) or not animal.is_visible_in_tree() or animal.has_meta("escape"):
+			continue
+		var dist := cam.global_position.distance_to(animal.global_position)
+		if dist > max_distance:
+			continue
+		var call_name := str(animal.get_meta("world_call"))
+		if call_name == "frog" and (night < 0.5 or dist < 6.0):
+			continue
+		if call_name == "owl" and night < 0.5:
+			continue
+		if call_name in ["bird", "seagull", "bee"] and night >= 0.5:
+			continue
+		if storm >= 0.4 and call_name in ["bird", "owl", "frog", "crow", "seagull", "bee"]:
+			continue
+		candidates.append(animal)
+	if candidates.is_empty():
+		return
+	var owner_node := candidates[_rng.randi() % candidates.size()]
+	var bank: Array = _banks.get(owner_node.get_meta("world_call"), [])
 	if bank.is_empty():
 		return
-
 	var stream := bank[_rng.randi() % bank.size()] as AudioStream
 	if stream == null:
 		return
 
-	var angle := _rng.randf_range(0.0, TAU)
-	var dist := _rng.randf_range(min_distance, max_distance)
-	var elevated := chosen_cat == "bird" or chosen_cat == "owl" or chosen_cat == "seagull"
-	var y_off := _rng.randf_range(2.0, 10.0) if elevated else _rng.randf_range(0.5, 2.5)
-	var spawn_pos := cam.global_position + Vector3(cos(angle) * dist, y_off, sin(angle) * dist)
-
-	var p := _players[_next_player % _players.size()]
+	var slot := _next_player % _players.size()
+	if not is_instance_valid(_players[slot]):
+		return
+	var p := _players[slot]
 	_next_player += 1
-	p.global_position = spawn_pos
+	if p.get_parent() != owner_node:
+		p.reparent(owner_node, false)
+	p.position = Vector3.ZERO
 	p.stream = stream
 	p.pitch_scale = _rng.randf_range(0.92, 1.08)
-	p.volume_db = _rng.randf_range(-6.0, -1.0)
+	p.volume_db = _rng.randf_range(-10.0, -6.0) - 24.0 * storm
 	p.play()

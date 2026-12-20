@@ -1,0 +1,102 @@
+extends Node3D
+## District props use the same ground and road data as the streamed population.
+## Each marker lists its preferred site, footprint radius and yaw in degrees.
+const SITES := {
+	"vending": [-22, -321, 0.85, 0],
+	"bicycle": [26, -373, 1.05, 90],
+	"manhole": [19, 19, 0.42, 0],
+	"guitar": [315, -195, 0.6, 30],
+	"fountain": [370, 170, 3.0, 0],
+	"forklift": [-72, 418, 2.1, 60],
+	"pallet": [-72, 414, 0.8, 0],
+	"boxes": [-73, 412, 0.5, 0],
+	"fishing_rod": [466, 546, 0.3, 45],
+	"umbrella": [469, 540, 0.65, 0],
+	"volleyball": [471, 540, 0.2, 0],
+	"mower": [614, -105, 0.6, 35],
+	"barrier": [-106, 424, 0.9, 90],
+	"cone": [-106, 426, 0.35, 0],
+	"camera": [323, 183, 0.4, 35],
+}
+var _timer := 0.0
+
+func _ready() -> void:
+	name = "DistrictProps"
+	await get_tree().physics_frame
+	for key: String in SITES:
+		var spec: Array = SITES[key]
+		var path := "res://assets/immersion/%s.glb" % key
+		if not ResourceLoader.exists(path):
+			continue
+		var point := _site(Vector2(spec[0], spec[1]), spec[2])
+		if not point.is_finite():
+			print("DISTRICT_PROPS no clear site for ", key)
+			continue
+		var model := VehicleVisuals.instantiate_glb(path)
+		if model == null:
+			continue
+		model.name = key
+		add_child(model)
+		model.global_position = point
+		model.rotation.y = deg_to_rad(spec[3])
+		if key == "camera" or key == "umbrella":
+			var height := 2.8 if key == "camera" else 1.45
+			model.position.y += height
+			var pole := MeshInstance3D.new()
+			var cylinder := CylinderMesh.new()
+			cylinder.height = height + 0.1
+			cylinder.top_radius = 0.045
+			cylinder.bottom_radius = 0.06
+			pole.mesh = cylinder
+			pole.position.y = -height * 0.5
+			model.add_child(pole)
+		VehicleVisuals.apply_lod_culling(model, 105.0, false)
+		if key in ["forklift", "vending", "fountain", "barrier", "boxes"]:
+			var solid := StaticBody3D.new()
+			solid.collision_layer = PhysicsLayers.STATIC
+			solid.collision_mask = 0
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = {"forklift": Vector3(1.3, 2.0, 2.6), "vending": Vector3(1.2, 1.9, 0.6),
+					"fountain": Vector3(4.0, 0.8, 4.0), "barrier": Vector3(1.3, 0.9, 0.65),
+					"boxes": Vector3(0.45, 0.8, 0.45)}[key]
+			shape.shape = box
+			shape.position.y = box.size.y * 0.5
+			solid.add_child(shape)
+			model.add_child(solid)
+	print("DISTRICT_PROPS placed ", get_child_count(), "/", SITES.size())
+
+
+func _site(center: Vector2, radius: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var probe := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2 * radius, 2.0, 2 * radius)
+	probe.shape = box
+	probe.collision_mask = PhysicsLayers.STATIC | PhysicsLayers.VEHICLE | PhysicsLayers.PROP
+	for i in 33:
+		var p := center + Vector2.RIGHT.rotated(i * 2.4) * sqrt(float(i)) * 2.0
+		var pos := Vector3(p.x, WorldRegistry.get_terrain_height(p.x, p.y), p.y)
+		if pos.y < 0.7 or WorldRegistry.is_point_on_road(pos, radius + 3.5):
+			continue
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP, pos - Vector3.UP, PhysicsLayers.WORLD_SOLID))
+		if hit.is_empty() or hit["normal"].y < 0.99 or absf(hit["position"].y - pos.y) > 0.15:
+			continue
+		pos = hit["position"]
+		probe.transform = Transform3D(Basis.IDENTITY, pos + Vector3.UP * 1.1)
+		if space.intersect_shape(probe, 1).is_empty():
+			return pos
+	return Vector3.INF
+
+
+func _process(delta: float) -> void:
+	_timer -= delta
+	if _timer > 0.0:
+		return
+	_timer = 2.0
+	var day := GameSession.time_hours >= 7.0 and GameSession.time_hours < 19.0
+	var dry := GameSession.weather not in ["rain", "storm"]
+	for key: String in ["umbrella", "volleyball", "mower", "fishing_rod"]:
+		var prop := get_node_or_null(key) as Node3D
+		if prop != null:
+			prop.visible = day and dry

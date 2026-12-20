@@ -40,6 +40,7 @@ const MIN_HEAVY_ROAD_WIDTH := 13.0
 
 var _pool: NodePool = null
 var _pool_roster: Array[Dictionary] = []
+var _traffic_scenes: Array[PackedScene] = []
 var _active: Array[Node] = []
 var _fallback_lanes: Array[Dictionary] = []
 var _cached_graph: RefCounted = null
@@ -181,11 +182,29 @@ func _ready() -> void:
 	_shadow_indices.resize(_max_shadow_cars)
 	_shadow_d2.resize(_max_shadow_cars)
 	_pool_roster = _build_weighted_roster(pool_size)
+	if SettingsManager.traffic_density > 0.0:
+		_load_traffic_scenes()
 
 	_pool = NodePool.new(self, _create_agent, _on_agent_acquire, _on_agent_release)
 	_pool.prewarm(pool_size)
 	_pool.shuffle_inactive(_rng)
 	VehicleVisuals.clear_scene_cache()
+
+# The E34 loads 52 meshes on first use. Keep its resources resident for
+# the director's lifetime without instantiating a hidden car.
+func _load_traffic_scenes() -> void:
+	var entry := VehicleVisuals.load_vehicle_entry("bmw_e34")
+	if classify_traffic_entry(entry).is_empty():
+		return
+	var paths: Array[String] = [entry.get("body_glb", "")]
+	for socket: Dictionary in entry.get("wheel_sockets", {}).values():
+		paths.append(socket.get("stock_glb", ""))
+	for path in paths:
+		if not path.is_empty() and ResourceLoader.exists(path):
+			var scene := load(path) as PackedScene
+			if scene != null:
+				_traffic_scenes.append(scene)
+
 
 func _create_agent() -> Node:
 	var agent: TrafficCar = TrafficAgentScript.new() as TrafficCar
@@ -224,6 +243,7 @@ func _on_agent_acquire(n: Node) -> void:
 	_agent_shadow_on[id] = not _is_low_quality
 
 func _on_agent_release(n: Node) -> void:
+	AudioManager.stop_vehicle_call(n)
 	var id := n.get_instance_id()
 	_agent_meshes.erase(id)
 	_agent_shadow_on.erase(id)

@@ -45,7 +45,10 @@ var _body_half_wid: float = 0.92
 var _body_light_y: float = 0.68
 var _want_glb_visual: bool = false
 
+var _has_lane_contact := false
+
 func _ready() -> void:
+	floor_snap_length = 0.45
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
 
@@ -68,7 +71,7 @@ func _ready() -> void:
 		_body_half_wid = 0.72
 		_body_light_y = 0.68
 	is_heavy_vehicle = box.size.z > 7.0 or box.size.x > 2.5
-	_col.shape = box
+	_col.shape = _traffic_hull(box.size) if use_glb else box
 	add_child(_col)
 
 	_want_glb_visual = use_glb
@@ -90,6 +93,23 @@ func _ready() -> void:
 		WorldRegistry.register_vehicle(self)
 
 	_build_light_rig()
+
+# Keep the full body for impacts, but lift the overhangs off the pavement.
+# The lower contact patch spans the axles instead of the bumpers.
+func _traffic_hull(size: Vector3) -> ConvexPolygonShape3D:
+	var half := size * 0.5
+	var points := PackedVector3Array()
+	for side in [-1.0, 1.0]:
+		for end in [-1.0, 1.0]:
+			var x: float = half.x * side
+			var z: float = half.z * end
+			points.append(Vector3(x, half.y, z))
+			points.append(Vector3(x, -half.y + minf(0.55, size.y * 0.25), z))
+			points.append(Vector3(x * 0.85, -half.y, z * (0.5 if is_heavy_vehicle else 0.62)))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = points
+	return hull
+
 
 func ensure_visual_attached() -> void:
 	if _visual != null and is_instance_valid(_visual):
@@ -159,7 +179,15 @@ func _build_light_rig() -> void:
 
 func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_idx: int, spawn_pos: Vector3) -> void:
 	var clamped_spd := clampf(spd_limit, MIN_CRUISE_MPS, MAX_CRUISE_MPS)
+	# CharacterBody3D keeps its last floor normal across pool release.
+	_has_lane_contact = false
+	rotation = Vector3.ZERO
 	super.reset_for_lane(pts, closed, clamped_spd, wp_idx, spawn_pos)
+	# Start parallel to the lane before the first collision recovery. A level
+	# bus spawned on a grade otherwise gets pushed a metre above the road.
+	if wp_idx > 0 and wp_idx < pts.size():
+		var segment := pts[wp_idx] - pts[wp_idx - 1]
+		rotation.x = -atan2(segment.y, Vector2(segment.x, segment.z).length())
 	_graph = null
 	_edge_id = &""
 	_dir = 1
@@ -232,6 +260,28 @@ func _sync_taillight_emission() -> void:
 		_taillight_mat.emission_energy_multiplier = 1.1
 	else:
 		_taillight_mat.emission_energy_multiplier = 0.0
+
+# At grade breaks a bumper contact can alternate between two road triangles.
+# Average support along the wheelbase, retaining banking from the floor.
+func _road_normal(heading: Vector3) -> Vector3:
+	var normal := get_floor_normal()
+	if normal.y > 0.9998 and absf(global_basis.z.y) < 0.02 and not _in_junction:
+		return normal
+	var offset := heading * _body_half_len * 0.6
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.new()
+	query.collision_mask = PhysicsLayers.WORLD_SOLID
+	var heights := PackedFloat32Array()
+	for pos: Vector3 in [global_position - offset, global_position + offset]:
+		query.from = pos + Vector3.UP * 1.8
+		query.to = pos - Vector3.UP * 2.2
+		var hit := space.intersect_ray(query)
+		if hit.is_empty() or hit["collider"].get_meta(&"surface_type", -1) != SurfaceRegistry.SurfaceType.ASPHALT:
+			return normal
+		heights.append(hit["position"].y)
+	var tangent := (2.0 * offset + Vector3.UP * (heights[1] - heights[0])).normalized()
+	return tangent.cross(normal.cross(heading)).normalized()
+
 
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
@@ -351,7 +401,7 @@ func _physics_process(delta: float) -> void:
 		var by_player: bool = blocker != null and (blocker == GameSession.active_pawn or blocker == GameSession.player)
 		if by_player and not _honked and _blocked_t > HONK_AFTER_SEC:
 			_honked = true
-			AudioManager.play_3d("horn", global_position, -6.0, _rng.randf_range(0.9, 1.1))
+			AudioManager.play_vehicle_call(self, "horn", _rng.randf_range(0.9, 1.1))
 		# Give up and recycle only when nobody can see it vanish.
 		if _blocked_t > 6.5 and _is_out_of_sight():
 			_recycle_or_free()
@@ -372,11 +422,18 @@ func _physics_process(delta: float) -> void:
 		var desired_yaw := atan2(to_target.x, to_target.z)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, minf(1.0, 5.5 * dt))
 
+	# Keep long chassis from balancing on the uphill bumper.
+	if _has_lane_contact and is_on_floor():
+		var heading := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
+		var normal := _road_normal(heading)
+		var right := normal.cross(heading).normalized()
+		global_basis = Basis(right, normal, right.cross(normal))
 	var fwd := global_transform.basis.z
 	velocity.x = fwd.x * _speed
 	velocity.z = fwd.z * _speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 	move_and_slide()
+	_has_lane_contact = true
 
 	# Graceful yield/freeze on collision impact with player or active player vehicle
 	var active_pawn: Node = GameSession.active_pawn

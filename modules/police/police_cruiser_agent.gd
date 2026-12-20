@@ -130,6 +130,7 @@ func _exit_tree() -> void:
 func set_lead(on: bool) -> void:
 	is_lead = on and _ai_lod == 0
 	if not is_lead:
+		AudioManager.stop_vehicle_call(self)
 		if _red_light != null:
 			_red_light.visible = false
 		if _blue_light != null:
@@ -238,7 +239,7 @@ func _physics_process(delta: float) -> void:
 			_siren_t = 0.0
 			if dist < 140.0:
 				var pitch := 1.0 if fmod(_strobe_t, 1.8) < 0.9 else 1.22
-				AudioManager.play_3d("siren", global_position, -6.0, pitch)
+				AudioManager.play_vehicle_call(self, "siren", pitch)
 
 	var pl := GameSession.player as PlayerController
 	var pl_on_foot := pl != null and not pl.is_in_vehicle

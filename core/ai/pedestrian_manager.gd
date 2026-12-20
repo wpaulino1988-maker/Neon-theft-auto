@@ -136,9 +136,20 @@ func _sync_population() -> void:
 		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
 		if sy < 0.7:
 			continue # Don't spawn pedestrians underwater
-		var spawn_pt := Vector3(sx, sy + 0.25, sz)
-		if not WorldRegistry.is_urban_walk_area(spawn_pt):
-			continue # only town districts have real sidewalks; elsewhere is grass
+		var spawn_pt := WorldRegistry.walk_floor(Vector3(sx, sy, sz))
+		if not spawn_pt.is_finite():
+			continue
+		spawn_pt.y += 0.03
+		# Many radial samples project onto the same end of a short footpath.
+		var occupied := false
+		for other in _peds:
+			if is_instance_valid(other) and other.global_position.distance_squared_to(spawn_pt) < 2.25:
+				occupied = true
+				break
+		if occupied:
+			continue
+		if not PedestrianAgent.has_patrol_clearance(get_world_3d(), spawn_pt, spawn_pt):
+			continue
 		if WorldRegistry.is_point_on_road(spawn_pt, 1.5):
 			continue # Keep pedestrians off asphalt carriageways
 		var ped: PedestrianAgent = _pool.acquire() as PedestrianAgent

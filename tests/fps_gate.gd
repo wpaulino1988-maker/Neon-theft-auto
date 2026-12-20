@@ -43,6 +43,7 @@ var _vp_rid := RID()
 # Hitch log: nodes added this frame, by script or class, so a spike can be named.
 var _added_this_frame: Dictionary = {}
 var _added_count := 0
+var _first_mesh_path := ""
 var _spikes_logged := 0
 const SPIKE_MS := 60.0
 const MAX_SPIKES_PER_SPOT := 4
@@ -122,6 +123,7 @@ func _process(delta: float) -> void:
 		_log_spike(frame_ms)
 	_added_this_frame.clear()
 	_added_count = 0
+	_first_mesh_path = ""
 	_draws += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	_tris += int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(_vp_rid)
@@ -135,6 +137,8 @@ func _process(delta: float) -> void:
 
 func _on_node_added(n: Node) -> void:
 	_added_count += 1
+	if n is MeshInstance3D and _first_mesh_path.is_empty():
+		_first_mesh_path = str(n.get_path())
 	var key := ""
 	var scr := n.get_script() as Script
 	if scr != null and scr.resource_path != "":
@@ -149,6 +153,8 @@ func _log_spike(frame_ms: float) -> void:
 	var top: PackedStringArray = []
 	for i in mini(6, keys.size()):
 		top.append("%s x%d" % [str(keys[i]), int(_added_this_frame[keys[i]])])
+	if not _first_mesh_path.is_empty():
+		print("FPS_GATE first mesh: ", _first_mesh_path)
 	print("FPS_GATE spike %s: %.1f ms at t=%.1fs, process %.1f ms, physics %.1f ms, nodes added %d [%s], objects %d, resources %d, video %.0f MB, pipeline compiles surface %d mesh %d draw %d specialization %d" % [
 		SPOTS[_spot][0], frame_ms, _t, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, _added_count, ", ".join(top),

@@ -125,6 +125,21 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 	var best_d2 := max_dist * max_dist
 	# Only the edges near this point, from the graph's spatial hash (this used to scan
 	# every edge with dynamic property lookups, several times per pedestrian per pick).
+	for district: Dictionary in districts:
+		var chunk := district.get("node") as DistrictChunk3D
+		if not is_instance_valid(chunk) or chunk.footpaths.is_empty():
+			continue
+		var local := chunk.to_local(world_pos).abs()
+		if maxf(local.x, local.z) > chunk.district_radius * 0.74 + max_dist:
+			continue
+		for path in chunk.footpaths:
+			var point := Geometry3D.get_closest_point_to_segment(Vector3(world_pos.x, path[0].y, world_pos.z), path[0], path[1])
+			var dist := Vector2(point.x - world_pos.x, point.z - world_pos.z).length_squared()
+			if dist < best_d2:
+				best_d2 = dist
+				best = {"line": path, "seg": 0, "point": point}
+	if not best.is_empty():
+		return best
 	var cand: Dictionary = graph._gather_candidate_edges(world_pos, max_dist + 16.0)
 	for eid_var: Variant in cand.keys():
 		var e := graph.edges.get(eid_var, null) as RoadGraph.RoadEdge
@@ -146,19 +161,47 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 					best = {"line": line, "seg": i, "point": c}
 	return best
 
-## A free-wander spot that is paved: inside a plaza district's paved core, or
-## within a few metres of a sidewalk line elsewhere (suburbs, estates, marina and
-## industrial districts have lawns, not plazas).
-func is_paved_walk_spot(world_pos: Vector3) -> bool:
+## Graph offsets also run through grass and gaps cut for arterials.
+## Use the built sidewalk colliders or the district's concrete plaza floor.
+func walk_floor(pos: Vector3) -> Vector3:
 	for d: Dictionary in districts:
-		var node := d.get("node", null) as Node3D
-		if node == null or not is_instance_valid(node):
+		var node := d.get("node") as DistrictChunk3D
+		if not is_instance_valid(node) or node.architectural_style in ["airfield", "highlands"]:
 			continue
-		if str(node.get("architectural_style")) in ["downtown", "midtown", "neon", "civic"]:
-			var local := node.to_local(world_pos).abs()
-			if maxf(local.x, local.z) <= float(d.get("radius", 0.0)) * 0.65:
-				return true
-	return not nearest_sidewalk(world_pos, 3.0).is_empty()
+		var local := node.to_local(pos).abs()
+		var span := node.district_radius * 0.74
+		if maxf(local.x, local.z) > span - 0.4 or local.y > 1.5:
+			continue
+		var axis := minf(local.x, local.z)
+		var curb := 7.5 if node.district_id == "downtown" else 7.0
+		if axis < curb + 0.35:
+			continue
+		var plaza := node.architectural_style in ["downtown", "midtown", "neon", "civic"] and axis > curb + 3.6 and maxf(local.x, local.z) < span * 0.88
+		if not plaza and axis > curb + 3.25:
+			continue
+		var center := Vector3(pos.x, node.global_position.y, pos.z)
+		var hit := node.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+				center + Vector3.UP, center - Vector3.UP, PhysicsLayers.WORLD_SOLID))
+		if hit.is_empty():
+			continue
+		var body := hit["collider"] as CollisionObject3D
+		var point: Vector3 = hit["position"]
+		if not plaza and not body.has_meta(&"sidewalk"):
+			var paved := false
+			for path in node.footpaths:
+				if Geometry3D.get_closest_point_to_segment(point, path[0], path[1]).distance_squared_to(point) < 0.8 * 0.8:
+					paved = true
+					break
+			if not paved:
+				continue
+		if body.get_meta(&"surface_type", -1) == SurfaceRegistry.SurfaceType.ASPHALT:
+			continue
+		if absf(point.y - center.y) <= 0.5 and point.y >= 0.7 and point.y > get_water_level_at(point):
+			return point
+	return Vector3.INF
+
+func is_paved_walk_spot(world_pos: Vector3) -> bool:
+	return walk_floor(world_pos).is_finite()
 
 ## True inside a town district's built-up square, where DistrictChunk3D lays real
 ## sidewalks and plazas (not the airfield or highlands, and not open countryside,

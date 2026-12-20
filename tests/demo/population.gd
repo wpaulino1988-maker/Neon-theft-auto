@@ -98,7 +98,7 @@ func run(main: MainBootstrapper, report: Report) -> void:
 				"population.focus", "Player left the sampling area", data)
 		report.check(_driving >= 5, "traffic.coverage", "Too few moving traffic samples", data)
 		# Empty fields are desirable. Require normal walking traffic in the paved city centers.
-		if stop in ["downtown", "midtown", "arts_neon", "civic_oldtown"]:
+		if stop not in ["airfield", "highlands", "open_coast"]:
 			report.check(_paths >= 1 and _walking >= 5, "pedestrian.coverage", "Too few walking civilians or patrol paths", data)
 	report.metric("population.junctions_crossed", director.get_total_junctions_crossed())
 	report.check(_near_wheels >= 4, "traffic.wheel_coverage", "No complete near-camera traffic wheel sample")
