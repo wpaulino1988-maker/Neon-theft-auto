@@ -12,6 +12,7 @@ const TrafficDirectorScript := preload("res://modules/traffic/traffic_director.g
 const PlayerEconomyScript := preload("res://core/player_economy.gd")
 const JobDirectorScript := preload("res://modules/jobs/job_director.gd")
 const VehicleRecoveryScript := preload("res://modules/vehicle/vehicle_recovery.gd")
+const WreckTowScript := preload("res://modules/vehicle/wreck_tow.gd")
 const WeatherDirectorScript := preload("res://modules/weather/weather_director.gd")
 const AudioBusBootstrapScript := preload("res://modules/audio/audio_bus_bootstrap.gd")
 const ReverbZoneControllerScript := preload("res://modules/audio/reverb_zone_controller.gd")
@@ -56,6 +57,7 @@ func _ready() -> void:
 		_ensure_module(modules_root, "AmbientVFXRig", AmbientVFXRigScript)
 		_ensure_module(modules_root, "VehicleWheelVFX", VehicleWheelVFXScript)
 		_ensure_module(modules_root, "VehicleRecovery", VehicleRecoveryScript)
+		_ensure_module(modules_root, "WreckTow", WreckTowScript)
 		_ensure_module(modules_root, "VoiceNpcModule", VoiceNpcModuleScript)
 
 	var wm := WildlifeManager.new()
