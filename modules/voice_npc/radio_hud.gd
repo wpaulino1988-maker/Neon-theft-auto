@@ -46,15 +46,15 @@ func _build_ui() -> void:
 	add_child(_root)
 
 	# 1. Top-center Radio Tuner / Now Playing toast
-	_tuner_panel = _make_panel(COL_CYAN, 14.0, 8.0)
+	_tuner_panel = _make_panel(COL_CYAN, 12.0, 6.0)
 	_tuner_panel.anchor_left = 0.5
 	_tuner_panel.anchor_right = 0.5
 	_tuner_panel.anchor_top = 0.0
 	_tuner_panel.anchor_bottom = 0.0
-	_tuner_panel.offset_left = -225.0
-	_tuner_panel.offset_right = 225.0
-	_tuner_panel.offset_top = 16.0
-	_tuner_panel.offset_bottom = 68.0
+	_tuner_panel.offset_left = -205.0
+	_tuner_panel.offset_right = 205.0
+	_tuner_panel.offset_top = 12.0
+	_tuner_panel.offset_bottom = 54.0
 	_tuner_panel.visible = false
 	_root.add_child(_tuner_panel)
 
@@ -76,27 +76,27 @@ func _build_ui() -> void:
 	trow.add_child(tcol)
 
 	_station_label = Label.new()
-	_station_label.add_theme_font_size_override("font_size", 13)
+	_station_label.add_theme_font_size_override("font_size", 12)
 	_station_label.add_theme_color_override("font_color", COL_CYAN)
 	_station_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tcol.add_child(_station_label)
 
 	_track_label = Label.new()
-	_track_label.add_theme_font_size_override("font_size", 14)
+	_track_label.add_theme_font_size_override("font_size", 12)
 	_track_label.add_theme_color_override("font_color", Color.WHITE)
 	_track_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tcol.add_child(_track_label)
 
 	# 2. Bottom-center DJ Broadcast / Caller Subtitle banner
-	_dj_panel = _make_panel(COL_CYAN, 14.0, 8.0)
+	_dj_panel = _make_panel(COL_CYAN, 12.0, 6.0)
 	_dj_panel.anchor_left = 0.5
 	_dj_panel.anchor_right = 0.5
 	_dj_panel.anchor_top = 1.0
 	_dj_panel.anchor_bottom = 1.0
-	_dj_panel.offset_left = -310.0
-	_dj_panel.offset_right = 310.0
-	_dj_panel.offset_top = -104.0
-	_dj_panel.offset_bottom = -28.0
+	_dj_panel.offset_left = -280.0
+	_dj_panel.offset_right = 280.0
+	_dj_panel.offset_top = -90.0
+	_dj_panel.offset_bottom = -16.0
 	_dj_panel.visible = false
 	_root.add_child(_dj_panel)
 
@@ -118,14 +118,14 @@ func _build_ui() -> void:
 	drow.add_child(dcol)
 
 	_dj_speaker_label = Label.new()
-	_dj_speaker_label.add_theme_font_size_override("font_size", 12)
+	_dj_speaker_label.add_theme_font_size_override("font_size", 11)
 	_dj_speaker_label.add_theme_color_override("font_color", COL_CYAN)
 	_dj_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dcol.add_child(_dj_speaker_label)
 
 	_dj_line_label = Label.new()
 	_dj_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dj_line_label.add_theme_font_size_override("font_size", 15)
+	_dj_line_label.add_theme_font_size_override("font_size", 13)
 	_dj_line_label.add_theme_color_override("font_color", Color.WHITE)
 	_dj_line_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dcol.add_child(_dj_line_label)

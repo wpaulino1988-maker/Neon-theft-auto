@@ -582,7 +582,7 @@ func _build_district_streets() -> void:
 		taxiway.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		_apply_road_culling(taxiway)
 		# Runway centerline dashes (batched MultiMesh)
-		var dash_mat := Build.matte(Color(0.95, 0.95, 0.92), 0.75)
+		var dash_mat := Build.matte(Color(0.72, 0.72, 0.70), 0.86)
 		var unit_box := _get_unit_box_mesh()
 		var dash_mats: Array[Material] = []
 		for i in range(-8, 9):
@@ -665,7 +665,7 @@ func _build_district_streets() -> void:
 						_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, Vector3(walk_w, 0.32, walk_w), c_local, walk_mat))
 
 		# Granite curbs & zebra crosswalks along Downtown's real arterial axes
-		var white_mat := Build.matte(Color(0.88, 0.90, 0.92), 0.64)
+		var white_mat := Build.matte(Color(0.70, 0.70, 0.68), 0.86)
 		var curb_mat := Build.matte(Color(0.32, 0.34, 0.38), 0.78)
 		var line_y := 0.152
 		var curb_offset := road_half_w + 0.08

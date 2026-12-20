@@ -220,7 +220,7 @@ static func footpath_mat() -> StandardMaterial3D:
 	if alb == null:
 		alb = _load_tex("res://assets/textures/footpath.png")
 	if alb != null:
-		m.albedo_color = Color(0.92, 0.92, 0.90)
+		m.albedo_color = Color(0.76, 0.75, 0.72)
 		m.albedo_texture = alb
 	var nrm := _load_tex("res://assets/textures/roads/concrete_sidewalk/normal.png")
 	if nrm != null:

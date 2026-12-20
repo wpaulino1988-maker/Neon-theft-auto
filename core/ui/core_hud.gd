@@ -196,17 +196,17 @@ func _ready() -> void:
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_panel.add_child(_prompt_label)
 
-	# 7) Top-centre toast line (below the objective card, outlined for sky contrast)
+	# 7) Top-centre toast line (below the radio tuner, outlined for sky contrast)
 	_toast_label = Label.new()
 	_toast_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_label.offset_left = -300
-	_toast_label.offset_top = 122
-	_toast_label.offset_right = 300
-	_toast_label.offset_bottom = 176
+	_toast_label.offset_left = -380
+	_toast_label.offset_top = 74
+	_toast_label.offset_right = 380
+	_toast_label.offset_bottom = 112
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_toast_label.add_theme_font_size_override("font_size", 16)
-	_toast_label.add_theme_constant_override("outline_size", 5)
+	_toast_label.add_theme_font_size_override("font_size", 14)
+	_toast_label.add_theme_constant_override("outline_size", 4)
 	_toast_label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.92))
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_label.visible = false

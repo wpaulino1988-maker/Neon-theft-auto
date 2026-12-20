@@ -213,7 +213,6 @@ func _ready() -> void:
 		Input.action_press("move_forward")
 		for _i in 32:
 			await get_tree().physics_frame
-			await get_tree().process_frame
 
 		# Verify & capture the REAL player gameplay chase camera before turning/switching
 		var live_cam := get_viewport().get_camera_3d()

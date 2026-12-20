@@ -29,8 +29,8 @@ func rebuild_junctions(
 		return
 	if _stop_line_mat == null:
 		_stop_line_mat = StandardMaterial3D.new()
-		_stop_line_mat.albedo_color = Color(0.92, 0.92, 0.94, 1.0)
-		_stop_line_mat.roughness = 0.72
+		_stop_line_mat.albedo_color = Color(0.70, 0.70, 0.68, 1.0)
+		_stop_line_mat.roughness = 0.86
 
 	var pad_st: SurfaceTool = SurfaceTool.new()
 	pad_st.begin(Mesh.PRIMITIVE_TRIANGLES)
