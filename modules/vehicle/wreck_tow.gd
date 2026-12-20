@@ -36,7 +36,8 @@ func tick(dt: float) -> void:
 	_clock += dt
 	var seen: Dictionary = {}
 	for v: Node3D in _vehicles():
-		if not is_instance_valid(v) or v.is_queued_for_deletion() or not bool(v.get("wrecked")):
+		# Traffic cars have no `wrecked` field (get() returns null), so compare, never bool() it.
+		if not is_instance_valid(v) or v.is_queued_for_deletion() or v.get("wrecked") != true:
 			continue
 		var id := v.get_instance_id()
 		seen[id] = true

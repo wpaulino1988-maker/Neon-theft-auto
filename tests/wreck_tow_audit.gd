@@ -57,6 +57,10 @@ func _run(tow: TestTow, seconds: float) -> void:
 func _ready() -> void:
 	var tow := TestTow.new()
 	add_child(tow)
+	# A traffic car has no `wrecked` field at all; it must be skipped, not stop the tick.
+	var traffic := Node3D.new()
+	add_child(traffic)
+	tow.cars.append(traffic)
 
 	# In sight (or within 150 m): stays however long.
 	var seen := _car(tow)
@@ -98,6 +102,7 @@ func _ready() -> void:
 	repaired.wrecked = false
 	_run(tow, 400)
 	_check(not _gone(parked), "a car that is not wrecked was towed")
+	_check(not _gone(traffic), "a traffic car (no wrecked field) was towed")
 	_check(not _gone(repaired), "a repaired car was towed")
 
 	# Cap of 8: the oldest out-of-sight wrecks go first, never one in view.
@@ -120,7 +125,7 @@ func _ready() -> void:
 	_run(tow2, 1)
 	_check(tow2.wreck_count() == 9, "with every wreck in view none may be towed (got %d)" % tow2.wreck_count())
 
-	_check(_checks == 14, "expected 14 checks before this one, ran %d" % _checks)
+	_check(_checks == 15, "expected 15 checks before this one, ran %d" % _checks)
 	if _failures == 0:
 		print("PASS wreck_tow_audit: %d checks" % _checks)
 	else:
