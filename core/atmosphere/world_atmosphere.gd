@@ -426,7 +426,7 @@ func _apply_quality_preset() -> void:
 			_env.volumetric_fog_enabled = true
 			_env.sdfgi_enabled = false
 			# Option D (Will's pick, 2026-12-20): SSR (~2.6 ms GPU) and SSAO (~1.2 ms)
-			# off on Medium to reach ~60 FPS at 1080p on an integrated GPU.
+			# off on Medium to reach ~60 FPS at 1080p.
 			_env.ssr_enabled = false
 			_env.ssao_enabled = false
 			_env.ssil_enabled = false
