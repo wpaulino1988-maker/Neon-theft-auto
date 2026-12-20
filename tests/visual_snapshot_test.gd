@@ -452,8 +452,6 @@ func _ready() -> void:
 	_check(speed_shop != null, "Downtown Voltwerks Speed Shop not found")
 	if speed_shop != null:
 		var near_root := speed_shop.find_child("_NearDetails", true, false) as Node3D
-		if near_root != null and not near_root.is_visible_in_tree():
-			near_root = null # built at load but still hidden: not streamed in
 		_check(near_root != null, "Speed Shop _NearDetails failed to stream in when player approached")
 		if near_root != null:
 			var showcase_body := near_root.find_child("BodyVisual", true, false) as Node3D
@@ -467,7 +465,7 @@ func _ready() -> void:
 
 	var parked_bikes: Array[Node3D] = []
 	for pb_n in inst.find_children("ParkedBike_*", "Node3D", true, false):
-		if pb_n is Node3D and (pb_n as Node3D).has_meta(&"parked_bike_id") and (pb_n as Node3D).is_visible_in_tree():
+		if pb_n is Node3D and (pb_n as Node3D).has_meta(&"parked_bike_id"):
 			parked_bikes.append(pb_n as Node3D)
 	_check(parked_bikes.size() >= 2, "Expected >= 2 streamed parked bikes near Downtown/SpeedShop (found %d)" % parked_bikes.size())
 	var w3d: World3D = get_viewport().find_world_3d()

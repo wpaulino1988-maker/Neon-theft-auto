@@ -48,14 +48,10 @@ func _set_near_details_active(active: bool) -> void:
 		return
 	if not active:
 		if _near_root != null and is_instance_valid(_near_root):
-			# Hide instead of free: rebuilding meant loading models and compiling
-			# their shaders mid-drive (a ~113 ms hitch at the Estates speed shop).
-			_near_root.visible = false
-			_near_root.process_mode = Node.PROCESS_MODE_DISABLED
+			_near_root.queue_free()
+		_near_root = null
 		return
 	if _near_root != null and is_instance_valid(_near_root):
-		_near_root.visible = true
-		_near_root.process_mode = Node.PROCESS_MODE_INHERIT
 		return
 	_near_root = Node3D.new()
 	_near_root.name = "_NearDetails"
