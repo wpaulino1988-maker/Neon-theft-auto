@@ -47,7 +47,7 @@ Done and merged to main 2026-12-20: one money balance, one police system, one HU
 | 1 "Code overhaul and road fixes" | vehicle scripts, `core/camera/camera_rig.gd`, `tests/demo/handling.gd` | Done: P0.3 drive stage (`7e369cb`), camera stage (`9412f27`), bike flip key (`2c62dce`). Will's decisions: fallen bike settles (`8864198`), wreck rule (`4aeda6a`) |
 | 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Done: hero mesh merge (`2376e92`), Harbor coverage written up for Will, roadblocks (`b82472e`), knockdown reports (`e2e72af`, `9dae92a`), traffic flow gate (`069525f`). Queue from 08:30Z done (`bc41f2f`, `fba8b05`, `b164cb8`, `534ad60`, `63727c8`). Queue from 09:20Z done (`16a4ea1`, `7a35752`, `7dcab26`). Will's decisions: a real harbor with people |
 | 3 "Guard rails and crest jump" (from 13:10Z) | road files for rails and the crest (`core/world/road_spline_3d.gd` and the road builders) | Guard rails at drop-offs past 3 m, then the coastal crest jump |
-| 4 "South Beach jetty and dock" (from 13:10Z) | the jetty builder and the South Beach boat spawns in `core/main.gd` | Jetty and dock for the starter boats |
+| 4 "South Beach jetty and dock" (from 13:10Z) | the jetty builder and the South Beach boat spawns in `core/main.gd` | Done: jetty and dock for the starter boats (`core/world/south_beach_jetty.gd`); stopped |
 | Lead dev reviewer | this file, `HANDOFF.md`, `PROJECT_PLAN.md` | Reviewed every push of the night up to `fc211fb`; all pass. Reviews each push of the decision work |
 | PC sessions (Will's "NTA the game" and the debug check) | settings Medium preset, committing `tests/*.gd.uid` | GPU, window and art checks only |
 

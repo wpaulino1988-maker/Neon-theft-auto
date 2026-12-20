@@ -140,12 +140,13 @@ func _spawn_starter_fleet() -> void:
 	# +/-3.6 m) and a southbound car drove into the McLaren (camera test, 2026-12-20).
 	VehicleSpawner.spawn(vehicles_root, "mclaren_f1_1993", Vector3(6.2, 1.75, 16.0), PI)
 	VehicleSpawner.spawn(vehicles_root, "motorcycle_street", Vector3(-6.4, 1.75, 16.0), PI)
-	# 2. Watercraft off South Beach, just past where the water gets deeper than 1.2 m. At
-	# z 632-648 they sat on the dry beach 70-90 m from the water (terrain 0.9 m, no water there;
-	# starter fleet audit, 2026-12-20). Same x and heading, moved south into the water.
-	VehicleSpawner.spawn(vehicles_root, "speedboat", Vector3(475.0, 0.5, 734.0), -0.6)
-	VehicleSpawner.spawn(vehicles_root, "jetski", Vector3(458.0, 0.5, 738.0), -0.6)
-	VehicleSpawner.spawn(vehicles_root, "submarine", Vector3(492.0, 0.5, 729.0), -0.8)
+	# 2. Watercraft moored at the South Beach jetty (Will's decision 9, 2026-12-20). They first sat
+	# on the dry beach, then in open water with no dock (getting out put you in the sea); now
+	# they lie along the floating dock, starboard side in, so getting out lands on the dock.
+	var jetty := SouthBeachJetty.new()
+	(world if world != null else self).add_child(jetty)
+	for i in SouthBeachJetty.BERTHS.size():
+		VehicleSpawner.spawn(vehicles_root, str(SouthBeachJetty.BERTHS[i][0]), SouthBeachJetty.berth_position(i), SouthBeachJetty.BERTH_YAW)
 	# 3. Helicopter at Civic Police Precinct & Horizon Airfield
 	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(308.0, 10.2, 172.0), 0.0)
 	# Airfield apron between the taxiway and the canyon road's end. It stood at (-520, 412),

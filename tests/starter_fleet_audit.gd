@@ -2,8 +2,9 @@ extends Node3D
 ## Headless checks for the built-in vehicles spawned at start (core/main.gd starter fleet):
 ## the airfield plane sits clear of buildings with ground under both wingtips, each helicopter
 ## stands on open ground with room for its rotor, the speedboat, jetski and Mini-Sub float in
-## deep enough water at the marina, and getting out of each lands on a dock or open ground.
-## Failures print "Assertion failed: ...".
+## deep enough water, moored at the South Beach jetty (Will's decision 9), stay at their berths with
+## the game running, and getting out of each lands on the jetty's dock or open ground; from the
+## dock the player can walk the gangway and pier back to the sand. Failures print "Assertion failed: ...".
 
 var _failures := 0
 var _checks := 0
@@ -45,6 +46,43 @@ func _clear_line(a: Vector3, b: Vector3, exclude: Array[RID]) -> bool:
 	return _space.intersect_ray(q).is_empty()
 
 
+func _jetty_hit(p: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.DOWN * 3.0, PhysicsLayers.WORLD_SOLID)
+	return _space.intersect_ray(q)
+
+
+func _on_jetty(hit: Dictionary) -> bool:
+	return not hit.is_empty() and (hit["collider"] as Node).is_in_group(SouthBeachJetty.GROUP)
+
+
+## Walks from `start` across the dock to the pier's centre line, then along the pier to the sand,
+## every 0.5 m: always ground under foot, no step over 0.3 m, ends on the terrain.
+func _walk_to_beach(start: Vector3) -> String:
+	var pts: Array[Vector3] = []
+	var x := start.x
+	var dir := signf(SouthBeachJetty.PIER_X - x)
+	while absf(SouthBeachJetty.PIER_X - x) > 0.5:
+		pts.append(Vector3(x, 0.0, start.z))
+		x += dir * 0.5
+	var z := start.z
+	while z > SouthBeachJetty.PIER_Z0 - 5.0:
+		pts.append(Vector3(SouthBeachJetty.PIER_X, 0.0, z))
+		z -= 0.5
+	var last_y := start.y
+	for p in pts:
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, last_y + 0.6, p.z), Vector3(p.x, last_y - 1.5, p.z), PhysicsLayers.WORLD_SOLID)
+		var hit := _space.intersect_ray(q)
+		if hit.is_empty():
+			return "no ground under foot at %s" % str(p.snapped(Vector3.ONE * 0.1))
+		var y := (hit["position"] as Vector3).y
+		if absf(y - last_y) > 0.3:
+			return "a %.2f m step at %s" % [y - last_y, str(p.snapped(Vector3.ONE * 0.1))]
+		last_y = y
+		if (hit["collider"] as CollisionObject3D).collision_layer & PhysicsLayers.TERRAIN and p.z < SouthBeachJetty.PIER_Z0 - 1.0:
+			return ""
+	return "the walk never reached the sand"
+
+
 func _ready() -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
@@ -61,6 +99,48 @@ func _ready() -> void:
 		kinds.append("%s@%s" % [v.get_class() if v.get_script() == null else (v.get_script() as Script).get_global_name(), str(v.global_position.snapped(Vector3.ONE))])
 	print("[FLEET] ", kinds)
 	_check(fleet.size() >= 5, "the starter fleet has its plane or helicopters and three boats (%d found)" % fleet.size())
+
+	# The South Beach jetty: built, clear of every other wall, road and building, and each boat
+	# at its berth beside the dock.
+	var jetty_bodies: Array[RID] = []
+	for n in get_tree().get_nodes_in_group(SouthBeachJetty.GROUP):
+		jetty_bodies.append((n as CollisionObject3D).get_rid())
+	_check(jetty_bodies.size() >= 5, "the South Beach jetty is built (%d jetty colliders)" % jetty_bodies.size())
+	var blocked := []
+	for n in get_tree().get_nodes_in_group(SouthBeachJetty.GROUP):
+		for c in (n as Node).find_children("*", "CollisionShape3D", false, false):
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = (c as CollisionShape3D).shape
+			q.transform = (c as CollisionShape3D).global_transform
+			q.collision_mask = PhysicsLayers.STATIC
+			q.exclude = jetty_bodies
+			for r in _space.intersect_shape(q, 4):
+				blocked.append(str((r["collider"] as Node).get_path()))
+	_check(blocked.is_empty(), "the jetty overlaps no road, building or wall (%s)" % str(blocked))
+	var boats: Array[Node3D] = []
+	for v in fleet:
+		if v is WatercraftVehicle:
+			boats.append(v)
+	for i in SouthBeachJetty.BERTHS.size():
+		var berth: Vector3 = SouthBeachJetty.berth_position(i)
+		var near: Node3D = null
+		for b in boats:
+			if Vector2(b.global_position.x - berth.x, b.global_position.z - berth.z).length() < 1.0:
+				near = b
+		_check(near != null, "a %s lies at jetty berth %d %s" % [SouthBeachJetty.BERTHS[i][0], i, str(berth)])
+
+	# With the game running the moored boats stay at their berths and off the dock.
+	var start_pos := {}
+	for b in boats:
+		start_pos[b] = b.global_position
+	var prev_started: bool = GameSession.started
+	GameSession.started = true
+	for _i in 300:
+		await get_tree().physics_frame
+	GameSession.started = prev_started
+	for b in boats:
+		var moved := Vector2(b.global_position.x - (start_pos[b] as Vector3).x, b.global_position.z - (start_pos[b] as Vector3).z).length()
+		_check(moved < 0.6 and b.global_transform.basis.y.y > 0.95, "the moored %s stays at its berth upright (moved %.2f m, up %.2f)" % [b.display_name if b.get("display_name") else "boat", moved, b.global_transform.basis.y.y])
 
 	for v in fleet:
 		var name_s := "%s at %s" % [(v.get_script() as Script).get_global_name(), str(v.global_position.snapped(Vector3.ONE))]
@@ -98,9 +178,13 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		var d := _drop(player.global_position)
 		if v is WatercraftVehicle:
-			# The beach has no dock yet (a decision for Will), so out of a boat is into the water beside it.
-			var in_water := is_finite(WorldRegistry.get_water_level_at(Vector3(player.global_position.x, -0.5, player.global_position.z)))
-			_check(d < 2.0 or in_water, "getting out of the %s lands on a dock, ground or the water beside it (at %s)" % [name_s, str(player.global_position.snapped(Vector3.ONE * 0.1))])
+			# Moored at the jetty: getting out lands on the dock, and the dock walks back to the sand.
+			var hit := _jetty_hit(player.global_position)
+			var at := str(player.global_position.snapped(Vector3.ONE * 0.1))
+			_check(_on_jetty(hit) and d < 1.0, "getting out of the %s lands on the jetty dock (drop %.2f m at %s)" % [name_s, d, at])
+			if _on_jetty(hit):
+				var walk := _walk_to_beach(hit["position"] as Vector3)
+				_check(walk == "", "from the %s's exit the dock, gangway and pier walk back to the sand (%s)" % [name_s, walk])
 		else:
 			_check(d < 2.0, "getting out of the %s lands on open ground (drop %.2f m at %s)" % [name_s, d, str(player.global_position.snapped(Vector3.ONE * 0.1))])
 
