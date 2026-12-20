@@ -41,36 +41,36 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 
 - **On main and passing every headless check (none of it run on Will's PC yet):** staff NPCs with motion slots, voice AI with Will's four rules, voice v3, 6-station radio, real top speeds and braking fixes, per-vehicle engine sounds, weather performance patch and smooth weather changes, hero building draw merge, police roadblocks and bystanders reporting knockdowns, traffic that turns back from blocked lanes and thins at night, rain quieting birds and frogs, safe vehicle exits, bike flip key, starter boats in the water, on-foot police arrests that work.
 - **New automated checks:** demo stages Drive, Camera, Traffic and Playtest (the whole game loop, day and night), plus audits for roadblocks, staff motions, weather, exits, starter vehicles and mesh merging. `check.cmd -Audit` now runs every audit to its end and rescans scripts first (untested on the PC).
-- **Waiting on Will:** the "Decisions for Will" list below and the "Needs Will's PC" check. Both agents stopped after their queues (agent 2 at 10:14Z, agent 1 idle since 08:11Z); Duet credit $271 of $500.
+- **Will answered the decisions at 12:50Z** (table below); the "Needs Will's PC" check still waits for him. Both agents stopped after their queues (agent 2 at 10:14Z, agent 1 idle since 08:11Z); Duet credit $271 of $500.
 
-## Next steps (in order; lead dev reviewer, 2026-12-20 night)
+## Next steps (in order; lead dev reviewer, updated 2026-12-20 12:55Z)
 
-1. **Will's PC check** below (report only). Nothing tonight is done until it runs there.
-2. **Agent 1:** P0.3 automated drive (`-Stage Drive`) and Sprint 05 camera checks (`-Stage Camera`) done; next, Sprint 05 class-feel checks that need no feel change.
-3. **Agent 2:** done tonight: Downtown draws without a look change (hero building mesh merge `2376e92`; the PC gate shows the real gain), `pedestrian.coverage` (the Harbor has no walking surface: decision 4), police roadblocks (`b82472e`), bystanders reporting knockdowns (`e2e72af`, `9dae92a`).
-   **Agent 2 queue from 08:30Z** (Will: keep working on the plan overnight; stop at $400 of Duet credit; outside agent 1's files; anything that changes the look or feel goes in "Decisions for Will" instead):
-   1. Sprint 07 (in progress): cars stuck over 20 s behind a pedestrian standing in the road in Civic Oldtown.
-   2. Sprint 07: traffic meeting a blocked lane (a wreck, a stalled car, a police roadblock) waits, then goes round or turns back instead of queuing for ever; night traffic thinner than day, like pedestrians.
-   3. Will's audio design (LEAD_DEV.md, 2026-12-19): list which one-shots `AmbientOneshotSpawner` still plays at random spots that now have an owner (wildlife calls, horns and sirens since `beaca01`) and retire the doubles; tyre splashes from `SurfaceTireAudio`; birds and frogs go quiet as rain starts and rain volume follows storm strength (check first: some may exist).
-   4. Sprint 06, the parts a headless test can check: on-foot starts, turns and stops; feet on slopes and kerbs (no floating or sinking); exits from every vehicle land on open ground, not in walls or water (exit points only; seat fitting is in agent 1's vehicle scripts).
-   5. Sprint 09 without a look change: weather changes blend over time instead of snapping; wildlife by time and weather (birds roost at night, shelter in rain); wrecks and knocked props stay a while before they clear.
-   **Agent 2 queue from 09:20Z** (the list above is done or written up; same rules):
-   6. Sprint 10 headless playtest stage (`demo_audit -Stage Playtest`, opt-in): start on foot downtown, get into the parked car, drive (short teleports between legs are fine), take a Hot Cargo job from start to drop-off and check the payout, raise a pursuit and lose it (evade clears the stars), a separate bust (fine charged), buy a garage upgrade (cash goes down, the upgrade applies to the car), save, reload, and check cash and upgrade come back; once by day in clear weather, once at night in rain. Fails on any script error or a missing state change.
-   7. `visual_audit` in the cloud: skip only its PBR texture block when the texture files aren't on disk (print a `SKIP` line naming it), so its police, traffic, job and garage checks run here too; nothing changes on the PC with the art.
-   8. Built-in fleet spawn checks (procedural models, no art needed): `airliner_787` clear of the runway edges and buildings, the helicopter on open ground, speedboat, jetski and Mini-Sub afloat at the marina, and getting out of each lands on the dock or open ground.
-4. Then Realism L1 and Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`).
+1. **Will's PC check** below (report only). Nothing from the night is done until it runs there.
+2. **Agent 1** (vehicles, roads, camera): fallen bike settles (#6), wreck rule (#7), guard rails at drop-offs past 3 m (#1), the coastal crest as a jump (#5), in that order. Rails and the jump both change road files, so one agent does both.
+3. **Agent 2** (pedestrians, staff, world): a real harbor with people (#4), then the South Beach jetty and dock (#9).
+4. Every push gets the lead dev review. Everyone stops at $400 of the $500 weekly Duet credit ($273 at 12:50Z).
+5. Then Realism L1 and the rest of Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`).
 
-## Decisions for Will (look or feel; nobody builds these until he picks)
+## Will's answers to the decisions (2026-12-20 12:50Z) and who builds them
 
-1. **Road drop-offs past 3 m** (`city_st_s200` west end, bridges, coast spurs): keep as is, clamp the shoulder (changes how every high road looks), or add rails.
-2. **Downtown at Medium 1080p** sits at ~57 FPS: a steady 60 there needs a look change, for example 3D scale 0.75 -> 0.70 or cheaper downtown shadows.
-3. **Bikes at speed** now turn only as tight as their tyres hold, so a full stick at 100 km/h turns much wider than before: keep or loosen.
-4. **No pedestrians in Harbor & Industrial Docks** (the last `pedestrian.coverage` failure in `demo_audit -Stage Population`, seed 41729): checked 2026-12-20 in the cloud. Harbor has no paved walking surface at all: district pavement is only laid beside streets running through the district centre, and after the road rework Harbor's streets no longer pass its centre (footpath samples there: 5 of 296 positions sit beside a street), while arterial roads have no sidewalks. Options: (a) lay the usual footpath strips beside Harbor's actual streets (new pavement in Harbor, same style as other districts), (b) treat Harbor as a quiet industrial area and drop it from the coverage check, (c) leave Harbor empty of walkers but rely on the new staff (cargo contacts, dock workers) for life there.
-5. **Sharp hilltop on the coastal ring** (around (200, 21, -698), westbound): the road climbs at the 24% grade limit to a short flat top and drops at 24% with no rounding, so the street bike leaves the ground at 70 km/h and flips (cars stay on). Rounding crests and dips in `road_spline_3d.gd` would slightly reshape hilly roads everywhere: keep, round them, or slow traffic there.
-6. **A fallen bike rocks by itself** (found 2026-12-20): a stopped bike knocked onto its side is swung up by its balance assist and keeps rocking roughly 30-60 deg either side of upright instead of settling, until righted with the flip key. More damping at standstill would settle it but changes how bikes feel when pushed over: keep, or damp it.
-7. **How long wrecks stay** (Sprint 09 "persistent consequences"): wrecks never clear today (only the oldest carjacked cars are trimmed). Pick a time, for example until out of sight for 2 minutes, or keep them.
-9. **A dock for the starter boats** (found 2026-12-20): the speedboat, jetski and Mini-Sub now float off South Beach (they were on the dry sand, see Latest), but there is no dock or pier there, so getting out of a boat puts the player in the water about 12 m from the beach. Options: (a) leave it (swim ashore), (b) a small code-built jetty at the water's edge with the boats tied up beside it, (c) move the boats to the Marina if it has water deep enough next to a quay.
-8. **Voice chat** stays off unless he turns it on (Settings asks before the ~1.4 GB download); trying it is optional.
+Will: "1. Add gard rails. 2. I'm happy with the fps. 3. Let's leave it for now. 4. We need to make it feel like a real harbor with people. 5. Make it a cool jump. 6. Make it settle. 7. Make up something that makes sense for what we have going here. 8. Make a jetty and dock for them. 9. Use it." (His 8 = the dock item, his 9 = mechanics crouching.)
+
+| # | Decision | Will's answer | Work | Who |
+| --- | --- | --- | --- | --- |
+| 1 | Road drop-offs past 3 m | Add guard rails | Code-built guard rails (with colliders) along every road edge that drops more than 3 m: `city_st_s200` west end, the `city_st_s360` west junction pad, bridges, coast spurs. Shoulders stay as they are | Agent 1 |
+| 2 | Downtown Medium ~57 FPS | Happy with it | Nothing; closed | - |
+| 3 | Bikes turn wider at speed | Leave it for now | Nothing; closed for now | - |
+| 4 | No pedestrians in the Harbor | Make it feel like a real harbor with people | Footpaths beside the Harbor's streets and along the quays (option a), then harbor life: dock workers, fishermen and walkers on the quays by day, fewer at night, using the existing pedestrian and staff systems; `pedestrian.coverage` passes | Agent 2 |
+| 5 | Sharp coastal ring hilltop flips the street bike | Make it a cool jump | Shape the crest near (200, 21, -698) into a deliberate jump: a kicker and a long downhill landing, so cars and bikes fly and land upright at road speed; traffic still drives it; a Drive check that the street bike lands | Agent 1 |
+| 6 | A fallen bike rocks by itself | Make it settle | Damp the bike's balance assist when it is stopped and on its side, so it settles; the flip key still rights it | Agent 1 |
+| 7 | How long wrecks stay | Our call | Rule below | Agent 1 (`vehicle_spawner.gd`) |
+| 9 | No dock for the South Beach boats | Make a jetty and dock | A code-built jetty from the beach with a dock beside the speedboat, jetski and Mini-Sub; getting out lands on the dock; `starter_fleet_audit` checks it | Agent 2 |
+| - | Mechanics crouching at a car | Use it | Already wired (`f7559b6`); shows once the PC bakes the clips (Needs Will's PC step 13) | PC |
+| 8 | Voice chat | Not asked | Stays off by default, optional | - |
+
+Not on the list and so not asked: the 10 s wait before traffic turns back from a blocked lane, and night traffic at 55%. Both stay as built.
+
+**Wreck rule (Will left it to us, 2026-12-20):** a wreck stays where it happened while the player can see it or is within 150 m. Once it has been out of sight and more than 150 m away for 3 minutes, it is towed away. At most 8 wrecks at once: a ninth tows the oldest one that is out of sight. A wreck inside a police roadblock or a search area stays until that ends. The car the player last drove is never towed unless it is wrecked and out of sight.
 
 ## Needs Will's PC (report only, in this order)
 
@@ -86,7 +86,8 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 10. Downtown draws: `fps_gate.cmd -Quality medium -Res 1920x1080` downtown, compare draws (was ~842) and GPU ms with the run before the merge commit; walk into a hero building (corner market, diner, precinct) and check walls, shelves and trim look the same.
 11. Police roadblock: get 3 stars, drive along a long road and meet the roadblock ahead (two cruisers, lights, a gap), thread the gap, then try stopping at it (bust).
 12. Will's drive test: the city grid both ways, the raised `city_st_s200` west end, buses facing forward, `town_bus` clearance downtown (was -0.079 m, measured from the model, so it needs the art), Hot Cargo, police evade and bust, garage upgrades, and the new police reactions (witnesses calling it in, police searching, stars cooling off while hidden).
-13. Staff motion clips (when Will wants staff to move): bake `TALK_LOOP`, `POINT_LOOP`, `HANDS_UP_LOOP`, `COWER_LOOP`, `HAND_OVER_LOOP` and `CROUCH_WRENCH_LOOP` (and `LEAN_LOOP` for later roles) into `scripts/pedestrian_clips.gd` the same way as the five Quaternius clips (32 samples, 13 channels; check the CC0 Universal Animation Library first). No other code change is needed; `staff_motion_audit` then lists fewer missing clips. Look at a clerk talking, a clerk alarm (hands up, then cower), a cargo pickup hand-over and a mechanic resting crouched; if mechanics should stand instead, drop `base_motion` from the mechanic's entry in `StaffManager.LOOKS`.
+13. Staff motion clips (Will, 2026-12-20: "Use it", mechanics crouch included): bake `TALK_LOOP`, `POINT_LOOP`, `HANDS_UP_LOOP`, `COWER_LOOP`, `HAND_OVER_LOOP` and `CROUCH_WRENCH_LOOP` (and `LEAN_LOOP` for later roles) into `scripts/pedestrian_clips.gd` the same way as the five Quaternius clips (32 samples, 13 channels; check the CC0 Universal Animation Library first). No other code change is needed; `staff_motion_audit` then lists fewer missing clips. Look at a clerk talking, a clerk alarm (hands up, then cower), a cargo pickup hand-over and a mechanic resting crouched; if mechanics should stand instead, drop `base_motion` from the mechanic's entry in `StaffManager.LOOKS`.
+14. After the decision work lands: look at the new guard rails (city street west end, bridges), jump the coastal crest by car and by street bike, knock a bike over and watch it settle, leave a wreck and come back after 3+ minutes, walk the Harbor quays (people, footpaths), and use the South Beach jetty (get in and out of each boat).
 
 ## Rules (Will, 2026-12-19/20)
 
