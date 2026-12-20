@@ -21,10 +21,10 @@ road builder (no Road Generator addon).
 - tests/road_map_dump.tscn writes build/road_map.json; plot with the matplotlib script
   (x right, z down, dots coloured by junction degree).
 
-## Verified (headless, worktree has no art files)
+## Verified (headless, worktree has no art files; rebased onto main f89cf71)
 - road_graph_audit PASS (84 nodes, 1 component, 10/10 districts, 16/16 stops, traffic soak OK)
   and road_clearance_audit PASS before the last two tweaks (corner merge, n360/s200/ave_640
-  ranges); a re-run was in progress at wrap-up. Re-run both first.
+  ranges); the re-run was stopped when Will ended the work. Re-run both first.
 - demo Roads (direct harness run): 0 road failures of 113,467 probes. The single failure is
   "Missing player visual" because the worktree lacks the binary assets.
 - tools\demo_audit.cmd refuses to run while any Godot is open; run the harness directly

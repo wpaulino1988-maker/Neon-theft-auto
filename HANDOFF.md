@@ -2,6 +2,13 @@
 
 Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJECT_PLAN.md](PROJECT_PLAN.md), [tools/TOOLKIT.md](tools/TOOLKIT.md) and [docs/PC_TEST_PLAN.md](docs/PC_TEST_PLAN.md).
 
+## Road layout rework (branch `road-fixes`, worktree C:\Dev\nta-roads), stopped 2026-12-20 by Will
+
+- Not merged or pushed; rebased on main `f89cf71`. Full notes: [docs/ROADS_LAYOUT_HANDOFF.md](docs/ROADS_LAYOUT_HANDOFF.md).
+- Done: city grid east of the river, 10 duplicate/diagonal roads removed, streets trimmed so the only dead ends are the coast spurs, three stops moved. Will chose to keep the game's own road builder (no Road Generator addon).
+- Verified headless: road_graph_audit and road_clearance_audit PASS before the last commit; demo Roads 0 road failures of 113,467.
+- Left: re-run road_graph_audit + road_clearance_audit on the last commit (stopped mid-run), then check.cmd -Audit and visual_test on a checkout with the art, Will's drive test, then merge to main with his OK.
+
 ## Rules (Will, 2026-12-19/20)
 
 - One version: everything is on `main`. No new branches. The old `cleanup/remove-unused-addons-and-dead-code` branch is merged and kept only as history.
