@@ -142,7 +142,9 @@ func _spawn_starter_fleet() -> void:
 	VehicleSpawner.spawn(vehicles_root, "submarine", Vector3(492.0, 0.5, 648.0), -0.8)
 	# 3. Helicopter at Civic Police Precinct & Horizon Airfield
 	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(308.0, 10.2, 172.0), 0.0)
-	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(-520.0, 2.4, 412.0), 0.0)
+	# Airfield apron between the taxiway and the canyon road's end. It stood at (-520, 412),
+	# on west_canyon_rd itself, and blocked westbound cars (drive test, 2026-12-20).
+	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(-560.0, 2.4, 425.0), 0.0)
 	# 4. Light business jet on Horizon Regional Airfield runway
 	VehicleSpawner.spawn(vehicles_root, "prop_plane", Vector3(-690.0, 2.5, 508.0), PI * 0.5)
 
