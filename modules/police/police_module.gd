@@ -53,6 +53,24 @@ var _job_director: Node = null
 var _spawn_box: BoxShape3D = null
 var _rules: WantedRules = WantedRules.new()
 
+const POLICE_WITNESS_RANGE := 40.0
+const CIVILIAN_WITNESS_RANGE := 30.0
+const WITNESS_DELAY_MIN := 3.0
+const WITNESS_DELAY_MAX := 6.0
+const ALARM_DELAY_SEC := 2.5
+const ALARM_CRIMES: Array[StringName] = [&"store_robbery"]
+const SEARCH_START_SEC := 6.0
+const SEARCH_REPICK_SEC := 7.0
+const SEARCH_RADIUS_MIN := 12.0
+const SEARCH_RADIUS_GROWTH := 1.5
+const SEARCH_RADIUS_MAX := 60.0
+var _pending_reports: Array[Dictionary] = []
+var _ped_mgr: PedestrianManager = null
+var _lost_t := 0.0
+var _search_age := 0.0
+var _search_pos := Vector3.ZERO
+var _search_road_pos := Vector3.ZERO
+
 func _ready() -> void:
 	GameSession.register_module("police", self)
 	if GameSession.crime_committed.connect(_on_crime_committed) != OK:
@@ -90,8 +108,86 @@ func _on_job_started(job: Resource) -> void:
 	if target_stars > wanted_stars:
 		report_crime(target_stars - wanted_stars, pos)
 
-func _on_crime_committed(_crime_type: StringName, world_pos: Vector3, severity: int) -> void:
-	report_crime(severity, world_pos)
+## Sprint 08 witness reports: police who see a crime (or are already chasing) report it
+## at once, alarms and bystanders call it in after a delay, and unseen crimes go unreported.
+func _on_crime_committed(crime_type: StringName, world_pos: Vector3, severity: int) -> void:
+	if not enabled:
+		return
+	if wanted_stars > 0 or _police_can_see(world_pos):
+		report_crime(severity, world_pos)
+	elif crime_type in ALARM_CRIMES:
+		_queue_report(severity, world_pos, ALARM_DELAY_SEC)
+	elif _civilian_can_see(world_pos):
+		_queue_report(severity, world_pos, randf_range(WITNESS_DELAY_MIN, WITNESS_DELAY_MAX))
+
+
+func _queue_report(severity: int, pos: Vector3, delay: float) -> void:
+	_pending_reports.append({"t": delay, "severity": severity, "pos": pos})
+
+
+func _step_pending_reports(delta: float) -> void:
+	for i in range(_pending_reports.size() - 1, -1, -1):
+		var r: Dictionary = _pending_reports[i]
+		r["t"] = float(r["t"]) - delta
+		if float(r["t"]) <= 0.0:
+			_pending_reports.remove_at(i)
+			var was := wanted_stars
+			report_crime(int(r["severity"]), r["pos"] as Vector3)
+			if was == 0 and wanted_stars > 0:
+				GameSession.notify("A witness called the police.", 2.6, "warn")
+
+
+func _has_clear_view(from: Vector3, to: Vector3) -> bool:
+	var w3d := get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		return true
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3(0.0, 1.5, 0.0), to + Vector3(0.0, 1.0, 0.0), PhysicsLayers.WORLD_SOLID)
+	return w3d.direct_space_state.intersect_ray(q).is_empty()
+
+
+func _police_can_see(pos: Vector3) -> bool:
+	var units: Array[Node3D] = []
+	for o in _officers:
+		if is_instance_valid(o):
+			units.append(o)
+	for c in _cruisers:
+		if is_instance_valid(c):
+			units.append(c)
+	for u in units:
+		if u.global_position.distance_squared_to(pos) <= POLICE_WITNESS_RANGE * POLICE_WITNESS_RANGE and _has_clear_view(u.global_position, pos):
+			return true
+	return false
+
+
+func _civilian_can_see(pos: Vector3) -> bool:
+	if _ped_mgr == null or not is_instance_valid(_ped_mgr):
+		_ped_mgr = get_tree().root.find_child("PedestrianManager", true, false) as PedestrianManager
+	if _ped_mgr == null:
+		return false
+	var rays := 0
+	for p in _ped_mgr._peds:
+		if not is_instance_valid(p) or not p.is_civilian or p.global_position.distance_squared_to(pos) > CIVILIAN_WITNESS_RANGE * CIVILIAN_WITNESS_RANGE:
+			continue
+		if _has_clear_view(p.global_position, pos):
+			return true
+		rays += 1
+		if rays >= 4:
+			break
+	return false
+
+
+## Where units head when they can't see the player: the last known position at first,
+## then points around it that spread wider the longer the player stays hidden.
+func get_search_target(for_cruiser := false) -> Vector3:
+	if has_los or last_known_pos == Vector3.ZERO or _lost_t < SEARCH_START_SEC:
+		return last_known_pos
+	if _search_pos == Vector3.ZERO or _search_age >= SEARCH_REPICK_SEC:
+		_search_age = 0.0
+		var radius := minf(SEARCH_RADIUS_MIN + _lost_t * SEARCH_RADIUS_GROWTH, SEARCH_RADIUS_MAX)
+		var ang := randf() * TAU
+		_search_pos = last_known_pos + Vector3(cos(ang), 0.0, sin(ang)) * randf_range(radius * 0.4, radius)
+		_search_road_pos = _snap_to_road(_search_pos)
+	return _search_road_pos if for_cruiser else _search_pos
 
 func _on_interaction_triggered(_actor: Node3D, _interactable: Node3D, action_id: StringName) -> void:
 	if action_id == &"precinct_desk":
@@ -239,6 +335,9 @@ func clear_wanted() -> void:
 	_rules.clear()
 	wanted_stars = 0
 	has_los = false
+	_pending_reports.clear()
+	_lost_t = 0.0
+	_search_pos = Vector3.ZERO
 	_cooldown = 0.0
 	_bust_timer = 0.0
 	for i in range(_officers.size() - 1, -1, -1):
@@ -290,9 +389,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				report_crime(1, pawn.global_position if pawn != null else Vector3.ZERO)
 
 func _process(delta: float) -> void:
-	if not enabled or wanted_stars <= 0:
+	if not enabled or GameSession.paused or not GameSession.started:
 		return
-	if GameSession.paused or not GameSession.started:
+	if not _pending_reports.is_empty():
+		_step_pending_reports(delta)
+	if wanted_stars <= 0:
 		return
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	if pawn == null:
@@ -321,6 +422,16 @@ func _process(delta: float) -> void:
 		GameSession.notify("Wanted Level Evaded.", 2.8, "info")
 		return
 	_cooldown = _rules.evade_cooldown
+	if _rules.stars != wanted_stars:
+		# Cooling off while hidden: one star at a time.
+		wanted_stars = _rules.stars
+		wanted_changed.emit(wanted_stars)
+	if has_los:
+		_lost_t = 0.0
+		_search_pos = Vector3.ZERO
+	else:
+		_lost_t += delta
+		_search_age += delta
 
 	for i in range(_officers.size() - 1, -1, -1):
 		if not is_instance_valid(_officers[i]):
@@ -332,7 +443,7 @@ func _process(delta: float) -> void:
 	if _step_bust_check(delta, pawn):
 		return
 
-	var pursue_pos: Vector3 = pawn_pos if has_los else last_known_pos
+	var pursue_pos: Vector3 = pawn_pos if has_los else get_search_target()
 	for o in _officers:
 		o.pursuit_target = pursue_pos
 		o.has_pursuit_target = pursue_pos != Vector3.ZERO

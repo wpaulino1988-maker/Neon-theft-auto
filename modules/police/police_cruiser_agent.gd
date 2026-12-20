@@ -196,7 +196,7 @@ func _chase_target() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn
 	var t: Vector3 = pawn.global_position
 	if is_instance_valid(pursuit_module) and not pursuit_module.has_los and pursuit_module.last_known_pos != Vector3.ZERO:
-		return pursuit_module.last_known_pos
+		return pursuit_module.get_search_target(true)
 	return t
 
 static func _pawn_velocity(pawn: Node3D) -> Vector3:
