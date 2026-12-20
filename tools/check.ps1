@@ -138,6 +138,11 @@ try {
     }
 
     if ($Audit) {
+        # Rescan first: after a pull, a new class_name script (e.g. RoadblockPlanner) is missing
+        # from .godot's class cache until Godot rescans, and every script that uses it then
+        # fails with "not declared in the current scope". Same rescan fps_ab.ps1 does.
+        $imp = Invoke-GodotImport $GodotExe $script:RepoRoot 600
+        foreach ($line in @($imp.bad)) { Write-Host "import: $line" }
         if (-not (Invoke-GodotHeadless @("--headless", "--quit", "--check-only", "--path", $script:RepoRoot) "check-only")) {
             exit 1
         }
