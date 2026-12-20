@@ -35,6 +35,7 @@ var _next_resume_wp: int = 0
 var _stop_wait_t: float = 0.0
 var _blocked_t: float = 0.0
 var _honked: bool = false
+var _flash_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 var _headlight_mat: StandardMaterial3D = null
@@ -198,6 +199,9 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	_stop_wait_t = 0.0
 	_blocked_t = 0.0
 	_honked = false
+	if _flash_timer > 0.0:
+		_flash_timer = 0.0
+		_apply_headlight_level(false) # recycled mid-flash: back to the normal level
 	waiting_at_red_light = false
 	_ray_accum = ray_phase_offset
 	_hazard_pause_t = 0.0
@@ -228,6 +232,14 @@ func reset_for_graph_edge(
 	_edge_id = edge_id
 	_dir = dir
 	_rng.seed = hash(edge_id) ^ hash(spawn_pos) ^ junctions_crossed
+
+## Headlights at the high-beam flash level, or at the normal level for day or night. The
+## beam's energy is set even while it is hidden so it never comes back at flash level.
+func _apply_headlight_level(flash_on: bool) -> void:
+	if _headlight_mat != null:
+		_headlight_mat.emission_energy_multiplier = 7.5 if flash_on else (3.2 if _night_lights_on else 0.0)
+	if _spot_light != null:
+		_spot_light.light_energy = 5.2 if (flash_on and _spotlight_on) else 2.6
 
 func set_night_lights(on: bool) -> void:
 	if _night_lights_on == on:
@@ -401,6 +413,7 @@ func _physics_process(delta: float) -> void:
 		var by_player: bool = blocker != null and (blocker == GameSession.active_pawn or blocker == GameSession.player)
 		if by_player and not _honked and _blocked_t > HONK_AFTER_SEC:
 			_honked = true
+			_flash_timer = 0.72
 			AudioManager.play_vehicle_call(self, "horn", _rng.randf_range(0.9, 1.1))
 		# Give up and recycle only when nobody can see it vanish.
 		if _blocked_t > 6.5 and _is_out_of_sight():
@@ -417,6 +430,10 @@ func _physics_process(delta: float) -> void:
 	_speed = move_toward(_speed, desired_spd, rate * dt)
 	var decel := (prev_speed - _speed) / dt
 	_set_brake_lights(decel > BRAKE_DECEL_THRESHOLD or (braking_hard and _speed < 0.8))
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(0.0, _flash_timer - dt)
+		var flash_on: bool = (_flash_timer > 0.54) or (_flash_timer > 0.20 and _flash_timer < 0.36)
+		_apply_headlight_level(flash_on)
 
 	if to_target.length_squared() > 0.01:
 		var desired_yaw := atan2(to_target.x, to_target.z)

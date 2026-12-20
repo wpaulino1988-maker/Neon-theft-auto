@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if driver != null:
-		AudioManager.set_jet_loop(false)
+		AudioManager.set_vehicle_engine(false)
 	WorldRegistry.unregister_vehicle(self)
 
 func _build_plane() -> void:
@@ -135,7 +135,7 @@ func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
 	throttle = 0.0
 	set_physics_process(true)
-	AudioManager.set_jet_loop(false)
+	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.5, _size_m.y + 1.4, 1.2, 1.2)
 
 func get_telemetry() -> Dictionary:
@@ -183,7 +183,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	var roll_in: float = cmd.steer
 
 	_speed = lerpf(_speed, throttle * max_speed, 0.9 * delta)
-	AudioManager.set_jet_loop(true, throttle)
+	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), throttle, 0.0)
 	var airborne := not is_on_floor() or _speed >= takeoff_speed
 
 	if airborne:
@@ -203,3 +203,11 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if _speed < takeoff_speed and not is_on_floor():
 		velocity.y -= (takeoff_speed - _speed) * 0.55
 	move_and_slide()
+
+## Engine sound profile (Will's per-vehicle audio v3).
+static func audio_profile_for(id: String) -> String:
+	if id == "supermarine_spitfire":
+		return "plane_prop"
+	if id == "merc_hovercar":
+		return "plane_hover"
+	return "plane_jet"

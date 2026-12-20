@@ -59,6 +59,10 @@ var _dodge_timer: float = 0.0
 var _dodge_dir: Vector3 = Vector3.ZERO
 var _threat_accum: float = 0.0
 var _crosswalk_wait_t: float = 0.0
+var _spot_timer: float = 0.0
+var _spot_cooldown: float = 0.0
+var _spot_target: Node3D = null
+var _phone_mesh: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -132,6 +136,8 @@ func set_ai_lod(tier: int) -> void:
 		_finish_lethal_tumble()
 		return
 	_ai_lod = tier
+	if tier != 0:
+		_end_spotting() # far tiers never count the spot timer down
 	if tier == 0:
 		if _col != null:
 			_col.set_deferred("disabled", false)
@@ -153,6 +159,10 @@ func reset_pooled_state() -> void:
 	_dodge_dir = Vector3.ZERO
 	_threat_accum = 0.0
 	_crosswalk_wait_t = 0.0
+	_spot_timer = 0.0
+	_spot_cooldown = 0.0
+	_spot_target = null
+	_set_phone_visible(false)
 	_avoid_accum = 0.0
 	_cached_avoid_vec = Vector3.ZERO
 	_avoid_steer_ok = true
@@ -263,7 +273,60 @@ func _pick_next_target() -> void:
 	_target = global_position
 
 
+## Stop filming the player's car and put the phone away.
+func _end_spotting() -> void:
+	_spot_timer = 0.0
+	_spot_target = null
+	_set_phone_visible(false)
+
+func _set_phone_visible(show: bool) -> void:
+	if show:
+		if _phone_mesh == null:
+			_phone_mesh = MeshInstance3D.new()
+			_phone_mesh.name = "SpotterPhone"
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.075, 0.14, 0.014)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Color(0.75, 0.92, 1.0)
+			mat.emission_enabled = true
+			mat.emission = Color(0.65, 0.88, 1.0)
+			mat.emission_energy_multiplier = 2.6
+			bm.material = mat
+			_phone_mesh.mesh = bm
+			_phone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_phone_mesh.position = Vector3(0.16, 1.38, 0.34)
+			add_child(_phone_mesh)
+		_phone_mesh.visible = true
+	elif _phone_mesh != null:
+		_phone_mesh.visible = false
+
+func _check_car_spotter() -> void:
+	if not is_civilian or _state != PedState.PATROL or _flee_timer > 0.0 or _dodge_timer > 0.0:
+		return
+	if _spot_timer > 0.0 or _spot_cooldown > 0.0:
+		return
+	var pawn: Node3D = GameSession.active_pawn
+	if pawn == null or not is_instance_valid(pawn) or not (pawn is CarVehicle):
+		return
+	var car := pawn as CarVehicle
+	if not car.is_showoff_active():
+		return
+	var d2: float = global_position.distance_squared_to(car.global_position)
+	if d2 < 12.25 or d2 > 196.0:
+		return
+	if fmod(absf(_phase * 7.31), 1.0) > 0.38:
+		_spot_cooldown = 4.5
+		return
+	_spot_target = car
+	_spot_timer = randf_range(2.6, 4.0)
+	_spot_cooldown = 14.0
+	_set_phone_visible(true)
+
 func alert_flee(threat_pos: Vector3) -> void:
+	_spot_timer = 0.0
+	_spot_target = null
+	_set_phone_visible(false)
 	_flee_from = threat_pos
 	_flee_timer = 8.0
 	if _state == PedState.PATROL:
@@ -327,6 +390,7 @@ func apply_vehicle_impact(
 		if hp <= 0.0:
 			_enter_lethal_tumble(veh, veh_vel * 1.1 + away_kick + Vector3(0.0, 4.2, 0.0))
 			return 3
+		_end_spotting()
 		_state = PedState.KNOCKDOWN_RECOVER
 		_tumble_vel = veh_vel * 0.95 + away_kick + Vector3(0.0, 3.2, 0.0)
 		_tumble_timer = KNOCKDOWN_RECOVER_SEC
@@ -379,6 +443,7 @@ func _is_witnessed_by_police(world_pos: Vector3) -> bool:
 
 
 func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
+	_end_spotting()
 	_state = PedState.LETHAL_TUMBLE
 	_tumble_vel = launch_vel
 	_tumble_timer = LETHAL_TUMBLE_SEC
@@ -596,9 +661,12 @@ func _physics_process(delta: float) -> void:
 
 	# Throttled ~5 Hz oncoming vehicle check at LOD 0
 	_threat_accum += delta
+	if _spot_cooldown > 0.0:
+		_spot_cooldown = maxf(0.0, _spot_cooldown - delta)
 	if _threat_accum >= ONCOMING_CHECK_INTERVAL_SEC:
 		_threat_accum = 0.0
 		_check_oncoming_vehicles()
+		_check_car_spotter()
 
 	var dir := Vector3.ZERO
 	var spd := _walk_speed * hurry
@@ -621,6 +689,18 @@ func _physics_process(delta: float) -> void:
 		dir = global_position - _flee_from
 		dir.y = 0.0
 		spd = 4.9
+	elif _spot_timer > 0.0:
+		_spot_timer = maxf(0.0, _spot_timer - delta)
+		spd = 0.0
+		dir = Vector3.ZERO
+		if _spot_target != null and is_instance_valid(_spot_target):
+			var to_car: Vector3 = _spot_target.global_position - global_position
+			to_car.y = 0.0
+			if to_car.length_squared() > 0.04:
+				rotation.y = lerp_angle(rotation.y, atan2(to_car.x, to_car.z), minf(1.0, 9.0 * delta))
+		if _spot_timer <= 0.0:
+			_spot_target = null
+			_set_phone_visible(false)
 	else:
 		_state = PedState.PATROL
 		dir = _target - global_position

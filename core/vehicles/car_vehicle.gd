@@ -51,6 +51,13 @@ var _nitro_fuel: float = 1.0
 var _nitro_exhaust_light: OmniLight3D = null
 var _brake_light_mat: StandardMaterial3D = null
 var _brake_lights_lit: bool = false
+var _headlight_mat: StandardMaterial3D = null
+var _headlight_spot: SpotLight3D = null
+var _headlights_lit: bool = false
+var _turbo_boost: float = 0.0
+var _prev_throttle_in: float = 0.0
+var _backfire_cd: float = 0.0
+var _backfire_flash_t: float = 0.0
 var _park_settle_t: float = 0.0
 var _atmosphere: Node = null
 var _atmo_searched: bool = false
@@ -223,6 +230,43 @@ func _build_brake_lights() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = Vector3(side * x_off, y_pos, z_pos)
 		add_child(mi)
+	_headlight_mat = StandardMaterial3D.new()
+	_headlight_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_headlight_mat.albedo_color = Color(0.84, 0.88, 0.94)
+	_headlight_mat.emission_enabled = true
+	_headlight_mat.emission = Color(1.0, 0.96, 0.88)
+	_headlight_mat.emission_energy_multiplier = 0.0
+	var front_z: float = -(_size_m.z * 0.5 + 0.02)
+	for side: float in [-1.0, 1.0]:
+		var hl := MeshInstance3D.new()
+		hl.name = "PlayerHeadlight"
+		hl.mesh = strip
+		hl.material_override = _headlight_mat
+		hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hl.position = Vector3(side * x_off, y_pos, front_z)
+		add_child(hl)
+
+## The headlight beam is built the first time the player's headlights come on, for cars
+## with a real model too (their own lamps stay as modelled), so parked and traffic cars
+## carry no hidden light.
+func _ensure_headlight_spot() -> void:
+	if _headlight_spot != null:
+		return
+	var y_pos := clampf(_size_m.y * 0.55, 0.52, 0.95)
+	var front_z: float = -(_size_m.z * 0.5 + 0.02)
+	_headlight_spot = SpotLight3D.new()
+	_headlight_spot.name = "PlayerHeadlightSpot"
+	_headlight_spot.position = Vector3(0.0, y_pos + 0.06, front_z - 0.10)
+	_headlight_spot.rotation = Vector3(-0.07, 0.0, 0.0)
+	_headlight_spot.light_color = Color(1.0, 0.95, 0.86)
+	_headlight_spot.light_energy = 2.8
+	_headlight_spot.light_volumetric_fog_energy = 1.4
+	_headlight_spot.spot_range = 38.0
+	_headlight_spot.spot_angle = 40.0
+	_headlight_spot.spot_attenuation = 1.3
+	_headlight_spot.shadow_enabled = false
+	_headlight_spot.visible = false
+	add_child(_headlight_spot)
 
 func _ensure_handling_config() -> void:
 	if handling_config == null:
@@ -270,7 +314,7 @@ func _update_wetness(delta: float) -> void:
 
 func _exit_tree() -> void:
 	if driver != null:
-		AudioManager.set_engine_loop(false)
+		AudioManager.set_vehicle_engine(false)
 	WorldRegistry.unregister_vehicle(self)
 
 func _build_chassis_and_wheels() -> void:
@@ -614,9 +658,78 @@ func exit_seat(_actor: Node3D) -> Vector3:
 	handbrake_input = 1.0
 	_handbrake = true
 	_boost_active = false
+	_turbo_boost = 0.0
+	_backfire_flash_t = 0.0
 	can_sleep = true
-	AudioManager.set_engine_loop(false)
+	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.25, _size_m.y + 1.2, 1.0, 0.8)
+
+## Engine sound profile per car (Will's per-vehicle audio v3). Static so the audio audit
+## can check every catalog car without spawning one.
+const ELECTRIC_IDS := ["tesla_model_3"]
+const FACTORY_TURBO_IDS := ["porsche_911_930", "toyota_celica"]
+const DIESEL_IDS := ["town_bus", "gmc_motorhome", "toyota_hilux"]
+const V8_IDS := ["oldsmobile_cutlass_71", "police_crown_vic"]
+const EXOTIC_AUDIO_IDS := ["audi_r8_v10", "lamborghini_countach", "mclaren_f1_1993"]
+const STOCK_AUDIO_IDS := ["bmw_e34", "toyota_ae86", "mercedes_maybach_2022"]
+const SPORTS_AUDIO_IDS := ["bmw_e36_m3", "bmw_m3_e30", "porsche_911_930", "porsche_911_carrera_4s", "toyota_celica"]
+
+## A car in one of the lists keeps its sound whatever style traffic gives it (passenger
+## traffic is styled "sedan" or "coupe" at random); the style only picks for other cars.
+static func base_audio_profile_for(id: String, car_style: String) -> String:
+	if id in ELECTRIC_IDS:
+		return "car_ev"
+	if id in DIESEL_IDS:
+		return "car_truck_diesel"
+	if id in STOCK_AUDIO_IDS:
+		return "car_stock"
+	if id in V8_IDS:
+		return "car_v8_muscle"
+	if id in EXOTIC_AUDIO_IDS:
+		return "car_exotic"
+	if id in SPORTS_AUDIO_IDS:
+		return "car_sports"
+	if car_style in ["suv", "truck", "bus"]:
+		return "car_truck_diesel"
+	if car_style in ["hyper", "f1"]:
+		return "car_exotic"
+	if car_style in ["sports", "coupe"]:
+		return "car_sports"
+	return "car_stock"
+
+## A speed-shop engine or ECU stage adds a turbo; an electric car never gets one.
+static func turbo_tuned_for(id: String, stages: Dictionary) -> bool:
+	if id in ELECTRIC_IDS:
+		return false
+	return int(stages.get("engine", 0)) >= 1 or int(stages.get("ecu", 0)) >= 1
+
+## Stock and sports cars switch to the turbo-back loop when shop-tuned; V8s, exotics and
+## diesels keep their own note and only layer the turbo on top.
+static func active_audio_profile(base: String, shop_turbo: bool) -> String:
+	if shop_turbo and (base == "car_stock" or base == "car_sports"):
+		return "car_turbo"
+	return base
+
+func is_electric_car() -> bool:
+	return model_id in ELECTRIC_IDS
+
+func is_factory_turbo() -> bool:
+	return model_id in FACTORY_TURBO_IDS
+
+func is_turbo_tuned() -> bool:
+	return turbo_tuned_for(model_id, perf_stage)
+
+func get_base_audio_profile() -> String:
+	return base_audio_profile_for(model_id, style)
+
+func is_showoff_active() -> bool:
+	if driver == null or wrecked:
+		return false
+	var spd: float = linear_velocity.length()
+	var lat_spd: float = absf(linear_velocity.dot(global_transform.basis.x))
+	var drifting: bool = (lat_spd > 2.2 and spd > 4.0) or (_handbrake and throttle_input > 0.35 and spd > 1.5)
+	var tuned_cruise: bool = (is_turbo_tuned() or custom_painted) and spd > 2.0 and spd < 26.0
+	return drifting or tuned_cruise
 
 func get_nitro_state() -> Dictionary:
 	return {
@@ -676,6 +789,16 @@ func _physics_process(delta: float) -> void:
 	if _brake_light_mat != null and braking_now != _brake_lights_lit:
 		_brake_lights_lit = braking_now
 		_brake_light_mat.emission_energy_multiplier = 5.2 if braking_now else 0.0
+	var is_dark_now: bool = GameSession.time_hours >= 18.0 or GameSession.time_hours < 6.0
+	var headlights_now: bool = (driver != null and not wrecked and is_dark_now)
+	if headlights_now != _headlights_lit:
+		_headlights_lit = headlights_now
+		if _headlight_mat != null:
+			_headlight_mat.emission_energy_multiplier = 3.8 if headlights_now else 0.0
+		if headlights_now:
+			_ensure_headlight_spot()
+		if _headlight_spot != null:
+			_headlight_spot.visible = headlights_now
 
 	if not parked:
 		_update_wetness(delta)
@@ -762,7 +885,30 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 			GameSession.camera_rig.call("add_shake", 0.32)
 		AudioManager.play_sfx("crash", -3.0)
 	_prev_speed = spd
-	AudioManager.set_engine_loop(true, spd / maxf(1.0, max_speed_mps))
+	var speed_frac: float = spd / maxf(1.0, max_speed_mps)
+	var base_prof: String = get_base_audio_profile()
+	var shop_turbo: bool = is_turbo_tuned()
+	var factory_turbo: bool = is_factory_turbo() and not is_electric_car()
+	if _backfire_cd > 0.0:
+		_backfire_cd = maxf(0.0, _backfire_cd - delta)
+	if _backfire_flash_t > 0.0:
+		_backfire_flash_t = maxf(0.0, _backfire_flash_t - delta)
+	if shop_turbo or factory_turbo:
+		var boost_scale: float = 1.0 if shop_turbo else 0.58
+		var target_boost: float = clampf(absf(throttle) * (0.35 + 0.65 * speed_frac) * boost_scale, 0.0, 1.0)
+		var spool_rate: float = 3.2 if target_boost > _turbo_boost else 5.0
+		_turbo_boost = move_toward(_turbo_boost, target_boost, spool_rate * delta)
+		if shop_turbo and _prev_throttle_in > 0.45 and absf(throttle) < 0.15 and _turbo_boost > 0.42 and _backfire_cd <= 0.0:
+			AudioManager.play_turbo_bov()
+			AudioManager.play_exhaust_pop()
+			_backfire_flash_t = 0.11
+			_backfire_cd = randf_range(0.55, 1.15)
+		var active_prof: String = active_audio_profile(base_prof, shop_turbo)
+		AudioManager.set_vehicle_engine(true, active_prof, speed_frac, _turbo_boost)
+	else:
+		_turbo_boost = 0.0
+		AudioManager.set_vehicle_engine(true, base_prof, speed_frac, 0.0)
+	_prev_throttle_in = absf(throttle)
 	if cmd.horn_just_pressed:
 		AudioManager.play_sfx("horn", -4.0)
 
@@ -783,16 +929,20 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		if _nitro_unlocked:
 			_nitro_fuel = minf(1.0, _nitro_fuel + delta / 8.0)
 
-	if _boost_active:
+	if _boost_active or _backfire_flash_t > 0.0:
 		if _nitro_exhaust_light == null:
 			_nitro_exhaust_light = OmniLight3D.new()
 			_nitro_exhaust_light.name = "NitroExhaustGlow"
 			_nitro_exhaust_light.position = Vector3(0.0, 0.38, _size_m.z * 0.5 + 0.2)
-			_nitro_exhaust_light.light_color = Color(0.25, 0.72, 1.0)
-			_nitro_exhaust_light.light_energy = 3.5
 			_nitro_exhaust_light.omni_range = 4.2
 			_nitro_exhaust_light.shadow_enabled = false
 			add_child(_nitro_exhaust_light)
+		if _boost_active:
+			_nitro_exhaust_light.light_color = Color(0.25, 0.72, 1.0)
+			_nitro_exhaust_light.light_energy = 3.5
+		else:
+			_nitro_exhaust_light.light_color = Color(1.0, 0.48, 0.12)
+			_nitro_exhaust_light.light_energy = 4.4
 		_nitro_exhaust_light.visible = true
 	elif _nitro_exhaust_light != null:
 		_nitro_exhaust_light.visible = false

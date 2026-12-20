@@ -33,6 +33,7 @@ var _last_fp_player: PlayerController = null
 var _look_ahead_offset := Vector3.ZERO
 var _yaw_follow_vel := 0.0
 var _reverse_timer := 0.0
+var _cabin_muffle_active: bool = false
 
 func _ready() -> void:
 	_spring_arm = get_node_or_null("SpringArm3D") as SpringArm3D
@@ -129,9 +130,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_orbit_idle_timer = 0.0
 
 func _process(delta: float) -> void:
-	if GameSession.paused or not GameSession.started:
-		return
-	if target_pawn == null or not is_instance_valid(target_pawn):
+	if GameSession.paused or not GameSession.started or target_pawn == null or not is_instance_valid(target_pawn):
+		# Menus and shop screens play their clicks on SFX: never leave them muffled.
+		_set_cabin_muffle(false)
 		return
 
 	var dt := minf(delta, 0.05)
@@ -158,6 +159,11 @@ func _process(delta: float) -> void:
 	var desired_arm := 4.4
 	var anchor_offset := Vector3(0.0, 1.65, 0.0)
 	var desired_look_ahead := Vector3.ZERO
+
+	# Closed cabins muffle the outside in first person; bikes and open boats don't.
+	var open_seat_veh: bool = is_vehicle and ((target_pawn.has_method("has_open_seat") and bool(target_pawn.call("has_open_seat")))
+		or (target_pawn is WatercraftVehicle and str(target_pawn.get("craft_kind")) != "submarine"))
+	_set_cabin_muffle(first_person and is_vehicle and not open_seat_veh)
 
 	if is_vehicle:
 		var seat_driver: PlayerController = null
@@ -278,3 +284,11 @@ func _process(delta: float) -> void:
 	else:
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
+
+func _set_cabin_muffle(on: bool) -> void:
+	if on != _cabin_muffle_active:
+		_cabin_muffle_active = on
+		AudioManager.set_cabin_muffle(on)
+
+func _exit_tree() -> void:
+	_set_cabin_muffle(false)

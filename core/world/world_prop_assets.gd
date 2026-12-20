@@ -105,9 +105,13 @@ void fragment() {
 	vec2 q_uv = clamp(UV, vec2(0.004), vec2(0.996)) * uv_scale + uv_offset;
 	vec3 col = has_atlas ? texture(atlas_tex, q_uv).rgb : vec3(0.18, 0.42, 0.68);
 	float n = smoothstep(0.16, 0.52, world_night);
+	float seed = dot(uv_offset, vec2(17.3, 31.7)) + 1.1;
+	float hum = 0.96 + 0.04 * sin(TIME * 22.0 + seed * 6.28);
+	float glitch_wave = sin(TIME * 3.7 + seed * 11.3) * sin(TIME * 19.3 + seed * 5.1);
+	float dip = mix(1.0, 0.58, smoothstep(0.92, 0.99, glitch_wave) * n);
 	ALBEDO = col;
 	ROUGHNESS = 0.42;
-	EMISSION = col * mix(0.08, 1.35, n);
+	EMISSION = col * mix(0.08, 1.38, n) * mix(1.0, hum * dip, n);
 }
 """
 	var sm := ShaderMaterial.new()

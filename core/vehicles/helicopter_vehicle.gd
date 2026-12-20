@@ -34,7 +34,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if driver != null:
-		AudioManager.set_jet_loop(false)
+		AudioManager.set_vehicle_engine(false)
 	WorldRegistry.unregister_vehicle(self)
 
 func _build_heli() -> void:
@@ -159,7 +159,7 @@ func enter_seat(actor: Node3D) -> void:
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
 	set_physics_process(true)
-	AudioManager.set_jet_loop(false)
+	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, 3.0, 4.0, 1.2, 0.6)
 
 func get_telemetry() -> Dictionary:
@@ -211,7 +211,7 @@ func _physics_process(delta: float) -> void:
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:
 		return
-	AudioManager.set_jet_loop(true, clampf(_rotor_speed / 18.0, 0.25, 0.85))
+	AudioManager.set_vehicle_engine(true, "helicopter", clampf(_rotor_speed / 18.0, 0.25, 0.85), 0.0)
 
 	var pitch_in: float = -cmd.move_vec.y
 	var yaw_in: float = cmd.steer

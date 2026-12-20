@@ -156,7 +156,7 @@ func trigger_impact_wobble(side_sign: float, intensity: float) -> void:
 
 func _exit_tree() -> void:
 	if driver != null:
-		AudioManager.set_engine_loop(false)
+		AudioManager.set_vehicle_engine(false)
 	WorldRegistry.unregister_vehicle(self)
 
 func _build_bike() -> void:
@@ -335,8 +335,16 @@ func exit_seat(_actor: Node3D) -> Vector3:
 	can_sleep = true
 	engine_force = 0.0
 	brake = 12.0
-	AudioManager.set_engine_loop(false)
+	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.2, _size_m.y + 1.2, 0.8, 0.6)
+
+## Engine sound profile (Will's per-vehicle audio v3).
+static func audio_profile_for(id: String) -> String:
+	if id == "scooter":
+		return "bike_scooter"
+	if id == "jawa_custom_bike" or id == "motorcycle_street":
+		return "bike_cruiser"
+	return "bike_sport"
 
 func has_open_seat() -> bool:
 	return true
@@ -486,7 +494,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	var steer_target := steer_in * minf(0.42 * speed_factor, grip_lock) + wobble_offset
 	steering = move_toward(steering, clampf(steer_target, -0.48, 0.48), bike_steer_rate * delta)
 	var boost := _boost_mult if cmd.sprint else 1.0
-	AudioManager.set_engine_loop(true, spd / maxf(1.0, max_speed_mps))
+	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), spd / maxf(1.0, max_speed_mps), 0.0)
 	if absf(throttle) > 0.04:
 		var fwd_speed := linear_velocity.dot(global_transform.basis.z)
 		if (throttle > 0.0 and fwd_speed < -1.5) or (throttle < 0.0 and fwd_speed > 1.5):

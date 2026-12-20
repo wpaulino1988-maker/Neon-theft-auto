@@ -33,7 +33,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if driver != null:
-		AudioManager.set_engine_loop(false)
+		AudioManager.set_vehicle_engine(false)
 	WorldRegistry.unregister_vehicle(self)
 
 func _build_hull() -> void:
@@ -122,7 +122,7 @@ func enter_seat(actor: Node3D) -> void:
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
 	can_sleep = true
-	AudioManager.set_engine_loop(false)
+	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.4, _size_m.y + 1.2, 1.0, 1.1)
 
 func get_telemetry() -> Dictionary:
@@ -168,7 +168,7 @@ func _physics_process(_delta: float) -> void:
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:
 		return
-	AudioManager.set_engine_loop(true, clampf(linear_velocity.length() / 22.0, 0.1, 1.0))
+	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id, craft_kind), clampf(linear_velocity.length() / 22.0, 0.1, 1.0), 0.0)
 	if not is_finite(WorldRegistry.get_water_level_at(global_position)):
 		return
 
@@ -185,3 +185,13 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	var thrust := thrust_ratio * mass
 	apply_central_force(global_transform.basis.z * throttle * thrust)
 	apply_torque(Vector3(0.0, steer * mass * 5.2, 0.0))
+
+
+## Engine sound profile (Will's per-vehicle audio v3). The Mini-Sub is a craft_kind, not a
+## catalog model, so it is matched by kind.
+static func audio_profile_for(id: String, kind: String) -> String:
+	if id == "boat_old_rowboat" or kind == "submarine":
+		return "boat_quiet"
+	if id == "boat_fishing_ship":
+		return "boat_diesel"
+	return "boat_outboard"
