@@ -26,6 +26,17 @@ const CALLS := {
 	"sheep": "sheep", "cow": "cow", "bee": "bee",
 }
 const SHY_BIRDS := ["pigeon", "gull", "bird", "owl", "pelican", "wildlife_crow", "bat", "bee"]
+# Rigged immersion clips (tools/blender/rig_birds.py). First match wins; "" keeps the idle search.
+const DEFAULT_CLIP := {"bat": "fly", "bee": "hover", "bird": "fly", "pigeon": "fly"}
+const FLEE_CLIP := {"gull": "Fly", "pelican": "Fly", "owl": "Fly", "bird": "Fly", "pigeon": "Fly"}
+# Airborne species move every frame: [radius, height above ground, speed m/s, bank rad].
+const FLYERS := {
+	"bird": [11.0, 14.0, 7.5, 0.45],
+	"pigeon": [6.5, 4.5, 5.0, 0.35],
+	"bat": [4.0, 4.5, 4.5, 0.5],
+}
+const BEE_RANGE := 1.6
+const BEE_SPEED := 1.3
 var _night := false
 var _storm := false
 var _animals: Array[Node3D] = []
@@ -36,6 +47,7 @@ var _timer: float = 0.0
 func _process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
+	_move_airborne(delta)
 	_timer += delta
 	if _timer < 1.8:
 		return
@@ -119,11 +131,19 @@ func _create_animal(species: String) -> Node:
 	if ap != null:
 		var anims: PackedStringArray = ap.get_animation_list()
 		var chosen := anims[0] if anims.size() > 0 else ""
+		var want: String = DEFAULT_CLIP.get(species, "idle")
 		for clip in anims:
-			if ("fly" if species == "bat" else "idle") in clip.to_lower():
+			if want in clip.to_lower():
 				chosen = clip
 				break
 		inst.set_meta("_default_anim", chosen)
+		# glTF clips import as one-shots; ambient cycles must loop or the animal freezes.
+		for clip in anims:
+			var low := clip.to_lower()
+			if "idle" in low or "fly" in low or "glide" in low or "hover" in low or "walk" in low or "swim" in low:
+				var anim := ap.get_animation(clip)
+				if anim != null and anim.loop_mode == Animation.LOOP_NONE:
+					anim.loop_mode = Animation.LOOP_LINEAR
 	# Keep shadows only on the largest body mesh at all distances
 	var meshes: Array[MeshInstance3D] = []
 	var primary_mesh: MeshInstance3D = null
@@ -134,6 +154,12 @@ func _create_animal(species: String) -> Node:
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
 			meshes.append(mi)
+			# Merged palette models (pigeon) carry their colours per vertex in one material.
+			if mi.mesh != null and mi.mesh.get_surface_count() == 1 and species == "pigeon":
+				var mat := mi.mesh.surface_get_material(0) as StandardMaterial3D
+				if mat != null:
+					mat.vertex_color_use_as_albedo = true
+					mat.albedo_color = Color.WHITE
 			var vol: float = mi.mesh.get_aabb().get_volume() if mi.mesh != null else 0.0
 			if vol > best_vol:
 				best_vol = vol
@@ -195,10 +221,132 @@ func _on_animal_release(n: Node) -> void:
 	var escape := n.get_meta("escape", null) as Tween if n.has_meta("escape") else null
 	if escape != null:
 		escape.kill()
+	if n.has_meta("escape"):
 		n.remove_meta("escape")
+	if n.has_meta("_air"):
+		n.remove_meta("_air")
+	if n is Node3D:
+		(n as Node3D).rotation = Vector3.ZERO
 	var ap: AnimationPlayer = n.get_meta("_cached_ap") as AnimationPlayer if n.has_meta("_cached_ap") else null
 	if ap != null and is_instance_valid(ap):
 		ap.stop()
+
+
+func _play_once(a: Node3D, clip: String) -> void:
+	var ap: AnimationPlayer = a.get_meta("_cached_ap") as AnimationPlayer if a.has_meta("_cached_ap") else null
+	if ap == null or not is_instance_valid(ap) or not ap.has_animation(clip) or bool(a.get_meta("_anim_paused", false)):
+		return
+	var back: String = str(a.get_meta("_default_anim", ""))
+	ap.play(clip, 0.2)
+	if back != "":
+		ap.queue(back)
+
+
+# Shy animals take off away from the player: perched birds unfold into their flight clip
+# (the 0.25 s blend opens the wings), flyers climb out, and the tween ends in a release.
+func _flee(a: Node3D, kind: String, focus: Vector3) -> void:
+	var away := (a.global_position - focus).slide(Vector3.UP)
+	away = away.normalized() if away.length_squared() > 0.01 else Vector3.FORWARD
+	away = away.rotated(Vector3.UP, randf_range(-0.4, 0.4))
+	if a.has_meta("_air"):
+		a.remove_meta("_air")
+	a.rotation = Vector3(0.0, atan2(away.x, away.z), 0.0)
+	var ap: AnimationPlayer = a.get_meta("_cached_ap") as AnimationPlayer if a.has_meta("_cached_ap") else null
+	if ap != null and is_instance_valid(ap) and FLEE_CLIP.has(kind) and ap.has_animation(FLEE_CLIP[kind]):
+		var clip: String = FLEE_CLIP[kind]
+		ap.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		ap.play(clip, 0.25, 1.35)
+		a.set_meta("_anim_paused", false)
+	var start := a.global_position
+	var climb := 14.0 if kind != "bee" else 3.0
+	var run := 22.0 if kind != "bee" else 8.0
+	var escape := a.create_tween()
+	a.set_meta("escape", escape)
+	if kind in ["gull", "pelican", "owl"]:
+		# Two wingbeats of run-up near the ground, then the climb.
+		escape.tween_property(a, "global_position", start + away * 2.5 + Vector3.UP * 1.2, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		escape.tween_property(a, "rotation:x", -0.35, 0.3)
+		escape.parallel().tween_property(a, "global_position", start + away * run + Vector3.UP * climb, 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	else:
+		escape.tween_property(a, "rotation:x", -0.3, 0.25)
+		escape.parallel().tween_property(a, "global_position", start + away * run + Vector3.UP * climb, 2.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _start_airborne(a: Node3D, species: String, ground: Vector3) -> void:
+	if species == "bee":
+		a.set_meta("_air", {"kind": "bee", "anchor": ground, "target": ground, "t": randf() * 10.0})
+		return
+	var cfg: Array = FLYERS[species]
+	var r: float = cfg[0] * randf_range(0.8, 1.25)
+	var alt: float = cfg[1] * randf_range(0.85, 1.2)
+	var anchor := ground + Vector3.UP * alt
+	r = _clear_radius(anchor, r * 1.2) / 1.2
+	var theta := randf() * TAU
+	var dir := 1.0 if randf() < 0.5 else -1.0
+	a.set_meta("_air", {"kind": species, "anchor": anchor, "r": r, "theta": theta, "dir": dir, "t": randf() * 10.0, "glide": false})
+	a.global_position = anchor + Vector3(cos(theta), 0.0, sin(theta)) * r
+
+
+# Shrink a flight circle so it stays clear of walls, trees and slopes (eight rays, spawn only).
+func _clear_radius(anchor: Vector3, r: float) -> float:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return r
+	var best := r
+	for i in 8:
+		var ang := TAU * float(i) / 8.0
+		var q := PhysicsRayQueryParameters3D.create(anchor, anchor + Vector3(cos(ang), 0.0, sin(ang)) * r, PhysicsLayers.WORLD_SOLID)
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			best = minf(best, anchor.distance_to(hit["position"]) - 1.0)
+	return maxf(best, 0.6)
+
+
+# Airborne species: songbirds and pigeon flocks circle and bank, bats flit, bees hover
+# from flower to flower. Cheap per-frame maths over at most MAX_ACTIVE nodes.
+func _move_airborne(delta: float) -> void:
+	for a in _animals:
+		if not is_instance_valid(a) or not a.has_meta("_air") or a.has_meta("escape"):
+			continue
+		var st: Dictionary = a.get_meta("_air")
+		st["t"] = float(st["t"]) + delta
+		var t: float = st["t"]
+		var anchor: Vector3 = st["anchor"]
+		if st["kind"] == "bee":
+			var target: Vector3 = st["target"]
+			var to := target - a.global_position
+			if to.length() < 0.15:
+				st["target"] = anchor + Vector3(randf_range(-BEE_RANGE, BEE_RANGE), randf_range(-0.5, 0.4), randf_range(-BEE_RANGE, BEE_RANGE))
+				continue
+			var step := to.normalized() * BEE_SPEED * delta
+			step.y += sin(t * 9.0) * 0.12 * delta
+			a.global_position += step if step.length() < to.length() else to
+			var want := atan2(to.x, to.z)
+			a.rotation.y = lerp_angle(a.rotation.y, want, minf(1.0, delta * 6.0))
+			continue
+		var cfg: Array = FLYERS[st["kind"]]
+		var r: float = st["r"]
+		var dir: float = st["dir"]
+		var theta: float = float(st["theta"]) + dir * minf(float(cfg[2]) / r, 1.4) * delta
+		st["theta"] = theta
+		var bob := sin(t * 0.7) * 1.2 + (sin(t * 7.0) * 0.08 if st["kind"] == "bat" else 0.0)
+		var wobble := 1.0 + 0.12 * sin(t * 0.37)
+		a.global_position = anchor + Vector3(cos(theta), 0.0, sin(theta)) * r * wobble + Vector3.UP * bob
+		var vel := Vector3(-sin(theta), 0.0, cos(theta)) * dir
+		var yaw := atan2(vel.x, vel.z)
+		var to_c := (anchor - a.global_position).slide(Vector3.UP)
+		var right := Vector3(-cos(yaw), 0.0, sin(yaw)) # model front is +Z, so its right is -X
+		var roll: float = float(cfg[3]) * signf(to_c.dot(right))
+		a.rotation = Vector3(-0.08 * cos(t * 0.7), yaw, lerpf(a.rotation.z, roll, minf(1.0, delta * 3.0)))
+		# Songbirds and pigeons alternate flapping with short glides.
+		var glide_now: bool = st["kind"] != "bat" and fmod(t, 9.0) > 6.0
+		if glide_now != bool(st["glide"]):
+			st["glide"] = glide_now
+			var ap: AnimationPlayer = a.get_meta("_cached_ap") as AnimationPlayer if a.has_meta("_cached_ap") else null
+			if ap != null and is_instance_valid(ap) and not bool(a.get_meta("_anim_paused", false)):
+				var clip := "Glide" if glide_now else str(a.get_meta("_default_anim", ""))
+				if ap.has_animation(clip):
+					ap.play(clip, 0.4)
 
 
 func _release_animal(a: Node3D) -> void:
@@ -232,10 +380,9 @@ func _sync_wildlife() -> void:
 			_release_animal(a)
 		else:
 			if d2 < 10.0 * 10.0 and kind in SHY_BIRDS and not a.has_meta("escape"):
-				var away := (a.global_position - focus).slide(Vector3.UP).normalized()
-				var escape := a.create_tween()
-				a.set_meta("escape", escape)
-				escape.tween_property(a, "global_position", a.global_position + away * 22.0 + Vector3.UP * 14.0, 2.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				_flee(a, kind, focus)
+			elif kind == "gull" and not a.has_meta("escape") and randf() < 0.3:
+				_play_once(a, "Peck")
 			_set_animal_shadow(a, not is_low or d2 <= SHADOW_DIST_SQ)
 			_set_animal_anim_paused(a, is_low and d2 > ANIM_DIST_LOW_SQ)
 
@@ -284,8 +431,8 @@ func _sync_wildlife() -> void:
 				ay = clampf(sy + 0.35, -2.5, -0.85)
 		if not is_aquatic and WorldRegistry.is_point_on_road(spot, 1.0):
 			continue
-		if species in ["bee", "bat"]:
-			ay += 1.0 if species == "bee" else 4.5
+		if species == "bee":
+			ay += 1.0
 		if species == "pigeon":
 			ay = WorldRegistry.walk_floor(spot).y
 		var pool: NodePool = _get_species_pool(species)
@@ -294,6 +441,8 @@ func _sync_wildlife() -> void:
 			continue
 		inst.global_position = Vector3(sx, ay, sz)
 		inst.rotation.y = randf_range(0.0, TAU)
+		if FLYERS.has(species) or species == "bee":
+			_start_airborne(inst, species, Vector3(sx, ay, sz))
 		var sp_d2: float = dist * dist
 		_set_animal_shadow(inst, not is_low or sp_d2 <= SHADOW_DIST_SQ)
 		_set_animal_anim_paused(inst, is_low and sp_d2 > ANIM_DIST_LOW_SQ)
