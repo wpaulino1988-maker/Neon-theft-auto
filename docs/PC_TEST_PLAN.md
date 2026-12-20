@@ -1,6 +1,6 @@
-# PC test plan: overhaul branch (2026-12-19)
+# PC test plan (main, 2026-12-20)
 
-For a Claude Code session on Will's PC ("Envy", `C:\Dev\Neon-theft-auto`, Godot and Blender MCP at user scope). Keep it short: run the steps, record the numbers, fix only what fails, and report back. Work on branch `cleanup/remove-unused-addons-and-dead-code`; never push or merge to `main`.
+For a Claude Code session on Will's PC ("Envy", `C:\Dev\Neon-theft-auto`, Godot and Blender MCP at user scope). Keep it short: run the steps, record the numbers, fix only what fails, and report back. Everything is on `main` now (no branches); report only unless Will says otherwise. The current check list is in `HANDOFF.md` under "Next PC check".
 
 ## What changed (so you know what to look for)
 
@@ -22,15 +22,15 @@ For a Claude Code session on Will's PC ("Envy", `C:\Dev\Neon-theft-auto`, Godot 
 | Police or traffic inside walls | `visual_audit` (extended): every cruiser and active traffic car is checked against static geometry |
 | Pedestrians off sidewalks | `demo_audit -Stage Population` (existing walk-zone checks) |
 | Two copies of a system | `systems_audit` (extended): exactly one CoreHUD, NeonRadar, PoliceModule, GarageModule, PlayerEconomy, JobDirector, TrafficDirector...; none of PursuitDirector, JobHUD, GarageUpgradeStation, TrafficManager; one cash readout |
-| Below ~60 FPS | `tools\fps_gate.cmd`: windowed, V-Sync off, forced settings (default Low 1600x900, the P1.2 benchmark; `-Quality own` for Will's saved settings), downtown / midtown / Estates, PASS = avg >= 55 fps and p95 <= 20 ms at every spot. Also prints GPU ms (the figure P1.2 quoted). `tools\fps_ab.cmd` runs the same gate on `origin/main` and the branch head, alternating, printing each commit |
+| Below ~60 FPS | `tools\fps_gate.cmd`: windowed, V-Sync off, forced settings (default Low 1600x900, the P1.2 benchmark; `-Quality own` for Will's saved settings), downtown / midtown / Estates, PASS = avg >= 55 fps and p95 <= 20 ms at every spot. Also prints GPU ms (the figure P1.2 quoted). `tools\fps_ab.cmd` runs the same gate on two commits (default 14da67c vs origin/main; `-Old` / `-New` to choose), alternating, printing each commit |
 
 ## Steps
 
 Most checks now run in the cloud (Godot 4.7.2 Linux, headless, no art files): compile audit, road graph, road clearance, systems, natural world, perf, visual (minus texture binding), world collision (minus vehicle models), demo Roads. The PC only runs what needs the art files or a real window.
 
-0. **Setup.** Charger plugged in, Godot editor closed. `git checkout -- .` (drops leftover regenerated files such as `CODE_INDEX.tsv`), `git checkout cleanup/remove-unused-addons-and-dead-code`, `git pull`. Confirm `git log -1 --oneline` matches the commit in the message.
+0. **Setup.** Charger plugged in, Godot editor closed. `git checkout -- .` (drops leftover regenerated files such as `CODE_INDEX.tsv`), `git checkout main`, `git pull --rebase`. Confirm `git log -1 --oneline` matches the commit in the message.
 1. **Audits with art files.** `.\tools\check.cmd -Audit`. All must pass (texture binding and vehicle models are only checked here).
-2. **FPS A/B.** `.\tools\fps_ab.cmd` (about 6 minutes, opens a game window four times): the same gate on `origin/main` and the branch head, alternating, Low 1600x900, V-Sync off, commit printed before each run. It rescans scripts after each checkout; a run marked `FPS_AB INVALID` had a script fail to load and measured an empty world. `FPS_GATE spike` lines name what was added in a frame over 60 ms. Then once `.\tools\fps_gate.cmd -Quality medium -Res 1920x1080` (Medium now renders 3D at 75% with FSR sharpening). Report every `FPS_AB` and `FPS_GATE` line.
+2. **FPS A/B.** `.\tools\fps_ab.cmd` (about 6 minutes, opens a game window four times): the same gate on two commits (`-Old` / `-New`), alternating, Low 1600x900, V-Sync off, commit printed before each run. It rescans scripts after each checkout; a run marked `FPS_AB INVALID` had a script fail to load and measured an empty world. `FPS_GATE spike` lines name what was added in a frame over 60 ms. Then once `.\tools\fps_gate.cmd -Quality medium -Res 1920x1080` (Medium: 3D at 75% with FSR, FXAA, SSR and SSAO off). Report every `FPS_AB` and `FPS_GATE` line.
 3. **Vehicles.** `.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729`. Report PASS/FAIL and any failing rule.
 4. **Report** in a few lines with the numbers and any commit ids. Don't commit a regenerated `CODE_INDEX.tsv` on its own.
 

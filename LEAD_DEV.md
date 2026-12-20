@@ -10,11 +10,11 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 
 ## Rules for every agent
 
-1. **Branches only.** Work on a branch. Never push or merge to `main` without Will's explicit OK in his own words.
+1. **One version, on `main`** (Will, 2026-12-20). No new branches. `git pull --rebase` before every push: the cloud session codes and runs headless Godot; the PC session only runs what needs the GPU, the game window or the art files.
 2. **Nothing is "done" until Will has run it on his PC.** This repo's checks need Windows + GPU + the binary assets (not in Git). Say clearly what you could not run.
 3. **Track every request.** Anything Will asks for (including sound, assets, polish) goes in the open list below the moment he asks, and stays until he confirms it works. Untracked requests are how the sound packs got lost.
 4. **Wire what you build.** A new system isn't finished until something in the game starts it (`core/main.gd`, `scenes/main.tscn` or a district/world builder) and you've said how to see it in game.
-5. **Update notes before you stop:** this file's open list, `HANDOFF.md` (under 50 lines) and the plan if priorities changed.
+5. **Update notes before you stop:** this file's open list, `HANDOFF.md` (the single status note: where main stands, open items in order, next PC check) and the plan if priorities changed.
 6. Protect the invariants in `HANDOFF.md` (vehicle axes, physics layers, pool resets, road deck thickness, 35 playable vehicles). If a fix must change one, say why.
 7. Binary assets (models, textures, audio) are kept out of Git. Run `python tools/check_assets.py` on Will's PC to see anything referenced but missing.
 
@@ -33,8 +33,8 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 
 ## Priority order
 
-1. **Verify the branch** `cleanup/remove-unused-addons-and-dead-code` on Will's PC with `docs/PC_TEST_PLAN.md` (cleanup, playtest fixes, system merges, district roads, FPS A/B). Merge only on his yes.
-2. ~~Merge doubled systems~~ done on the branch 2026-12-19: one money balance, one police system, one HUD, one garage.
+1. **Open items in `HANDOFF.md`**, in its order (Low regression check, buses, Downtown CPU stutter, Estates hitch, pedestrians, Will's 5-minute drive).
+2. ~~Merge doubled systems~~ done and merged to main 2026-12-20: one money balance, one police system, one HUD, one garage.
 3. **P0.3** two-way road playtest.
 4. **Realism L1** (image & lighting) alongside **Sprint 05** handling & chase camera.
 5. Sprints 06–10 per `PROJECT_PLAN.md`.
