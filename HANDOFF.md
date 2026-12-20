@@ -46,8 +46,11 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 ## Next steps (in order; lead dev reviewer, updated 2026-12-20 12:55Z)
 
 1. **Will's PC check** below (report only). Nothing from the night is done until it runs there.
-2. **Agent 1** (vehicles, roads, camera): fallen bike settles (#6), wreck rule (#7), guard rails at drop-offs past 3 m (#1), the coastal crest as a jump (#5), in that order. Rails and the jump both change road files, so one agent does both.
-3. **Agent 2** (pedestrians, staff, world): a real harbor with people (#4), then the South Beach jetty and dock (#9).
+2. **Agent 1** ("Code overhaul and road fixes"): fallen bike settles (#6, `8864198`; Will asked whether it should stand back up or stay lying), wreck rule (#7, `4aeda6a`, fix needed: see the review note).
+3. **Agent 2** ("Port v3 voice and radio bundles"): a real harbor with people (#4).
+   **Agent 3** ("Guard rails and crest jump", from 13:10Z): guard rails at drop-offs past 3 m (#1), then the coastal crest as a jump (#5). Owns the road files for these.
+   **Agent 4** ("South Beach jetty and dock", from 13:10Z): the jetty and dock for the starter boats (#9).
+   A second PC session may bake the staff motion clips once the PC FPS runs finish.
 4. Every push gets the lead dev review. Everyone stops at $400 of the $500 weekly Duet credit ($273 at 12:50Z).
 5. Then Realism L1 and the rest of Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`).
 
@@ -57,18 +60,20 @@ Will: "1. Add gard rails. 2. I'm happy with the fps. 3. Let's leave it for now. 
 
 | # | Decision | Will's answer | Work | Who |
 | --- | --- | --- | --- | --- |
-| 1 | Road drop-offs past 3 m | Add guard rails | Code-built guard rails (with colliders) along every road edge that drops more than 3 m: `city_st_s200` west end, the `city_st_s360` west junction pad, bridges, coast spurs. Shoulders stay as they are | Agent 1 |
+| 1 | Road drop-offs past 3 m | Add guard rails | Code-built guard rails (with colliders) along every road edge that drops more than 3 m: `city_st_s200` west end, the `city_st_s360` west junction pad, bridges, coast spurs. Shoulders stay as they are | Agent 3 |
 | 2 | Downtown Medium ~57 FPS | Happy with it | Nothing; closed | - |
 | 3 | Bikes turn wider at speed | Leave it for now | Nothing; closed for now | - |
 | 4 | No pedestrians in the Harbor | Make it feel like a real harbor with people | Footpaths beside the Harbor's streets and along the quays (option a), then harbor life: dock workers, fishermen and walkers on the quays by day, fewer at night, using the existing pedestrian and staff systems; `pedestrian.coverage` passes | Agent 2 |
-| 5 | Sharp coastal ring hilltop flips the street bike | Make it a cool jump | Shape the crest near (200, 21, -698) into a deliberate jump: a kicker and a long downhill landing, so cars and bikes fly and land upright at road speed; traffic still drives it; a Drive check that the street bike lands | Agent 1 |
+| 5 | Sharp coastal ring hilltop flips the street bike | Make it a cool jump | Shape the crest near (200, 21, -698) into a deliberate jump: a kicker and a long downhill landing, so cars and bikes fly and land upright at road speed; traffic still drives it; a Drive check that the street bike lands | Agent 3 |
 | 6 | A fallen bike rocks by itself | Make it settle | **Done** (agent 1, 2026-12-20): a bike that goes over while nearly stopped switches its balance assist for heavy damping, so it rises once (its centre of mass sits below the wheels, which is what made it rock) and stops upright within about 1.5 s; the flip key still rights it at once; `-Stage Drive` checks it settles | Agent 1 |
 | 7 | How long wrecks stay | Our call | **Done** (agent 1, 2026-12-20): the rule below, as its own module `modules/vehicle/wreck_tow.gd` (added in `core/main.gd`, checks once a second). "In sight" = within 150 m of the player, or inside the camera view within 600 m. A roadblock holds wrecks within 45 m of it; a search holds wrecks within 60 m of the last known position while the police have lost sight. Only wrecked vehicles are towed, so the last-driven car goes only once wrecked and out of sight. `wreck_tow_audit` 15 | Agent 1 |
-| 9 | No dock for the South Beach boats | Make a jetty and dock | A code-built jetty from the beach with a dock beside the speedboat, jetski and Mini-Sub; getting out lands on the dock; `starter_fleet_audit` checks it | Agent 2 |
+| 9 | No dock for the South Beach boats | Make a jetty and dock | A code-built jetty from the beach with a dock beside the speedboat, jetski and Mini-Sub; getting out lands on the dock; `starter_fleet_audit` checks it | Agent 4 |
 | - | Mechanics crouching at a car | Use it | Already wired (`f7559b6`); shows once the PC bakes the clips (Needs Will's PC step 13) | PC |
 | 8 | Voice chat | Not asked | Stays off by default, optional | - |
 
 Not on the list and so not asked: the 10 s wait before traffic turns back from a blocked lane, and night traffic at 55%. Both stay as built.
+
+**Review note on `4aeda6a` (13:10Z):** `WreckTow.tick` reads `bool(v.get("wrecked"))` for every vehicle in `WorldRegistry.active_vehicles`, but traffic cars (`TrafficCar`) are in that list and have no `wrecked`, so in the real game it raises "Nonexistent 'bool' constructor" every second (1,386 lines in one demo Traffic run) and the loop stops at the first traffic car, so wrecks are never towed. `wreck_tow_audit` passes because it spawns no traffic. Fix: `if v.get("wrecked") != true: continue`, and add a traffic car to the audit.
 
 **Wreck rule (Will left it to us, 2026-12-20):** a wreck stays where it happened while the player can see it or is within 150 m. Once it has been out of sight and more than 150 m away for 3 minutes, it is towed away. At most 8 wrecks at once: a ninth tows the oldest one that is out of sight. A wreck inside a police roadblock or a search area stays until that ends. The car the player last drove is never towed unless it is wrecked and out of sight.
 

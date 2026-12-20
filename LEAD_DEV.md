@@ -44,9 +44,11 @@ Done and merged to main 2026-12-20: one money balance, one police system, one HU
 
 | Agent | Owns (don't edit while it works) | Queue |
 | --- | --- | --- |
-| 1 "Code overhaul and road fixes" | vehicle scripts, `core/camera/camera_rig.gd`, `tests/demo/handling.gd` | Done: P0.3 drive stage (`7e369cb`), camera stage (`9412f27`), bike flip key (`2c62dce`). Next (Will's decisions, 12:50Z): fallen bike settles, wreck rule, guard rails, coastal jump |
-| 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Done: hero mesh merge (`2376e92`), Harbor coverage written up for Will, roadblocks (`b82472e`), knockdown reports (`e2e72af`, `9dae92a`), traffic flow gate (`069525f`). Queue from 08:30Z done (`bc41f2f`, `fba8b05`, `b164cb8`, `534ad60`, `63727c8`). Queue from 09:20Z done (`16a4ea1`, `7a35752`, `7dcab26`). Next (Will's decisions, 12:50Z): a real harbor with people, South Beach jetty and dock |
-| 3 Lead dev reviewer | this file, `HANDOFF.md`, `PROJECT_PLAN.md` | Reviewed every push of the night up to `fc211fb`; all pass. Reviews each push of the decision work |
+| 1 "Code overhaul and road fixes" | vehicle scripts, `core/camera/camera_rig.gd`, `tests/demo/handling.gd` | Done: P0.3 drive stage (`7e369cb`), camera stage (`9412f27`), bike flip key (`2c62dce`). Will's decisions: fallen bike settles (`8864198`), wreck rule (`4aeda6a`) |
+| 2 "Port v3 voice and radio bundles" | `modules/voice_npc/`, `core/autoload/audio_manager.gd`, `modules/police/`, `modules/weather/` | Done: hero mesh merge (`2376e92`), Harbor coverage written up for Will, roadblocks (`b82472e`), knockdown reports (`e2e72af`, `9dae92a`), traffic flow gate (`069525f`). Queue from 08:30Z done (`bc41f2f`, `fba8b05`, `b164cb8`, `534ad60`, `63727c8`). Queue from 09:20Z done (`16a4ea1`, `7a35752`, `7dcab26`). Will's decisions: a real harbor with people |
+| 3 "Guard rails and crest jump" (from 13:10Z) | road files for rails and the crest (`core/world/road_spline_3d.gd` and the road builders) | Guard rails at drop-offs past 3 m, then the coastal crest jump |
+| 4 "South Beach jetty and dock" (from 13:10Z) | the jetty builder and the South Beach boat spawns in `core/main.gd` | Jetty and dock for the starter boats |
+| Lead dev reviewer | this file, `HANDOFF.md`, `PROJECT_PLAN.md` | Reviewed every push of the night up to `fc211fb`; all pass. Reviews each push of the decision work |
 | PC sessions (Will's "NTA the game" and the debug check) | settings Medium preset, committing `tests/*.gd.uid` | GPU, window and art checks only |
 
 Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% of any usage limit.
@@ -76,7 +78,7 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 | Police reactions (merge) | Merged `91ab71e`. Roadblocks (`b82472e`) and bystanders reporting knockdowns (`e2e72af`) on main 2026-12-20, awaiting Will's drive |
 | Lighter downtown models or textures if the DJ costs frames | Not needed so far (DJ work moved off the main thread); offer options only if the PC shows a cost |
 | Second agent, third agent (lead dev) | Running |
-| Decisions (12:50Z): guard rails at drop-offs, real harbor with people, coastal crest as a jump, fallen bike settles, wreck rule (our call), South Beach jetty and dock, mechanics crouch | Answers and the wreck rule in `HANDOFF.md`. Agent 1: settle, wrecks, rails, jump. Agent 2: harbor, jetty. Crouch waits for the PC clips. Downtown Medium FPS accepted; bikes at speed left as is |
+| Decisions (12:50Z): guard rails at drop-offs, real harbor with people, coastal crest as a jump, fallen bike settles, wreck rule (our call), South Beach jetty and dock, mechanics crouch | Answers and the wreck rule in `HANDOFF.md`. Agent 1: settle, wrecks. Agent 2: harbor. Agent 3: rails, jump. Agent 4: jetty. Crouch waits for the PC clips. Downtown Medium FPS accepted; bikes at speed left as is |
 | His Gemini chat for the lead dev | Not read: the share site can't be opened from the cloud browser and his Chrome isn't connected. Paste the text or save it in the project files |
 
 ## Open list (from Will's playtest, 2026-12-19; all on main since the 2026-12-20 merge)
