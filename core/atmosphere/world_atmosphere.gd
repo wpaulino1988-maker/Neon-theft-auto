@@ -428,94 +428,16 @@ func _is_low_quality() -> bool:
 	return _get_quality_preset() == "low"
 
 func _should_enable_volumetric_fog() -> bool:
-	if Engine.is_editor_hint():
-		return false
-	var quality := _get_quality_preset()
-	if quality == "low":
-		return false
-	if quality == "high":
-		return true
-	# Medium: storms-only volumetric fog (clear weather uses analytical distance/height fog).
-	# On above 0.05, off below 0.03, so it can't flicker at the edge of a storm.
-	return storm_intensity > (0.03 if _last_volfog_want else 0.05)
+	return GraphicsPresetRules.should_enable_volumetric_fog(
+		_get_quality_preset(), storm_intensity, _last_volfog_want, Engine.is_editor_hint()
+	)
 
 func _apply_quality_preset() -> void:
 	if Engine.is_editor_hint() or _sun == null or _env == null:
 		return
 	var quality := _get_quality_preset()
 	_last_applied_quality = quality
-	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	var want_volfog: bool = _should_enable_volumetric_fog()
-	match quality:
-		"low":
-			_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			_sun.directional_shadow_max_distance = 95.0
-			_sun.shadow_bias = 0.08
-			_sun.shadow_normal_bias = 2.0
-			_sun.shadow_blur = 0.5
-			_sun.directional_shadow_blend_splits = false
-			if _env.sky != null:
-				_env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-				_env.sky.radiance_size = Sky.RADIANCE_SIZE_128
-			_env.glow_enabled = false
-			_env.volumetric_fog_enabled = false
-			_env.volumetric_fog_length = 110.0
-			_env.ssr_enabled = false
-			_env.ssao_enabled = false
-			_env.ssil_enabled = false
-			_env.sdfgi_enabled = false
-		"high":
-			_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			_sun.directional_shadow_max_distance = 320.0
-			_sun.shadow_bias = 0.04
-			_sun.shadow_normal_bias = 1.35
-			_sun.shadow_blur = 1.5
-			_sun.directional_shadow_blend_splits = true
-			if _env.sky != null:
-				_env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-				_env.sky.radiance_size = Sky.RADIANCE_SIZE_256
-			_env.glow_enabled = true
-			_env.glow_intensity = 0.55
-			_env.glow_bloom = 0.15
-			_env.glow_hdr_threshold = 1.08
-			_env.volumetric_fog_enabled = true
-			_env.volumetric_fog_length = 180.0
-			_env.sdfgi_enabled = false
-			_env.ssr_enabled = true
-			_env.ssr_max_steps = 48
-			_env.ssr_fade_in = 0.15
-			_env.ssr_fade_out = 2.0
-			_env.ssr_depth_tolerance = 0.2
-			_env.ssao_enabled = true
-			_env.ssao_radius = 1.35
-			_env.ssao_intensity = 1.65
-			_env.ssao_power = 1.45
-			_env.ssao_detail = 0.55
-			_env.ssao_horizon = 0.08
-			_env.ssil_enabled = true
-			_env.ssil_radius = 4.5
-			_env.ssil_intensity = 0.72
-		_:
-			_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			_sun.directional_shadow_max_distance = 190.0
-			_sun.shadow_bias = 0.04
-			_sun.shadow_normal_bias = 1.35
-			_sun.shadow_blur = 1.2
-			_sun.directional_shadow_blend_splits = true
-			if _env.sky != null:
-				_env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-				_env.sky.radiance_size = Sky.RADIANCE_SIZE_256
-			_env.glow_enabled = true
-			_env.glow_intensity = 0.45
-			_env.glow_bloom = 0.12
-			_env.glow_hdr_threshold = 1.12
-			_env.volumetric_fog_enabled = want_volfog
-			_env.volumetric_fog_length = 110.0
-			_env.sdfgi_enabled = false
-			# Option D (Will's pick, 2026-12-20): SSR (~2.6 ms GPU) and SSAO (~1.2 ms)
-			# off on Medium to reach ~60 FPS at 1080p.
-			_env.ssr_enabled = false
-			_env.ssao_enabled = false
-			_env.ssil_enabled = false
+	GraphicsPresetRules.apply_to_atmosphere(_sun, _env, quality, want_volfog)
 	_last_volfog_want = want_volfog
 	_volfog_want_initialized = true

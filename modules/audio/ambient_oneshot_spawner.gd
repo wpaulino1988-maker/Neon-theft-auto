@@ -1,9 +1,14 @@
 class_name AmbientOneshotSpawner
 extends Node3D
-## Pooled 3D wildlife and city ambience one-shot spawner on WorldSFX bus
-## with biome/day-night selection and storm/enclosure suppression.
+## Owner-attached 3D wildlife one-shot audio dispatcher on WorldSFX bus.
+## Attaches pooled AudioStreamPlayer3D voices directly onto active animal nodes
+## (group "wildlife_calls"), gated by WildlifeCallRules and AudioManager's
+## global SpatialVoiceLimiter so calls obey biome/day-night/storm/enclosure rules
+## and never exceed the global spatial voice budget.
 
 const WORLD_AUDIO_DIR := "res://assets/audio/world"
+const POOL_SIZE := 3
+const WILDLIFE_VOICE_PRIORITY := 0
 const POOL_DEFS: Dictionary = {
 	"bird": 4,
 	"owl": 2,
@@ -40,6 +45,12 @@ func _ready() -> void:
 	_load_banks()
 	_timer = _rng.randf_range(min_interval, max_interval)
 
+func _exit_tree() -> void:
+	for p: AudioStreamPlayer3D in _players:
+		if is_instance_valid(p):
+			p.stop()
+			AudioManager.release_spatial_voice(p)
+
 func _resolve_refs() -> void:
 	var tree := get_tree()
 	if not zone_director_path.is_empty():
@@ -57,17 +68,42 @@ func _resolve_refs() -> void:
 	elif tree != null:
 		_reverb_controller = tree.get_first_node_in_group(&"reverb_zone_controller")
 
-func _setup_pool() -> void:
+func _create_voice(slot_idx: int) -> AudioStreamPlayer3D:
 	var bus_name: StringName = &"WorldSFX" if AudioServer.get_bus_index(&"WorldSFX") >= 0 else &"Master"
-	for i in 3:
-		var p := AudioStreamPlayer3D.new()
-		p.name = "Oneshot3D_%d" % i
-		p.add_to_group(&"wildlife_voice")
-		p.bus = bus_name
-		p.max_distance = 90.0
-		p.unit_size = 12.0
-		add_child(p)
-		_players.append(p)
+	var p := AudioStreamPlayer3D.new()
+	p.name = "Oneshot3D_%d" % slot_idx
+	p.add_to_group(&"wildlife_voice")
+	p.set_meta(&"_spawner_home", self)
+	p.bus = bus_name
+	p.max_distance = 90.0
+	p.unit_size = 12.0
+	add_child(p)
+	return p
+
+func _setup_pool() -> void:
+	_players.clear()
+	for i: int in POOL_SIZE:
+		_players.append(_create_voice(i))
+
+func _acquire_pool_player() -> AudioStreamPlayer3D:
+	if _players.is_empty():
+		_setup_pool()
+	var slot: int = _next_player % _players.size()
+	_next_player += 1
+	var p: AudioStreamPlayer3D = _players[slot]
+	if p == null or not is_instance_valid(p):
+		p = _create_voice(slot)
+		_players[slot] = p
+	return p
+
+func reclaim_voice(voice: AudioStreamPlayer3D) -> void:
+	if voice == null or not is_instance_valid(voice):
+		return
+	voice.stop()
+	AudioManager.release_spatial_voice(voice)
+	if is_inside_tree() and voice.is_inside_tree() and voice.get_parent() != self:
+		voice.reparent(self, false)
+		voice.position = Vector3.ZERO
 
 func _load_banks() -> void:
 	for key: String in POOL_DEFS.keys():
@@ -127,45 +163,38 @@ func _try_spawn_oneshot() -> void:
 		if enc_val is float:
 			enclosure = float(enc_val)
 
-	if enclosure > 0.5 or AudioManager.is_muted():
+	if not WildlifeCallRules.can_emit_ambient_calls(enclosure, AudioManager.is_muted()):
 		return
+
 	var candidates: Array[Node3D] = []
 	for node in get_tree().get_nodes_in_group(&"wildlife_calls"):
 		var animal := node as Node3D
-		if not is_instance_valid(animal) or not animal.is_visible_in_tree() or animal.has_meta("escape"):
+		if animal == null or not is_instance_valid(animal) or not animal.is_visible_in_tree() or animal.has_meta("escape"):
 			continue
 		var dist := cam.global_position.distance_to(animal.global_position)
-		if dist > max_distance:
-			continue
-		var call_name := str(animal.get_meta("world_call"))
-		if call_name == "frog" and (night < 0.5 or dist < 6.0):
-			continue
-		if call_name == "owl" and night < 0.5:
-			continue
-		if call_name in ["bird", "seagull", "bee"] and night >= 0.5:
-			continue
-		if storm >= 0.4 and call_name in ["bird", "owl", "frog", "crow", "seagull", "bee"]:
-			continue
-		candidates.append(animal)
+		var call_name := str(animal.get_meta("world_call", ""))
+		if WildlifeCallRules.is_call_eligible(call_name, dist, max_distance, night, storm):
+			candidates.append(animal)
 	if candidates.is_empty():
 		return
+
 	var owner_node := candidates[_rng.randi() % candidates.size()]
-	var bank: Array = _banks.get(owner_node.get_meta("world_call"), [])
+	var call_key := str(owner_node.get_meta("world_call", ""))
+	var bank: Array = _banks.get(call_key, [])
 	if bank.is_empty():
 		return
 	var stream := bank[_rng.randi() % bank.size()] as AudioStream
 	if stream == null:
 		return
 
-	var slot := _next_player % _players.size()
-	if not is_instance_valid(_players[slot]):
-		return
-	var p := _players[slot]
-	_next_player += 1
+	var p: AudioStreamPlayer3D = _acquire_pool_player()
 	if p.get_parent() != owner_node:
 		p.reparent(owner_node, false)
 	p.position = Vector3.ZERO
+	if not AudioManager.request_spatial_voice(p, p.max_distance, WILDLIFE_VOICE_PRIORITY, &"wildlife"):
+		reclaim_voice(p)
+		return
 	p.stream = stream
 	p.pitch_scale = _rng.randf_range(0.92, 1.08)
-	p.volume_db = _rng.randf_range(-10.0, -6.0) - 24.0 * storm
+	p.volume_db = WildlifeCallRules.compute_call_volume_db(_rng.randf_range(-10.0, -6.0), storm)
 	p.play()

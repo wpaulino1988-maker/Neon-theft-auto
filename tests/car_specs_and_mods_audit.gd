@@ -1,0 +1,163 @@
+extends Node3D
+## Headless checks for CarSpecAndModHelper, VehicleHandlingConfig, and CarVehicle
+## mod-state / calibration contracts:
+## (a) All 17 REAL_SPECS entries have matching TORQUE_CAL and valid positive specs;
+## (b) Mid/rear-engine brake bias + drag calibration (McLaren F1) vs front-heavy cars;
+## (c) Top-speed governor fade window [0.985, 1.02] and nitrous cap scaling;
+## (d) VehicleHandlingConfig wet grip, wet brake, and progressive steering curves;
+## (e) Live CarVehicle get_mod_state / apply_mod_state round-trip, stage clamping,
+##     HP scaling, underglow toggling, and paint tinting (skipping transparent/dark).
+## Failures print "Assertion failed: ...".
+
+const EXPECTED_CHECKS := 20
+
+var _failures: int = 0
+var _checks: int = 0
+
+
+func _check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if not cond:
+		_failures += 1
+		push_error("Assertion failed: " + msg)
+
+
+func _ready() -> void:
+	var prev_started: bool = GameSession.started
+	var prev_paused: bool = GameSession.paused
+	GameSession.started = true
+	GameSession.paused = true
+
+	_audit_real_spec_tables()
+	_audit_catalog_and_tuning_math()
+	_audit_governor_and_handling_config()
+	await _audit_live_car_mod_state()
+
+	GameSession.started = prev_started
+	GameSession.paused = prev_paused
+	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
+	if _failures == 0:
+		print("PASS car_specs_and_mods_audit: %d checks" % _checks)
+	else:
+		print("FAIL car_specs_and_mods_audit: %d of %d checks failed" % [_failures, _checks])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _audit_real_spec_tables() -> void:
+	var specs: Dictionary = CarSpecAndModHelper.REAL_SPECS
+	var cals: Dictionary = CarSpecAndModHelper.TORQUE_CAL
+	_check(specs.size() == 17 and specs == CarVehicle.REAL_SPECS, "REAL_SPECS should contain all 17 catalog cars and alias onto CarVehicle (got %d)" % specs.size())
+	var all_valid: bool = true
+	for id: String in specs.keys():
+		var row: Array = specs[id] as Array
+		if row.size() != 6 or not cals.has(id):
+			all_valid = false
+			break
+		if float(row[0]) <= 0.0 or float(row[1]) <= 0.0 or float(row[2]) <= 0.0 or float(row[3]) <= 0.0 or float(row[4]) <= 0.0:
+			all_valid = false
+			break
+		if float(row[5]) <= 0.2 or float(row[5]) >= 0.8 or float(cals[id]) <= 0.0:
+			all_valid = false
+			break
+	_check(all_valid, "Every REAL_SPECS car must have 6 valid positive values and a matching TORQUE_CAL")
+	var f1_target: Dictionary = CarVehicle.real_accel_target("mclaren_f1_1993")
+	_check(is_equal_approx(float(f1_target.get("top_kmh", 0.0)), 386.0) and is_equal_approx(float(f1_target.get("seconds", 0.0)), 3.2),
+			"CarVehicle.real_accel_target returns real McLaren F1 figures")
+	var bus_target: Dictionary = CarVehicle.real_accel_target("town_bus")
+	_check(is_equal_approx(float(bus_target.get("kmh", 0.0)), 50.0) and CarVehicle.real_accel_target("nonexistent_id").is_empty(),
+			"town_bus targets 50 km/h and unknown IDs return empty Dictionary")
+
+
+func _audit_catalog_and_tuning_math() -> void:
+	var bus_cat: Dictionary = CarSpecAndModHelper.compute_catalog_physics("bus", "sedan", "town_bus", 9.5)
+	_check(is_equal_approx(float(bus_cat["vehicle_mass"]), 3800.0) and is_equal_approx(float(bus_cat["max_steer"]), 0.34),
+			"Bus catalog physics assigns heavy mass and 0.34 steer limit")
+	var exotic_cat: Dictionary = CarSpecAndModHelper.compute_catalog_physics("car", "sports", "mclaren_f1_1993", 4.3)
+	_check(is_equal_approx(float(exotic_cat["max_speed_mps"]), 62.0) and is_equal_approx(float(exotic_cat["max_torque"]), 760.0),
+			"Exotic catalog physics assigns exotic baseline speed and torque")
+
+	var f1_tune: Dictionary = CarSpecAndModHelper.compute_real_spec_tuning("mclaren_f1_1993", 0.34, 0.84, 7600.0, 3.65)
+	_check(is_equal_approx(float(f1_tune["coefficient_of_drag"]), 0.3 * 0.47) and is_equal_approx(float(f1_tune["max_torque"]), 651.0 * 0.830),
+			"McLaren F1 applies DRAG_CAL 0.47 and TORQUE_CAL 0.830")
+	_check(f1_tune["override_brake_bias"] == true and is_equal_approx(float(f1_tune["front_brake_bias"]), 0.62) and float(f1_tune["handbrake_bias_comp"]) > 1.0,
+			"Mid-engine McLaren F1 shifts brake bias forward and compensates handbrake")
+	_check(float(f1_tune["final_drive"]) < 3.65 and is_equal_approx(float(f1_tune["clutch_out_rpm"]), 2800.0),
+			"386 km/h McLaren F1 gets taller final drive and 2800 rpm clutch take-up")
+
+	var vic_tune: Dictionary = CarSpecAndModHelper.compute_real_spec_tuning("police_crown_vic", 0.34, 0.84, 7600.0, 3.65)
+	_check(vic_tune["override_brake_bias"] == false and is_equal_approx(float(vic_tune["coefficient_of_drag"]), 0.3) and is_equal_approx(float(vic_tune["final_drive"]), 3.65),
+			"Front-heavy Crown Vic keeps default brake split, 0.3 drag, and 3.65 final drive")
+
+
+func _audit_governor_and_handling_config() -> void:
+	var below: float = CarSpecAndModHelper.compute_governor_throttle(1.0, 40.0, 50.0, 1.0)
+	var mid: float = CarSpecAndModHelper.compute_governor_throttle(1.0, 50.0, 50.0, 1.0)
+	var capped: float = CarSpecAndModHelper.compute_governor_throttle(1.0, 51.5, 50.0, 1.0)
+	var boosted: float = CarSpecAndModHelper.compute_governor_throttle(1.0, 55.0, 50.0, 1.45)
+	_check(is_equal_approx(below, 1.0) and mid > 0.0 and mid < 1.0 and is_equal_approx(capped, 0.0) and is_equal_approx(boosted, 1.0),
+			"Governor holds full throttle below 98.5%, fades to 0 by 102%, and respects nitrous boost_mult")
+
+	var cfg := VehicleHandlingConfig.new()
+	_check(is_equal_approx(cfg.get_wet_grip_scale(0.0), 1.0) and is_equal_approx(cfg.get_wet_grip_scale(1.0), 0.68),
+			"VehicleHandlingConfig wet grip scales from 1.0 dry to 0.68 soaked")
+	_check(is_equal_approx(cfg.get_wet_brake_scale(0.5), 1.0) and is_equal_approx(cfg.get_wet_brake_scale(1.0), 0.87),
+			"VehicleHandlingConfig wet brake stays 1.0 up to 0.6 wetness and scales to 0.87 at 1.0")
+	_check(cfg.get_steer_limit(0.0) > cfg.get_steer_limit(22.5) and cfg.get_steer_limit(22.5) > cfg.get_steer_limit(45.0),
+			"VehicleHandlingConfig progressive steering tightens smoothly with speed")
+
+
+func _audit_live_car_mod_state() -> void:
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = PhysicsLayers.STATIC
+	floor_body.collision_mask = 0
+	var floor_cs := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(40.0, 1.0, 40.0)
+	floor_cs.shape = floor_box
+	floor_body.add_child(floor_cs)
+	add_child(floor_body)
+	floor_body.global_position = Vector3(0.0, -0.5, 0.0)
+
+	var car := CarVehicle.new()
+	car.model_id = ""
+	car.style = "sports"
+	car.position = Vector3(0.0, 0.3, 0.0)
+	add_child(car)
+	await get_tree().physics_frame
+
+	var base_power: float = car._base_power
+	var base_speed: float = car._base_max_speed
+	var base_torque: float = car._base_torque
+	var expected_stats: Dictionary = CarSpecAndModHelper.compute_perf_stats(
+		base_power, base_speed, base_torque, car.max_clutch_torque_ratio, 3.2, 1.0, 1.0,
+		{"engine": 3, "ecu": 2, "handling": 2, "brakes": 2, "armor": 2}
+	)
+
+	car.apply_mod_state({
+		"paint_hex": 0x22c55e,
+		"apply_paint": true,
+		"wheel_pack_id": "wheel_02",
+		"underglow_color": [0.18, 0.96, 0.48, 1.0],
+		"perf_stage": {"engine": 9, "ecu": 2, "handling": 2, "brakes": 2, "armor": 2},
+	})
+	_check(int(car.perf_stage["engine"]) == 3 and car.custom_painted and car.paint_hex == 0x22c55e and car.wheel_pack_id == "wheel_02",
+			"apply_mod_state clamps perf_stage to [0, 3] and persists paint + wheel_pack_id")
+	_check(is_equal_approx(car.engine_power, float(expected_stats["engine_power"]))
+			and is_equal_approx(car.max_speed_mps, float(expected_stats["max_speed_mps"]))
+			and is_equal_approx(car.max_torque, float(expected_stats["max_torque"])),
+			"Engine + ECU stages scale engine_power, max_speed_mps, and max_torque accurately")
+	_check(is_equal_approx(car._base_grip, 3.9) and is_equal_approx(car._brake_mult, 1.5),
+			"Handling + Brakes stage 2 raise grip to 3.9 and brake_mult to 1.5")
+	_check(is_equal_approx(car.max_hp, 1500.0) and is_equal_approx(car.hp, 1500.0),
+			"Armor stage 2 raises max_hp to 1500 and heals current hp by +500")
+	_check(car._underglow_light != null and car._underglow_light.visible and car._underglow_light.light_color.is_equal_approx(Color(0.18, 0.96, 0.48)),
+			"Underglow alpha > 0.05 creates and lights UnderglowLight with matching RGB")
+
+	var saved: Dictionary = car.get_mod_state()
+	car.apply_mod_state({"underglow_color": [0.0, 0.0, 0.0, 0.0], "perf_stage": {"engine": -2}})
+	_check(int(car.perf_stage["engine"]) == 0 and car._underglow_light != null and not car._underglow_light.visible and int(saved["paint_hex"]) == 0x22c55e,
+			"Negative perf_stage clamps to 0, zero alpha hides underglow, and get_mod_state preserves snapshot")
+
+	car.queue_free()
+	floor_body.queue_free()
+	await get_tree().process_frame

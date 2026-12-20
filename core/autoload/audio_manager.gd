@@ -1,15 +1,17 @@
 extends Node
 ## Bus-routed audio manager with pre-baked procedural WAV effects, CC0 combat
-## banks, 2D UI pool, and 3D spatial AudioStreamPlayer3D pool (zero runtime allocations).
+## banks, 2D UI pool, 3D spatial AudioStreamPlayer3D pool (zero runtime allocations),
+## and global SpatialVoiceLimiter for owner-attached world emitters.
 ## Includes dedicated PoliceRadio and Megaphone FX sub-buses routed into Voice.
 
-const MIX_RATE := 22050
+const MIX_RATE := ProceduralAudioSynth.MIX_RATE
 
 var _muted: bool = false
 var _players_2d: Array[AudioStreamPlayer] = []
 var _next_2d: int = 0
 var _players_3d: Array[AudioStreamPlayer3D] = []
 var _next_3d: int = 0
+var _voice_limiter := SpatialVoiceLimiter.new()
 
 var _ambient_player: AudioStreamPlayer
 var _weather_player: AudioStreamPlayer
@@ -52,7 +54,7 @@ func _ready() -> void:
 
 	_ambient_player = AudioStreamPlayer.new()
 	_ambient_player.bus = &"Ambient"
-	_ambient_player.stream = _drone([55.0, 82.5], 2.0, 0.35)
+	_ambient_player.stream = ProceduralAudioSynth.drone([55.0, 82.5], 2.0, 0.35)
 	_ambient_player.volume_db = -24.0
 	add_child(_ambient_player)
 
@@ -70,7 +72,7 @@ func _ready() -> void:
 
 	_jet_player = AudioStreamPlayer.new()
 	_jet_player.bus = &"Vehicles"
-	_jet_player.stream = _jet_loop(1.2, 0.72)
+	_jet_player.stream = ProceduralAudioSynth.jet_loop(1.2, 0.72)
 	_jet_player.volume_db = -16.0
 	add_child(_jet_player)
 
@@ -90,6 +92,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	set_cabin_muffle(false)
+	_voice_limiter.stop_all()
 	if _weather_tween != null:
 		_weather_tween.kill()
 	for p: AudioStreamPlayer in [_ambient_player, _weather_player, _weather_fading_out, _engine_player, _turbo_player, _jet_player]:
@@ -171,22 +174,22 @@ func _setup_buses() -> void:
 			_cabin_lpf_effect_indices.append(eidx)
 
 func _bake_procedural() -> void:
-	_streams["hit"] = _tone(180.0, 0.08, "sawtooth", 0.55)
-	_streams["ui_click"] = _tone(660.0, 0.04, "sine", 0.35)
-	_streams["coin"] = _tone(1040.0, 0.09, "square", 0.35)
-	_streams["explode"] = _noise(0.55, 0.9)
-	_streams["explode_low"] = _tone(72.0, 0.45, "sawtooth", 0.85)
-	_streams["siren"] = _tone(640.0, 0.22, "sine", 0.38)
-	_streams["splash"] = _noise(0.32, 0.55)
-	_streams["crash"] = _noise(0.28, 0.75)
-	_streams["jump"] = _tone(260.0, 0.09, "sine", 0.35)
-	_streams["gear"] = _tone(310.0, 0.28, "sawtooth", 0.32)
-	_streams["horn"] = _tone(415.0, 0.28, "sawtooth", 0.42)
-	_streams["repulsor"] = _tone(520.0, 0.22, "sawtooth", 0.55)
-	_streams["missile"] = _noise(0.45, 0.8)
-	_streams["radio_squelch"] = _radio_squelch(0.085, 0.42)
-	_streams["fm_static"] = _noise(0.22, 0.34)
-	_streams["radio_cut_click"] = _tone(1480.0, 0.045, "square", 0.32)
+	_streams["hit"] = ProceduralAudioSynth.tone(180.0, 0.08, "sawtooth", 0.55)
+	_streams["ui_click"] = ProceduralAudioSynth.tone(660.0, 0.04, "sine", 0.35)
+	_streams["coin"] = ProceduralAudioSynth.tone(1040.0, 0.09, "square", 0.35)
+	_streams["explode"] = ProceduralAudioSynth.noise(0.55, 0.9)
+	_streams["explode_low"] = ProceduralAudioSynth.tone(72.0, 0.45, "sawtooth", 0.85)
+	_streams["siren"] = ProceduralAudioSynth.tone(640.0, 0.22, "sine", 0.38)
+	_streams["splash"] = ProceduralAudioSynth.noise(0.32, 0.55)
+	_streams["crash"] = ProceduralAudioSynth.noise(0.28, 0.75)
+	_streams["jump"] = ProceduralAudioSynth.tone(260.0, 0.09, "sine", 0.35)
+	_streams["gear"] = ProceduralAudioSynth.tone(310.0, 0.28, "sawtooth", 0.32)
+	_streams["horn"] = ProceduralAudioSynth.tone(415.0, 0.28, "sawtooth", 0.42)
+	_streams["repulsor"] = ProceduralAudioSynth.tone(520.0, 0.22, "sawtooth", 0.55)
+	_streams["missile"] = ProceduralAudioSynth.noise(0.45, 0.8)
+	_streams["radio_squelch"] = ProceduralAudioSynth.radio_squelch(0.085, 0.42)
+	_streams["fm_static"] = ProceduralAudioSynth.noise(0.22, 0.34)
+	_streams["radio_cut_click"] = ProceduralAudioSynth.tone(1480.0, 0.045, "square", 0.32)
 
 func _load_combat_banks() -> void:
 	for k: String in ["pistol", "revolver", "smg", "rifle", "shotgun", "sniper", "repulsor"]:
@@ -223,24 +226,24 @@ func _load_vehicle_stream(stem: String, loop_enabled: bool) -> AudioStream:
 
 func _load_vehicle_audio() -> void:
 	var loop_fallbacks: Dictionary = {
-		"car_stock": ["car_stock_loop", _engine_loop.bind(1.2, 0.55)],
-		"car_sports": ["car_sports_loop", _engine_loop.bind(1.1, 0.58)],
-		"car_v8_muscle": ["car_v8_muscle_loop", _turbo_engine_loop.bind(1.2, 0.62)],
-		"car_exotic": ["car_exotic_loop", _bike_engine_loop.bind(1.0, 0.56)],
-		"car_truck_diesel": ["car_truck_diesel_loop", _boat_engine_loop.bind(1.4, 0.60)],
-		"car_ev": ["car_ev_loop", _ev_motor_loop.bind(1.0, 0.34)],
-		"car_turbo": ["car_turbo_loop", _turbo_engine_loop.bind(1.2, 0.62)],
-		"turbo_spool": ["turbo_spool_loop", _turbo_spool_loop.bind(1.0, 0.42)],
-		"bike_sport": ["bike_sport_loop", _bike_engine_loop.bind(1.0, 0.54)],
-		"bike_cruiser": ["bike_cruiser_loop", _turbo_engine_loop.bind(1.2, 0.56)],
-		"bike_scooter": ["bike_scooter_loop", _bike_engine_loop.bind(0.9, 0.44)],
-		"boat_outboard": ["boat_outboard_loop", _boat_engine_loop.bind(1.2, 0.55)],
-		"boat_diesel": ["boat_diesel_loop", _boat_engine_loop.bind(1.4, 0.58)],
-		"boat_quiet": ["boat_quiet_loop", _quiet_water_loop.bind(1.4, 0.30)],
-		"plane_jet": ["plane_jet_loop", _jet_loop.bind(1.2, 0.70)],
-		"plane_prop": ["plane_prop_loop", _heli_rotor_loop.bind(1.2, 0.58)],
-		"plane_hover": ["plane_hover_loop", _hover_hum_loop.bind(1.2, 0.42)],
-		"helicopter": ["heli_rotor_loop", _heli_rotor_loop.bind(1.2, 0.68)],
+		"car_stock": ["car_stock_loop", ProceduralAudioSynth.engine_loop.bind(1.2, 0.55)],
+		"car_sports": ["car_sports_loop", ProceduralAudioSynth.engine_loop.bind(1.1, 0.58)],
+		"car_v8_muscle": ["car_v8_muscle_loop", ProceduralAudioSynth.turbo_engine_loop.bind(1.2, 0.62)],
+		"car_exotic": ["car_exotic_loop", ProceduralAudioSynth.bike_engine_loop.bind(1.0, 0.56)],
+		"car_truck_diesel": ["car_truck_diesel_loop", ProceduralAudioSynth.boat_engine_loop.bind(1.4, 0.60)],
+		"car_ev": ["car_ev_loop", ProceduralAudioSynth.ev_motor_loop.bind(1.0, 0.34)],
+		"car_turbo": ["car_turbo_loop", ProceduralAudioSynth.turbo_engine_loop.bind(1.2, 0.62)],
+		"turbo_spool": ["turbo_spool_loop", ProceduralAudioSynth.turbo_spool_loop.bind(1.0, 0.42)],
+		"bike_sport": ["bike_sport_loop", ProceduralAudioSynth.bike_engine_loop.bind(1.0, 0.54)],
+		"bike_cruiser": ["bike_cruiser_loop", ProceduralAudioSynth.turbo_engine_loop.bind(1.2, 0.56)],
+		"bike_scooter": ["bike_scooter_loop", ProceduralAudioSynth.bike_engine_loop.bind(0.9, 0.44)],
+		"boat_outboard": ["boat_outboard_loop", ProceduralAudioSynth.boat_engine_loop.bind(1.2, 0.55)],
+		"boat_diesel": ["boat_diesel_loop", ProceduralAudioSynth.boat_engine_loop.bind(1.4, 0.58)],
+		"boat_quiet": ["boat_quiet_loop", ProceduralAudioSynth.quiet_water_loop.bind(1.4, 0.30)],
+		"plane_jet": ["plane_jet_loop", ProceduralAudioSynth.jet_loop.bind(1.2, 0.70)],
+		"plane_prop": ["plane_prop_loop", ProceduralAudioSynth.heli_rotor_loop.bind(1.2, 0.58)],
+		"plane_hover": ["plane_hover_loop", ProceduralAudioSynth.hover_hum_loop.bind(1.2, 0.42)],
+		"helicopter": ["heli_rotor_loop", ProceduralAudioSynth.heli_rotor_loop.bind(1.2, 0.68)],
 	}
 	for profile: String in loop_fallbacks.keys():
 		var spec: Array = loop_fallbacks[profile] as Array
@@ -254,7 +257,7 @@ func _load_vehicle_audio() -> void:
 		if s != null:
 			bov_bank.append(s)
 	if bov_bank.is_empty():
-		bov_bank.append(_turbo_bov_sfx(0.32, 0.65))
+		bov_bank.append(ProceduralAudioSynth.turbo_bov_sfx(0.32, 0.65))
 	_vehicle_oneshots["turbo_bov"] = bov_bank
 
 	var pop_bank: Array[AudioStream] = []
@@ -263,8 +266,27 @@ func _load_vehicle_audio() -> void:
 		if s != null:
 			pop_bank.append(s)
 	if pop_bank.is_empty():
-		pop_bank.append(_exhaust_pop_sfx(0.14, 0.72))
+		pop_bank.append(ProceduralAudioSynth.exhaust_pop_sfx(0.14, 0.72))
 	_vehicle_oneshots["exhaust_pop"] = pop_bank
+
+func _get_listener_pos() -> Vector3:
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam != null and is_instance_valid(cam):
+		return cam.global_position
+	return Vector3.INF
+
+func request_spatial_voice(player: AudioStreamPlayer3D, max_distance: float = 120.0,
+		priority: int = 0, category: StringName = &"world") -> bool:
+	if _muted:
+		return false
+	return _voice_limiter.request_voice(player, _get_listener_pos(), max_distance, priority, category)
+
+func release_spatial_voice(player: AudioStreamPlayer3D) -> void:
+	_voice_limiter.release_voice(player)
+
+func active_spatial_voice_count() -> int:
+	return _voice_limiter.active_count()
 
 func play_sfx(id: String, volume_db := -4.0, pitch := 1.0) -> void:
 	var key := id.to_lower()
@@ -310,7 +332,7 @@ func play_vehicle_call(vehicle: Node3D, id: String, pitch: float) -> void:
 		voice.unit_size = 10.0
 		voice.volume_db = -7.0
 		vehicle.add_child(voice)
-	if not voice.playing:
+	if not voice.playing and request_spatial_voice(voice, voice.max_distance, 2, &"vehicle_call"):
 		voice.stream = load(path)
 		voice.play()
 
@@ -319,6 +341,7 @@ func stop_vehicle_call(vehicle: Node) -> void:
 	var voice := vehicle.get_node_or_null("VehicleCall") as AudioStreamPlayer3D
 	if voice != null:
 		voice.stop()
+		release_spatial_voice(voice)
 
 
 func play_3d(id: String, world_pos: Vector3, volume_db := -2.0, pitch := 1.0) -> void:
@@ -403,7 +426,7 @@ func _set_weather_stream(s: AudioStream, vol: float) -> void:
 	if _weather_player.stream == s or _muted or not _weather_player.playing or _weather_player.stream == null:
 		if _weather_tween != null:
 			_weather_tween.kill()
-			_finish_weather_fade()
+		_finish_weather_fade()
 		_weather_player.stream = s
 		_weather_player.volume_db = vol
 		if not _muted and not _weather_player.playing:
@@ -560,6 +583,7 @@ func set_muted(m: bool) -> void:
 	_muted = m
 	AudioServer.set_bus_mute(0, _muted)
 	if _muted:
+		_voice_limiter.stop_all()
 		_ambient_player.stop()
 		if _weather_player != null:
 			_weather_player.stop()
@@ -570,219 +594,3 @@ func set_muted(m: bool) -> void:
 
 func is_muted() -> bool:
 	return _muted
-
-# ---------------- Procedural WAV Synth ----------------
-func _wav(data: PackedByteArray, loop := false) -> AudioStreamWAV:
-	var st := AudioStreamWAV.new()
-	st.format = AudioStreamWAV.FORMAT_16_BITS
-	st.mix_rate = MIX_RATE
-	st.stereo = false
-	st.data = data
-	if loop:
-		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		st.loop_begin = 0
-		st.loop_end = (data.size() >> 1) - 1
-	return st
-
-func _tone(freq: float, dur: float, wave: String, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var phase := 0.0
-	var inc := freq / MIX_RATE
-	for i in n:
-		var t := float(i) / float(n)
-		var env: float = pow(0.001, t)
-		var s := 0.0
-		match wave:
-			"square": s = 1.0 if fmod(phase, 1.0) < 0.5 else -1.0
-			"sawtooth": s = fmod(phase, 1.0) * 2.0 - 1.0
-			_: s = sin(phase * TAU)
-		phase += inc
-		data.encode_s16(i * 2, int(clampf(s * env * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, false)
-
-func _radio_squelch(dur: float, vol: float) -> AudioStreamWAV:
-	var n: int = int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i: int in n:
-		var t: float = float(i) / float(n)
-		var env: float = sin(t * PI)
-		var chirp: float = sin(TAU * 1180.0 * (float(i) / float(MIX_RATE))) * (0.65 if t < 0.45 else 0.0)
-		var static_burst: float = (randf() * 2.0 - 1.0) * 0.55
-		var s: float = (chirp + static_burst) * env * vol
-		data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32767.0))
-	return _wav(data, false)
-
-func _noise(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var prev := 0.0
-	for i in n:
-		var t := float(i) / float(n)
-		var env := pow(1.0 - t, 1.6)
-		var w := randf() * 2.0 - 1.0
-		prev = prev * 0.45 + w * 0.55
-		data.encode_s16(i * 2, int(clampf(prev * env * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, false)
-
-func _drone(freqs: Array, dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var s := 0.0
-		for f: float in freqs:
-			s += sin(float(i) / MIX_RATE * float(f) * TAU)
-		s /= float(freqs.size())
-		data.encode_s16(i * 2, int(clampf(s * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _engine_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var t := float(i) / MIX_RATE
-		var s := sin(TAU * 62.0 * t) * 0.55 + sin(TAU * 124.0 * t) * 0.28 + sin(TAU * 186.0 * t) * 0.17
-		data.encode_s16(i * 2, int(clampf(s * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _jet_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var brown := 0.0
-	for i in n:
-		var t := float(i) / MIX_RATE
-		brown = (brown + (randf() * 2.0 - 1.0) * 0.04) / 1.04
-		var whine := sin(TAU * 340.0 * t) * 0.14
-		var s := brown * 2.4 + whine
-		data.encode_s16(i * 2, int(clampf(s * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _turbo_engine_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var t := float(i) / MIX_RATE
-		var rumble := sin(TAU * 52.0 * t) * 0.48 + sin(TAU * 104.0 * t) * 0.30 + sin(TAU * 156.0 * t) * 0.16 + sin(TAU * 260.0 * t) * 0.09
-		var grit := (randf() * 2.0 - 1.0) * 0.04
-		data.encode_s16(i * 2, int(clampf((rumble + grit) * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _turbo_spool_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var prev := 0.0
-	for i in n:
-		var t := float(i) / MIX_RATE
-		var w := randf() * 2.0 - 1.0
-		prev = prev * 0.72 + w * 0.28
-		var whine := sin(TAU * 1120.0 * t) * 0.45 + sin(TAU * 2240.0 * t) * 0.20 + prev * 0.35
-		data.encode_s16(i * 2, int(clampf(whine * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _turbo_bov_sfx(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var hp := 0.0
-	var prev_w := 0.0
-	for i in n:
-		var t := float(i) / float(n)
-		var sec := float(i) / MIX_RATE
-		var env := pow(1.0 - t, 1.4) * (0.55 + 0.45 * absf(sin(TAU * 14.5 * sec)))
-		var w := randf() * 2.0 - 1.0
-		hp = 0.78 * (hp + w - prev_w)
-		prev_w = w
-		var whistle := sin(TAU * lerpf(1950.0, 920.0, t) * sec) * 0.24
-		data.encode_s16(i * 2, int(clampf((hp * 0.85 + whistle) * env * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, false)
-
-func _exhaust_pop_sfx(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var prev := 0.0
-	for i in n:
-		var t := float(i) / float(n)
-		var sec := float(i) / MIX_RATE
-		var env := pow(1.0 - t, 2.8)
-		var w := randf() * 2.0 - 1.0
-		prev = prev * 0.35 + w * 0.65
-		var thump := sin(TAU * lerpf(135.0, 48.0, t) * sec) * 0.65
-		data.encode_s16(i * 2, int(clampf((prev * 0.72 + thump) * env * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, false)
-
-func _bike_engine_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var t := float(i) / MIX_RATE
-		var s := sin(TAU * 115.0 * t) * 0.44 + sin(TAU * 230.0 * t) * 0.30 + sin(TAU * 345.0 * t) * 0.18 + (fmod(115.0 * t, 1.0) * 2.0 - 1.0) * 0.14
-		data.encode_s16(i * 2, int(clampf(s * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _boat_engine_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var brown := 0.0
-	for i in n:
-		var t := float(i) / MIX_RATE
-		brown = (brown + (randf() * 2.0 - 1.0) * 0.07) / 1.07
-		var chug := (0.75 + 0.25 * sin(TAU * 11.0 * t)) * (sin(TAU * 48.0 * t) * 0.52 + sin(TAU * 96.0 * t) * 0.26)
-		data.encode_s16(i * 2, int(clampf((chug + brown * 1.4) * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _heli_rotor_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var brown := 0.0
-	for i in n:
-		var t := float(i) / MIX_RATE
-		brown = (brown + (randf() * 2.0 - 1.0) * 0.08) / 1.08
-		var blade_env := 0.35 + 0.65 * pow(maxf(0.0, sin(TAU * 7.5 * t)), 3.0)
-		var thump := sin(TAU * 42.0 * t) * 0.45 + brown * 2.2
-		data.encode_s16(i * 2, int(clampf(thump * blade_env * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _ev_motor_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var t := float(i) / MIX_RATE
-		var s := sin(TAU * 280.0 * t) * 0.45 + sin(TAU * 560.0 * t) * 0.25 + sin(TAU * 840.0 * t) * 0.12
-		data.encode_s16(i * 2, int(clampf(s * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _hover_hum_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	for i in n:
-		var t := float(i) / MIX_RATE
-		var pulse := 0.85 + 0.15 * sin(TAU * 5.0 * t)
-		var s := (sin(TAU * 110.0 * t) * 0.42 + sin(TAU * 220.0 * t) * 0.28 + sin(TAU * 440.0 * t) * 0.16) * pulse
-		data.encode_s16(i * 2, int(clampf(s * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)
-
-func _quiet_water_loop(dur: float, vol: float) -> AudioStreamWAV:
-	var n := int(MIX_RATE * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var brown := 0.0
-	for i in n:
-		var t := float(i) / MIX_RATE
-		brown = (brown + (randf() * 2.0 - 1.0) * 0.05) / 1.05
-		var lap := 0.72 + 0.28 * sin(TAU * 2.5 * t)
-		data.encode_s16(i * 2, int(clampf(brown * 2.0 * lap * vol, -1.0, 1.0) * 32767.0))
-	return _wav(data, true)

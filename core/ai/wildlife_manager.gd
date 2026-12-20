@@ -176,7 +176,7 @@ func _create_animal(species: String) -> Node:
 
 
 func _set_animal_shadow(a: Node3D, enabled: bool) -> void:
-	if bool(a.get_meta("_shadow_on", true)) == enabled:
+	if (a.get_meta("_shadow_on", true) == true) == enabled:
 		return
 	a.set_meta("_shadow_on", enabled)
 	var pm: MeshInstance3D = a.get_meta("_primary_mesh", null) as MeshInstance3D
@@ -185,7 +185,7 @@ func _set_animal_shadow(a: Node3D, enabled: bool) -> void:
 
 
 func _set_animal_anim_paused(a: Node3D, paused: bool) -> void:
-	if bool(a.get_meta("_anim_paused", false)) == paused:
+	if (a.get_meta("_anim_paused", false) == true) == paused:
 		return
 	a.set_meta("_anim_paused", paused)
 	var ap: AnimationPlayer = a.get_meta("_cached_ap") as AnimationPlayer if a.has_meta("_cached_ap") else null
@@ -212,12 +212,25 @@ func _on_animal_acquire(n: Node) -> void:
 			ap.play(anim)
 
 
+func _detach_wildlife_voices(n: Node) -> void:
+	var voices: Array[AudioStreamPlayer3D] = []
+	for ch: Node in n.get_children():
+		if ch is AudioStreamPlayer3D and ch.is_in_group(&"wildlife_voice"):
+			voices.append(ch as AudioStreamPlayer3D)
+	for voice: AudioStreamPlayer3D in voices:
+		voice.stop()
+		AudioManager.release_spatial_voice(voice)
+		var home_var: Variant = voice.get_meta(&"_spawner_home", null)
+		if home_var is Node and is_instance_valid(home_var as Node):
+			var home := home_var as Node
+			if home.has_method("reclaim_voice"):
+				home.call("reclaim_voice", voice)
+
+
 func _on_animal_release(n: Node) -> void:
 	if n.is_in_group(&"wildlife_calls"):
 		n.remove_from_group(&"wildlife_calls")
-		for voice in n.get_children():
-			if voice is AudioStreamPlayer3D and voice.is_in_group(&"wildlife_voice"):
-				voice.stop()
+	_detach_wildlife_voices(n)
 	var escape := n.get_meta("escape", null) as Tween if n.has_meta("escape") else null
 	if escape != null:
 		escape.kill()
@@ -234,7 +247,7 @@ func _on_animal_release(n: Node) -> void:
 
 func _play_once(a: Node3D, clip: String) -> void:
 	var ap: AnimationPlayer = a.get_meta("_cached_ap") as AnimationPlayer if a.has_meta("_cached_ap") else null
-	if ap == null or not is_instance_valid(ap) or not ap.has_animation(clip) or bool(a.get_meta("_anim_paused", false)):
+	if ap == null or not is_instance_valid(ap) or not ap.has_animation(clip) or (a.get_meta("_anim_paused", false) == true):
 		return
 	var back: String = str(a.get_meta("_default_anim", ""))
 	ap.play(clip, 0.2)
@@ -340,10 +353,10 @@ func _move_airborne(delta: float) -> void:
 		a.rotation = Vector3(-0.08 * cos(t * 0.7), yaw, lerpf(a.rotation.z, roll, minf(1.0, delta * 3.0)))
 		# Songbirds and pigeons alternate flapping with short glides.
 		var glide_now: bool = st["kind"] != "bat" and fmod(t, 9.0) > 6.0
-		if glide_now != bool(st["glide"]):
+		if glide_now != (st["glide"] == true):
 			st["glide"] = glide_now
 			var ap: AnimationPlayer = a.get_meta("_cached_ap") as AnimationPlayer if a.has_meta("_cached_ap") else null
-			if ap != null and is_instance_valid(ap) and not bool(a.get_meta("_anim_paused", false)):
+			if ap != null and is_instance_valid(ap) and (a.get_meta("_anim_paused", false) != true):
 				var clip := "Glide" if glide_now else str(a.get_meta("_default_anim", ""))
 				if ap.has_animation(clip):
 					ap.play(clip, 0.4)
@@ -355,6 +368,7 @@ func _release_animal(a: Node3D) -> void:
 		var pool: NodePool = _species_pools[sp] as NodePool
 		pool.release(a)
 	else:
+		_detach_wildlife_voices(a)
 		a.queue_free()
 
 

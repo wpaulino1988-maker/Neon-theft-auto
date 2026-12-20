@@ -13,6 +13,15 @@ const GROUND_RECOVER_COOLDOWN_S := 0.5
 const GROUND_RECOVER_POLL_INTERVAL := 0.15
 const VehicleHandlingConfigScript := preload("res://modules/vehicle/vehicle_handling_config.gd")
 
+const REAL_SPECS := CarSpecAndModHelper.REAL_SPECS
+const DRAG_CAL := CarSpecAndModHelper.DRAG_CAL
+const TORQUE_CAL := CarSpecAndModHelper.TORQUE_CAL
+const WET_BRAKE_SCALE := CarSpecAndModHelper.WET_BRAKE_SCALE
+const WET_TRACTION_SCALE := CarSpecAndModHelper.WET_TRACTION_SCALE
+const EXOTIC_IDS := CarSpecAndModHelper.EXOTIC_IDS
+const GOVERNOR_FADE_START := CarSpecAndModHelper.GOVERNOR_FADE_START
+const GOVERNOR_FADE_END := CarSpecAndModHelper.GOVERNOR_FADE_END
+
 @export var display_name := "Sports Coupe"
 @export var model_id := ""
 @export var style := "sports" # sedan | coupe | sports | suv | hyper | f1 | tank
@@ -69,68 +78,6 @@ var _sensor_active: bool = true
 var _nitro_unlocked: bool = false
 var _ground_recover_cd: float = 0.0
 var _ground_check_accum: float = 0.0
-
-## Real-world figures per catalog car (Will, 2026-12-20: "vehicle speed must match real life").
-## [top speed km/h, 0-target seconds, target km/h, curb mass kg, peak torque Nm, front weight share]
-## Top speed sets max_speed_mps and the final drive (top gear reaches it near the red line);
-## mass and torque come from the real car, then TORQUE_CAL scales torque so the game car
-## hits the real 0-target time on the runway (tests/demo/handling.gd measures it).
-const REAL_SPECS := {
-	"audi_r8_v10": [324.0, 3.5, 100.0, 1595.0, 560.0, 0.42],
-	"bmw_e34": [235.0, 7.6, 100.0, 1500.0, 305.0, 0.52],
-	"bmw_e36_m3": [250.0, 5.5, 100.0, 1460.0, 350.0, 0.51],
-	"bmw_m3_e30": [235.0, 6.7, 100.0, 1200.0, 240.0, 0.50],
-	"gmc_motorhome": [145.0, 18.0, 100.0, 5400.0, 515.0, 0.45],
-	"lamborghini_countach": [355.0, 2.8, 100.0, 1595.0, 720.0, 0.43],
-	"mclaren_f1_1993": [386.0, 3.2, 100.0, 1140.0, 651.0, 0.42],
-	"mercedes_maybach_2022": [250.0, 4.8, 100.0, 2300.0, 700.0, 0.52],
-	"oldsmobile_cutlass_71": [185.0, 9.0, 100.0, 1600.0, 461.0, 0.55],
-	"police_crown_vic": [208.0, 8.5, 100.0, 1880.0, 389.0, 0.55],
-	"porsche_911_930": [250.0, 5.5, 100.0, 1140.0, 343.0, 0.38],
-	"porsche_911_carrera_4s": [306.0, 3.6, 100.0, 1565.0, 530.0, 0.38],
-	"tesla_model_3": [225.0, 5.6, 100.0, 1730.0, 450.0, 0.48],
-	"town_bus": [100.0, 11.0, 50.0, 11500.0, 1600.0, 0.35],
-	"toyota_ae86": [195.0, 8.5, 100.0, 940.0, 149.0, 0.53],
-	"toyota_celica": [245.0, 5.9, 100.0, 1380.0, 304.0, 0.60],
-	"toyota_hilux": [175.0, 10.0, 100.0, 2100.0, 500.0, 0.55],
-}
-## Air drag scale for cars whose real top speed is past what their real power reaches
-## against GEVP's shared drag and rolling resistance (that rolling resistance grows with
-## speed squared and is several times a real tyre's above 300 km/h). The McLaren F1 stalled
-## at 301 of 386 km/h at full power (2026-12-20). Only drag changes, so 0-100 stays the same.
-const DRAG_CAL := {
-	"mclaren_f1_1993": 0.47,
-}
-## Measured torque scale per model so the game car matches its real 0-target time
-## (from tools: demo_audit -Stage Handling with HANDLING_CALIBRATE=1). 1.0 = not yet measured.
-const TORQUE_CAL := {
-	"audi_r8_v10": 1.048, # 0-100 3.50 s (real 3.5)
-	"bmw_e34": 0.928, # 0-100 7.72 s (real 7.6)
-	"bmw_e36_m3": 1.036, # 0-100 5.48 s (real 5.5)
-	"bmw_m3_e30": 1.122, # 0-100 6.78 s (real 6.7)
-	"gmc_motorhome": 0.750, # 0-100 17.83 s (real 18.0)
-	"lamborghini_countach": 1.036, # 0-100 2.82 s (real 2.8)
-	"mclaren_f1_1993": 0.830, # 0-100 3.15 s (real 3.2)
-	"mercedes_maybach_2022": 0.813, # 0-100 4.87 s (real 4.8)
-	"oldsmobile_cutlass_71": 0.553, # 0-100 9.27 s (real 9.0)
-	"police_crown_vic": 0.767, # 0-100 8.37 s (real 8.5)
-	"porsche_911_930": 0.891, # 0-100 5.62 s (real 5.5)
-	"porsche_911_carrera_4s": 1.065, # 0-100 3.58 s (real 3.6)
-	"tesla_model_3": 0.902, # 0-100 5.50 s (real 5.6)
-	"town_bus": 0.392, # 0-50 10.87 s (real 11.0)
-	"toyota_ae86": 1.331, # 0-100 8.67 s (real 8.5)
-	"toyota_celica": 1.127, # 0-100 5.77 s (real 5.9)
-	"toyota_hilux": 0.581, # 0-100 10.08 s (real 10.0)
-}
-## Wet road: braking and traction fall off along with cornering grip (real tyres lose
-## roughly a third of their grip on a soaked road).
-const WET_BRAKE_SCALE := 0.68
-const WET_TRACTION_SCALE := 0.70
-
-const EXOTIC_IDS := [
-	"audi_r8_v10", "lamborghini_countach",
-	"mclaren_f1_1993", "porsche_911_carrera_4s", "porsche_911_930"
-]
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -282,7 +229,7 @@ func _ensure_handling_config() -> void:
 		cfg.set("steer_angle_high_speed", max_steer * 0.24)
 		cfg.set("base_lateral_grip", _base_grip)
 		handling_config = cfg
-	_nitro_unlocked = bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
+	_nitro_unlocked = (handling_config.get("nitro_unlocked") == true) if handling_config != null else false
 
 func _update_wetness(delta: float) -> void:
 	_wetness_accum += delta
@@ -399,84 +346,10 @@ func _can_auto_sleep() -> bool:
 	return contacts >= 3
 
 func _apply_catalog_physics(entry: Dictionary) -> void:
-	var cat := str(entry.get("category", "car"))
-	var custom_power := not is_equal_approx(engine_power, DEFAULT_ENGINE_POWER)
-	var custom_speed := not is_equal_approx(max_speed_mps, DEFAULT_MAX_SPEED_MPS)
-	if cat == "bus" or (cat == "truck" and _size_m.z > 6.0):
-		vehicle_mass = 3800.0
-		max_torque = 960.0
-		motor_moment = 0.55
-		front_torque_split = 0.30
-		if not custom_power:
-			engine_power = 9200.0
-		if not custom_speed:
-			max_speed_mps = 34.0
-		max_steer = 0.34
-	elif cat == "truck" or style == "suv":
-		vehicle_mass = 1950.0
-		max_torque = 620.0
-		motor_moment = 0.50
-		front_torque_split = 0.45
-		if not custom_power:
-			engine_power = 5200.0
-		if not custom_speed:
-			max_speed_mps = 43.0
-	elif model_id in EXOTIC_IDS:
-		vehicle_mass = 1320.0
-		max_torque = 760.0
-		motor_moment = 0.45
-		front_torque_split = 0.42
-		if not custom_power:
-			engine_power = 6400.0
-		if not custom_speed:
-			max_speed_mps = 62.0
-	else:
-		vehicle_mass = 1420.0
-		max_torque = 520.0
-		motor_moment = 0.45
-		front_torque_split = 0.38
-		if not custom_power:
-			engine_power = 4100.0
-		if not custom_speed:
-			max_speed_mps = 46.0
+	CarSpecAndModHelper.apply_catalog_physics(self, entry)
 
-## Real top speed, mass, torque and weight balance for catalog cars in REAL_SPECS.
-## Runs after the wheels exist (the final drive needs the real tyre radius) and before
-## _ready() captures the base values, so garage upgrades still scale from these.
 func _apply_real_specs() -> void:
-	if not REAL_SPECS.has(model_id):
-		return
-	var spec: Array = REAL_SPECS[model_id]
-	var top_mps := float(spec[0]) / 3.6
-	max_speed_mps = top_mps
-	vehicle_mass = float(spec[3])
-	max_torque = float(spec[4]) * float(TORQUE_CAL.get(model_id, 1.0))
-	front_weight_distribution = float(spec[5])
-	coefficient_of_drag = 0.3 * float(DRAG_CAL.get(model_id, 1.0))
-	# Brake balance: GEVP sets it from static spring load, which put mid and rear-engine cars
-	# near 50/50, so the rear tyres locked first as weight moved forward and the McLaren
-	# swung sideways under hard braking. Real cars this light at the front run more front
-	# brake; add the share that moves forward under hard braking. Front-heavy cars keep
-	# GEVP's split.
-	if front_weight_distribution < 0.45:
-		var gevp_front := 0.6 * front_weight_distribution / (0.6 * front_weight_distribution + 0.4 * (1.0 - front_weight_distribution))
-		front_brake_bias = front_weight_distribution + 0.2
-		# GEVP scales the handbrake by the rear brake share, so keep the handbrake as strong
-		# as before (a weaker one let the starter McLaren roll on in the boot check).
-		_handbrake_bias_comp = (1.0 - gevp_front) / (1.0 - front_brake_bias)
-	# Launch: with real torque and mass, an 1250 rpm clutch take-up bogged the engine to
-	# idle, the clutch let go, revved, grabbed and bogged again, so a 7.6 s car took
-	# 17 s or 5 s depending on a few Nm. Real cars slip the clutch higher up the rev range.
-	clutch_out_rpm = 2800.0
-	# The shared gearbox tops out near 300 km/h on a typical tyre. Only cars faster
-	# than that get a taller final drive; slower cars keep the shared gearing and the
-	# governor caps them. TORQUE_CAL was measured with this gearing.
-	# All 13 real-spec cars reach their real top speed within 5% with this gearing
-	# (handling run 2026-12-20, after the governor and wheel-spin fixes).
-	var radius := maxf(0.22, rear_tire_radius)
-	var top_ratio := float(gear_ratios[gear_ratios.size() - 1]) if not gear_ratios.is_empty() else 0.84
-	var needed := (max_rpm * 0.94 / 60.0) * TAU * radius / (top_ratio * top_mps * 1.04)
-	final_drive = minf(final_drive, needed)
+	CarSpecAndModHelper.apply_real_specs(self)
 
 ## GEVP's automatic only upshifts once the speed-based rpm passes the red line. A car
 ## whose wheels slip a little at high rpm never gets there: the engine sits just under
@@ -490,111 +363,21 @@ func _assist_upshift() -> void:
 	if delta_time - last_shift_delta_time > maxf(shift_time, 0.35):
 		shift(1)
 
-## The real 0-target figure for this car, or {} if it has none: {seconds, kmh}.
+## The real 0-target figure for this car, or {} if it has none: {top_kmh, seconds, kmh}.
 static func real_accel_target(id: String) -> Dictionary:
-	if not REAL_SPECS.has(id):
-		return {}
-	var spec: Array = REAL_SPECS[id]
-	return {"top_kmh": float(spec[0]), "seconds": float(spec[1]), "kmh": float(spec[2])}
+	return CarSpecAndModHelper.real_accel_target(id)
 
 func get_mod_state() -> Dictionary:
-	return {
-		"model_id": model_id,
-		"paint_hex": paint_hex,
-		"custom_painted": custom_painted,
-		"wheel_pack_id": wheel_pack_id,
-		"wheel_pack_glb": wheel_pack_glb,
-		"underglow_color": [underglow_color.r, underglow_color.g, underglow_color.b, underglow_color.a],
-		"perf_stage": perf_stage.duplicate(),
-	}
+	return CarSpecAndModHelper.get_mod_state(self)
 
 func apply_mod_state(state: Dictionary) -> void:
-	if state.has("paint_hex"):
-		var new_hex := int(state["paint_hex"])
-		var force_paint := bool(state.get("apply_paint", false)) or bool(state.get("custom_painted", false))
-		if new_hex != paint_hex or force_paint:
-			paint_hex = new_hex
-			custom_painted = true
-			_apply_paint_tint(paint_hex)
-	if state.has("wheel_pack_id"):
-		wheel_pack_id = str(state["wheel_pack_id"])
-	if state.has("wheel_pack_glb"):
-		var new_glb := str(state["wheel_pack_glb"])
-		if new_glb != wheel_pack_glb and model_id != "" and get_node_or_null("BodyVisual") != null:
-			wheel_pack_glb = new_glb
-			VehicleVisuals.apply_wheel_pack(self, model_id, wheel_pack_glb)
-		else:
-			wheel_pack_glb = new_glb
-	if state.has("underglow_color") and state["underglow_color"] is Array:
-		var uc: Array = state["underglow_color"]
-		if uc.size() >= 4:
-			underglow_color = Color(float(uc[0]), float(uc[1]), float(uc[2]), float(uc[3]))
-	if state.has("perf_stage") and state["perf_stage"] is Dictionary:
-		for k: String in perf_stage.keys():
-			if (state["perf_stage"] as Dictionary).has(k):
-				perf_stage[k] = clampi(int(state["perf_stage"][k]), 0, 3)
-
-	var eng_s := int(perf_stage.get("engine", 0))
-	var ecu_s := int(perf_stage.get("ecu", 0))
-	var hnd_s := int(perf_stage.get("handling", 0))
-	var brk_s := int(perf_stage.get("brakes", 0))
-	var arm_s := int(perf_stage.get("armor", 0))
-	var base_lat_grip := float(handling_config.get("base_lateral_grip")) if handling_config != null else 3.2
-	var cfg_accel := float(handling_config.get("accel_mult")) if handling_config != null else 1.0
-	var cfg_speed := float(handling_config.get("speed_mult")) if handling_config != null else 1.0
-	_nitro_unlocked = bool(handling_config.get("nitro_unlocked")) if handling_config != null else false
-	# ECU stages used to only scale nitrous (useless without it); they now add a little
-	# power and top speed of their own on top of the engine stages.
-	engine_power = _base_power * (1.0 + 0.10 * float(eng_s) + 0.04 * float(ecu_s)) * cfg_accel
-	max_speed_mps = _base_max_speed * (1.0 + 0.05 * float(eng_s) + 0.03 * float(ecu_s)) * cfg_speed
-	max_torque = _base_torque * (1.0 + 0.12 * float(eng_s) + 0.04 * float(ecu_s)) * cfg_accel
-	max_clutch_torque = max_torque * max_clutch_torque_ratio
-	_boost_mult = 1.45 * (1.0 + 0.15 * float(ecu_s))
-	_base_grip = base_lat_grip + 0.35 * float(hnd_s)
-	_brake_mult = 1.0 + 0.25 * float(brk_s)
-	brake_force_multiplier = _brake_mult
-	if is_ready:
-		calculate_brake_force()
-	var old_max := max_hp
-	max_hp = 1000.0 + 250.0 * float(arm_s)
-	if max_hp > old_max:
-		hp += (max_hp - old_max)
-	_sync_underglow()
+	CarSpecAndModHelper.apply_mod_state(self, state)
 
 func _apply_paint_tint(hex_val: int) -> void:
-	if _visual == null:
-		return
-	var col := Build.hex(hex_val)
-	for ch in _visual.find_children("*", "MeshInstance3D", true, false):
-		var mi := ch as MeshInstance3D
-		if mi.mesh == null:
-			continue
-		for surf_idx in mi.mesh.get_surface_count():
-			var mat := mi.get_active_material(surf_idx)
-			if mat is StandardMaterial3D:
-				var sm := mat as StandardMaterial3D
-				if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-					continue
-				if sm.albedo_color.get_luminance() < 0.14:
-					continue
-				var dup := sm.duplicate() as StandardMaterial3D
-				dup.albedo_color = col
-				mi.set_surface_override_material(surf_idx, dup)
+	CarSpecAndModHelper.apply_paint_tint(_visual, hex_val)
 
 func _sync_underglow() -> void:
-	if underglow_color.a <= 0.05:
-		if _underglow_light != null and is_instance_valid(_underglow_light):
-			_underglow_light.visible = false
-		return
-	if _underglow_light == null or not is_instance_valid(_underglow_light):
-		_underglow_light = OmniLight3D.new()
-		_underglow_light.name = "UnderglowLight"
-		_underglow_light.position = Vector3(0.0, 0.25, 0.0)
-		_underglow_light.omni_range = 4.8
-		_underglow_light.light_energy = 2.6
-		add_child(_underglow_light)
-	_underglow_light.visible = true
-	_underglow_light.light_color = Color(underglow_color.r, underglow_color.g, underglow_color.b)
+	CarSpecAndModHelper.sync_underglow(self)
 
 func repair_full() -> void:
 	wrecked = false
@@ -951,21 +734,9 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		brake_input = 0.08 if spd < 2.0 else 0.0
 	_apply_top_speed_governor(fwd_speed)
 
-## GEVP has no top-speed setting: every car shared the same gearbox, so a bus could
-## run with a sports car and the "+top speed" upgrades changed nothing. Fade the
-## throttle out between GOVERNOR_FADE_START and GOVERNOR_FADE_END of this car's
-## max_speed_mps (class value x engine / ECU stages x Street Tune; nitrous raises the cap
-## while it burns). The fade used to start at 92%, where drag balanced the faded throttle,
-## so every real-spec car topped out about 6% under its real top speed.
-const GOVERNOR_FADE_START := 0.985
-const GOVERNOR_FADE_END := 1.02
-
 func _apply_top_speed_governor(fwd_speed: float) -> void:
 	if throttle_input <= 0.0 or current_gear <= 0:
 		return
-	var cap := max_speed_mps * (_boost_mult if _boost_active else 1.0)
-	if cap <= 1.0:
-		return
-	var over := (fwd_speed - cap * GOVERNOR_FADE_START) / (cap * (GOVERNOR_FADE_END - GOVERNOR_FADE_START))
-	if over > 0.0:
-		throttle_input *= clampf(1.0 - over, 0.0, 1.0)
+	throttle_input = CarSpecAndModHelper.compute_governor_throttle(
+		throttle_input, fwd_speed, max_speed_mps, _boost_mult if _boost_active else 1.0
+	)
