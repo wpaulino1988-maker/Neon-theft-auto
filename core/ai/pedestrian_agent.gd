@@ -25,6 +25,14 @@ var gender_override: int = -1
 var model_kind_override: String = ""
 var pursuit_target: Vector3 = Vector3.ZERO
 var has_pursuit_target: bool = false
+## Police on foot hold PURSUIT_STANDOFF_M off the player; PoliceModule sets close_in on the
+## nearest one when the player stands still, so they walk in to arrest range.
+const PURSUIT_STANDOFF_M := 10.0
+const ARREST_STANDOFF_M := 2.5
+var close_in: bool = false
+
+func standoff_distance() -> float:
+	return ARREST_STANDOFF_M if close_in else PURSUIT_STANDOFF_M
 var _walk_speed := 1.85
 ## Walk-speed multiplier set by PedestrianManager (people hurry in the rain).
 var hurry := 1.0
@@ -172,6 +180,7 @@ func reset_pooled_state() -> void:
 	hurry = 1.0
 	has_pursuit_target = false
 	pursuit_target = Vector3.ZERO
+	close_in = false
 	velocity = Vector3.ZERO
 	collision_layer = PhysicsLayers.NPC
 	collision_mask = PhysicsLayers.NPC_MASK
@@ -591,7 +600,7 @@ func _physics_process(delta: float) -> void:
 		if not is_civilian and has_pursuit_target:
 			var to_p1 := pursuit_target - global_position
 			to_p1.y = 0.0
-			if to_p1.length_squared() > 10.0 * 10.0:
+			if to_p1.length_squared() > standoff_distance() * standoff_distance():
 				dir1 = to_p1
 				spd1 = 4.2
 			else:
@@ -646,7 +655,7 @@ func _physics_process(delta: float) -> void:
 	elif not is_civilian and has_pursuit_target:
 		var to_p := pursuit_target - global_position
 		to_p.y = 0.0
-		if to_p.length_squared() > 10.0 * 10.0:
+		if to_p.length_squared() > standoff_distance() * standoff_distance():
 			dir = to_p
 			spd = 4.2
 		else:

@@ -20,6 +20,9 @@ var completed_jobs: int = 0
 var owned_upgrades: Dictionary = {}
 
 var _save_queued: bool = false
+## Where the profile is kept. Headless runs never write the player's real profile; a test
+## that points this somewhere else (tests/demo/playtest.gd) may save and load there.
+var save_path: String = SAVE_PATH
 
 func _ready() -> void:
 	add_to_group(&"player_economy")
@@ -65,16 +68,16 @@ func _flush_save() -> void:
 	save_profile()
 
 func save_profile() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" and save_path == SAVE_PATH:
 		return
 	var payload: Dictionary = {
 		"cash": GameSession.cash,
 		"completed_jobs": completed_jobs,
 		"owned_upgrades": owned_upgrades,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
-		push_warning("PlayerEconomy: failed to open %s for writing" % SAVE_PATH)
+		push_warning("PlayerEconomy: failed to open %s for writing" % save_path)
 		return
 	f.store_string(JSON.stringify(payload, "\t"))
 	f.close()
@@ -83,8 +86,8 @@ func load_profile() -> void:
 	completed_jobs = 0
 	owned_upgrades = {}
 	var loaded_cash: int = DEFAULT_CASH
-	if FileAccess.file_exists(SAVE_PATH):
-		var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if FileAccess.file_exists(save_path):
+		var f := FileAccess.open(save_path, FileAccess.READ)
 		if f != null:
 			var raw := f.get_as_text()
 			f.close()

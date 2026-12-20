@@ -6,7 +6,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 
-const EXPECTED_CHECKS := 39
+const EXPECTED_CHECKS := 42
 
 var _failures := 0
 var _checks := 0
@@ -41,6 +41,7 @@ func _ready() -> void:
 	await _audit_stand_down()
 	await _audit_review_cases()
 	await _audit_knockdown_witness()
+	await _audit_arrest_close_in()
 	await _audit_process_cool_off()
 
 	_police.clear_wanted()
@@ -312,6 +313,45 @@ func _audit_knockdown_witness() -> void:
 	_clear_peds()
 	GameSession.active_pawn = prev_pawn
 	car.queue_free()
+	await get_tree().process_frame
+
+
+## Officers on foot hold about 10 m off a moving player, but busting needs 4 m: a player who
+## stops (on foot, standing still, in sight) gets the nearest officer walking in to arrest.
+func _audit_arrest_close_in() -> void:
+	var pawn := CharacterBody3D.new()
+	add_child(pawn)
+	pawn.global_position = Vector3(0.0, 0.0, 0.0)
+	var prev_pawn: Node3D = GameSession.active_pawn
+	GameSession.active_pawn = pawn
+	var near := PedestrianAgent.new()
+	add_child(near)
+	near.is_civilian = false
+	near.global_position = Vector3(10.0, 0.0, 0.0)
+	var far := PedestrianAgent.new()
+	add_child(far)
+	far.is_civilian = false
+	far.global_position = Vector3(0.0, 0.0, 25.0)
+	_police._officers.append(near)
+	_police._officers.append(far)
+	_police._spawn_timer = -1000.0 # no extra officers spawned during this check
+	_police.report_crime(1, pawn.global_position)
+	pawn.velocity = Vector3(5.0, 0.0, 0.0)
+	_police.set("_los_accum", 1.0)
+	_police._process(0.1)
+	_check(not near.close_in and not far.close_in, "officers keep their distance from a player on the move")
+	pawn.velocity = Vector3.ZERO
+	_police.set("_los_accum", 1.0)
+	_police._process(0.1)
+	_check(near.close_in and not far.close_in, "the nearest officer walks in on a player standing still")
+	_check(near.standoff_distance() < PoliceModuleScript.BUST_OFFICER_DIST and far.standoff_distance() >= 9.0,
+		"an officer walking in stops inside busting range (%.1f m)" % near.standoff_distance())
+	_police._officers.clear()
+	_police.clear_wanted()
+	near.queue_free()
+	far.queue_free()
+	GameSession.active_pawn = prev_pawn
+	pawn.queue_free()
 	await get_tree().process_frame
 
 

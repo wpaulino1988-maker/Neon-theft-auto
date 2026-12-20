@@ -1,7 +1,7 @@
 # Run through demo_audit.cmd. Each stage has a fresh Godot process and user://.
 [CmdletBinding()]
 param(
-    [ValidateSet("All", "Boot", "Roads", "Vehicles", "Population", "Framing", "Profiles", "Legacy", "Gallery", "Handling", "Drive", "Camera", "Traffic")]
+    [ValidateSet("All", "Boot", "Roads", "Vehicles", "Population", "Framing", "Profiles", "Legacy", "Gallery", "Handling", "Drive", "Camera", "Traffic", "Playtest")]
     [string]$Stage = "All",
     [ValidateRange(1, 2147483647)][int]$Seed = 41729,
     [ValidateRange(1, 3600)][int]$BootTimeoutSec = 90,
@@ -251,6 +251,8 @@ try {
     if ($Stage -eq "Camera") { Invoke-AuditStage -Name "camera" -Probe "camera" -Limit ([Math]::Max($TimeoutSec, 900)) }
     # Sprint 07 traffic flow at five city stops (stuck cars, red-light waits, gridlock), opt-in: not part of All.
     if ($Stage -eq "Traffic") { Invoke-AuditStage -Name "traffic" -Probe "traffic" -Limit ([Math]::Max($TimeoutSec, 900)) }
+    # Sprint 10 scripted playtest of the whole loop, day/clear and night/rain, opt-in: not part of All.
+    if ($Stage -eq "Playtest") { Invoke-AuditStage -Name "playtest" -Probe "playtest" -Limit ([Math]::Max($TimeoutSec, 900)) }
     if ($Stage -in "All", "Framing") {
         foreach ($size in "1280x720", "1570x890", "1024x768") {
             Invoke-AuditStage -Name "framing_$size" -Probe "framing" -Resolution $size

@@ -575,6 +575,7 @@ func _process(delta: float) -> void:
 	for o in _officers:
 		o.pursuit_target = pursue_pos
 		o.has_pursuit_target = pursue_pos != Vector3.ZERO
+	_pick_arresting_officer(pawn, pawn_pos)
 
 	var in_vehicle := _is_player_in_vehicle()
 	_spawn_timer += delta
@@ -610,6 +611,25 @@ func _process(delta: float) -> void:
 
 ## Busted: player (nearly) stopped with a cruiser alongside, or an officer at arm's length on foot.
 ## Returns true when the player was busted this frame.
+## Officers on foot hold about 10 m off a moving player, but busting needs BUST_OFFICER_DIST:
+## when the player stands still on foot in sight, the nearest officer walks in to arrest.
+func _pick_arresting_officer(pawn: Node3D, pawn_pos: Vector3) -> void:
+	var spd := (pawn as CharacterBody3D).velocity.length() if pawn is CharacterBody3D else INF
+	var still := has_los and not _is_player_in_vehicle() and spd < BUST_SPEED_MPS \
+		and not _bust_paused_for_dialogue and not GameSession.godmode
+	var nearest: PedestrianAgent = null
+	var best := INF
+	if still:
+		for o in _officers:
+			if is_instance_valid(o):
+				var d2 := o.global_position.distance_squared_to(pawn_pos)
+				if d2 < best:
+					best = d2
+					nearest = o
+	for o in _officers:
+		if is_instance_valid(o):
+			o.close_in = o == nearest
+
 func _step_bust_check(delta: float, pawn: Node3D) -> bool:
 	if GameSession.godmode or _bust_paused_for_dialogue:
 		_bust_timer = 0.0
