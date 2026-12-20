@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/camera_rig_audit.gd" id="1_audit"]
+
+[node name="CameraRigAudit" type="Node3D"]
+script = ExtResource("1_audit")

@@ -3,7 +3,7 @@ extends Node3D
 ## Unified SpringArm3D camera rig for on-foot, all 5 vehicle classes, and Exo-Suit.
 ## - Wall-safe SpringArm3D collision mask = PhysicsLayers.CAMERA_MASK (TERRAIN | STATIC; excludes PROP).
 ## - Supports seamless 3rd-person & 1st-person toggle (`V` / Right-Stick click).
-## - Free mouse/stick orbit while driving with smooth auto-follow after 2.2s idle.
+## - Free mouse/stick orbit while driving with smooth auto-follow after 1.2s idle.
 ## - Dynamic speed FOV and trauma-based screen shake.
 
 @export_group("Dynamic Driving Camera")
@@ -68,13 +68,7 @@ func _ready() -> void:
 func _apply_graphics_quality() -> void:
 	if _camera == null:
 		return
-	match SettingsManager.get_effective_quality():
-		"low":
-			_camera.far = 800.0
-		"high":
-			_camera.far = 2400.0
-		_:
-			_camera.far = 1400.0
+	_camera.far = CameraChaseMath.compute_far_clip(SettingsManager.get_effective_quality())
 
 func _on_pawn_changed(new_pawn: Node3D) -> void:
 	if _last_fp_player != null and is_instance_valid(_last_fp_player) and _last_fp_player != new_pawn:
@@ -93,7 +87,7 @@ func _on_pawn_changed(new_pawn: Node3D) -> void:
 			var t0: Dictionary = new_pawn.call("get_telemetry") as Dictionary
 			var veh_fwd := new_pawn.global_transform.basis.z * float(t0.get("forward_sign", 1.0))
 			yaw = atan2(-veh_fwd.x, -veh_fwd.z)
-			pitch = -0.22
+			pitch = CameraChaseMath.DEFAULT_VEHICLE_PITCH
 	else:
 		_has_interp_sample = false
 
@@ -161,13 +155,13 @@ func _process(delta: float) -> void:
 	var desired_look_ahead := Vector3.ZERO
 
 	# Closed cabins muffle the outside in first person; bikes and open boats don't.
-	var open_seat_veh: bool = is_vehicle and ((target_pawn.has_method("has_open_seat") and bool(target_pawn.call("has_open_seat")))
-		or (target_pawn is WatercraftVehicle and str(target_pawn.get("craft_kind")) != "submarine"))
-	_set_cabin_muffle(first_person and is_vehicle and not open_seat_veh)
+	var has_open_seat: bool = is_vehicle and target_pawn.has_method("has_open_seat") and (target_pawn.call("has_open_seat") == true)
+	var is_open_watercraft: bool = is_vehicle and (target_pawn is WatercraftVehicle) and str(target_pawn.get("craft_kind")) != "submarine"
+	_set_cabin_muffle(CameraChaseMath.should_muffle_cabin(first_person, is_vehicle, has_open_seat, is_open_watercraft))
 
 	if is_vehicle:
 		var seat_driver: PlayerController = null
-		if target_pawn.has_method("has_open_seat") and bool(target_pawn.call("has_open_seat")):
+		if has_open_seat:
 			var drv: Variant = target_pawn.get("driver")
 			if drv is PlayerController:
 				seat_driver = drv as PlayerController
@@ -198,29 +192,22 @@ func _process(delta: float) -> void:
 			else:
 				_reverse_timer = 0.0
 
-			if _reverse_timer > reverse_lookback_delay:
-				var flat_back := Vector3(-veh_fwd.x, 0.0, -veh_fwd.z).normalized()
-				desired_look_ahead = flat_back * reverse_lookback_offset
-				desired_arm += 0.8
-			elif horiz_speed_mps > 2.0 and fwd_speed > 0.5:
-				var speed_t := clampf(horiz_speed_mps / maxf(look_ahead_speed_mps, 1.0), 0.0, 1.0)
-				desired_look_ahead = horiz_vel.normalized() * (speed_t * look_ahead_distance)
-			desired_arm += clampf(horiz_speed_mps / maxf(fov_max_speed_mps, 1.0), 0.0, 1.0) * 1.15
+			var chase: Dictionary = CameraChaseMath.compute_chase_offset_and_arm(
+				veh_fwd, horiz_vel, horiz_speed_mps, fwd_speed, _reverse_timer,
+				reverse_lookback_delay, reverse_lookback_offset,
+				look_ahead_distance, look_ahead_speed_mps, fov_max_speed_mps
+			)
+			desired_look_ahead = chase["look_ahead"] as Vector3
+			desired_arm += float(chase["arm_bonus"])
 
 			# Smooth velocity-aligned yaw-follow spring after 1.2s of no manual orbit
-			if _orbit_idle_timer > 1.2 and fwd_speed > 2.0:
-				var follow_dir := veh_fwd
-				if horiz_speed_mps > 4.0:
-					var vel_blend := clampf((horiz_speed_mps - 4.0) / 28.0, 0.0, 1.0) * 0.55
-					follow_dir = veh_fwd.lerp(horiz_vel.normalized(), vel_blend).normalized()
-				var follow_yaw := atan2(-follow_dir.x, -follow_dir.z)
-				var yaw_err := wrapf(follow_yaw - yaw, -PI, PI)
-				var damping := 2.0 * sqrt(maxf(yaw_follow_stiffness, 0.5)) * 1.15
-				_yaw_follow_vel += (yaw_err * yaw_follow_stiffness - _yaw_follow_vel * damping) * dt
-				yaw = wrapf(yaw + _yaw_follow_vel * dt, -PI, PI)
-				pitch = lerpf(pitch, -0.22, 1.0 - exp(-3.2 * dt))
-			else:
-				_yaw_follow_vel = lerpf(_yaw_follow_vel, 0.0, 1.0 - exp(-10.0 * dt))
+			var follow: Dictionary = CameraChaseMath.step_yaw_follow(
+				yaw, _yaw_follow_vel, pitch, veh_fwd, horiz_vel, horiz_speed_mps,
+				fwd_speed, _orbit_idle_timer, yaw_follow_stiffness, dt
+			)
+			yaw = float(follow["yaw"])
+			_yaw_follow_vel = float(follow["yaw_vel"])
+			pitch = float(follow["pitch"])
 		else:
 			_reverse_timer = 0.0
 			_yaw_follow_vel = 0.0
@@ -267,13 +254,11 @@ func _process(delta: float) -> void:
 	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, desired_arm, 1.0 - exp(-10.0 * dt))
 
 	# Dynamic speed FOV / ADS Scope Zoom (base_fov -> base_fov + max_speed_fov_boost)
-	var base_fov := SettingsManager.base_fov
 	var fov_speed := horiz_speed_mps if is_vehicle else speed_mps
-	var fov_t := clampf(fov_speed / maxf(fov_max_speed_mps, 1.0), 0.0, 1.0)
-	var speed_fov := lerpf(fov_t, fov_t * fov_t, 0.35) * max_speed_fov_boost
-	var target_fov := aim_fov_override if aim_fov_override > 1.0 else (base_fov + speed_fov)
-	var fov_rate := 16.0 if aim_fov_override > 1.0 else 5.5
-	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-fov_rate * dt))
+	var fov_spec: Dictionary = CameraChaseMath.compute_target_fov(
+		SettingsManager.base_fov, fov_speed, fov_max_speed_mps, max_speed_fov_boost, aim_fov_override
+	)
+	_camera.fov = lerpf(_camera.fov, float(fov_spec["fov"]), 1.0 - exp(-float(fov_spec["rate"]) * dt))
 
 	# Trauma screen shake
 	if _shake_trauma > 0.001:
