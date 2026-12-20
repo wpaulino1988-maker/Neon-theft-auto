@@ -1023,11 +1023,16 @@ func _check_player_spawn_pose(player: PlayerController) -> void:
 		var b_idx := sk.find_bone(bname) if bname != "" else -1
 		if b_idx < 0:
 			continue
-		var child_idxs := sk.get_bone_children(b_idx)
-		if child_idxs.is_empty():
-			continue
+		var elbow_key := "elbow_l" if side_key == "upperarm_l" else "elbow_r"
+		var elbow_name := str(bm.get(elbow_key, ""))
+		var child_idx := sk.find_bone(elbow_name) if elbow_name != "" else -1
+		if child_idx < 0:
+			var child_idxs := sk.get_bone_children(b_idx)
+			if child_idxs.is_empty():
+				continue
+			child_idx = child_idxs[0]
 		var p0 := sk.global_transform * sk.get_bone_global_pose(b_idx).origin
-		var p1 := sk.global_transform * sk.get_bone_global_pose(child_idxs[0]).origin
+		var p1 := sk.global_transform * sk.get_bone_global_pose(child_idx).origin
 		var dir := (p1 - p0).normalized()
 		var deg := rad_to_deg(dir.angle_to(Vector3.DOWN))
 		angles[side_key] = snappedf(deg, 0.1)

@@ -388,7 +388,12 @@ static func _all(n: Node, cls: String, acc: Array = []) -> Array:
 
 static func _find_bone_like(sk: Skeleton3D, needle: String) -> int:
 	var n := needle.to_lower()
+	var fallback := -1
 	for i in sk.get_bone_count():
-		if sk.get_bone_name(i).to_lower().contains(n):
-			return i
-	return -1
+		var bname := sk.get_bone_name(i).to_lower()
+		if bname.contains(n):
+			if not bname.begins_with("ik_") and not bname.begins_with("fx_") and not bname.contains("_end") and not bname.contains("socket"):
+				return i
+			if fallback < 0:
+				fallback = i
+	return fallback
