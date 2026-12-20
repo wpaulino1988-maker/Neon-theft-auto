@@ -11,6 +11,7 @@ func _ready() -> void:
 
 	var mesh_nodes := 0
 	var est_tris := 0
+	var by_root := {}
 	var stack: Array[Node] = [inst]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -20,14 +21,17 @@ func _ready() -> void:
 			mesh_nodes += 1
 			var m: Mesh = (n as MeshInstance3D).mesh
 			if m != null:
-				est_tris += int(m.get_faces().size() / 3.0)
+				var tris := int(m.get_faces().size() / 3.0)
+				est_tris += tris
+				var part := inst.get_path_to(n).get_name(0)
+				by_root[part] = by_root.get(part, 0) + tris
 		for c in n.get_children():
 			stack.append(c)
 
 	var static_mem_mb: float = float(OS.get_static_memory_usage()) / 1048576.0
-	assert(est_tris < 480000, "est_tris exceeded budget: %d >= 480000" % est_tris)
-	assert(mesh_nodes < 1500, "mesh_nodes exceeded budget: %d >= 1500" % mesh_nodes)
-	assert(static_mem_mb < 900.0, "static_mem_mb exceeded budget: %.1f >= 900.0" % static_mem_mb)
-
-	print("PASS perf_audit: tris=%d meshes=%d static_mb=%.1f" % [est_tris, mesh_nodes, static_mem_mb])
-	get_tree().quit(0)
+	# A failed assert suspends this coroutine until the wrapper times out.
+	var ok := est_tris < 480000 and mesh_nodes < 1500 and static_mem_mb < 900.0
+	var result := "PASS perf_audit" if ok else "FAIL perf_audit"
+	print("%s: tris=%d meshes=%d static_mb=%.1f by_root=%s" % [
+		result, est_tris, mesh_nodes, static_mem_mb, by_root])
+	get_tree().quit(0 if ok else 1)

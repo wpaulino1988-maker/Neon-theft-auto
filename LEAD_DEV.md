@@ -31,9 +31,9 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 
 Ideas for animals, everyday objects and routines, by area, with easy wins first: **[docs/IMMERSION_LIST.md](docs/IMMERSION_LIST.md)** (source of truth; Will's "Neon Theft Auto immersion list" page matches it).
 
-## Priority order (updated 2026-12-20 night by the lead dev reviewer)
+## Priority order (2026-12-20 PC playtest)
 
-1. **Will's PC check** in `HANDOFF.md` "Needs Will's PC": nothing below counts as done until it runs there (rule 2).
+1. **Will's playtest** is underway. Follow the PC verification order in `HANDOFF.md` after he finishes.
 2. **Open requests from 2026-12-20** (table below), in the owners' queues: agent 1 Sprint 05 chase camera then P0.3 drive checks; agent 2 Downtown Medium slow frames, pedestrian coverage, police roadblocks.
 3. **Decisions for Will** in `HANDOFF.md` (look or feel changes): nobody builds them until he picks.
 4. **Realism L1** (image & lighting), then Sprints 06, 07, 09, 10 per `PROJECT_PLAN.md`.
@@ -67,6 +67,8 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 
 | Request | State |
 | --- | --- |
+| Downtown pedestrians underground, starter motorcycle wheel wobble, dated graphics | Local pavement and wheel fixes awaiting Will. Population passed. GPU run failed starter car distance. Visual overhaul open. |
+| Continue the plan on the PC and improve game quality | Local changes on main. Focused bike, Harbor and PC fixes passed individually. Will requested immediate play and stopped the NPC conversation review. Finish the full suite after play. |
 | NPC list for shops and buildings | Done: `docs/NPC_LIST.md` (`59909d5`) |
 | Build the four staff setups (cargo contact, mechanic, precinct, counter clerk) | On main `ca59ff5`, motions wired by name `f7559b6` (staff 31, staff_motion 29 checks). Idle pose only until the PC imports the talk/point/hand-over/crouch clips. Awaiting Will's look on the PC |
 | Voice NPC AI + smarter police bundle with his four changes | On main `93c34ec`; rules verified in code by the reviewer. Awaiting PC |
@@ -78,7 +80,7 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 | Police reactions (merge) | Merged `91ab71e`. Roadblocks (`b82472e`) and bystanders reporting knockdowns (`e2e72af`) on main 2026-12-20, awaiting Will's drive |
 | Lighter downtown models or textures if the DJ costs frames | Not needed so far (DJ work moved off the main thread); offer options only if the PC shows a cost |
 | Second agent, third agent (lead dev) | Running |
-| Decisions (12:50Z): guard rails at drop-offs, real harbor with people, coastal crest as a jump, fallen bike settles, wreck rule (our call), South Beach jetty and dock, mechanics crouch | On main: bike settle `8864198`, wreck rule `4aeda6a`/`7cb84c5`, rails `f347395`, jetty `c39bd7f`, crouch clip `34b6c56`. Harbor unfinished (patch in the project files). Jump dropped by Will. Fallen bike: stays lying until the flip key, next round. Awaiting Will's PC |
+| Decisions (12:50Z): guard rails at drop-offs, real harbor with people, coastal crest as a jump, fallen bike settles, wreck rule (our call), South Beach jetty and dock, mechanics crouch | On main: bike settle `8864198`, wreck rule `4aeda6a`/`7cb84c5`, rails `f347395`, jetty `c39bd7f`, crouch clip `34b6c56`. Harbor patch completed locally, 15 checks passed. Will cancelled the jump. Fallen bikes stay down until flipped. Awaiting Will's drive and full regression. |
 | His Gemini chat for the lead dev | Not read: the share site can't be opened from the cloud browser and his Chrome isn't connected. Paste the text or save it in the project files |
 
 ## Open list (from Will's playtest, 2026-12-19; all on main since the 2026-12-20 merge)

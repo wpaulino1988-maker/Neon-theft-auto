@@ -356,6 +356,10 @@ func _audit_gate1_player_on_foot_knockdown(p_ctrl: PlayerController) -> void:
 	assert(car != null, "Gate1-7: failed to spawn sedan")
 	for _i: int in 8:
 		await get_tree().physics_frame
+	# An unoccupied sedan applies both brakes each tick. Measure a coasting impact.
+	var driver := Node3D.new()
+	car.add_child(driver)
+	car.enter_seat(driver)
 	car.linear_velocity = Vector3(0.0, 0.0, 12.0)
 	var saw_knockdown := false
 	for _i: int in 18:
@@ -366,6 +370,7 @@ func _audit_gate1_player_on_foot_knockdown(p_ctrl: PlayerController) -> void:
 
 	assert(saw_knockdown, "Gate1-7: player on foot was not knocked down by 12 m/s car")
 	assert(p_ctrl.hp < p_ctrl.max_hp or p_ctrl.armor < p_ctrl.max_armor, "Gate1-7: player took no damage on knockdown")
+	await get_tree().physics_frame # Include the impact impulse.
 	var post_spd := Vector2(car.linear_velocity.x, car.linear_velocity.z).length()
 	assert(post_spd >= 12.0 * 0.80, "Gate1-7: car stopped on player! (%.2f m/s)" % post_spd)
 
@@ -437,48 +442,44 @@ func _audit_gate1_wanted_witness_rules(p_ctrl: PlayerController) -> void:
 	await get_tree().process_frame
 
 
-## 7) NodePool respawn hygiene: dead tumbling NPC restores full layers, state, and upright visual on re-acquire.
+## 9) NodePool respawn hygiene: dead tumbling NPC restores full layers, state, and upright visual on re-acquire.
 func _audit_gate1_pool_respawn_hygiene() -> void:
 	var pool_host := Node3D.new()
 	add_child(pool_host)
-	var pool: NodePool = null
-	var on_ret := func(p: PedestrianAgent) -> void:
-		if pool != null:
-			pool.release(p)
 	var factory := func() -> Node:
 		var p := PedestrianAgent.new()
 		p._pooled = true
-		p.pool_return_requested.connect(on_ret)
 		return p
 	var on_rel := func(n: Node) -> void:
 		if n is PedestrianAgent:
 			(n as PedestrianAgent).reset_pooled_state()
-	pool = NodePool.new(pool_host, factory, Callable(), on_rel)
+	var pool := NodePool.new(pool_host, factory, Callable(), on_rel)
 	pool.prewarm(1)
 
 	var ped := pool.acquire() as PedestrianAgent
+	ped.pool_return_requested.connect(pool.release)
 	ped.reset_for_spawn(Vector3(-60.0, 0.1, 40.0))
 	var dummy_veh := Node3D.new()
 	dummy_veh.position = Vector3(-60.0, 0.1, 38.0)
 	add_child(dummy_veh)
 	var tier := ped.apply_vehicle_impact(dummy_veh, Vector3(0.0, 0.0, 16.0), dummy_veh.global_position, 0, false)
-	assert(tier == 3, "Gate1-7: expected lethal impact tier")
-	assert(ped.collision_layer == 0 and ped.collision_mask == PhysicsLayers.CORPSE_TUMBLE_MASK, "Gate1-7: corpse tumble masks not applied")
+	assert(tier == 3, "Gate1-9: expected lethal impact tier")
+	assert(ped.collision_layer == 0 and ped.collision_mask == PhysicsLayers.CORPSE_TUMBLE_MASK, "Gate1-9: corpse tumble masks not applied")
 
 	# Fast-forward remaining tumble timer and step physics so pool_return_requested fires
 	ped._tumble_timer = 0.01
 	for _i: int in 4:
 		await get_tree().physics_frame
-	assert(pool.pooled_count() == 1, "Gate1-7: tumbled pedestrian did not return to NodePool")
+	assert(pool.pooled_count() == 1, "Gate1-9: tumbled pedestrian did not return to NodePool")
 
 	var reused := pool.acquire() as PedestrianAgent
 	reused.reset_for_spawn(Vector3(-60.0, 0.1, 45.0))
-	assert(reused == ped, "Gate1-7: expected same pooled instance")
-	assert(reused.collision_layer == PhysicsLayers.NPC, "Gate1-7: collision_layer not restored")
-	assert(reused.collision_mask == PhysicsLayers.NPC_MASK, "Gate1-7: collision_mask not restored")
-	assert(reused._state == PedestrianAgent.PedState.PATROL, "Gate1-7: _state not reset to PATROL")
-	assert(is_zero_approx(reused._impact_cooldown), "Gate1-7: _impact_cooldown not reset")
-	assert(reused._visual != null and reused._visual.rotation == Vector3.ZERO, "Gate1-7: _visual rotation not reset upright")
+	assert(reused == ped, "Gate1-9: expected same pooled instance")
+	assert(reused.collision_layer == PhysicsLayers.NPC, "Gate1-9: collision_layer not restored")
+	assert(reused.collision_mask == PhysicsLayers.NPC_MASK, "Gate1-9: collision_mask not restored")
+	assert(reused._state == PedestrianAgent.PedState.PATROL, "Gate1-9: _state not reset to PATROL")
+	assert(is_zero_approx(reused._impact_cooldown), "Gate1-9: _impact_cooldown not reset")
+	assert(reused._visual != null and reused._visual.rotation == Vector3.ZERO, "Gate1-9: _visual rotation not reset upright")
 
 	dummy_veh.queue_free()
 	pool_host.queue_free()

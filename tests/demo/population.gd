@@ -136,7 +136,15 @@ func _walk_zone(floor_pos: Vector3, asphalt: bool) -> bool:
 		var near_axis := minf(local.x, local.z)
 		var far_axis := maxf(local.x, local.z)
 		var half_span := district.district_radius * 0.74
-		if local.y > 0.55 or far_axis > half_span:
+		if local.y > 0.55:
+			continue
+		# Built footpaths away from the centre lines (the Harbor's street and quay walks).
+		if not asphalt and district.free_footpaths and far_axis <= district.district_radius:
+			for path in district.footpaths:
+				var c := Geometry3D.get_closest_point_to_segment(Vector3(floor_pos.x, path[0].y, floor_pos.z), path[0], path[1])
+				if Vector2(c.x - floor_pos.x, c.z - floor_pos.z).length() <= 1.35:
+					return true
+		if far_axis > half_span:
 			continue
 		var curb := 7.5 if district.district_id == "downtown" else 7.0
 		if near_axis <= curb and absf(far_axis - (curb + 1.8)) <= 1.35:
@@ -157,6 +165,9 @@ func _ped_hazard(pos: Vector3, live: bool) -> String:
 	if hit.is_empty():
 		return "no_floor"
 	var point := hit["position"] as Vector3
+	# The old plaza rectangle included bare grass and terrain under visible paving.
+	if _site == "downtown" and not (hit["collider"] as Node).has_meta(&"sidewalk"):
+		return "off_sidewalk"
 	if live and (pos.y - point.y < -0.16 or pos.y - point.y > 0.35):
 		return "ground_clearance"
 	if WorldRegistry.get_water_level_at(point) > point.y + 0.03:

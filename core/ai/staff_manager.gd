@@ -17,6 +17,8 @@ const ROLE_MECHANIC := &"mechanic"
 const ROLE_SERGEANT := &"desk_sergeant"
 const ROLE_OFFICER := &"precinct_officer"
 const ROLE_CLERK := &"counter_clerk"
+const ROLE_DOCK_WORKER := &"dock_worker"
+const ROLE_FISHER := &"fisherman"
 
 const SPAWN_DIST := 55.0
 const DESPAWN_DIST := 70.0
@@ -31,6 +33,7 @@ const LINE_RANGE_M := 20.0
 const VOICE_ROLES := {
 	ROLE_CARGO: "cargo_contact", ROLE_MECHANIC: "mechanic", ROLE_SERGEANT: "desk_sergeant",
 	ROLE_OFFICER: "precinct_officer", ROLE_CLERK: "store_clerk",
+	ROLE_DOCK_WORKER: "dock_worker", ROLE_FISHER: "fisherman",
 }
 
 const LOOKS := {
@@ -40,7 +43,18 @@ const LOOKS := {
 	ROLE_SERGEANT: {"kind": "guard_suit", "group": &"police_staff"},
 	ROLE_OFFICER: {"kind": "guard_suit", "group": &"police_staff"},
 	ROLE_CLERK: {"kind": "ubc", "shirt": 0xb3262e, "pants": 0x23232b, "female_chance": 0.5},
+	ROLE_DOCK_WORKER: {"kind": "ubc", "shirt": 0xe8701c, "pants": 0x2a3550, "hat": 0xd9c21a, "female_chance": 0.25, "prop": "boxes"},
+	ROLE_FISHER: {"kind": "ubc", "shirt": 0x5d6b3a, "pants": 0x3b3a36, "hat": 0x2f4a5e, "female_chance": 0.3, "prop": "rod",
+		"base_motion": StaffMotions.LEAN},
 }
+
+## Harbor quays (Will's decision #4): how many dock workers and fishermen to post along the
+## quay walks, and how many of each stay on through the night.
+const HARBOR_DOCK_WORKERS := 5
+const HARBOR_FISHERS := 4
+const HARBOR_NIGHT_DOCK := 2
+const HARBOR_NIGHT_FISH := 1
+const NIGHT_ABOVE := 0.5
 
 const CARGO_START_LINES := [
 	"Here's the package. Clock's already running.",
@@ -119,6 +133,7 @@ func build_posts() -> void:
 	var interactables := _find_interactables()
 	_shop_id = ""
 	_add_cargo_posts()
+	_add_harbor_posts()
 	for poi: Dictionary in WorldRegistry.pois:
 		var id := str(poi.get("id", ""))
 		var cat := str(poi.get("category", ""))
@@ -154,6 +169,41 @@ func _add_cargo_posts() -> void:
 		_add_post(ROLE_CARGO, _place_name_near(pt), pt, pt)
 
 
+## Dock workers on the quay walks and fishermen at the water's edge facing the water, spread
+## evenly along each district's quays. Most of them only work by day (post "day_only").
+func _add_harbor_posts() -> void:
+	for d: Dictionary in WorldRegistry.districts:
+		var chunk := d.get("node") as DistrictChunk3D
+		if chunk == null or not is_instance_valid(chunk) or chunk.quay_spots.is_empty():
+			continue
+		var spots := chunk.quay_spots
+		var place := chunk.district_name
+		var n := HARBOR_DOCK_WORKERS + HARBOR_FISHERS
+		var stride := float(spots.size()) / float(n)
+		var dock := 0
+		var fish := 0
+		for i in n:
+			var q: Dictionary = spots[mini(spots.size() - 1, int((float(i) + 0.5) * stride))]
+			var face := q["face"] as Vector3
+			var before := posts.size()
+			_shop_id = ""
+			if (i % 2 == 1 and fish < HARBOR_FISHERS) or dock >= HARBOR_DOCK_WORKERS:
+				_add_post(ROLE_FISHER, place, q["edge"] as Vector3, (q["edge"] as Vector3) + face * 6.0, 1.0)
+				if posts.size() > before:
+					posts[-1]["day_only"] = fish >= HARBOR_NIGHT_FISH
+					fish += 1
+			else:
+				_add_post(ROLE_DOCK_WORKER, place, q["pos"] as Vector3, (q["pos"] as Vector3) + face * 6.0, 3.0)
+				if posts.size() > before:
+					posts[-1]["day_only"] = dock >= HARBOR_NIGHT_DOCK
+					dock += 1
+
+
+## True when this post has someone at it at this hour: day-only harbor posts empty at night.
+func post_live_at_hour(p: Dictionary, night: bool) -> bool:
+	return not (night and bool(p.get("day_only", false)))
+
+
 ## Two officers between the precinct and its nearest road, a few metres apart.
 func _add_precinct_officers(place: String, ppos: Vector3) -> void:
 	var front := Vector3.FORWARD
@@ -172,12 +222,16 @@ func _add_precinct_officers(place: String, ppos: Vector3) -> void:
 	_add_post(ROLE_OFFICER, place, start - side * 3.0, ppos)
 
 
-func _add_post(role: StringName, place: String, want: Vector3, anchor: Vector3) -> void:
-	var spot := _find_spot(want, role)
+## A post stands at the free spot nearest `want` (within max_r metres) facing `want`, or facing
+## `anchor` when it stands right on `want` and the anchor is somewhere else (a fisherman's water).
+func _add_post(role: StringName, place: String, want: Vector3, anchor: Vector3, max_r := 12.0) -> void:
+	var spot := _find_spot(want, role, max_r)
 	if not spot.is_finite():
 		push_warning("StaffManager: no room for %s at %s" % [role, place])
 		return
 	var face := want - spot
+	if role in [ROLE_FISHER, ROLE_DOCK_WORKER]:
+		face = anchor - want
 	face.y = 0.0
 	var yaw := atan2(face.x, face.z) if face.length_squared() > 0.04 else randf() * TAU
 	posts.append({"role": role, "place": place, "anchor": anchor, "pos": spot, "yaw": yaw, "npc": null, "shop_id": _shop_id})
@@ -187,8 +241,10 @@ var _shop_id := ""
 
 ## Nearest dry, level spot to `want` that is off the road, not inside anything solid and not
 ## taken by another post. Vector3.INF when none within 12 m.
-func _find_spot(want: Vector3, role: StringName) -> Vector3:
+func _find_spot(want: Vector3, role: StringName, max_r := 12.0) -> Vector3:
 	for r: float in [0.0, 1.0, 2.0, 3.0, 4.5, 6.0, 8.0, 10.0, 12.0]:
+		if r > max_r:
+			break
 		var steps := 1 if r == 0.0 else 12
 		for i in steps:
 			var a := TAU * float(i) / float(steps)
@@ -316,9 +372,11 @@ func _stream(focus: Vector3) -> void:
 	var spawn_sq := SPAWN_DIST * SPAWN_DIST
 	var despawn_sq := DESPAWN_DIST * DESPAWN_DIST
 	var job_pts := _live_job_points()
+	var sky := get_tree().get_first_node_in_group(&"world_atmosphere") as WorldAtmosphere
+	var night := sky != null and sky.get_world_night() > NIGHT_ABOVE
 	for p: Dictionary in posts:
 		var d2 := (p["pos"] as Vector3).distance_squared_to(focus)
-		var live: bool = p["role"] != ROLE_CARGO or _cargo_live(p, job_pts)
+		var live: bool = (p["role"] != ROLE_CARGO or _cargo_live(p, job_pts)) and post_live_at_hour(p, night)
 		if p["npc"] != null:
 			if (d2 > despawn_sq or not live) and not _in_conversation(p["npc"]):
 				_release(p)

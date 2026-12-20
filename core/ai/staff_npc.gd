@@ -29,6 +29,10 @@ func setup(p_role: StringName, look: Dictionary) -> void:
 	var prop := str(look.get("prop", ""))
 	if prop == "boxes":
 		add_child(StaffProps.boxes())
+	elif prop == "rod":
+		var rod := StaffProps.fishing_rod()
+		add_child(rod)
+		rod.top_level = true
 	elif prop == "wrench" and _visual != null:
 		StaffProps.attach_to_hand(_visual, str(look.get("kind", "ubc")), StaffProps.wrench())
 
@@ -154,6 +158,12 @@ func place_at(pos: Vector3, yaw: float) -> void:
 	global_position = pos
 	post_yaw = yaw
 	rotation.y = yaw
+	_face_hold = 0.0
+	_face_yaw = yaw
+	if role == &"fisherman":
+		var rod := get_node_or_null("FishingRod") as Node3D
+		if rod != null:
+			rod.global_transform = global_transform.translated_local(Vector3(0.3, 0.0, 0.35))
 	_phase = randf() * TAU
 	motion = base_motion
 	_motion_left = 0.0

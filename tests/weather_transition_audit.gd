@@ -98,6 +98,9 @@ func _audit_wildlife_beds() -> void:
 
 ## The weather sound (wind, rain) fades from one loop to the next instead of cutting.
 func _audit_ambience_fade() -> void:
+	# The real weather recordings can already be playing after the save/load test.
+	AudioManager._weather_player.stop()
+	AudioManager._weather_player.stream = null
 	var wind := _loop(220.0)
 	var rain := _loop(440.0)
 	AudioManager._set_weather_stream(wind, -20.0)

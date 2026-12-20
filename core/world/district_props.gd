@@ -18,7 +18,14 @@ const SITES := {
 	"cone": [-106, 426, 0.35, 0],
 	"camera": [323, 183, 0.4, 35],
 }
+# Keep collision authoritative everywhere. Build each visual once, before it
+# enters the existing 105 m draw range, and reuse it on return trips.
+const DRAW_M := 105.0
+const LOAD_M := 180.0
+const HIDE_M := 220.0
+const FAIR_WEATHER := [&"umbrella", &"volleyball", &"mower", &"fishing_rod"]
 var _timer := 0.0
+var _sites: Array[Node3D] = []
 
 func _ready() -> void:
 	name = "DistrictProps"
@@ -32,25 +39,12 @@ func _ready() -> void:
 		if not point.is_finite():
 			print("DISTRICT_PROPS no clear site for ", key)
 			continue
-		var model := VehicleVisuals.instantiate_glb(path)
-		if model == null:
-			continue
-		model.name = key
-		add_child(model)
-		model.global_position = point
-		model.rotation.y = deg_to_rad(spec[3])
-		if key == "camera" or key == "umbrella":
-			var height := 2.8 if key == "camera" else 1.45
-			model.position.y += height
-			var pole := MeshInstance3D.new()
-			var cylinder := CylinderMesh.new()
-			cylinder.height = height + 0.1
-			cylinder.top_radius = 0.045
-			cylinder.bottom_radius = 0.06
-			pole.mesh = cylinder
-			pole.position.y = -height * 0.5
-			model.add_child(pole)
-		VehicleVisuals.apply_lod_culling(model, 105.0, false)
+		var site := Node3D.new()
+		site.name = key
+		add_child(site)
+		site.global_position = point
+		site.rotation.y = deg_to_rad(spec[3])
+		_sites.append(site)
 		if key in ["forklift", "vending", "fountain", "barrier", "boxes"]:
 			var solid := StaticBody3D.new()
 			solid.collision_layer = PhysicsLayers.STATIC
@@ -63,8 +57,29 @@ func _ready() -> void:
 			shape.shape = box
 			shape.position.y = box.size.y * 0.5
 			solid.add_child(shape)
-			model.add_child(solid)
+			site.add_child(solid)
 	print("DISTRICT_PROPS placed ", get_child_count(), "/", SITES.size())
+	_process(0.0)
+
+
+func _load_visual(site: Node3D) -> void:
+	var model := VehicleVisuals.instantiate_glb("res://assets/immersion/%s.glb" % site.name)
+	if model == null:
+		return
+	model.name = "Visual"
+	site.add_child(model)
+	if site.name in [&"camera", &"umbrella"]:
+		var height := 2.8 if site.name == &"camera" else 1.45
+		model.position.y += height
+		var pole := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.height = height + 0.1
+		cylinder.top_radius = 0.045
+		cylinder.bottom_radius = 0.06
+		pole.mesh = cylinder
+		pole.position.y = -height * 0.5
+		model.add_child(pole)
+	VehicleVisuals.apply_lod_culling(model, DRAW_M, false)
 
 
 func _site(center: Vector2, radius: float) -> Vector3:
@@ -93,10 +108,16 @@ func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer > 0.0:
 		return
-	_timer = 2.0
+	_timer = 0.25
+	var camera := get_viewport().get_camera_3d()
+	var focus := camera.global_position if camera != null else Vector3.ZERO
 	var day := GameSession.time_hours >= 7.0 and GameSession.time_hours < 19.0
 	var dry := GameSession.weather not in ["rain", "storm"]
-	for key: String in ["umbrella", "volleyball", "mower", "fishing_rod"]:
-		var prop := get_node_or_null(key) as Node3D
-		if prop != null:
-			prop.visible = day and dry
+	for site in _sites:
+		var distance_sq := site.global_position.distance_squared_to(focus)
+		var show_prop := distance_sq < LOAD_M * LOAD_M or (site.visible and distance_sq < HIDE_M * HIDE_M)
+		if site.name in FAIR_WEATHER:
+			show_prop = show_prop and day and dry
+		if show_prop and not site.has_node("Visual"):
+			_load_visual(site)
+		site.visible = show_prop

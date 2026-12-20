@@ -14,21 +14,13 @@ static func is_tipped(body: Node3D, up_limit := TIPPED_UP_Y) -> bool:
 	return body.global_basis.y.y < up_limit
 
 
-## Call every input tick with whether the flip key is held. Returns the new hold time.
-## Bikes pass a higher up_limit: their upright gyro swings a fallen bike back and forth
-## through 30-60 deg, so it is "down" whenever it is well off vertical.
-static func update(body: RigidBody3D, held: bool, hold_t: float, delta: float, up_limit := TIPPED_UP_Y) -> float:
+## Accumulate a continuous hold only while the vehicle can be righted.
+static func hold_time(body: RigidBody3D, held: bool, hold_t: float, delta: float, up_limit := TIPPED_UP_Y, fallen := false) -> float:
 	if not held or body.linear_velocity.length() > MAX_SPEED_MPS:
 		return 0.0
-	# Start only when tipped; once started keep counting while the key is held, because a
-	# fallen bike's gyro rocks it up through vertical and back down again.
-	if hold_t <= 0.0 and not is_tipped(body, up_limit):
+	if hold_t <= 0.0 and not fallen and not is_tipped(body, up_limit):
 		return 0.0
-	hold_t += delta
-	if hold_t < HOLD_SEC:
-		return hold_t
-	right_up(body)
-	return 0.0
+	return hold_t + delta
 
 
 static func right_up(body: RigidBody3D) -> void:

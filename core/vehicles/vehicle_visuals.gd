@@ -209,7 +209,42 @@ static func _get_scene_cache_max() -> int:
 	return SCENE_CACHE_MAX_LOW if is_low_quality() else SCENE_CACHE_MAX
 
 
+# The Street Bike was modelled on its stand with the handlebars turned.
+# Brake disc normals and tread centres measured in Blender, in Godot axes.
+const STREET_FRONT_AXLE := Vector3(0.9438, -0.2243, -0.2426)
+const STREET_REAR_AXLE := Vector3(0.9804, -0.1961, 0.0169)
+
+static func _fit_wheel(mesh: Node3D, model_id: String, slot: String, stock: bool) -> void:
+	if not stock or model_id != "motorcycle_street":
+		_center_wheel_mesh(mesh)
+		return
+	var axis := STREET_FRONT_AXLE if slot == "F" else STREET_REAR_AXLE
+	var unpose := Basis(Quaternion(axis.normalized(), Vector3.RIGHT))
+	# The rear sprocket shifts the bounding box, but not the centre of the tire.
+	var offset := Vector3.ZERO if slot == "F" else Vector3(0.0384, 0.0077, 0.0014)
+	mesh.transform = Transform3D(unpose, offset) * mesh.transform
+
+
+static func _straighten_street_frame(body: Node3D) -> void:
+	var frame := Transform3D(Basis(Quaternion(STREET_REAR_AXLE.normalized(), Vector3.RIGHT)),
+			Vector3(0.2045, 0.051, -0.012))
+	var fork := Transform3D(Basis(Quaternion(STREET_FRONT_AXLE.normalized(), Vector3.RIGHT)),
+			Vector3(0.394, 0.058, -0.132))
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var parent_tf := Transform3D.IDENTITY
+		var parent := part.get_parent()
+		var steer := str(part.name).begins_with("Steer")
+		while parent != body:
+			if parent is Node3D:
+				parent_tf = parent.transform * parent_tf
+			steer = steer or str(parent.name).begins_with("Steer")
+			parent = parent.get_parent()
+		part.transform = parent_tf.affine_inverse() * (fork if steer else frame) * parent_tf * part.transform
+
+
 static func _strip_body_artifacts(body: Node, model_id: String) -> void:
+	if model_id == "motorcycle_street" and body is Node3D:
+		_straighten_street_frame(body)
 	if body == null or not BODY_DUPLICATE_NODES.has(model_id):
 		return
 	var names: Array = BODY_DUPLICATE_NODES[model_id] as Array
@@ -686,7 +721,7 @@ static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, whe
 					wheel_mesh.rotation.y = PI
 		if wheel_mesh != null:
 			wheel_mesh.name = "WheelMesh"
-			_center_wheel_mesh(wheel_mesh)
+			_fit_wheel(wheel_mesh, model_id, slot, wheel_pack_glb == "")
 			_cull_low_quality_wheel_submeshes(wheel_mesh)
 			apply_lod_culling(wheel_mesh, wheel_lod_dist(110.0), false)
 			w.add_child(wheel_mesh)
@@ -871,7 +906,7 @@ static func apply_wheel_pack(vehicle: Node3D, model_id: String, wheel_pack_glb :
 					wheel_mesh.rotation.y = PI
 		if wheel_mesh != null:
 			wheel_mesh.name = "WheelMesh"
-			_center_wheel_mesh(wheel_mesh)
+			_fit_wheel(wheel_mesh, model_id, slot, wheel_pack_glb == "")
 			_cull_low_quality_wheel_submeshes(wheel_mesh)
 			apply_lod_culling(wheel_mesh, wheel_lod_dist(110.0), false)
 			holder.add_child(wheel_mesh)
@@ -908,6 +943,11 @@ static func attach_static_visuals(parent: Node3D, model_id: String, max_dist := 
 				var wx := -float(gpos[0]) if is_backwards else float(gpos[0])
 				var wz := -float(gpos[2]) if is_backwards else float(gpos[2])
 				wheel_mesh.position = Vector3(wx, float(gpos[1]), wz)
+				if model_id == "motorcycle_street":
+					var hub := wheel_mesh.position
+					wheel_mesh.position = Vector3.ZERO
+					_fit_wheel(wheel_mesh, model_id, str(slot_key), true)
+					wheel_mesh.position += hub
 				if is_backwards:
 					wheel_mesh.rotation.y = PI
 				_cull_low_quality_wheel_submeshes(wheel_mesh)

@@ -211,7 +211,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		var car_start := car.global_position
 		Input.action_press("move_forward")
-		for _i in 24:
+		for _i in 32:
 			await get_tree().physics_frame
 			await get_tree().process_frame
 
@@ -226,7 +226,7 @@ func _ready() -> void:
 		# Now steer left and assert the wheels AND car heading genuinely turn left
 		var yaw_before := atan2(car_fwd_pre.x, car_fwd_pre.z)
 		Input.action_press("move_left")
-		for _i in 22:
+		for _i in 28:
 			await get_tree().physics_frame
 		var car_fwd_post := (-car.global_transform.basis.z).normalized()
 		var yaw_after := atan2(car_fwd_post.x, car_fwd_post.z)
@@ -908,12 +908,31 @@ func _audit_bike_wheels(bike: BikeVehicle, tag: String) -> void:
 		else:
 			rear_w = w
 		var c_hub := _local_mesh_center(w, w)
+		if bike.model_id == "motorcycle_street" and bike.wheel_pack_glb.is_empty():
+			_check_street_tread(w, tag)
 		if c_hub.is_finite():
 			_check(c_hub.length() < 0.08, "[%s] Bike wheel %s mesh off-center: %s" % [tag, w.name, str(c_hub)])
 	_check(front_w != null and rear_w != null, "[%s] Bike missing front or rear wheel" % tag)
 	if front_w != null and rear_w != null:
 		_check(front_w.use_as_steering and not rear_w.use_as_steering, "[%s] Bike steering flags wrong (front=%s rear=%s)" % [tag, str(front_w.use_as_steering), str(rear_w.use_as_steering)])
 		_check(rear_w.use_as_traction, "[%s] Bike rear wheel missing traction" % tag)
+
+# A centred box can still conceal a tilted tire. Inspect the outside tread
+# in spinning hub space, excluding the brake disc and sprocket.
+func _check_street_tread(wheel: VehicleWheel3D, tag: String) -> void:
+	var width := 0.065 if wheel.use_as_steering else 0.10
+	var samples := 0
+	var worst := 0.0
+	for part: MeshInstance3D in wheel.find_children("*", "MeshInstance3D", true, false):
+		var local := wheel.global_transform.affine_inverse() * part.global_transform
+		for surface in part.mesh.get_surface_count():
+			var vertices: PackedVector3Array = part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			for vertex in vertices:
+				var p := local * vertex
+				if Vector2(p.y, p.z).length() >= 0.305:
+					samples += 1
+					worst = maxf(worst, absf(p.x))
+	_check(samples > 20 and worst < width, "[%s] %s tire wobbles (%.3f m from centre, %d samples)" % [tag, wheel.name, worst, samples])
 
 func _local_mesh_center(root: Node3D, ref_node: Node3D) -> Vector3:
 	var merged := AABB()

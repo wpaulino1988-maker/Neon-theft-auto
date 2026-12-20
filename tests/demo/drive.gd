@@ -45,6 +45,7 @@ func run(main: MainBootstrapper, report: Report) -> void:
 	_check_parked_aircraft()
 	await _check_flip("bmw_e34", PI) # on its roof
 	await _check_flip("motorcycle_street", PI * 0.5, BikeVehicle.BIKE_DOWN_UP_Y) # on its side
+	await _check_flip("scooter", -PI * 0.5, BikeVehicle.BIKE_DOWN_UP_Y)
 	var only := OS.get_environment("DRIVE_ROADS").strip_edges()
 	var roads: PackedStringArray = only.split(",", false) if only != "" else PackedStringArray(ROADS)
 	var model := OS.get_environment("DRIVE_MODEL").strip_edges()
@@ -122,8 +123,8 @@ func _check_flip(model: String, roll: float, up_limit := VehicleFlip.TIPPED_UP_Y
 		await tree.physics_frame
 	_main.player.enter_vehicle(v)
 	if v is BikeVehicle:
-		# A fallen bike settles where it lies instead of rocking (Will, 2026-12-20: "Make it
-		# settle"): over the next 3 s its lean may change at most a little in the last 1.5 s.
+		# Mounting and trying to drive must leave the bike down until a full flip.
+		Input.action_press("move_forward")
 		var lo := INF
 		var hi := -INF
 		for t in 180:
@@ -132,13 +133,10 @@ func _check_flip(model: String, roll: float, up_limit := VehicleFlip.TIPPED_UP_Y
 				lo = minf(lo, v.global_basis.y.y)
 				hi = maxf(hi, v.global_basis.y.y)
 		print("[DRIVE] settle %s up range %.3f..%.3f" % [model, lo, hi])
+		Input.action_release("move_forward")
+		_report.check(maxf(absf(lo), absf(hi)) < 0.35 and is_zero_approx(v.engine_force),
+			"drive.bike_down", "%s should stay on its side with engine disengaged" % model)
 		_report.check(hi - lo < 0.05, "drive.bike_settle", "%s keeps rocking on its side (up.y %.2f..%.2f)" % [model, lo, hi])
-		# Its low centre of mass brings a settled bike back up by itself, so lay it down
-		# again for the flip key: the key must right it at once, before it rises on its own.
-		v.global_transform = Transform3D(Basis(v.global_basis.z.normalized(), roll) * v.global_basis, v.global_position + Vector3(0.0, 0.3, 0.0))
-		v.linear_velocity = Vector3.ZERO
-		v.angular_velocity = Vector3.ZERO
-		await tree.physics_frame
 	var tipped := VehicleFlip.is_tipped(v, up_limit)
 	_report.check(tipped, "drive.flip_setup", "%s did not stay tipped (up.y %.2f)" % [model, v.global_basis.y.y])
 	Input.action_press("vehicle_flip")
@@ -147,8 +145,7 @@ func _check_flip(model: String, roll: float, up_limit := VehicleFlip.TIPPED_UP_Y
 	Input.action_release("vehicle_flip")
 	for t in 10:
 		await tree.physics_frame
-	if not (v is BikeVehicle): # a bike may already be rising by itself after 0.5 s
-		_report.check(not tipped or VehicleFlip.is_tipped(v, up_limit), "drive.flip_tap", "%s flipped on a 0.3 s tap" % model)
+	_report.check(not tipped or VehicleFlip.is_tipped(v, up_limit), "drive.flip_tap", "%s flipped on a 0.3 s tap" % model)
 	Input.action_press("vehicle_flip")
 	for t in 90:
 		await tree.physics_frame
@@ -160,6 +157,9 @@ func _check_flip(model: String, roll: float, up_limit := VehicleFlip.TIPPED_UP_Y
 	print("[DRIVE] flip %s up=%.3f moved=%.2f y=%.2f deck=%.2f" % [model, up, moved, v.global_position.y, at.y])
 	_report.check(up > 0.95 and moved < 8.0 and absf(v.global_position.y - at.y) < 1.5, "drive.flip",
 		"%s not back on its wheels after holding flip (up.y %.2f, moved %.1f m)" % [model, up, moved])
+	if v is BikeVehicle:
+		_report.check(not v._fallen and v.center_of_mass_mode == RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+			and v.center_of_mass.is_equal_approx(BikeVehicle.RIDING_COM), "drive.bike_riding", model)
 	if _main.player.current_vehicle == v:
 		_main.player.exit_current_vehicle()
 	v.queue_free()

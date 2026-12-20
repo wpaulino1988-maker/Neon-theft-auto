@@ -5,6 +5,7 @@ extends Object
 
 static var _boxes_mesh: ArrayMesh = null
 static var _wrench_mesh: ArrayMesh = null
+static var _rod_mesh: ArrayMesh = null
 
 
 static func _mat(color: Color, rough: float) -> StandardMaterial3D:
@@ -58,6 +59,34 @@ static func wrench() -> MeshInstance3D:
 	mi.mesh = _wrench_mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 30.0
+	return mi
+
+
+## A fishing rod propped on the quay in front of a fisherman, leaning out over the water, with
+## its line and a bait bucket, as one mesh (staff face +Z).
+static func fishing_rod() -> MeshInstance3D:
+	if _rod_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var lean := Basis(Vector3.RIGHT, deg_to_rad(58.0))
+		var tip := lean * Vector3(0.0, 2.7, 0.0)
+		var rod := BoxMesh.new()
+		rod.size = Vector3(0.025, 2.7, 0.025)
+		var arrays := rod.get_mesh_arrays()
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			st.set_normal(lean * norms[i])
+			st.add_vertex(lean * (verts[i] + Vector3(0.0, 1.35, 0.0)))
+		_box(st, Vector3(0.006, 2.65, 0.006), tip + Vector3(0.0, -1.325, 0.0))
+		_box(st, Vector3(0.3, 0.32, 0.3), Vector3(-0.45, 0.16, -0.2))
+		st.set_material(_mat(Color(0.22, 0.2, 0.18), 0.6))
+		_rod_mesh = st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = "FishingRod"
+	mi.mesh = _rod_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 45.0
 	return mi
 
 

@@ -219,9 +219,7 @@ func _sync_population() -> void:
 		dist = Vector2(sx - focus.x, sz - focus.z).length()
 		if dist < min_spawn or dist > max_spawn:
 			continue
-		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
-		if sy < 0.7:
-			continue # Don't spawn pedestrians underwater
+		var sy: float = (sw["point"] as Vector3).y if not sw.is_empty() else WorldRegistry.get_terrain_height(sx, sz)
 		var spawn_pt := WorldRegistry.walk_floor(Vector3(sx, sy, sz))
 		if not spawn_pt.is_finite():
 			continue

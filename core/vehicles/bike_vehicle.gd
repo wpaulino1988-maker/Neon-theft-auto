@@ -36,12 +36,7 @@ const ROLLING_COEF := 0.015
 const WET_BRAKE_SCALE := 0.68
 const FALLEN_UP_Y := 0.64 # leaning past ~50 deg ...
 const FALLEN_MAX_SPEED_MPS := 1.5 # ... while this slow: the bike has gone over
-const FALLEN_CLEAR_SPEED_MPS := 5.0 # moving again (pushed, hit, ridden off)
-const UPRIGHT_UP_Y := 0.97 # stood back up (flip key)
-# The bike's centre of mass sits below its wheels (center_of_mass y -0.35), so a fallen
-# bike swings back up like a pendulum; ~critical damping (2 x sqrt(m g 0.35 x I)) lets it
-# come up once and stop instead of rocking.
-const FALLEN_DAMP := 400.0 # N*m per rad/s, in place of the balance assist while fallen
+const RIDING_COM := Vector3(0.0, -0.35, 0.0)
 const BIKE_DOWN_UP_Y := 0.9 # leaning past ~25 deg while nearly stopped counts as fallen for the flip key
 const MAX_CORNER_ACCEL := 9.0 # m/s^2 (about 0.9 g) a dry tyre holds sideways before the bike slides
 const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
@@ -97,7 +92,7 @@ func _ready() -> void:
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	linear_damp = 0.0
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0.0, -0.35, 0.0)
+	center_of_mass = RIDING_COM
 	_build_bike()
 	_apply_real_specs()
 	_attach_npc_hit_sensor()
@@ -342,6 +337,7 @@ func enter_seat(actor: Node3D) -> void:
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
+	_flip_hold_t = 0.0
 	_park_settle_t = 0.0
 	can_sleep = true
 	engine_force = 0.0
@@ -428,20 +424,17 @@ func _physics_process(delta: float) -> void:
 
 	# Active upright gyro stabilization torque in local space so stability is heading-independent
 	var up := global_transform.basis.y
-	# A bike that has gone over while (nearly) stopped settles: the balance assist and the
-	# low centre of mass used to swing it up through vertical and back down 30-60 deg each
-	# side for ever (Will, 2026-12-20: "Make it settle"). While fallen, heavy damping takes
-	# the place of the assist, so it rises once and stops; the flip key still rights it at
-	# once. Standing still upright again, or moving off, ends the fallen state.
-	# Ground speed only: the body's own fall moves its centre at a few m/s.
+	# The riding centre of mass sits below the wheels and self-rights even without
+	# the gyro. Let the actual chassis rest on the ground until the rider flips it.
 	var spd_now := Vector2(linear_velocity.x, linear_velocity.z).length()
 	if not _fallen and up.y < FALLEN_UP_Y and spd_now < FALLEN_MAX_SPEED_MPS:
 		_fallen = true
-	elif _fallen and ((up.y > UPRIGHT_UP_Y and angular_velocity.length() < 0.5) or spd_now > FALLEN_CLEAR_SPEED_MPS):
-		_fallen = false
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
+		_smoothed_lean = 0.0
+		engine_force = 0.0
+		steering = 0.0
+		brake = 30.0
 	if _fallen:
-		var ang_local := global_transform.basis.inverse() * angular_velocity
-		apply_torque(-(global_transform.basis * (ang_local * FALLEN_DAMP)))
 		return
 	# Lean into the turn: basis.x is the bike's left, and right lock is negative steering, so
 	# the lean target follows the steering sign. The target stays small on purpose: the tyre
@@ -488,21 +481,31 @@ func _check_ground_recovery(delta: float) -> void:
 		var hit := w3d.direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
 			target_y = (hit["position"] as Vector3).y + 0.9
-	var preserved_yaw := global_rotation.y
+	var preserved_basis := global_basis if _fallen else Basis(Vector3.UP, global_rotation.y)
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
-	global_transform = Transform3D(Basis(Vector3.UP, preserved_yaw), Vector3(pos.x, target_y, pos.z))
+	global_transform = Transform3D(preserved_basis, Vector3(pos.x, target_y, pos.z))
 	_ground_recover_cd = GROUND_RECOVER_COOLDOWN_S
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:
 		return
 	if controls_locked:
+		_flip_hold_t = 0.0
 		engine_force = 0.0
 		brake = 30.0
 		return
 
-	_flip_hold_t = VehicleFlip.update(self, cmd.flip_held, _flip_hold_t, delta, BIKE_DOWN_UP_Y)
+	# A collision can shove a downed bike upright. Still allow the manual reset.
+	_flip_hold_t = VehicleFlip.hold_time(self, cmd.flip_held, _flip_hold_t, delta, BIKE_DOWN_UP_Y, _fallen)
+	if _flip_hold_t >= VehicleFlip.HOLD_SEC:
+		_flip_hold_t = 0.0
+		_fallen = false
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = RIDING_COM
+		VehicleFlip.right_up(self)
+	elif _fallen:
+		return
 	var throttle := cmd.throttle
 	var steer_in := cmd.steer
 

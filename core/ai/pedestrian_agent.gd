@@ -197,6 +197,7 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	_home = spawn_pos
 	_phase = fposmod(spawn_pos.x + spawn_pos.z, TAU)
 	_anim_elapsed = 0.3
+	reset_physics_interpolation()
 	_walk_speed = (1.55 if _formal_walk else 1.8) + 0.22 * sin(_phase)
 	_pick_next_target()
 	_ai_lod = -1
@@ -211,8 +212,8 @@ var _retarget_wait := 0.0
 func _is_walkable_target(p: Vector3) -> bool:
 	if Vector2(p.x - _home.x, p.z - _home.z).length() > MAX_WANDER_FROM_HOME_M:
 		return false
-	if WorldRegistry.get_terrain_height(p.x, p.z) < 0.7:
-		return false
+	# A quay's walkable floor is above the shoreline. walk_floor checks the
+	# actual solid surface, pavement, dry height and water level.
 	return WorldRegistry.is_paved_walk_spot(p)
 
 
@@ -511,6 +512,11 @@ func _check_oncoming_vehicles() -> void:
 			continue
 		# Signed perpendicular dive guaranteed AWAY from the car's centerline.
 		var right_v: Vector3 = veh_dir.cross(Vector3.UP).normalized()
+		# A passing car in its lane isn't a threat to someone on the sidewalk.
+		var size: Variant = v.get("_size_m")
+		var half_width := (size as Vector3).x * 0.5 if size is Vector3 else 1.1
+		if absf(to_npc.dot(right_v)) > half_width + 0.65:
+			continue
 		var away_sign: float = 1.0 if to_npc.dot(right_v) >= 0.0 else -1.0
 		chosen_dir = (right_v * away_sign + veh_dir * 0.15).normalized()
 		threat_pos = v.global_position
@@ -587,6 +593,10 @@ func _physics_process(delta: float) -> void:
 	if _state == PedState.KNOCKDOWN_RECOVER:
 		_step_tumble(delta, false)
 		return
+	# Switching to full physics queues a collider change. Never integrate
+	# gravity for a walker before that shape has actually been enabled.
+	if _ai_lod == 0 and _col != null and _col.disabled:
+		return
 
 	if _ai_lod == 1:
 		_lod_accum += delta
@@ -627,13 +637,22 @@ func _physics_process(delta: float) -> void:
 			rotation.y = lerp_angle(rotation.y, atan2(dir1.x, dir1.z), minf(1.0, 8.0 * dt))
 			var nx: float = global_position.x + dir1.x * spd1 * dt
 			var nz: float = global_position.z + dir1.z * spd1 * dt
-			var ny: float = WorldRegistry.get_terrain_height(nx, nz) + 0.25
+			var ny: float = global_position.y
 			if is_civilian and _state == PedState.PATROL and _flee_timer <= 0.0:
-				var floor_point := WorldRegistry.walk_floor(Vector3(nx, ny, nz))
+				var floor_point := WorldRegistry.walk_floor(Vector3(nx, global_position.y, nz))
 				if not floor_point.is_finite():
 					_target = global_position
 					return
 				ny = floor_point.y + 0.03
+			else:
+				# Fleeing pedestrians and officers also need a solid floor.
+				# Terrain height alone is below sidewalks and bridge decks.
+				var origin := Vector3(nx, ny, nz)
+				var ground := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+					origin + Vector3.UP * 0.55, origin - Vector3.UP * 1.25, PhysicsLayers.WORLD_SOLID))
+				if ground.is_empty() or (ground.position as Vector3).y < 0.7:
+					return
+				ny = (ground.position as Vector3).y + 0.03
 			global_position = Vector3(nx, ny, nz)
 		return
 

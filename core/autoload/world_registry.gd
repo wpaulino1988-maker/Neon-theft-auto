@@ -130,7 +130,8 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 		if not is_instance_valid(chunk) or chunk.footpaths.is_empty():
 			continue
 		var local := chunk.to_local(world_pos).abs()
-		if maxf(local.x, local.z) > chunk.district_radius * 0.74 + max_dist:
+		var span := chunk.district_radius * (1.0 if chunk.free_footpaths else 0.74)
+		if maxf(local.x, local.z) > span + max_dist:
 			continue
 		for path in chunk.footpaths:
 			var point := Geometry3D.get_closest_point_to_segment(Vector3(world_pos.x, path[0].y, world_pos.z), path[0], path[1])
@@ -170,15 +171,20 @@ func walk_floor(pos: Vector3) -> Vector3:
 			continue
 		var local := node.to_local(pos).abs()
 		var span := node.district_radius * 0.74
-		if maxf(local.x, local.z) > span - 0.4 or local.y > 1.5:
+		var far := maxf(local.x, local.z)
+		if far > node.district_radius or local.y > 1.5:
 			continue
 		var axis := minf(local.x, local.z)
 		var curb := 7.5 if node.district_id == "downtown" else 7.0
-		if axis < curb + 0.35:
-			continue
-		var plaza := node.architectural_style in ["downtown", "midtown", "neon", "civic"] and axis > curb + 3.6 and maxf(local.x, local.z) < span * 0.88
-		if not plaza and axis > curb + 3.25:
-			continue
+		var plaza := node.architectural_style in ["midtown", "neon", "civic"] and axis > curb + 3.6 and far < span * 0.88
+		var on_path := false
+		if far > span - 0.4 or axis < curb + 0.35 or (not plaza and axis > curb + 3.25):
+			# Off the centre-line sidewalks: only a footpath laid beside a real street or
+			# along a quay (the Harbor's) counts here.
+			plaza = false
+			on_path = node.free_footpaths and _near_footpath(node, pos, 0.8)
+			if not on_path:
+				continue
 		var center := Vector3(pos.x, node.global_position.y, pos.z)
 		var hit := node.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 				center + Vector3.UP, center - Vector3.UP, PhysicsLayers.WORLD_SOLID))
@@ -186,7 +192,9 @@ func walk_floor(pos: Vector3) -> Vector3:
 			continue
 		var body := hit["collider"] as CollisionObject3D
 		var point: Vector3 = hit["position"]
-		if not plaza and not body.has_meta(&"sidewalk"):
+		if node.district_id == "downtown" and not body.has_meta(&"sidewalk"):
+			continue
+		if not plaza and not on_path and not body.has_meta(&"sidewalk"):
 			var paved := false
 			for path in node.footpaths:
 				if Geometry3D.get_closest_point_to_segment(point, path[0], path[1]).distance_squared_to(point) < 0.8 * 0.8:
@@ -199,6 +207,14 @@ func walk_floor(pos: Vector3) -> Vector3:
 		if absf(point.y - center.y) <= 0.5 and point.y >= 0.7 and point.y > get_water_level_at(point):
 			return point
 	return Vector3.INF
+
+## Within `radius` (ground plane) of one of the district's footpath centre lines.
+static func _near_footpath(node: DistrictChunk3D, pos: Vector3, radius: float) -> bool:
+	for path in node.footpaths:
+		var c := Geometry3D.get_closest_point_to_segment(Vector3(pos.x, path[0].y, pos.z), path[0], path[1])
+		if Vector2(c.x - pos.x, c.z - pos.z).length_squared() < radius * radius:
+			return true
+	return false
 
 func is_paved_walk_spot(world_pos: Vector3) -> bool:
 	return walk_floor(world_pos).is_finite()

@@ -51,6 +51,12 @@ const TREE_PROPS := {
 var _gen_root: Node3D
 var _sidewalks_root: Node3D
 var footpaths: Array[PackedVector3Array] = []
+## Harbor quay walk pieces (world space): {"pos": centre of the walk, "edge": the spot by the
+## water, "face": direction toward the water}. StaffManager posts dock workers and fishermen here.
+var quay_spots: Array[Dictionary] = []
+## True when footpaths also run away from the district's centre lines (the Harbor's street and
+## quay walks), so WorldRegistry.walk_floor looks them up anywhere in the district.
+var free_footpaths := false
 var _props_root: Node3D
 var _exclusions: Array[Vector3] = []
 var _stream_accum: float = 0.0
@@ -291,6 +297,17 @@ func _get_batch_cell_size() -> float:
 
 func _apply_sidewalk_culling(body: Node3D) -> void:
 	body.set_meta(&"sidewalk", true)
+	# Downtown has real raised slabs. Register their continuous walkable runs,
+	# excluding the gaps at junctions and driveways.
+	if district_id == "downtown":
+		var shape := body.get_child(0) as CollisionShape3D
+		if shape != null and shape.shape is BoxShape3D:
+			var size := (shape.shape as BoxShape3D).size
+			var axis := Vector3.RIGHT if size.x > size.z else Vector3.BACK
+			var half := maxf(size.x, size.z) * 0.5 - 0.55
+			if half > 2.0:
+				var centre := body.global_position + Vector3.UP * size.y * 0.5
+				footpaths.append(PackedVector3Array([centre - axis * half, centre + axis * half]))
 	var cull := 220.0 if _low_quality else 420.0
 	for ch in body.get_children():
 		if ch is GeometryInstance3D:
@@ -333,8 +350,221 @@ func _build_footpaths(half_span: float, mat: Material) -> void:
 					start = Vector3.INF
 
 
+const HARBOR_WALK_W := 2.2
+const HARBOR_WALK_GAP := 2.45 # walk centre beyond the road edge, like the axis footpaths
+const QUAY_ROW_M := 4.0
+const QUAY_INLAND_M := 3.2 # walk centre inland of the last dry, level metre of shore
+
+## The Harbor's streets miss its centre lines, so _build_footpaths finds nothing to walk
+## beside there (Will's decision #4). Lay a walk beside both sides of each real street, and a
+## straight quay walk along each waterfront with mooring lamps at the water's edge.
+func _build_harbor_walks(half_span: float, mat: Material) -> void:
+	quay_spots.clear()
+	free_footpaths = true
+	# Beside the streets: one strip per baked road segment, merged into straight runs.
+	var runs: Array = [[], []] # per side: [start, end, dir] of the open run
+	var prev_b := Vector2.INF
+	for s: Dictionary in _road_segments:
+		var a: Vector2 = s["a"]
+		var b: Vector2 = s["b"]
+		var seg := b - a
+		var seg_len := seg.length()
+		var joined := prev_b.is_finite() and prev_b.distance_to(a) < 0.05
+		prev_b = b
+		for si in 2:
+			var run: Array = runs[si]
+			var ok := seg_len >= 2.0 and seg_len <= 14.0
+			var lo := Vector3.ZERO
+			var hi := Vector3.ZERO
+			var dir := Vector3.ZERO
+			if ok:
+				var d2 := seg / seg_len
+				var n2 := Vector2(-d2.y, d2.x) * (1.0 if si == 0 else -1.0) * (float(s["half_w"]) + HARBOR_WALK_GAP)
+				dir = Vector3(d2.x, 0.0, d2.y)
+				lo = Vector3(a.x + n2.x - global_position.x, 0.0, a.y + n2.y - global_position.z)
+				hi = Vector3(b.x + n2.x - global_position.x, 0.0, b.y + n2.y - global_position.z)
+				var mid := (lo + hi) * 0.5
+				ok = maxf(absf(mid.x), absf(mid.z)) <= half_span - 1.0
+				if ok:
+					var y := _harbor_walk_y(mid, [lo, mid, hi], 1.2, 3.8)
+					ok = is_finite(y)
+					lo.y = y
+					hi.y = y
+			if ok:
+				_push_harbor_walk(lo, hi, mat)
+			# A run carries on only along the same street, in the same direction.
+			if not run.is_empty() and (not ok or not joined or (run[2] as Vector3).dot(dir) < 0.995):
+				_close_harbor_run(run)
+			if ok:
+				if run.is_empty():
+					run.append_array([lo, hi, dir])
+				else:
+					run[1] = hi
+	for run: Array in runs:
+		_close_harbor_run(run)
+	_build_quays(half_span)
+
+
+## Local height for a flat walk across `pts`: dry, level ground, and each point between
+## min_gap and max_gap metres from the nearest road edge. NAN when it does not fit.
+func _harbor_walk_y(mid: Vector3, pts: Array, min_gap: float, max_gap: float) -> float:
+	var y := _sample_local_terrain_y(mid.x, mid.z)
+	if absf(y) >= 0.46 or global_position.y + y < 0.7:
+		return NAN
+	if _near_raised_road(mid, global_position.y + y, 8.0):
+		return NAN
+	for p: Vector3 in pts:
+		var gap := _dist_to_road_edge(p)
+		if gap < min_gap or gap > max_gap:
+			return NAN
+		if absf(_sample_local_terrain_y(p.x, p.z) - y) > 0.1:
+			return NAN
+	return y
+
+
+## True when a road within `radius` metres of its edge runs more than 0.6 m above or below
+## ground_y here: a bridge ramp or embankment whose collider overhangs the walk.
+func _near_raised_road(local_pos: Vector3, ground_y: float, radius: float) -> bool:
+	var p := Vector2(global_position.x + local_pos.x, global_position.z + local_pos.z)
+	for s: Dictionary in _road_segments:
+		var a: Vector2 = s["a"]
+		var b: Vector2 = s["b"]
+		var c := Geometry2D.get_closest_point_to_segment(p, a, b)
+		if p.distance_to(c) - float(s["half_w"]) <= radius and absf(float(s.get("y", ground_y)) - ground_y) > 0.6:
+			return true
+	return false
+
+
+func _push_harbor_walk(lo: Vector3, hi: Vector3, mat: Material) -> void:
+	var along := hi - lo
+	var mid := (lo + hi) * 0.5
+	var tf := Transform3D(Basis(Vector3.UP, atan2(along.x, along.z)), mid - Vector3.UP * 0.035)
+	var empty: Array[Material] = []
+	_push_batch_mesh(_get_unit_box_mesh(), tf.scaled_local(Vector3(HARBOR_WALK_W, 0.14, along.length() + 0.4)), empty, mat, 230.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+## Footpaths are kept as world segments; true when none passes within `margin` of local_pos.
+func _is_clear_of_footpaths(local_pos: Vector3, margin: float) -> bool:
+	var p := to_global(local_pos)
+	for path in footpaths:
+		var c := Geometry3D.get_closest_point_to_segment(Vector3(p.x, path[0].y, p.z), path[0], path[1])
+		if Vector2(c.x - p.x, c.z - p.z).length() < margin:
+			return false
+	return true
+
+
+func _close_harbor_run(run: Array) -> void:
+	if run.is_empty():
+		return
+	var lo: Vector3 = run[0]
+	var hi: Vector3 = run[1]
+	if lo.distance_to(hi) >= 4.0:
+		footpaths.append(PackedVector3Array([to_global(lo), to_global(hi)]))
+	run.clear()
+
+
+# Group rows by the actual waterline. On the shallow east inlet the dry-land
+# cutoff (0.7 m) can sit twenty metres inland from the water.
+func _build_quays(half_span: float) -> void:
+	var mat := Build.facade(Color(0.46, 0.45, 0.42), "sidewalk")
+	var limit := floori((half_span + 12.0) / QUAY_ROW_M)
+	for side: float in [-1.0, 1.0]:
+		var rows: Array[Vector3] = []
+		for i in range(-limit, limit + 1):
+			var row := _shore_row(side, i * QUAY_ROW_M)
+			if not rows.is_empty() and (not row.is_finite() or absf(row.y - rows[0].y) > 5.0):
+				_lay_quay(side, rows, mat)
+				rows.clear()
+			if row.is_finite():
+				rows.append(row)
+		_lay_quay(side, rows, mat)
+
+
+# Distances from the district centre to firm ground and submerged terrain, plus local z.
+func _shore_row(side: float, z: float) -> Vector3:
+	var dry := INF
+	var x := 60.0
+	while x <= district_radius - 2.0:
+		var height := _sample_world_terrain_y(global_position.x + side * x, global_position.z + z)
+		if height < 0.7 and not is_finite(dry):
+			dry = x - 1.0
+		if x > dry + 25.0:
+			break
+		if height < 0.0:
+			return Vector3(dry, x, z)
+		x += 1.0
+	return Vector3.INF
+
+
+# One level, solid deck per stretch. Keep the walking lane behind the workers,
+# with clear space for rods and mooring posts along the water.
+func _lay_quay(side: float, rows: Array[Vector3], mat: Material) -> void:
+	if rows.size() < 3:
+		return
+	var land := rows[0].x
+	var water := rows[0].y
+	for row in rows:
+		land = minf(land, row.x)
+		water = maxf(water, row.y)
+	var inner := side * (land - QUAY_INLAND_M)
+	var outer := side * (water + 2.0)
+	var width := absf(outer - inner)
+	var first := -1
+	for i in range(rows.size() + 1):
+		var clear := i < rows.size()
+		if clear:
+			var p := Vector3(inner, 0.0, rows[i].z)
+			var lip := p + Vector3(side * width, 0.0, 0.0)
+			var y := _sample_local_terrain_y(inner, p.z)
+			clear = absf(y) < 0.2 and _dist_to_road_edge(p) > 4.0 and _dist_to_road_edge(lip) > 4.0 \
+				and not _near_raised_road(p, global_position.y, 8.0)
+		if clear:
+			if first < 0:
+				first = i
+			continue
+		if first >= 0 and i - first >= 3:
+			_build_quay_edge(side, inner, outer, rows[first].z, rows[i - 1].z, mat)
+		first = -1
+
+
+func _build_quay_edge(side: float, inner: float, outer: float, start: float, end: float, mat: Material) -> void:
+	var length := end - start + QUAY_ROW_M
+	var mid := (start + end) * 0.5
+	var top := 0.055
+	var size := Vector3(absf(outer - inner), 3.0, length)
+	var centre := Vector3((inner + outer) * 0.5, top - size.y * 0.5, mid)
+	var body := Build.add_solid_box(_gen_root, size, centre, mat)
+	body.name = "QuayEdge"
+	_apply_sidewalk_culling(body)
+	body.set_meta(&"harbor_quay", true)
+
+	var face := Vector3(side, 0.0, 0.0)
+	var walk_x := outer - side * 5.5
+	footpaths.append(PackedVector3Array([to_global(Vector3(walk_x, top, start)), to_global(Vector3(walk_x, top, end))]))
+	var empty: Array[Material] = []
+	var stripe := Build.matte(Color(0.86, 0.55, 0.12), 0.8)
+	var rubber := Build.matte(Color(0.085, 0.095, 0.105), 0.9)
+	var tf := Transform3D(Basis.IDENTITY, Vector3(outer - side * 1.55, top, mid))
+	_push_batch_mesh(_get_unit_box_mesh(), tf.scaled_local(Vector3(0.12, 0.018, length)), empty, stripe, 140.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var z := start
+	while z <= end:
+		var edge := Vector3(outer - side * 0.9, top, z)
+		var post := edge + face * 0.5 + Vector3.FORWARD * 1.5
+		_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, post), 150.0)
+		var bumper := Transform3D(Basis.IDENTITY, post + face * 0.42 - Vector3.UP * 0.78)
+		_push_batch_mesh(_get_unit_box_mesh(), bumper.scaled_local(Vector3(0.32, 1.32, 0.55)), empty, rubber, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		z += 16.0
+	z = start
+	while z <= end:
+		var edge := to_global(Vector3(outer - side * 0.9, top, z))
+		quay_spots.append({"pos": edge - face * 2.2, "edge": edge, "face": face})
+		z += QUAY_ROW_M
+
+
 func _build_district_streets() -> void:
 	footpaths.clear()
+	quay_spots.clear()
+	free_footpaths = false
 	if architectural_style == "highlands":
 		return
 	var road_mat := Build.district_road_mat()
@@ -411,6 +641,8 @@ func _build_district_streets() -> void:
 
 	if not is_downtown_spline and not _road_segments.is_empty():
 		_build_footpaths(half_span, walk_mat)
+		if district_id == "harbor_industrial" and not Engine.is_editor_hint():
+			_build_harbor_walks(half_span, walk_mat)
 
 	# Downtown retains its raised sidewalks, granite curbs and zebra crossings.
 	if is_downtown_spline:
@@ -565,7 +797,7 @@ func _collect_road_clearance_data(arterial_splines: Array = []) -> void:
 			var eff_r := max_dist + seg_len_half
 			if mid.distance_squared_to(district_xz) > eff_r * eff_r:
 				continue
-			_road_segments.append({"a": a2, "b": b2, "half_w": half_w})
+			_road_segments.append({"a": a2, "b": b2, "half_w": half_w, "y": (world_pts[i].y + world_pts[i + 1].y) * 0.5})
 
 	if not Engine.is_editor_hint():
 		var wr: Node = get_node_or_null("/root/WorldRegistry")
@@ -822,6 +1054,8 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 		if not _is_clear_of_airfield(pos, half_extent + 10.0):
 			continue
 		if not _is_building_site_valid(pos, w, d, min_dry_y):
+			continue
+		if free_footpaths and not _is_clear_of_footpaths(pos, half_extent + 1.5):
 			continue
 
 		var blocked := false
