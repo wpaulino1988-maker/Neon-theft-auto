@@ -596,96 +596,28 @@ func _build_sidewalk_trim_segs(pad: float) -> Array[Dictionary]:
 	return segs
 
 func _dist_to_road_edge(local_pos: Vector3) -> float:
-	if _road_segments.is_empty():
-		return INF
-	var p := Vector2(global_position.x + local_pos.x, global_position.z + local_pos.z)
-	var best := INF
-	for s: Dictionary in _road_segments:
-		var a: Vector2 = s["a"]
-		var b: Vector2 = s["b"]
-		var ab := b - a
-		var denom := ab.length_squared()
-		var t := 0.0
-		if denom > 0.0001:
-			t = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
-		var closest := a + ab * t
-		var d := p.distance_to(closest) - float(s["half_w"])
-		if d < best:
-			best = d
-	return best
+	return DistrictRoadClearance.dist_to_road_edge(self, local_pos)
 
 func _is_clear_of_roads(local_pos: Vector3, margin_from_edge: float) -> bool:
-	if not _road_segments.is_empty():
-		return _dist_to_road_edge(local_pos) >= margin_from_edge
-	if not Engine.is_editor_hint():
-		var wr: Node = get_node_or_null("/root/WorldRegistry")
-		if wr != null:
-			var wpt := global_position + Vector3(local_pos.x, _sample_local_terrain_y(local_pos.x, local_pos.z), local_pos.z)
-			return not bool(wr.call("is_point_on_road", wpt, margin_from_edge))
-	return true
+	return DistrictRoadClearance.is_clear_of_roads(self, local_pos, margin_from_edge)
 
 func _is_clear_of_junctions(local_pos: Vector3, radius: float) -> bool:
-	if _junction_positions.is_empty():
-		return true
-	var p := Vector2(global_position.x + local_pos.x, global_position.z + local_pos.z)
-	var r_sq := radius * radius
-	for j2: Vector2 in _junction_positions:
-		if p.distance_squared_to(j2) < r_sq:
-			return false
-	return true
+	return DistrictRoadClearance.is_clear_of_junctions(self, local_pos, radius)
 
 func _is_clear_of_airfield(local_pos: Vector3, pad: float) -> bool:
-	if _airfield_rects.is_empty():
-		return true
-	var p := Vector2(global_position.x + local_pos.x, global_position.z + local_pos.z)
-	for rect: Rect2 in _airfield_rects:
-		if rect.grow(pad).has_point(p):
-			return false
-	return true
+	return DistrictRoadClearance.is_clear_of_airfield(self, local_pos, pad)
 
 func _is_clear_of_district_lanes(local_pos: Vector3, half_extent: float) -> bool:
-	if architectural_style == "highlands" or architectural_style == "airfield":
-		return true
-	# Keep district_descs backup traffic corridors (±6.5m) unobstructed by solid buildings/props.
-	var clear := 6.5 + half_extent
-	return absf(local_pos.x) >= clear and absf(local_pos.z) >= clear
+	return DistrictRoadClearance.is_clear_of_district_lanes(self, local_pos, half_extent)
 
 func _is_on_dry_land(local_pos: Vector3, min_world_y: float) -> bool:
 	return _sample_world_terrain_y(global_position.x + local_pos.x, global_position.z + local_pos.z) >= min_world_y
 
 func _is_building_site_valid(local_pos: Vector3, w: float, d: float, min_world_y: float) -> bool:
-	var wx := global_position.x + local_pos.x
-	var wz := global_position.z + local_pos.z
-	var hw := w * 0.5
-	var hd := d * 0.5
-	var h_c := _sample_world_terrain_y(wx, wz)
-	if h_c < min_world_y:
-		return false
-	var h_min := h_c
-	var h_max := h_c
-	for sx: float in [-hw, hw]:
-		for sz: float in [-hd, hd]:
-			var h_corner := _sample_world_terrain_y(wx + sx, wz + sz)
-			if h_corner < min_world_y:
-				return false
-			h_min = minf(h_min, h_corner)
-			h_max = maxf(h_max, h_corner)
-	return (h_max - h_min) <= 2.2
+	return DistrictRoadClearance.is_building_site_valid(self, local_pos, w, d, min_world_y)
 
 func _is_prop_spot_valid(local_pos: Vector3, road_margin: float, min_world_y: float, exclusions: Array[Vector3], excl_override: float = -1.0) -> bool:
-	if excl_override >= 0.0:
-		for ex in exclusions:
-			if local_pos.distance_to(ex) < excl_override:
-				return false
-	elif _is_excluded(local_pos, exclusions):
-		return false
-	if not _is_clear_of_roads(local_pos, road_margin):
-		return false
-	if not _is_clear_of_airfield(local_pos, 10.0):
-		return false
-	if not _is_on_dry_land(local_pos, min_world_y):
-		return false
-	return true
+	return DistrictRoadClearance.is_prop_spot_valid(self, local_pos, road_margin, min_world_y, exclusions, excl_override)
 
 func trim_sidewalks_for_arterials(arterial_splines: Array) -> void:
 	_collect_road_clearance_data(arterial_splines)
@@ -727,19 +659,7 @@ func _emit_trimmed_sidewalk_arm(is_ew: bool, dir_s: float, side: float, inter_ed
 			_apply_sidewalk_culling(Build.add_solid_box(_sidewalks_root, sz, pos, walk_mat))
 
 static func _point_hits_arterials(p: Vector2, segs: Array[Dictionary], extra_r: float) -> bool:
-	for s: Dictionary in segs:
-		var a: Vector2 = s["a"]
-		var b: Vector2 = s["b"]
-		var ab := b - a
-		var denom := ab.length_squared()
-		var t := 0.0
-		if denom > 0.0001:
-			t = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
-		var closest := a + ab * t
-		var rr := float(s["r"]) + extra_r
-		if p.distance_squared_to(closest) <= rr * rr:
-			return true
-	return false
+	return DistrictRoadClearance.point_hits_arterials(p, segs, extra_r)
 
 func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3]) -> void:
 	var placed: Array[Dictionary] = []
