@@ -57,10 +57,10 @@ function Resolve-RealPython {
 }
 
 # Runs tests/fps_gate.tscn once and returns @{ code; lines } (FPS_GATE and error lines).
-function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [int]$Timeout) {
+function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [int]$Timeout, [string]$Police = "calm", [int]$Seed = 41729) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $Exe
-    $psi.Arguments = "--path `"$Root`" res://tests/fps_gate.tscn -- --gate-quality=$Q --gate-res=$R"
+    $psi.Arguments = "--path `"$Root`" res://tests/fps_gate.tscn -- --gate-quality=$Q --gate-res=$R --gate-police=$Police --gate-seed=$Seed"
     $psi.WorkingDirectory = $Root
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true

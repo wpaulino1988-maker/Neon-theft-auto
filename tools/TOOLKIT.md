@@ -40,7 +40,10 @@ Run each command separately in order. Read its output and `$LASTEXITCODE` before
 .\tools\visual_test.cmd -OutDir "$PWD\build\fps60-visual" -TimeoutSec 420
 .\tools\fps_gate.cmd                 # windowed, V-Sync off, Low 1600x900 (P1.2 benchmark); -Quality own for saved settings
 .\tools\fps_ab.cmd                   # same gate on two commits (default 14da67c vs origin/main), alternating, commit printed per run
+.\tools\fps_gate.cmd -Police chase     # 3 stars held at every spot (2 cruisers, 4-6 officers); default calm = no police; live = old behaviour
 ```
+
+FPS gate police modes (2026-12-20): `calm` (default) clears wanted and pauses police at every spot, `chase` holds 3 stars, `live` leaves police alone and varies run to run. Godmode is on so police cannot kill or bust the standing player; a spot where the player still moved over 40 m prints `FPS_GATE moved` and fails as `MOVED`. Every spot prints an `FPS_GATE police` line; crimes, busts and job starts are logged. `fps_ab` copies the origin/main gate over each commit's own gate, so both commits run the same tool.
 
 - Check-only and the full 8-audit suite (movement, natural world, performance `< 480,000` tris, road graph, systems, visual, world collision) all PASS at `d68dcde`. Expect `35` unique playable vehicles (`30` imported + `5` `BUILTIN_FLEET`), zero retired models.
 - Full Vulkan visual testing requires GPU access. Leave `-Quick` off. Read `qa_summary.json` and `report.txt` and inspect `00_contact_sheet.png`, chase camera, bike, helicopter, marina, island graph, ring, and sandbox images at full size.

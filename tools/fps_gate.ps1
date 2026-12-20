@@ -5,6 +5,10 @@ programs, plug in the charger, then:
   .\tools\fps_gate.cmd                    # P1.2 benchmark settings: Low, 1600x900
   .\tools\fps_gate.cmd -Quality own       # your own saved settings
   .\tools\fps_gate.cmd -Quality medium -Res 1920x1080
+  .\tools\fps_gate.cmd -Police chase     # fixed 3-star chase at every spot
+Police: calm (default) clears wanted and pauses police at every spot; chase forces
+3 stars at every spot; live leaves police alone (varies run to run). Each spot
+prints an FPS_GATE police line, and crimes and job starts are logged.
 Prints the commit, then one FPS_GATE line per spot, and exits 0 (PASS) or 1 (FAIL).
 V-Sync is off and settings.json is never changed.
 #>
@@ -12,6 +16,8 @@ param(
     [string]$GodotPath = $env:GODOT,
     [string]$Quality = "low",
     [string]$Res = "1600x900",
+    [ValidateSet("calm", "chase", "live")][string]$Police = "calm",
+    [int]$Seed = 41729,
     [int]$TimeoutSec = 300
 )
 $ErrorActionPreference = "Stop"
@@ -25,7 +31,7 @@ Push-Location $script:RepoRoot
 $commit = (git rev-parse --short HEAD 2>$null)
 $branch = (git rev-parse --abbrev-ref HEAD 2>$null)
 Pop-Location
-Write-Host "FPS_GATE commit=$commit ref=$branch quality=$Quality res=$Res"
-$r = Invoke-FpsGate $GodotExe $script:RepoRoot $Quality $Res $TimeoutSec
+Write-Host "FPS_GATE commit=$commit ref=$branch quality=$Quality res=$Res police=$Police seed=$Seed"
+$r = Invoke-FpsGate $GodotExe $script:RepoRoot $Quality $Res $TimeoutSec $Police $Seed
 $r.lines | ForEach-Object { Write-Host $_ }
 exit $r.code

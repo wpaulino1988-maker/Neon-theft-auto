@@ -7,6 +7,17 @@ extends Node
 ## so two checkouts measure exactly the same thing. User args (after "--"):
 ##   --gate-quality=low|medium|high|own   default low (own = the player's saved settings)
 ##   --gate-res=1600x900                  default 1600x900 (ignored for own)
+##   --gate-police=calm|chase|live        default calm
+##       calm:  wanted cleared and police paused at every spot (no cruisers or officers)
+##       chase: wanted cleared, then 3 stars held for the whole spot (same police load each run)
+##       live:  leave police alone (the old behaviour; results vary run to run)
+##   --gate-seed=N                        default 41729, seeds the global RNG
+## Police state (stars, cruisers, officers) is printed for every spot, and every
+## crime, bust or job start during the run is logged, so two runs can be compared.
+## Godmode is on for the whole run: police cannot shoot or bust the standing player
+## (a death respawns the player at Downtown Plaza, which once made an "estates" result
+## really measure downtown). If the player still ends up far from the spot, the
+## spot is marked MOVED and fails, because it did not measure that spot.
 ## V-Sync is off and the frame cap is 0, so the numbers show what a frame really
 ## costs. The defaults match the P1.2 benchmark (Low, 1600x900, 3D scale 0.65).
 ##
@@ -46,14 +57,28 @@ var _added_count := 0
 var _first_mesh_path := ""
 var _spikes_logged := 0
 const SPIKE_MS := 60.0
+const CHASE_STARS := 3
+var _police_mode := "calm"
+var _police_max_stars := 0
+var _police_max_cruisers := 0
+var _police_max_officers := 0
+var _crimes_this_spot := 0
+var _moved_spot := false
+const MOVED_DIST := 40.0
 const MAX_SPIKES_PER_SPOT := 4
 
 func _ready() -> void:
 	SaveSystem.save_dir = OS.get_user_data_dir().path_join("fps_gate_saves")
 	var quality := "low"
 	var res := Vector2i(1600, 900)
+	var rng_seed := 41729
 	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--gate-quality="):
+		if arg.begins_with("--gate-police="):
+			var m := arg.get_slice("=", 1).to_lower()
+			_police_mode = m if m in ["calm", "chase", "live"] else "calm"
+		elif arg.begins_with("--gate-seed="):
+			rng_seed = arg.get_slice("=", 1).to_int()
+		elif arg.begins_with("--gate-quality="):
 			quality = arg.get_slice("=", 1).to_lower()
 		elif arg.begins_with("--gate-res="):
 			var parts := arg.get_slice("=", 1).to_lower().split("x")
@@ -67,6 +92,8 @@ func _ready() -> void:
 		DisplayServer.window_set_size(res)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	seed(rng_seed)
+	GameSession.godmode = true
 	var scene := load("res://scenes/main.tscn") as PackedScene
 	_main = scene.instantiate()
 	add_child(_main)
@@ -74,8 +101,14 @@ func _ready() -> void:
 	_vp_rid = vp.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
 	get_tree().node_added.connect(_on_node_added)
-	print("FPS_GATE setup: mode=%s quality=%s window=%s scale3d=%.2f vsync=%d max_fps=%d adapter=%s" % [
-		quality, SettingsManager.get_effective_quality(), str(DisplayServer.window_get_size()),
+	GameSession.crime_committed.connect(_on_crime)
+	var pm := _police()
+	if pm != null and pm.has_signal("player_busted"):
+		pm.connect("player_busted", func(_fine: int) -> void:
+			print("FPS_GATE busted %s: at t=%.1fs%s" % [_spot_name(), _t, "" if _measuring else " (warm-up)"]))
+	call_deferred("_connect_jobs")
+	print("FPS_GATE setup: mode=%s police=%s seed=%d quality=%s window=%s scale3d=%.2f vsync=%d max_fps=%d adapter=%s" % [
+		quality, _police_mode, rng_seed, SettingsManager.get_effective_quality(), str(DisplayServer.window_get_size()),
 		vp.scaling_3d_scale, DisplayServer.window_get_vsync_mode(), Engine.max_fps,
 		RenderingServer.get_video_adapter_name()])
 	_next_spot()
@@ -103,6 +136,12 @@ func _next_spot() -> void:
 	_phys_ms = 0.0
 	_samples = 0
 	_spikes_logged = 0
+	_crimes_this_spot = 0
+	_moved_spot = false
+	_police_max_stars = 0
+	_police_max_cruisers = 0
+	_police_max_officers = 0
+	_set_police_for_spot()
 	_last_us = Time.get_ticks_usec()
 
 func _process(delta: float) -> void:
@@ -131,9 +170,79 @@ func _process(delta: float) -> void:
 	_proc_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_phys_ms += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	_samples += 1
+	var pawn := GameSession.active_pawn as Node3D
+	if not _moved_spot and is_instance_valid(pawn):
+		var xz: Vector2 = SPOTS[_spot][1]
+		if Vector2(pawn.global_position.x, pawn.global_position.z).distance_to(xz) > MOVED_DIST:
+			_moved_spot = true
+			print("FPS_GATE moved %s: player at %s at t=%.1fs, this spot did not measure what it says" % [
+				_spot_name(), str(pawn.global_position.snapped(Vector3.ONE)), _t])
+	var ps := _police_state()
+	if _police_mode == "chase" and ps.x < CHASE_STARS:
+		# Standing still breaks line of sight, so the evade timer would end the chase
+		# part-way through a spot; hold the stars so every run carries the same load.
+		_hold_chase()
+	_police_max_stars = maxi(_police_max_stars, ps.x)
+	_police_max_cruisers = maxi(_police_max_cruisers, ps.y)
+	_police_max_officers = maxi(_police_max_officers, ps.z)
 	if _t >= MEASURE_SEC:
 		_report_spot()
 		_next_spot()
+
+# --- Police: hold the same state every run, and say what it was ---------------
+
+func _police() -> Node:
+	return GameSession.get_module("police")
+
+## Stars, active cruisers, active officers (zeros if there is no police module).
+func _police_state() -> Vector3i:
+	var pm := _police()
+	if pm == null:
+		return Vector3i.ZERO
+	var stars := int(pm.get("wanted_stars")) if "wanted_stars" in pm else 0
+	var cruisers := (pm.call("get_active_cruisers") as Array).size() if pm.has_method("get_active_cruisers") else 0
+	var officers := (pm.call("get_active_officers") as Array).size() if pm.has_method("get_active_officers") else 0
+	return Vector3i(stars, cruisers, officers)
+
+func _set_police_for_spot() -> void:
+	var pm := _police()
+	if pm == null or _police_mode == "live":
+		return
+	pm.set("enabled", true)
+	if pm.has_method("clear_wanted"):
+		pm.call("clear_wanted")
+	if _police_mode == "calm":
+		# Wanted 0 and disabled: report_crime() ignores every crime until the next spot.
+		pm.set("enabled", false)
+	elif _police_mode == "chase":
+		_hold_chase()
+
+func _hold_chase() -> void:
+	var pm := _police()
+	if pm == null or not pm.has_method("report_crime"):
+		return
+	var need := CHASE_STARS - (int(pm.get("wanted_stars")) if "wanted_stars" in pm else 0)
+	if need > 0:
+		var p := GameSession.player as Node3D
+		pm.call("report_crime", need, p.global_position if p != null else Vector3.ZERO)
+
+func _connect_jobs() -> void:
+	var jd := get_tree().get_first_node_in_group(&"job_director")
+	if jd != null and jd.has_signal("job_started"):
+		jd.connect("job_started", func(job: Resource) -> void:
+			print("FPS_GATE job_started %s: risk %s at t=%.1fs%s" % [
+				_spot_name(), str(job.get("risk_level")) if job != null else "?", _t,
+				"" if _measuring else " (warm-up)"]))
+
+func _on_crime(crime_type: StringName, world_pos: Vector3, severity: int) -> void:
+	_crimes_this_spot += 1
+	if _crimes_this_spot <= 5:
+		print("FPS_GATE crime %s: %s severity %d at %s, t=%.1fs%s, police %s" % [
+			_spot_name(), str(crime_type), severity, str(world_pos.snapped(Vector3.ONE * 0.1)), _t,
+			"" if _measuring else " (warm-up)", "ignored (calm)" if _police_mode == "calm" else "counted"])
+
+func _spot_name() -> String:
+	return str(SPOTS[_spot][0]) if _spot >= 0 and _spot < SPOTS.size() else "-"
 
 func _on_node_added(n: Node) -> void:
 	_added_count += 1
@@ -154,7 +263,9 @@ func _log_spike(frame_ms: float) -> void:
 	for i in mini(6, keys.size()):
 		top.append("%s x%d" % [str(keys[i]), int(_added_this_frame[keys[i]])])
 	if not _first_mesh_path.is_empty():
-		print("FPS_GATE first mesh: ", _first_mesh_path)
+		var pawn := GameSession.active_pawn as Node3D
+		print("FPS_GATE first mesh: ", _first_mesh_path, "  (active pawn ",
+			str(pawn.global_position.snapped(Vector3.ONE)) if is_instance_valid(pawn) else "none", ")")
 	print("FPS_GATE spike %s: %.1f ms at t=%.1fs, process %.1f ms, physics %.1f ms, nodes added %d [%s], objects %d, resources %d, video %.0f MB, pipeline compiles surface %d mesh %d draw %d specialization %d" % [
 		SPOTS[_spot][0], frame_ms, _t, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, _added_count, ", ".join(top),
@@ -182,11 +293,15 @@ func _report_spot() -> void:
 	var worst: float = sorted[n - 1]
 	var avg_ms := total / n
 	var avg_fps := 1000.0 / maxf(avg_ms, 0.001)
-	var ok := avg_fps >= MIN_AVG_FPS and p95 <= MAX_P95_MS
+	var ok := avg_fps >= MIN_AVG_FPS and p95 <= MAX_P95_MS and not _moved_spot
 	if not ok:
 		_all_ok = false
 	var s := float(maxi(1, _samples))
 	print("FPS_GATE %s %s: avg %.1f fps (%.2f ms), p95 %.2f ms, worst %.1f ms, >17ms %d, >33ms %d, gpu %.2f ms, render_cpu %.2f ms, process %.2f ms, physics %.2f ms, draws %d, tris %d" % [
-		"ok  " if ok else "SLOW", SPOTS[_spot][0], avg_fps, avg_ms, p95, worst, over17, over33,
+		"ok  " if ok else ("MOVED" if _moved_spot else "SLOW"), SPOTS[_spot][0], avg_fps, avg_ms, p95, worst, over17, over33,
 		_gpu_ms / s, _cpu_ms / s, _proc_ms / s, _phys_ms / s,
 		_draws / maxi(1, _samples), _tris / maxi(1, _samples)])
+	var ps := _police_state()
+	print("FPS_GATE police %s: mode %s, end stars %d cruisers %d officers %d, max stars %d cruisers %d officers %d, crimes %d" % [
+		SPOTS[_spot][0], _police_mode, ps.x, ps.y, ps.z, _police_max_stars, _police_max_cruisers,
+		_police_max_officers, _crimes_this_spot])

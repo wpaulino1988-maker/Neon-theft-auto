@@ -4,7 +4,8 @@ Old vs new frame-rate comparison with the same FPS gate and the same settings.
 Runs tests/fps_gate.tscn on two commits, alternating (old, new, new, old by default),
 and prints the exact commit before each run. Defaults: old = 14da67c (main before the
 2026-12-19 overhaul), new = origin/main. The gate files are copied from origin/main,
-so the old commit is measured with the same tool.
+and used for both commits (even where a commit has its own older gate), so both are
+measured with the same tool. -Police calm|chase|live (default calm) as in fps_gate.
 Needs a clean working tree. Returns to the branch you started on when done.
   .\tools\fps_ab.cmd                         # Low, 1600x900 (the P1.2 benchmark)
   .\tools\fps_ab.cmd -Quality own            # your own saved settings
@@ -17,7 +18,8 @@ param(
     [string]$Res = "1600x900",
     [string]$Old = "14da67c",
     [string]$New = "origin/main",
-    [int]$Rounds = 2
+    [int]$Rounds = 2,
+    [ValidateSet("calm", "chase", "live")][string]$Police = "calm"
 )
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\_env.ps1"
@@ -50,24 +52,24 @@ try {
         $ref = if ($which -eq "old") { $Old } else { $New }
         git checkout --quiet --detach $ref
         $created = @()
+        $replaced = @()
         foreach ($f in @("fps_gate.gd", "fps_gate.tscn")) {
             $dst = Join-Path $root "tests\$f"
-            if (-not (git ls-files "tests/$f")) {
-                Copy-Item -LiteralPath (Join-Path $tmp $f) -Destination $dst -Force
-                $created += $dst
-            }
+            if (git ls-files "tests/$f") { $replaced += "tests/$f" } else { $created += $dst }
+            Copy-Item -LiteralPath (Join-Path $tmp $f) -Destination $dst -Force
         }
         $commit = (git rev-parse --short HEAD).Trim()
         Say ""
-        Say "FPS_AB run $n of $($order.Count): $which commit=$commit quality=$Quality res=$Res"
+        Say "FPS_AB run $n of $($order.Count): $which commit=$commit quality=$Quality res=$Res police=$Police"
         # Each checkout has its own script classes; without a rescan Godot keeps the other
         # checkout's class cache and main.gd fails to load (no player, traffic or police).
         $imp = Invoke-GodotImport $GodotExe $root 600
         if ($imp.bad.Count) { $imp.bad | ForEach-Object { Say "  [$which $commit] import: $_" } }
-        $r = Invoke-FpsGate $GodotExe $root $Quality $Res 300
+        $r = Invoke-FpsGate $GodotExe $root $Quality $Res 300 $Police
         $r.lines | ForEach-Object { Say "  [$which $commit] $_" }
         if ($r.invalid) { Say "  [$which $commit] FPS_AB INVALID: a script failed to load, so this run did not measure the real game" }
         foreach ($c in $created) { Remove-Item -LiteralPath $c -Force -ErrorAction SilentlyContinue }
+        if ($replaced.Count) { git checkout --quiet -- $replaced }
     }
 } finally {
     git checkout --quiet $start

@@ -17,6 +17,13 @@ Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJE
 - **Reverted** (`6999750`): the hero near-detail prewarm. With it, Low p95 rose from 17.5 to ~24 ms on the PC and the Estates hitch grew to 177-188 ms. Headless script and physics time per frame did not change, so the cost was on the drawing side.
 - **Buses** (`9ee60cc`): `town_bus` taken off `BACKWARDS_MODELS` (Will saw buses driving backwards in traffic). New `vehicle.backwards_list` check in `demo_audit -Stage Vehicles` tests the list itself for every model with a body GLB, buses and trucks included.
 
+## Repeatable FPS gate with police state (2026-12-20, PC)
+
+- `tests/fps_gate.gd`: `--gate-police=calm|chase|live` (default calm), `--gate-seed` (41729), godmode for the run, an `FPS_GATE police` line per spot, and logged crimes, busts and job starts. `fps_gate.cmd -Police`, `fps_ab.cmd -Police`; fps_ab now runs the origin/main gate on both commits.
+- **Root cause of the old "Estates spike during PoliceModule additions":** in a live run, officers shot the standing player, who respawned at Downtown Plaza (`player_controller._respawn`), so the "estates" spot measured downtown with near details loading (546 ms hitch, `active pawn (0, 2, 14)`). With godmode the player stays put; a spot where the player still moves 40 m fails as `MOVED`.
+- Results on beaca01, Medium 1920x1080 (logs `build/gate-*.log`, outside Git). Calm x3: downtown 50.7-53.7 FPS, p95 28.2-32.2 ms, GPU 16.5-16.8 ms, draws ~842 (FAIL); midtown 54.7-60.0 (p95 18.9-21.1); Estates 54.2-60.1 (p95 19.3-23.9). Chase x2 (2 cruisers, 4-6 officers): downtown 44.9-49.9 FPS, p95 32-38 ms; midtown ~60; Estates 54.4-60. Low 1600x900 calm: downtown 60.0 FPS but p95 22.9 ms (FAIL), midtown and Estates pass. Police state is now identical run to run; the remaining spread is the machine (same build, same settings).
+- Downtown Medium got heavier since d8c4091 (draws 678 -> ~842, GPU 14.4 -> ~16.5 ms), most likely the immersion props and wildlife added in beaca01. Next FPS step: count draws by node group downtown (immersion sites vs the rest) before cutting anything; any visual change is Will's call.
+
 ## PC checkpoint on d8c4091 (local changes on main)
 
 - Preserve local work. Population seed 41729 went from 38 failures to zero. Real footpath runs, obstacle and floor checks, reset pooled contact state, slope support and hull overhangs. Coverage now requires walkers in eight town districts.
