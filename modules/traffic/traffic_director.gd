@@ -26,6 +26,9 @@ const MODEL_POOL: Array[String] = [
 ]
 const STYLES: Array[String] = ["sedan", "coupe", "sports"]
 const PAINTS: Array[int] = [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0x475569, 0xe2e8f0, 0x7c3aed, 0x0f172a]
+## Sprint 07 time-based density: share of the traffic setting that drives at full night
+## (pedestrians use 0.45). Day and dusk blend by WorldAtmosphere.get_world_night().
+const NIGHT_TRAFFIC_DENSITY := 0.55
 const MIN_HEAVY_LANE_WIDTH := 6.5
 const MIN_HEAVY_ROAD_WIDTH := 13.0
 
@@ -385,6 +388,44 @@ func _build_fallback_grid_lanes(center: Vector3) -> void:
 	_fallback_lanes.append({"id": "fallback_cw", "points": outer_cw, "closed": true, "speed_limit": 15.0, "width": 6.5})
 	_fallback_lanes.append({"id": "fallback_ccw", "points": outer_ccw, "closed": true, "speed_limit": 14.0, "width": 6.5})
 
+static func night_traffic_scale(night: float) -> float:
+	return lerpf(1.0, NIGHT_TRAFFIC_DENSITY, clampf(night, 0.0, 1.0))
+
+
+## How many cars drive now: the density setting, thinned at night, at least one while traffic is on.
+static func target_count(pool: int, density: float, night: float) -> int:
+	var d := clampf(density, 0.0, 1.0)
+	if d <= 0.0:
+		return 0
+	return clampi(int(round(float(pool) * d * night_traffic_scale(night))), 1, pool)
+
+
+## Lowers the active cars toward the target, taking only cars nobody can see, so none vanishes
+## in view; the rest go as they leave the view or the ring.
+## Traffic turned off (target 0) clears every car at once, as before.
+func _trim_excess(target: int) -> void:
+	var vp := get_viewport()
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	for i in range(_active.size() - 1, -1, -1):
+		if _active.size() <= target:
+			return
+		var n := _active[i]
+		if not is_instance_valid(n):
+			_active.remove_at(i)
+			continue
+		if target > 0 and cam != null and n is Node3D and cam.is_position_in_frustum((n as Node3D).global_position):
+			continue
+		_active.remove_at(i)
+		_pool.release(n)
+
+
+func _world_night() -> float:
+	var sky := get_tree().get_first_node_in_group(&"world_atmosphere") if is_inside_tree() else null
+	if sky != null and sky.has_method("get_world_night"):
+		return float(sky.call("get_world_night"))
+	return 0.0
+
+
 func _step_ring_recycle() -> void:
 	if _pool == null:
 		return
@@ -402,16 +443,12 @@ func _step_ring_recycle() -> void:
 			_active.remove_at(i)
 			_pool.release(n)
 
-	var density := clampf(SettingsManager.traffic_density, 0.0, 1.0)
-	var target_count := mini(pool_size, int(round(float(pool_size) * density)))
+	var want := TrafficDirector.target_count(pool_size, SettingsManager.traffic_density, _world_night())
 	if _is_low_quality:
-		target_count = mini(target_count, 3)
-	while _active.size() > target_count:
-		var excess: Node = _active.pop_back()
-		if is_instance_valid(excess):
-			_pool.release(excess)
+		want = mini(want, 3)
+	_trim_excess(want)
 
-	if _active.size() >= target_count:
+	if _active.size() >= want:
 		return
 
 	var graph: RoadGraph = WorldRegistry.road_graph as RoadGraph
@@ -435,7 +472,7 @@ func _step_ring_recycle() -> void:
 
 	var spawned := 0
 	for attempt in 18:
-		if _active.size() >= target_count or spawned >= 3:
+		if _active.size() >= want or spawned >= 3:
 			break
 		var use_graph: bool = not graph_spawns.is_empty()
 		var g_entry: Dictionary = graph_spawns[_rng.randi() % graph_spawns.size()] if use_graph else {}
