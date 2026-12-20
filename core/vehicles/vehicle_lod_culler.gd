@@ -3,6 +3,47 @@ extends RefCounted
 ## Low-quality submesh culling, trimmed ArrayMesh rebuilding, and LOD/shadow assignment
 ## extracted from VehicleVisuals.
 
+const LOW_Q_LOD_BIAS := 0.5
+const BODY_LOW_CULL_MAT_PREFIXES := {
+	"mclaren_f1_1993": ["bottom", "f1_front_plastic"],
+	"toyota_hilux": ["wheel_rf"],
+}
+const _LOW_CULL_SUBMESH_KEYWORDS: PackedStringArray = [
+	"interior", "focus int", "int_mirror", "int_tree", "cabin", "seat",
+	"dashboard", "steering", "movsteer", "pedal", "carpet", "floor",
+	"engine", "caliper", "suport", "brake_disc", "brakedisk", "disk brake",
+	"exhaust_tip", "exhaust_hole", "emblem", "badge", "supportlogo",
+	"audi logo", "screw", "bolt", "rimbolt", "undercarriage", "chassis_under",
+	"fuel_clap", "door_stitch", "speedometer",
+]
+const _LOW_KEEP_EXTERIOR_KEYWORDS: PackedStringArray = [
+	"body", "glass", "window", "windshield", "wheel", "tire", "tyre",
+	"rim", "headlight", "taillight", "light", "lamp", "mirror", "wing",
+	"spoiler", "hood", "door", "roof", "fender", "bumper", "grille",
+	"grill", "plate", "number", "license", "hull", "fuselage", "canopy",
+	"propeller", "rotor", "blade",
+]
+const _LOW_CULL_WHEEL_KEYWORDS: PackedStringArray = [
+	"rimbolt", "bolt", "blt", "lug", "nut", "bbs tex", "valve",
+	"caliper", "suport", "brakedisk", "brake_disc", "disk brake",
+	"supportlogo", "emblem", "badge", "screw",
+]
+const _LOW_KEEP_WHEEL_KEYWORDS: PackedStringArray = [
+	"tire", "tyre", "rubber", "rim", "wheel", "spoke",
+]
+const _LOW_BODY_MIN_EXTENT_M := 0.16
+const _LOW_WHEEL_MIN_EXTENT_M := 0.14
+const _LOW_MULTI_SURFACE_REBUILD_MIN := 4
+
+
+static func is_low_quality() -> bool:
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var sm := (ml as SceneTree).root.get_node_or_null("SettingsManager")
+		if sm != null and sm.has_method("get_effective_quality") and str(sm.call("get_effective_quality")) == "low":
+			return true
+	return false
+
 
 static func approx_root_size_vec(gi: GeometryInstance3D, root: Node) -> Vector3:
 	if not (gi is MeshInstance3D):
@@ -97,10 +138,10 @@ static func _is_descendant_of_any(node: Node, protected_nodes: Array[Node]) -> b
 static func _should_cull_body_label(label: String, model_id: String, allow_rotor_cull: bool) -> bool:
 	if label.is_empty():
 		return false
-	if VehicleVisuals.BODY_LOW_CULL_MAT_PREFIXES.has(model_id):
-		if _matches_prefix_list(label, VehicleVisuals.BODY_LOW_CULL_MAT_PREFIXES[model_id] as Array):
+	if BODY_LOW_CULL_MAT_PREFIXES.has(model_id):
+		if _matches_prefix_list(label, BODY_LOW_CULL_MAT_PREFIXES[model_id] as Array):
 			return true
-	if _matches_any(label, VehicleVisuals._LOW_CULL_SUBMESH_KEYWORDS):
+	if _matches_any(label, _LOW_CULL_SUBMESH_KEYWORDS):
 		return true
 	if allow_rotor_cull and label.contains("rotor") and not (label.contains("main") or label.contains("tail")):
 		return true
@@ -125,7 +166,7 @@ static func _try_rebuild_trimmed_array_mesh(mi: MeshInstance3D, model_id: String
 			culled_count += 1
 		else:
 			keep_indices.append(i)
-	if culled_count < VehicleVisuals._LOW_MULTI_SURFACE_REBUILD_MIN or keep_indices.is_empty():
+	if culled_count < _LOW_MULTI_SURFACE_REBUILD_MIN or keep_indices.is_empty():
 		return
 	var custom_slots: Array[int] = [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]
 	var dst := ArrayMesh.new()
@@ -151,7 +192,7 @@ static func _try_rebuild_trimmed_array_mesh(mi: MeshInstance3D, model_id: String
 
 
 static func cull_low_quality_submeshes(root: Node, model_id := "", protect_rotors := false, protected_nodes: Array[Node] = []) -> void:
-	if root == null or not VehicleVisuals.is_low_quality():
+	if root == null or not is_low_quality():
 		return
 	var meshes: Array[MeshInstance3D] = []
 	var largest_mi: MeshInstance3D = null
@@ -193,8 +234,8 @@ static func cull_low_quality_submeshes(root: Node, model_id := "", protect_rotor
 		var should_hide := _should_cull_body_label(node_name, model_id, allow_rotor_cull) or _should_cull_body_label(mat_name, model_id, allow_rotor_cull)
 		if not should_hide:
 			var max_ext := approx_root_size(mi, root)
-			if max_ext > 0.0 and max_ext < VehicleVisuals._LOW_BODY_MIN_EXTENT_M:
-				if not _matches_any(node_name, VehicleVisuals._LOW_KEEP_EXTERIOR_KEYWORDS) and not _matches_any(mat_name, VehicleVisuals._LOW_KEEP_EXTERIOR_KEYWORDS):
+			if max_ext > 0.0 and max_ext < _LOW_BODY_MIN_EXTENT_M:
+				if not _matches_any(node_name, _LOW_KEEP_EXTERIOR_KEYWORDS) and not _matches_any(mat_name, _LOW_KEEP_EXTERIOR_KEYWORDS):
 					should_hide = true
 
 		if should_hide:
@@ -207,7 +248,7 @@ static func cull_low_quality_submeshes(root: Node, model_id := "", protect_rotor
 
 
 static func cull_low_quality_wheel_submeshes(wheel_root: Node) -> void:
-	if wheel_root == null or not VehicleVisuals.is_low_quality():
+	if wheel_root == null or not is_low_quality():
 		return
 	var meshes: Array[MeshInstance3D] = []
 	var largest_mi: MeshInstance3D = null
@@ -235,11 +276,11 @@ static func cull_low_quality_wheel_submeshes(wheel_root: Node) -> void:
 			continue
 		var node_name := str(mi.name).to_lower()
 		var mat_name := _material_name_lower(mi, 0) if mi.mesh.get_surface_count() == 1 else ""
-		var should_hide := _matches_any(node_name, VehicleVisuals._LOW_CULL_WHEEL_KEYWORDS) or _matches_any(mat_name, VehicleVisuals._LOW_CULL_WHEEL_KEYWORDS)
+		var should_hide := _matches_any(node_name, _LOW_CULL_WHEEL_KEYWORDS) or _matches_any(mat_name, _LOW_CULL_WHEEL_KEYWORDS)
 		if not should_hide:
 			var max_ext := approx_root_size(mi, wheel_root)
-			if max_ext > 0.0 and max_ext < VehicleVisuals._LOW_WHEEL_MIN_EXTENT_M:
-				if not _matches_any(node_name, VehicleVisuals._LOW_KEEP_WHEEL_KEYWORDS) and not _matches_any(mat_name, VehicleVisuals._LOW_KEEP_WHEEL_KEYWORDS):
+			if max_ext > 0.0 and max_ext < _LOW_WHEEL_MIN_EXTENT_M:
+				if not _matches_any(node_name, _LOW_KEEP_WHEEL_KEYWORDS) and not _matches_any(mat_name, _LOW_KEEP_WHEEL_KEYWORDS):
 					should_hide = true
 		if should_hide:
 			mi.visible = false
@@ -253,7 +294,7 @@ static func cull_low_quality_wheel_submeshes(wheel_root: Node) -> void:
 static func apply_lod_culling(root: Node, max_dist := 180.0, cast_shadows := true) -> void:
 	if root == null:
 		return
-	var low_q := VehicleVisuals.is_low_quality()
+	var low_q := is_low_quality()
 	var best_shadow_mi: MeshInstance3D = null
 	var best_opaque_score := -1.0
 	var best_any_mi: MeshInstance3D = null
@@ -287,7 +328,7 @@ static func apply_lod_culling(root: Node, max_dist := 180.0, cast_shadows := tru
 		var eff_dist := max_dist
 		# Low quality pairs a 3.0 viewport LOD threshold with this 0.5 bias (the P1.2
 		# 60 FPS setting). Only the vehicle the player is in gets full detail (set_player_detail).
-		gi.lod_bias = VehicleVisuals.LOW_Q_LOD_BIAS if low_q else 1.0
+		gi.lod_bias = LOW_Q_LOD_BIAS if low_q else 1.0
 		gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if not cast_shadows:
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

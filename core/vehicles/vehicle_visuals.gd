@@ -11,36 +11,7 @@ const SCENE_CACHE_MAX_LOW := 4
 const BODY_DUPLICATE_NODES := {
 	"mclaren_f1_1993": ["Object_50", "Object_51"],
 }
-const BODY_LOW_CULL_MAT_PREFIXES := {
-	"mclaren_f1_1993": ["bottom", "f1_front_plastic"],
-	"toyota_hilux": ["wheel_rf"],
-}
-const _LOW_CULL_SUBMESH_KEYWORDS: PackedStringArray = [
-	"interior", "focus int", "int_mirror", "int_tree", "cabin", "seat",
-	"dashboard", "steering", "movsteer", "pedal", "carpet", "floor",
-	"engine", "caliper", "suport", "brake_disc", "brakedisk", "disk brake",
-	"exhaust_tip", "exhaust_hole", "emblem", "badge", "supportlogo",
-	"audi logo", "screw", "bolt", "rimbolt", "undercarriage", "chassis_under",
-	"fuel_clap", "door_stitch", "speedometer",
-]
-const _LOW_KEEP_EXTERIOR_KEYWORDS: PackedStringArray = [
-	"body", "glass", "window", "windshield", "wheel", "tire", "tyre",
-	"rim", "headlight", "taillight", "light", "lamp", "mirror", "wing",
-	"spoiler", "hood", "door", "roof", "fender", "bumper", "grille",
-	"grill", "plate", "number", "license", "hull", "fuselage", "canopy",
-	"propeller", "rotor", "blade",
-]
-const _LOW_CULL_WHEEL_KEYWORDS: PackedStringArray = [
-	"rimbolt", "bolt", "blt", "lug", "nut", "bbs tex", "valve",
-	"caliper", "suport", "brakedisk", "brake_disc", "disk brake",
-	"supportlogo", "emblem", "badge", "screw",
-]
-const _LOW_KEEP_WHEEL_KEYWORDS: PackedStringArray = [
-	"tire", "tyre", "rubber", "rim", "wheel", "spoke",
-]
-const _LOW_BODY_MIN_EXTENT_M := 0.16
-const _LOW_WHEEL_MIN_EXTENT_M := 0.14
-const _LOW_MULTI_SURFACE_REBUILD_MIN := 4
+const BODY_LOW_CULL_MAT_PREFIXES := VehicleLodCuller.BODY_LOW_CULL_MAT_PREFIXES
 const BODY_Y_OFFSETS := {}
 const BACKWARDS_MODELS := [
 	# bmw_e36_m3 removed 2026-12-19: playtest shows its GLB already faces +Z.
@@ -163,15 +134,10 @@ static func clear_scene_cache() -> void:
 
 
 static func is_low_quality() -> bool:
-	var ml := Engine.get_main_loop()
-	if ml is SceneTree:
-		var sm := (ml as SceneTree).root.get_node_or_null("SettingsManager")
-		if sm != null and sm.has_method("get_effective_quality") and str(sm.call("get_effective_quality")) == "low":
-			return true
-	return false
+	return VehicleLodCuller.is_low_quality()
 
 
-const LOW_Q_LOD_BIAS := 0.5
+const LOW_Q_LOD_BIAS := VehicleLodCuller.LOW_Q_LOD_BIAS
 const PLAYER_VEHICLE_LOD_BIAS := 2.0
 
 ## Full mesh detail for the one vehicle the player is driving (it fills the screen and
@@ -227,9 +193,9 @@ static func _fit_wheel(mesh: Node3D, model_id: String, slot: String, stock: bool
 
 static func _straighten_street_frame(body: Node3D) -> void:
 	var frame := Transform3D(Basis(Quaternion(STREET_REAR_AXLE.normalized(), Vector3.RIGHT)),
-			Vector3(0.2045, 0.051, -0.012))
+		Vector3(0.2045, 0.051, -0.012))
 	var fork := Transform3D(Basis(Quaternion(STREET_FRONT_AXLE.normalized(), Vector3.RIGHT)),
-			Vector3(0.394, 0.058, -0.132))
+		Vector3(0.394, 0.058, -0.132))
 	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		var parent_tf := Transform3D.IDENTITY
 		var parent := part.get_parent()
@@ -237,7 +203,7 @@ static func _straighten_street_frame(body: Node3D) -> void:
 		while parent != body:
 			if parent is Node3D:
 				parent_tf = parent.transform * parent_tf
-			steer = steer or str(parent.name).begins_with("Steer")
+				steer = steer or str(parent.name).begins_with("Steer")
 			parent = parent.get_parent()
 		part.transform = parent_tf.affine_inverse() * (fork if steer else frame) * parent_tf * part.transform
 
@@ -755,4 +721,3 @@ static func _snap_parked_bike_to_ground(holder: Node3D, own_sb: StaticBody3D) ->
 	var dy := ground_y - min_y
 	if absf(dy) > 0.02 and absf(dy) < 2.5:
 		holder.global_position.y += dy + 0.005
-

@@ -98,7 +98,7 @@ func _player_pos() -> Vector3:
 func _in_sight(v: Node3D) -> bool:
 	var p := v.global_position
 	var pp := _player_pos()
-	if pp != Vector3.INF and pp.distance_to(p) <= NEAR_M:
+	if pp.is_finite() and pp.distance_to(p) <= NEAR_M:
 		return true
 	var vp := get_viewport()
 	var cam := vp.get_camera_3d() if vp != null else null
@@ -114,8 +114,10 @@ func _held_by_police(v: Node3D) -> bool:
 		return false
 	var p := v.global_position
 	var rb: Dictionary = pm.get_roadblock()
-	if not rb.is_empty() and (rb.get("pos", Vector3.INF) as Vector3).distance_to(p) <= ROADBLOCK_HOLD_M:
-		return true
-	if not pm.has_los and pm.last_known_pos != Vector3.ZERO:
+	if not rb.is_empty():
+		var rb_pos := rb.get("pos", Vector3.INF) as Vector3
+		if rb_pos.is_finite() and rb_pos.distance_to(p) <= ROADBLOCK_HOLD_M:
+			return true
+	if not pm.has_los and pm.last_known_pos.is_finite() and pm.last_known_pos != Vector3.ZERO:
 		return pm.last_known_pos.distance_to(p) <= PoliceModule.SEARCH_RADIUS_MAX
 	return false

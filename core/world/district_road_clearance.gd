@@ -12,12 +12,7 @@ static func dist_to_road_edge(chunk: DistrictChunk3D, local_pos: Vector3) -> flo
 	for s: Dictionary in chunk._road_segments:
 		var a: Vector2 = s["a"]
 		var b: Vector2 = s["b"]
-		var ab := b - a
-		var denom := ab.length_squared()
-		var t := 0.0
-		if denom > 0.0001:
-			t = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
-		var closest := a + ab * t
+		var closest := Geometry2D.get_closest_point_to_segment(p, a, b)
 		var d := p.distance_to(closest) - float(s["half_w"])
 		if d < best:
 			best = d
@@ -104,12 +99,7 @@ static func point_hits_arterials(p: Vector2, segs: Array[Dictionary], extra_r: f
 	for s: Dictionary in segs:
 		var a: Vector2 = s["a"]
 		var b: Vector2 = s["b"]
-		var ab := b - a
-		var denom := ab.length_squared()
-		var t := 0.0
-		if denom > 0.0001:
-			t = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
-		var closest := a + ab * t
+		var closest := Geometry2D.get_closest_point_to_segment(p, a, b)
 		var rr := float(s["r"]) + extra_r
 		if p.distance_squared_to(closest) <= rr * rr:
 			return true

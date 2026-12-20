@@ -84,16 +84,24 @@ static func civilian_witness(mod: PoliceModule, pos: Vector3, heard: bool) -> bo
 	for s in mod.get_tree().get_nodes_in_group(&"staff_witness"):
 		if s is Node3D:
 			watchers.append(s as Node3D)
-	var rays := 0
-	for w in watchers:
+	var victim_sq := PoliceModule.VICTIM_RADIUS * PoliceModule.VICTIM_RADIUS
+	var heard_sq := PoliceModule.HEARD_RANGE * PoliceModule.HEARD_RANGE
+	var sight_sq := PoliceModule.CIVILIAN_WITNESS_RANGE * PoliceModule.CIVILIAN_WITNESS_RANGE
+	var sight_candidates: Array[Dictionary] = []
+	for w: Node3D in watchers:
 		var d2 := w.global_position.distance_squared_to(pos)
-		if d2 <= PoliceModule.VICTIM_RADIUS * PoliceModule.VICTIM_RADIUS:
+		if d2 <= victim_sq:
 			continue
-		if heard and d2 <= PoliceModule.HEARD_RANGE * PoliceModule.HEARD_RANGE:
+		if heard and d2 <= heard_sq:
 			return true
-		if d2 > PoliceModule.CIVILIAN_WITNESS_RANGE * PoliceModule.CIVILIAN_WITNESS_RANGE or rays >= 4:
-			continue
-		rays += 1
-		if has_clear_view(mod, w.global_position, pos):
+		if d2 <= sight_sq:
+			sight_candidates.append({"d2": d2, "pos": w.global_position})
+	if sight_candidates.size() > 1:
+		sight_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a["d2"]) < float(b["d2"])
+		)
+	var ray_limit := mini(4, sight_candidates.size())
+	for i: int in ray_limit:
+		if has_clear_view(mod, sight_candidates[i]["pos"] as Vector3, pos):
 			return true
 	return false
