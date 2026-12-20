@@ -174,6 +174,10 @@ func _police_can_see(pos: Vector3) -> bool:
 	for c in _cruisers:
 		if is_instance_valid(c):
 			units.append(c)
+	# Officers standing outside the precinct (StaffManager) watch the street too.
+	for s in get_tree().get_nodes_in_group(&"police_staff"):
+		if s is Node3D:
+			units.append(s as Node3D)
 	for u in units:
 		if u.global_position.distance_squared_to(pos) <= POLICE_WITNESS_RANGE * POLICE_WITNESS_RANGE and _has_clear_view(u.global_position, pos):
 			return true
@@ -185,15 +189,21 @@ func _police_can_see(pos: Vector3) -> bool:
 func _civilian_witness(pos: Vector3, heard: bool) -> bool:
 	if _ped_mgr == null or not is_instance_valid(_ped_mgr):
 		_ped_mgr = get_tree().root.find_child("PedestrianManager", true, false) as PedestrianManager
-	if _ped_mgr == null:
-		return false
+	var watchers: Array[Node3D] = []
+	if _ped_mgr != null:
+		for p in _ped_mgr._peds:
+			if not is_instance_valid(p) or not p.is_civilian or p.hp <= 0.0:
+				continue
+			if p._state == PedestrianAgent.PedState.KNOCKDOWN_RECOVER or p._state == PedestrianAgent.PedState.LETHAL_TUMBLE:
+				continue
+			watchers.append(p)
+	# Shop staff (clerks, mechanics, cargo contacts) behind their counters see the street too.
+	for s in get_tree().get_nodes_in_group(&"staff_witness"):
+		if s is Node3D:
+			watchers.append(s as Node3D)
 	var rays := 0
-	for p in _ped_mgr._peds:
-		if not is_instance_valid(p) or not p.is_civilian or p.hp <= 0.0:
-			continue
-		if p._state == PedestrianAgent.PedState.KNOCKDOWN_RECOVER or p._state == PedestrianAgent.PedState.LETHAL_TUMBLE:
-			continue
-		var d2 := p.global_position.distance_squared_to(pos)
+	for w in watchers:
+		var d2 := w.global_position.distance_squared_to(pos)
 		if d2 <= VICTIM_RADIUS * VICTIM_RADIUS:
 			continue
 		if heard and d2 <= HEARD_RANGE * HEARD_RANGE:
@@ -201,7 +211,7 @@ func _civilian_witness(pos: Vector3, heard: bool) -> bool:
 		if d2 > CIVILIAN_WITNESS_RANGE * CIVILIAN_WITNESS_RANGE or rays >= 4:
 			continue
 		rays += 1
-		if _has_clear_view(p.global_position, pos):
+		if _has_clear_view(w.global_position, pos):
 			return true
 	return false
 

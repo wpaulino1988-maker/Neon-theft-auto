@@ -39,15 +39,27 @@ func _check_for_rigged_replacement() -> void:
 	var tree: SceneTree = get_tree()
 	if tree == null or not is_inside_tree():
 		return
+	# Shop staff (core/ai/staff_manager.gd) stream in near the player, after this stand-in is
+	# built, so ask the staff manager whether a staff member covers this spot and job.
+	var staff := tree.get_first_node_in_group(&"staff_manager")
+	if staff != null and staff.has_method("covers_stand_in"):
+		if not staff.is_connected("posts_ready", _check_for_rigged_replacement):
+			staff.connect("posts_ready", _check_for_rigged_replacement)
+		if bool(staff.call("covers_stand_in", global_position, npc_role)):
+			_step_aside()
+			return
 	for node: Node in tree.get_nodes_in_group(VoiceRoleCatalog.GROUP_UNIVERSAL):
 		if node == self or node is NpcClerkProp or not (node is Node3D):
 			continue
 		var other := node as Node3D
 		if is_instance_valid(other) and other.global_position.distance_squared_to(global_position) < 9.0:
-			visible = false
-			remove_from_group(VOICE_NPC_GROUP)
-			remove_from_group(VoiceRoleCatalog.GROUP_UNIVERSAL)
+			_step_aside()
 			return
+
+func _step_aside() -> void:
+	visible = false
+	remove_from_group(VOICE_NPC_GROUP)
+	remove_from_group(VoiceRoleCatalog.GROUP_UNIVERSAL)
 
 func _build_visual() -> void:
 	if _visual != null and is_instance_valid(_visual):

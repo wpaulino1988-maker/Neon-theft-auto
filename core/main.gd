@@ -91,6 +91,10 @@ func _ready() -> void:
 	var ui_parent := get_node_or_null("UI")
 	hud.bind_jobs(jd)
 
+	# Shop and building staff (docs/NPC_LIST.md); needs the JobDirector for cargo contacts.
+	if get_node_or_null("StaffManager") == null:
+		add_child(StaffManager.new())
+
 	if OS.is_debug_build() and get_node_or_null("UI/PerfMonitorHUD") == null:
 		var perf_hud: CanvasLayer = PerfMonitorHUDScript.new()
 		perf_hud.name = "PerfMonitorHUD"

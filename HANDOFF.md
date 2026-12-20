@@ -4,6 +4,9 @@ Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJE
 
 ## Latest (cloud session, 2026-12-20, main `f6f0dfb` and later)
 
+- **Voice NPC AI + smarter police (`93c34ec`, Will's bundle with his four changes):** voice chat is off by default (Settings asks before a ~1.4 GB download; a default start makes no request and starts no process), 2 CPU threads and AI only in face-to-face talk, chase lines ready-made and 12 s apart, hard rules on bribes, let-go and discounts. Tests `voice_npc_audit` (55) and `police_pursuit_audit` (18). Contract for new NPCs: [docs/VOICE_NPC_CONTRACT.md](docs/VOICE_NPC_CONTRACT.md).
+- **Shop and building staff:** the four setups from [docs/NPC_LIST.md](docs/NPC_LIST.md) are built (status at the top of that file); `staff_npc_audit` (29 checks, 34 posts).
+
 Will asked to "finish the work that wasn't completed" after he fast-forwarded main to the road rework (`c0adff4`).
 
 - **Roads are on main.** City grid east of the river, 10 duplicate/diagonal roads removed, streets trimmed so the only dead ends are the coast spurs. Full notes: [docs/ROADS_LAYOUT_HANDOFF.md](docs/ROADS_LAYOUT_HANDOFF.md). Map of the final layout: `road_map_final.png` in the project files (regenerate with `tests/road_map_dump.tscn`, which needs `build/` to exist).
@@ -18,7 +21,8 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 2. `visual_test` with the art: buildings, sidewalks, pedestrians and traffic on the new grid streets; downtown curbs on the new downtown streets.
 3. FPS gate: `fps_gate.cmd -Quality low -Res 1600x900` and `-Quality medium -Res 1920x1080` (confirms the prewarm revert brought Low p95 back near 17.5 ms and the Estates hitch down).
 4. `demo_audit -Stage Vehicles` (includes `vehicle.backwards_list`, buses) and `-Stage Population` with the art.
-5. Will's drive test: the city grid both ways, the raised `city_st_s200` west end, buses facing forward, `town_bus` clearance downtown (was -0.079 m, measured from the model, so it needs the art), Hot Cargo, police evade and bust, garage upgrades, and the new police reactions (witnesses calling it in, police searching, stars cooling off while hidden).
+5. Voice and staff (`93c34ec` and later): with the art, look at the new staff at a speed shop, a gas station, the precinct and the Hot Cargo pickup (standing in a sensible spot, facing the counter, wrench in hand); FPS gate again with staff downtown (estimate: about 5-9 draws per person, 1-2 people downtown, at most 10 near the player). Voice chat stays off by default; try the sidecar only if Will wants to (Settings > Voice chat with NPCs asks before the 1.4 GB download).
+6. Will's drive test: the city grid both ways, the raised `city_st_s200` west end, buses facing forward, `town_bus` clearance downtown (was -0.079 m, measured from the model, so it needs the art), Hot Cargo, police evade and bust, garage upgrades, and the new police reactions (witnesses calling it in, police searching, stars cooling off while hidden).
 
 ## Rules (Will, 2026-12-19/20)
 

@@ -603,7 +603,7 @@ func _begin_ptt() -> void:
 	if target == null:
 		GameSession.notify("Move closer to a cop, clerk, mechanic, or contact to talk [T].", 2.0, "info")
 		return
-	if _shunned_npcs.has(target.get_instance_id()):
+	if _shunned_npcs.has(_npc_key(target)):
 		GameSession.notify("They're done talking to you.", 2.0, "warn")
 		return
 	var started_now := target != _active_npc
@@ -644,7 +644,7 @@ func _trigger_debug_text_turn() -> void:
 	if target == null:
 		GameSession.notify("No talkable NPC within %.1fm for [F5] voice test." % TALK_RANGE_M, 2.4, "warn")
 		return
-	if _shunned_npcs.has(target.get_instance_id()):
+	if _shunned_npcs.has(_npc_key(target)):
 		return
 	if target != _active_npc:
 		_start_dialogue(target)
@@ -873,7 +873,11 @@ func _apply_gameplay_consequence(raw_intent: String) -> void:
 ## An NPC who raised the alarm or threw you out will not be talked round.
 func _shun_active_npc() -> void:
 	if _active_npc != null and is_instance_valid(_active_npc):
-		_shunned_npcs[_active_npc.get_instance_id()] = true
+		_shunned_npcs[_npc_key(_active_npc)] = true
+
+## Pooled staff (StaffManager) move between posts, so they carry a per-post key.
+static func _npc_key(npc: Node) -> Variant:
+	return npc.get_meta(&"voice_npc_key", npc.get_instance_id())
 
 func _find_nearest_talkable(max_dist: float) -> Node3D:
 	var pawn: Node3D = GameSession.active_pawn

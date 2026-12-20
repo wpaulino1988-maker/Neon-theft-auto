@@ -83,6 +83,14 @@ func _seed_routes() -> void:
 		125.0, 1250, 2
 	))
 
+## Every pickup and drop-off point of every route (duplicates kept), for staff placement.
+func get_route_points() -> Array[Vector3]:
+	var pts: Array[Vector3] = []
+	for r: Resource in _routes:
+		pts.append(r.get("pickup_pos") as Vector3)
+		pts.append(r.get("dropoff_pos") as Vector3)
+	return pts
+
 func _make_route(id: String, title: String, pickup: Vector3, dropoff: Vector3, limit: float, payout: int, risk: int) -> Resource:
 	var jd: Resource = JobDataScript.new()
 	jd.set("job_id", id)

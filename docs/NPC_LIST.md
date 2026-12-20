@@ -2,6 +2,12 @@
 
 Status 2026-12-20, from main `91ab71e`. Every place below comes from the game itself (its places, interaction points and delivery jobs), not from a plan. Style follows [IMMERSION_LIST.md](IMMERSION_LIST.md) and [SOUND_LIST.md](SOUND_LIST.md): a person's voice and sounds belong to that person and play only while they are loaded and near the player.
 
+## Status (2026-12-20)
+
+The four shared setups are built (`core/ai/staff_manager.gd`, `staff_npc.gd`, `staff_props.gd`; test `tests/staff_npc_audit.tscn`): a **cargo contact** at every delivery job pickup and drop-off (only the offered job's contacts stand out), a **mechanic** at every speed shop and pit stop, the precinct **desk sergeant** and **two officers** outside, and a **counter clerk** at the diner, the corner market, every gas station and every store. 34 posts, each moved to the nearest dry spot off the road with room to stand (never on a counter). People are built only within 55 m of the player, at most 10 at once, from a pool per role. They follow [VOICE_NPC_CONTRACT.md](VOICE_NPC_CONTRACT.md) (group `voice_npc`, `voice_role`), count as witnesses for the police, and the voice bundle's stand-in clerks step aside where they stand. Bodies reuse `ubc` and `guard_suit` with colour tints; props are code-built (parcels, wrench). Every other role below is still to build.
+
+**Still needed from the PC / art:** talk, lean, hand-over, hands-up, cower and crouch-with-wrench motions (only idle exists, so everyone idles for now; check Quaternius's CC0 Universal Animation Library first), real parcel, wrench, clipboard, hi-vis and cap models, and a visual check of every post with the art.
+
 ## Summary
 
 - **54 roles, about 90 people, at 34 places.** Apart from pedestrians walking past, the only people at any of these places are police officers, who spawn only when you are wanted. No shop, garage, diner, bank, hangar or job has a person yet.
