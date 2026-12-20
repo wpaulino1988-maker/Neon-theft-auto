@@ -425,15 +425,8 @@ func _apply_quality_preset() -> void:
 			_env.glow_hdr_threshold = 1.12
 			_env.volumetric_fog_enabled = true
 			_env.sdfgi_enabled = false
-			_env.ssr_enabled = true
-			_env.ssr_max_steps = 32
-			_env.ssr_fade_in = 0.15
-			_env.ssr_fade_out = 2.0
-			_env.ssr_depth_tolerance = 0.2
-			_env.ssao_enabled = true
-			_env.ssao_radius = 1.35
-			_env.ssao_intensity = 1.65
-			_env.ssao_power = 1.45
-			_env.ssao_detail = 0.55
-			_env.ssao_horizon = 0.08
+			# Option D (Will's pick, 2026-12-20): SSR (~2.6 ms GPU) and SSAO (~1.2 ms)
+			# off on Medium to reach ~60 FPS at 1080p on an integrated GPU.
+			_env.ssr_enabled = false
+			_env.ssao_enabled = false
 			_env.ssil_enabled = false

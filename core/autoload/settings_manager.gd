@@ -92,8 +92,9 @@ func _apply_display() -> void:
 			vp.positional_shadow_atlas_size = 4096
 		else:
 			RenderingServer.directional_shadow_atlas_set_size(2048, false)
-			vp.msaa_3d = Viewport.MSAA_2X
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			# Option D (2026-12-20): FXAA instead of 2x MSAA saves ~2.5 ms GPU at 1080p.
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 			# Medium renders 3D at 75% and upscales with FSR 1 sharpening (Will's pick,
 			# 2026-12-20): at 1080p on an integrated GPU full resolution held ~30 FPS.
 			# The HUD stays at full resolution.
