@@ -400,90 +400,23 @@ func _exit_tree() -> void:
 	_kill_sidecar()
 
 func _kill_sidecar() -> void:
-	if _sidecar_pid > 0:
-		if OS.kill(_sidecar_pid) != OK:
-			push_warning("VoiceNpcModule: could not stop voice sidecar pid %d" % _sidecar_pid)
-		_sidecar_pid = -1
-	sidecar_ready = false
+	VoiceRuntimeManager.kill_sidecar(self)
 
 func _on_health_checked(ok: bool, info: Dictionary) -> void:
-	sidecar_ready = ok and enabled and _voice_activated
-	if ok:
-		_health_poll_left = 0
-		var mode_str: String = "MOCK" if bool(info.get("mock", false)) else ("LIVE LLM" if bool(info.get("llm_ready", false)) else "LLM LOADING")
-		print("[VoiceNpcModule] Sidecar online (%s | stt=%s | tts=%s)" % [
-			mode_str, str(info.get("stt", "none")), str(info.get("tts", "chime"))
-		])
-		return
-	if _active_npc != null:
-		_end_dialogue("sidecar_offline")
-	# Nothing happens on a failed check unless the player turned voice chat on.
-	if not enabled or not _voice_activated or _confirm_pending:
-		return
-	if not auto_start_sidecar or _sidecar_pid > 0 or _models.is_downloading():
-		return
-	if _models.are_all_models_present():
-		_launch_bundled_runtime(_models.resolve_model_paths())
-	elif auto_download_missing_models and SettingsManager.voice_models_download_accepted:
-		_models.ensure_models_downloaded()
-	elif auto_download_missing_models:
-		_show_download_confirm()
+	VoiceRuntimeManager.on_health_checked(self, ok, info)
 
 func _on_models_ready(paths: Dictionary) -> void:
-	if enabled and _voice_activated and _sidecar_pid <= 0 and auto_start_sidecar:
-		_launch_bundled_runtime(paths)
+	VoiceRuntimeManager.on_models_ready(self, paths)
 
 func _on_model_download_failed(reason: String) -> void:
-	GameSession.notify("Voice AI model setup skipped (%s)." % reason, 3.0, "warn")
+	VoiceRuntimeManager.on_model_download_failed(reason)
 
 func _launch_bundled_runtime(model_paths: Dictionary) -> void:
-	if not enabled or not _voice_activated:
-		return
-	launch_attempts += 1
-	var runtime_dir: String = _models.get_bundled_runtime_dir()
-	var args := PackedStringArray()
-	var gguf: String = str(model_paths.get("llm_gguf", ""))
-	var kokoro_onnx: String = str(model_paths.get("kokoro_onnx", ""))
-	var kokoro_voices: String = str(model_paths.get("kokoro_voices", ""))
-	var bundled_llama: String = runtime_dir.path_join("llama-server.exe")
-	if gguf != "":
-		args.append("--gguf"); args.append(gguf)
-	if kokoro_onnx != "":
-		args.append("--kokoro-model"); args.append(kokoro_onnx)
-	if kokoro_voices != "":
-		args.append("--kokoro-voices"); args.append(kokoro_voices)
-	if FileAccess.file_exists(bundled_llama):
-		args.append("--llama-exe"); args.append(bundled_llama)
-
-	var frozen_exe: String = runtime_dir.path_join("voice_sidecar").path_join("voice_sidecar.exe")
-	if FileAccess.file_exists(frozen_exe):
-		_sidecar_pid = OS.create_process(frozen_exe, args)
-		print("[VoiceNpcModule] Auto-launched bundled voice_sidecar.exe (pid=%d)" % _sidecar_pid)
-		_start_health_poll()
-		return
-
-	var script_abs: String = runtime_dir.path_join("server.py")
-	if not FileAccess.file_exists(script_abs):
-		print("[VoiceNpcModule] No bundled ai_runtime/ found; Voice NPC waiting for external sidecar.")
-		return
-	# Only the sidecar's own .venv: a bare "python" can open the Microsoft Store alias on Windows.
-	var venv_dir: String = runtime_dir.path_join(".venv")
-	var py_exe: String = venv_dir.path_join("Scripts").path_join("python.exe")
-	if not FileAccess.file_exists(py_exe):
-		py_exe = venv_dir.path_join("bin").path_join("python")
-	if not FileAccess.file_exists(py_exe):
-		print("[VoiceNpcModule] No voice sidecar .venv in %s; run tools/voice_sidecar/setup_ai_models.cmd once. Not launching." % runtime_dir)
-		return
-	var py_args := PackedStringArray([script_abs])
-	py_args.append_array(args)
-	_sidecar_pid = OS.create_process(py_exe, py_args)
-	print("[VoiceNpcModule] Auto-launched dev voice sidecar (pid=%d)" % _sidecar_pid)
-	_start_health_poll()
+	VoiceRuntimeManager.launch_bundled_runtime(self, model_paths)
 
 ## The runtime needs a while to load the models: re-check health until it answers.
 func _start_health_poll() -> void:
-	_health_poll_left = HEALTH_POLL_TRIES
-	_health_poll_t = HEALTH_POLL_SEC
+	VoiceRuntimeManager.start_health_poll(self)
 
 func _on_settings_changed() -> void:
 	enabled = SettingsManager.module_voice_npc
@@ -539,54 +472,16 @@ func is_download_confirm_open() -> bool:
 	return _confirm_pending
 
 func _show_download_confirm() -> void:
-	if _confirm_pending:
-		return
-	_confirm_pending = true
-	if _confirm_dialog == null or not is_instance_valid(_confirm_dialog):
-		_confirm_layer = CanvasLayer.new()
-		_confirm_layer.name = "VoiceDownloadConfirmLayer"
-		_confirm_layer.layer = 60 # above the pause menu (30)
-		_confirm_layer.process_mode = Node.PROCESS_MODE_ALWAYS
-		add_child(_confirm_layer)
-		_confirm_dialog = ConfirmationDialog.new()
-		_confirm_dialog.name = "VoiceDownloadConfirm"
-		_confirm_dialog.title = "Voice chat with NPCs"
-		_confirm_dialog.ok_button_text = "Download"
-		_confirm_dialog.cancel_button_text = "Not now"
-		_confirm_dialog.dialog_autowrap = true
-		_confirm_dialog.min_size = Vector2i(520, 0)
-		_confirm_layer.add_child(_confirm_dialog)
-		if _confirm_dialog.confirmed.connect(_on_download_accepted) != OK:
-			push_warning("VoiceNpcModule: failed to connect confirm dialog")
-		if _confirm_dialog.canceled.connect(_on_download_declined) != OK:
-			push_warning("VoiceNpcModule: failed to connect confirm dialog cancel")
-	_confirm_dialog.dialog_text = get_download_confirm_text()
-	_confirm_dialog.popup_centered()
+	VoiceRuntimeManager.show_download_confirm(self)
 
 func _hide_download_confirm() -> void:
-	_confirm_pending = false
-	if _confirm_dialog != null and is_instance_valid(_confirm_dialog) and _confirm_dialog.visible:
-		_confirm_dialog.hide()
+	VoiceRuntimeManager.hide_download_confirm(self)
 
 func _on_download_accepted() -> void:
-	if not _confirm_pending:
-		return
-	_confirm_pending = false
-	SettingsManager.voice_models_download_accepted = true
-	_save_settings()
-	if enabled and _voice_activated:
-		GameSession.notify("Downloading Voice AI models (%s)..." % AiModelManager.format_bytes(_models.missing_download_bytes()), 3.0, "info")
-		_models.ensure_models_downloaded()
+	VoiceRuntimeManager.on_download_accepted(self)
 
 func _on_download_declined() -> void:
-	if not _confirm_pending:
-		return
-	_confirm_pending = false
-	_hide_download_confirm()
-	GameSession.notify("Voice chat stays off (no download).", 2.6, "info")
-	SettingsManager.module_voice_npc = false
-	_save_settings()
-	SettingsManager.changed.emit()
+	VoiceRuntimeManager.on_download_declined(self)
 
 func _save_settings() -> void:
 	if not skip_settings_save_for_test:
@@ -702,115 +597,25 @@ func _update_proximity_hud() -> void:
 
 ## Chase callouts use the ready-made offline lines only: no AI work during a pursuit.
 func _on_pursuit_callout(event_kind: String, context: Dictionary) -> void:
-	if _radio_mgr != null and (event_kind == "chase_started" or event_kind == "star_escalated"):
-		_radio_mgr.on_chase_event(event_kind, int(context.get("wanted_stars", 1)))
-	if not enabled or _is_headless():
-		return
-	if _active_npc != null:
-		return
-	if _bark_cd > 0.0 and event_kind != "player_busted":
-		return
-	_bark_cd = BARK_MIN_INTERVAL_SEC
-
-	var speaker_var: Variant = context.get("speaker_node", null)
-	var speaker: Node3D = speaker_var as Node3D if (speaker_var is Node3D and is_instance_valid(speaker_var)) else null
-	var channel: String = "megaphone" if (event_kind == "close_taunt" and speaker != null) else "radio"
-	var district: String = str(context.get("district", GameSession.current_district))
-	if district == "":
-		district = "Downtown"
-
-	_pending_bark_speaker = speaker
-	_pending_bark_speaker_name = "NCPD Megaphone" if channel == "megaphone" else "NCPD Radio"
-	_pending_bark_event = event_kind
-	_pending_bark_channel = channel
-	_pending_bark_district = district
-	if _radio_mgr != null:
-		_radio_mgr.duck_for_priority(4.5)
-	_emit_fallback_bark(event_kind, district, channel)
+	VoiceBarkDispatcher.on_pursuit_callout(self, event_kind, context)
 
 ## The radio works with voice chat off (ready-made lines from radio_lines.json, no requests).
 ## With voice chat on, DJ talk is written and spoken by the local AI, also while driving
 ## (Will: "Let the AI DJ run"), one request at a time.
 func _on_radio_bark_requested(payload: Dictionary) -> void:
-	if _radio_mgr == null or _active_npc != null or _radio_call_active:
-		return
-	if _is_headless() or not enabled or not _voice_activated or not sidecar_ready \
-			or _bridge == null or _bridge.is_bark_busy() or _bridge.is_busy():
-		_radio_mgr.show_offline_dj_line(payload)
-		return
-	dj_requests_sent += 1
-	if _bridge.send_bark(payload):
-		_cache_req = {"kind": "radio", "payload": payload}
-	else:
-		_radio_mgr.show_offline_dj_line(payload)
+	VoiceBarkDispatcher.on_radio_bark_requested(self, payload)
 
 func _finish_radio_bark(req: Dictionary, line: String, stream: AudioStreamWAV) -> void:
-	var payload: Dictionary = req.get("payload", {}) as Dictionary
-	if _radio_mgr == null:
-		return
-	var now_station: String = str(_radio_mgr.get_active_station_info().get("station_id", ""))
-	if now_station != str(payload.get("station_id", "")):
-		return # the player retuned or got out while the line was being written
-	if line == "":
-		_radio_mgr.show_offline_dj_line(payload)
-		return
-	_radio_mgr.play_dj_stream(stream, float(payload.get("pitch_scale", 1.0)), "", line)
-	pursuit_bark_played.emit(str(payload.get("event_kind", "radio")), line, "fm_radio")
+	VoiceBarkDispatcher.finish_radio_bark(self, req, line, stream)
 
 func _on_bark_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
-	var req: Dictionary = _cache_req
-	_cache_req = {}
-	if req.is_empty():
-		return
-	if str(req.get("kind", "")) == "radio":
-		_finish_radio_bark(req, str(data.get("line", "")).strip_edges(), stream)
-		return
-	var speaker_var: Variant = req.get("speaker", null)
-	var speaker: Node3D = speaker_var as Node3D if (speaker_var is Node3D and is_instance_valid(speaker_var)) else null
-	var speaker_name: String = str(req.get("name", "Staff"))
-	var event_kind: String = str(req.get("event", ""))
-	var district: String = str(req.get("district", "Downtown"))
-	_pending_bark_speaker_name = speaker_name
-	var line: String = str(data.get("line", "")).strip_edges()
-	# A miss, a speaker who is gone, or a player who drove off: play a ready-made line instead.
-	if line == "" or speaker == null or not is_instance_valid(speaker) or not _can_use_bark_cache():
-		_emit_fallback_bark(event_kind, district, "npc_3d")
-		return
-	if _hud != null:
-		_hud.show_bark(speaker_name, line, "npc_3d", 4.0)
-	else:
-		GameSession.notify("%s: \"%s\"" % [speaker_name, line], 3.8, "warn" if event_kind == "robbery_alarm" else "info")
-	if stream != null and _distance_to_player(speaker) <= BARK_NEAR_RANGE_M + 6.0:
-		_play_npc_voice(speaker, stream)
-	pursuit_bark_played.emit(event_kind, line, "npc_3d")
+	VoiceBarkDispatcher.on_bark_completed(self, data, stream)
 
-func _on_bark_failed(_reason: String) -> void:
-	var req: Dictionary = _cache_req
-	_cache_req = {}
-	if req.is_empty():
-		return
-	if str(req.get("kind", "")) == "radio":
-		_finish_radio_bark(req, "", null)
-		return
-	_pending_bark_speaker_name = str(req.get("name", "Staff"))
-	_emit_fallback_bark(str(req.get("event", "")), str(req.get("district", "Downtown")), "npc_3d")
+func _on_bark_failed(reason: String) -> void:
+	VoiceBarkDispatcher.on_bark_failed(self, reason)
 
 func _emit_fallback_bark(event_kind: String, district: String, channel: String) -> void:
-	var pool_var: Variant = FALLBACK_BARKS.get(event_kind, VoiceRoleCatalog.ACTION_FALLBACK_BARKS.get(event_kind, []))
-	if not (pool_var is Array):
-		return
-	var pool: Array = pool_var as Array
-	if pool.is_empty():
-		return
-	var raw_line: String = str(pool[randi() % pool.size()])
-	var line: String = raw_line % district if raw_line.contains("%s") else raw_line
-	if _hud != null:
-		_hud.show_bark(_pending_bark_speaker_name, line, channel, 3.6)
-	else:
-		GameSession.notify("%s: \"%s\"" % [_pending_bark_speaker_name, line], 3.4, "warn" if channel == "megaphone" else "info")
-	if channel == "radio":
-		AudioManager.play_2d("radio_squelch", -12.0, 1.0, _pick_bus(&"PoliceRadio", &"Voice"))
-	pursuit_bark_played.emit(event_kind, line, channel)
+	VoiceBarkDispatcher.emit_fallback_bark(self, event_kind, district, channel)
 
 func _begin_ptt() -> void:
 	if _bridge.is_busy():
@@ -1087,101 +892,26 @@ func _stop_npc_voice(npc: Node3D) -> void:
 
 ## Intents the current NPC may act on right now. Sent with every turn; anything else is replaced.
 func compute_allowed_intents() -> PackedStringArray:
-	var base: Array = BASE_INTENTS.get(_active_archetype, ["none", "warn", "kick_out", "alarm"]) as Array
-	var out := PackedStringArray()
-	for i: Variant in base:
-		out.append(str(i))
-	var stars: int = _get_wanted_stars()
-	if _active_archetype == "cop" or _active_archetype == "desk_sergeant":
-		if stars >= 1 and stars <= MAX_STARS_FOR_BRIBE and GameSession.can_afford(BRIBE_COST):
-			out.append("bribe_ok")
-		if stars >= 1 and stars <= MAX_STARS_FOR_LET_GO:
-			out.append("let_go")
-	elif _active_archetype == "armed_guard":
-		if stars <= MAX_STARS_FOR_LET_GO:
-			out.append("let_go")
-	elif _active_archetype == "store_clerk" or _active_archetype == "mechanic":
-		if _discount_available(_active_shop_id):
-			out.append("discount")
-	return out
+	return VoiceIntentRules.compute_allowed_intents(self)
 
 func _discount_available(shop_id: String) -> bool:
-	return shop_id != "" and int(_discount_day_by_shop.get(shop_id, -1)) != _game_day
+	return VoiceIntentRules.discount_available(self, shop_id)
 
 func _sanitize_intent(intent: String) -> String:
-	if compute_allowed_intents().has(intent):
-		return intent
-	return "warn" if HOSTILE_ARCHETYPES.has(_active_archetype) else "none"
+	return VoiceIntentRules.sanitize_intent(self, intent)
 
 ## Hard game rules over the AI: only allowed intents act, and talking never cancels an alarm,
 ## a kick-out or a police report (only an allowed bribe_ok / let_go clears heat).
 func _apply_gameplay_consequence(raw_intent: String) -> void:
-	var intent: String = _sanitize_intent(raw_intent)
-	var police: Node = _get_police_module()
-	var npc_pos: Vector3 = _active_npc.global_position if is_instance_valid(_active_npc) else Vector3.ZERO
-	if _active_archetype == "cop" or _active_archetype == "desk_sergeant":
-		if intent == "bribe_ok" and GameSession.spend_cash(BRIBE_COST):
-			if police != null and police.has_method("clear_wanted"):
-				police.call("clear_wanted", true)
-			record_street_deed("bribed a cop in %s" % GameSession.current_district)
-			GameSession.notify("%s cleared your heat for %s." % [_active_name, GameSession.format_money(BRIBE_COST)], 3.2, "info")
-			_end_dialogue("bribed")
-		elif intent == "let_go" and _patience >= 2:
-			if police != null and police.has_method("clear_wanted"):
-				police.call("clear_wanted", true)
-			GameSession.notify("Talked your way out of a ticket.", 3.0, "info")
-			_end_dialogue("talked_out")
-		elif intent == "escalate" or _patience <= 0:
-			_set_police_bust_paused(false)
-			if police != null and police.has_method("report_crime"):
-				police.call("report_crime", 1, npc_pos)
-			GameSession.notify("%s lost patience — backup called!" % _active_name, 3.0, "warn")
-			_end_dialogue("escalated")
-	elif _active_archetype == "armed_guard":
-		if intent == "escalate" or _patience <= 0:
-			if police != null and police.has_method("report_crime"):
-				police.call("report_crime", 1, npc_pos)
-			GameSession.notify("%s had enough — watch yourself!" % _active_name, 3.0, "warn")
-			_shun_active_npc()
-			_end_dialogue("escalated")
-		elif intent == "let_go":
-			GameSession.notify("%s waved you through." % _active_name, 2.6, "info")
-			_end_dialogue("let_go")
-	elif _active_archetype == "store_clerk" or _active_archetype == "mechanic":
-		if intent == "alarm" or _patience <= 0:
-			GameSession.crime_committed.emit(&"store_robbery", npc_pos, 1)
-			GameSession.notify("%s hit the panic button!" % _active_name, 3.0, "warn")
-			_shun_active_npc()
-			_end_dialogue("alarm")
-		elif intent == "discount" and _discount_available(_active_shop_id):
-			_discount_day_by_shop[_active_shop_id] = _game_day
-			_discount_mult_by_shop[_active_shop_id] = maxf(MIN_DISCOUNT_MULT, DISCOUNT_MULT)
-			discounts_granted += 1
-			GameSession.notify("%s agreed to a %d%% discount for today!" % [_active_name, int(round((1.0 - DISCOUNT_MULT) * 100.0))], 3.0, "info")
-		elif intent == "kick_out":
-			GameSession.notify("%s wants you out%s." % [_active_name, (" of " + _active_shop) if _active_shop != "" else ""], 2.8, "warn")
-			_shun_active_npc()
-			_end_dialogue("kicked_out")
-	else:
-		if intent == "alarm" or intent == "escalate" or _patience <= 0:
-			if police != null and police.has_method("report_crime"):
-				police.call("report_crime", 1, npc_pos)
-			GameSession.notify("%s called NCPD on you!" % _active_name, 2.8, "warn")
-			_shun_active_npc()
-			_end_dialogue("alarm")
-		elif intent == "kick_out":
-			GameSession.notify("%s is done talking." % _active_name, 2.4, "warn")
-			_shun_active_npc()
-			_end_dialogue("kicked_out")
+	VoiceIntentRules.apply_gameplay_consequence(self, raw_intent)
 
 ## An NPC who raised the alarm or threw you out will not be talked round.
 func _shun_active_npc() -> void:
-	if _active_npc != null and is_instance_valid(_active_npc):
-		_shunned_npcs[_npc_key(_active_npc)] = true
+	VoiceIntentRules.shun_active_npc(self)
 
 ## Pooled staff (StaffManager) move between posts, so they carry a per-post key.
 static func _npc_key(npc: Node) -> Variant:
-	return npc.get_meta(&"voice_npc_key", npc.get_instance_id())
+	return VoiceIntentRules.npc_key(npc)
 
 func _find_nearest_talkable(max_dist: float) -> Node3D:
 	var pawn: Node3D = GameSession.active_pawn
@@ -1235,21 +965,14 @@ func _get_police_module() -> Node:
 ## Cached AI barks are for NPCs on foot (walking or standing) while the player is on foot
 ## and not wanted. Driving or a chase always uses the ready-made lines.
 func _player_on_foot() -> bool:
-	return GameSession.player == null or GameSession.player.get("is_in_vehicle") != true
+	return VoiceBarkDispatcher.player_on_foot()
 
 func _can_use_bark_cache() -> bool:
-	return enabled and _voice_activated and sidecar_ready and _active_npc == null \
-		and _player_on_foot() and _get_wanted_stars() == 0
+	return VoiceBarkDispatcher.can_use_bark_cache(self)
 
 ## Tells the runtime whether it may fill the bark cache (only on foot, voice on, not chased).
 func _update_bark_refill_state() -> void:
-	var allow: bool = _can_use_bark_cache()
-	if allow == _bark_refill_allowed or _bridge == null:
-		return
-	if not (enabled and _voice_activated and sidecar_ready) and not _bark_refill_allowed:
-		return
-	_bark_refill_allowed = allow
-	_bridge.send_bark_state(allow)
+	VoiceBarkDispatcher.update_bark_refill_state(self)
 
 func _get_wanted_stars() -> int:
 	var police: Node = _get_police_module()
