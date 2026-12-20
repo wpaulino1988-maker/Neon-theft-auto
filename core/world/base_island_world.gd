@@ -310,18 +310,20 @@ const CITY_GRID_WIDTH := 13.0
 const CITY_GRID_SPEED := 18.0
 ## [id, axis, fixed coordinate, from, to]. "ns" runs along z at x = fixed; "ew" along x at z = fixed.
 ## Lines reach past their last crossing on purpose: the trim cuts them back to it.
+## Ends kept off steep cross-slopes (n360 at the ring, s90 at the River Road) and off
+## right-angle corners: the deck-height test fails where two graded decks meet there.
 const CITY_GRID_LINES := [
 	["city_ave_170", "ns", 170.0, -420.0, 420.0],
 	["city_ave_340", "ns", 340.0, -420.0, 420.0],
 	["city_ave_490", "ns", 490.0, -420.0, 640.0],
-	["city_ave_640", "ns", 640.0, -420.0, 420.0],
-	["city_st_n360", "ew", -360.0, -260.0, 900.0],
+	["city_ave_640", "ns", 640.0, -420.0, 60.0],
+	["city_st_n360", "ew", -360.0, -260.0, 500.0],
 	["city_st_n180", "ew", -180.0, -260.0, 900.0],
-	["city_st_s200", "ew", 200.0, -260.0, 655.0], # through the Civic centre corridor; stops at city_ave_640 (the pier spur leaves the ring here)
+	["city_st_s200", "ew", 200.0, -260.0, 500.0], # through the Civic centre corridor
 	["city_st_s360", "ew", 360.0, -200.0, 900.0],
 	# Downtown half-block streets (blocks about 90 m instead of 180 m).
 	["downtown_st_n90", "ew", -90.0, -260.0, 175.0],
-	["downtown_st_s90", "ew", 90.0, -260.0, 175.0],
+	["downtown_st_s90", "ew", 90.0, -100.0, 175.0],
 	["downtown_ave_w90", "ns", -90.0, -185.0, 210.0],
 	["downtown_ave_e85", "ns", 85.0, -185.0, 210.0],
 ]
@@ -485,6 +487,7 @@ func _emit_street_candidates() -> void:
 		alive = next
 		if not changed:
 			break
+	alive = _merge_street_corners(alive, fixed)
 	for c: Dictionary in alive:
 		var run: Array[Vector2] = []
 		run.assign(c["run"])
@@ -497,6 +500,84 @@ func _emit_street_candidates() -> void:
 				samples.append(v)
 			rs.set_meta(&"samples_2d", samples)
 	_street_candidates.clear()
+
+## Two grid streets that end at the same point with no other road there form a bare
+## corner (the edge of the grid). Two decks ending on each other leave a height seam, so the
+## pair becomes one street that rounds the corner instead of a two-way junction.
+func _merge_street_corners(alive: Array[Dictionary], fixed: Array) -> Array[Dictionary]:
+	const CORNER_CUT_M := 22.0 # wide enough that the inside edge of a 13 m deck never folds
+	var merged_any := true
+	while merged_any:
+		merged_any = false
+		for i in range(alive.size()):
+			for j in range(alive.size()):
+				if i == j or not _is_grid_street(str(alive[i]["id"])) or not _is_grid_street(str(alive[j]["id"])):
+					continue
+				var ra: Array[Vector2] = []
+				ra.assign(alive[i]["run"])
+				var rb: Array[Vector2] = []
+				rb.assign(alive[j]["run"])
+				# Orient so ra ends where rb starts.
+				var pairs := [[false, false], [false, true], [true, false], [true, true]]
+				var hit := false
+				for pr: Array in pairs:
+					var a2: Array[Vector2] = ra.duplicate()
+					var b2: Array[Vector2] = rb.duplicate()
+					if pr[0]:
+						a2.reverse()
+					if pr[1]:
+						b2.reverse()
+					if a2[a2.size() - 1].distance_to(b2[0]) <= 1.0:
+						ra = a2
+						rb = b2
+						hit = true
+						break
+				if not hit:
+					continue
+				var corner := rb[0]
+				var busy := false
+				for o: Array in fixed:
+					if _dist_to_polyline_2d(corner, o[0]) <= float(o[1]) + STREET_TOUCH_M:
+						busy = true
+						break
+				for k in range(alive.size()):
+					if busy:
+						break
+					if k == i or k == j:
+						continue
+					var rk: Array[Vector2] = []
+					rk.assign(alive[k]["run"])
+					if _project_on_polyline_2d(corner, rk)["d"] <= float(alive[k]["w"]) * 0.5 + STREET_TOUCH_M:
+						busy = true
+				if busy:
+					continue
+				var joined: Array[Vector2] = []
+				for v in ra:
+					if v.distance_to(corner) > CORNER_CUT_M:
+						joined.append(v)
+				joined.append(corner + (ra[ra.size() - 2] - corner).normalized() * CORNER_CUT_M)
+				joined.append(corner + (rb[1] - corner).normalized() * CORNER_CUT_M)
+				for v in rb:
+					if v.distance_to(corner) > CORNER_CUT_M:
+						joined.append(v)
+				var nc := (alive[i] as Dictionary).duplicate()
+				nc["run"] = joined
+				# Keep the build order (earlier roads set the height the later ones match).
+				var keep: Array[Dictionary] = []
+				for k in range(alive.size()):
+					if k == mini(i, j):
+						keep.append(nc)
+					elif k != i and k != j:
+						keep.append(alive[k])
+				alive = keep
+				merged_any = true
+				break
+			if merged_any:
+				break
+	return alive
+
+static func _is_grid_street(id: String) -> bool:
+	return id.begins_with("city_") or id.begins_with("downtown_")
 
 ## Distances along `run` where it meets another road: crossings and other roads' ends
 ## touching it. Sorted; near-duplicates merged.
