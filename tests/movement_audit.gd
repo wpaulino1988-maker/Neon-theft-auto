@@ -378,7 +378,7 @@ func _audit_gate1_player_on_foot_knockdown(p_ctrl: PlayerController) -> void:
 	await get_tree().process_frame
 
 
-## 8) Wanted witness rules: unwitnessed civ knockdown=0 crimes, cop kill=2 stars, witnessed knockdown=1 star.
+## 8) Wanted witness rules: unwitnessed civ knockdown=0 stars, cop kill=severity 2, witnessed knockdown=1 star.
 func _audit_gate1_wanted_witness_rules(p_ctrl: PlayerController) -> void:
 	_manslaughter_events = 0
 	_assault_events = 0
@@ -390,11 +390,18 @@ func _audit_gate1_wanted_witness_rules(p_ctrl: PlayerController) -> void:
 	p_ctrl.enter_vehicle(test_car)
 	p_ctrl.set_physics_process(false)
 
-	# 8a) Unwitnessed civilian knockdown (5 m/s) -> 0 crimes
+	var prev_police := GameSession.get_module("police")
+	var temp_police := PoliceModuleScript.new()
+	add_child(temp_police)
+	temp_police.enabled = true # the PC's settings file may have police turned off
+
+	# 8a) Unwitnessed civilian knockdown (5 m/s) -> the crime is emitted, nobody reports it, 0 stars
 	var civ := _spawn_test_ped(Vector3(-68.0, 0.1, 24.5), true)
 	var tier_a := civ.apply_vehicle_impact(test_car, Vector3(0.0, 0.0, 5.0), test_car.global_position, 0, false)
 	assert(tier_a == 2 and civ._state == PedestrianAgent.PedState.KNOCKDOWN_RECOVER, "Gate1-8a: expected knockdown")
-	assert(_assault_events == 0 and _manslaughter_events == 0, "Gate1-8a: unwitnessed knockdown must emit 0 crimes")
+	assert(_assault_events == 1 and _manslaughter_events == 0, "Gate1-8a: a knockdown emits one assault (police decide who saw it)")
+	assert(temp_police.wanted_stars == 0 and temp_police._pending_reports.is_empty(), "Gate1-8a: unwitnessed knockdown must not raise stars or queue a call")
+	_assault_events = 0
 
 	# 8b) Cop kill (14 m/s) -> severity 2 manslaughter
 	var cop_victim := _spawn_test_ped(Vector3(-68.0, 0.1, 28.0), true)
@@ -403,9 +410,6 @@ func _audit_gate1_wanted_witness_rules(p_ctrl: PlayerController) -> void:
 	assert(tier_b == 3 and _manslaughter_events == 1 and _last_crime_severity == 2, "Gate1-8b: cop kill expected severity 2 (got sev=%d)" % _last_crime_severity)
 
 	# 8c) Witnessed civilian knockdown -> vehicular_assault (severity 1)
-	var prev_police := GameSession.get_module("police")
-	var temp_police := PoliceModuleScript.new()
-	add_child(temp_police)
 	var witness_cop := _spawn_test_ped(Vector3(-56.0, 0.1, 24.5), true)
 	witness_cop.reset_for_spawn(Vector3(-56.0, 0.1, 24.5), PedestrianAgent.COP_DEFAULT_HP, false)
 	temp_police._officers.append(witness_cop)
@@ -413,6 +417,7 @@ func _audit_gate1_wanted_witness_rules(p_ctrl: PlayerController) -> void:
 	var civ2 := _spawn_test_ped(Vector3(-68.0, 0.1, 32.0), true)
 	var tier_c := civ2.apply_vehicle_impact(test_car, Vector3(0.0, 0.0, 5.0), test_car.global_position, 0, false)
 	assert(tier_c == 2 and _assault_events == 1 and _last_crime_severity == 1, "Gate1-8c: witnessed civ knockdown expected assault sev 1 (assault=%d sev=%d)" % [_assault_events, _last_crime_severity])
+	assert(temp_police.wanted_stars == 1, "Gate1-8c: a knockdown police saw raises 1 star at once (got %d)" % temp_police.wanted_stars)
 
 	temp_police._officers.clear()
 	temp_police.clear_wanted()

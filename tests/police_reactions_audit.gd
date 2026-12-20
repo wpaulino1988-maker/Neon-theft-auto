@@ -6,7 +6,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 
-const EXPECTED_CHECKS := 36
+const EXPECTED_CHECKS := 39
 
 var _failures := 0
 var _checks := 0
@@ -40,6 +40,7 @@ func _ready() -> void:
 	_audit_search()
 	await _audit_stand_down()
 	await _audit_review_cases()
+	await _audit_knockdown_witness()
 	await _audit_process_cool_off()
 
 	_police.clear_wanted()
@@ -284,6 +285,33 @@ func _audit_review_cases() -> void:
 	_check(not _police._rules.step_cooldown(2.0, false) and _police._rules.stars == 2, "the car wash drop should restart the cool-off clock (got %d)" % _police._rules.stars)
 	_check(_police._officers.size() == _police._rules.target_officer_count(), "the car wash drop should send extra units home (%d left)" % _police._officers.size())
 	_police.clear_wanted()
+	await get_tree().process_frame
+
+
+## The player knocking a civilian down: a bystander phones it in like any other crime
+## (before, only a knockdown police saw was ever reported).
+func _audit_knockdown_witness() -> void:
+	var car := Node3D.new()
+	add_child(car)
+	car.global_position = Vector3(0.0, 0.0, -2.0)
+	var prev_pawn: Node3D = GameSession.active_pawn
+	GameSession.active_pawn = car
+	var victim := _ped(Vector3.ZERO, true)
+	var tier := victim.apply_vehicle_impact(car, Vector3(0.0, 0.0, 5.0), car.global_position, 0, false)
+	_step(7.0)
+	_check(tier == 2 and _police.wanted_stars == 0, "a knockdown nobody saw goes unreported (tier %d, %d stars)" % [tier, _police.wanted_stars])
+	_clear_peds()
+	await get_tree().process_frame
+	_ped(Vector3(20.0, 0.0, 0.0), true)
+	var victim2 := _ped(Vector3(0.0, 0.0, 6.0), true)
+	victim2.apply_vehicle_impact(car, Vector3(0.0, 0.0, 5.0), car.global_position, 0, false)
+	_check(_police.wanted_stars == 0, "a bystander takes a few seconds to call in a knockdown")
+	_step(6.5)
+	_check(_police.wanted_stars == 1, "a bystander 20 m away calls in the player's knockdown (got %d)" % _police.wanted_stars)
+	_police.clear_wanted()
+	_clear_peds()
+	GameSession.active_pawn = prev_pawn
+	car.queue_free()
 	await get_tree().process_frame
 
 

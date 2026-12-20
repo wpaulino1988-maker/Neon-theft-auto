@@ -18,7 +18,6 @@ const ONCOMING_RANGE_M: float = 15.0
 const ONCOMING_SPEED_MPS: float = 5.0
 const PARKED_AVOID_RANGE_M: float = 6.5
 const PARKED_SPEED_MAX_MPS: float = 0.8
-const POLICE_WITNESS_RANGE_SQ: float = 40.0 * 40.0
 
 var hp := CIVILIAN_DEFAULT_HP
 var is_civilian := true
@@ -397,7 +396,9 @@ func apply_vehicle_impact(
 		_tumble_spin = Vector3(randf_range(4.5, 7.5), 0.0, randf_range(-2.5, 2.5))
 		_flee_from = veh.global_position
 		AudioManager.play_sfx("hit", -5.0)
-		if veh == GameSession.active_pawn and _is_witnessed_by_police(global_position):
+		# Like every other crime, PoliceModule decides who saw it: police in view report at
+		# once, a bystander calls it in after a few seconds, and an unseen knockdown is dropped.
+		if veh == GameSession.active_pawn:
 			GameSession.crime_committed.emit(&"vehicular_assault", global_position, 1)
 		return 2
 
@@ -408,38 +409,6 @@ func apply_vehicle_impact(
 		return 1
 
 	return 0
-
-
-func _is_witnessed_by_police(world_pos: Vector3) -> bool:
-	if not is_civilian:
-		return true
-	var w3d := get_world_3d()
-	if w3d == null or w3d.direct_space_state == null:
-		return false
-	var space := w3d.direct_space_state
-	var units: Array[Node3D] = []
-	var police_mod := GameSession.get_module("police")
-	if police_mod != null:
-		if police_mod.has_method("get_active_officers"):
-			for o in police_mod.call("get_active_officers") as Array:
-				if o is Node3D and is_instance_valid(o) and o != self:
-					units.append(o as Node3D)
-		if police_mod.has_method("get_active_cruisers"):
-			for c in police_mod.call("get_active_cruisers") as Array:
-				if c is Node3D and is_instance_valid(c):
-					units.append(c as Node3D)
-	for u in units:
-		if u.global_position.distance_squared_to(world_pos) > POLICE_WITNESS_RANGE_SQ:
-			continue
-		var q := PhysicsRayQueryParameters3D.create(
-			u.global_position + Vector3(0.0, 1.5, 0.0),
-			world_pos + Vector3(0.0, 1.0, 0.0),
-			PhysicsLayers.WORLD_SOLID
-		)
-		q.collide_with_areas = false
-		if space.intersect_ray(q).is_empty():
-			return true
-	return false
 
 
 func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
