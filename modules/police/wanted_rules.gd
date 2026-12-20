@@ -31,6 +31,7 @@ func reduce_stars(amount: int) -> bool:
 	if stars <= 0 or has_los or amount <= 0:
 		return false
 	stars = maxi(0, stars - amount)
+	_hidden_t = 0.0
 	if stars == 0:
 		clear()
 	return true

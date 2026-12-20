@@ -59,11 +59,20 @@ const WITNESS_DELAY_MIN := 3.0
 const WITNESS_DELAY_MAX := 6.0
 const ALARM_DELAY_SEC := 2.5
 const ALARM_CRIMES: Array[StringName] = [&"store_robbery"]
+## Loud crimes a civilian hears without seeing, within HEARD_RANGE.
+const HEARD_CRIMES: Array[StringName] = [&"gunshot", &"explosion"]
+const HEARD_RANGE := 60.0
+## A civilian this close to the crime spot is its victim, not a witness.
+const VICTIM_RADIUS := 1.5
+## Calls about crimes this close together merge into one (a burst of hits, one call).
+const REPORT_MERGE_RADIUS := 15.0
 const SEARCH_START_SEC := 6.0
 const SEARCH_REPICK_SEC := 7.0
 const SEARCH_RADIUS_MIN := 12.0
 const SEARCH_RADIUS_GROWTH := 1.5
 const SEARCH_RADIUS_MAX := 60.0
+## Units this close to the player never stand down, so nobody vanishes in view.
+const STAND_DOWN_MIN_DIST := 70.0
 var _pending_reports: Array[Dictionary] = []
 var _ped_mgr: PedestrianManager = null
 var _lost_t := 0.0
@@ -117,11 +126,16 @@ func _on_crime_committed(crime_type: StringName, world_pos: Vector3, severity: i
 		report_crime(severity, world_pos)
 	elif crime_type in ALARM_CRIMES:
 		_queue_report(severity, world_pos, ALARM_DELAY_SEC)
-	elif _civilian_can_see(world_pos):
+	elif _civilian_witness(world_pos, crime_type in HEARD_CRIMES):
 		_queue_report(severity, world_pos, randf_range(WITNESS_DELAY_MIN, WITNESS_DELAY_MAX))
 
 
 func _queue_report(severity: int, pos: Vector3, delay: float) -> void:
+	for r: Dictionary in _pending_reports:
+		if (r["pos"] as Vector3).distance_squared_to(pos) <= REPORT_MERGE_RADIUS * REPORT_MERGE_RADIUS:
+			r["severity"] = maxi(int(r["severity"]), severity)
+			r["t"] = minf(float(r["t"]), delay)
+			return
 	_pending_reports.append({"t": delay, "severity": severity, "pos": pos})
 
 
@@ -159,21 +173,60 @@ func _police_can_see(pos: Vector3) -> bool:
 	return false
 
 
-func _civilian_can_see(pos: Vector3) -> bool:
+## True when a civilian (not the victim, not someone knocked down) saw the crime from
+## within CIVILIAN_WITNESS_RANGE, or for a loud crime heard it from within HEARD_RANGE.
+func _civilian_witness(pos: Vector3, heard: bool) -> bool:
 	if _ped_mgr == null or not is_instance_valid(_ped_mgr):
 		_ped_mgr = get_tree().root.find_child("PedestrianManager", true, false) as PedestrianManager
 	if _ped_mgr == null:
 		return false
 	var rays := 0
 	for p in _ped_mgr._peds:
-		if not is_instance_valid(p) or not p.is_civilian or p.global_position.distance_squared_to(pos) > CIVILIAN_WITNESS_RANGE * CIVILIAN_WITNESS_RANGE:
+		if not is_instance_valid(p) or not p.is_civilian or p.hp <= 0.0:
 			continue
+		if p._state == PedestrianAgent.PedState.KNOCKDOWN_RECOVER or p._state == PedestrianAgent.PedState.LETHAL_TUMBLE:
+			continue
+		var d2 := p.global_position.distance_squared_to(pos)
+		if d2 <= VICTIM_RADIUS * VICTIM_RADIUS:
+			continue
+		if heard and d2 <= HEARD_RANGE * HEARD_RANGE:
+			return true
+		if d2 > CIVILIAN_WITNESS_RANGE * CIVILIAN_WITNESS_RANGE or rays >= 4:
+			continue
+		rays += 1
 		if _has_clear_view(p.global_position, pos):
 			return true
-		rays += 1
-		if rays >= 4:
-			break
 	return false
+
+
+## After the stars cool off, send home the units beyond the new budget, farthest
+## first, leaving any within STAND_DOWN_MIN_DIST of the player where they are.
+func _stand_down_extra_units(pawn_pos: Vector3) -> void:
+	var far := func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(pawn_pos) > b.global_position.distance_squared_to(pawn_pos)
+	var min_sq := STAND_DOWN_MIN_DIST * STAND_DOWN_MIN_DIST
+	var cops: Array[PedestrianAgent] = []
+	for o in _officers:
+		if is_instance_valid(o):
+			cops.append(o)
+	cops.sort_custom(far)
+	var extra := cops.size() - _rules.target_officer_count()
+	for o in cops:
+		if extra <= 0 or o.global_position.distance_squared_to(pawn_pos) < min_sq:
+			break
+		_release_officer(o)
+		extra -= 1
+	var cars: Array[PoliceCruiserAgent] = []
+	for c in _cruisers:
+		if is_instance_valid(c):
+			cars.append(c)
+	cars.sort_custom(far)
+	extra = cars.size() - maxi(_rules.target_cruiser_count(), 1 if _is_player_in_vehicle() else 0)
+	for c in cars:
+		if extra <= 0 or c.global_position.distance_squared_to(pawn_pos) < min_sq:
+			break
+		_release_cruiser(c)
+		extra -= 1
 
 
 ## Where units head when they can't see the player: the last known position at first,
@@ -329,6 +382,9 @@ func reduce_wanted_if_hidden(amount: int) -> int:
 	wanted_changed.emit(wanted_stars)
 	if wanted_stars == 0:
 		clear_wanted()
+	else:
+		var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+		_stand_down_extra_units(pawn.global_position if pawn != null else last_known_pos)
 	return 1
 
 func clear_wanted() -> void:
@@ -426,6 +482,7 @@ func _process(delta: float) -> void:
 		# Cooling off while hidden: one star at a time.
 		wanted_stars = _rules.stars
 		wanted_changed.emit(wanted_stars)
+		_stand_down_extra_units(pawn_pos)
 	if has_los:
 		_lost_t = 0.0
 		_search_pos = Vector3.ZERO
