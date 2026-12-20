@@ -121,6 +121,24 @@ func _check_flip(model: String, roll: float, up_limit := VehicleFlip.TIPPED_UP_Y
 	for t in 90:
 		await tree.physics_frame
 	_main.player.enter_vehicle(v)
+	if v is BikeVehicle:
+		# A fallen bike settles where it lies instead of rocking (Will, 2026-12-20: "Make it
+		# settle"): over the next 3 s its lean may change at most a little in the last 1.5 s.
+		var lo := INF
+		var hi := -INF
+		for t in 180:
+			await tree.physics_frame
+			if t >= 90:
+				lo = minf(lo, v.global_basis.y.y)
+				hi = maxf(hi, v.global_basis.y.y)
+		print("[DRIVE] settle %s up range %.3f..%.3f" % [model, lo, hi])
+		_report.check(hi - lo < 0.05, "drive.bike_settle", "%s keeps rocking on its side (up.y %.2f..%.2f)" % [model, lo, hi])
+		# Its low centre of mass brings a settled bike back up by itself, so lay it down
+		# again for the flip key: the key must right it at once, before it rises on its own.
+		v.global_transform = Transform3D(Basis(v.global_basis.z.normalized(), roll) * v.global_basis, v.global_position + Vector3(0.0, 0.3, 0.0))
+		v.linear_velocity = Vector3.ZERO
+		v.angular_velocity = Vector3.ZERO
+		await tree.physics_frame
 	var tipped := VehicleFlip.is_tipped(v, up_limit)
 	_report.check(tipped, "drive.flip_setup", "%s did not stay tipped (up.y %.2f)" % [model, v.global_basis.y.y])
 	Input.action_press("vehicle_flip")
@@ -129,7 +147,8 @@ func _check_flip(model: String, roll: float, up_limit := VehicleFlip.TIPPED_UP_Y
 	Input.action_release("vehicle_flip")
 	for t in 10:
 		await tree.physics_frame
-	_report.check(not tipped or VehicleFlip.is_tipped(v, up_limit), "drive.flip_tap", "%s flipped on a 0.3 s tap" % model)
+	if not (v is BikeVehicle): # a bike may already be rising by itself after 0.5 s
+		_report.check(not tipped or VehicleFlip.is_tipped(v, up_limit), "drive.flip_tap", "%s flipped on a 0.3 s tap" % model)
 	Input.action_press("vehicle_flip")
 	for t in 90:
 		await tree.physics_frame

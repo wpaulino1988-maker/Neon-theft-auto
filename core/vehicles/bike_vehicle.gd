@@ -34,6 +34,14 @@ const AIR_DENSITY := 1.225
 const DRAG_AREA_M2 := 0.55 # Cd x frontal area, bike and rider tucked in
 const ROLLING_COEF := 0.015
 const WET_BRAKE_SCALE := 0.68
+const FALLEN_UP_Y := 0.64 # leaning past ~50 deg ...
+const FALLEN_MAX_SPEED_MPS := 1.5 # ... while this slow: the bike has gone over
+const FALLEN_CLEAR_SPEED_MPS := 5.0 # moving again (pushed, hit, ridden off)
+const UPRIGHT_UP_Y := 0.97 # stood back up (flip key)
+# The bike's centre of mass sits below its wheels (center_of_mass y -0.35), so a fallen
+# bike swings back up like a pendulum; ~critical damping (2 x sqrt(m g 0.35 x I)) lets it
+# come up once and stop instead of rocking.
+const FALLEN_DAMP := 400.0 # N*m per rad/s, in place of the balance assist while fallen
 const BIKE_DOWN_UP_Y := 0.9 # leaning past ~25 deg while nearly stopped counts as fallen for the flip key
 const MAX_CORNER_ACCEL := 9.0 # m/s^2 (about 0.9 g) a dry tyre holds sideways before the bike slides
 const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
@@ -74,6 +82,7 @@ var _ground_recover_cd: float = 0.0
 var _ground_check_accum: float = 0.0
 var _smoothed_lean: float = 0.0
 var _flip_hold_t := 0.0
+var _fallen := false
 var _wet_accum: float = 0.0
 var _wet_scale := 1.0
 var _atmosphere: Node = null
@@ -419,6 +428,21 @@ func _physics_process(delta: float) -> void:
 
 	# Active upright gyro stabilization torque in local space so stability is heading-independent
 	var up := global_transform.basis.y
+	# A bike that has gone over while (nearly) stopped settles: the balance assist and the
+	# low centre of mass used to swing it up through vertical and back down 30-60 deg each
+	# side for ever (Will, 2026-12-20: "Make it settle"). While fallen, heavy damping takes
+	# the place of the assist, so it rises once and stops; the flip key still rights it at
+	# once. Standing still upright again, or moving off, ends the fallen state.
+	# Ground speed only: the body's own fall moves its centre at a few m/s.
+	var spd_now := Vector2(linear_velocity.x, linear_velocity.z).length()
+	if not _fallen and up.y < FALLEN_UP_Y and spd_now < FALLEN_MAX_SPEED_MPS:
+		_fallen = true
+	elif _fallen and ((up.y > UPRIGHT_UP_Y and angular_velocity.length() < 0.5) or spd_now > FALLEN_CLEAR_SPEED_MPS):
+		_fallen = false
+	if _fallen:
+		var ang_local := global_transform.basis.inverse() * angular_velocity
+		apply_torque(-(global_transform.basis * (ang_local * FALLEN_DAMP)))
+		return
 	# Lean into the turn: basis.x is the bike's left, and right lock is negative steering, so
 	# the lean target follows the steering sign. The target stays small on purpose: the tyre
 	# forces already roll the bike 30-50 deg in a hard turn, and a gyro aiming for that much
