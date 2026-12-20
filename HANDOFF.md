@@ -22,16 +22,17 @@ Will: "pass everything to lead dev and then stop all agents". Nothing below is d
 
 **Still missing or dead:** HANDS_UP, COWER and LEAN clips are not in UAL part 1 (those motions use the idle pose); POINT uses a spell idle as a stand-in (worth a look on the PC). The Pad Haptics menu switch does nothing (no controller vibration anywhere).
 
-**Open question for Will:** should a fallen bike stand back up by itself (as built in `8864198`) or stay on its side until the flip key? The coastal crest jump was dropped (Will: "Forget about the jump"), so the crest stays as it is.
+**Answered (Will, 13:34Z):** a fallen bike stays lying on its side until the flip key ("Stay laying until you flip it"), next round; `8864198` currently stands it back up. The coastal crest jump was dropped (Will: "Forget about the jump"), so the crest stays as it is.
 
 ## Next steps (in order)
 
-1. Apply and finish `harbor_wip.patch` (staff on the quay, east quay, Population coverage, full audits).
-2. Fix the `weather_transition_audit` test start (above).
-3. `perf_audit`: per-part triangle list on the PC, then cut or raise the budget with Will's OK.
-4. `movement_audit` Gate1-7 (car-on-pedestrian impacts).
-5. Will's drive test (last item of the PC list): guard rails, a fallen bike, a wreck left for 3+ minutes, the South Beach jetty, and the Harbor once it lands.
-6. Then Realism L1 and the rest of Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`); controller vibration for the Pad Haptics switch.
+1. Fallen bikes stay lying on their side until the flip key (Will, 13:34Z, "next round"): change the settle in `core/vehicles/bike_vehicle.gd` (`8864198` stands the bike back up) and the Drive stage settle check.
+2. Apply and finish `harbor_wip.patch` (staff on the quay, east quay, Population coverage, full audits).
+3. Fix the `weather_transition_audit` test start (above).
+4. `perf_audit`: per-part triangle list on the PC, then cut or raise the budget with Will's OK.
+5. `movement_audit` Gate1-7 (car-on-pedestrian impacts).
+6. Will's drive test (last item of the PC list): guard rails, a fallen bike, a wreck left for 3+ minutes, the South Beach jetty, and the Harbor once it lands.
+7. Then Realism L1 and the rest of Sprints 06, 07, 09, 10 (`PROJECT_PLAN.md`); controller vibration for the Pad Haptics switch.
 
 ## Latest (cloud session, 2026-12-20, main `f6f0dfb` and later)
 
@@ -79,7 +80,7 @@ Will: "1. Add gard rails. 2. I'm happy with the fps. 3. Let's leave it for now. 
 | 3 | Bikes turn wider at speed | Leave it for now | Nothing; closed for now | - |
 | 4 | No pedestrians in the Harbor | Make it feel like a real harbor with people | Footpaths beside the Harbor's streets and along the quays (option a), then harbor life: dock workers, fishermen and walkers on the quays by day, fewer at night, using the existing pedestrian and staff systems; `pedestrian.coverage` passes | Agent 2 |
 | 5 | Sharp coastal ring hilltop flips the street bike | "Make it a cool jump", then "Forget about the jump" (13:18Z) | Nothing; the crest stays as it is | - |
-| 6 | A fallen bike rocks by itself | Make it settle | **Done** (agent 1, 2026-12-20): a bike that goes over while nearly stopped switches its balance assist for heavy damping, so it rises once (its centre of mass sits below the wheels, which is what made it rock) and stops upright within about 1.5 s; the flip key still rights it at once; `-Stage Drive` checks it settles | Agent 1 |
+| 6 | A fallen bike rocks by itself | Make it settle; then "Stay laying until you flip it" (13:34Z, next round) | **Done** (agent 1, 2026-12-20): a bike that goes over while nearly stopped switches its balance assist for heavy damping, so it rises once (its centre of mass sits below the wheels, which is what made it rock) and stops upright within about 1.5 s; the flip key still rights it at once; `-Stage Drive` checks it settles | Agent 1 |
 | 7 | How long wrecks stay | Our call | **Done** (agent 1, 2026-12-20): the rule below, as its own module `modules/vehicle/wreck_tow.gd` (added in `core/main.gd`, checks once a second). "In sight" = within 150 m of the player, or inside the camera view within 600 m. A roadblock holds wrecks within 45 m of it; a search holds wrecks within 60 m of the last known position while the police have lost sight. Only wrecked vehicles are towed, so the last-driven car goes only once wrecked and out of sight. Traffic cars (no `wrecked` field) are skipped; 4aeda6a stopped at them, fixed in the next commit. `wreck_tow_audit` 16 (includes a traffic car) | Agent 1 |
 | 9 | No dock for the South Beach boats | Make a jetty and dock | **Done** (agent 4, 2026-12-20): `core/world/south_beach_jetty.gd`, built from `core/main.gd`. A 40 m timber pier with railings runs from the sand below the coastal ring road (x 475, z 697) past the surf line, a gangway steps down to a 32 m floating dock (top 0.5 m above the sea), and the speedboat, jetski and Mini-Sub lie along its south face, bows east, starboard side in, so getting out lands on the dock. Pilings, floats, cleats and four lamp posts are visual only; 5 merged draws, about 3.9k triangles, culled past 480 m, no script cost. `starter_fleet_audit` 33: jetty clear of roads and buildings, each boat at its berth and still there after 300 running frames, each exit on the dock, and a walk from each exit back to the sand | Agent 4 |
 | - | Mechanics crouching at a car | Use it | Already wired (`f7559b6`); shows once the PC bakes the clips (Needs Will's PC step 13) | PC |
