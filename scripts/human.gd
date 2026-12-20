@@ -244,6 +244,19 @@ static func animate_pedestrian(node: Node3D, phase: float, speed: float, formal:
 		clip = Gaits.SPRINT_LOOP
 	elif speed > 2.4:
 		clip = Gaits.JOG_FWD_LOOP
+	_play_clip(node, fast, clip, phase, elapsed)
+
+
+## Plays any clip in the pedestrian_clips.gd layout (StaffNPC motions use this).
+static func animate_clip(node: Node3D, clip: Array, phase: float, elapsed: float) -> void:
+	var fast := _get_anim_fast(node)
+	if not fast.has("pose"):
+		animate(node, phase, false)
+		return
+	_play_clip(node, fast, clip, phase, elapsed)
+
+
+static func _play_clip(node: Node3D, fast: Dictionary, clip: Array, phase: float, elapsed: float) -> void:
 	var cursor := fposmod(phase, TAU) * clip.size() / TAU
 	var a: Array = clip[int(cursor)]
 	var b: Array = clip[(int(cursor) + 1) % clip.size()]

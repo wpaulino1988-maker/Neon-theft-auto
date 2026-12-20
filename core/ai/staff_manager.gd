@@ -35,7 +35,8 @@ const VOICE_ROLES := {
 
 const LOOKS := {
 	ROLE_CARGO: {"kind": "ubc", "shirt": 0x4a5a2a, "pants": 0x2b2b30, "hat": 0x3a3a3a, "female_chance": 0.3, "prop": "boxes"},
-	ROLE_MECHANIC: {"kind": "ubc", "shirt": 0x1f3a66, "pants": 0x1f3a66, "female_chance": 0.2, "prop": "wrench"},
+	ROLE_MECHANIC: {"kind": "ubc", "shirt": 0x1f3a66, "pants": 0x1f3a66, "female_chance": 0.2, "prop": "wrench",
+		"base_motion": StaffMotions.CROUCH_WRENCH},
 	ROLE_SERGEANT: {"kind": "guard_suit", "group": &"police_staff"},
 	ROLE_OFFICER: {"kind": "guard_suit", "group": &"police_staff"},
 	ROLE_CLERK: {"kind": "ubc", "shirt": 0xb3262e, "pants": 0x23232b, "female_chance": 0.5},
@@ -367,6 +368,7 @@ func _acquire(p: Dictionary) -> void:
 	else:
 		npc = StaffNPC.new()
 		npc.setup(role, LOOKS.get(role, {}))
+		npc.set_base_motion((LOOKS.get(role, {}) as Dictionary).get("base_motion", StaffMotions.IDLE))
 	add_child(npc)
 	npc.place_at(p["pos"], float(p["yaw"]))
 	npc.set_voice_info(str(VOICE_ROLES.get(role, "store_clerk")), str(p["place"]), str(p.get("shop_id", "")))
@@ -417,7 +419,9 @@ func _connect_jobs() -> void:
 
 func _on_job_started(job: Resource) -> void:
 	if job != null:
-		_say_near(job.get("pickup_pos") as Vector3, CARGO_START_LINES)
+		var npc := _say_near(job.get("pickup_pos") as Vector3, CARGO_START_LINES)
+		if npc != null:
+			npc.on_hand_over()
 
 
 func _on_job_completed(job: Resource, _payout: int) -> void:
@@ -425,11 +429,13 @@ func _on_job_completed(job: Resource, _payout: int) -> void:
 		_say_near(job.get("dropoff_pos") as Vector3, CARGO_DROP_LINES)
 
 
-func _say_near(point: Vector3, lines: Array) -> void:
+## Returns the cargo contact who spoke, or null.
+func _say_near(point: Vector3, lines: Array) -> StaffNPC:
 	for p: Dictionary in posts:
 		if p["role"] != ROLE_CARGO or p["npc"] == null:
 			continue
 		if (p["anchor"] as Vector3).distance_to(point) <= LINE_RANGE_M:
 			last_line = str(lines[randi() % lines.size()])
 			GameSession.notify("Cargo contact: \"%s\"" % last_line, 3.0, "info")
-			return
+			return p["npc"] as StaffNPC
+	return null

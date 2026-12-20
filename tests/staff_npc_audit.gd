@@ -7,7 +7,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const JobDirectorScript := preload("res://modules/jobs/job_director.gd")
-const EXPECTED_CHECKS := 28
+const EXPECTED_CHECKS := 30
 
 var _failures := 0
 var _checks := 0
@@ -216,10 +216,14 @@ func _audit_cargo_lines() -> void:
 		_jd.set("active_job", job)
 		_pawn.global_position = (post["pos"] as Vector3) + Vector3(3.0, 0.0, 0.0)
 		await _wait(1.2)
-		if (job.get("pickup_pos") as Vector3).distance_to(post["anchor"]) < StaffManager.JOB_POINT_MERGE_M:
+		var at_pickup: bool = (job.get("pickup_pos") as Vector3).distance_to(post["anchor"]) < StaffManager.JOB_POINT_MERGE_M
+		if at_pickup:
 			_jd.job_started.emit(job)
 		else:
 			_jd.job_completed.emit(job, 500)
+		var contact := post.get("npc") as StaffNPC
+		_check(contact != null and (contact.motion == StaffMotions.HAND_OVER) == at_pickup,
+			"the cargo contact hands the package over at a job start, and only then")
 	_check(not _staff.last_line.is_empty(), "the cargo contact should say a line at the job's start or drop-off")
 
 
@@ -233,6 +237,7 @@ func _audit_voice_contract() -> void:
 	_check(npc != null and npc.is_in_group(&"voice_npc") and str(npc.get_meta(&"voice_role", "")) == "mechanic"
 		and not str(npc.get_meta(&"shop_name", "")).is_empty(), "a spawned mechanic joins voice_npc with voice_role and shop_name")
 	_check(npc != null and npc.has_method("face_world_position") and npc.has_method("on_voice_reaction"), "staff implement face_world_position and on_voice_reaction")
+	_check(npc is StaffNPC and (npc as StaffNPC).base_motion == StaffMotions.CROUCH_WRENCH, "a spawned mechanic rests crouched with the wrench")
 	var stand_in := NpcClerkProp.new()
 	stand_in.configure("mechanic", "Test Mechanic", "Test Shop")
 	add_child(stand_in)

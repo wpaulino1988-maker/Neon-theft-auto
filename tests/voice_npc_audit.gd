@@ -12,7 +12,7 @@ const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd"
 const MicCaptureScript := preload("res://modules/voice_npc/mic_capture.gd")
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
 
-const EXPECTED_CHECKS := 74
+const EXPECTED_CHECKS := 75
 
 var _failures := 0
 var _checks := 0
@@ -479,6 +479,19 @@ func _audit_shop_rules(mod: Node, pawn: Node3D) -> void:
 	_check(mod.get("_active_npc") == null, "a clerk who raised the alarm must not be talked down")
 	clerk.remove_from_group(&"voice_npc")
 	clerk.queue_free()
+
+	# Patience running out raises the alarm whatever the reply was: the staff member must
+	# play the alarm's hands-up, not the reply's talk gesture.
+	var staff := StaffNPC.new()
+	staff.setup(&"counter_clerk", {})
+	add_child(staff)
+	staff.place_at(Vector3(4.0, 0.0, 4.0), 0.0)
+	_setup_talk(mod, staff, "store_clerk", "shop_b")
+	mod.set("_patience", 1)
+	mod.call("_on_converse_completed", {"reply": "That's it.", "intent": "warn", "patience_delta": -2}, null)
+	_check(mod.get("_active_npc") == null and staff.motion == StaffMotions.HANDS_UP,
+		"a clerk whose patience runs out puts the hands up (motion %s)" % staff.motion)
+	staff.free()
 
 
 # ---------------------------------------------------------------- bust pause

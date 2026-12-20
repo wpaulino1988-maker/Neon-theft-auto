@@ -98,11 +98,56 @@ func face_world_position(target_pos: Vector3) -> void:
 	rotation.y = _face_yaw
 
 
-## VoiceNpcModule reply reactions. Only the idle clip exists for now (talk, hands-up and aim
-## clips are on the PC import list in docs/NPC_LIST.md), so keep facing the player and remember it.
+## The role's resting motion and the one playing now (see StaffMotions). A missing clip plays
+## as idle, so the motions are tracked here even before the PC adds them.
+var base_motion: StringName = StaffMotions.IDLE
+var motion: StringName = StaffMotions.IDLE
+var _motion_left := 0.0
+
+
+## VoiceNpcModule reply reactions: keep facing the player and play the reply's motion
+## (talk gesture, point, or hands up then cower for an alarm).
 func on_voice_reaction(intent: String) -> void:
 	last_voice_reaction = intent
 	_face_hold = maxf(_face_hold, 4.0)
+	var next := StaffMotions.for_intent(intent)
+	if motion in StaffMotions.ALARM_MOTIONS and not next in StaffMotions.ALARM_MOTIONS:
+		return
+	play_motion(next)
+
+
+## StaffManager: a cargo contact hands the package over when a job starts at their marker.
+func on_hand_over() -> void:
+	if not motion in StaffMotions.ALARM_MOTIONS:
+		play_motion(StaffMotions.HAND_OVER)
+
+
+func set_base_motion(m: StringName) -> void:
+	base_motion = m
+	if _motion_left <= 0.0:
+		motion = m
+
+
+func play_motion(m: StringName) -> void:
+	motion = m
+	_motion_left = float((StaffMotions.MOTIONS.get(m, {}) as Dictionary).get("secs", 0.0))
+	# Start the clip from its first sample; a motion still on the idle clip keeps breathing.
+	if StaffMotions.has_clip(m):
+		_phase = 0.0
+
+
+func _step_motion(delta: float) -> void:
+	if _motion_left <= 0.0:
+		return
+	_motion_left -= delta
+	if _motion_left > 0.0:
+		return
+	var then: StringName = (StaffMotions.MOTIONS.get(motion, {}) as Dictionary).get("then", &"")
+	if then != &"":
+		play_motion(then)
+	else:
+		motion = base_motion
+		_motion_left = 0.0
 
 
 func place_at(pos: Vector3, yaw: float) -> void:
@@ -110,6 +155,8 @@ func place_at(pos: Vector3, yaw: float) -> void:
 	post_yaw = yaw
 	rotation.y = yaw
 	_phase = randf() * TAU
+	motion = base_motion
+	_motion_left = 0.0
 
 
 ## Called each frame by StaffManager while the player is within animation range.
@@ -123,13 +170,14 @@ func tick(delta: float, player_pos: Vector3) -> void:
 	elif to.length_squared() < LOOK_DIST * LOOK_DIST and to.length_squared() > 0.01:
 		want = atan2(to.x, to.z)
 	rotation.y = lerp_angle(rotation.y, want, minf(1.0, 4.0 * delta))
+	_step_motion(delta)
 	if _visual == null:
 		return
-	_phase = fposmod(_phase + delta * 1.2, TAU)
+	_phase = fposmod(_phase + delta * StaffMotions.rate(motion), TAU)
 	_anim_elapsed += delta
-	# Idle breathing: every frame up close, every third frame past FULL_ANIM_DIST.
+	# Every frame up close, every third frame past FULL_ANIM_DIST.
 	_anim_tick = (_anim_tick + 1) % 3
 	if to.length_squared() > FULL_ANIM_DIST * FULL_ANIM_DIST and _anim_tick != 0:
 		return
-	Human.animate_pedestrian(_visual, _phase, 0.0, false, _anim_elapsed)
+	Human.animate_clip(_visual, StaffMotions.resolve_clip(motion), _phase, _anim_elapsed)
 	_anim_elapsed = 0.0

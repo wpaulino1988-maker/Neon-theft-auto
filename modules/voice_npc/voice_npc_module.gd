@@ -902,8 +902,14 @@ func _start_dialogue(npc: Node3D) -> void:
 			npc.call("face_world_position", pawn.global_position)
 	dialogue_started.emit(npc, _active_role)
 
+## A talk that ends in an alarm or a call for backup shows it on the NPC even when patience
+## ran out on an ordinary reply (StaffNPC: hands up then cower, or point).
+const OUTCOME_REACTIONS := {"alarm": "alarm", "escalated": "escalate"}
+
 func _end_dialogue(outcome: String) -> void:
 	var prev: Node3D = _active_npc
+	if OUTCOME_REACTIONS.has(outcome) and is_instance_valid(prev) and prev.has_method("on_voice_reaction"):
+		prev.call("on_voice_reaction", OUTCOME_REACTIONS[outcome])
 	_set_police_bust_paused(false)
 	_active_npc = null
 	_active_role = ""
