@@ -37,7 +37,8 @@ Will asked to "finish the work that wasn't completed" after he fast-forwarded ma
 1. **Road drop-offs past 3 m** (`city_st_s200` west end, bridges, coast spurs): keep as is, clamp the shoulder (changes how every high road looks), or add rails.
 2. **Downtown at Medium 1080p** sits at ~57 FPS: a steady 60 there needs a look change, for example 3D scale 0.75 -> 0.70 or cheaper downtown shadows.
 3. **Bikes at speed** now turn only as tight as their tyres hold, so a full stick at 100 km/h turns much wider than before: keep or loosen.
-4. **Voice chat** stays off unless he turns it on (Settings asks before the ~1.4 GB download); trying it is optional.
+4. **No pedestrians in Harbor & Industrial Docks** (the last `pedestrian.coverage` failure in `demo_audit -Stage Population`, seed 41729): checked 2026-12-20 in the cloud. Harbor has no paved walking surface at all: district pavement is only laid beside streets running through the district centre, and after the road rework Harbor's streets no longer pass its centre (footpath samples there: 5 of 296 positions sit beside a street), while arterial roads have no sidewalks. Options: (a) lay the usual footpath strips beside Harbor's actual streets (new pavement in Harbor, same style as other districts), (b) treat Harbor as a quiet industrial area and drop it from the coverage check, (c) leave Harbor empty of walkers but rely on the new staff (cargo contacts, dock workers) for life there.
+5. **Voice chat** stays off unless he turns it on (Settings asks before the ~1.4 GB download); trying it is optional.
 
 ## Needs Will's PC (report only, in this order)
 
