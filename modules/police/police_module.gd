@@ -13,6 +13,9 @@ signal wanted_changed(stars: int)
 signal player_busted(fine: int)
 signal wanted_evaded()
 signal pursuit_callout(event_kind: String, context: Dictionary)
+## A crime reached the police: seen by a unit, called in by a witness or an alarm, or
+## added while already wanted. Street talk uses it to only spread what someone saw.
+signal crime_reported(severity: int, world_pos: Vector3)
 
 const CRUISER_LOD0_DIST_SQ := 150.0 * 150.0
 const CRUISER_LOD0_DIST_LOW_SQ := 95.0 * 95.0
@@ -401,6 +404,7 @@ func _release_officer(cop: PedestrianAgent) -> void:
 func report_crime(severity: int, pos: Vector3) -> void:
 	if not enabled:
 		return
+	crime_reported.emit(severity, pos)
 	last_known_pos = pos
 	var changed: bool = _rules.report_crime(severity)
 	has_los = _rules.has_los

@@ -12,7 +12,7 @@ const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd"
 const MicCaptureScript := preload("res://modules/voice_npc/mic_capture.gd")
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
 
-const EXPECTED_CHECKS := 75
+const EXPECTED_CHECKS := 79
 
 var _failures := 0
 var _checks := 0
@@ -26,6 +26,7 @@ class FakePlayer extends Node3D:
 
 
 class FakePolice extends Node:
+	signal crime_reported(severity: int, world_pos: Vector3)
 	var enabled: bool = true
 	var wanted_stars: int = 0
 	var bust_paused: bool = false
@@ -341,6 +342,21 @@ func _audit_bark_cache(mod: Node, police: FakePolice, pawn: Node3D) -> void:
 	var turn: Dictionary = bridge.get("last_turn_payload") as Dictionary
 	_check((turn.get("recent_deeds", []) as Array).size() == 3, "a conversation turn should carry the rumour list")
 	mod.call("_end_dialogue", "test")
+	# Running someone down only becomes a rumour once a witness reports it (the same gate as the
+	# stars); an unseen knockdown stays unknown on the street.
+	mod.set("_recent_deeds", [] as Array[String])
+	var hit_spot := Vector3(40.0, 0.0, 40.0)
+	GameSession.crime_committed.emit(&"vehicular_assault", hit_spot, 1)
+	_check((mod.get("_recent_deeds") as Array).is_empty(), "an unseen knockdown must not become a rumour (got %s)" % str(mod.get("_recent_deeds")))
+	police.crime_reported.emit(1, hit_spot + Vector3(60.0, 0.0, 0.0))
+	_check((mod.get("_recent_deeds") as Array).is_empty(), "a report about somewhere else must not make it a rumour")
+	police.crime_reported.emit(1, hit_spot + Vector3(2.0, 0.0, 0.0))
+	_check(str(mod.get("_recent_deeds")).contains("ran someone down"), "a witnessed knockdown becomes a rumour once reported (got %s)" % str(mod.get("_recent_deeds")))
+	mod.set("_recent_deeds", [] as Array[String])
+	# Police in view report inside the crime signal itself, possibly before this module hears the crime.
+	police.crime_reported.emit(1, Vector3(-30.0, 0.0, 5.0))
+	GameSession.crime_committed.emit(&"vehicular_manslaughter", Vector3(-30.0, 0.0, 5.0), 1)
+	_check(str(mod.get("_recent_deeds")).contains("ran someone down"), "a knockdown police saw at once becomes a rumour (got %s)" % str(mod.get("_recent_deeds")))
 	if bridge.has_method("_on_request_completed"):
 		bridge.set("_busy", false)
 

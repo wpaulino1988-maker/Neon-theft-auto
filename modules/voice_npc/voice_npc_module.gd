@@ -159,6 +159,7 @@ func _ready() -> void:
 		push_warning("VoiceNpcModule: failed to connect interaction_triggered")
 	if GameSession.crime_committed.connect(_on_crime_committed) != OK:
 		push_warning("VoiceNpcModule: failed to connect crime_committed")
+	call_deferred("_connect_police_reports")
 	if GameSession.vehicle_entered.connect(_on_vehicle_changed_refill) != OK:
 		push_warning("VoiceNpcModule: failed to connect vehicle_entered")
 	if GameSession.vehicle_exited.connect(_on_vehicle_changed_refill) != OK:
@@ -317,7 +318,7 @@ func _on_player_busted(_fine: int) -> void:
 	var district: String = GameSession.current_district if GameSession.current_district != "" else "the city"
 	record_street_deed("just got busted by NCPD in %s" % district)
 
-func _on_crime_committed(crime_type: StringName, _world_pos: Vector3, _severity: int) -> void:
+func _on_crime_committed(crime_type: StringName, world_pos: Vector3, _severity: int) -> void:
 	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
 	var ct: String = String(crime_type)
 	if ct == "store_robbery":
@@ -327,7 +328,43 @@ func _on_crime_committed(crime_type: StringName, _world_pos: Vector3, _severity:
 	elif ct == "carjack":
 		record_street_deed("jacked a car in %s" % district)
 	elif ct == "vehicular_assault" or ct == "vehicular_manslaughter":
-		record_street_deed("ran someone down in %s" % district)
+		_await_witness_deed("ran someone down in %s" % district, world_pos)
+
+## A knockdown only becomes street talk once a witness or the police report it (the same
+## gate as the stars), so NPCs never talk about a crime nobody saw.
+const WITNESS_DEED_RADIUS := 15.0 # PoliceModule merges calls about one spot within 15 m
+const WITNESS_DEED_WAIT_MSEC := 10000 # witness calls land 3-6 s after the crime
+const MAX_PENDING_DEEDS := 4
+var _pending_deeds: Array[Dictionary] = []
+var _last_report_pos := Vector3.INF
+var _last_report_frame := -1
+
+func _await_witness_deed(deed: String, pos: Vector3) -> void:
+	_connect_police_reports()
+	# Police in view report inside the same crime signal, which may reach them first.
+	if _last_report_frame == Engine.get_process_frames() and _last_report_pos.distance_to(pos) <= WITNESS_DEED_RADIUS:
+		record_street_deed(deed)
+		return
+	_pending_deeds.append({"deed": deed, "pos": pos, "at": Time.get_ticks_msec()})
+	while _pending_deeds.size() > MAX_PENDING_DEEDS:
+		_pending_deeds.pop_front()
+
+func _connect_police_reports() -> void:
+	var police: Node = _get_police_module()
+	if police != null and police.has_signal("crime_reported") and not police.is_connected("crime_reported", _on_crime_reported):
+		police.connect("crime_reported", _on_crime_reported)
+
+func _on_crime_reported(_severity: int, pos: Vector3) -> void:
+	_last_report_pos = pos
+	_last_report_frame = Engine.get_process_frames()
+	var now := Time.get_ticks_msec()
+	for i in range(_pending_deeds.size() - 1, -1, -1):
+		var d: Dictionary = _pending_deeds[i]
+		if now - int(d["at"]) > WITNESS_DEED_WAIT_MSEC:
+			_pending_deeds.remove_at(i)
+		elif (d["pos"] as Vector3).distance_to(pos) <= WITNESS_DEED_RADIUS:
+			_pending_deeds.remove_at(i)
+			record_street_deed(str(d["deed"]))
 
 func _on_interaction_triggered(kind: StringName, _meta: Dictionary) -> void:
 	if not enabled or _is_headless():
