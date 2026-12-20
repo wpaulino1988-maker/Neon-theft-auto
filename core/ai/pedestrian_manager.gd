@@ -11,8 +11,26 @@ const LOD0_DIST_LOW_SQ := 52.0 * 52.0
 const CULL_DIST_SQ := 175.0 * 175.0
 const CULL_DIST_LOW_SQ := 115.0 * 115.0
 const SHADOW_DIST_SQ := 28.0 * 28.0
+# Share of the density setting each district fills by day (Sprint 07: district/time density).
+const DISTRICT_DENSITY := {
+	"downtown": 1.0, "midtown": 1.0, "arts_neon": 0.95, "civic_oldtown": 0.9,
+	"harbor_industrial": 0.6, "marina_beach": 0.85, "suburbs_east": 0.7, "estates_west": 0.55,
+	"highlands": 0.25, "airfield": 0.3,
+}
+const OPEN_COUNTRY_DENSITY := 0.4
+const NIGHT_DENSITY := 0.45      # at full night; the neon strip keeps its crowd
+const NIGHTLIFE_DENSITY := 0.9
+const RAIN_DENSITY := 0.65
+const STORM_DENSITY := 0.4
+const RAIN_HURRY := 1.3
+# Hazard radius (m) inside which civilians run from the spot.
+const PANIC_RADIUS := {
+	&"weapon_fired": 38.0, &"gunshot": 22.0, &"explosion": 55.0, &"repulsor": 22.0,
+	&"store_robbery": 18.0, &"carjack": 14.0, &"vehicular_assault": 16.0, &"vehicular_manslaughter": 24.0,
+}
 
 var _peds: Array[PedestrianAgent] = []
+var _hurry := 1.0
 var _pool: NodePool = null
 var _factory_idx: int = 0
 var _timer: float = 0.0
@@ -22,6 +40,58 @@ var _lod_timer: float = 0.0
 func _ready() -> void:
 	_pool = NodePool.new(self, _create_ped, Callable(), _on_ped_release)
 	_pool.prewarm(PREWARM_COUNT)
+	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
+		push_warning("PedestrianManager: failed to connect weapon_fired")
+	if GameSession.crime_committed.connect(_on_crime_committed) != OK:
+		push_warning("PedestrianManager: failed to connect crime_committed")
+
+
+func _on_weapon_fired(_shooter: Node3D, _weapon_id: StringName, origin: Vector3) -> void:
+	panic_at(origin, PANIC_RADIUS[&"weapon_fired"])
+
+
+func _on_crime_committed(crime_type: StringName, world_pos: Vector3, _severity: int) -> void:
+	if PANIC_RADIUS.has(crime_type):
+		panic_at(world_pos, PANIC_RADIUS[crime_type])
+
+
+## Civilians within radius run from the spot; cops stand their ground.
+func panic_at(origin: Vector3, radius: float) -> int:
+	var r2 := radius * radius
+	var count := 0
+	for p in _peds:
+		if is_instance_valid(p) and p.is_civilian and p.global_position.distance_squared_to(origin) <= r2:
+			p.alert_flee(origin)
+			count += 1
+	return count
+
+
+## 0..1 share of the density setting for this spot, district, hour and weather.
+func density_scale(focus: Vector3) -> float:
+	var district_id := ""
+	var best_d2 := INF
+	for d: Dictionary in WorldRegistry.districts:
+		var c: Vector3 = d.get("center", Vector3.ZERO)
+		var r: float = float(d.get("radius", 260.0))
+		var d2 := Vector2(focus.x - c.x, focus.z - c.z).length_squared()
+		if d2 <= r * r and d2 < best_d2:
+			best_d2 = d2
+			district_id = str(d.get("id", ""))
+	var scale: float = DISTRICT_DENSITY.get(district_id, OPEN_COUNTRY_DENSITY)
+	var night := 0.0
+	var storm := 0.0
+	var sky := get_tree().get_first_node_in_group(&"world_atmosphere") as WorldAtmosphere
+	if sky != null:
+		night = clampf(sky.get_world_night(), 0.0, 1.0)
+		storm = sky.get_storm_intensity()
+	scale *= lerpf(1.0, NIGHTLIFE_DENSITY if district_id == "arts_neon" else NIGHT_DENSITY, night)
+	var raining := GameSession.weather == "rain" or storm > 0.15
+	if storm > 0.4:
+		scale *= STORM_DENSITY
+	elif raining:
+		scale *= RAIN_DENSITY
+	_hurry = RAIN_HURRY if raining else 1.0
+	return clampf(scale, 0.1, 1.0)
 
 
 func _create_ped() -> PedestrianAgent:
@@ -99,10 +169,26 @@ func _sync_population() -> void:
 	var lod0_dist: float = 52.0 if is_low else 90.0
 
 	var density: float = SettingsManager.pedestrian_density
-	var target_count: int = int(round(float(max_peds) * clampf(density, 0.0, 1.0)))
+	var target_count: int = int(round(float(max_peds) * clampf(density, 0.0, 1.0) * density_scale(focus)))
+	for p in _peds:
+		if is_instance_valid(p):
+			p.hurry = _hurry
 
+	# Thin out from the far edge so nobody vanishes in front of the player when the
+	# district, hour or weather lowers the target.
 	while _peds.size() > target_count:
-		var p: PedestrianAgent = _peds.pop_back()
+		var far_i := -1
+		var far_d2 := min_spawn * min_spawn if density > 0.0 else -1.0
+		for i in _peds.size():
+			var q: PedestrianAgent = _peds[i]
+			var qd2: float = q.global_position.distance_squared_to(focus) if is_instance_valid(q) else INF
+			if qd2 >= far_d2:
+				far_d2 = qd2
+				far_i = i
+		if far_i == -1:
+			break
+		var p: PedestrianAgent = _peds[far_i]
+		_peds.remove_at(far_i)
 		if is_instance_valid(p) and _pool != null:
 			_pool.release(p)
 
@@ -156,6 +242,7 @@ func _sync_population() -> void:
 		if ped == null:
 			break
 		ped.reset_for_spawn(spawn_pt)
+		ped.hurry = _hurry
 		if dist >= lod0_dist:
 			ped.set_ai_lod(1)
 		ped.set_primary_shadow_enabled(not is_low or dist * dist <= SHADOW_DIST_SQ)

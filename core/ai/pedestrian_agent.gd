@@ -27,6 +27,8 @@ var model_kind_override: String = ""
 var pursuit_target: Vector3 = Vector3.ZERO
 var has_pursuit_target: bool = false
 var _walk_speed := 1.85
+## Walk-speed multiplier set by PedestrianManager (people hurry in the rain).
+var hurry := 1.0
 var _formal_walk := false
 var _anim_elapsed := 0.0
 var _target := Vector3.ZERO
@@ -156,6 +158,7 @@ func reset_pooled_state() -> void:
 	_cw_blocked = false
 	_flee_timer = 0.0
 	_flee_from = Vector3.ZERO
+	hurry = 1.0
 	has_pursuit_target = false
 	pursuit_target = Vector3.ZERO
 	velocity = Vector3.ZERO
@@ -548,7 +551,7 @@ func _physics_process(delta: float) -> void:
 		var dt: float = _lod_accum
 		_lod_accum = 0.0
 		var dir1: Vector3 = Vector3.ZERO
-		var spd1: float = _walk_speed
+		var spd1: float = _walk_speed * hurry
 		if not is_civilian and has_pursuit_target:
 			var to_p1 := pursuit_target - global_position
 			to_p1.y = 0.0
@@ -596,7 +599,7 @@ func _physics_process(delta: float) -> void:
 		_check_oncoming_vehicles()
 
 	var dir := Vector3.ZERO
-	var spd := _walk_speed
+	var spd := _walk_speed * hurry
 	if _dodge_timer > 0.0:
 		_dodge_timer = maxf(0.0, _dodge_timer - delta)
 		dir = _dodge_dir
