@@ -84,12 +84,22 @@ func _exit_tree() -> void:
 	_banks.clear()
 
 func _setup_buses() -> void:
-	for bname: String in ["SFX", "Vehicles", "Ambient", "UI", "Voice"]:
+	for bname: String in ["SFX", "Vehicles", "Ambient", "UI", "Voice", "RadioMusic"]:
 		if AudioServer.get_bus_index(bname) < 0:
 			var idx: int = AudioServer.bus_count
 			AudioServer.add_bus(idx)
 			AudioServer.set_bus_name(idx, bname)
 			AudioServer.set_bus_send(idx, &"Master")
+	if AudioServer.get_bus_index("RadioVoice") < 0:
+		var rvidx: int = AudioServer.bus_count
+		AudioServer.add_bus(rvidx)
+		AudioServer.set_bus_name(rvidx, "RadioVoice")
+		AudioServer.set_bus_send(rvidx, &"Voice")
+		var comp := AudioEffectCompressor.new()
+		comp.threshold = -14.0
+		comp.ratio = 3.5
+		comp.gain = 2.0
+		AudioServer.add_bus_effect(rvidx, comp)
 
 	if AudioServer.get_bus_index("PoliceRadio") < 0:
 		var ridx: int = AudioServer.bus_count
@@ -138,6 +148,8 @@ func _bake_procedural() -> void:
 	_streams["repulsor"] = _tone(520.0, 0.22, "sawtooth", 0.55)
 	_streams["missile"] = _noise(0.45, 0.8)
 	_streams["radio_squelch"] = _radio_squelch(0.085, 0.42)
+	_streams["fm_static"] = _noise(0.22, 0.34)
+	_streams["radio_cut_click"] = _tone(1480.0, 0.045, "square", 0.32)
 
 func _load_combat_banks() -> void:
 	for k: String in ["pistol", "revolver", "smg", "rifle", "shotgun", "sniper", "repulsor"]:

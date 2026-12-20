@@ -114,6 +114,7 @@ func _ready() -> void:
 	_pct_slider(vb, "SFX Volume", SettingsManager.sfx_volume, func(v: float) -> void: SettingsManager.sfx_volume = v; _commit_settings())
 	_pct_slider(vb, "Vehicle Volume", SettingsManager.vehicle_volume, func(v: float) -> void: SettingsManager.vehicle_volume = v; _commit_settings())
 	_pct_slider(vb, "Ambient Volume", SettingsManager.ambient_volume, func(v: float) -> void: SettingsManager.ambient_volume = v; _commit_settings())
+	_pct_slider(vb, "Radio Volume", SettingsManager.radio_volume, func(v: float) -> void: SettingsManager.radio_volume = v; _commit_settings())
 	_pct_slider(vb, "Traffic Density", SettingsManager.traffic_density, func(v: float) -> void: SettingsManager.traffic_density = v; _commit_settings())
 	_pct_slider(vb, "Pedestrian Density", SettingsManager.pedestrian_density, func(v: float) -> void: SettingsManager.pedestrian_density = v; _commit_settings())
 

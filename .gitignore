@@ -63,3 +63,10 @@ tools/voice_sidecar/.venv/
 tools/voice_sidecar/models/
 *.gguf
 *.onnx
+
+# Local user music & podcast drops for vehicle radio (keep repo copyright-clean)
+assets/audio/radio/**/*.mp3
+assets/audio/radio/**/*.ogg
+assets/audio/radio/**/*.wav
+assets/audio/radio/**/clip_index.json
+assets/audio/radio/**/*.import

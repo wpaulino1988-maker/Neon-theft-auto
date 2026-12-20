@@ -112,6 +112,11 @@ var _models: AiModelManager = null
 var _mic: MicCapture = null
 var _bridge: LocalAIBridge = null
 var _hud: VoiceHud = null
+var _radio_mgr: VehicleRadioModule = null
+var _radio_call_active: bool = false
+var _radio_call_info: Dictionary = {}
+## Radio DJ lines asked of the local AI (tests check none are sent with voice chat off).
+var dj_requests_sent: int = 0
 var _active_npc: Node3D = null
 var _active_role: String = ""
 var _active_archetype: String = ""
@@ -142,7 +147,9 @@ func _ready() -> void:
 	GameSession.register_module("voice_npc", self)
 	InputManager.register_action_group("Voice NPC", [
 		# No default pad button: D-pad left is Reload and every other button is taken (rebindable).
-		{"name": "voice_talk", "label": "Push-to-Talk (Argue)", "key": KEY_T, "mouse": 0, "pad": -1},
+		{"name": "voice_talk", "label": "Push-to-Talk (Argue / Radio Call-In)", "key": KEY_T, "mouse": 0, "pad": -1},
+		{"name": "radio_next", "label": "Next Radio Station", "key": KEY_BRACKETRIGHT, "mouse": 0, "pad": -1},
+		{"name": "radio_prev", "label": "Previous Radio Station", "key": KEY_BRACKETLEFT, "mouse": 0, "pad": -1},
 	])
 	enabled = SettingsManager.module_voice_npc
 	_last_time_hours = GameSession.time_hours
@@ -173,6 +180,12 @@ func _ready() -> void:
 		_hud = VoiceHud.new()
 		_hud.name = "VoiceHud"
 		add_child(_hud)
+
+	_radio_mgr = VehicleRadioModule.new()
+	_radio_mgr.name = "VehicleRadioModule"
+	add_child(_radio_mgr)
+	if _radio_mgr.radio_bark_requested.connect(_on_radio_bark_requested) != OK:
+		push_warning("VoiceNpcModule: failed to connect radio_bark_requested")
 
 	_bridge = LocalAIBridge.new()
 	_bridge.name = "LocalAIBridge"
@@ -296,6 +309,8 @@ func _on_vehicle_changed_refill(_actor: Node3D, _vehicle: Node3D) -> void:
 
 func _on_wanted_evaded() -> void:
 	var district: String = GameSession.current_district if GameSession.current_district != "" else "the city"
+	if _radio_mgr != null:
+		_radio_mgr.on_chase_event("escaped", 0)
 	record_street_deed("escaped a police chase in %s" % district)
 
 func _on_player_busted(_fine: int) -> void:
@@ -468,6 +483,7 @@ func _deactivate_voice() -> void:
 	_kill_sidecar()
 
 func _end_voice_session(outcome: String) -> void:
+	_radio_call_active = false
 	_talking_held = false
 	_ptt_down = false
 	if _mic != null:
@@ -553,7 +569,15 @@ func _track_game_day() -> void:
 	_last_time_hours = h
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not enabled or GameSession.paused or GameSession.has_open_modal():
+	if GameSession.paused or GameSession.has_open_modal():
+		return
+	if event.is_action_pressed("radio_next") and _radio_mgr != null:
+		_radio_mgr.cycle_station(1)
+		return
+	if event.is_action_pressed("radio_prev") and _radio_mgr != null:
+		_radio_mgr.cycle_station(-1)
+		return
+	if not enabled:
 		return
 	if OS.is_debug_build() and event is InputEventKey:
 		var kev := event as InputEventKey
@@ -586,6 +610,7 @@ func _process(delta: float) -> void:
 			_talking_held = false
 			var _discard: PackedByteArray = _mic.stop_and_encode_wav()
 		_ptt_down = false
+		_radio_call_active = false
 		if _hud != null:
 			_hud.set_proximity_prompt("")
 		return
@@ -640,6 +665,8 @@ func _update_proximity_hud() -> void:
 
 ## Chase callouts use the ready-made offline lines only: no AI work during a pursuit.
 func _on_pursuit_callout(event_kind: String, context: Dictionary) -> void:
+	if _radio_mgr != null and (event_kind == "chase_started" or event_kind == "star_escalated"):
+		_radio_mgr.on_chase_event(event_kind, int(context.get("wanted_stars", 1)))
 	if not enabled or _is_headless():
 		return
 	if _active_npc != null:
@@ -660,12 +687,46 @@ func _on_pursuit_callout(event_kind: String, context: Dictionary) -> void:
 	_pending_bark_event = event_kind
 	_pending_bark_channel = channel
 	_pending_bark_district = district
+	if _radio_mgr != null:
+		_radio_mgr.duck_for_priority(4.5)
 	_emit_fallback_bark(event_kind, district, channel)
+
+## The radio works with voice chat off (ready-made lines from radio_lines.json, no requests).
+## With voice chat on, DJ talk is written and spoken by the local AI, also while driving
+## (Will: "Let the AI DJ run"), one request at a time.
+func _on_radio_bark_requested(payload: Dictionary) -> void:
+	if _radio_mgr == null or _active_npc != null or _radio_call_active:
+		return
+	if _is_headless() or not enabled or not _voice_activated or not sidecar_ready \
+			or _bridge == null or _bridge.is_bark_busy() or _bridge.is_busy():
+		_radio_mgr.show_offline_dj_line(payload)
+		return
+	dj_requests_sent += 1
+	if _bridge.send_bark(payload):
+		_cache_req = {"kind": "radio", "payload": payload}
+	else:
+		_radio_mgr.show_offline_dj_line(payload)
+
+func _finish_radio_bark(req: Dictionary, line: String, stream: AudioStreamWAV) -> void:
+	var payload: Dictionary = req.get("payload", {}) as Dictionary
+	if _radio_mgr == null:
+		return
+	var now_station: String = str(_radio_mgr.get_active_station_info().get("station_id", ""))
+	if now_station != str(payload.get("station_id", "")):
+		return # the player retuned or got out while the line was being written
+	if line == "":
+		_radio_mgr.show_offline_dj_line(payload)
+		return
+	_radio_mgr.play_dj_stream(stream, float(payload.get("pitch_scale", 1.0)), "", line)
+	pursuit_bark_played.emit(str(payload.get("event_kind", "radio")), line, "fm_radio")
 
 func _on_bark_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 	var req: Dictionary = _cache_req
 	_cache_req = {}
 	if req.is_empty():
+		return
+	if str(req.get("kind", "")) == "radio":
+		_finish_radio_bark(req, str(data.get("line", "")).strip_edges(), stream)
 		return
 	var speaker_var: Variant = req.get("speaker", null)
 	var speaker: Node3D = speaker_var as Node3D if (speaker_var is Node3D and is_instance_valid(speaker_var)) else null
@@ -690,6 +751,9 @@ func _on_bark_failed(_reason: String) -> void:
 	var req: Dictionary = _cache_req
 	_cache_req = {}
 	if req.is_empty():
+		return
+	if str(req.get("kind", "")) == "radio":
+		_finish_radio_bark(req, "", null)
 		return
 	_pending_bark_speaker_name = str(req.get("name", "Staff"))
 	_emit_fallback_bark(str(req.get("event", "")), str(req.get("district", "Downtown")), "npc_3d")
@@ -716,6 +780,17 @@ func _begin_ptt() -> void:
 		return
 	if not _can_converse():
 		return
+	if _radio_mgr != null and _radio_mgr.is_radio_on():
+		_radio_call_active = true
+		_radio_call_info = _radio_mgr.get_active_station_info()
+		_radio_mgr.duck_for_priority(10.0)
+		if not _mic.start_recording():
+			_radio_call_active = false
+			GameSession.notify("Mic input unavailable — press [F5] in debug build to call into the radio.", 3.0, "warn")
+			return
+		_talking_held = true
+		GameSession.notify("Live caller line (%s)..." % str(_radio_call_info.get("host_name", "DJ")), 2.0, "info")
+		return
 	var target: Node3D = _find_nearest_talkable(TALK_RANGE_M)
 	if target == null:
 		GameSession.notify("Move closer to a cop, clerk, mechanic, or contact to talk [T].", 2.0, "info")
@@ -739,9 +814,15 @@ func _begin_ptt() -> void:
 func _finish_ptt() -> void:
 	_talking_held = false
 	var wav_bytes: PackedByteArray = _mic.stop_and_encode_wav()
-	if wav_bytes.size() <= 44 or _active_npc == null:
+	if wav_bytes.size() <= 44:
+		_radio_call_active = false
 		if _hud != null and _active_npc != null:
 			_hud.show_dialogue(_active_name, _patience, _max_patience, "Hold [T] to speak...", false)
+		return
+	if _radio_call_active:
+		_send_radio_call_to_sidecar("", Marshalls.raw_to_base64(wav_bytes))
+		return
+	if _active_npc == null:
 		return
 	if _hud != null:
 		_hud.show_dialogue(_active_name, _patience, _max_patience, "Thinking...", false)
@@ -761,6 +842,14 @@ func _can_converse() -> bool:
 
 func _trigger_debug_text_turn() -> void:
 	if _bridge.is_busy() or not _can_converse():
+		return
+	if _radio_mgr != null and _radio_mgr.is_radio_on():
+		_radio_call_active = true
+		_radio_call_info = _radio_mgr.get_active_station_info()
+		_radio_mgr.duck_for_priority(10.0)
+		var radio_sample: String = "Yo, where's a good spot to make cash or ditch the cops right now?"
+		GameSession.notify("[TEST CALL] You: \"%s\"" % radio_sample, 2.4, "info")
+		_send_radio_call_to_sidecar(radio_sample, "")
 		return
 	var target: Node3D = _find_nearest_talkable(TALK_RANGE_M)
 	if target == null:
@@ -850,7 +939,48 @@ func _send_turn_to_sidecar(text_override: String, wav_b64: String) -> void:
 	_idle_timer = 0.0
 	_bridge.send_turn(payload)
 
+func _send_radio_call_to_sidecar(text_override: String, wav_b64: String) -> void:
+	var payload: Dictionary = {
+		"role": "radio_dj",
+		"archetype": "radio_dj",
+		"station_id": str(_radio_call_info.get("station_id", "neon_fm")),
+		"is_night": bool(_radio_call_info.get("is_night", false)),
+		"npc_name": str(_radio_call_info.get("host_name", "Radio DJ")),
+		"voice_id": str(_radio_call_info.get("voice_id", "am_michael")),
+		"lang": str(_radio_call_info.get("lang", "en-us")),
+		"podcast_tail": str(_radio_call_info.get("podcast_tail", "")),
+		"district": GameSession.current_district,
+		"wanted_stars": _get_wanted_stars(),
+		"patience": 2,
+		"max_patience": 2,
+		"allowed_intents": ["none", "hype", "drop_tip", "hang_up"],
+		"text_override": text_override,
+		"audio_wav_base64": wav_b64,
+	}
+	if not _bridge.send_turn(payload):
+		_radio_call_active = false
+
 func _on_converse_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
+	if _radio_call_active:
+		_radio_call_active = false
+		var r_reply: String = str(data.get("reply", "")).strip_edges()
+		var r_intent: String = str(data.get("intent", "hype"))
+		var host_name: String = str(_radio_call_info.get("host_name", "Radio DJ"))
+		var st_name: String = str(_radio_call_info.get("station_name", "RADIO"))
+		var pitch: float = float(_radio_call_info.get("pitch_scale", 1.0))
+		if _radio_mgr != null:
+			_radio_mgr.play_dj_stream(stream, pitch, "%s • %s" % [st_name, host_name], r_reply)
+		elif r_reply != "":
+			GameSession.notify("%s: \"%s\"" % [host_name, r_reply], 4.5, "info")
+		if r_intent == "drop_tip" and _radio_mgr != null:
+			var from_pos: Vector3 = GameSession.active_pawn.global_position if is_instance_valid(GameSession.active_pawn) else Vector3.ZERO
+			var tip: Dictionary = _radio_mgr.pick_tip_waypoint(_get_wanted_stars() > 0, from_pos)
+			if not tip.is_empty():
+				GameSession.set_waypoint(tip.get("pos", Vector3.ZERO) as Vector3, str(tip.get("name", "Tip")).to_upper())
+				GameSession.notify("%s pinged a hot lead on your map!" % host_name, 3.2, "info")
+		elif r_intent == "hang_up" and AudioManager != null:
+			AudioManager.play_2d("radio_cut_click", -4.0, 1.0, &"UI")
+		return
 	if _active_npc == null or not is_instance_valid(_active_npc):
 		return
 	_idle_timer = 0.0
@@ -876,6 +1006,7 @@ func _on_converse_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 	_apply_gameplay_consequence(intent)
 
 func _on_converse_failed(reason: String) -> void:
+	_radio_call_active = false
 	GameSession.notify("Voice AI runtime starting up or unavailable (%s)" % reason, 2.8, "warn")
 	_set_police_bust_paused(false)
 	if _active_npc != null:

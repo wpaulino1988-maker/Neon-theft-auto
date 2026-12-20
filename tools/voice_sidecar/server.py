@@ -56,6 +56,32 @@ LLM_URL = os.environ.get("NTA_LLM_URL", f"{LLM_BASE}/v1/chat/completions")
 LLM_HF_REPO = os.environ.get("NTA_LLM_HF_REPO", "unsloth/Qwen3.5-2B-GGUF:Q4_K_M")
 # 2 CPU threads by default so the game keeps its frame rate while the NPC thinks.
 LLM_THREADS = os.environ.get("NTA_LLM_THREADS", "2")
+RADIO_LINES_PATH = HERE / "radio_lines.json"
+_radio_config: dict[str, Any] = {}
+
+
+def _load_radio_config() -> dict[str, Any]:
+    global _radio_config
+    if _radio_config:
+        return _radio_config
+    if RADIO_LINES_PATH.exists():
+        try:
+            raw = json.loads(RADIO_LINES_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                _radio_config = raw
+        except Exception as exc:
+            print(f"[sidecar] Failed loading radio_lines.json: {exc}")
+    return _radio_config
+
+
+def _get_radio_host(station_id: str, is_night: bool = False) -> dict[str, Any]:
+    cfg = _load_radio_config()
+    stations = cfg.get("stations", {})
+    st = stations.get(station_id) or stations.get("neon_fm") or {}
+    hosts = st.get("hosts", {})
+    if "always" in hosts:
+        return hosts["always"]
+    return hosts.get("night" if is_night else "day") or {}
 LLM_CTX = os.environ.get("NTA_LLM_CTX", "2048")
 
 KOKORO_MODEL = Path(os.environ.get("NTA_KOKORO_MODEL", str(MODELS_DIR / "kokoro-v1.0.int8.onnx")))
@@ -75,8 +101,8 @@ _bark_queue: list[tuple[str, dict[str, Any]]] = []
 _bark_wake = threading.Event()
 _refill_allowed = False
 _converse_active = 0
-# One model request at a time (llama-server runs with 2 threads): cache refills and
-# conversations take turns.
+# One model request at a time (llama-server runs with 2 threads): DJ lines, cache refills
+# and conversations take turns.
 _llm_gate = threading.Lock()
 
 
@@ -263,6 +289,8 @@ def _resolve_archetype(req: dict[str, Any]) -> str:
         return "mechanic"
     if role in ("security_guard", "store_security", "bouncer", "smuggler_guard"):
         return "armed_guard"
+    if role in ("radio_dj", "radio_host", "talk_host"):
+        return "radio_dj"
     if role in ("dj", "bartender", "club_goer"):
         return "nightlife_host"
     if role in ("warehouse_foreman", "dock_worker", "forklift_driver", "dockmaster", "flight_ops", "ground_crew", "booth_attendant", "pump_attendant", "wash_attendant", "cook", "bank_manager", "tourist", "fisherman", "diner_customer"):
@@ -321,6 +349,26 @@ def build_system_prompt(req: dict[str, Any]) -> str:
             f"Patience is {patience}/{max_patience}. Keep it stylish, energetic, and street-cool. "
             f"Set intent='kick_out' if they get rude; set intent='alarm' if they threaten violence."
         )
+    elif arch == "radio_dj":
+        station_id = str(req.get("station_id", "neon_fm"))
+        is_night = bool(req.get("is_night", False))
+        host = _get_radio_host(station_id, is_night)
+        persona = str(host.get("persona", f"You are {npc_name}, a charismatic FM radio host in Neon City."))
+        podcast_tail = str(req.get("podcast_tail", "")).strip()
+        if podcast_tail:
+            persona += f" You just cut off a podcast clip that said: '{podcast_tail[:180]}'. React to both the clip and the caller."
+        few = host.get("caller_few_shot", [])[:3]
+        if few:
+            ex_lines = " ".join(
+                f"[Caller: {x.get('player','')} -> You ({x.get('action','hype')}): {x.get('reply','')}]"
+                for x in few
+            )
+            persona += f" Style examples: {ex_lines}"
+        persona += (
+            " Set intent='drop_tip' if the caller asks for money, leads, or escaping cops. "
+            "Set intent='hang_up' if they insult you or tell you to shut up. "
+            "Otherwise set intent='hype'."
+        )
     elif arch == "ops_staff":
         persona = (
             f"You are {npc_name} ({role}) working operations{place} in {district}. "
@@ -372,6 +420,7 @@ def build_json_schema(arch: str, allowed: list[str] | None = None) -> dict[str, 
         "armed_guard": ["none", "warn", "let_go", "escalate"],
         "nightlife_host": ["none", "warn", "kick_out", "alarm"],
         "ops_staff": ["none", "warn", "kick_out", "alarm"],
+        "radio_dj": ["none", "hype", "drop_tip", "hang_up"],
     }
     intents = intents_by_arch.get(arch, ["none", "warn", "discount", "kick_out", "alarm"])
     if allowed:
@@ -409,6 +458,25 @@ def mock_llm_reply(req: dict[str, Any], transcript: str) -> dict[str, Any]:
         if any(w in low for w in ("hot", "time", "route", "cops", "police", "deadline", "cargo")):
             return {"reply": "Ninety-five seconds to Harbor, cops are sniffing around, don't scratch the box.", "intent": "job_tip", "patience_delta": 0, "llm_source": "mock"}
         return {"reply": "Stop talking and move the package before NCPD rolls by.", "intent": "warn", "patience_delta": -1, "llm_source": "mock"}
+
+    if arch == "radio_dj":
+        station_id = str(req.get("station_id", "neon_fm"))
+        is_night = bool(req.get("is_night", False))
+        host = _get_radio_host(station_id, is_night)
+        few = host.get("caller_few_shot", [])
+        if any(w in low for w in ("shut up", "annoying", "stop talking", "insane", "loud", "hurry")):
+            for item in few:
+                if item.get("action") == "hang_up":
+                    return {"reply": item["reply"], "intent": "hang_up", "patience_delta": -1, "llm_source": "mock"}
+            return {"reply": "Click! Off the air—back to the music!", "intent": "hang_up", "patience_delta": -1, "llm_source": "mock"}
+        if any(w in low for w in ("where", "tip", "cash", "money", "cops", "babylon", "lead", "spot", "hide", "wash", "harbor")):
+            for item in few:
+                if item.get("action") == "drop_tip":
+                    return {"reply": item["reply"], "intent": "drop_tip", "patience_delta": 0, "llm_source": "mock"}
+        for item in few:
+            if item.get("action") == "hype":
+                return {"reply": item["reply"], "intent": "hype", "patience_delta": 0, "llm_source": "mock"}
+        return {"reply": "Live on the airwaves in Neon City—stay loud!", "intent": "hype", "patience_delta": 0, "llm_source": "mock"}
 
     if arch == "armed_guard":
         if any(w in low for w in ("relax", "sorry", "leaving", "cool", "trouble")):
@@ -557,6 +625,33 @@ def build_bark_prompt(req: dict[str, Any]) -> str:
     shop_name = str(req.get("shop_name", ""))
     mode_desc = "driving a getaway car" if in_vehicle else "running on foot"
 
+    if channel == "fm_radio":
+        station_id = str(req.get("station_id", "neon_fm"))
+        is_night = bool(req.get("is_night", False))
+        host = _get_radio_host(station_id, is_night)
+        persona = str(host.get("persona", f"You are {npc_name}, an FM radio DJ in Neon City."))
+        track = str(req.get("track_title", "")).strip() or "a fresh track"
+        podcast_tail = str(req.get("podcast_tail", "")).strip()
+        if event_kind == "radio_intro":
+            sit = f"Introduce the next song '{track}' on the air."
+        elif event_kind == "radio_outro":
+            sit = f"Outro the song '{track}' that just finished."
+        elif event_kind == "radio_handover":
+            sit = "Sign on for your radio shift handover."
+        elif event_kind == "radio_ad":
+            sit = "Read a quick satirical commercial for a local Neon City shop."
+        elif event_kind == "radio_podcast_cutin":
+            sit = f"Interrupt a comedy podcast clip that just said: '{podcast_tail[:180]}'. Roast it and tie it to Neon City."
+        elif event_kind == "radio_chase_water":
+            sit = f"Give live radio commentary on a boat chase near the Marina ({stars} stars)."
+        elif event_kind == "radio_chase_air":
+            sit = f"Give live radio commentary on a wild low-flying aircraft from Horizon Airfield ({stars} stars)."
+        elif event_kind == "radio_escaped":
+            sit = f"Comment on a suspect who just escaped NCPD in {district}."
+        else:
+            sit = f"Give live radio commentary on a police chase in {district} ({stars} stars)."
+        return f"{persona} Situation: {sit} Write ONE punchy spoken radio line (10 to 24 words max, no quotes, no stage directions)."
+
     if channel == "npc_3d":
         place = f" at {shop_name}" if shop_name else ""
         speaker_role = f"{npc_name} ({role}) working{place}"
@@ -614,7 +709,35 @@ def build_bark_schema() -> dict[str, Any]:
     }
 
 
+def _radio_seed_line(req: dict[str, Any]) -> str:
+    station_id = str(req.get("station_id", "neon_fm"))
+    is_night = bool(req.get("is_night", False))
+    host = _get_radio_host(station_id, is_night)
+    event_kind = str(req.get("event_kind", "radio_handover"))
+    track = str(req.get("track_title", "")).strip() or "a Neon City classic"
+    pool: list[str] = []
+    if event_kind == "radio_intro":
+        pool = list(host.get("track_intros") or [])
+    elif event_kind == "radio_outro":
+        pool = list(host.get("track_outros") or [])
+    elif event_kind == "radio_handover":
+        pool = list(host.get("handover_lines") or [])
+    elif event_kind == "radio_ad":
+        pool = list(host.get("spoof_ads") or [])
+    elif event_kind == "radio_podcast_cutin":
+        pool = list(host.get("podcast_cutins") or host.get("handover_lines") or [])
+    elif event_kind.startswith("radio_chase_") or event_kind == "radio_escaped":
+        cc = host.get("chase_commentary") or {}
+        sub = "escaped" if event_kind == "radio_escaped" else event_kind.replace("radio_chase_", "")
+        pool = list(cc.get(sub) or cc.get("ground") or [])
+    if not pool:
+        pool = list(host.get("handover_lines") or ["You're tuned into Neon City radio!"])
+    return random.choice(pool).replace("{track}", track)
+
+
 def mock_bark_reply(req: dict[str, Any]) -> dict[str, Any]:
+    if str(req.get("channel", "")) == "fm_radio":
+        return {"line": _radio_seed_line(req), "llm_source": "radio_seed"}
     event_kind = str(req.get("event_kind", "close_taunt"))
     district = str(req.get("district", "Downtown")) or "Downtown"
     stars = int(req.get("wanted_stars", 1))
@@ -660,12 +783,12 @@ def query_bark_llm(req: dict[str, Any]) -> dict[str, Any]:
         return mock_bark_reply(req)
 
 
-def synthesize_tts(text: str, voice_id: str) -> bytes:
+def synthesize_tts(text: str, voice_id: str, lang: str = "en-us") -> bytes:
     if _mock_mode or _tts_backend is None or not text:
         freq = 440.0 if voice_id == "am_adam" else (660.0 if voice_id == "af_bella" else 587.0)
         return make_sine_wav(freq_hz=freq, duration_sec=0.25)
 
-    samples, sr = _tts_backend.create(text, voice=voice_id, speed=1.08, lang="en-us")
+    samples, sr = _tts_backend.create(text, voice=voice_id, speed=1.06, lang=lang)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
@@ -768,6 +891,27 @@ def _bark_worker() -> None:
                     _bark_refilling.discard(cache_key)
 
 
+def generate_radio_line(req: dict[str, Any]) -> dict[str, Any]:
+    """Radio DJ talk (Will: "Let the AI DJ run"): written live, also while the player drives.
+
+    If the model is busy (a call-in or another line) the DJ skips this one: an empty line makes
+    the game show a ready-made line, so requests never pile up.
+    """
+    if not _llm_gate.acquire(timeout=0.5):
+        return {"line": "", "llm_source": "busy", "wav_base64": "", "cached": False}
+    try:
+        bark_out = query_bark_llm(req)
+        wav_out = synthesize_tts(bark_out["line"], str(req.get("voice_id", "am_michael")), str(req.get("lang", "en-us")))
+    finally:
+        _llm_gate.release()
+    return {
+        "line": bark_out["line"],
+        "llm_source": str(bark_out.get("llm_source", "mock")),
+        "wav_base64": base64.b64encode(wav_out).decode("ascii"),
+        "cached": False,
+    }
+
+
 def get_cached_bark(req: dict[str, Any]) -> dict[str, Any]:
     """Instant answer: a cached line, or an empty line (the game then plays a ready-made one).
 
@@ -826,6 +970,9 @@ class VoiceHandler(BaseHTTPRequestHandler):
                 },
             )
             return
+        if self.path == "/radio/config":
+            self._send_json(200, _load_radio_config())
+            return
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -846,7 +993,10 @@ class VoiceHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/bark":
-            self._send_json(200, get_cached_bark(req))
+            if str(req.get("channel", "")) == "fm_radio":
+                self._send_json(200, generate_radio_line(req))
+            else:
+                self._send_json(200, get_cached_bark(req))
             return
 
         global _converse_active
@@ -870,7 +1020,7 @@ class VoiceHandler(BaseHTTPRequestHandler):
         voice_id = str(req.get("voice_id", "am_michael"))
         with _llm_gate:
             llm_out = query_llm(req, transcript)
-            wav_out = synthesize_tts(llm_out["reply"], voice_id)
+            wav_out = synthesize_tts(llm_out["reply"], voice_id, str(req.get("lang", "en-us")))
 
         self._send_json(
             200,

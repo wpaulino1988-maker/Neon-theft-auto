@@ -23,6 +23,7 @@ var master_volume: float = 0.9
 var sfx_volume: float = 0.9
 var vehicle_volume: float = 0.85
 var ambient_volume: float = 0.7
+var radio_volume: float = 0.78
 
 # Ambient world life density (0.0 = empty sandbox, 1.0 = full city life).
 var traffic_density: float = 0.30
@@ -113,6 +114,7 @@ func _apply_audio() -> void:
 	_set_bus_linear("SFX", sfx_volume)
 	_set_bus_linear("Vehicles", vehicle_volume)
 	_set_bus_linear("Ambient", ambient_volume)
+	_set_bus_linear("RadioMusic", radio_volume)
 
 func _set_bus_linear(bus_name: String, vol: float) -> void:
 	var idx := AudioServer.get_bus_index(bus_name)
@@ -144,6 +146,7 @@ func to_dict() -> Dictionary:
 		"sfx_volume": sfx_volume,
 		"vehicle_volume": vehicle_volume,
 		"ambient_volume": ambient_volume,
+		"radio_volume": radio_volume,
 		"traffic_density": traffic_density,
 		"pedestrian_density": pedestrian_density,
 		"module_combat": module_combat,
@@ -181,6 +184,7 @@ func apply_dict(pd: Dictionary) -> void:
 	sfx_volume = clampf(float(pd.get("sfx_volume", sfx_volume)), 0.0, 1.0)
 	vehicle_volume = clampf(float(pd.get("vehicle_volume", vehicle_volume)), 0.0, 1.0)
 	ambient_volume = clampf(float(pd.get("ambient_volume", ambient_volume)), 0.0, 1.0)
+	radio_volume = clampf(float(pd.get("radio_volume", radio_volume)), 0.0, 1.0)
 	traffic_density = clampf(float(pd.get("traffic_density", traffic_density)), 0.0, 1.0)
 	pedestrian_density = clampf(float(pd.get("pedestrian_density", pedestrian_density)), 0.0, 1.0)
 	module_combat = bool(pd.get("module_combat", module_combat))

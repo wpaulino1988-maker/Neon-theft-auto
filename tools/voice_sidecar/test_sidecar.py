@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quick smoke test for Neon Theft Auto's local Voice NPC sidecar (/health, /converse, /bark + cache)."""
+"""Quick smoke test for the local Voice NPC sidecar (/health, /converse, /bark + cache, 6-station radio)."""
 
 import base64
 import json
@@ -25,6 +25,12 @@ def main() -> int:
     with urllib.request.urlopen(f"{BASE}/health", timeout=5.0) as resp:
         health = json.loads(resp.read().decode("utf-8"))
     print("Health:", json.dumps(health))
+
+    with urllib.request.urlopen(f"{BASE}/radio/config", timeout=5.0) as resp:
+        rcfg = json.loads(resp.read().decode("utf-8"))
+    stations = rcfg.get("stations", {})
+    assert len(stations) == 6, f"Expected 6 radio stations, got {len(stations)}"
+    print("Radio stations loaded:", ", ".join(stations.keys()))
 
     for label, payload in [
         (
@@ -64,6 +70,67 @@ def main() -> int:
                 "patience": 4,
                 "max_patience": 4,
                 "text_override": "How hot is the route and how much time do I have?",
+            },
+        ),
+        (
+            "Radio Call-In: Honey B (Day)",
+            {
+                "role": "radio_dj",
+                "archetype": "radio_dj",
+                "station_id": "neon_fm",
+                "is_night": False,
+                "npc_name": "Honey B",
+                "voice_id": "af_heart",
+                "text_override": "Honey B, where's the fast money at today?",
+            },
+        ),
+        (
+            "Radio Call-In: DJ Zonk (Night)",
+            {
+                "role": "radio_dj",
+                "archetype": "radio_dj",
+                "station_id": "neon_fm",
+                "is_night": True,
+                "npc_name": "DJ Zonk",
+                "voice_id": "am_adam",
+                "text_override": "Yo Zonk, I'm running from the cops right now!",
+            },
+        ),
+        (
+            "Radio Call-In: Rex Calder (Podcast Cut)",
+            {
+                "role": "radio_dj",
+                "archetype": "radio_dj",
+                "station_id": "metro_talk",
+                "is_night": False,
+                "npc_name": "Rex Calder",
+                "voice_id": "am_onyx",
+                "podcast_tail": "and that's why I never trust a seagull at a taco truck",
+                "text_override": "Wait, what's actually going on at Harbor Freight?",
+            },
+        ),
+        (
+            "Radio Call-In: Don Paco (Spanglish)",
+            {
+                "role": "radio_dj",
+                "archetype": "radio_dj",
+                "station_id": "calor_caribe",
+                "is_night": False,
+                "npc_name": "Don Paco",
+                "voice_id": "am_michael",
+                "text_override": "Don Paco, where's the big prize money tonight?",
+            },
+        ),
+        (
+            "Radio Call-In: Ras Judah (Rastafarian)",
+            {
+                "role": "radio_dj",
+                "archetype": "radio_dj",
+                "station_id": "zion_reggae",
+                "is_night": False,
+                "npc_name": "Ras Judah",
+                "voice_id": "bm_george",
+                "text_override": "Ras Judah, Babylon is right behind me, where do I hide?",
             },
         ),
     ]:
@@ -107,7 +174,53 @@ def main() -> int:
     assert out.get("cached") is True and out.get("line", "").strip() and wav_len > 44, "the cache should serve on-foot NPCs"
     _post("/bark/state", {"refill_allowed": False})
 
-    print("ALL SIDECAR CHECKS PASSED")
+    # Radio DJ talk is written live (voice chat on), also while driving.
+    for label, payload in [
+        (
+            "FM Radio Bark: Don Paco Chase",
+            {
+                "event_kind": "radio_chase_ground",
+                "channel": "fm_radio",
+                "station_id": "calor_caribe",
+                "is_night": False,
+                "voice_id": "am_michael",
+                "district": "Downtown",
+                "wanted_stars": 2,
+            },
+        ),
+        (
+            "FM Radio Bark: Ras Judah Chase",
+            {
+                "event_kind": "radio_chase_water",
+                "channel": "fm_radio",
+                "station_id": "zion_reggae",
+                "is_night": False,
+                "voice_id": "bm_george",
+                "district": "Marina",
+                "wanted_stars": 2,
+            },
+        ),
+        (
+            "FM Radio Bark: Rex Podcast Cut-In",
+            {
+                "event_kind": "radio_podcast_cutin",
+                "channel": "fm_radio",
+                "station_id": "metro_talk",
+                "is_night": False,
+                "voice_id": "am_onyx",
+                "podcast_tail": "and then he tried to pay his rent in arcade tokens",
+                "district": "Downtown",
+                "wanted_stars": 0,
+            },
+        ),
+    ]:
+        out = _post("/bark", payload)
+        wav_len = len(base64.b64decode(out.get("wav_base64", "")))
+        print(f"[{label}] wav_bytes={wav_len} line={out['line']!r}")
+        assert out.get("line", "").strip(), "Expected a DJ line"
+        assert wav_len > 44, "Expected valid WAV payload"
+
+    print("ALL SIDECAR + 6-STATION RADIO CHECKS PASSED")
     return 0
 
 

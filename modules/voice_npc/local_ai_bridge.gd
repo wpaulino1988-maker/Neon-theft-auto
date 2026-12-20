@@ -20,6 +20,7 @@ var _bark_http: HTTPRequest = null
 var _state_http: HTTPRequest = null
 var _state_busy: bool = false
 var _state_pending: int = -1
+var _decode_tasks: Array[int] = []
 var _busy: bool = false
 var _bark_busy: bool = false
 ## Request counters (tests check a default boot and barks never reach the sidecar).
@@ -36,6 +37,7 @@ var dry_run_for_test: bool = false
 func _ready() -> void:
 	_http = HTTPRequest.new()
 	_http.name = "VoiceSidecarHTTP"
+	_http.use_threads = true
 	_http.timeout = timeout_sec
 	add_child(_http)
 	if _http.request_completed.connect(_on_request_completed) != OK:
@@ -43,6 +45,7 @@ func _ready() -> void:
 
 	_health_http = HTTPRequest.new()
 	_health_http.name = "VoiceHealthHTTP"
+	_health_http.use_threads = true
 	_health_http.timeout = 3.0
 	add_child(_health_http)
 	if _health_http.request_completed.connect(_on_health_completed) != OK:
@@ -50,6 +53,7 @@ func _ready() -> void:
 
 	_bark_http = HTTPRequest.new()
 	_bark_http.name = "VoiceBarkHTTP"
+	_bark_http.use_threads = true
 	_bark_http.timeout = 8.0
 	add_child(_bark_http)
 	if _bark_http.request_completed.connect(_on_bark_completed) != OK:
@@ -57,6 +61,7 @@ func _ready() -> void:
 
 	_state_http = HTTPRequest.new()
 	_state_http.name = "VoiceStateHTTP"
+	_state_http.use_threads = true
 	_state_http.timeout = 3.0
 	add_child(_state_http)
 	if _state_http.request_completed.connect(_on_state_completed) != OK:
@@ -138,33 +143,54 @@ func _on_state_completed(_result_code: int, _response_code: int, _headers: Packe
 		_state_pending = -1
 		send_bark_state(next)
 
+## Replies carry several seconds of speech (~400 KB of JSON). Parsing and decoding that took
+## ~8 ms on the main thread (a dropped frame while driving), so it runs on a worker thread.
 func _on_request_completed(result_code: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_busy = false
 	if result_code != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
 		converse_failed.emit("Sidecar offline or error (http=%d, res=%d)" % [response_code, result_code])
 		return
-	var text: String = body.get_string_from_utf8()
-	var parsed: Variant = JSON.parse_string(text)
-	if not (parsed is Dictionary):
-		converse_failed.emit("Invalid JSON response from sidecar")
-		return
-	var data: Dictionary = parsed as Dictionary
-	var wav_stream: AudioStreamWAV = _decode_wav_field(data)
-	converse_completed.emit(data, wav_stream)
+	_decode_async(body, false)
 
 func _on_bark_completed(result_code: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_bark_busy = false
 	if result_code != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
 		bark_failed.emit("Bark sidecar error (http=%d, res=%d)" % [response_code, result_code])
 		return
-	var text: String = body.get_string_from_utf8()
-	var parsed: Variant = JSON.parse_string(text)
-	if not (parsed is Dictionary):
-		bark_failed.emit("Invalid JSON bark response")
-		return
-	var data: Dictionary = parsed as Dictionary
-	var wav_stream: AudioStreamWAV = _decode_wav_field(data)
-	bark_completed.emit(data, wav_stream)
+	_decode_async(body, true)
+
+func _decode_async(body: PackedByteArray, is_bark: bool) -> void:
+	var task := func() -> void:
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		var data: Dictionary = parsed as Dictionary if parsed is Dictionary else {}
+		var stream: AudioStreamWAV = _decode_wav_field(data) if not data.is_empty() else null
+		_deliver.call_deferred(is_bark, parsed is Dictionary, data, stream)
+	_decode_tasks.append(WorkerThreadPool.add_task(task, false, "voice reply decode"))
+
+func _deliver(is_bark: bool, ok: bool, data: Dictionary, stream: AudioStreamWAV) -> void:
+	_reap_decode_tasks()
+	if is_bark:
+		if ok:
+			bark_completed.emit(data, stream)
+		else:
+			bark_failed.emit("Invalid JSON bark response")
+	elif ok:
+		converse_completed.emit(data, stream)
+	else:
+		converse_failed.emit("Invalid JSON response from sidecar")
+
+func _reap_decode_tasks() -> void:
+	var i: int = _decode_tasks.size() - 1
+	while i >= 0:
+		if WorkerThreadPool.is_task_completed(_decode_tasks[i]):
+			WorkerThreadPool.wait_for_task_completion(_decode_tasks[i])
+			_decode_tasks.remove_at(i)
+		i -= 1
+
+func _exit_tree() -> void:
+	for id: int in _decode_tasks:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_decode_tasks.clear()
 
 func _decode_wav_field(data: Dictionary) -> AudioStreamWAV:
 	var wav_b64: String = str(data.get("wav_base64", ""))
