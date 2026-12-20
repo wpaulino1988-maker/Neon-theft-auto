@@ -59,7 +59,7 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 - No binaries or personal audio in Git (`.ogg`, `.wav`, `.glb`, models, music, podcasts); `.import` records are fine.
 - No new draw or script cost without a number from the FPS gate.
 - Will's standing rules: one version on main, no new branches; voice chat opt-in (a default start downloads nothing and starts no process); `llama -t 2`; hard intent rules (bribe only at 1-2 stars and affordable, let-go never above 2 stars, one discount per shop per game day at most 15%, talking never cancels an alarm or a witness call); police chase lines ready-made only, 12 s apart across all units; bark cache only for NPCs on foot while the player is on foot and not wanted, never while driving or chased; the radio AI DJ may use the model while driving when voice chat is on; anything that changes the look or feel is Will's call.
-- Known test gap (2026-12-20): `tools\check.cmd -Audit` stops each audit after 300 frames and only demands a PASS line from `road_graph_audit`, so `police_pursuit_audit` (~600 frames) and `staff_npc_audit` (~5,000) are cut off and still reported as passing. `demo_audit -Stage Legacy` runs them to the end. Until `check.ps1` is fixed, trust `demo_audit -Stage Legacy` for those two.
+- `tools\check.cmd -Audit` (fixed 2026-12-20 by the reviewer, not yet run on the PC): an audit that prints its own `PASS <name>` line now runs to its end (up to 240 s) and fails if that line is missing; before, a 300-frame cap cut `police_pursuit_audit` and `staff_npc_audit` off and still reported a pass. Every new audit prints `PASS <name>: ...` and calls `get_tree().quit()`.
 
 ## Open requests (Will, 2026-12-20)
 

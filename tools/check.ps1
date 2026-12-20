@@ -25,8 +25,23 @@ if (-not $GodotExe) {
 function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
     # Let the 600-physics-frame traffic soak finish before the frame cap.
     $graphAudit = $ArgsList[-1] -eq "res://tests/road_graph_audit.tscn"
+    $limitSec = $TimeoutSec
+    # Audits that print their own "PASS <name>" line run to their end (no 300-frame cap, which
+    # cut police_pursuit_audit and staff_npc_audit off while still reporting a pass) and must
+    # print that line. Audits without one keep the old frame cap.
+    $markerName = ""
+    if ($ArgsList[-1] -match '^res://tests/(\w+_audit)\.tscn$') {
+        $auditName = $Matches[1]
+        $auditGd = Join-Path $script:RepoRoot "tests\$auditName.gd"
+        if ((Test-Path -LiteralPath $auditGd) -and (Select-String -LiteralPath $auditGd -SimpleMatch -Pattern "PASS $auditName" -Quiet)) {
+            $markerName = $auditName
+        }
+    }
     if ($graphAudit) {
         $ArgsList = @("--headless", "--fixed-fps", "60", "--quit-after", "900", "--path", $script:RepoRoot, $ArgsList[-1])
+    } elseif ($markerName) {
+        $ArgsList = @("--headless", "--path", $script:RepoRoot, $ArgsList[-1])
+        $limitSec = [math]::Max($TimeoutSec, 240)
     }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $GodotExe
@@ -55,13 +70,13 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
             $proc.Refresh()
             if ($proc.PeakWorkingSet64 -gt $peakBytes) { $peakBytes = $proc.PeakWorkingSet64 }
         } catch {}
-        if ($sw.Elapsed.TotalSeconds -ge $TimeoutSec) {
+        if ($sw.Elapsed.TotalSeconds -ge $limitSec) {
             try { $proc.Kill() } catch {}
             $sw.Stop()
             $elapsed = [math]::Round($sw.Elapsed.TotalSeconds, 2)
             $peakMb = [math]::Round($peakBytes / 1MB, 1)
             try { $proc.Dispose() } catch {}
-            Write-Host "FAIL [$Label]: TIMEOUT after ${TimeoutSec}s (${elapsed}s, peak ${peakMb}MB)"
+            Write-Host "FAIL [$Label]: TIMEOUT after ${limitSec}s (${elapsed}s, peak ${peakMb}MB)"
             return $false
         }
     }
@@ -83,6 +98,11 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
 
     if ($graphAudit -and -not ($allLines -match '^PASS road_graph_audit:')) {
         Write-Host "FAIL [$Label] missing road_graph_audit completion marker"
+        $allLines | Select-Object -Last 10 | ForEach-Object { Write-Host "  $_" }
+        return $false
+    }
+    if ($markerName -and -not ($allLines -match "^PASS $markerName\b")) {
+        Write-Host "FAIL [$Label] missing the 'PASS $markerName' line (the audit stopped before its end)"
         $allLines | Select-Object -Last 10 | ForEach-Object { Write-Host "  $_" }
         return $false
     }
