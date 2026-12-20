@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/road_drop_rail_audit.gd" id="1"]
+
+[node name="WreckTowAudit" type="Node"]
+script = ExtResource("1")

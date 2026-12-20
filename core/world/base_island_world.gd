@@ -40,6 +40,31 @@ func _ready() -> void:
 	_build_roadside_stops()
 	_build_coastal_landmarks()
 	_build_world_biome()
+	if not Engine.is_editor_hint():
+		_build_drop_rails()
+
+## Guard rails where a road edge drops more than 3 m (Will's decision 1, 2026-12-20).
+## Runs last, so junction pads and roadside-stop driveways can stay open.
+func _build_drop_rails() -> void:
+	var graph := WorldRegistry.road_graph
+	if graph == null or _roads_root == null:
+		return
+	var openings: Array[Dictionary] = []
+	for nv: Variant in graph.nodes.values():
+		var node := nv as RoadGraph.RoadNode
+		openings.append({"pos": node.position, "radius": node.radius})
+	var drives := get_node_or_null("_RoadsideDriveways")
+	if drives != null:
+		for d in drives.get_children():
+			if d is StaticBody3D:
+				# The driveway box is 8 m wide; its road end is half its length back along -Z.
+				var xf := (d as StaticBody3D).global_transform
+				var shape := (d.get_child(0) as CollisionShape3D).shape as BoxShape3D if d.get_child_count() > 0 else null
+				var half_len := shape.size.z * 0.5 if shape != null else 0.0
+				openings.append({"pos": xf.origin - xf.basis.z.normalized() * half_len, "radius": 4.0})
+	for ch in _roads_root.get_children():
+		if ch is RoadSpline3D:
+			(ch as RoadSpline3D).build_drop_rails(openings)
 
 func _sample_y(x: float, z: float) -> float:
 	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D

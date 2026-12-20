@@ -33,6 +33,17 @@ extends Path3D
 var baked_surface_pts: PackedVector3Array = PackedVector3Array()
 var ref_splines: Array = []
 var level_turns: Array[Vector3] = []
+## Drop-off rails (Will, 2026-12-20: "Add gard rails"): where the ground beside an edge
+## sits more than MAX_SHOULDER_DROP below the deck, the sloped shoulder cannot reach it,
+## so build_drop_rails() puts a solid guard rail on that edge. Filled by rebuild().
+const MAX_SHOULDER_DROP := 3.0
+var _rail_pts: Array[Vector3] = []
+var _rail_rights: Array[Vector3] = []
+var _edge_drop_l := PackedFloat32Array()
+var _edge_drop_r := PackedFloat32Array()
+## [{side: -1.0 or 1.0, from, to: Vector3 (centreline), length: float, edge: PackedVector3Array
+## (the rail's line along the asphalt edge)}] in world space (audits read this).
+var drop_rail_runs: Array[Dictionary] = []
 
 static func make_smooth_curve(pts: Array[Vector3], closed: bool, tension := 0.30) -> Curve3D:
 	var c := Curve3D.new()
@@ -277,9 +288,16 @@ func rebuild() -> void:
 	# a vertical collider wall, so cars and people can roll off and back on.
 	var shoulder_l: Array[Vector3] = []
 	var shoulder_r: Array[Vector3] = []
+	_rail_pts = pts.duplicate()
+	_rail_rights = rights.duplicate()
+	_edge_drop_l.resize(pts.size())
+	_edge_drop_r.resize(pts.size())
+	drop_rail_runs.clear()
 	for i in pts.size():
-		shoulder_l.append(_shoulder_point(pts[i], -rights[i], half_w, island_terrain, wr_terrain))
-		shoulder_r.append(_shoulder_point(pts[i], rights[i], half_w, island_terrain, wr_terrain))
+		_edge_drop_l[i] = _edge_below(pts[i], -rights[i], half_w, island_terrain, wr_terrain)
+		_edge_drop_r[i] = _edge_below(pts[i], rights[i], half_w, island_terrain, wr_terrain)
+		shoulder_l.append(_shoulder_point(pts[i], -rights[i], half_w, _edge_drop_l[i]))
+		shoulder_r.append(_shoulder_point(pts[i], rights[i], half_w, _edge_drop_r[i]))
 
 	# Build indexed asphalt mesh with sloped side embankments (4 verts per row)
 	var st := SurfaceTool.new()
@@ -451,26 +469,32 @@ func rebuild() -> void:
 				"width": road_width * 0.5,
 			})
 
+## How far the ground at the outer foot of the default shoulder sits below the asphalt
+## edge (metres, plus 0.08 m of slack), or -1.0 where no terrain answers.
+func _edge_below(p: Vector3, out_dir: Vector3, half_w: float, island_terrain: IslandTerrain3D, wr_terrain: Node) -> float:
+	if not conform_to_terrain:
+		return -1.0
+	var foot := to_global(p + out_dir * (half_w + 1.6))
+	var ty := -999.0
+	if island_terrain != null:
+		ty = island_terrain.sample_height(foot.x, foot.z)
+	elif wr_terrain != null and wr_terrain.has_method("get_terrain_height"):
+		ty = float(wr_terrain.call("get_terrain_height", foot.x, foot.z))
+	if ty <= -900.0:
+		return -1.0
+	return to_global(p).y - ty + 0.08
+
 ## Outer foot of the sloped shoulder beside one asphalt edge. Default is the
 ## original 1.6m-wide, 0.65m-drop embankment; where the grass sits lower it
 ## reaches down to the grass (capped at 3m, keeping the slope <= ~0.45).
-func _shoulder_point(p: Vector3, out_dir: Vector3, half_w: float, island_terrain: IslandTerrain3D, wr_terrain: Node) -> Vector3:
+## Past 3 m it keeps the default shoulder and build_drop_rails() adds a rail.
+func _shoulder_point(p: Vector3, out_dir: Vector3, half_w: float, below: float) -> Vector3:
 	const BASE_W := 1.6
 	const BASE_DROP := 0.65
-	const MAX_DROP := 3.0
 	const MAX_SLOPE := 0.45
 	var drop := BASE_DROP
-	if conform_to_terrain:
-		var foot := to_global(p + out_dir * (half_w + BASE_W))
-		var ty := -999.0
-		if island_terrain != null:
-			ty = island_terrain.sample_height(foot.x, foot.z)
-		elif wr_terrain != null and wr_terrain.has_method("get_terrain_height"):
-			ty = float(wr_terrain.call("get_terrain_height", foot.x, foot.z))
-		if ty > -900.0:
-			var below := to_global(p).y - ty + 0.08
-			if below > BASE_DROP and below <= MAX_DROP:
-				drop = below
+	if below > BASE_DROP and below <= MAX_SHOULDER_DROP:
+		drop = below
 	var width := maxf(BASE_W, drop / MAX_SLOPE)
 	return p + out_dir * (half_w + width) + Vector3(0.0, -drop, 0.0)
 
@@ -571,6 +595,74 @@ func _build_guardrails(pts_in: Array[Vector3], rights_in: Array[Vector3], half_w
 				rights.append(rights_in[i])
 		if pts.size() < 2:
 			return
+	_emit_rail_runs([
+		{"pts": pts, "rights": rights, "side": -1.0},
+		{"pts": pts, "rights": rights, "side": 1.0},
+	], half_w, "Guardrail")
+
+
+## Rails on the edges that drop more than MAX_SHOULDER_DROP, kept clear of openings (junction
+## pads, driveways): `openings` = [{pos: Vector3, radius: float}] in world space; a rail stops
+## 2 m outside each. Call once every road, junction and driveway exists (base_island_world
+## does); bridges with add_guardrails already have rails and are skipped.
+func build_drop_rails(openings: Array[Dictionary]) -> void:
+	for ch in get_children():
+		if String(ch.name).begins_with("DropRail"):
+			ch.free()
+	drop_rail_runs.clear()
+	if add_guardrails or _rail_pts.size() < 2:
+		return
+	var n := _rail_pts.size()
+	var half_w := road_width * 0.5
+	var runs: Array[Dictionary] = []
+	for side: float in [-1.0, 1.0]:
+		var drops := _edge_drop_l if side < 0.0 else _edge_drop_r
+		var mark: Array[bool] = []
+		mark.resize(n)
+		mark.fill(false)
+		# A drop sample rails the segments on both sides of it, so the rail runs past the edge.
+		for i in n:
+			if drops[i] > MAX_SHOULDER_DROP:
+				for j in range(maxi(i - 1, 0), mini(i + 2, n)):
+					mark[j] = true
+		for i in n:
+			if not mark[i]:
+				continue
+			var g := to_global(_rail_pts[i] + _rail_rights[i] * (half_w * side))
+			for jn: Dictionary in openings:
+				var jp := jn["pos"] as Vector3
+				if absf(jp.y - g.y) < 8.0 and Vector2(jp.x - g.x, jp.z - g.z).length() < float(jn["radius"]) + 2.0:
+					mark[i] = false
+					break
+		var i := 0
+		while i < n:
+			if not mark[i]:
+				i += 1
+				continue
+			var run_pts: Array[Vector3] = []
+			var run_rights: Array[Vector3] = []
+			while i < n and mark[i]:
+				run_pts.append(_rail_pts[i])
+				run_rights.append(_rail_rights[i])
+				i += 1
+			if run_pts.size() < 2:
+				continue
+			var length := 0.0
+			var edge := PackedVector3Array()
+			for k in run_pts.size():
+				if k > 0:
+					length += run_pts[k].distance_to(run_pts[k - 1])
+				edge.append(to_global(run_pts[k] + run_rights[k] * (half_w * side)))
+			runs.append({"pts": run_pts, "rights": run_rights, "side": side})
+			drop_rail_runs.append({"side": side, "from": to_global(run_pts[0]),
+				"to": to_global(run_pts[-1]), "length": length, "edge": edge})
+	if not runs.is_empty():
+		_emit_rail_runs(runs, half_w, "DropRail")
+
+
+## Concrete parapet + steel rail + posts + solid collider for each run
+## ({pts, rights, side}), as one parapet mesh and one steel mesh.
+func _emit_rail_runs(runs: Array, half_w: float, prefix: String) -> void:
 	var concrete_mat := Build.matte(Color(0.84, 0.86, 0.89), 0.78).duplicate() as StandardMaterial3D
 	concrete_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var steel_mat := Build.metal(Color(0.24, 0.28, 0.34), 0.72, 0.32).duplicate() as StandardMaterial3D
@@ -582,7 +674,11 @@ func _build_guardrails(pts_in: Array[Vector3], rights_in: Array[Vector3], half_w
 	var st_steel := SurfaceTool.new()
 	st_steel.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	for side: float in [-1.0, 1.0]:
+	var run_idx := 0
+	for run: Dictionary in runs:
+		var pts: Array[Vector3] = run["pts"]
+		var rights: Array[Vector3] = run["rights"]
+		var side := float(run["side"])
 		# 1) Solid 3D concrete bridge parapet / Jersey curb (0.46m wide x 0.68m tall)
 		_add_extruded_rail(st_conc, pts, rights, side, half_w - 0.04, half_w + 0.42, -0.08, 0.68)
 
@@ -601,7 +697,10 @@ func _build_guardrails(pts_in: Array[Vector3], rights_in: Array[Vector3], half_w
 		_add_extruded_rail(st_col, pts, rights, side, half_w - 0.04, half_w + 0.42, -0.08, 1.22)
 		var col_mesh := st_col.commit()
 		var rbody := StaticBody3D.new()
-		rbody.name = "GuardrailCollider_%s" % ("L" if side < 0.0 else "R")
+		if prefix == "Guardrail":
+			rbody.name = "GuardrailCollider_%s" % ("L" if side < 0.0 else "R")
+		else:
+			rbody.name = "%sCollider_%s_%d" % [prefix, "L" if side < 0.0 else "R", run_idx]
 		rbody.collision_layer = PhysicsLayers.STATIC
 		rbody.collision_mask = 0
 		rbody.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.METAL)
@@ -609,10 +708,11 @@ func _build_guardrails(pts_in: Array[Vector3], rights_in: Array[Vector3], half_w
 		rcs.shape = col_mesh.create_trimesh_shape()
 		rbody.add_child(rcs)
 		add_child(rbody)
+		run_idx += 1
 
 	var conc_mesh := st_conc.commit()
 	var cmi := MeshInstance3D.new()
-	cmi.name = "GuardrailParapet"
+	cmi.name = "GuardrailParapet" if prefix == "Guardrail" else prefix + "Parapet"
 	cmi.mesh = conc_mesh
 	cmi.material_override = concrete_mat
 	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -622,7 +722,7 @@ func _build_guardrails(pts_in: Array[Vector3], rights_in: Array[Vector3], half_w
 
 	var steel_mesh := st_steel.commit()
 	var smi := MeshInstance3D.new()
-	smi.name = "GuardrailSteel"
+	smi.name = "GuardrailSteel" if prefix == "Guardrail" else prefix + "Steel"
 	smi.mesh = steel_mesh
 	smi.material_override = steel_mat
 	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
