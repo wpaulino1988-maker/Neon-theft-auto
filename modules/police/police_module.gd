@@ -12,6 +12,7 @@ extends Node3D
 signal wanted_changed(stars: int)
 signal player_busted(fine: int)
 signal wanted_evaded()
+signal pursuit_callout(event_kind: String, context: Dictionary)
 
 const CRUISER_LOD0_DIST_SQ := 150.0 * 150.0
 const CRUISER_LOD0_DIST_LOW_SQ := 95.0 * 95.0
@@ -28,6 +29,9 @@ const BUST_OFFICER_DIST := 4.0
 const BUST_SPEED_MPS := 2.0
 const BUST_TIME_SEC := 4.0
 const BUST_FINE_PER_STAR := 150
+## Chase callouts (megaphone / dispatch) from every unit share this minimum gap so units
+## never talk over each other. Longer per-event gaps still apply; player_busted always plays.
+const CALLOUT_MIN_GAP_SEC := 12.0
 
 const CRUISER_MODEL := "police_crown_vic"
 const PISTOL_GLB := "res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_glock_17.glb"
@@ -41,6 +45,9 @@ var has_los := false
 var _cooldown := 0.0
 var _evade_total := 1.0
 var _bust_timer := 0.0
+var _bust_paused_for_dialogue := false
+var _callout_cd := 0.0
+var _had_los_prev := false
 var _officers: Array[PedestrianAgent] = []
 var _cruisers: Array[PoliceCruiserAgent] = []
 var _cruiser_pools: Dictionary = {} # String (model_id) -> NodePool
@@ -370,6 +377,7 @@ func report_crime(severity: int, pos: Vector3) -> void:
 		wanted_stars = _rules.stars
 		wanted_changed.emit(wanted_stars)
 		GameSession.notify("Wanted Level: %s" % "★".repeat(wanted_stars), 3.0, "warn")
+		_emit_callout("chase_started" if wanted_stars == 1 else "star_escalated", {}, 6.0)
 
 func reduce_wanted_if_hidden(amount: int) -> int:
 	if wanted_stars <= 0:
@@ -387,11 +395,14 @@ func reduce_wanted_if_hidden(amount: int) -> int:
 		_stand_down_extra_units(pawn.global_position if pawn != null else last_known_pos)
 	return 1
 
-func clear_wanted() -> void:
+## keep_pending_reports: a bribe or a talked-down cop clears the current heat, but witness
+## calls and alarms still on their way (Sprint 08) land afterwards; talking never cancels them.
+func clear_wanted(keep_pending_reports := false) -> void:
 	_rules.clear()
 	wanted_stars = 0
 	has_los = false
-	_pending_reports.clear()
+	if not keep_pending_reports:
+		_pending_reports.clear()
 	_lost_t = 0.0
 	_search_pos = Vector3.ZERO
 	_cooldown = 0.0
@@ -411,6 +422,24 @@ func clear_wanted() -> void:
 			_cruisers.remove_at(i)
 	_cruisers.clear()
 	wanted_changed.emit(0)
+
+func set_bust_paused_for_dialogue(paused: bool) -> void:
+	_bust_paused_for_dialogue = paused
+	if paused:
+		_bust_timer = 0.0
+
+func _emit_callout(event_kind: String, extra: Dictionary = {}, min_cd: float = 9.5) -> void:
+	if _callout_cd > 0.0 and event_kind != "player_busted":
+		return
+	_callout_cd = maxf(min_cd, CALLOUT_MIN_GAP_SEC)
+	var ctx := {
+		"wanted_stars": wanted_stars,
+		"district": GameSession.current_district,
+		"in_vehicle": _is_player_in_vehicle(),
+	}
+	for k in extra:
+		ctx[k] = extra[k]
+	pursuit_callout.emit(event_kind, ctx)
 
 func get_active_cruisers() -> Array[PoliceCruiserAgent]:
 	return _cruisers
@@ -447,6 +476,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not enabled or GameSession.paused or not GameSession.started:
 		return
+	# The shared callout gap counts down even with no stars, so a new chase can be called out.
+	if _callout_cd > 0.0:
+		_callout_cd = maxf(0.0, _callout_cd - delta)
 	if not _pending_reports.is_empty():
 		_step_pending_reports(delta)
 	if wanted_stars <= 0:
@@ -522,7 +554,10 @@ func _process(delta: float) -> void:
 
 	# Periodic armed officer engagement when close with LOS
 	_engage_timer += delta
-	if _engage_timer > 1.6 and has_los and GameSession.player != null and not GameSession.godmode:
+	if _had_los_prev and not has_los and wanted_stars > 0:
+		_emit_callout("lost_sight", {}, 11.0)
+	_had_los_prev = has_los
+	if _engage_timer > 1.6 and has_los and GameSession.player != null and not GameSession.godmode and not _bust_paused_for_dialogue:
 		_engage_timer = 0.0
 		for o in _officers:
 			if is_instance_valid(o) and o.global_position.distance_squared_to(pawn_pos) < 32.0 * 32.0:
@@ -537,7 +572,7 @@ func _process(delta: float) -> void:
 ## Busted: player (nearly) stopped with a cruiser alongside, or an officer at arm's length on foot.
 ## Returns true when the player was busted this frame.
 func _step_bust_check(delta: float, pawn: Node3D) -> bool:
-	if GameSession.godmode:
+	if GameSession.godmode or _bust_paused_for_dialogue:
 		_bust_timer = 0.0
 		return false
 	var spd := 0.0
@@ -575,6 +610,7 @@ func _trigger_busted() -> void:
 		GameSession.spend_cash(fine)
 	clear_wanted()
 	player_busted.emit(fine)
+	_emit_callout("player_busted", {"fine": fine}, 0.0)
 	GameSession.notify("BUSTED!  -%s fine" % GameSession.format_money(fine), 3.5, "warn")
 
 func _update_lod(focus_pos: Vector3) -> void:
@@ -646,9 +682,29 @@ func _pick_lead_cruiser(focus_pos: Vector3) -> void:
 			if d2 < best_d2:
 				best_d2 = d2
 				lead = c
+	var fwd := _travel_forward()
+	var non_lead_idx := 0
 	for c in _cruisers:
-		if is_instance_valid(c):
-			c.set_lead(c == lead)
+		if not is_instance_valid(c):
+			continue
+		var is_l := (c == lead)
+		c.set_lead(is_l)
+		if is_l:
+			c.set_tactical_order(PoliceCruiserAgent.TacticalRole.CHASER, focus_pos)
+			if has_los and c.global_position.distance_squared_to(focus_pos) < 20.0 * 20.0:
+				_emit_callout("close_taunt", {"speaker_node": c}, 12.0)
+		else:
+			non_lead_idx += 1
+			if non_lead_idx == 1:
+				var intercept_pt := _snap_to_road(focus_pos + fwd * 72.0)
+				c.set_tactical_order(PoliceCruiserAgent.TacticalRole.FLANKER, intercept_pt)
+				if has_los:
+					_emit_callout("flanker_cutoff", {}, 14.0)
+			else:
+				var block_pt := _snap_to_road(focus_pos + fwd * 105.0)
+				c.set_tactical_order(PoliceCruiserAgent.TacticalRole.BLOCKER, block_pt)
+				if has_los and wanted_stars >= 3:
+					_emit_callout("roadblock_set", {}, 15.0)
 
 func _travel_forward() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null

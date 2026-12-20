@@ -1,0 +1,91 @@
+class_name NpcClerkProp
+extends Node3D
+## Lightweight static shop/precinct clerk anchored behind a counter.
+## Uses Human.build_model (+Z forward) and exposes a 3D Voice AudioStreamPlayer3D.
+## Automatically hides itself if a rigged "voice_npc" is spawned within 3.0m so two clerks never overlap.
+
+const VOICE_NPC_GROUP := &"voice_npc_speakers"
+
+@export var npc_role: String = "store_clerk"
+@export var display_name: String = "Store Clerk"
+@export var shop_name: String = "Neon Mini-Mart"
+@export var shop_id: String = ""
+@export var voice_id: String = "am_michael"
+@export var human_kind: String = "nathan"
+@export var shirt_hex: int = 0x2a4d69
+
+var _visual: Node3D = null
+var _voice_player: AudioStreamPlayer3D = null
+var _base_yaw: float = 0.0
+
+func configure(p_role: String, p_name: String, p_shop: String, p_voice_id: String = "am_michael", p_kind: String = "nathan", p_shop_id: String = "") -> void:
+	npc_role = p_role
+	display_name = p_name
+	shop_name = p_shop
+	shop_id = p_shop_id if p_shop_id != "" else p_shop
+	voice_id = p_voice_id
+	human_kind = p_kind
+
+func _ready() -> void:
+	add_to_group(VOICE_NPC_GROUP)
+	add_to_group(VoiceRoleCatalog.GROUP_UNIVERSAL)
+	_base_yaw = rotation.y
+	if not Engine.is_editor_hint():
+		_build_visual()
+		_setup_voice_player()
+		call_deferred("_check_for_rigged_replacement")
+
+func _check_for_rigged_replacement() -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null or not is_inside_tree():
+		return
+	for node: Node in tree.get_nodes_in_group(VoiceRoleCatalog.GROUP_UNIVERSAL):
+		if node == self or node is NpcClerkProp or not (node is Node3D):
+			continue
+		var other := node as Node3D
+		if is_instance_valid(other) and other.global_position.distance_squared_to(global_position) < 9.0:
+			visible = false
+			remove_from_group(VOICE_NPC_GROUP)
+			remove_from_group(VoiceRoleCatalog.GROUP_UNIVERSAL)
+			return
+
+func _build_visual() -> void:
+	if _visual != null and is_instance_valid(_visual):
+		return
+	_visual = Human.build_model(human_kind, 0xe0b695, shirt_hex, 0x222630, 0x24180c, -1, false)
+	if _visual != null:
+		add_child(_visual)
+
+func _setup_voice_player() -> void:
+	if _voice_player != null and is_instance_valid(_voice_player):
+		return
+	_voice_player = AudioStreamPlayer3D.new()
+	_voice_player.name = "VoiceAudio3D"
+	_voice_player.position = Vector3(0.0, 1.62, 0.0)
+	_voice_player.bus = &"Voice" if AudioServer.get_bus_index(&"Voice") >= 0 else &"SFX"
+	_voice_player.unit_size = 5.0
+	_voice_player.max_distance = 28.0
+	_voice_player.volume_db = 1.5
+	add_child(_voice_player)
+
+func get_voice_player() -> AudioStreamPlayer3D:
+	if _voice_player == null or not is_instance_valid(_voice_player):
+		_setup_voice_player()
+	return _voice_player
+
+func face_world_position(target_pos: Vector3) -> void:
+	var delta: Vector3 = target_pos - global_position
+	delta.y = 0.0
+	if delta.length_squared() < 0.01:
+		return
+	global_rotation.y = atan2(delta.x, delta.z)
+
+func play_voice_stream(stream: AudioStream) -> void:
+	if stream == null:
+		return
+	var player: AudioStreamPlayer3D = get_voice_player()
+	if player == null:
+		return
+	player.stop()
+	player.stream = stream
+	player.play()

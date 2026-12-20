@@ -840,6 +840,10 @@ func _batch_roadside_stop_meshes(stops_root: Node3D) -> void:
 	var stack: Array[Node] = [stops_root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
+		# Staff stand-ins (NpcClerkProp) are rigged, animated people: never bake them into
+		# static MultiMesh copies.
+		if cur is NpcClerkProp:
+			continue
 		for ch in cur.get_children():
 			stack.append(ch)
 		if cur is MeshInstance3D and not (cur is MultiMeshInstance3D):

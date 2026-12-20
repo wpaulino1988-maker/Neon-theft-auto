@@ -133,6 +133,11 @@ func _build_robbable_store(root: Node3D) -> void:
 		Build.add_solid_box(root, Vector3(1.0, 1.85, 4.8), Vector3(ax, 1.2, -1.2), shelf)
 	Build.add_solid_box(root, Vector3(3.8, 1.05, 1.0), Vector3(0.0, 0.8, -5.2), counter)
 
+	var clerk := NpcClerkProp.new()
+	clerk.name = "StoreClerk"
+	clerk.configure("store_clerk", "Store Clerk", building_name, "af_bella", "ubc")
+	clerk.position = Vector3(0.0, 0.28, -6.1)
+	root.add_child(clerk)
 	_add_interactable(root, Vector3(0.0, 1.3, -4.2), "Grab Register Cash (Instant Hold-Up)", "rob_register", 2.6)
 	_add_sign(root, building_name.to_upper(), Vector3(0.0, 4.45, 4.05), 0.0, accent_color, 0.024)
 	_add_interior_light(root, Vector3(0.0, 3.9, -2.0), Color(1.0, 0.92, 0.84), 1.9, 16.0)

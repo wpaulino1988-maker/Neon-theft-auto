@@ -49,6 +49,11 @@ func _set_near_details_active(active: bool) -> void:
 	_near_root = Node3D.new()
 	_near_root.name = "_NearDetails"
 	_built_root.add_child(_near_root)
+	var clerk := NpcClerkProp.new()
+	clerk.name = "GunStoreClerk"
+	clerk.configure("gun_clerk", "Armory Clerk", building_name, "am_michael", "nathan")
+	clerk.position = Vector3(0.0, 0.3, -4.7)
+	_near_root.add_child(clerk)
 	var display_glbs := [
 		"res://assets/weapons/guns/models/firearms_pistols_iconic_modern/gun_pistol_glock_17.glb",
 		"res://assets/weapons/guns/models/firearms_smgs_tactical_pdw/gun_smg_hk_mp5a3.glb",

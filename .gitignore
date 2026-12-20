@@ -57,3 +57,9 @@ _gemini_bridge/
 /assets/**/*.pck
 /assets/**/*.mp4
 /assets/**/*.webm
+
+# Local Voice AI sidecar venv & downloaded model weights
+tools/voice_sidecar/.venv/
+tools/voice_sidecar/models/
+*.gguf
+*.onnx

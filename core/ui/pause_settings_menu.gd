@@ -14,6 +14,7 @@ var _keybinds_built := false
 var _rebind_buttons: Dictionary = {} # "action:device" -> Button
 var _rebinding_action := ""
 var _rebinding_device := ""
+var _voice_toggle: CheckButton = null
 
 func _ready() -> void:
 	layer = 30
@@ -122,6 +123,18 @@ func _ready() -> void:
 	_toggle(mod_row, "Police", SettingsManager.module_police, func(on: bool) -> void: SettingsManager.module_police = on; _commit_settings())
 	_toggle(mod_row, "Racing", SettingsManager.module_racing, func(on: bool) -> void: SettingsManager.module_racing = on; _commit_settings())
 	_toggle(mod_row, "Exo-Suit", SettingsManager.module_flight_suit, func(on: bool) -> void: SettingsManager.module_flight_suit = on; _commit_settings())
+	# Voice chat is opt-in: turning it on asks before the one-time AI model download.
+	var voice_row := _hbox(vb, 6)
+	_voice_toggle = CheckButton.new()
+	_voice_toggle.text = "Voice chat with NPCs"
+	_voice_toggle.tooltip_text = "Talk to shop staff and cops with your microphone (local AI, ~1.4 GB one-time download)."
+	_voice_toggle.button_pressed = SettingsManager.module_voice_npc
+	_voice_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if _voice_toggle.toggled.connect(func(on: bool) -> void: SettingsManager.module_voice_npc = on; _commit_settings()) != OK:
+		push_warning("PauseSettingsMenu: voice toggle connect failed")
+	voice_row.add_child(_voice_toggle)
+	if SettingsManager.changed.connect(_sync_voice_toggle) != OK:
+		push_warning("PauseSettingsMenu: failed to connect SettingsManager.changed")
 
 	_section(vb, "CONTROLS & KEYBINDS")
 	_keybinds_toggle_btn = _btn(vb, "Show Key & Gamepad Bindings ▾", _toggle_keybinds_section)
@@ -133,6 +146,11 @@ func _ready() -> void:
 	_btn(vb, "Quit to Desktop", func() -> void: get_tree().quit())
 	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
 		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
+
+## Voice chat can be switched back off from outside the menu (download declined), so keep the box honest.
+func _sync_voice_toggle() -> void:
+	if _voice_toggle != null and is_instance_valid(_voice_toggle) and _voice_toggle.button_pressed != SettingsManager.module_voice_npc:
+		_voice_toggle.set_pressed_no_signal(SettingsManager.module_voice_npc)
 
 func _commit_settings() -> void:
 	SettingsManager.apply_all()

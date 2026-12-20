@@ -1,17 +1,19 @@
 class_name PoliceCruiserAgent
 extends CharacterBody3D
 ## Pooled police cruiser (police_crown_vic) driven by PoliceModule.
-## Predictive chase steering with three avoidance rays, speed matched to the
-## player's car (slightly slower up close so a good driver can escape, slightly
-## faster far away so it keeps up), flashing emissive light bar, officer
-## deployment when the player is on foot, and carjack support.
-## Only the lead cruiser (set by PoliceModule) runs real lights and the siren.
+## Supports tactical squad roles (CHASER / FLANKER / BLOCKER), 5-ray context steering,
+## corner-speed braking, stuck-recovery reversing, PIT flank-matching, and megaphone voice.
 
 signal officer_requested(pos: Vector3)
 signal pool_return_requested(cruiser: PoliceCruiserAgent)
 
+enum TacticalRole { CHASER = 0, FLANKER = 1, BLOCKER = 2 }
+
 const AVOID_INTERVAL := 1.0 / 15.0
-const PREDICT_SEC := 0.6
+const PREDICT_SEC := 0.65
+const STUCK_SPEED_MPS := 1.6
+const STUCK_TRIGGER_SEC := 0.9
+const REVERSE_DURATION_SEC := 1.05
 
 var display_name := "Police Cruiser"
 var model_id := "police_crown_vic"
@@ -19,6 +21,8 @@ var pursuit_speed := 26.0
 var pursuit_module: PoliceModule = null
 var hp := 550.0
 var is_lead := false
+var tactical_role: int = TacticalRole.CHASER
+var tactical_target: Vector3 = Vector3.ZERO
 var _speed := 0.0
 var _strobe_t := 0.0
 var _siren_t := 0.0
@@ -31,6 +35,8 @@ var _blue_mat: StandardMaterial3D = null
 var _ray: RayCast3D = null
 var _ray_left: RayCast3D = null
 var _ray_right: RayCast3D = null
+var _ray_wide_left: RayCast3D = null
+var _ray_wide_right: RayCast3D = null
 var _col: CollisionShape3D = null
 var _npc_sensor: VehicleNpcHitSensor = null
 var _pooled: bool = false
@@ -39,6 +45,10 @@ var _lod_accum: float = 0.0
 var _avoid_accum: float = 0.0
 var _avoid_steer: float = 0.0
 var _blocked: bool = false
+var _stuck_timer: float = 0.0
+var _reverse_timer: float = 0.0
+var _reverse_steer: float = 1.0
+var _last_pos: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -109,9 +119,11 @@ func _make_light(col: Color, pos: Vector3) -> OmniLight3D:
 func _build_rays(size_v: Vector3) -> void:
 	var mask := PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE
 	var nose: float = size_v.z * 0.5 + 0.25
-	_ray = _make_ray(Vector3(0.0, 0.9, nose), Vector3(0.0, 0.0, 14.0), mask)
-	_ray_left = _make_ray(Vector3(-0.7, 0.9, nose - 0.1), Vector3(-4.8, 0.0, 9.2), mask)
-	_ray_right = _make_ray(Vector3(0.7, 0.9, nose - 0.1), Vector3(4.8, 0.0, 9.2), mask)
+	_ray = _make_ray(Vector3(0.0, 0.9, nose), Vector3(0.0, 0.0, 16.0), mask)
+	_ray_left = _make_ray(Vector3(-0.65, 0.9, nose - 0.1), Vector3(-4.8, 0.0, 11.5), mask)
+	_ray_right = _make_ray(Vector3(0.65, 0.9, nose - 0.1), Vector3(4.8, 0.0, 11.5), mask)
+	_ray_wide_left = _make_ray(Vector3(-0.85, 0.9, nose - 0.4), Vector3(-8.5, 0.0, 7.0), mask)
+	_ray_wide_right = _make_ray(Vector3(0.85, 0.9, nose - 0.4), Vector3(8.5, 0.0, 7.0), mask)
 
 func _make_ray(pos: Vector3, target: Vector3, mask: int) -> RayCast3D:
 	var r := RayCast3D.new()
@@ -135,6 +147,10 @@ func set_lead(on: bool) -> void:
 			_red_light.visible = false
 		if _blue_light != null:
 			_blue_light.visible = false
+
+func set_tactical_order(role: int, target_pos: Vector3) -> void:
+	tactical_role = role
+	tactical_target = target_pos
 
 func set_ai_lod(tier: int) -> void:
 	if tier == _ai_lod:
@@ -163,10 +179,16 @@ func reset_for_pursuit(spawn_pos: Vector3, spd: float, module_ref: Node, face_po
 	_deployed = false
 	_avoid_steer = 0.0
 	_blocked = false
+	_stuck_timer = 0.0
+	_reverse_timer = 0.0
+	_reverse_steer = 1.0
+	tactical_role = TacticalRole.CHASER
+	tactical_target = Vector3.ZERO
 	velocity = Vector3.ZERO
 	pursuit_speed = spd
 	pursuit_module = module_ref as PoliceModule
 	global_position = spawn_pos
+	_last_pos = spawn_pos
 	if face_pos != Vector3.INF:
 		var to_face := face_pos - spawn_pos
 		to_face.y = 0.0
@@ -194,10 +216,11 @@ func enter_seat(actor: Node3D) -> void:
 
 func _chase_target() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn
-	var t: Vector3 = pawn.global_position
 	if is_instance_valid(pursuit_module) and not pursuit_module.has_los and pursuit_module.last_known_pos != Vector3.ZERO:
 		return pursuit_module.get_search_target(true)
-	return t
+	if tactical_role != TacticalRole.CHASER and tactical_target != Vector3.ZERO:
+		return tactical_target
+	return pawn.global_position
 
 static func _pawn_velocity(pawn: Node3D) -> Vector3:
 	if pawn is RigidBody3D:
@@ -228,53 +251,125 @@ func _physics_process(delta: float) -> void:
 	var pawn: Node3D = GameSession.active_pawn
 	var sees_player: bool = not is_instance_valid(pursuit_module) or pursuit_module.has_los
 	var target_vel: Vector3 = _pawn_velocity(pawn) if sees_player else Vector3.ZERO
-	var target: Vector3 = _chase_target() + target_vel * PREDICT_SEC
+	var base_target: Vector3 = _chase_target()
+	var target: Vector3 = base_target
+	var pl := GameSession.player as PlayerController
+	var pl_on_foot := pl != null and not pl.is_in_vehicle
+	var pl_stopped_car := not pl_on_foot and _pawn_velocity(pawn).length() < 3.0
+
+	if sees_player and tactical_role == TacticalRole.CHASER:
+		var lead_t := PREDICT_SEC
+		target = base_target + target_vel * lead_t
+		# PIT / box-in flank offset when closing in on a moving player vehicle
+		var to_p := pawn.global_position - global_position
+		to_p.y = 0.0
+		if not pl_on_foot and to_p.length() < 16.0 and target_vel.length() > 8.0:
+			var vel_dir := Vector3(target_vel.x, 0.0, target_vel.z).normalized()
+			var right_dir := Vector3(-vel_dir.z, 0.0, vel_dir.x)
+			var side := 1.0 if right_dir.dot(global_position - pawn.global_position) >= 0.0 else -1.0
+			target = pawn.global_position - vel_dir * 2.2 + right_dir * (side * 2.8)
+		elif pl_stopped_car and to_p.length() < 16.0:
+			# Pull up alongside the stopped car (driver's side nearest us) so the bust can start.
+			var side_dir := pawn.global_transform.basis.x
+			side_dir.y = 0.0
+			side_dir = side_dir.normalized() if side_dir.length_squared() > 0.01 else Vector3.RIGHT
+			var s_side := 1.0 if side_dir.dot(global_position - pawn.global_position) >= 0.0 else -1.0
+			target = pawn.global_position + side_dir * (s_side * 3.4)
+
 	var to_t := target - global_position
 	to_t.y = 0.0
 	var dist := to_t.length()
+	var player_dist := Vector2(pawn.global_position.x - global_position.x, pawn.global_position.z - global_position.z).length()
 
 	if is_lead:
 		_siren_t += dt
 		if _siren_t >= 0.9:
 			_siren_t = 0.0
-			if dist < 140.0:
+			if player_dist < 140.0:
 				var pitch := 1.0 if fmod(_strobe_t, 1.8) < 0.9 else 1.22
 				AudioManager.play_vehicle_call(self, "siren", pitch)
 
-	var pl := GameSession.player as PlayerController
-	var pl_on_foot := pl != null and not pl.is_in_vehicle
-
 	if _deploy_cd > 0.0:
 		_deploy_cd -= dt
-	if not _deployed and dist < 18.0 and pl_on_foot:
+	if not _deployed and player_dist < 18.0 and pl_on_foot:
 		_deployed = true
 		_deploy_cd = 10.0
 		officer_requested.emit(global_position + global_transform.basis.x * 2.4)
 
 	_update_avoidance(dt, dist)
 
-	var desired_spd: float
-	if pl_on_foot and dist < 11.0:
-		desired_spd = 0.0
-	elif dist < 10.0:
-		desired_spd = maxf(target_vel.length() * 0.85, 4.0) # box the player in
+	# Stuck detection & reverse recovery so cruisers never stay wedged on corners
+	var moved_mps := Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length() / dt
+	_last_pos = global_position
+	if _reverse_timer > 0.0:
+		_reverse_timer -= dt
+		_speed = move_toward(_speed, -9.5, 22.0 * dt)
+		rotation.y += _reverse_steer * 1.45 * dt
+		var rev_fwd := global_transform.basis.z
+		velocity.x = rev_fwd.x * _speed
+		velocity.z = rev_fwd.z * _speed
+		velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
+		move_and_slide()
+		return
+	elif _blocked and moved_mps < STUCK_SPEED_MPS and not ((pl_on_foot or pl_stopped_car) and player_dist < 12.0) and not (tactical_role == TacticalRole.BLOCKER and dist < 8.0):
+		_stuck_timer += dt
+		if _stuck_timer >= STUCK_TRIGGER_SEC:
+			_stuck_timer = 0.0
+			_reverse_timer = REVERSE_DURATION_SEC
+			_reverse_steer = _pick_reverse_steer()
 	else:
-		var rubber: float = 1.02 if dist > 95.0 else 0.96
-		desired_spd = maxf(pursuit_speed, _pawn_max_speed(pawn) * rubber) if not pl_on_foot else pursuit_speed
-	if _blocked and dist > 14.0:
-		desired_spd = minf(desired_spd, 14.0)
-	var accel: float = 14.0 if desired_spd > _speed else 18.0
-	_speed = move_toward(_speed, desired_spd, accel * dt)
+		_stuck_timer = maxf(0.0, _stuck_timer - dt * 1.5)
 
-	if dist > 1.5:
-		var yaw_target := atan2(to_t.x, to_t.z) + _avoid_steer * 0.85
-		rotation.y = lerp_angle(rotation.y, yaw_target, minf(1.0, 4.8 * dt))
+	# Blocker role: park sideways across the lane once on station ahead of the player
+	if tactical_role == TacticalRole.BLOCKER and dist < 7.5 and player_dist > 16.0:
+		_speed = move_toward(_speed, 0.0, 26.0 * dt)
+		var to_pl := pawn.global_position - global_position
+		to_pl.y = 0.0
+		if to_pl.length_squared() > 0.1:
+			var broadside_yaw := atan2(to_pl.x, to_pl.z) + PI * 0.5
+			rotation.y = lerp_angle(rotation.y, broadside_yaw, minf(1.0, 3.2 * dt))
+		var bfwd := global_transform.basis.z
+		velocity.x = bfwd.x * _speed
+		velocity.z = bfwd.z * _speed
+		velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
+		move_and_slide()
+		return
+
+	var desired_spd: float = _base_desired_speed(pawn, player_dist, pl_on_foot, target_vel)
+
+	# Corner-speed braking so cruisers take 90-degree city-grid turns cleanly
+	if dist > 2.0:
+		var raw_yaw := atan2(to_t.x, to_t.z)
+		var angle_err := absf(angle_difference(rotation.y, raw_yaw))
+		if angle_err > 0.55:
+			var corner_factor := clampf(1.0 - (angle_err - 0.55) * 0.55, 0.35, 1.0)
+			desired_spd = minf(desired_spd, maxf(12.0, desired_spd * corner_factor))
+		var yaw_target := raw_yaw + _avoid_steer * 0.92
+		var turn_rate := 5.6 if _speed < 18.0 else 4.6
+		rotation.y = lerp_angle(rotation.y, yaw_target, minf(1.0, turn_rate * dt))
+
+	if _blocked and dist > 12.0:
+		desired_spd = minf(desired_spd, 11.0)
+	var accel: float = 15.0 if desired_spd > _speed else 20.0
+	_speed = move_toward(_speed, desired_spd, accel * dt)
 
 	var fwd := global_transform.basis.z
 	velocity.x = fwd.x * _speed
 	velocity.z = fwd.z * _speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 	move_and_slide()
+
+## Speed wanted before corner / blocked caps. Every role slows down next to the player:
+## to 0 by a player on foot, to a stop beside a stopped car, otherwise just under its speed.
+func _base_desired_speed(pawn: Node3D, player_dist: float, pl_on_foot: bool, target_vel: Vector3) -> float:
+	if pl_on_foot and player_dist < 11.0:
+		return 0.0
+	if player_dist < 10.0:
+		if not pl_on_foot and target_vel.length() < 3.0:
+			return clampf((player_dist - 4.5) * 1.1, 0.0, 5.0)
+		return maxf(target_vel.length() * 0.92, 5.0)
+	var rubber: float = 1.06 if player_dist > 90.0 else (1.02 if tactical_role != TacticalRole.CHASER else 0.97)
+	return maxf(pursuit_speed, _pawn_max_speed(pawn) * rubber) if not pl_on_foot else pursuit_speed
 
 func _update_avoidance(dt: float, dist: float) -> void:
 	_avoid_accum += dt
@@ -287,23 +382,57 @@ func _update_avoidance(dt: float, dist: float) -> void:
 	_ray.force_raycast_update()
 	_ray_left.force_raycast_update()
 	_ray_right.force_raycast_update()
-	var hit_f := _ray.is_colliding()
-	var hit_l := _ray_left.is_colliding()
-	var hit_r := _ray_right.is_colliding()
+	_ray_wide_left.force_raycast_update()
+	_ray_wide_right.force_raycast_update()
+	# The player's own car is the chase target, not an obstacle: never steer away from it
+	# or count it as blocking (a stopped player car ahead caused a ram / reverse loop).
+	var hit_f := _ray_hits_obstacle(_ray)
+	var hit_l := _ray_hits_obstacle(_ray_left)
+	var hit_r := _ray_hits_obstacle(_ray_right)
+	var hit_wl := _ray_hits_obstacle(_ray_wide_left)
+	var hit_wr := _ray_hits_obstacle(_ray_wide_right)
 	_blocked = hit_f
+
+	# 5-ray context steering: push smoothly away from occupied lanes
+	var steer := 0.0
+	# Forward is local +Z, so a positive steer (larger yaw) turns toward local +X (the right
+	# rays). A hit on the left rays (local -X) must push the steer positive, away from it.
+	if hit_l:
+		steer += 0.65
+	if hit_r:
+		steer -= 0.65
+	if hit_wl:
+		steer += 0.35
+	if hit_wr:
+		steer -= 0.35
 	if hit_f:
-		if not hit_l and hit_r:
-			_avoid_steer = 1.0
-		elif not hit_r and hit_l:
-			_avoid_steer = -1.0
+		if absf(steer) < 0.15:
+			steer = 1.0 if fmod(_strobe_t, 2.0) < 1.0 else -1.0
 		else:
-			_avoid_steer = 1.0 if fmod(_strobe_t, 2.0) < 1.0 else -1.0
-	elif hit_l and not hit_r:
-		_avoid_steer = -0.55
-	elif hit_r and not hit_l:
-		_avoid_steer = 0.55
-	else:
-		_avoid_steer = 0.0
+			steer = signf(steer) * 1.0
+	_avoid_steer = clampf(steer, -1.0, 1.0)
+
+## While backing out, swing the nose the same way the avoidance steers: away from the hit.
+func _pick_reverse_steer() -> float:
+	return 1.0 if _avoid_steer >= 0.0 else -1.0
+
+func _ray_hits_obstacle(r: RayCast3D) -> bool:
+	if not r.is_colliding():
+		return false
+	return not _is_player_vehicle(r.get_collider())
+
+## True for the car the player is driving (the active pawn, or the player's current vehicle).
+static func _is_player_vehicle(obj: Object) -> bool:
+	var node := obj as Node
+	if node == null:
+		return false
+	var pawn: Node3D = GameSession.active_pawn
+	if is_instance_valid(pawn) and (node == pawn or pawn.is_ancestor_of(node)):
+		return true
+	var pl := GameSession.player as PlayerController
+	if pl != null and pl.is_in_vehicle and is_instance_valid(pl.current_vehicle):
+		return node == pl.current_vehicle or pl.current_vehicle.is_ancestor_of(node)
+	return false
 
 ## Far away (LOD 1): no collision, glide toward the target over the terrain at 5-10 Hz.
 func _step_far(delta: float) -> void:
@@ -313,24 +442,27 @@ func _step_far(delta: float) -> void:
 		return
 	var dt: float = _lod_accum
 	_lod_accum = 0.0
-	var to_t1: Vector3 = _chase_target() - global_position
-	to_t1.y = 0.0
-	var dist1: float = to_t1.length()
-	if dist1 > 1.0:
-		var dir1: Vector3 = to_t1 / dist1
-		rotation.y = lerp_angle(rotation.y, atan2(dir1.x, dir1.z), minf(1.0, 5.2 * dt))
-		var nx: float = global_position.x + dir1.x * pursuit_speed * dt
-		var nz: float = global_position.z + dir1.z * pursuit_speed * dt
-		var ny: float = WorldRegistry.get_terrain_height(nx, nz) + 0.4
-		global_position = Vector3(nx, ny, nz)
+	var to_t: Vector3 = _chase_target() - global_position
+	to_t.y = 0.0
+	var dist: float = to_t.length()
+	if dist <= 1.0:
+		return
+	var dir: Vector3 = to_t / dist
+	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, 5.2 * dt))
+	var step: float = minf(dist, pursuit_speed * dt)
+	var nx: float = global_position.x + dir.x * step
+	var nz: float = global_position.z + dir.z * step
+	global_position = Vector3(nx, WorldRegistry.get_terrain_height(nx, nz) + 0.4, nz)
 
 func _step_lightbar(dt: float) -> void:
 	_strobe_t += dt
-	var red_on := fmod(_strobe_t, 0.44) < 0.22
+	var red_on: bool = fmod(_strobe_t, 0.44) < 0.22
 	if _red_mat != null:
-		_red_mat.emission_energy_multiplier = 6.0 if red_on else 0.25
+		_red_mat.emission_energy_multiplier = 4.0 if red_on else 0.2
 	if _blue_mat != null:
-		_blue_mat.emission_energy_multiplier = 0.25 if red_on else 6.0
+		_blue_mat.emission_energy_multiplier = 0.2 if red_on else 4.0
 	if is_lead:
-		_red_light.visible = red_on
-		_blue_light.visible = not red_on
+		if _red_light != null:
+			_red_light.visible = red_on
+		if _blue_light != null:
+			_blue_light.visible = not red_on

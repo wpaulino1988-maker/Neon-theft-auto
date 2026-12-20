@@ -203,9 +203,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _discount_mult() -> float:
-	if _garage != null and _garage.pledged_crew_id == _shop_id:
-		return 0.8
-	return 1.0
+	var mult := 0.8 if (_garage != null and _garage.pledged_crew_id == _shop_id) else 1.0
+	var voice_mod := GameSession.get_module("voice_npc")
+	if voice_mod != null and voice_mod.has_method("get_negotiated_discount_mult"):
+		mult = minf(mult, float(voice_mod.call("get_negotiated_discount_mult", _shop_id)))
+	return mult
 
 func _try_spend(base_cost: int) -> bool:
 	var cost := int(round(float(base_cost) * _discount_mult()))

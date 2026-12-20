@@ -33,6 +33,10 @@ var module_combat: bool = true
 var module_police: bool = true
 var module_racing: bool = true
 var module_flight_suit: bool = true
+# Voice chat with NPCs runs a local AI on the CPU and needs a ~1.4 GB one-time download,
+# so it is opt-in: off until the player turns it on and accepts the download.
+var module_voice_npc: bool = false
+var voice_models_download_accepted: bool = false
 
 func _ready() -> void:
 	load_settings()
@@ -118,7 +122,15 @@ func _set_bus_linear(bus_name: String, vol: float) -> void:
 	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(vol, 0.0001)))
 
 func save_settings() -> void:
-	var d := {
+	var d := to_dict()
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		if not f.store_string(JSON.stringify(d, "\t")):
+			push_warning("SettingsManager: failed to write %s" % SAVE_PATH)
+		f.close()
+
+func to_dict() -> Dictionary:
+	return {
 		"window_mode": window_mode,
 		"vsync_enabled": vsync_enabled,
 		"graphics_quality": graphics_quality,
@@ -138,12 +150,9 @@ func save_settings() -> void:
 		"module_police": module_police,
 		"module_racing": module_racing,
 		"module_flight_suit": module_flight_suit,
+		"module_voice_npc": module_voice_npc,
+		"voice_models_download_accepted": voice_models_download_accepted,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f != null:
-		if not f.store_string(JSON.stringify(d, "\t")):
-			push_warning("SettingsManager: failed to write %s" % SAVE_PATH)
-		f.close()
 
 func load_settings() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -155,7 +164,9 @@ func load_settings() -> void:
 	f.close()
 	if not (parsed is Dictionary):
 		return
-	var pd: Dictionary = parsed as Dictionary
+	apply_dict(parsed as Dictionary)
+
+func apply_dict(pd: Dictionary) -> void:
 	window_mode = str(pd.get("window_mode", window_mode))
 	vsync_enabled = bool(pd.get("vsync_enabled", vsync_enabled))
 	var loaded_quality := str(pd.get("graphics_quality", graphics_quality))
@@ -176,3 +187,5 @@ func load_settings() -> void:
 	module_police = bool(pd.get("module_police", module_police))
 	module_racing = bool(pd.get("module_racing", module_racing))
 	module_flight_suit = bool(pd.get("module_flight_suit", module_flight_suit))
+	module_voice_npc = bool(pd.get("module_voice_npc", module_voice_npc))
+	voice_models_download_accepted = bool(pd.get("voice_models_download_accepted", voice_models_download_accepted))

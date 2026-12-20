@@ -20,6 +20,7 @@ const AmbientVFXRigScript := preload("res://modules/vfx/ambient_vfx_rig.gd")
 const AmbientZoneDirectorScript := preload("res://modules/audio/ambient_zone_director.gd")
 const AmbientOneshotSpawnerScript := preload("res://modules/audio/ambient_oneshot_spawner.gd")
 const VehicleWheelVFXScript := preload("res://modules/vfx/vehicle_wheel_vfx.gd")
+const VoiceNpcModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd")
 
 @onready var world: Node3D = $BaseIslandWorld
 @onready var player: PlayerController = $PlayerController
@@ -55,6 +56,7 @@ func _ready() -> void:
 		_ensure_module(modules_root, "AmbientVFXRig", AmbientVFXRigScript)
 		_ensure_module(modules_root, "VehicleWheelVFX", VehicleWheelVFXScript)
 		_ensure_module(modules_root, "VehicleRecovery", VehicleRecoveryScript)
+		_ensure_module(modules_root, "VoiceNpcModule", VoiceNpcModuleScript)
 
 	var wm := WildlifeManager.new()
 	wm.name = "WildlifeManager"

@@ -83,7 +83,7 @@ func _exit_tree() -> void:
 	_banks.clear()
 
 func _setup_buses() -> void:
-	for bname: String in ["SFX", "Vehicles", "Ambient", "UI"]:
+	for bname: String in ["SFX", "Vehicles", "Ambient", "UI", "Voice"]:
 		if AudioServer.get_bus_index(bname) < 0:
 			var idx := AudioServer.bus_count
 			AudioServer.add_bus(idx)

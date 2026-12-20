@@ -78,6 +78,12 @@ func _set_near_details_active(active: bool) -> void:
 	_near_root = Node3D.new()
 	_near_root.name = "_NearDetails"
 	_built_root.add_child(_near_root)
+	var mech := NpcClerkProp.new()
+	mech.name = "SpeedShopMechanic"
+	mech.configure("mechanic", crew_name + " Mechanic", building_name, "am_michael", "peter", shop_id)
+	mech.position = Vector3(6.2, 0.3, -4.5)
+	mech.rotation.y = -0.35
+	_near_root.add_child(mech)
 	# Wall tire display rack (lightweight 1-pack wheel)
 	var wm := VehicleVisuals.instantiate_glb("res://assets/vehicles/wheels/pack/wheel_05.glb")
 	if wm != null:
