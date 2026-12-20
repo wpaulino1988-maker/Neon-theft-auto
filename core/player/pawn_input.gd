@@ -11,6 +11,7 @@ var trigger_l: float = 0.0
 
 var sprint: bool = false
 var handbrake: bool = false
+var flip_held: bool = false
 var horn_just_pressed: bool = false
 
 var jump_pressed: bool = false
@@ -27,6 +28,7 @@ var primary_fire_just_pressed: bool = false
 func reset() -> void:
 	move_vec = Vector2.ZERO
 	throttle = 0.0
+	flip_held = false
 	steer = 0.0
 	trigger_r = 0.0
 	trigger_l = 0.0

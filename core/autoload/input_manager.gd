@@ -53,6 +53,7 @@ func _register_core_actions() -> void:
 	register_action_group("Driving", [
 		{"name": "handbrake", "label": "Handbrake / Drift", "key": KEY_SPACE, "mouse": 0, "pad": JOY_BUTTON_X},
 		{"name": "horn", "label": "Horn / Siren", "key": KEY_H, "mouse": 0, "pad": JOY_BUTTON_LEFT_STICK},
+		{"name": "vehicle_flip", "label": "Flip Vehicle Upright (hold)", "key": KEY_R, "mouse": 0, "pad": JOY_BUTTON_DPAD_LEFT},
 	])
 	register_action_group("Flight", [
 		{"name": "fly_up", "label": "Climb / Ascend", "key": KEY_SPACE, "mouse": 0, "pad": JOY_BUTTON_A},

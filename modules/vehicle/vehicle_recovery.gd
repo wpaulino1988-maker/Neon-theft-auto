@@ -1,6 +1,6 @@
 class_name VehicleRecovery
 extends Node
-## Hold [R] for 1.2s while driving a CarVehicle to zero velocities, lift +1.5m,
+## Hold the flip key ([R] by default, action vehicle_flip) for 1.2s while driving a CarVehicle to zero velocities, lift +1.5m,
 ## level pitch/roll (preserving yaw), and snap onto clear ground / nearest road
 ## spline. Enforces a 4.0s cooldown and blocks while Garage UI is open.
 
@@ -85,7 +85,9 @@ func _process(delta: float) -> void:
 		_reset_hold()
 		return
 
-	if Input.is_physical_key_pressed(KEY_R):
+	# The rebindable flip action (R / pad D-pad left by default), so a rebinding and the
+	# HUD hint agree; it used to read the physical R key only.
+	if Input.is_action_pressed("vehicle_flip"):
 		_hold_t += delta
 		if _panel != null:
 			_panel.visible = true

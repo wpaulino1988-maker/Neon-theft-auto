@@ -490,7 +490,8 @@ func _process(delta: float) -> void:
 			if hp_pct < 100:
 				hp_suffix = "  |  HULL %d%%" % hp_pct
 		var exit_lbl: String = InputManager.action_label("enter_exit")
-		_vehicle_label.text = "%s\n%d km/h  |  ALT %dm%s\n[J] Job   [Hold R] Flip   [%s] Exit" % [str(t.get("name", "Vehicle")), kmh, alt, hp_suffix, exit_lbl]
+		var flip_lbl: String = InputManager.action_label("vehicle_flip")
+		_vehicle_label.text = "%s\n%d km/h  |  ALT %dm%s\n[J] Job   [Hold %s] Flip   [%s] Exit" % [str(t.get("name", "Vehicle")), kmh, alt, hp_suffix, flip_lbl, exit_lbl]
 	else:
 		_cached_speed_mps = 0.0
 		var w_name := "Unarmed"

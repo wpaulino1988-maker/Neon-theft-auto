@@ -43,6 +43,8 @@ func run(main: MainBootstrapper, report: Report) -> void:
 	_atmo = main.get_tree().get_first_node_in_group(&"world_atmosphere")
 	report.check(_atmo != null and "wetness" in _atmo, "drive.atmosphere", "WorldAtmosphere with wetness needed for the wet runs")
 	_check_parked_aircraft()
+	await _check_flip("bmw_e34", PI) # on its roof
+	await _check_flip("motorcycle_street", PI * 0.5, BikeVehicle.BIKE_DOWN_UP_Y) # on its side
 	var only := OS.get_environment("DRIVE_ROADS").strip_edges()
 	var roads: PackedStringArray = only.split(",", false) if only != "" else PackedStringArray(ROADS)
 	var model := OS.get_environment("DRIVE_MODEL").strip_edges()
@@ -98,6 +100,52 @@ func _check_parked_aircraft() -> void:
 			if worst != "":
 				break
 		_report.check(worst == "", "drive.parked_aircraft", "%s at %s is parked on %s" % [child.get_script().resource_path.get_file(), str(p.round()), worst])
+
+
+## "[Hold R] Flip": a short tap leaves a tipped vehicle alone, holding the key sets it back
+## on its wheels (cars: VehicleRecovery, onto the nearest lane point within 35 m; bikes:
+## VehicleFlip, where they lie; bikes had no reset before 2026-12-20).
+func _check_flip(model: String, roll: float, up_limit := VehicleFlip.TIPPED_UP_Y) -> void:
+	var tree := _main.get_tree()
+	var lane := _lane("river_bridge_2_fwd")
+	if lane.is_empty():
+		return
+	var pts: PackedVector3Array = lane["points"]
+	var at := pts[pts.size() / 2]
+	var heading := (pts[pts.size() / 2 + 1] - at).slide(Vector3.UP).normalized()
+	var pawn := VehicleSpawner.spawn(_main.vehicles_root, model, at + Vector3(0.0, 1.5, 0.0), atan2(heading.x, heading.z))
+	var v := pawn as RigidBody3D
+	if not _report.check(v != null, "drive.flip_spawn", model):
+		return
+	v.global_transform = Transform3D(Basis(v.global_basis.z.normalized(), roll) * v.global_basis, v.global_position)
+	for t in 90:
+		await tree.physics_frame
+	_main.player.enter_vehicle(v)
+	var tipped := VehicleFlip.is_tipped(v, up_limit)
+	_report.check(tipped, "drive.flip_setup", "%s did not stay tipped (up.y %.2f)" % [model, v.global_basis.y.y])
+	Input.action_press("vehicle_flip")
+	for t in 18:
+		await tree.physics_frame
+	Input.action_release("vehicle_flip")
+	for t in 10:
+		await tree.physics_frame
+	_report.check(not tipped or VehicleFlip.is_tipped(v, up_limit), "drive.flip_tap", "%s flipped on a 0.3 s tap" % model)
+	Input.action_press("vehicle_flip")
+	for t in 90:
+		await tree.physics_frame
+	Input.action_release("vehicle_flip")
+	for t in 60:
+		await tree.physics_frame
+	var up := v.global_basis.y.y
+	var moved := Vector2(v.global_position.x - at.x, v.global_position.z - at.z).length()
+	print("[DRIVE] flip %s up=%.3f moved=%.2f y=%.2f deck=%.2f" % [model, up, moved, v.global_position.y, at.y])
+	_report.check(up > 0.95 and moved < 8.0 and absf(v.global_position.y - at.y) < 1.5, "drive.flip",
+		"%s not back on its wheels after holding flip (up.y %.2f, moved %.1f m)" % [model, up, moved])
+	if _main.player.current_vehicle == v:
+		_main.player.exit_current_vehicle()
+	v.queue_free()
+	await tree.physics_frame
+	await tree.physics_frame
 
 
 ## Drive one lane (for other stages): returns once the run is reported.

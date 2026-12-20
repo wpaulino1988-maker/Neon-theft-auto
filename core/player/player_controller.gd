@@ -301,6 +301,7 @@ func _populate_pawn_input() -> void:
 	_pawn_input.trigger_l = lt
 	_pawn_input.sprint = Input.is_action_pressed("sprint")
 	_pawn_input.handbrake = Input.is_action_pressed("handbrake")
+	_pawn_input.flip_held = Input.is_action_pressed("vehicle_flip")
 	_pawn_input.horn_just_pressed = Input.is_action_just_pressed("horn")
 	_pawn_input.jump_pressed = Input.is_action_pressed("jump")
 	_pawn_input.jump_just_pressed = Input.is_action_just_pressed("jump")

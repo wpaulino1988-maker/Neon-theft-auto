@@ -34,6 +34,7 @@ const AIR_DENSITY := 1.225
 const DRAG_AREA_M2 := 0.55 # Cd x frontal area, bike and rider tucked in
 const ROLLING_COEF := 0.015
 const WET_BRAKE_SCALE := 0.68
+const BIKE_DOWN_UP_Y := 0.9 # leaning past ~25 deg while nearly stopped counts as fallen for the flip key
 const MAX_CORNER_ACCEL := 9.0 # m/s^2 (about 0.9 g) a dry tyre holds sideways before the bike slides
 const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
 
@@ -72,6 +73,7 @@ var _impact_wobble_amp: float = 0.0
 var _ground_recover_cd: float = 0.0
 var _ground_check_accum: float = 0.0
 var _smoothed_lean: float = 0.0
+var _flip_hold_t := 0.0
 var _wet_accum: float = 0.0
 var _wet_scale := 1.0
 var _atmosphere: Node = null
@@ -476,6 +478,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		brake = 30.0
 		return
 
+	_flip_hold_t = VehicleFlip.update(self, cmd.flip_held, _flip_hold_t, delta, BIKE_DOWN_UP_Y)
 	var throttle := cmd.throttle
 	var steer_in := cmd.steer
 
