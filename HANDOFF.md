@@ -74,7 +74,7 @@ Not on the list and so not asked: the 10 s wait before traffic turns back from a
 
 ## Needs Will's PC (report only, in this order)
 
-1. `git pull` on main. Then commit the `.gd.uid` files Godot makes for every script added on 2026-12-20 that has none (staff, voice, radio, roadblocks, staff motions and their tests), once, from the PC only, so the PC and the cloud never make different ones.
+1. `git pull` on main. (The `.gd.uid` files were committed once from the PC in `d9d8203`; every script on main now has one.)
 2. `tools\check.cmd -Audit` (it now rescans scripts with `--import` first, as `fps_ab` does, so keep the editor closed; without the rescan a new `class_name` such as `RoadblockPlanner` shows as "not declared" parse errors after a pull; texture and vehicle-model asserts need the art; `vehicle_audio_audit` needs the engine-sound `.ogg` files from step 8). Since the reviewer's fix, an audit that prints its own `PASS <name>` line runs to its end (up to 240 s) and fails without that line; confirm `police_pursuit_audit` and `staff_npc_audit` now print `PASS police_pursuit_audit: 21 checks` and `PASS staff_npc_audit: 31 checks, 34 posts`. If `check.ps1` itself errors, `demo_audit -Stage Legacy` runs the same audits to the end.
 3. `visual_test` with the art: buildings, sidewalks, pedestrians and traffic on the new grid streets; downtown curbs on the new downtown streets.
 4. FPS gate: `fps_gate.cmd -Quality low -Res 1600x900` and `-Quality medium -Res 1920x1080` (confirms the prewarm revert brought Low p95 back near 17.5 ms and the Estates hitch down).
