@@ -26,25 +26,18 @@ Read this first, then [LEAD_DEV.md](LEAD_DEV.md), [AGENTS.md](AGENTS.md), [PROJE
 - `--gate-breakdown` (hide each top-level part downtown, then pause each one's processing): Vehicles 223 draws / 146k tris, Districts 278 draws, WorldAtmosphere 266 draws / 295k tris, WildlifeManager 62 draws / 51k tris (new pigeons; `pigeon.glb` has 6 materials, so 6 draws per bird), PedestrianManager 32, player 29 draws / 210k tris. Each part saves at most ~0.2-0.5 ms GPU when hidden, and the CPU pass is within the ~2 ms run noise, so no single part explains the misses. Log: `build/gate-breakdown-medium-2.log`.
 - No-look-change savings are small (pigeon materials merged into one: ~50 draws, best done by whoever owns the bird animation work; player LODs already generated on import). Getting Downtown Medium to a steady 60 on this PC needs a look change (for example 3D scale 0.75 -> 0.70, or cheaper shadows downtown), which is Will's call.
 
-## Sprint 05 handling baseline (2026-12-20, PC, measurements only, nothing tuned)
+## Handling and real-life speeds (2026-12-20, in progress; Will: "fix them all", "speeds must match real life")
 
-`tools\demo_audit.cmd -Stage Handling -Seed 41729` (opt-in, not in All; `tests/demo/handling.gd`). Airfield runway, lanes z=496 (accel/brake) and z=508 (step steer, past the parked jet at x -695, z 508), both scanned clear each run. Dry, then wetness held at 1.0. Metrics `handling/<model>/<dry|wet>`.
-
-| Class (model) | 0-100 km/h | Speed at 235 m | 100+ -> 0 | Brake g | 50 km/h full lock, avg lateral g (dry / wet) | Yaw in 1 s (dry / wet) |
-| --- | --- | --- | --- | --- | --- | --- |
-| Sports (mclaren_f1_1993) | 2.75 s | 150 km/h | 64 m from 150 | 1.37 | 2.16 / 1.65 | 91 / 64 deg |
-| Sedan (bmw_e34) | 4.55 s | 129 | 51 m from 129 | 1.28 | 2.17 / 1.81 | 90 / 75 |
-| Pickup (toyota_hilux) | 4.95 s | 124 | 46 m from 124 | 1.32 | 2.00 / 1.72 | 82 / 69 |
-| Bus (town_bus) | 8.85 s | 108 | 35 m from 108 | 1.33 | 1.45 / 1.26 | 53 / 45 |
-| Scooter | 4.47 s | 162 | 61 m from 162 | 1.69 | turns LEFT 139 deg, leans to up.y 0.73 | - |
-
-Findings for Will to judge (feel is his call; none changed):
-1. **Scooter, full right at 50 km/h, spins left 139 deg** and nearly falls. Car steering is correct. Needs a human check on a bike before tuning (check `handling.steer` fails for the scooter on purpose).
-2. **City Scooter is the fastest road vehicle** (162 km/h at 235 m, bike default `max_speed_mps` 48).
-3. **Wet only cuts car cornering grip** (about 15-25%). Braking and acceleration are the same wet and dry, and bikes ignore wetness entirely.
-4. **Grip is arcade-high:** 2 g sustained cornering and 1.3 g braking for road cars (a real road car is about 0.9-1.0 g).
-5. **Sports car twitches under hard braking:** 17-23 deg heading drift from 150 km/h; other cars under 2 deg.
-Class order is sensible (sports > sedan > pickup > bus in acceleration; bus turns least).
+- **Hidden brake removed:** cars and bikes used the project's default linear damping (0.1/s, ~5,000 N at 90 km/h). Cars now `DAMP_MODE_REPLACE` 0 (GEVP has its own drag); bikes get real air drag + rolling resistance (`_apply_air_drag`). Everything coasts further and goes faster than before: needs a human drive.
+- **Real specs:** `CarVehicle.REAL_SPECS` (17 cars: top km/h, 0-100 or 0-50, mass, torque, weight split) and `BikeVehicle.REAL_SPECS` (5 bikes). `TORQUE_CAL` / `ENGINE_CAL` were measured so every vehicle hits its real 0-target within 3% (`HANDLING_CALIBRATE=1`). Clutch take-up 2800 rpm and an assisted upshift at 94% of the red line.
+- **Rain:** wet cuts car cornering (penalty 0.32), traction (x0.70) and brake force (x0.68); bikes lose grip and braking too.
+- **Verified (headless, `build/handling-run2.log`):** all 22 vehicles' 0-target times within 15% (most within 3%); bikes hit their real top speeds (scooter 95 km/h, was 162).
+- **Open, next session in this order:**
+  1. Car top speeds 5-40% short (R8 304/324, E34 219/235, F1 and Countach runs ended early). Gear each car so top speed lands near peak power (an attempt is described in the TODO in `_apply_real_specs`), re-run `HANDLING_CALIBRATE=1`, then `demo_audit -Stage Handling` (speed strip lane keeping was added but not yet run).
+  2. Scooter/bikes turn the wrong way at full lock above ~40 km/h (right at 12 and 25 km/h). Flipping the lean sign did not fix it; inspect gyro torque vs steering (`bike_vehicle.gd` TODO).
+  3. McLaren swings 17-23 deg under hard braking, and ran off the runway end in the wet run.
+  4. Then `demo_audit -Stage Vehicles`, `visual_test`, and a live drive by Will.
+- Test: `tests/demo/handling.gd` (`-Stage Handling`; env `HANDLING_MODELS`, `HANDLING_CALIBRATE`, `HANDLING_TRACE`, `HANDLING_STEER_KMH`). Run it directly with the console exe when another session has Godot open (demo_audit refuses).
 
 ## PC checkpoint on d8c4091 (local changes on main)
 

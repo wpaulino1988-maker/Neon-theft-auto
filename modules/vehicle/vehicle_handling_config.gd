@@ -14,7 +14,7 @@ extends Resource
 
 @export_group("Grip & Drift")
 @export var base_lateral_grip: float = 3.2
-@export_range(0.0, 0.6, 0.01) var wet_grip_penalty: float = 0.20
+@export_range(0.0, 0.6, 0.01) var wet_grip_penalty: float = 0.32
 @export_range(0.1, 1.0, 0.01) var handbrake_rear_grip_mult: float = 0.45
 @export_range(0.0, 1.0, 0.01) var drift_countersteer_assist: float = 0.25
 

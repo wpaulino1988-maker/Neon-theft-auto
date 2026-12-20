@@ -1,13 +1,18 @@
 extends RefCounted
-## Sprint 05 handling baseline. Measures, never tunes: each class on the airfield
-## runway (flat tarmac, x -750..-370, z 491..525), dry and then fully wet.
-##   accel:  full throttle from rest, time to 60 and 100 km/h, speed reached
-##   brake:  from the speed reached, full brake, stopping distance and average g
-##   steer:  at 50 km/h, full right lock for 1 s, average and peak lateral g, yaw
+## Sprint 05 handling and real-world speed check.
+## 1. Speed (every road model with real figures, dry): on a long flat test strip built
+##    high above the island, full throttle from rest: time to the model's real target
+##    (0-100 km/h, or 0-50 for the bus and scooter) and the top speed it settles at.
+##    Checks: within 15% of the real 0-target time and 5% of the real top speed.
+## 2. Handling (sports, sedan, pickup, bus, scooter; dry then fully wet) on the airfield
+##    runway (x -750..-370, z 491..525): accel + full brake (distance, average g, heading
+##    drift) and a 1 s full-right step steer at 50 km/h (lateral g, yaw).
 ## Run with: tools\demo_audit.cmd -Stage Handling -Seed 41729
-## Numbers go to report metrics (handling/<model>/<dry|wet>) so two commits or
-## two tunings can be compared side by side. Checks only catch broken runs
-## (no motion, NaN, rolled over, left the runway), not "good" handling.
+## Env (optional): HANDLING_MODELS=id,id  limits both parts to those models.
+##                 HANDLING_CALIBRATE=1  re-times each model's 0-target run, rescales
+##                 its torque / engine force until it matches, prints the new
+##                 TORQUE_CAL / ENGINE_CAL tables, and skips part 2.
+## Metrics: handling/<model>/<dry|wet>, speed/<model>.
 
 const Report = preload("res://tests/demo/report.gd")
 const MODELS := [
@@ -25,11 +30,20 @@ const SETTLE := 60
 const ACCEL_MAX_TICKS := 60 * 14
 const KMH := 3.6
 const G := 9.81
+# Speed strip: 7 km of flat "road" 600 m up, clear of terrain and every building.
+const STRIP_Y := 600.0
+const STRIP_X0 := -3400.0
+const STRIP_LEN := 7000.0
+const ACCEL_TOL := 0.15
+const TOP_TOL := 0.05
 
 var _report: Report
 var _main: MainBootstrapper
 var _atmo: Node = null
 var _wet := 0.0
+var _strip: StaticBody3D = null
+var _trace := OS.get_environment("HANDLING_TRACE") == "1"
+var _steer_kmh := float(OS.get_environment("HANDLING_STEER_KMH")) if OS.get_environment("HANDLING_STEER_KMH") != "" else 50.0
 
 
 func run(main: MainBootstrapper, report: Report) -> void:
@@ -43,14 +57,195 @@ func run(main: MainBootstrapper, report: Report) -> void:
 		await main.get_tree().physics_frame
 	_atmo = main.get_tree().get_first_node_in_group(&"world_atmosphere")
 	report.check(_atmo != null and "wetness" in _atmo, "handling.atmosphere", "WorldAtmosphere with wetness needed for the wet runs")
+	var only := OS.get_environment("HANDLING_MODELS").strip_edges()
+	var filter: PackedStringArray = only.split(",", false) if only != "" else PackedStringArray()
+	var calibrate := OS.get_environment("HANDLING_CALIBRATE") == "1"
+	_build_strip()
+	var speed_models: Array = []
+	for id: String in CarVehicle.REAL_SPECS:
+		speed_models.append([id, "car"])
+	for id: String in BikeVehicle.REAL_SPECS:
+		speed_models.append([id, "bike"])
+	var cal_lines: PackedStringArray = []
+	for sm: Array in speed_models:
+		if not filter.is_empty() and str(sm[0]) not in filter:
+			continue
+		if calibrate:
+			cal_lines.append(await _calibrate(str(sm[0]), str(sm[1])))
+		else:
+			await _speed_run(str(sm[0]), str(sm[1]))
+	if calibrate:
+		for line in cal_lines:
+			print("[HANDLING] cal ", line)
+		report.metric("speed/calibration", cal_lines)
+		return
 	var ground := WorldRegistry.find_safe_ground_point(START)
 	report.metric("handling/runway_start", [ground.x, ground.y, ground.z])
 	_scan_lane(START.x, START.y)
 	_scan_lane(STEER_START.x, STEER_START.y + 10.0)
 	for spec: Array in MODELS:
+		if not filter.is_empty() and str(spec[0]) not in filter:
+			continue
 		for wet: float in [0.0, 1.0]:
 			_wet = wet
 			await _measure(str(spec[0]), str(spec[1]), str(spec[2]), wet)
+
+
+func _build_strip() -> void:
+	_strip = StaticBody3D.new()
+	_strip.name = "HandlingSpeedStrip"
+	_strip.collision_layer = PhysicsLayers.STATIC
+	_strip.collision_mask = 0
+	_strip.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(STRIP_LEN, 1.0, 24.0)
+	shape.shape = box
+	_strip.add_child(shape)
+	_main.add_child(_strip)
+	_strip.global_position = Vector3(STRIP_X0 + STRIP_LEN * 0.5, STRIP_Y - 0.5, 0.0)
+
+
+func _target(id: String, kind: String) -> Dictionary:
+	return BikeVehicle.real_accel_target(id) if kind == "bike" else CarVehicle.real_accel_target(id)
+
+
+## Full throttle from rest on the strip. Returns {t_target, top_kmh, dist_m} (t_target
+## -1 if the target speed was never reached). stop_at_target ends the run at the target.
+func _strip_run(v: RigidBody3D, target_kmh: float, stop_at_target: bool, top_stop_kmh := 0.0) -> Dictionary:
+	var tree := _main.get_tree()
+	var player := _main.player
+	for t in SETTLE:
+		await tree.physics_frame
+	player.enter_vehicle(v)
+	if _trace:
+		v.contact_monitor = true
+		v.max_contacts_reported = 8
+	var dir := _forward(v)
+	var start := v.global_position
+	var t_target := -1.0
+	var top := 0.0
+	var plateau_t := 0
+	var last_top := 0.0
+	var ticks := 0
+	Input.action_press("move_forward")
+	while ticks < 60 * 150:
+		await tree.physics_frame
+		ticks += 1
+		if not is_instance_valid(v) or not v.global_position.is_finite():
+			break
+		var spd := v.linear_velocity.dot(dir) * KMH
+		top = maxf(top, spd)
+		if _trace and ticks % 30 == 0 and v is CarVehicle:
+			var slips: PackedStringArray = []
+			for w: Variant in v.get("wheel_array"):
+				slips.append("%s y%.2f F%.0f c%s" % [str((w as Node).name), float(w.get("slip_vector").y), float(w.get("force_vector").y), str(w.get("is_colliding").call())])
+			print("[HANDLING] trace t=%.1f kmh=%.1f gear=%s rpm=%.0f thr=%.2f clutch=%.2f tcs=%s torque=%.0f clutchT=%.0f body_contacts=%d %s" % [
+				ticks / 60.0, spd, str(v.get("current_gear")), float(v.get("motor_rpm")), float(v.get("throttle_amount")),
+				float(v.get("clutch_amount")), str(v.get("tcs_active")), float(v.get("torque_output")), float(v.get("clutch_torque")), v.get_contact_count(), " ".join(slips)])
+		if t_target < 0.0 and spd >= target_kmh:
+			t_target = ticks / 60.0
+			if stop_at_target:
+				break
+		# Lane keeping: hold the strip's centre line (z = 0) and heading +X, as a driver
+		# would; without it fast cars drifted off the 24 m strip and fell.
+		var z_err := v.global_position.z
+		var yaw_err := dir.signed_angle_to(_forward(v), Vector3.UP) # + = nose turned left (toward -Z)
+		var steer := clampf(-z_err * 0.08 + yaw_err * 2.5, -1.0, 1.0) # + = steer right
+		if steer > 0.02:
+			Input.action_release("move_left")
+			Input.action_press("move_right", steer)
+		elif steer < -0.02:
+			Input.action_release("move_right")
+			Input.action_press("move_left", -steer)
+		else:
+			Input.action_release("move_left")
+			Input.action_release("move_right")
+		# Settled: under 0.3 km/h gained in the last 6 s, or at the real top speed.
+		if top_stop_kmh > 0.0 and top >= top_stop_kmh:
+			break
+		if ticks % 360 == 0:
+			if top - last_top < 0.3 and ticks > 720:
+				break
+			last_top = top
+		if v.global_position.x > STRIP_X0 + STRIP_LEN - 150.0 or v.global_position.y < STRIP_Y - 5.0:
+			break
+	_release_all()
+	var dist := (v.global_position - start).dot(dir) if is_instance_valid(v) else 0.0
+	return {"t_target": t_target, "top_kmh": top, "dist_m": dist}
+
+
+func _spawn_on_strip(model_id: String, kind: String) -> RigidBody3D:
+	var pawn := VehicleSpawner.spawn(_main.vehicles_root, model_id,
+			Vector3(STRIP_X0 + 40.0, STRIP_Y + 0.6, 0.0), PI * 0.5)
+	var v := pawn as RigidBody3D
+	var ok := v != null and ((v is BikeVehicle) if kind == "bike" else (v is CarVehicle))
+	if not _report.check(ok, "speed.spawn", model_id):
+		if is_instance_valid(pawn):
+			pawn.queue_free()
+		return null
+	return v
+
+
+func _speed_run(model_id: String, kind: String) -> void:
+	var target := _target(model_id, kind)
+	var v := _spawn_on_strip(model_id, kind)
+	if v == null or target.is_empty():
+		return
+	var r: Dictionary = await _strip_run(v, float(target["kmh"]), false, float(target["top_kmh"]) * 0.995)
+	await _finish(v)
+	var t: float = r["t_target"]
+	var real_t: float = target["seconds"]
+	var real_top: float = target["top_kmh"]
+	var top: float = r["top_kmh"]
+	var out := {"t_0_%d_s" % int(target["kmh"]): t, "real_s": real_t, "top_kmh": top,
+		"real_top_kmh": real_top, "dist_m": r["dist_m"]}
+	_report.metric("speed/" + model_id, out)
+	print("[HANDLING] speed ", model_id, " ", JSON.stringify(out))
+	_report.check(t > 0.0 and absf(t - real_t) <= real_t * ACCEL_TOL, "speed.accel",
+			"%s 0-%d km/h %.2f s, real %.1f s" % [model_id, int(target["kmh"]), t, real_t], out)
+	_report.check(absf(top - real_top) <= real_top * TOP_TOL, "speed.top",
+			"%s top %.0f km/h, real %.0f" % [model_id, top, real_top], out)
+
+
+## Re-time the 0-target run and rescale torque (cars) or engine force (bikes) until it
+## lands within 3% of the real time. Returns the table line for the new value.
+func _calibrate(model_id: String, kind: String) -> String:
+	var target := _target(model_id, kind)
+	var real_t: float = target["seconds"]
+	var scale := float(CarVehicle.TORQUE_CAL.get(model_id, 1.0)) if kind == "car" else 1.0
+	var force := 0.0
+	var t := -1.0
+	for attempt in 6:
+		var v := _spawn_on_strip(model_id, kind)
+		if v == null:
+			return "\t# %s: spawn failed" % model_id
+		if kind == "car":
+			var base_torque: float = float(CarVehicle.REAL_SPECS[model_id][4]) * scale
+			v.set("_base_torque", base_torque)
+			v.call("apply_mod_state", v.call("get_mod_state"))
+		else:
+			if force <= 0.0:
+				force = float(v.get("engine_power"))
+			v.set("_base_power", force)
+			v.call("apply_mod_state", v.call("get_mod_state"))
+		var r: Dictionary = await _strip_run(v, float(target["kmh"]), true)
+		await _finish(v)
+		t = r["t_target"]
+		print("[HANDLING] calibrate %s attempt %d: %.3f s (real %.1f) at %s" % [
+			model_id, attempt, t, real_t, ("torque x%.3f" % scale) if kind == "car" else ("force %.0f N" % force)])
+		if t > 0.0 and absf(t - real_t) <= real_t * 0.03:
+			break
+		if attempt == 5:
+			break # report the value that was measured, not an untried next guess
+		var ratio := clampf((t / real_t) if t > 0.0 else 2.0, 0.6, 1.6)
+		if kind == "car":
+			scale *= ratio
+		else:
+			force *= ratio
+	if kind == "car":
+		return "\t\"%s\": %.3f, # 0-%d %.2f s (real %.1f)" % [model_id, scale, int(target["kmh"]), t, real_t]
+	return "\t\"%s\": %.0f, # 0-%d %.2f s (real %.1f)" % [model_id, force, int(target["kmh"]), t, real_t]
 
 
 ## The test lane must be clear: list anything solid a car would hit between the
@@ -194,12 +389,12 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 	dir = _forward(v)
 	Input.action_press("move_forward")
 	ticks = 0
-	while ticks < 60 * 10 and is_instance_valid(v) and v.linear_velocity.dot(dir) * KMH < 50.0:
+	while ticks < 60 * 10 and is_instance_valid(v) and v.linear_velocity.dot(dir) * KMH < _steer_kmh:
 		_hold_wetness()
 		await tree.physics_frame
 		ticks += 1
 	Input.action_release("move_forward")
-	if is_instance_valid(v) and v.linear_velocity.dot(dir) * KMH >= 45.0:
+	if is_instance_valid(v) and v.linear_velocity.dot(dir) * KMH >= _steer_kmh * 0.9:
 		var entry_kmh := v.linear_velocity.length() * KMH
 		var heading0 := _forward(v)
 		Input.action_press("move_right")

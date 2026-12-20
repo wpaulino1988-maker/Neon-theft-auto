@@ -8,6 +8,32 @@ const GROUND_CLIP_DEPTH_M := 3.5
 const VOID_FALL_Y_M := -30.0
 const GROUND_RECOVER_COOLDOWN_S := 0.5
 const GROUND_RECOVER_POLL_INTERVAL := 0.15
+const WETNESS_POLL_INTERVAL := 0.25
+## Real-world figures per catalog bike (Will, 2026-12-20: speeds must match real life).
+## [top speed km/h, 0-target seconds, target km/h, mass kg with rider]
+## Top speed sets max_speed_mps; ENGINE_CAL scales engine force so the 0-target time
+## matches on the runway (tests/demo/handling.gd measures it).
+const REAL_SPECS := {
+	"scooter": [95.0, 5.5, 50.0, 205.0],
+	"jawa_custom_bike": [125.0, 10.0, 100.0, 250.0],
+	"motorcycle_street": [225.0, 3.5, 100.0, 290.0],
+	"motorcycle_sport": [299.0, 3.0, 100.0, 280.0],
+	"spy_hypersport": [300.0, 2.8, 100.0, 320.0],
+}
+## Engine force (N) per model, measured so the game bike hits its real 0-target time.
+## Missing = estimated from mass and the target (see _apply_real_specs).
+const ENGINE_CAL := {
+	"scooter": 506, # 0-50 5.63 s (real 5.5)
+	"jawa_custom_bike": 781, # 0-100 10.22 s (real 10.0)
+	"motorcycle_street": 2370, # 0-100 3.47 s (real 3.5)
+	"motorcycle_sport": 2683, # 0-100 2.95 s (real 3.0)
+	"spy_hypersport": 3354, # 0-100 2.72 s (real 2.8)
+}
+const WET_GRIP_SCALE := 0.68
+const AIR_DENSITY := 1.225
+const DRAG_AREA_M2 := 0.55 # Cd x frontal area, bike and rider tucked in
+const ROLLING_COEF := 0.015
+const WET_BRAKE_SCALE := 0.68
 
 @export var display_name := "Apex Street Bike"
 @export var model_id := ""
@@ -44,20 +70,74 @@ var _impact_wobble_amp: float = 0.0
 var _ground_recover_cd: float = 0.0
 var _ground_check_accum: float = 0.0
 var _smoothed_lean: float = 0.0
+var _wet_accum: float = 0.0
+var _wet_scale := 1.0
+var _atmosphere: Node = null
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
 	continuous_cd = true
 	mass = 260.0
+	# Real air drag instead of the project's default linear damping (10% of the speed per
+	# second, a hidden brake that grows with speed). See _apply_air_drag().
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0.0, -0.35, 0.0)
 	_build_bike()
+	_apply_real_specs()
 	_attach_npc_hit_sensor()
 	_base_power = engine_power
 	_base_max_speed = max_speed_mps
 	apply_mod_state(get_mod_state())
 	WorldRegistry.register_vehicle(self)
+
+func _apply_real_specs() -> void:
+	if not REAL_SPECS.has(model_id):
+		return
+	var spec: Array = REAL_SPECS[model_id]
+	max_speed_mps = float(spec[0]) / 3.6
+	mass = float(spec[3])
+	if ENGINE_CAL.has(model_id):
+		engine_power = float(ENGINE_CAL[model_id])
+	else:
+		# First guess: average force for the real 0-target time, plus a share for drag
+		# and rolling losses; ENGINE_CAL replaces it once measured.
+		engine_power = mass * (float(spec[2]) / 3.6) / float(spec[1]) * 1.25
+
+static func real_accel_target(id: String) -> Dictionary:
+	if not REAL_SPECS.has(id):
+		return {}
+	var spec: Array = REAL_SPECS[id]
+	return {"top_kmh": float(spec[0]), "seconds": float(spec[1]), "kmh": float(spec[2])}
+
+## Wet roads cut tyre grip and how hard the brakes can work before the wheels lock.
+func _update_wetness(delta: float) -> void:
+	_wet_accum += delta
+	if _wet_accum < WETNESS_POLL_INTERVAL:
+		return
+	_wet_accum = 0.0
+	if _atmosphere == null or not is_instance_valid(_atmosphere):
+		_atmosphere = get_tree().get_first_node_in_group(&"world_atmosphere") if is_inside_tree() else null
+	var wet := 0.0
+	if _atmosphere != null and _atmosphere.has_method("get_wetness"):
+		wet = clampf(float(_atmosphere.call("get_wetness")), 0.0, 1.0)
+	var scale := lerpf(1.0, WET_GRIP_SCALE, wet)
+	if is_equal_approx(scale, _wet_scale):
+		return
+	_wet_scale = scale
+	for w in _wheels:
+		if is_instance_valid(w):
+			w.wheel_friction_slip = _base_grip * _wet_scale
+
+func _apply_air_drag() -> void:
+	var v := linear_velocity
+	var spd := v.length()
+	if spd < 0.3:
+		return
+	var drag := 0.5 * AIR_DENSITY * DRAG_AREA_M2 * spd * spd + ROLLING_COEF * mass * 9.81
+	apply_central_force(-v / spd * drag)
 
 func _attach_npc_hit_sensor() -> void:
 	_npc_sensor = VehicleNpcHitSensor.new()
@@ -176,7 +256,7 @@ func apply_mod_state(state: Dictionary) -> void:
 		hp += (max_hp - old_max)
 	for w in _wheels:
 		if is_instance_valid(w):
-			w.wheel_friction_slip = _base_grip
+			w.wheel_friction_slip = _base_grip * _wet_scale
 			w.suspension_stiffness = _base_stiffness
 	if underglow_color.a > 0.05:
 		if _underglow_light == null or not is_instance_valid(_underglow_light):
@@ -313,6 +393,8 @@ func _physics_process(delta: float) -> void:
 		_set_npc_sensor_active(true)
 
 	_check_ground_recovery(delta)
+	_update_wetness(delta)
+	_apply_air_drag()
 
 	var wobble_lean: float = 0.0
 	if _impact_wobble_timer > 0.0:
@@ -325,6 +407,9 @@ func _physics_process(delta: float) -> void:
 
 	# Active upright gyro stabilization torque in local space so stability is heading-independent
 	var up := global_transform.basis.y
+	# TODO (next session): at full lock above ~40 km/h the bike turns the WRONG way
+	# (right lock: right at 12 and 25 km/h, 130 deg left at 50). Flipping this lean sign
+	# did not fix it, so the sign is unchanged; look at the gyro torque vs steering.
 	var raw_lean := -steering * clampf(linear_velocity.length() / 13.0, 0.0, 0.92) * 0.72 + wobble_lean
 	_smoothed_lean = lerpf(_smoothed_lean, raw_lean, 1.0 - exp(-10.0 * delta))
 	var desired_up := (Vector3.UP + global_transform.basis.x * _smoothed_lean).normalized()
@@ -398,7 +483,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		var fwd_speed := linear_velocity.dot(global_transform.basis.z)
 		if (throttle > 0.0 and fwd_speed < -1.5) or (throttle < 0.0 and fwd_speed > 1.5):
 			engine_force = 0.0
-			brake = 45.0 * _brake_mult
+			brake = 45.0 * _brake_mult * lerpf(WET_BRAKE_SCALE, 1.0, (_wet_scale - WET_GRIP_SCALE) / (1.0 - WET_GRIP_SCALE))
 		else:
 			brake = 0.0
 			var launch_mult := 1.0 + 0.28 * clampf(1.0 - spd / 12.0, 0.0, 1.0)
@@ -407,4 +492,4 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		engine_force = 0.0
 		brake = 4.0 * _brake_mult
 	if cmd.handbrake or cmd.jump_pressed:
-		brake = 38.0 * _brake_mult
+		brake = 38.0 * _brake_mult * lerpf(WET_BRAKE_SCALE, 1.0, (_wet_scale - WET_GRIP_SCALE) / (1.0 - WET_GRIP_SCALE))

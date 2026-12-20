@@ -62,6 +62,56 @@ var _nitro_unlocked: bool = false
 var _ground_recover_cd: float = 0.0
 var _ground_check_accum: float = 0.0
 
+## Real-world figures per catalog car (Will, 2026-12-20: "vehicle speed must match real life").
+## [top speed km/h, 0-target seconds, target km/h, curb mass kg, peak torque Nm, front weight share]
+## Top speed sets max_speed_mps and the final drive (top gear reaches it near the red line);
+## mass and torque come from the real car, then TORQUE_CAL scales torque so the game car
+## hits the real 0-target time on the runway (tests/demo/handling.gd measures it).
+const REAL_SPECS := {
+	"audi_r8_v10": [324.0, 3.5, 100.0, 1595.0, 560.0, 0.42],
+	"bmw_e34": [235.0, 7.6, 100.0, 1500.0, 305.0, 0.52],
+	"bmw_e36_m3": [250.0, 5.5, 100.0, 1460.0, 350.0, 0.51],
+	"bmw_m3_e30": [235.0, 6.7, 100.0, 1200.0, 240.0, 0.50],
+	"gmc_motorhome": [145.0, 18.0, 100.0, 5400.0, 515.0, 0.45],
+	"lamborghini_countach": [355.0, 2.8, 100.0, 1595.0, 720.0, 0.43],
+	"mclaren_f1_1993": [386.0, 3.2, 100.0, 1140.0, 651.0, 0.42],
+	"mercedes_maybach_2022": [250.0, 4.8, 100.0, 2300.0, 700.0, 0.52],
+	"oldsmobile_cutlass_71": [185.0, 9.0, 100.0, 1600.0, 461.0, 0.55],
+	"police_crown_vic": [208.0, 8.5, 100.0, 1880.0, 389.0, 0.55],
+	"porsche_911_930": [250.0, 5.5, 100.0, 1140.0, 343.0, 0.38],
+	"porsche_911_carrera_4s": [306.0, 3.6, 100.0, 1565.0, 530.0, 0.38],
+	"tesla_model_3": [225.0, 5.6, 100.0, 1730.0, 450.0, 0.48],
+	"town_bus": [100.0, 11.0, 50.0, 11500.0, 1600.0, 0.35],
+	"toyota_ae86": [195.0, 8.5, 100.0, 940.0, 149.0, 0.53],
+	"toyota_celica": [245.0, 5.9, 100.0, 1380.0, 304.0, 0.60],
+	"toyota_hilux": [175.0, 10.0, 100.0, 2100.0, 500.0, 0.55],
+}
+## Measured torque scale per model so the game car matches its real 0-target time
+## (from tools: demo_audit -Stage Handling with HANDLING_CALIBRATE=1). 1.0 = not yet measured.
+const TORQUE_CAL := {
+	"audi_r8_v10": 1.048, # 0-100 3.50 s (real 3.5)
+	"bmw_e34": 0.928, # 0-100 7.72 s (real 7.6)
+	"bmw_e36_m3": 1.036, # 0-100 5.48 s (real 5.5)
+	"bmw_m3_e30": 1.122, # 0-100 6.78 s (real 6.7)
+	"gmc_motorhome": 0.750, # 0-100 17.83 s (real 18.0)
+	"lamborghini_countach": 1.036, # 0-100 2.82 s (real 2.8)
+	"mclaren_f1_1993": 0.830, # 0-100 3.15 s (real 3.2)
+	"mercedes_maybach_2022": 0.813, # 0-100 4.87 s (real 4.8)
+	"oldsmobile_cutlass_71": 0.553, # 0-100 9.27 s (real 9.0)
+	"police_crown_vic": 0.767, # 0-100 8.37 s (real 8.5)
+	"porsche_911_930": 0.891, # 0-100 5.62 s (real 5.5)
+	"porsche_911_carrera_4s": 1.065, # 0-100 3.58 s (real 3.6)
+	"tesla_model_3": 0.902, # 0-100 5.50 s (real 5.6)
+	"town_bus": 0.392, # 0-50 10.87 s (real 11.0)
+	"toyota_ae86": 1.331, # 0-100 8.67 s (real 8.5)
+	"toyota_celica": 1.127, # 0-100 5.77 s (real 5.9)
+	"toyota_hilux": 0.581, # 0-100 10.08 s (real 10.0)
+}
+## Wet road: braking and traction fall off along with cornering grip (real tyres lose
+## roughly a third of their grip on a soaked road).
+const WET_BRAKE_SCALE := 0.68
+const WET_TRACTION_SCALE := 0.70
+
 const EXOTIC_IDS := [
 	"audi_r8_v10", "lamborghini_countach",
 	"mclaren_f1_1993", "porsche_911_carrera_4s", "porsche_911_930"
@@ -72,6 +122,12 @@ func _ready() -> void:
 	collision_mask = PhysicsLayers.VEHICLE_MASK
 	can_sleep = true
 	continuous_cd = true
+	# GEVP models air drag and rolling resistance itself. The project's default linear
+	# damping (0.1/s) added a hidden brake of 10% of the speed every second: about
+	# 5,000 N at 90 km/h, so real-torque cars stalled near 95 km/h and nothing could
+	# reach a real top speed (handling test, 2026-12-20).
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
 	_configure_gevp_defaults()
 	_build_chassis_and_wheels()
 	_build_brake_lights()
@@ -188,11 +244,22 @@ func _update_wetness(delta: float) -> void:
 		_cached_wetness = 0.0
 	var wet_grip := float(handling_config.call("get_wet_grip_scale", _cached_wetness)) if handling_config != null else 1.0
 	var road_cof := _base_grip * wet_grip
+	var w01 := clampf(_cached_wetness, 0.0, 1.0)
+	var traction := lerpf(1.0, WET_TRACTION_SCALE, w01) * 0.94
 	for w in wheel_array:
 		if is_instance_valid(w):
 			w.coefficient_of_friction["Road"] = road_cof
+			w.longitudinal_grip_ratio["Road"] = traction
 			if w.surface_type == "Road":
 				w.current_cof = road_cof
+				w.current_longitudinal_grip_ratio = traction
+	# Brakes: the dry brake force was sized to dry grip, so a wet road needs less of it
+	# before the tyres lock (ABS then pulses). Scale it with wetness.
+	var wet_brake := lerpf(1.0, WET_BRAKE_SCALE, w01)
+	if not is_equal_approx(brake_force_multiplier, _brake_mult * wet_brake):
+		brake_force_multiplier = _brake_mult * wet_brake
+		if is_ready:
+			calculate_brake_force()
 
 func _exit_tree() -> void:
 	if driver != null:
@@ -209,6 +276,7 @@ func _build_chassis_and_wheels() -> void:
 		_apply_catalog_physics(entry)
 		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb):
 			_visual = get_node_or_null("BodyVisual")
+			_apply_real_specs()
 			_apply_wheel_ray_lift()
 			var glb_col := CollisionShape3D.new()
 			var glb_box := BoxShape3D.new()
@@ -315,6 +383,52 @@ func _apply_catalog_physics(entry: Dictionary) -> void:
 			engine_power = 4100.0
 		if not custom_speed:
 			max_speed_mps = 46.0
+
+## Real top speed, mass, torque and weight balance for catalog cars in REAL_SPECS.
+## Runs after the wheels exist (the final drive needs the real tyre radius) and before
+## _ready() captures the base values, so garage upgrades still scale from these.
+func _apply_real_specs() -> void:
+	if not REAL_SPECS.has(model_id):
+		return
+	var spec: Array = REAL_SPECS[model_id]
+	var top_mps := float(spec[0]) / 3.6
+	max_speed_mps = top_mps
+	vehicle_mass = float(spec[3])
+	max_torque = float(spec[4]) * float(TORQUE_CAL.get(model_id, 1.0))
+	front_weight_distribution = float(spec[5])
+	# Launch: with real torque and mass, an 1250 rpm clutch take-up bogged the engine to
+	# idle, the clutch let go, revved, grabbed and bogged again, so a 7.6 s car took
+	# 17 s or 5 s depending on a few Nm. Real cars slip the clutch higher up the rev range.
+	clutch_out_rpm = 2800.0
+	# The shared gearbox tops out near 300 km/h on a typical tyre. Only cars faster
+	# than that get a taller final drive; slower cars keep the shared gearing and the
+	# governor caps them. TORQUE_CAL was measured with this gearing.
+	# TODO (next session): car top speeds come out 5-40% short of REAL_SPECS because the
+	# overdrive top gear runs the engine well below peak power at top speed. Gear each car
+	# so top speed lands near peak power, then re-run HANDLING_CALIBRATE=1.
+	var radius := maxf(0.22, rear_tire_radius)
+	var top_ratio := float(gear_ratios[gear_ratios.size() - 1]) if not gear_ratios.is_empty() else 0.84
+	var needed := (max_rpm * 0.94 / 60.0) * TAU * radius / (top_ratio * top_mps * 1.04)
+	final_drive = minf(final_drive, needed)
+
+## GEVP's automatic only upshifts once the speed-based rpm passes the red line. A car
+## whose wheels slip a little at high rpm never gets there: the engine sits just under
+## the limiter and the car stalls at ~95 km/h in 2nd (handling test, 2026-12-20). Shift
+## up like a real automatic does once the engine is at 94% of the red line under power.
+func _assist_upshift() -> void:
+	if not automatic_transmission or is_shifting or current_gear <= 0 or current_gear >= gear_ratios.size():
+		return
+	if throttle_input < 0.5 or motor_rpm < max_rpm * 0.94:
+		return
+	if delta_time - last_shift_delta_time > maxf(shift_time, 0.35):
+		shift(1)
+
+## The real 0-target figure for this car, or {} if it has none: {seconds, kmh}.
+static func real_accel_target(id: String) -> Dictionary:
+	if not REAL_SPECS.has(id):
+		return {}
+	var spec: Array = REAL_SPECS[id]
+	return {"top_kmh": float(spec[0]), "seconds": float(spec[1]), "kmh": float(spec[2])}
 
 func get_mod_state() -> Dictionary:
 	return {
@@ -552,6 +666,7 @@ func _physics_process(delta: float) -> void:
 	if not parked:
 		_update_wetness(delta)
 	super._physics_process(delta)
+	_assist_upshift()
 
 	# Nitrous boost forward thrust along -Z
 	if _boost_active and not parked and get_wheel_contact_count() >= 2:
