@@ -120,6 +120,61 @@ func run(main: MainBootstrapper, report: Report) -> void:
 		for wet: float in [0.0, 1.0]:
 			_wet = wet
 			await _measure(str(spec[0]), str(spec[1]), str(spec[2]), wet)
+	# Part 2b drift package: a handbrake flick at 50 km/h then countersteer. With every drift
+	# part the slide must open past 25 deg and be caught short of a spin; stock slides less.
+	if filter.is_empty() or "drift" in filter:
+		_wet = 0.0
+		var stock := await _drift_run("bmw_e36_m3", {})
+		var drift := await _drift_run("bmw_e36_m3", {"drift_tyres": true, "angle_kit": true, "hydro_handbrake": true, "welded_diff": true, "drift_coilovers": true})
+		report.metric("handling/drift", {"stock": stock, "drift": drift})
+		report.check(float(drift.get("peak_slide_deg", 0.0)) > 25.0, "handling.drift_slide", "drift car slide %.0f deg (needs > 25)" % float(drift.get("peak_slide_deg", 0.0)), drift)
+		report.check(absf(float(drift.get("yaw_total_deg", 999.0))) < 180.0, "handling.drift_catch", "drift car spun %.0f deg (must stay under 180)" % float(drift.get("yaw_total_deg", 999.0)), drift)
+		report.check(float(drift.get("peak_slide_deg", 0.0)) > float(stock.get("peak_slide_deg", 0.0)), "handling.drift_vs_stock", "drift parts should slide more than stock", {"stock": stock, "drift": drift})
+
+
+func _drift_run(model_id: String, parts: Dictionary) -> Dictionary:
+	var tree := _main.get_tree()
+	var v := _spawn(model_id, "car", STEER_START)
+	if v == null:
+		return {}
+	for t in SETTLE:
+		_hold_wetness()
+		await tree.physics_frame
+	v.call("apply_mod_state", {"drift_parts": parts})
+	var player := _main.player
+	player.enter_vehicle(v)
+	var dir := _forward(v)
+	Input.action_press("move_forward")
+	var ticks := 0
+	while ticks < 60 * 10 and is_instance_valid(v) and v.linear_velocity.dot(dir) * KMH < 50.0:
+		await tree.physics_frame
+		ticks += 1
+	var peak_slide := 0.0
+	var yaw_total := 0.0
+	var prev_heading := _forward(v)
+	# 0.5 s handbrake + right lock, then 2 s of countersteer on part throttle.
+	for t in 150:
+		if t == 0:
+			Input.action_press("handbrake")
+			Input.action_press("move_right")
+		elif t == 30:
+			Input.action_release("handbrake")
+			Input.action_release("move_right")
+			Input.action_press("move_left")
+		await tree.physics_frame
+		if not is_instance_valid(v):
+			break
+		var h := _forward(v)
+		yaw_total += prev_heading.signed_angle_to(h, Vector3.UP)
+		prev_heading = h
+		var flat := Vector3(v.linear_velocity.x, 0.0, v.linear_velocity.z)
+		if flat.length() > 3.0:
+			peak_slide = maxf(peak_slide, rad_to_deg(h.angle_to(flat.normalized())))
+	Input.action_release("move_left")
+	Input.action_release("handbrake")
+	var out := {"peak_slide_deg": peak_slide, "yaw_total_deg": rad_to_deg(yaw_total), "parts": parts.size()}
+	await _finish(v)
+	return out
 
 
 func _build_strip() -> void:

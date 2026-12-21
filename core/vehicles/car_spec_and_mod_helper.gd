@@ -119,13 +119,17 @@ static func compute_drift(parts: Dictionary) -> Dictionary:
 			n += 1
 	return {
 		"lat_mult": 0.80 if parts.get("drift_tyres", false) == true else 1.0,
+		# Drift tyres take more grip off the rear than the front so the tail steps out and
+		# the front can still steer it (average about the 0.80 above).
+		"rear_mult": 0.85 if parts.get("drift_tyres", false) == true else 1.0,
+		"front_mult": 1.15 if parts.get("drift_tyres", false) == true else 1.0,
 		"slide_assist": 0.35 if parts.get("drift_tyres", false) == true else -1.0,
 		"steer_mult": 1.35 if parts.get("angle_kit", false) == true else 1.0,
 		"countersteer_mult": 1.3 if parts.get("angle_kit", false) == true else 1.0,
 		"handbrake_mult": 1.6 if parts.get("hydro_handbrake", false) == true else 1.0,
 		"rwd": parts.get("welded_diff", false) == true,
 		"lean_mult": 0.5 if parts.get("drift_coilovers", false) == true else 1.0,
-		"stability_mult": maxf(0.2, 1.0 - 0.25 * float(n)),
+		"stability_mult": maxf(0.1, 1.0 - 0.25 * float(n)),
 	}
 
 

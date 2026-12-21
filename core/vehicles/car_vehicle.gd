@@ -271,19 +271,25 @@ func _update_wetness(delta: float) -> void:
 	var w01 := clampf(_cached_wetness, 0.0, 1.0)
 	var traction := lerpf(1.0, WET_TRACTION_SCALE, w01) * 0.94 / (_class_grip * lat_mult)
 	var slide_assist := float(_drift.get("slide_assist", -1.0))
+	var rear_mult := float(_drift.get("rear_mult", 1.0))
+	var front_mult := float(_drift.get("front_mult", 1.0))
 	for w in wheel_array:
 		if is_instance_valid(w):
-			w.coefficient_of_friction["Road"] = road_cof
-			w.longitudinal_grip_ratio["Road"] = traction
+			var is_rear: bool = (w == rear_left_wheel or w == rear_right_wheel)
+			var axle_mult := rear_mult if is_rear else front_mult
+			w.coefficient_of_friction["Road"] = road_cof * axle_mult
+			w.longitudinal_grip_ratio["Road"] = traction / axle_mult
 			if slide_assist >= 0.0 or w.has_meta(&"stock_slide_assist"):
 				if not w.has_meta(&"stock_slide_assist"):
 					w.set_meta(&"stock_slide_assist", float(w.lateral_grip_assist["Road"]))
 				w.lateral_grip_assist["Road"] = slide_assist if slide_assist >= 0.0 else float(w.get_meta(&"stock_slide_assist"))
+				if is_rear and slide_assist >= 0.0:
+					w.lateral_grip_assist["Road"] = 0.0 # the rear lets go; only the fronts get slide grip
 				if w.surface_type == "Road":
 					w.current_lateral_grip_assist = w.lateral_grip_assist["Road"]
 			if w.surface_type == "Road":
-				w.current_cof = road_cof
-				w.current_longitudinal_grip_ratio = traction
+				w.current_cof = road_cof * axle_mult
+				w.current_longitudinal_grip_ratio = traction / axle_mult
 	_class_grip_applied = true
 	# Brakes: the dry brake force was sized to dry grip, so a wet road needs less of it
 	# before the tyres lock (ABS then pulses). Scale it with wetness.
