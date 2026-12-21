@@ -198,6 +198,11 @@ static func _build_quay_edge(chunk: DistrictChunk3D, side: float, inner: float, 
 		var bumper := Transform3D(Basis.IDENTITY, post + face * 0.42 - Vector3.UP * 0.78)
 		chunk._push_batch_mesh(DistrictBatchHelper.get_unit_box_mesh(), bumper.scaled_local(Vector3(0.32, 1.32, 0.55)), empty, rubber, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		z += 16.0
+	# Hold-to-dock berths along the quay face, between the bollard lamps (Will, 2026-12-21).
+	z = start + 8.0
+	while z <= end - 4.0:
+		BoatBerth.place_local(chunk._gen_root, Vector3(outer, top, z), face, 12.0) # _gen_root sits at the chunk origin
+		z += 16.0
 	z = start
 	while z <= end:
 		var edge := chunk.to_global(Vector3(outer - side * 0.9, top, z))

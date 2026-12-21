@@ -19,6 +19,13 @@ var wrecked := false
 var _sub_depth := 0.0
 var _size_m := Vector3(2.4, 1.25, 6.2)
 var _last_throttle := 0.0
+## Hold-to-dock (Will, 2026-12-21): the berth on offer, the run under way, and moored.
+var moored := false
+var _dock_offer: Dictionary = {}
+var _dock_plan: Dictionary = {}
+var _dock_phase := ""
+var _dock_scan_t := 0.0
+var _moor_heading := Vector3.FORWARD
 var _last_steer := 0.0
 
 func _ready() -> void:
@@ -125,6 +132,9 @@ func enter_seat(actor: Node3D) -> void:
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
+	moored = false # stays frozen and bobbing at the berth, as any parked boat near the player
+	_dock_plan = {}
+	_dock_offer = {}
 	can_sleep = true
 	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.4, _size_m.y + 1.2, 1.0, 1.1)
@@ -153,6 +163,10 @@ func _physics_process(_delta: float) -> void:
 		var draft := 0.25 if craft_kind != "submarine" else _sub_depth
 		var target_y := surf_y - draft
 		var rest_y := target_y # the float springs carry the hull's weight at this height
+		if moored and freeze:
+			var my := WorldRegistry.get_water_height_at(global_position)
+			global_position.y = (my if is_finite(my) else surf_y) - draft
+			return
 		if driver == null or wrecked:
 			var far_away := is_instance_valid(GameSession.active_pawn) and global_position.distance_squared_to(GameSession.active_pawn.global_position) > 160.0 * 160.0
 			var upright := global_transform.basis.y.y > 0.96
@@ -194,6 +208,8 @@ func _apply_hull_forces(draft: float) -> void:
 		var lift := maxf(0.0, (d * HullForces.BUOY_K + 9.81) * per) - pv.y * per * HullForces.BUOY_DAMP
 		apply_force(Vector3(0.0, lift, 0.0), wp - global_position)
 	var v_local := b.inverse() * linear_velocity
+	if not _dock_plan.is_empty():
+		v_local = Vector3.ZERO # the docking autopilot sets the speed itself
 	var drag := HullForces.drag_local(v_local, HullForces.fwd_drag_k(HullForces.drive_profile(model_id, craft_kind))) * mass
 	apply_central_force(b * drag)
 	# Keep a gentle self-righting so a capsized hull comes back upright.
@@ -221,6 +237,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		elif cmd.jump_pressed:
 			_sub_depth = clampf(_sub_depth - 4.0 * delta, 0.2, 16.0)
 
+	if _update_dock(cmd, throttle, steer, delta):
+		return
 	var thrust := float(HullForces.drive_profile(model_id, craft_kind)["accel"]) * mass
 	apply_central_force(global_transform.basis.z * throttle * thrust)
 	# The rudder needs water flowing past it: a stopped boat barely turns (Task 1.6).
@@ -239,3 +257,64 @@ static func audio_profile_for(id: String, kind: String) -> String:
 	if id == "boat_fishing_ship":
 		return "boat_diesel"
 	return "boat_outboard"
+
+
+## A berth is on offer: the prompt shows and Square / E docks instead of interacting.
+func dock_offered() -> bool:
+	return not _dock_offer.is_empty() or not _dock_plan.is_empty()
+
+
+## Hold-to-dock. Returns true while the autopilot (or the mooring) has the boat this tick.
+func _update_dock(cmd: PawnInput, throttle: float, steer: float, delta: float) -> bool:
+	var took_over := BoatAutodock.driver_took_over(steer, throttle)
+	if moored:
+		if not took_over:
+			_last_throttle = 0.0
+			_last_steer = 0.0
+			return true
+		moored = false
+		freeze = false
+	_dock_scan_t -= delta
+	if _dock_scan_t <= 0.0 and _dock_plan.is_empty():
+		_dock_scan_t = 0.25
+		var had := not _dock_offer.is_empty()
+		_dock_offer = {} if linear_velocity.length() > BoatAutodock.MAX_START_MPS else BoatAutodock.find(self, _size_m.x * 0.5)
+		if not had and not _dock_offer.is_empty() and driver == GameSession.player:
+			GameSession.notify("Hold %s to dock" % InputManager.prompt_badge("interact"), 3.0, "info")
+	if _dock_plan.is_empty():
+		if cmd.interact_pressed and not _dock_offer.is_empty() and not took_over:
+			_dock_plan = _dock_offer
+			_dock_phase = "approach"
+		else:
+			return false
+	if not cmd.interact_pressed or took_over:
+		_dock_plan = {} # let go or steered: the driver has it back now
+		return false
+	var st := BoatAutodock.steer(global_position, global_basis.z, _dock_plan, _dock_phase)
+	_dock_phase = str(st["phase"])
+	var want: Vector3 = st["velocity"]
+	var hv := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+	hv = hv.lerp(want, 1.0 - exp(-BoatAutodock.VEL_RESPONSE * delta))
+	linear_velocity = Vector3(hv.x, linear_velocity.y, hv.z)
+	angular_velocity.y = lerpf(angular_velocity.y, float(st["yaw_rate"]), 1.0 - exp(-4.0 * delta))
+	_last_throttle = 0.0
+	_last_steer = 0.0
+	if bool(st["arrived"]):
+		_moor(_dock_plan)
+	return true
+
+
+func _moor(plan: Dictionary) -> void:
+	var target: Vector3 = plan["target"]
+	var heading: Vector3 = plan["heading"]
+	_moor_heading = heading
+	_dock_plan = {}
+	_dock_offer = {}
+	moored = true
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	var wy := WorldRegistry.get_water_height_at(target)
+	var draft := 0.25 if craft_kind != "submarine" else _sub_depth
+	global_transform = Transform3D(Basis.looking_at(-heading, Vector3.UP), Vector3(target.x, (wy if is_finite(wy) else target.y) - draft, target.z))

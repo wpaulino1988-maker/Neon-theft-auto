@@ -327,6 +327,7 @@ func _populate_pawn_input() -> void:
 	_pawn_input.crouch_pressed = Input.is_action_pressed("crouch")
 	_pawn_input.crouch_just_pressed = Input.is_action_just_pressed("crouch")
 	_pawn_input.interact_just_pressed = Input.is_action_just_pressed("interact")
+	_pawn_input.interact_pressed = Input.is_action_pressed("interact")
 	if _has_aim_action:
 		_pawn_input.aim_pressed = Input.is_action_pressed("aim")
 	if _has_fire_action:
@@ -372,7 +373,8 @@ func _physics_process(delta: float) -> void:
 				global_position = current_vehicle.global_position
 			if do_scan:
 				_scan_vehicle_interactable()
-			if _nearby_interactable != null and is_instance_valid(_nearby_interactable) and _pawn_input.interact_just_pressed:
+			var docking := current_vehicle is WatercraftVehicle and (current_vehicle as WatercraftVehicle).dock_offered()
+			if not docking and _nearby_interactable != null and is_instance_valid(_nearby_interactable) and _pawn_input.interact_just_pressed:
 				_nearby_interactable.trigger(self)
 			if _driving_car != null:
 				_driving_car.apply_pawn_input(_pawn_input, delta)

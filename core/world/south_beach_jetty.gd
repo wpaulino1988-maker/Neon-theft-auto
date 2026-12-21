@@ -55,6 +55,9 @@ func _ready() -> void:
 	_build_pier()
 	_build_gangway()
 	_build_dock()
+	# Hold-to-dock berths along the dock's south face (Will, 2026-12-21).
+	for b: Array in BERTHS:
+		BoatBerth.place_local(self, Vector3(float(b[1]), 0.0, DOCK_Z1), Vector3(0.0, 0.0, 1.0), 9.0)
 	_build_lamps()
 	Build.merge_static_meshes(self)
 	for c in get_children():

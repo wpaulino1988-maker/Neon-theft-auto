@@ -21,6 +21,7 @@ var crouch_pressed: bool = false
 var crouch_just_pressed: bool = false
 
 var interact_just_pressed: bool = false
+var interact_pressed: bool = false # held (boat auto-dock)
 var aim_pressed: bool = false
 var primary_fire_pressed: bool = false
 var primary_fire_just_pressed: bool = false
@@ -37,6 +38,7 @@ func reset() -> void:
 	sprint = false
 	handbrake = false
 	horn_just_pressed = false
+	interact_pressed = false
 	jump_pressed = false
 	jump_just_pressed = false
 	crouch_pressed = false
