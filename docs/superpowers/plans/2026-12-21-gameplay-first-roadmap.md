@@ -14,6 +14,7 @@
 
 - One version on `main`, no new branches; `git pull --rebase` before every push; never lose work (port patches as diffs).
 - Performance target: 60 FPS on Medium on low-end graphics cards from two generations back: NVIDIA RTX 3050 class and AMD Radeon RX 6600 class (Will, 2026-12-21: "the frame rate should be based off of like 2 series ago low-end cards, like 3050s and 6000 Radeon cards, like 6600 Radeon cards. We don't need to base medium on my laptop"). Will's laptop (Radeon integrated) is not the bar: it runs Low, and Medium and High aim higher on looks. Keep the 60 FPS work (`d68dcde`, vehicle LOD bias 0.5) for Low. Every visual feature behind Low / Medium / High (`GraphicsPresetRules`).
+- Stand-in rule for Will's laptop (Will, 2026-12-21: "Yes, use that rule"), because no RTX 3050 / RX 6600 PC is available: (1) Medium, 1920x1080, Downtown police chase (`tools\fps_gate.cmd -Police chase`): p95 >= 26 FPS (desktop RTX 3050 is about 2.3-2.7x a Radeon 680M in Notebookcheck's 3DMark graphics scores; 60 / 2.3 = 26; RX 6600 is faster, so it is covered); (2) game logic (physics, traffic, police, scripts) <= 16.7 ms per frame on the laptop; (3) no change makes Medium more than 5% slower on the laptop than before it; (4) Low stays at 60 FPS on the laptop. The laptop's chip shows only as "AMD Radeon Graphics": the first PC run records its name, and the 26 is adjusted if it is not 680M-class.
 - Police keep the one cop car: no police boats, helicopters, planes or motorcycles (Will, 2026-12-21).
 - Anything that changes how the game looks or feels and Will has not asked for goes to "Decisions for Will" first.
 - Voice chat stays opt-in (off by default; no download or process on a default start); Will's intent rules hold.
@@ -142,7 +143,7 @@ Risk found in review: pushing in vertices of the imported car models on the CPU 
 
 ### Milestone 1 gate
 
-- [ ] Full audits pass; FPS gate Medium with a Downtown police chase (`tools\fps_gate.cmd -Police chase`) on the target card class, or on Will's laptop with the stand-in rule he agrees to (his laptop is below the target, so it cannot prove 60 on Medium by itself); then his PS4 drive of every vehicle type.
+- [ ] Full audits pass; FPS gate Medium with a Downtown police chase (`tools\fps_gate.cmd -Police chase`) checked on Will's laptop with the stand-in rule in Global Constraints (p95 >= 26 FPS on Medium 1080p, logic <= 16.7 ms, no change > 5% slower, Low 60); then his PS4 drive of every vehicle type.
 
 ## Milestone 2: Walking feels real (Sprint 06)
 
