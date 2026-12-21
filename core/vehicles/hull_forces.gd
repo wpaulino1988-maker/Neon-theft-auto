@@ -92,3 +92,21 @@ static func trim_torque(b: Basis, angvel: Vector3, hump: float, mass: float, siz
 	var want := deg_to_rad(BOW_TRIM_DEG) * hump
 	var pitch_rate := angvel.dot(-b.x) # rotation about -X raises the bow
 	return -b.x * ((want - pitch) * TRIM_W * TRIM_W - pitch_rate * 2.0 * TRIM_ZETA * TRIM_W) * inertia * hump
+
+
+## Task 1.10 aground and hits.
+const AGROUND_DRAG := 3.0 # 1/s at all four points on the bottom
+const AGROUND_PROBE_M := 0.06 # the keel resting on the bottom, not just close to it
+const HIT_MIN_DV := 5.0 # m/s lost faster than the water could take it that counts as a hit
+const HIT_FREE_DECEL := 15.0 # m/s^2 the water and a grounding can take off without harm
+const HIT_DAMAGE_PER_MPS := 30.0
+
+
+## Share of the push the propeller still gives: none with the stern (where it is) on the bottom;
+## forward is weak with the bow grounded, reverse still pulls it off.
+static func aground_thrust(throttle: float, bow: int, stern: int) -> float:
+	if stern >= 2:
+		return 0.0
+	if throttle > 0.0:
+		return 1.0 - 0.85 * clampf(float(bow) / 2.0, 0.0, 1.0)
+	return 1.0

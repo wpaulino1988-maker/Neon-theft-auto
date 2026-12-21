@@ -7,6 +7,8 @@ extends CharacterBody3D
 
 signal stats_changed(hp: float, armor: float, stamina: float)
 signal prompt_changed(text: String)
+## Task 1.10: the player died (cause: "hurt", "drowned", "fall", "crash"), just before the respawn.
+signal died(cause: String)
 
 const WALK_SPEED := 5.6
 const SPRINT_SPEED := 9.8
@@ -27,6 +29,8 @@ var stamina := 100.0
 
 var is_crouching := false
 var is_swimming := false
+var _air_bail := false # jumped out of an aircraft in the air: a hard landing on ground kills (Task 1.10)
+const AIR_BAIL_KILL_MPS := 15.0
 var is_mantling := false
 var is_in_vehicle := false
 var current_vehicle: Node3D = null
@@ -199,7 +203,53 @@ func take_damage(amount: float) -> void:
 	hp = maxf(0.0, hp - rem)
 	stats_changed.emit(hp, armor, stamina)
 	if hp <= 0.0:
+		died.emit(_death_cause)
+		_death_cause = "hurt"
 		_respawn()
+
+var _death_cause := "hurt"
+
+## Dies of `cause` (a crash, a drowning, a fall). Godmode keeps the player alive as for any harm.
+func die_of(cause: String) -> void:
+	_death_cause = cause
+	take_damage(max_hp + max_armor + 10000.0)
+	_death_cause = "hurt"
+
+## Task 1.10 (Will: the player jumps out of a sinking car, or dies if that isn't possible).
+## Out of a flooded vehicle into the water: either side, then over the roof, wherever the body
+## fits and the way there is clear. Returns false and drowns the player when every way is blocked
+## (wedged against a sea wall, under a pier, in a narrow canal, upside down in a gap).
+func bail_out_into_water(v: Node3D) -> bool:
+	if not is_in_vehicle or current_vehicle != v:
+		return false
+	var size := Vector3(2.0, 1.5, 4.5)
+	if v.get("_size_m") is Vector3:
+		size = v.get("_size_m") as Vector3
+	var b := v.global_basis
+	var space := get_world_3d().direct_space_state
+	var c := v.global_position + b.y * (size.y * 0.5)
+	for spot: Vector3 in [c + b.x * (size.x * 0.5 + 0.7), c - b.x * (size.x * 0.5 + 0.7), c + Vector3.UP * (size.y * 0.5 + 1.0)]:
+		var ray := PhysicsRayQueryParameters3D.create(c, spot, PhysicsLayers.WORLD_SOLID)
+		if not space.intersect_ray(ray).is_empty():
+			continue
+		var sq := PhysicsShapeQueryParameters3D.new()
+		sq.shape = _col_shape.shape
+		sq.transform = Transform3D(Basis.IDENTITY, spot + Vector3.UP * 0.05)
+		sq.collision_mask = PhysicsLayers.WORLD_SOLID
+		sq.margin = -0.02
+		if not space.intersect_shape(sq, 1).is_empty():
+			continue
+		var feet := spot - Vector3.UP * _col_shape.position.y
+		exit_current_vehicle()
+		global_position = feet
+		velocity = Vector3.ZERO
+		return true
+	if GameSession.godmode:
+		exit_current_vehicle()
+		global_position = c + Vector3.UP * (size.y + 1.5)
+		return true
+	die_of("drowned")
+	return false
 
 func _reset_knockdown_state() -> void:
 	is_knocked_down = false
@@ -413,6 +463,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	# Check water state anywhere in the 2.4km ocean & river (zero-allocation query)
 	var water_surf_y: float = WorldRegistry.get_water_level_at(global_position + Vector3(0.0, 1.05, 0.0))
 	is_swimming = is_finite(water_surf_y)
+	if is_swimming:
+		_air_bail = false # landed in water: survives
 
 	if _mantle_helper.is_mantling or is_mantling:
 		is_mantling = _mantle_helper.step(self, dt)
@@ -523,7 +575,14 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 		_idle_grounded_ticks = 0
 
 	if run_slide:
+		var fall_speed := -velocity.y
 		move_and_slide()
+		if _air_bail and is_on_floor():
+			# Jumped out of an aircraft in the air and hit the ground, not deep water (Task 1.10).
+			_air_bail = false
+			if fall_speed > AIR_BAIL_KILL_MPS:
+				die_of("fall")
+				return
 
 		# Push knockable props gently (only Layer 6 props — never parked cars/bikes/boats)
 		for i in get_slide_collision_count():
@@ -648,6 +707,8 @@ func exit_current_vehicle() -> void:
 	if v.has_method("exit_seat"):
 		exit_pos = v.call("exit_seat", self) as Vector3
 	exit_pos = _grounded_exit_spot(v, exit_pos)
+	var airborne_craft := (v is PlaneVehicle or v is HelicopterVehicle) and v is CharacterBody3D and not (v as CharacterBody3D).is_on_floor()
+	_air_bail = airborne_craft and not _exit_spot_grounded(exit_pos + Vector3.DOWN * 2.0)
 	is_in_vehicle = false
 	current_vehicle = null
 	VehicleVisuals.set_player_detail(v, false)

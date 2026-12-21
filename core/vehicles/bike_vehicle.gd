@@ -384,6 +384,12 @@ func get_telemetry() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
+	# Water (Task 1.10): the rider is thrown off into it and the bike sinks.
+	var wd := VehicleWater.depth(self)
+	if is_finite(wd) and wd > VehicleWater.BIKE_WADE_M:
+		apply_central_force(VehicleWater.water_drag(linear_velocity) * mass)
+		if driver is PlayerController:
+			(driver as PlayerController).bail_out_into_water(self)
 
 	if driver == null or wrecked or controls_locked:
 		if sleeping:

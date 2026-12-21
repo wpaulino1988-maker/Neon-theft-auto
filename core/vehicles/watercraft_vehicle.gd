@@ -26,6 +26,10 @@ var _dock_plan: Dictionary = {}
 var _dock_phase := ""
 var _dock_scan_t := 0.0
 var _moor_heading := Vector3.FORWARD
+## Task 1.10: hull points sitting on the bottom (a beach, a ramp, the sea bed), bow and stern.
+var _aground_bow := 0
+var _aground_stern := 0
+var _prev_hspeed := 0.0
 var _last_steer := 0.0
 
 func _ready() -> void:
@@ -195,6 +199,9 @@ func _physics_process(_delta: float) -> void:
 func _apply_hull_forces(draft: float) -> void:
 	var b := global_transform.basis
 	var per := mass / 4.0
+	_aground_bow = 0
+	_aground_stern = 0
+	var space := get_world_3d().direct_space_state
 	for lp: Vector3 in HullForces.float_points(_size_m):
 		var wp := global_transform * lp
 		var wy := WorldRegistry.get_water_height_at(wp) if craft_kind != "submarine" else WorldRegistry.get_water_level_at(wp)
@@ -202,6 +209,15 @@ func _apply_hull_forces(draft: float) -> void:
 			continue
 		var keel_y := wp.y - (b * Vector3(0.0, lp.y, 0.0)).y
 		var d := (wy - draft) - keel_y
+		# Aground: the bottom is right under the keel here (Task 1.10).
+		var keel := Vector3(wp.x, keel_y, wp.z)
+		var gq := PhysicsRayQueryParameters3D.create(keel + Vector3.UP * 0.4, keel + Vector3.DOWN * HullForces.AGROUND_PROBE_M, PhysicsLayers.WORLD_SOLID)
+		gq.exclude = [get_rid()]
+		if not space.intersect_ray(gq).is_empty():
+			if lp.z > 0.0:
+				_aground_bow += 1
+			else:
+				_aground_stern += 1
 		var pv := linear_velocity + angular_velocity.cross(wp - global_position)
 		# Each point carries its share of the weight at its waterline (the old single spring sat the
 		# hull 0.6 m low while driven, a jetski almost under); a point out of the water pushes nothing.
@@ -212,6 +228,19 @@ func _apply_hull_forces(draft: float) -> void:
 		v_local = Vector3.ZERO # the docking autopilot sets the speed itself
 	var drag := HullForces.drag_local(v_local, HullForces.fwd_drag_k(HullForces.drive_profile(model_id, craft_kind))) * mass
 	apply_central_force(b * drag)
+	var aground := _aground_bow + _aground_stern
+	if aground > 0:
+		# The hull grinds on the bottom: it slows hard and stops (Task 1.10).
+		var hv := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+		apply_central_force(-hv * mass * HullForces.AGROUND_DRAG * float(aground) / 4.0)
+	# A hard hit (a dock, a quay, rocks) costs health, scaled by the speed lost in one step.
+	# The reference speed may fall only as fast as the water can slow the hull; losing speed
+	# faster than that (a dock, a quay, rocks) is a hit.
+	var hs := Vector3(linear_velocity.x, 0.0, linear_velocity.z).length()
+	_prev_hspeed = maxf(hs, _prev_hspeed - HullForces.HIT_FREE_DECEL * get_physics_process_delta_time())
+	if driver != null and _prev_hspeed - hs > HullForces.HIT_MIN_DV:
+		take_damage((_prev_hspeed - hs) * HullForces.HIT_DAMAGE_PER_MPS)
+		_prev_hspeed = hs
 	# Keep a gentle self-righting so a capsized hull comes back upright.
 	apply_torque(b.y.cross(Vector3.UP) * mass * 1.6)
 	if driver != null and not wrecked:
@@ -240,6 +269,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if _update_dock(cmd, throttle, steer, delta):
 		return
 	var thrust := float(HullForces.drive_profile(model_id, craft_kind)["accel"]) * mass
+	thrust *= HullForces.aground_thrust(throttle, _aground_bow, _aground_stern)
 	apply_central_force(global_transform.basis.z * throttle * thrust)
 	# The rudder needs water flowing past it: a stopped boat barely turns (Task 1.6).
 	var fwd_speed := linear_velocity.dot(global_transform.basis.z)

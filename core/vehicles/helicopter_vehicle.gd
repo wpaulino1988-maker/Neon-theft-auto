@@ -20,6 +20,7 @@ var _tail_rotor: Node3D = null
 var _visual: Node3D = null
 var _yaw := 0.0
 var _npc_sensor: VehicleNpcHitSensor = null
+var _water_t := 0.0 # Task 1.10: seconds in the water (it sinks like a car)
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -178,6 +179,19 @@ func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
 
+	# Water (Task 1.10): the rotors stop, it settles under, and the player gets out.
+	var wd := VehicleWater.depth(self)
+	if is_finite(wd) and wd > 0.4:
+		_water_t += delta
+		_rotor_speed = lerpf(_rotor_speed, 0.0, 3.0 * delta)
+		velocity.x *= exp(-VehicleWater.WATER_DRAG * delta)
+		velocity.z *= exp(-VehicleWater.WATER_DRAG * delta)
+		velocity.y = move_toward(velocity.y, -VehicleWater.SINK_MPS, 6.0 * delta)
+		move_and_slide()
+		if _water_t >= VehicleWater.BAIL_AFTER_S and driver is PlayerController:
+			(driver as PlayerController).bail_out_into_water(self)
+		return
+	_water_t = 0.0
 	var target_rpm := 18.0 if (driver != null and not wrecked) else 0.0
 	_rotor_speed = lerpf(_rotor_speed, target_rpm, 2.4 * delta)
 	if _npc_sensor != null:
@@ -209,7 +223,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
-	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked or _water_t > 0.0:
 		return
 	AudioManager.set_vehicle_engine(true, "helicopter", clampf(_rotor_speed / 18.0, 0.25, 0.85), 0.0)
 

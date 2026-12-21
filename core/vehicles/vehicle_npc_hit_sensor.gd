@@ -178,6 +178,8 @@ func _handle_hit_candidate(body: Node3D, vel: Vector3) -> void:
 		return
 	if body is PlayerController and (body as PlayerController).is_in_vehicle:
 		return
+	if not (_owner_body is WatercraftVehicle) and VehicleWater.depth(_owner_body) > 0.3:
+		return # a car or aircraft settling under the water doesn't run anyone over (Task 1.10)
 	if not (body is PedestrianAgent or body is PlayerController):
 		return
 	var iid: int = body.get_instance_id()

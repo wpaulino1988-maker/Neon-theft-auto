@@ -56,6 +56,9 @@ var _drift_stock: Dictionary = {}
 var _class_grip := -1.0
 var _prev_vy := 0.0
 var _air_s := 0.0 # time with no wheel on the ground (Part 4b)
+var _water_t := 0.0 # time flooded (Task 1.10)
+var engine_drowned := false
+var _wade_over_t := 0.0
 var _loose_rear_t := 0.0
 var _contact_normals: Array[Vector3] = []
 var _lean_base := Basis.IDENTITY
@@ -580,6 +583,7 @@ func _physics_process(delta: float) -> void:
 		linear_velocity.y = vy
 	_update_air(delta, grounded)
 	_prev_vy = linear_velocity.y
+	_update_water(delta)
 
 	var parked := (driver == null or wrecked or controls_locked)
 	if parked:
@@ -639,6 +643,39 @@ func _physics_process(delta: float) -> void:
 			_park_settle_t = 0.0
 	else:
 		_park_settle_t = 0.0
+
+## Water (Task 1.10): shallow water slows the car; past its wading depth the engine cuts out,
+## trapped air holds it up nose-down for a couple of seconds, it sinks, and the player gets out.
+func _update_water(delta: float) -> void:
+	var d := VehicleWater.depth(self)
+	# Once flooded it stays flooded while it is in the water (it bobs at the surface first).
+	if not is_finite(d) or (d <= 0.02 and _water_t == 0.0) or d < -0.5:
+		_water_t = 0.0
+		_wade_over_t = 0.0
+		engine_drowned = false
+		return
+	var wade := VehicleWater.wade_for_class(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
+	if _water_t == 0.0 and d <= wade:
+		_wade_over_t = 0.0
+		apply_central_force(VehicleWater.wade_drag(linear_velocity, d / wade) * mass)
+		return
+	# Deeper than it can wade: the water holds and slows it from the first moment. The engine
+	# cuts out once it stays this deep (a splash in shallow water dips it only for a moment).
+	if _water_t == 0.0:
+		_wade_over_t += delta
+		if _wade_over_t >= VehicleWater.FLOOD_CONFIRM_S:
+			_water_t = delta
+	else:
+		_water_t += delta
+	engine_drowned = _water_t > 0.0
+	var lift := VehicleWater.float_lift(_wade_over_t + _water_t, d)
+	if lift > 0.0:
+		# The engine end goes down first: the air keeps the cabin and boot up (the rear is +Z).
+		apply_force(Vector3.UP * mass * 9.81 * lift, global_basis.z * _size_m.z * VehicleWater.FLOAT_REAR_SHIFT)
+	apply_central_force(VehicleWater.water_drag(linear_velocity) * mass)
+	apply_torque(-angular_velocity * mass * VehicleWater.WATER_SPIN_DAMP)
+	if _water_t >= VehicleWater.BAIL_AFTER_S and driver is PlayerController:
+		(driver as PlayerController).bail_out_into_water(self)
 
 ## Air time, the small levelling help in the air, and what a landing does (Part 4b).
 func _update_air(delta: float, grounded: bool) -> void:
@@ -733,6 +770,11 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 			_nitro_exhaust_light.visible = false
 		return
 
+	if engine_drowned:
+		throttle_input = 0.0
+		brake_input = 0.0
+		_boost_active = false
+		return
 	var throttle := cmd.throttle
 	var steer_in := cmd.steer
 

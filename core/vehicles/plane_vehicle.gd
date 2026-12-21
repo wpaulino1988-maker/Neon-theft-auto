@@ -27,10 +27,19 @@ var _npc_sensor: VehicleNpcHitSensor = null
 var flight := FlightState.new()
 var _flight_profile: Dictionary = {}
 var _hover := false
+## Task 1.10: a slow, level touchdown on water floats then sinks (seconds since, or -1).
+var _ditch_t := -1.0
+const DITCH_MAX_MPS := 30.0
+const DITCH_MAX_PITCH_DEG := 12.0
+const DITCH_MAX_SINK := 5.0
+const DITCH_FLOAT_S := 3.0
+const CRASH_MPS := 25.0 # about 90 km/h: hitting something faster than this wrecks the plane
+const HARD_LANDING_SINK := 8.0
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
-	collision_mask = PhysicsLayers.VEHICLE_MASK
+	# Street props (lamps, signs) don't stop a plane: the wings knock them over (Task 1.10).
+	collision_mask = PhysicsLayers.VEHICLE_MASK & ~PhysicsLayers.PROP
 	_yaw = rotation.y
 	_build_plane()
 	_npc_sensor = VehicleNpcHitSensor.new()
@@ -173,6 +182,9 @@ func get_telemetry() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
+	if _ditch_t >= 0.0:
+		_ditch_step(delta)
+		return
 
 	if driver == null or wrecked:
 		_speed = move_toward(_speed, 0.0, 14.0 * delta)
@@ -185,7 +197,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
-	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked or _ditch_t >= 0.0:
 		return
 
 	# Throttle up/down via Sprint/Jump or Gamepad triggers
@@ -237,10 +249,99 @@ func _fly(stick: Vector2, rudder: float, delta: float) -> void:
 	velocity = flight.velocity
 	if flight.on_ground and flight.velocity.y <= 0.0:
 		velocity.y = -1.0 # keep the wheels pressed to the runway so is_on_floor holds
+	var before := flight.velocity
+	if _water_touch(before):
+		return
 	move_and_slide()
+	if _check_crash(before):
+		return
+	_knock_props(before)
 	if is_on_floor() and flight.velocity.y <= 0.0:
 		flight.velocity.y = 0.0 # touched down (the runway takes the sink)
 	_speed = flight.velocity.length()
+
+## Task 1.10: touching water. Slow and level is a ditching (floats, then sinks, the player
+## swims out); fast or steep wrecks the plane and kills the pilot. True when it touched.
+func _water_touch(vel: Vector3) -> bool:
+	var d := VehicleWater.depth(self)
+	if not is_finite(d) or d < -0.05:
+		return false
+	var flat := Vector3(vel.x, 0.0, vel.z).length()
+	var gentle := vel.length() < DITCH_MAX_MPS and absf(rad_to_deg(flight.pitch())) < DITCH_MAX_PITCH_DEG and -vel.y < DITCH_MAX_SINK
+	if not gentle:
+		_crash()
+		return true
+	_ditch_t = 0.0
+	velocity = Vector3(vel.x, 0.0, vel.z).normalized() * flat
+	return true
+
+func _ditch_step(delta: float) -> void:
+	_ditch_t += delta
+	var wl: float = WorldRegistry.get_water_level_at(global_position + Vector3.UP * 0.2)
+	velocity.x *= exp(-1.5 * delta)
+	velocity.z *= exp(-1.5 * delta)
+	if _ditch_t < DITCH_FLOAT_S and is_finite(wl):
+		velocity.y = (wl - 0.4 - global_position.y) * 3.0 # afloat, settling to the surface
+	else:
+		velocity.y = move_toward(velocity.y, -VehicleWater.SINK_MPS, 4.0 * delta)
+	move_and_slide()
+	_speed = velocity.length()
+	if _ditch_t >= 1.0 and driver is PlayerController:
+		(driver as PlayerController).bail_out_into_water(self)
+
+## Task 1.10: hitting a building, a wall or the ground. Above CRASH_MPS into something, or a
+## landing sinking faster than HARD_LANDING_SINK, wrecks the plane and kills the pilot; a slower
+## knock costs health. True when the plane was wrecked.
+func _check_crash(before: Vector3) -> bool:
+	var worst := 0.0
+	var wall := false
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var n := col.get_normal()
+		var into := -before.dot(n)
+		if n.y > 0.7:
+			if into > HARD_LANDING_SINK:
+				_crash()
+				return true
+		elif into > worst:
+			worst = into
+			wall = true
+	if not wall:
+		return false
+	if before.length() > CRASH_MPS and worst > 8.0:
+		_crash()
+		return true
+	if worst > 3.0:
+		take_damage(worst * 40.0)
+		flight.velocity = velocity # what the slide left of the speed
+	return false
+
+func _crash() -> void:
+	var pilot := driver
+	take_damage(hp + 1.0)
+	if pilot is PlayerController:
+		(pilot as PlayerController).die_of("crash")
+
+## Lamps and signs in the way are knocked over instead of stopping the plane.
+func _knock_props(vel: Vector3) -> void:
+	if vel.length() < 2.0:
+		return
+	var shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	for c in get_children():
+		if c is CollisionShape3D:
+			shape = c as CollisionShape3D
+			break
+	if shape == null:
+		return
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape.shape
+	q.transform = shape.global_transform
+	q.collision_mask = PhysicsLayers.PROP
+	for hit in get_world_3d().direct_space_state.intersect_shape(q, 8):
+		var prop := hit["collider"] as RigidBody3D
+		if prop != null:
+			prop.sleeping = false
+			prop.apply_central_impulse(vel * prop.mass * 0.8 + Vector3.UP * prop.mass * 2.0)
 
 ## Turn rate (rad/s) from bank, rudder and, on the ground, the stick (Task 1.2: rudder on
 ## L1/R1 or Q/E). Positive turns the same way as a positive bank.
