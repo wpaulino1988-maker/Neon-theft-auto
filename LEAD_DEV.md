@@ -6,7 +6,7 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 
 - An original open-world driving and crime game for **Windows PC**, built in Godot 4.7 (Forward+, Jolt) on a 2.4 km island.
 - **Visual bar: Red Dead Redemption 2 / GTA VI — lifelike and realistic.** Will set this as the target, period. Don't argue feasibility; get as close as possible, ordered by visible impact (see the realism track in `PROJECT_PLAN.md`).
-- Runs on Will's modest laptop (AMD Radeon integrated, `quality=low`) at ~60 FPS. Every visual feature ships behind the Low / Medium / High presets.
+- Performance target: 60 FPS on Medium on low-end graphics cards from two generations back: NVIDIA RTX 3050 class and AMD Radeon RX 6600 class (Will, 2026-12-21: "the frame rate should be based off of like 2 series ago low-end cards, like 3050s and 6000 Radeon cards, like 6600 Radeon cards. We don't need to base medium on my laptop"). Will's laptop (Radeon integrated) is not the bar: it runs Low, and Medium and High aim higher on looks. Keep the 60 FPS work (`d68dcde`, vehicle LOD bias 0.5) for Low. Every visual feature ships behind the Low / Medium / High presets.
 
 ## Rules for every agent
 

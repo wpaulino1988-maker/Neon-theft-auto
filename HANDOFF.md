@@ -25,7 +25,9 @@ Will: gameplay first ("how the driving and walking/NPCs behave"), then the look;
 6. **Milestone 5, the look:** Realism L1-L2 (each change a decision for Will with before/after screenshots).
 7. **Milestone 6, the full loop:** more jobs, Will's 20-minute playtest.
 
-Kept as is (Will, 2026-12-21): Downtown Medium FPS (passes); NPC voice and conversation stay opt-in.
+Kept as is (Will, 2026-12-21): Downtown Medium FPS (passes); NPC voice and conversation stay opt-in; police keep the one cop car (no police boats, helicopters, planes or motorcycles).
+
+Performance target (Will, 2026-12-21): 60 FPS on Medium on low-end graphics cards from two generations back: NVIDIA RTX 3050 class and AMD Radeon RX 6600 class (Will, 2026-12-21: "the frame rate should be based off of like 2 series ago low-end cards, like 3050s and 6000 Radeon cards, like 6600 Radeon cards. We don't need to base medium on my laptop"). Will's laptop (Radeon integrated) is not the bar: it runs Low, and Medium and High aim higher on looks. Keep the 60 FPS work (`d68dcde`, vehicle LOD bias 0.5) for Low. Milestone 1 now covers every vehicle (cars, bikes, boats, planes, controls, transitions, damage, weather): see `docs/superpowers/specs/2026-12-21-vehicle-feel-design.md`.
 
 ## Preserve (Do-Not-Break Invariants)
 - **Axes:** `CarVehicle` (GEVP) `-Z` forward (`CameraRig` `forward_sign = -1.0`); bikes, aircraft, watercraft, and AI traffic/police `+Z` forward.

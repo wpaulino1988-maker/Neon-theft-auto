@@ -8,7 +8,9 @@ Will (2026-12-21): focus on gameplay first, "how the driving and walking/NPCs be
 
 Success: in one session on the PS4 pad, each vehicle type feels distinct and believable, and nothing launches, spins or flips for no reason. Will judges the feel; automated checks prove the numbers.
 
-Non-goals: new player vehicles, new art, multiplayer, saving vehicle positions. Anti-goals: losing the 60 FPS work (vehicle LOD bias 0.5, Low preset), making vehicles harder to control on a pad than today, simulator-style difficulty (stalls or capsizes that punish a casual player).
+Performance target: 60 FPS on Medium on low-end graphics cards from two generations back: NVIDIA RTX 3050 class and AMD Radeon RX 6600 class (Will, 2026-12-21: "the frame rate should be based off of like 2 series ago low-end cards, like 3050s and 6000 Radeon cards, like 6600 Radeon cards. We don't need to base medium on my laptop"). Will's laptop (Radeon integrated) is not the bar: it runs Low, and Medium and High aim higher on looks. Keep the 60 FPS work (`d68dcde`, vehicle LOD bias 0.5) for Low. Everything here must hold that with a Downtown chase going.
+
+Non-goals: police boats, helicopters, planes or motorcycles (police keep the one cop car, Will 2026-12-21); new player vehicles, new art, multiplayer, saving vehicle positions. Anti-goals: losing the 60 FPS work (vehicle LOD bias 0.5, Low preset), making vehicles harder to control on a pad than today, simulator-style difficulty (stalls or capsizes that punish a casual player).
 
 ## Constraints
 
@@ -55,7 +57,7 @@ Helicopter is not in Will's list; it is a candidate part 8 (tilt to move, moment
 
 ## Review (2026-12-21, independent reviewer on the plan)
 
-Changed after review: waves added as their own task (water was flat); police boats and helicopters split out as new units needing Will's OK; plane and helicopter rumble bug noted; dead zones moved to one place so they don't stack; existing speed-steering reused; PS4 buttons named with Godot's enums and a no-clash test per vehicle; PawnInput gains pitch/roll/yaw/climb; bike physics lean capped at 25 degrees with the full lean shown on the rider; car impact code extracted to keep files under 1k lines; aircraft scan at 4 Hz for pedestrian reactions; typed flight state.
+Changed after review: waves added as their own task (water was flat); police boats and helicopters split out, then dropped (Will: police keep the one cop car); plane and helicopter rumble bug noted; dead zones moved to one place so they don't stack; existing speed-steering reused; PS4 buttons named with Godot's enums and a no-clash test per vehicle; PawnInput gains pitch/roll/yaw/climb; bike physics lean capped at 25 degrees with the full lean shown on the rider; car impact code extracted to keep files under 1k lines; aircraft scan at 4 Hz for pedestrian reactions; typed flight state.
 
 ## Order
 
@@ -63,7 +65,7 @@ Changed after review: waves added as their own task (water was flat); police boa
 
 ## Immersion parts (Will's call, 2026-12-21: "the whole point of this game is to feel like it's really immersive")
 
-8 (optional) helicopter; 9 getting in and out with no clipping, sticking or camera jumps; 10 edge cases (plane on a road, boat on the beach, bike into water, car into the sea); 11 people and traffic react to bikes and low planes; 12 police follow onto water and into the air instead of stopping dead; 13 sound and rumble per vehicle type; 14 visible damage (smoke, dents, bent wheel); 15 weather for boats and planes. They come after parts 1-7 because each builds on the new handling, and part 14's look goes to Decisions for Will.
+8 (optional) helicopter; 9 getting in and out with no clipping, sticking or camera jumps; 10 edge cases (plane on a road, boat on the beach, bike into water, car into the sea); 11 people and traffic react to bikes and low planes; 13 sound and rumble per vehicle type; 14 visible damage (smoke, dents, bent wheel); 15 weather for boats and planes. They come after parts 1-7 because each builds on the new handling, and part 14's look goes to Decisions for Will.
 
 ## Left to the builder
 

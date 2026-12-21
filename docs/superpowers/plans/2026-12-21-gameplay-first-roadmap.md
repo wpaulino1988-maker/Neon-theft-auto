@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - One version on `main`, no new branches; `git pull --rebase` before every push; never lose work (port patches as diffs).
-- ~60 FPS on Will's laptop at Low; every visual feature behind Low / Medium / High (`GraphicsPresetRules`); keep the 60 FPS work (`d68dcde`, vehicle LOD bias 0.5).
+- Performance target: 60 FPS on Medium on low-end graphics cards from two generations back: NVIDIA RTX 3050 class and AMD Radeon RX 6600 class (Will, 2026-12-21: "the frame rate should be based off of like 2 series ago low-end cards, like 3050s and 6000 Radeon cards, like 6600 Radeon cards. We don't need to base medium on my laptop"). Will's laptop (Radeon integrated) is not the bar: it runs Low, and Medium and High aim higher on looks. Keep the 60 FPS work (`d68dcde`, vehicle LOD bias 0.5) for Low. Every visual feature behind Low / Medium / High (`GraphicsPresetRules`).
+- Police keep the one cop car: no police boats, helicopters, planes or motorcycles (Will, 2026-12-21).
 - Anything that changes how the game looks or feels and Will has not asked for goes to "Decisions for Will" first.
 - Voice chat stays opt-in (off by default; no download or process on a default start); Will's intent rules hold.
 - Binary assets never in Git; art and GPU checks on Will's PC.
@@ -22,7 +23,7 @@
 ## Review Focus
 
 - A PS4 (DS4) pad over USB and Bluetooth: rumble, glyphs and every new action must work with it, not only Xbox and keyboard.
-- Low quality on Will's laptop: new AI or physics must not push Low under 60 FPS downtown (FPS gate Low 1600x900).
+- A Downtown police chase at Medium on the target card class must hold 60 FPS (FPS gate Medium with a chase going); Will's laptop result is informational only.
 - Save and reload in the middle of a new behaviour (a chase, a job, a car mid-crash) restores a sane state.
 - Rain at night: grip, visibility and NPC behaviour all change, and nothing gets stuck.
 - Many NPCs at once downtown (full density + police chase): no stuck traffic, no T-posing or sliding people.
@@ -112,18 +113,6 @@ Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): ca
 **Files:** Modify `core/ai/pedestrian_agent.gd`, traffic car avoidance; Test `-Stage Traffic` and `tests/pedestrian_*` checks.
 - [ ] Test: pedestrians step aside from a bike on the pavement as they do for cars, and traffic gives a bike in its lane the same gap as a car; a plane passing under 30 m makes people within 40 m duck or look up and traffic slow, driven by one 4 Hz scan around the player's aircraft (not a check per agent); perf_audit frame cost unchanged with a crowd.
 - [ ] Implement; run traffic, population, police_reactions, systems; commit.
-
-### Task 1.12a: Police boats and helicopters
-
-**Files:** Create `modules/police/police_boat_agent.gd` and `modules/police/police_heli_agent.gd` (drive the existing watercraft and helicopter through a `PawnInput`, box mesh when art is missing); Modify `modules/police/police_module.gd` (spawn rules); Test `tests/police_air_sea_audit.gd` + `.tscn`.
-- [ ] Test: an agent boat reaches a target 200 m away on open water without grounding; an agent helicopter holds 40-80 m above a moving target; both despawn when the chase ends; none spawn at 0-1 stars.
-- [ ] Implement; run police_air_sea, police_pursuit, systems; commit. This is new content (new police units): Will's OK first.
-
-### Task 1.12b: Chases follow you onto water and into the air
-
-**Files:** Modify `modules/police/police_module.gd`, `police_tactics_planner.gd`; Test `tests/police_pursuit_audit.gd`.
-- [ ] Test: fleeing by boat at 2+ stars brings a police boat within 60 s; fleeing by plane at 3+ stars brings a police helicopter; at 1 star police search the shore and the chase cools down instead of stopping dead; hand-off never cancels alarms or witness calls (voice rule).
-- [ ] Implement; run police_pursuit, police_reactions, police_roadblock, systems; commit.
 
 ### Task 1.13: Sound and rumble per vehicle type
 
