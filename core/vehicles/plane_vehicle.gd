@@ -23,6 +23,10 @@ var _pitch := 0.0
 var _roll := 0.0
 var _size_m := Vector3(12.0, 3.6, 16.0)
 var _npc_sensor: VehicleNpcHitSensor = null
+## Task 1.7: momentum, lift and stall for every aircraft but the hovercar, which keeps its hover.
+var flight := FlightState.new()
+var _flight_profile: Dictionary = {}
+var _hover := false
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -45,6 +49,7 @@ func _build_plane() -> void:
 		var entry := VehicleVisuals.load_vehicle_entry(model_id)
 		if str(entry.get("category", "")) == "flying_car":
 			takeoff_speed = 8.0
+			_hover = true
 		var sz: Array = entry.get("godot_size_m", [12.0, 3.6, 16.0])
 		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
 		var body: Node3D = null
@@ -130,10 +135,23 @@ func enter_seat(actor: Node3D) -> void:
 		return
 	driver = actor
 	set_physics_process(true)
+	_flight_profile = FlightModel.profile(model_id)
+	flight.basis = global_basis.orthonormalized()
+	flight.velocity = velocity
+	flight.on_ground = is_on_floor()
+	flight.stalled = false
+	flight.roll_rate = 0.0
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
 	throttle = 0.0
+	if not _hover:
+		# Hand over to the driverless coast: keep the speed, sit the angles back to the old ones.
+		_speed = flight.velocity.length()
+		_yaw = flight.yaw()
+		_pitch = 0.0
+		_roll = 0.0
+		rotation = Vector3(0.0, _yaw, 0.0)
 	set_physics_process(true)
 	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.5, _size_m.y + 1.4, 1.2, 1.2)
@@ -146,6 +164,7 @@ func get_telemetry() -> Dictionary:
 		"altitude_m": global_position.y,
 		"hp_pct": hp / maxf(1.0, max_hp),
 		"throttle": throttle,
+		"stalled": flight.stalled and not _hover,
 		"cam_dist": maxf(8.5, maxf(_size_m.x, _size_m.z) * 1.35),
 		"cam_offset": Vector3(0.0, maxf(1.8, _size_m.y * 0.9), 0.0),
 		"fpv_offset": Vector3(0.0, maxf(1.3, _size_m.y * 0.72), _size_m.z * 0.34),
@@ -181,6 +200,9 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 	var pitch_in: float = cmd.move_vec.y
 	var roll_in: float = cmd.steer
+	if not _hover:
+		_fly(Vector2(roll_in, pitch_in), -cmd.yaw, delta)
+		return
 
 	_speed = lerpf(_speed, throttle * max_speed, 0.9 * delta)
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), throttle, 0.0)
@@ -203,6 +225,22 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if _speed < takeoff_speed and not is_on_floor():
 		velocity.y -= (takeoff_speed - _speed) * 0.55
 	move_and_slide()
+
+## Momentum flight (Task 1.7): FlightModel moves the plane, move_and_slide keeps the landing
+## and collision code as it was.
+func _fly(stick: Vector2, rudder: float, delta: float) -> void:
+	if _flight_profile.is_empty():
+		_flight_profile = FlightModel.profile(model_id)
+	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), throttle, 0.0)
+	FlightModel.step(flight, stick, rudder, throttle, _flight_profile, is_on_floor(), delta)
+	global_basis = flight.basis
+	velocity = flight.velocity
+	if flight.on_ground and flight.velocity.y <= 0.0:
+		velocity.y = -1.0 # keep the wheels pressed to the runway so is_on_floor holds
+	move_and_slide()
+	if is_on_floor() and flight.velocity.y <= 0.0:
+		flight.velocity.y = 0.0 # touched down (the runway takes the sink)
+	_speed = flight.velocity.length()
 
 ## Turn rate (rad/s) from bank, rudder and, on the ground, the stick (Task 1.2: rudder on
 ## L1/R1 or Q/E). Positive turns the same way as a positive bank.
