@@ -8,7 +8,7 @@ Will (2026-12-21): focus on gameplay first, "how the driving and walking/NPCs be
 
 Success: in one session on the PS4 pad, each vehicle type feels distinct and believable, and nothing launches, spins or flips for no reason. Will judges the feel; automated checks prove the numbers.
 
-Non-goals: new vehicles, art, sound, damage visuals, multiplayer. Anti-goals: losing the 60 FPS work (vehicle LOD bias 0.5, Low preset), making vehicles harder to control on a pad than today, simulator-style difficulty (stalls or capsizes that punish a casual player).
+Non-goals: new player vehicles, new art, multiplayer, saving vehicle positions. Anti-goals: losing the 60 FPS work (vehicle LOD bias 0.5, Low preset), making vehicles harder to control on a pad than today, simulator-style difficulty (stalls or capsizes that punish a casual player).
 
 ## Constraints
 
@@ -21,12 +21,15 @@ Non-goals: new vehicles, art, sound, damage visuals, multiplayer. Anti-goals: lo
 ## What the code does today (read 2026-12-21 at 2106e8c)
 
 - Cars: all 17 cars and trucks share one set of tyre grip (3.2), springs, anti-roll, 36 degree lock and stability help (`car_vehicle.gd` `_configure_gevp_defaults`). `REAL_SPECS` only sets weight, torque and weight split.
-- Pad: 16% radial dead zone, then linear stick and linear R2/L2 straight to the vehicle (`gamepad.gd`, `player_controller.gd` `_populate_pawn_input`).
+- Pad: 16% radial dead zone, then linear stick and linear R2/L2 straight to the vehicle (`gamepad.gd`, `player_controller.gd` `_populate_pawn_input`). Cars already shorten their steering lock with speed (`VehicleHandlingConfig.get_steer_limit`, 0.44 rad down to x0.24 by 45 m/s).
+- Water: flat; each water area has one surface height, no waves (`world_registry.gd` `get_water_level_at`).
+- Police: cruisers, roadblocks and witnesses only; no police boats or helicopters.
+- Rumble: works for cars, bikes and boats; planes and helicopters give none (`vehicle_haptics.gd` handles RigidBody3D only).
 - Crashes: a speed drop over 10 m/s only adds camera shake and a sound.
 - Camera: up to +14 degrees wider view at 55 m/s; spring follow with stiffness 6.
 - Bikes: a gyro holds the bike upright and leans it toward `steering x speed x 0.72`. Steering is capped at the tyre limit, which shrinks with speed squared, so lean shrinks too: about 2 degrees at 70 km/h where a real bike at 0.9 g leans about 42 degrees. One brake value for both wheels; X (handbrake) brakes as well.
 - Boats: one lift force holds the hull at a fixed depth; thrust and turning act at the centre; turning works at full rate with the boat stopped; water drag is the same in every direction (`linear_damp 1.4`), so boats slide sideways; no lean in turns, no bow lift at speed.
-- Planes: the plane always moves exactly where the nose points and speed only follows throttle, so climbs cost no speed and dives gain none. All four aircraft (airliner jet, prop plane, F-22, Spitfire) and the hovercar share takeoff 24 m/s; no stall; pitch capped at 33 degrees and bank at 54, so no loops or rolls.
+- Planes: the plane always moves exactly where the nose points and speed only follows throttle, so climbs cost no speed and dives gain none. All four aircraft (airliner jet, prop plane, F-22, Spitfire) share takeoff 24 m/s (the hovercar uses 8 m/s); no stall; pitch capped at 33 degrees and bank at 54, so no loops or rolls.
 - Helicopter: moves at a set speed in the stick direction with a cosmetic tilt.
 
 ## Research (what the choices rest on)
@@ -42,13 +45,17 @@ Non-goals: new vehicles, art, sound, damage visuals, multiplayer. Anti-goals: lo
 
 1. Car classes. Pick: per-class handling profiles (sports, sedan, muscle, pickup/SUV, bus/motorhome) feeding GEVP's existing tyre, springs, anti-roll, brake bias and steer lock. Alternative: replace GEVP's tyre with a custom brush tyre; rejected, GEVP's tyre already has peak and falloff and a swap risks every car at once.
 2. Controls (all vehicles, Will 2026-12-21: "the stick idea for controls is interesting. Make sure that's in the plan"). Pick: one shared `InputCurves` helper (dead zone, response curve, speed-limited lock, gentler trigger start) plus a per-vehicle control map: PS4 layouts for cars, bikes, boats, planes (left stick as a flight stick, triggers as a throttle lever, L1/R1 rudder, invert option) and helicopter, keyboard as fallback. Vehicle position saving is out (Will doesn't want it). Alternative: per-vehicle curves in each file; rejected, duplicates and drifts.
-3. Bikes. Pick: keep the gyro (no tip-overs while moving) but set the lean target from the bike's real sideways acceleration, atan(a_lat / g), capped at 45 degrees; split braking so L2 is front+rear with front bias and X is rear only (skids, slides); a hard stop pitches the nose down and a hard launch on sport bikes lifts the front slightly. Alternative: emergent bike physics with countersteer; rejected, it tips over at low speed and is hard on a pad.
+3. Bikes. Pick: keep the gyro (no tip-overs while moving); the rider and bike visual lean by the real angle, atan(a_lat / g) up to 45 degrees, while the physics body leans at most 25 degrees so the wheels keep their grip and cornering never trips the 'fallen' check; split braking so L2 is front+rear with front bias and X is rear only (skids, slides); a hard stop pitches the nose down and a hard launch on sport bikes lifts the front slightly. Alternative: emergent bike physics with countersteer; rejected, it tips over at low speed and is hard on a pad.
 4. Crashes and kerbs (cars and bikes). Pick: tune suspension bump stops and the impact response (cap upward speed from kerbs, add yaw damping after big hits), checked by scripted crashes. Alternative: a scripted crash animation system; rejected, fights physics.
 5. Camera (all vehicles). Pick: weighted chase spring that lags on hard turns and settles in 0.6 s, view widening capped at 8 degrees plus a small pull-back with speed, per-type distances kept. Alternative: fixed rigid camera; rejected, loses the sense of weight.
-6. Boats. Pick: four float points at the hull corners using the water height at each point (pitch and roll come for free), drag that is strong sideways and light forwards, thrust at the stern, rudder turning that scales with water flow (speed plus throttle wash, so a stopped boat barely turns), and planing lift that raises the bow while getting up to speed then levels it. Jetski leans into turns. Alternative: per-triangle hull model from the Game Developer article; rejected for now, costs CPU per boat and needs porpoising fixes.
+6. Boats. Pick: first add cheap waves (one shared formula for the water shader and the physics), then four float points at the hull corners using the wave height at each point, drag that is strong sideways and light forwards, thrust at the stern, rudder turning that scales with water flow (speed plus throttle wash, so a stopped boat barely turns), and planing lift that raises the bow while getting up to speed then levels it. Jetski leans into turns. Alternative: per-triangle hull model from the Game Developer article; rejected for now, costs CPU per boat and needs porpoising fixes.
 7. Planes. Pick: keep the CharacterBody (landing and collision code stays) but move velocity by forces: thrust, lift from speed and nose angle with a stall past a set angle, drag, gravity, so climbs cost speed and dives gain it. Per-aircraft profiles (takeoff speed, top speed, roll and pitch rates, stall angle) for the airliner jet, prop plane, F-22, Spitfire and hovercar. Assists: auto-level when the stick is released, stall warning with a gentle nose-drop recovery, roll makes the plane turn. Limits on pitch and bank lifted for the F-22 and Spitfire so loops and rolls work. Alternative: full rigid-body flight; rejected for now, rewrites landing and collision.
 
 Helicopter is not in Will's list; it is a candidate part 8 (tilt to move, momentum) if he wants it.
+
+## Review (2026-12-21, independent reviewer on the plan)
+
+Changed after review: waves added as their own task (water was flat); police boats and helicopters split out as new units needing Will's OK; plane and helicopter rumble bug noted; dead zones moved to one place so they don't stack; existing speed-steering reused; PS4 buttons named with Godot's enums and a no-clash test per vehicle; PawnInput gains pitch/roll/yaw/climb; bike physics lean capped at 25 degrees with the full lean shown on the rider; car impact code extracted to keep files under 1k lines; aircraft scan at 4 Hz for pedestrian reactions; typed flight state.
 
 ## Order
 
