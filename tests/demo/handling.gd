@@ -46,6 +46,13 @@ const CLASS_GRIP_G := {
 	"pickup": [0.62, 0.78], "heavy": [0.45, 0.65],
 }
 const WET_GRIP_RATIO := [0.60, 0.80] # wet steady grip / dry steady grip
+## Average braking from the brake marker to a stop, dry, per class. Real street cars with ABS:
+## sports ~1.1 g, sedans ~0.95, muscle ~0.9, pickups ~0.85, buses and motorhomes ~0.6.
+## Before 2026-12-21 every car braked at ~1.1 g and the bus at 1.37 g.
+const CLASS_BRAKE_G := {
+	"sports": [1.02, 1.25], "sedan": [0.86, 1.02], "muscle": [0.80, 0.98],
+	"pickup": [0.76, 0.92], "heavy": [0.50, 0.70],
+}
 var _dry_grip := {}
 const ACCEL_TOL := 0.15
 const TOP_TOL := 0.05
@@ -393,6 +400,11 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 			out["brake"] = {"from_kmh": v0 * KMH, "distance_m": d, "seconds": bticks / 60.0,
 				"avg_g": (v0 * v0) / maxf(2.0 * d, 0.01) / G, "heading_drift_deg": rad_to_deg(max_yaw_drift),
 				"stopped_before_runway_end": v.global_position.x < RUNWAY_END_X}
+			var bg: float = (v0 * v0) / maxf(2.0 * d, 0.01) / G
+			if wet < 0.5 and CLASS_BRAKE_G.has(label):
+				var bb: Array = CLASS_BRAKE_G[label]
+				_report.check(bg >= float(bb[0]) and bg <= float(bb[1]), "handling.class_brake",
+					"%s brakes at %.2f g, outside the %s band %.2f-%.2f" % [case, bg, label, float(bb[0]), float(bb[1])], {"avg_g": bg})
 			_report.check(v.global_position.x < RUNWAY_END_X, "handling.brake", case + " ran off the runway end",
 				{"x": v.global_position.x})
 			_report.check(rad_to_deg(max_yaw_drift) < MAX_BRAKE_SWING_DEG, "handling.brake_swing",

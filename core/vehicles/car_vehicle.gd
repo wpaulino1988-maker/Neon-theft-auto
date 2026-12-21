@@ -226,6 +226,7 @@ func calculate_brake_force() -> void:
 	if _class_grip_applied and _class_grip > 0.0:
 		max_brake_force /= _class_grip
 		max_handbrake_force /= _class_grip
+	max_brake_force *= CarSpecAndModHelper.class_brake(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
 	max_handbrake_force *= _handbrake_bias_comp
 
 func _ensure_handling_config() -> void:

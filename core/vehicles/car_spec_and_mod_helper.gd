@@ -88,6 +88,13 @@ const CLASS_LATERAL_GRIP := {
 }
 
 
+## Multiplier on brake force per class, so street cars stop like their kind: sports ~1.1 g,
+## sedan ~0.95, muscle ~0.9, pickup ~0.85, heavy ~0.6 (tests/demo/handling.gd).
+const CLASS_BRAKE := {
+	"sports": 1.0, "sedan": 0.86, "muscle": 0.81, "pickup": 0.75, "heavy": 0.61,
+}
+
+
 ## Handling class of a car. Cars outside the table fall back by catalog category and style.
 static func class_of(id: String, cat: String = "car", car_style: String = "") -> String:
 	if CAR_CLASSES.has(id):
@@ -99,6 +106,11 @@ static func class_of(id: String, cat: String = "car", car_style: String = "") ->
 	if id in EXOTIC_IDS or car_style in ["hyper", "f1"]:
 		return "sports"
 	return "sedan"
+
+
+## Multiplier on brake force for a handling class (1.0 for an unknown class).
+static func class_brake(cls: String) -> float:
+	return float(CLASS_BRAKE.get(cls, 1.0))
 
 
 ## Multiplier on the tyres' sideways grip for a handling class (1.0 for an unknown class).
