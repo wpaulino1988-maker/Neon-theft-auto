@@ -30,6 +30,14 @@ const PANIC_RADIUS := {
 }
 
 var _peds: Array[PedestrianAgent] = []
+## Task 1.11: a plane passing low makes people near it scatter. One scan a quarter second
+## around the player's aircraft, not a check per pedestrian.
+const FLYOVER_SCAN_S := 0.25
+const FLYOVER_HEIGHT_M := 30.0
+const FLYOVER_RADIUS_M := 40.0
+const FLYOVER_MIN_MPS := 15.0
+var _flyover_timer := 0.0
+var flyover_scares := 0 # tests read this
 var _hurry := 1.0
 var _pool: NodePool = null
 var _factory_idx: int = 0
@@ -127,6 +135,12 @@ func _release_ped(ped: PedestrianAgent) -> void:
 func _process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
+	_flyover_timer += delta
+	if _flyover_timer >= FLYOVER_SCAN_S:
+		_flyover_timer = 0.0
+		var pawn := GameSession.active_pawn as Node3D
+		if low_flyover(pawn):
+			flyover_scares += panic_at(pawn.global_position, FLYOVER_RADIUS_M)
 	_lod_timer += delta
 	_timer += delta
 	if _timer >= 1.5:
@@ -263,3 +277,14 @@ func get_pool_stats() -> Dictionary:
 		"t0": t0,
 		"t1": t1,
 	}
+
+
+## True when the pawn is a plane in the air, moving, and under 30 m above the ground.
+static func low_flyover(pawn: Node3D) -> bool:
+	if not (pawn is PlaneVehicle) or not is_instance_valid(pawn):
+		return false
+	var plane := pawn as PlaneVehicle
+	if plane.flight.on_ground or plane.velocity.length() < FLYOVER_MIN_MPS:
+		return false
+	var p := plane.global_position
+	return p.y - WorldRegistry.get_terrain_height(p.x, p.z) < FLYOVER_HEIGHT_M

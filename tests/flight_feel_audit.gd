@@ -259,6 +259,18 @@ func _ready() -> void:
 	_check(absf(drift[0.0]) < 2.0, "in still air a level plane holds its line (%.1f m sideways in 3 s)" % drift[0.0])
 	_check(drift[10.0] > 20.0, "a 10 m/s cross wind carries the plane sideways (%.1f m in 3 s)" % drift[10.0])
 
+	# Task 1.11: only a low, moving, airborne plane scares people.
+	var fp := _plane("prop_plane", Vector3(5000.0, 20.0, 0.0))
+	_airborne(fp, fp.global_position, 40.0)
+	var low := PedestrianManager.low_flyover(fp)
+	fp.global_position.y = 200.0
+	var high := PedestrianManager.low_flyover(fp)
+	fp.flight.on_ground = true
+	fp.global_position.y = 2.0
+	var taxi := PedestrianManager.low_flyover(fp)
+	fp.queue_free()
+	_check(low and not high and not taxi, "a plane passing under 30 m scares people; high up or on the runway it doesn't (low %s, high %s, taxi %s)" % [low, high, taxi])
+
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	print("[FLIGHT] ", _r)
