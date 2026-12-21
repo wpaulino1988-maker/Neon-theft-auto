@@ -399,7 +399,8 @@ func _process(delta: float) -> void:
 			_finish_reload(w)
 
 	# In a plane L1/R1 and Q/E work the rudder, so they don't switch weapons there.
-	var flying := GameSession.player != null and GameSession.player.get("current_vehicle") is PlaneVehicle
+	var cv: Variant = GameSession.player.get("current_vehicle") if GameSession.player != null else null
+	var flying := cv is PlaneVehicle or cv is HelicopterVehicle # L1/R1 fly the aircraft
 	if flying:
 		pass
 	elif Input.is_action_just_pressed("weapon_next"):

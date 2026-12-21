@@ -23,7 +23,7 @@ const STICKS := {
 	&"bike": ["Left stick: steer", "R2: throttle", "L2: brake / reverse"],
 	&"boat": ["Left stick: rudder", "R2: forward", "L2: reverse"],
 	&"air": ["Left stick: pitch and roll (pull back to climb)", "R2 / L2: throttle up / down", "L1 / R1 or Q / E: rudder"],
-	&"heli": ["Left stick: tilt to move", "Right stick: turn", "R2 / L2: climb / descend"],
+	&"heli": ["Left stick: tilt forward and back, turn", "L1 / R1 or Q / E: tilt sideways", "R2 / L2: climb / descend"],
 }
 const KIND_NAMES := {&"car": "Cars", &"bike": "Bikes", &"boat": "Boats", &"air": "Planes", &"heli": "Helicopters"}
 const RUDDER_PAD := [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]
@@ -48,7 +48,7 @@ static func clashes(kind: StringName) -> PackedStringArray:
 				id = "key:%d" % (k.physical_keycode if k.physical_keycode != 0 else k.keycode)
 			if id != "":
 				_claim(by_input, id, str(e[1]), str(action), out)
-	if kind == &"air":
+	if kind == &"air" or kind == &"heli":
 		for b: int in RUDDER_PAD:
 			_claim(by_input, "pad:%d" % b, "rudder", "rudder", out)
 		for k: int in RUDDER_KEYS:

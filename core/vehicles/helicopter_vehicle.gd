@@ -21,6 +21,15 @@ var _visual: Node3D = null
 var _yaw := 0.0
 var _npc_sensor: VehicleNpcHitSensor = null
 var _water_t := 0.0 # Task 1.10: seconds in the water (it sinks like a car)
+## Task 1.8 (Will, 2026-12-21: "finish the helicopter work"): tilt to move with momentum. The
+## stick tilts the body; the rotor's thrust, tilted with it, pushes the helicopter that way, so
+## speed builds and fades instead of snapping to the stick. L1/R1 (Q/E) tilt it sideways.
+var tilt := Vector2.ZERO # x: nose down (+, forward), y: lean right (+), in radians
+const MAX_TILT := 0.38 # about 22 degrees
+const TILT_RESPONSE := 3.0 # 1/s, how fast the body follows the stick
+const HOVER_ASSIST := 0.35 # stick let go: the body leans back a little against the drift
+const THRUST_GAIN := 3.5 # game value: real rotor thrust at this tilt would take far longer to get going
+const G := 9.81
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -229,17 +238,34 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 	var pitch_in: float = -cmd.move_vec.y
 	var yaw_in: float = cmd.steer
+	var strafe_in: float = cmd.yaw
 	var climb_in: float = (cmd.trigger_r - cmd.trigger_l) if (cmd.trigger_r > 0.05 or cmd.trigger_l > 0.05) else ((1.0 if (cmd.jump_pressed or cmd.sprint) else 0.0) - (1.0 if cmd.crouch_pressed else 0.0))
 
 	_yaw += yaw_in * 1.65 * delta
 	rotation.y = _yaw
-
 	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
-	var target_h := fwd * (pitch_in * max_horiz_speed)
-	velocity.x = lerpf(velocity.x, target_h.x, 2.2 * delta)
-	velocity.z = lerpf(velocity.z, target_h.z, 2.2 * delta)
+	var right := fwd.cross(Vector3.UP)
+	var h := Vector3(velocity.x, 0.0, velocity.z)
+	var acc := tilt_step(Vector2(pitch_in, strafe_in), Vector2(h.dot(fwd), h.dot(right)), delta)
+	h += (fwd * acc.x + right * acc.y) * delta
+	velocity.x = h.x
+	velocity.z = h.z
 	velocity.y = lerpf(velocity.y, climb_in * max_climb_speed, 3.2 * delta)
 
-	_visual.rotation.x = lerpf(_visual.rotation.x, pitch_in * 0.24, 4.0 * delta)
-	_visual.rotation.z = lerpf(_visual.rotation.z, yaw_in * 0.22, 4.0 * delta)
+	_visual.rotation.x = tilt.x
+	_visual.rotation.z = tilt.y + yaw_in * 0.12
 	move_and_slide()
+
+
+## One step of tilt flying: the body leans toward the stick (or, let go, a little against the
+## drift), and the tilted rotor thrust minus drag gives the acceleration along forward (x) and
+## right (y). Drag is sized so full tilt holds max_horiz_speed.
+func tilt_step(stick: Vector2, vel_fr: Vector2, delta: float) -> Vector2:
+	var want := stick * MAX_TILT
+	if absf(stick.x) < 0.05:
+		want.x = -clampf(vel_fr.x / max_horiz_speed, -1.0, 1.0) * MAX_TILT * HOVER_ASSIST
+	if absf(stick.y) < 0.05:
+		want.y = -clampf(vel_fr.y / max_horiz_speed, -1.0, 1.0) * MAX_TILT * HOVER_ASSIST
+	tilt = tilt.lerp(want, 1.0 - exp(-TILT_RESPONSE * delta))
+	var drag_k := G * tan(MAX_TILT) * THRUST_GAIN / max_horiz_speed
+	return Vector2(G * tan(tilt.x), G * tan(tilt.y)) * THRUST_GAIN - vel_fr * drag_k
