@@ -89,6 +89,42 @@ func _ready() -> void:
 	_check(hap.last_engine.x > 0.0, "a flying plane or helicopter gives an engine rumble (%.3f)" % hap.last_engine.x)
 	plane.queue_free()
 
+	# Task 1.13: each kind feels different.
+	var car_m := VehicleHaptics.engine_mix(&"car", "", 20.0, 0.0)
+	var bike_m := VehicleHaptics.engine_mix(&"bike", "", 20.0, 0.0)
+	var jet_m := VehicleHaptics.engine_mix(&"plane", "f22_raptor", 60.0, 0.0)
+	var prop_m := VehicleHaptics.engine_mix(&"plane", "supermarine_spitfire", 60.0, 0.0)
+	var heli_a := VehicleHaptics.engine_mix(&"heli", "", 20.0, 0.0)
+	var heli_b := VehicleHaptics.engine_mix(&"heli", "", 20.0, 0.0625)
+	_check(bike_m.x < car_m.x, "a bike hums lighter than a car at the same speed (%.3f < %.3f)" % [bike_m.x, car_m.x])
+	_check(jet_m.y > 0.0 and car_m.y == 0.0, "aircraft add a steady low rumble that cars don't")
+	_check(prop_m.x > jet_m.x, "propeller planes buzz on top of the jet's rumble (%.3f > %.3f)" % [prop_m.x, jet_m.x])
+	_check(absf(heli_a.y - heli_b.y) > 0.01, "the helicopter rumble throbs with the rotor")
+
+	var pl := VehicleSpawner.spawn(self, "prop_plane", Vector3(0.0, 300.0, 600.0), 0.0) as PlaneVehicle
+	pl.flight.on_ground = false
+	pl.velocity = Vector3(0.0, -3.0, 40.0)
+	hap.tick(pl, 1.0 / 60.0)
+	hap.tick(pl, 1.0 / 60.0)
+	Gamepad._pulses.clear()
+	pl.flight.on_ground = true
+	pl.velocity = Vector3(0.0, 0.0, 40.0)
+	hap.tick(pl, 1.0 / 60.0)
+	_check(hap.touchdowns == 1 and Gamepad._pulses.size() == 1, "a plane touching down gives one thump (%d)" % hap.touchdowns)
+	pl.queue_free()
+
+	var boat := VehicleSpawner.spawn(self, "speedboat", Vector3(0.0, 300.0, -600.0), 0.0) as RigidBody3D
+	boat.freeze = true
+	boat.linear_velocity = Vector3(0.0, -1.0, 12.0)
+	hap.tick(boat, 1.0 / 60.0)
+	hap.tick(boat, 1.0 / 60.0)
+	Gamepad._pulses.clear()
+	var hits_before := hap.impacts
+	boat.linear_velocity = Vector3(0.0, 1.0, 12.0)
+	hap.tick(boat, 1.0 / 60.0)
+	_check(hap.wave_hits == 1 and Gamepad._pulses.size() == 1 and hap.impacts == hits_before, "a boat slapping a wave taps the pad, and isn't counted as a crash")
+	boat.queue_free()
+
 	# Pad Haptics off: the mixer takes no new pulses and stops vibrating.
 	Gamepad.set_haptics(false)
 	Gamepad._pulses.clear()
