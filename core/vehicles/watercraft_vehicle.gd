@@ -18,6 +18,8 @@ var hp := 700.0
 var wrecked := false
 var _sub_depth := 0.0
 var _size_m := Vector3(2.4, 1.25, 6.2)
+var _last_throttle := 0.0
+var _last_steer := 0.0
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -26,7 +28,8 @@ func _ready() -> void:
 		mass = 12000.0
 	else:
 		mass = 950.0 if craft_kind == "speedboat" else (320.0 if craft_kind == "jetski" else 1600.0)
-	linear_damp = 1.4
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE # the project's default damping would add a
+	linear_damp = 0.0 # hidden drag; water drag is applied per direction in _physics_process (HullForces)
 	angular_damp = 3.2
 	_build_hull()
 	WorldRegistry.register_vehicle(self)
@@ -116,6 +119,7 @@ func enter_seat(actor: Node3D) -> void:
 	if wrecked:
 		return
 	driver = actor
+	freeze = false
 	can_sleep = false
 	sleeping = false
 
@@ -146,13 +150,16 @@ func _physics_process(_delta: float) -> void:
 
 	var surf_y: float = WorldRegistry.get_water_level_at(global_position)
 	if is_finite(surf_y):
-		var target_y := surf_y - (0.25 if craft_kind != "submarine" else _sub_depth)
-		var depth := target_y - global_position.y
+		var draft := 0.25 if craft_kind != "submarine" else _sub_depth
+		var target_y := surf_y - draft
+		var rest_y := target_y # the float springs carry the hull's weight at this height
 		if driver == null or wrecked:
 			var far_away := is_instance_valid(GameSession.active_pawn) and global_position.distance_squared_to(GameSession.active_pawn.global_position) > 160.0 * 160.0
 			var upright := global_transform.basis.y.y > 0.96
-			if far_away or (upright and absf(depth) < 0.06 and linear_velocity.length_squared() < 0.01 and angular_velocity.length_squared() < 0.01):
-				global_position.y = target_y
+			var still := linear_velocity.length_squared() < 0.04 and angular_velocity.length_squared() < 0.04
+			if far_away:
+				freeze = false
+				global_position.y = rest_y
 				rotation.x = 0.0
 				rotation.z = 0.0
 				linear_velocity = Vector3.ZERO
@@ -160,10 +167,43 @@ func _physics_process(_delta: float) -> void:
 				can_sleep = true
 				sleeping = true
 				return
-		apply_central_force(Vector3(0.0, depth * mass * 16.0 - linear_velocity.y * mass * 2.5, 0.0))
-		# Self-righting buoyancy torque
-		var up := global_transform.basis.y
-		apply_torque(up.cross(Vector3.UP) * mass * 1.6)
+			if freeze or (upright and absf(rest_y - global_position.y) < 0.12 and still and craft_kind != "submarine"):
+				# Parked near the player: bob on the waves without physics (Task 1.6).
+				if not freeze:
+					freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+					freeze = true
+				var wy := WorldRegistry.get_water_height_at(global_position)
+				global_position.y = (wy if is_finite(wy) else surf_y) - draft
+				return
+		_apply_hull_forces(draft)
+
+## Buoyancy at four corners on the waves, directional water drag, bow lift and bank (Task 1.6).
+func _apply_hull_forces(draft: float) -> void:
+	var b := global_transform.basis
+	var per := mass / 4.0
+	for lp: Vector3 in HullForces.float_points(_size_m):
+		var wp := global_transform * lp
+		var wy := WorldRegistry.get_water_height_at(wp) if craft_kind != "submarine" else WorldRegistry.get_water_level_at(wp)
+		if not is_finite(wy):
+			continue
+		var keel_y := wp.y - (b * Vector3(0.0, lp.y, 0.0)).y
+		var d := (wy - draft) - keel_y
+		var pv := linear_velocity + angular_velocity.cross(wp - global_position)
+		# Each point carries its share of the weight at its waterline (the old single spring sat the
+		# hull 0.6 m low while driven, a jetski almost under); a point out of the water pushes nothing.
+		var lift := maxf(0.0, (d * HullForces.BUOY_K + 9.81) * per) - pv.y * per * HullForces.BUOY_DAMP
+		apply_force(Vector3(0.0, lift, 0.0), wp - global_position)
+	var v_local := b.inverse() * linear_velocity
+	var drag := HullForces.drag_local(v_local, HullForces.fwd_drag_k(HullForces.drive_profile(model_id, craft_kind))) * mass
+	apply_central_force(b * drag)
+	# Keep a gentle self-righting so a capsized hull comes back upright.
+	apply_torque(b.y.cross(Vector3.UP) * mass * 1.6)
+	if driver != null and not wrecked:
+		var speed := absf(v_local.z)
+		var hump := HullForces.planing_hump(speed, _last_throttle)
+		apply_torque(HullForces.trim_torque(b, angular_velocity, hump, mass, _size_m))
+		var bank := HullForces.bank_target(_last_steer, speed, craft_kind == "jetski")
+		apply_torque(HullForces.bank_torque(b, angular_velocity, bank, mass, _size_m))
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:
@@ -181,10 +221,14 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		elif cmd.jump_pressed:
 			_sub_depth = clampf(_sub_depth - 4.0 * delta, 0.2, 16.0)
 
-	var thrust_ratio := 14.0 if model_id == "boat_fishing_ship" else (34.0 if craft_kind == "jetski" else 28.0)
-	var thrust := thrust_ratio * mass
+	var thrust := float(HullForces.drive_profile(model_id, craft_kind)["accel"]) * mass
 	apply_central_force(global_transform.basis.z * throttle * thrust)
-	apply_torque(Vector3(0.0, steer * mass * 5.2, 0.0))
+	# The rudder needs water flowing past it: a stopped boat barely turns (Task 1.6).
+	var fwd_speed := linear_velocity.dot(global_transform.basis.z)
+	var flow := HullForces.rudder_flow(fwd_speed, throttle)
+	apply_torque(Vector3(0.0, steer * mass * HullForces.RUDDER_K * flow, 0.0))
+	_last_throttle = throttle
+	_last_steer = steer
 
 
 ## Engine sound profile (Will's per-vehicle audio v3). The Mini-Sub is a craft_kind, not a

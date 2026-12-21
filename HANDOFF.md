@@ -33,6 +33,8 @@ Stand-in rule for Will's laptop (Will, 2026-12-21: "Yes, use that rule"), becaus
 
 ### Decisions for Will
 
+- Boat pull (Task 1.6, 2026-12-21): boats now take about 2.4 s to reach 12 m/s (speedboat) instead of under 1 s, with the same top speeds, so the bow can rise like a real hull. If it feels slow, raise `accel` in `HullForces.drive_profile`.
+
 - Shop names from real brands (HKS, APEXi, Cusco, Tein, Drift HQ): fine in a private game; if the game is ever released, real brand names would need each company's permission. Fallback parody names if needed: HKX Power, Apex Eye, Kusco, Tien, Drift Base.
 
 ## Preserve (Do-Not-Break Invariants)
