@@ -7,11 +7,11 @@ extends Node3D
 ## - Dynamic speed FOV and trauma-based screen shake.
 
 @export_group("Dynamic Driving Camera")
-@export var max_speed_fov_boost: float = 14.0
+@export var max_speed_fov_boost: float = CameraChaseMath.MAX_SPEED_FOV_BOOST
 @export var fov_max_speed_mps: float = 55.0
 @export var look_ahead_distance: float = 1.8
 @export var look_ahead_speed_mps: float = 40.0
-@export var yaw_follow_stiffness: float = 6.0
+@export var yaw_follow_stiffness: float = CameraChaseMath.CHASE_YAW_STIFFNESS
 @export var reverse_lookback_delay: float = 0.6
 @export var reverse_lookback_offset: float = 1.4
 

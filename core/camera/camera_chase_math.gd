@@ -8,6 +8,9 @@ const FAR_MEDIUM := 1400.0
 const FAR_HIGH := 2400.0
 const ORBIT_AUTO_FOLLOW_DELAY := 1.2
 const DEFAULT_VEHICLE_PITCH := -0.22
+## Chase camera weight (Milestone 1 Task 1.5), used as CameraRig's defaults.
+const CHASE_YAW_STIFFNESS := 64.0 # settles a 90 deg swing in about half a second (was 6.0: 59% left at 0.6 s)
+const MAX_SPEED_FOV_BOOST := 8.0 # was 14.0, which stretched the screen edges at speed
 
 
 static func compute_far_clip(quality: String) -> float:

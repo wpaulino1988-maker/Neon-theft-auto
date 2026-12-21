@@ -222,13 +222,19 @@ func _nearest_wall(v: RigidBody3D) -> Vector3:
 
 ## A crash counts only against something solid in front of the car (a building or wall),
 ## not a kerb, the road under the chassis or a lamp post.
+## A wall, or a low barrier or high kerb the car has stopped against: since the 2026-12-21
+## class grip change the drive to the wall can end against a low barrier first, which is
+## just as much a crash for the camera.
 func _wall_ahead(v: RigidBody3D) -> bool:
 	var fwd := -v.global_basis.z.slide(Vector3.UP).normalized()
-	var from := v.global_position + Vector3(0.0, 0.8, 0.0)
-	var q := PhysicsRayQueryParameters3D.create(from, from + fwd * 4.0, PhysicsLayers.STATIC)
-	q.exclude = [v.get_rid()]
-	var hit := _space.intersect_ray(q)
-	return not hit.is_empty() and absf((hit.get("normal", Vector3.UP) as Vector3).y) < 0.5
+	for h: float in [0.8, 0.2]:
+		var from := v.global_position + Vector3(0.0, h, 0.0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + fwd * 4.0, PhysicsLayers.STATIC)
+		q.exclude = [v.get_rid()]
+		var hit := _space.intersect_ray(q)
+		if not hit.is_empty() and absf((hit.get("normal", Vector3.UP) as Vector3).y) < 0.5:
+			return true
+	return false
 
 
 func _release() -> void:

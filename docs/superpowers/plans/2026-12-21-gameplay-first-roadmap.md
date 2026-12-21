@@ -230,6 +230,8 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 
 - Task 1.4 crashes and kerbs (`crash_audit`, fixtures built in code): a 30 km/h kerb launched a car 0.68 m, now 0.21 m (`CarImpactResponse` limits a sudden suspension kick while grounded); 60 km/h wall stop, guard-rail-height drops and a bike over a kerb already passed. Bike nose dip under hard braking (up to 6.5 deg) and front lift on hard sport-bike launches (up to 10 deg) added on Will's "Add both". Open: ramp-like edges and crests should still launch and land like real life (Will, 2026-12-21), plan sent.
 
+- Task 1.5 camera: yaw follow stiffness 6 -> 64 (a 90 deg swing left 59% at 0.6 s, now settles in about half a second, lags a beat, no overshoot); top-speed widening 14 -> 8 deg (camera_rig_audit 20). The camera stage's crash scene stopped reaching a wall after the part 1 grip change (car ended nose-in against a low barrier); it now counts that stop as the crash. Camera feel is Will's call.
+
 ## Credit and time (2026-12-21)
 
 - Duet credit $354 of the $400 stop: this week covers about Tasks 1.1 and 1.2. The rest of Milestone 1 waits for the weekly credit reset. PC Claude Code sessions use Will's plan, not Duet credit, and can take the PC-only steps (FPS gates, clip baking, look checks).

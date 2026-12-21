@@ -9,7 +9,7 @@ extends Node3D
 ##     and SettingsManager quality far-clip sync.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 16
+const EXPECTED_CHECKS := 19
 
 var _failures: int = 0
 var _checks: int = 0
@@ -46,6 +46,7 @@ func _ready() -> void:
 
 	_audit_camera_chase_math()
 	await _audit_live_camera_rig()
+	_audit_weighted_chase()
 
 	SettingsManager.graphics_quality = prev_q
 	GameSession.camera_rig = prev_rig
@@ -180,3 +181,30 @@ func _audit_live_camera_rig() -> void:
 	bike.free()
 	rig.free()
 	await get_tree().process_frame
+
+
+## Part 5 (Milestone 1 Task 1.5): the chase camera swings round a beat late on a hard turn and
+## settles within 0.6 s without a big overshoot, and the view widens at most 8 degrees at speed.
+func _audit_weighted_chase() -> void:
+	var k: float = CameraChaseMath.CHASE_YAW_STIFFNESS
+	var fwd := Vector3(0.0, 0.0, -1.0) # the car points along -Z: follow yaw 0
+	var yaw := deg_to_rad(90.0) # camera 90 deg off, as after a hard turn
+	var vel := 0.0
+	var pitch := CameraChaseMath.DEFAULT_VEHICLE_PITCH
+	var err_06 := 1.0
+	var overshoot := 0.0
+	var lag_first_frame := 0.0
+	for i in 120:
+		var r: Dictionary = CameraChaseMath.step_yaw_follow(yaw, vel, pitch, fwd, Vector3.ZERO, 0.0, 20.0, 2.0, k, 1.0 / 60.0)
+		yaw = float(r["yaw"])
+		vel = float(r["yaw_vel"])
+		pitch = float(r["pitch"])
+		if i == 0:
+			lag_first_frame = rad_to_deg(yaw)
+		if i == 35:
+			err_06 = absf(rad_to_deg(yaw)) / 90.0
+		overshoot = maxf(overshoot, -rad_to_deg(yaw) / 90.0)
+	_check(err_06 < 0.10, "camera settles within 0.6 s after a hard turn (%.0f%% left)" % (err_06 * 100.0))
+	_check(overshoot < 0.15 and lag_first_frame > 80.0, "camera lags a beat and doesn't overshoot (%.0f%% over, %.0f deg first frame)" % [overshoot * 100.0, lag_first_frame])
+	var top: Dictionary = CameraChaseMath.compute_target_fov(70.0, 200.0, 55.0, CameraChaseMath.MAX_SPEED_FOV_BOOST, 0.0)
+	_check(float(top["fov"]) - 70.0 <= 8.0 + 0.001, "view widens at most 8 deg at top speed (%.1f)" % (float(top["fov"]) - 70.0))
