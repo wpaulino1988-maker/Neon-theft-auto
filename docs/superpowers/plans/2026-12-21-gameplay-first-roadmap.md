@@ -226,6 +226,8 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 - Shops renamed (`504c980`): Drift HQ, HKS Power, APEXi, Cusco, Tein (signs, mechanics, radio).
 - Task 1.2b drift package (`6514e55`, `2f99a2d`): five parts at Drift HQ; drift slide test (61 deg slide caught at 100 deg; stock 4 deg). Part photos listed in `docs/third_party_images.md` for Will's PC to download (replace before any release); later art step: our own part icons.
 
+- Task 1.3 bikes: body and rider lean the real angle, atan(sideways g) up to 45 deg, into the turn (sport bike at 70 km/h: 40 deg at 0.85 g, matching); steering grip cap 9.0 -> 7.0 m/s^2 (cornered at 1.28 g, now about 1.0 g at the limit); L2 is front + rear (80-0 km/h in 22 m, was 18 m), Square / Space is the rear alone (37 m) and a locked rear slides (10 deg at 50 km/h, no fall). Not done: nose dip and front lift (look and feel change, Decisions for Will).
+
 ## Credit and time (2026-12-21)
 
 - Duet credit $354 of the $400 stop: this week covers about Tasks 1.1 and 1.2. The rest of Milestone 1 waits for the weekly credit reset. PC Claude Code sessions use Will's plan, not Duet credit, and can take the PC-only steps (FPS gates, clip baking, look checks).

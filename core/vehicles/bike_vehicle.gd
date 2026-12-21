@@ -38,7 +38,7 @@ const FALLEN_UP_Y := 0.64 # leaning past ~50 deg ...
 const FALLEN_MAX_SPEED_MPS := 1.5 # ... while this slow: the bike has gone over
 const RIDING_COM := Vector3(0.0, -0.35, 0.0)
 const BIKE_DOWN_UP_Y := 0.9 # leaning past ~25 deg while nearly stopped counts as fallen for the flip key
-const MAX_CORNER_ACCEL := 9.0 # m/s^2 (about 0.9 g) a dry tyre holds sideways before the bike slides
+const MAX_CORNER_ACCEL := 7.0 # m/s^2 steering cap; measured about 1.0 g on a sport bike (was 9.0, which cornered at 1.28 g, 2026-12-21)
 const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
 
 @export var display_name := "Apex Street Bike"
@@ -59,6 +59,11 @@ var wrecked := false
 var custom_painted := false
 var _wheels: Array[VehicleWheel3D] = []
 var _visual: Node3D = null
+var extra_lean := 0.0 # radians shown on the body and rider beyond the chassis lean (Task 1.3)
+var _vlean_base := Basis.IDENTITY
+var _vlean_base_set := false
+var _vlean_prev_vel := Vector3.ZERO
+var _vlean_lat := 0.0
 var _size_m := Vector3(0.75, 1.05, 2.2)
 var _base_power := 1950.0
 var _base_max_speed := 48.0
@@ -360,7 +365,7 @@ func get_rider_seat_transform() -> Transform3D:
 	var seat_y := -0.14 if model_id == "scooter" else clampf(_size_m.y * 0.03, -0.02, 0.06)
 	var seat_z := -_size_m.z * 0.30 if model_id == "scooter" else -_size_m.z * 0.14
 	var local_seat := Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0.0, seat_y, seat_z))
-	return global_transform * local_seat
+	return global_transform * Transform3D(Basis(Vector3.BACK, -extra_lean), Vector3.ZERO) * local_seat
 
 func get_telemetry() -> Dictionary:
 	return {
@@ -450,6 +455,34 @@ func _physics_process(delta: float) -> void:
 	if gyro_torque.length_squared() > 720.0 * 720.0:
 		gyro_torque = gyro_torque.normalized() * 720.0
 	apply_torque(gyro_torque)
+	_update_visual_lean(delta)
+
+
+## Shows the lean a real bike holds in a turn, atan(sideways g), on the body and rider; the
+## physics chassis keeps its own smaller lean so the tyres keep their grip (Task 1.3).
+func _update_visual_lean(delta: float) -> void:
+	if _visual == null or delta <= 0.0:
+		return
+	if driver == null:
+		if _vlean_base_set and extra_lean != 0.0:
+			extra_lean = 0.0
+			_visual.transform.basis = _vlean_base
+		return
+	if not _vlean_base_set:
+		_vlean_base = _visual.transform.basis
+		_vlean_base_set = true
+	var fwd := global_basis.z
+	var fwd_flat := Vector3(fwd.x, 0.0, fwd.z)
+	if fwd_flat.length_squared() < 0.0001:
+		return
+	var left := Vector3.UP.cross(fwd_flat.normalized())
+	var lat := (linear_velocity - _vlean_prev_vel).dot(left) / delta
+	_vlean_prev_vel = linear_velocity
+	_vlean_lat = lerpf(_vlean_lat, lat, 1.0 - exp(-5.0 * delta))
+	var target := BikeDynamics.lean_target(_vlean_lat)
+	var physics_roll := asin(clampf(global_basis.y.dot(left), -1.0, 1.0))
+	extra_lean = clampf(target - physics_roll, -0.6, 0.6)
+	_visual.transform.basis = Basis(Vector3.BACK, -extra_lean) * _vlean_base
 
 func _check_ground_recovery(delta: float) -> void:
 	if _ground_recover_cd > 0.0:
@@ -525,11 +558,13 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	steering = move_toward(steering, clampf(steer_target, -0.48, 0.48), bike_steer_rate * delta)
 	var boost := _boost_mult if cmd.sprint else 1.0
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), spd / maxf(1.0, max_speed_mps), 0.0)
+	var wet_b := lerpf(WET_BRAKE_SCALE, 1.0, (_wet_scale - WET_GRIP_SCALE) / (1.0 - WET_GRIP_SCALE))
+	var both_brake := 0.0 # L2 while rolling forward (or R2 while rolling back): front + rear brakes
 	if absf(throttle) > 0.04:
 		var fwd_speed := linear_velocity.dot(global_transform.basis.z)
 		if (throttle > 0.0 and fwd_speed < -1.5) or (throttle < 0.0 and fwd_speed > 1.5):
 			engine_force = 0.0
-			brake = 45.0 * _brake_mult * lerpf(WET_BRAKE_SCALE, 1.0, (_wet_scale - WET_GRIP_SCALE) / (1.0 - WET_GRIP_SCALE))
+			both_brake = absf(throttle)
 		else:
 			brake = 0.0
 			var launch_mult := 1.0 + 0.28 * clampf(1.0 - spd / 12.0, 0.0, 1.0)
@@ -537,5 +572,14 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	else:
 		engine_force = 0.0
 		brake = 4.0 * _brake_mult
-	if cmd.handbrake or cmd.jump_pressed:
-		brake = 38.0 * _brake_mult * lerpf(WET_BRAKE_SCALE, 1.0, (_wet_scale - WET_GRIP_SCALE) / (1.0 - WET_GRIP_SCALE))
+	var rear_button := cmd.handbrake or cmd.jump_pressed
+	for rw: VehicleWheel3D in _wheels:
+		if is_instance_valid(rw) and not rw.use_as_steering:
+			rw.wheel_friction_slip = _base_grip * _wet_scale * (BikeDynamics.REAR_LOCK_GRIP if rear_button and spd > 3.0 else 1.0)
+	if both_brake > 0.0 or rear_button:
+		# Per-wheel brakes (Task 1.3): L2 is front + rear, Square / Space is the rear alone.
+		var split := BikeDynamics.brake_split(both_brake, rear_button, _brake_mult * wet_b)
+		brake = 0.0
+		for w: VehicleWheel3D in _wheels:
+			if is_instance_valid(w):
+				w.brake = split.x if w.use_as_steering else split.y

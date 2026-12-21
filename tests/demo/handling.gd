@@ -120,6 +120,11 @@ func run(main: MainBootstrapper, report: Report) -> void:
 		for wet: float in [0.0, 1.0]:
 			_wet = wet
 			await _measure(str(spec[0]), str(spec[1]), str(spec[2]), wet)
+	# Part 3 bikes: lean from the real cornering force, front+rear brakes on L2 stop harder
+	# than the rear brake alone, and the rear brake slides the back without a fall.
+	if filter.is_empty() or "bike" in filter:
+		_wet = 0.0
+		await _bike_feel("motorcycle_sport")
 	# Part 2b drift package: a handbrake flick at 50 km/h then countersteer. With every drift
 	# part the slide must open past 25 deg and be caught short of a spin; stock slides less.
 	if filter.is_empty() or "drift" in filter:
@@ -130,6 +135,137 @@ func run(main: MainBootstrapper, report: Report) -> void:
 		report.check(float(drift.get("peak_slide_deg", 0.0)) > 25.0, "handling.drift_slide", "drift car slide %.0f deg (needs > 25)" % float(drift.get("peak_slide_deg", 0.0)), drift)
 		report.check(absf(float(drift.get("yaw_total_deg", 999.0))) < 180.0, "handling.drift_catch", "drift car spun %.0f deg (must stay under 180)" % float(drift.get("yaw_total_deg", 999.0)), drift)
 		report.check(float(drift.get("peak_slide_deg", 0.0)) > float(stock.get("peak_slide_deg", 0.0)), "handling.drift_vs_stock", "drift parts should slide more than stock", {"stock": stock, "drift": drift})
+
+
+func _bike_speed_up(v: RigidBody3D, kmh: float) -> void:
+	var tree := _main.get_tree()
+	var dir := _forward(v)
+	Input.action_press("move_forward")
+	var ticks := 0
+	while ticks < 60 * 12 and is_instance_valid(v) and v.linear_velocity.dot(dir) * KMH < kmh:
+		_hold_wetness()
+		await tree.physics_frame
+		ticks += 1
+	Input.action_release("move_forward")
+
+
+func _bike_body_lean_deg(v: RigidBody3D) -> float:
+	var body := v.get("_visual") as Node3D
+	var up: Vector3 = body.global_basis.orthonormalized().y if body != null else v.global_basis.y
+	return rad_to_deg(acos(clampf(up.dot(Vector3.UP), -1.0, 1.0)))
+
+
+func _bike_feel(model_id: String) -> void:
+	var tree := _main.get_tree()
+	var player := _main.player
+	var out := {}
+	# --- Lean in a steady right turn at 70 km/h ---
+	var v := _spawn(model_id, "bike", STEER_START)
+	if v == null:
+		return
+	if v.get("_visual") == null:
+		var stub := Node3D.new()
+		v.add_child(stub)
+		v.set("_visual", stub)
+	for t in SETTLE:
+		_hold_wetness()
+		await tree.physics_frame
+	player.enter_vehicle(v)
+	await _bike_speed_up(v, 70.0)
+	var straight_lean := _bike_body_lean_deg(v)
+	Input.action_press("move_forward")
+	Input.action_press("move_right")
+	var prev_vel := v.linear_velocity
+	var lat_sum := 0.0
+	var lean_sum := 0.0
+	var lean_right_sum := 0.0 # in a right turn the bike must lean right (into the turn)
+	var n := 0
+	var fell := false
+	for t in 150:
+		_hold_wetness()
+		await tree.physics_frame
+		if not is_instance_valid(v):
+			fell = true
+			break
+		var right := _forward(v).cross(Vector3.UP).normalized()
+		var lat := (v.linear_velocity - prev_vel).dot(right) * 60.0 / G # signed: wobble averages out
+		prev_vel = v.linear_velocity
+		if t >= 90:
+			lat_sum += lat
+			lean_sum += _bike_body_lean_deg(v)
+			var bb := v.get("_visual") as Node3D
+			var bup: Vector3 = bb.global_basis.orthonormalized().y if bb != null else v.global_basis.y
+			lean_right_sum += bup.dot(right)
+			n += 1
+		if v.get("_fallen") == true:
+			fell = true
+	Input.action_release("move_right")
+	Input.action_release("move_forward")
+	var lat_g := absf(lat_sum / maxf(1.0, float(n)))
+	var lean := lean_sum / maxf(1.0, float(n))
+	out["turn"] = {"lat_g": lat_g, "lean_deg": lean, "physics_expected_deg": rad_to_deg(atan(lat_g)), "straight_lean_deg": straight_lean, "fell": fell}
+	await _finish(v)
+	_report.check(lean_right_sum > 0.0, "handling.bike_lean_in", "%s leans out of the turn" % model_id, out["turn"])
+	_report.check(not fell, "handling.bike_upright", "%s fell over in a steady turn" % model_id, out["turn"])
+	_report.check(straight_lean < 2.0, "handling.bike_straight", "%s leans %.1f deg riding straight" % [model_id, straight_lean], out["turn"])
+	_report.check(lean >= 20.0 and lean <= 46.0 and absf(lean - rad_to_deg(atan(lat_g))) < 10.0, "handling.bike_lean",
+		"%s leans %.0f deg at %.2f g (a real bike leans %.0f)" % [model_id, lean, lat_g, rad_to_deg(atan(lat_g))], out["turn"])
+	# --- Brakes from 80 km/h: L2 (front + rear) against the rear brake alone ---
+	var dists := {}
+	for mode: String in ["both", "rear"]:
+		var b := _spawn(model_id, "bike", START)
+		if b == null:
+			return
+		for t in SETTLE:
+			_hold_wetness()
+			await tree.physics_frame
+		player.enter_vehicle(b)
+		await _bike_speed_up(b, 80.0)
+		var dir := _forward(b)
+		var from := b.global_position
+		Input.action_press("move_back" if mode == "both" else "handbrake")
+		var ticks := 0
+		while ticks < 60 * 12 and is_instance_valid(b) and b.linear_velocity.dot(dir) > 0.5:
+			_hold_wetness()
+			await tree.physics_frame
+			ticks += 1
+		Input.action_release("move_back")
+		Input.action_release("handbrake")
+		dists[mode] = (b.global_position - from).dot(dir) if is_instance_valid(b) else -1.0
+		await _finish(b)
+	out["brakes"] = dists
+	_report.check(float(dists.get("both", 999.0)) > 0.0 and float(dists["both"]) < float(dists.get("rear", 0.0)) * 0.8, "handling.bike_brakes",
+		"%s L2 stop %.0f m should be well short of the rear-brake stop %.0f m" % [model_id, float(dists.get("both", -1.0)), float(dists.get("rear", -1.0))], dists)
+	# --- Rear brake slide at 50 km/h ---
+	var r := _spawn(model_id, "bike", STEER_START)
+	if r == null:
+		return
+	for t in SETTLE:
+		_hold_wetness()
+		await tree.physics_frame
+	player.enter_vehicle(r)
+	await _bike_speed_up(r, 50.0)
+	Input.action_press("handbrake")
+	Input.action_press("move_right")
+	var peak_slide := 0.0
+	var slide_fell := false
+	for t in 60:
+		_hold_wetness()
+		await tree.physics_frame
+		if not is_instance_valid(r):
+			slide_fell = true
+			break
+		var flat := Vector3(r.linear_velocity.x, 0.0, r.linear_velocity.z)
+		if flat.length() > 3.0:
+			peak_slide = maxf(peak_slide, rad_to_deg(_forward(r).angle_to(flat.normalized())))
+		if r.get("_fallen") == true:
+			slide_fell = true
+	Input.action_release("handbrake")
+	Input.action_release("move_right")
+	out["rear_slide"] = {"peak_slide_deg": peak_slide, "fell": slide_fell}
+	await _finish(r)
+	_report.check(peak_slide > 6.0 and not slide_fell, "handling.bike_rear_slide", "%s rear brake slide %.0f deg (needs > 6, no fall)" % [model_id, peak_slide], out["rear_slide"])
+	_report.metric("handling/bike_feel/" + model_id, out)
 
 
 func _drift_run(model_id: String, parts: Dictionary) -> Dictionary:
