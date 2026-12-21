@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/input_curves_audit.gd" id="1"]
+
+[node name="InputCurvesAudit" type="Node"]
+script = ExtResource("1")

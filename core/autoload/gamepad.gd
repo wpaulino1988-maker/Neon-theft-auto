@@ -99,6 +99,25 @@ func trigger_right() -> float:
 func left_stick() -> Vector2:
 	return move()
 
+## Left stick with no dead zone, for vehicles: InputCurves applies each vehicle's own.
+func left_stick_raw() -> Vector2:
+	if device < 0:
+		return Vector2.ZERO
+	return Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
+
+## Triggers with no dead zone, for vehicles (InputCurves.trigger applies its own).
+func trigger_l_raw() -> float:
+	return clampf(Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT), 0.0, 1.0) if device >= 0 else 0.0
+
+func trigger_r_raw() -> float:
+	return clampf(Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT), 0.0, 1.0) if device >= 0 else 0.0
+
+func shoulder_axis() -> float:
+	if device < 0:
+		return 0.0
+	return (1.0 if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_SHOULDER) else 0.0) \
+		- (1.0 if Input.is_joy_button_pressed(device, JOY_BUTTON_LEFT_SHOULDER) else 0.0)
+
 func right_stick() -> Vector2:
 	return look()
 

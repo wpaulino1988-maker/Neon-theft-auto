@@ -188,14 +188,14 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 	if airborne:
 		_roll = clampf(lerpf(_roll, roll_in * 0.85, 3.0 * delta), -0.95, 0.95)
-		_yaw += _roll * 1.1 * delta
+		_yaw += yaw_rate(_roll, -cmd.yaw, true, roll_in) * delta
 		_pitch = clampf(_pitch + pitch_in * 1.15 * delta, -0.58, 0.58)
 		if absf(pitch_in) < 0.05:
 			_pitch = lerpf(_pitch, 0.0, 0.6 * delta)
 	else:
 		_roll = lerpf(_roll, 0.0, 6.0 * delta)
 		_pitch = maxf(0.0, lerpf(_pitch, 0.0, 5.0 * delta))
-		_yaw += roll_in * 0.85 * delta
+		_yaw += yaw_rate(_roll, -cmd.yaw, false, roll_in) * delta
 
 	rotation = Vector3(-_pitch, _yaw, -_roll)
 	var fwd := global_transform.basis.z
@@ -203,6 +203,14 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if _speed < takeoff_speed and not is_on_floor():
 		velocity.y -= (takeoff_speed - _speed) * 0.55
 	move_and_slide()
+
+## Turn rate (rad/s) from bank, rudder and, on the ground, the stick (Task 1.2: rudder on
+## L1/R1 or Q/E). Positive turns the same way as a positive bank.
+static func yaw_rate(roll: float, rudder: float, airborne: bool, roll_in: float) -> float:
+	if airborne:
+		return roll * 1.1 + rudder * 0.6
+	return roll_in * 0.85 + rudder * 0.85
+
 
 ## Engine sound profile (Will's per-vehicle audio v3).
 static func audio_profile_for(id: String) -> String:

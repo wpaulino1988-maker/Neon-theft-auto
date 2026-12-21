@@ -44,12 +44,15 @@ func tick(pawn: Node3D, _delta: float) -> void:
 		_prev_pawn_id = 0
 		return
 	_watch_player_hp()
-	var body := pawn as RigidBody3D
-	if body == null:
+	var vel := Vector3.ZERO
+	if pawn is RigidBody3D:
+		vel = (pawn as RigidBody3D).linear_velocity
+	elif pawn is CharacterBody3D and pawn != GameSession.player:
+		vel = (pawn as CharacterBody3D).velocity # planes and helicopters
+	else:
 		_prev_pawn_id = 0
 		return
-	var vel := body.linear_velocity
-	var pos := body.global_position
+	var pos := pawn.global_position
 	if pawn.get_instance_id() != _prev_pawn_id:
 		# Just got in: nothing to compare with yet.
 		_prev_pawn_id = pawn.get_instance_id()

@@ -79,6 +79,16 @@ func _ready() -> void:
 	GameSession.weapon_fired.emit(other, &"pistol", Vector3.ZERO)
 	_check(Gamepad._pulses.size() == 1, "someone else's shot does not")
 
+	# Planes and helicopters are CharacterBody3D: they must rumble too (found in the plan review).
+	Gamepad.set_haptics(true)
+	var plane := CharacterBody3D.new()
+	add_child(plane)
+	plane.velocity = Vector3(0.0, 0.0, 30.0)
+	hap.tick(plane, 1.0 / 60.0)
+	hap.tick(plane, 1.0 / 60.0)
+	_check(hap.last_engine.x > 0.0, "a flying plane or helicopter gives an engine rumble (%.3f)" % hap.last_engine.x)
+	plane.queue_free()
+
 	# Pad Haptics off: the mixer takes no new pulses and stops vibrating.
 	Gamepad.set_haptics(false)
 	Gamepad._pulses.clear()

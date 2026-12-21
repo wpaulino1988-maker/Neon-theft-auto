@@ -294,6 +294,23 @@ func _populate_pawn_input() -> void:
 	var lt: float = Gamepad.trigger_l()
 	if rt > 0.05 or lt > 0.05:
 		throttle = rt - lt
+	if current_vehicle != null:
+		# Vehicles: one dead zone and a response curve per kind (Task 1.2), from the raw pad.
+		var prof := InputCurves.profile(InputCurves.vehicle_kind(current_vehicle))
+		var raw := Gamepad.left_stick_raw()
+		if absf(raw.x) > prof.x or absf(raw.y) > prof.x:
+			ix = InputCurves.stick(raw.x, prof.x, prof.y)
+			iz = InputCurves.stick(raw.y, prof.x, prof.y)
+			steer = -ix
+		var rtr := InputCurves.trigger(Gamepad.trigger_r_raw(), prof.z)
+		var ltr := InputCurves.trigger(Gamepad.trigger_l_raw(), prof.z)
+		if rtr > 0.0 or ltr > 0.0:
+			rt = rtr
+			lt = ltr
+			throttle = rt - lt
+		if current_vehicle is PlaneVehicle:
+			var keys := (1.0 if Input.is_physical_key_pressed(KEY_E) else 0.0) - (1.0 if Input.is_physical_key_pressed(KEY_Q) else 0.0)
+			_pawn_input.yaw = clampf(Gamepad.shoulder_axis() + keys, -1.0, 1.0)
 	_pawn_input.move_vec = Vector2(ix, iz)
 	_pawn_input.throttle = throttle
 	_pawn_input.steer = steer
