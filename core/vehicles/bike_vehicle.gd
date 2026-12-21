@@ -64,6 +64,8 @@ var _vlean_base := Basis.IDENTITY
 var _vlean_base_set := false
 var _vlean_prev_vel := Vector3.ZERO
 var _vlean_lat := 0.0
+var _vlean_long := 0.0
+var body_pitch := 0.0 # radians, + nose up: dip under braking, front lift on hard launches
 var _size_m := Vector3(0.75, 1.05, 2.2)
 var _base_power := 1950.0
 var _base_max_speed := 48.0
@@ -365,7 +367,7 @@ func get_rider_seat_transform() -> Transform3D:
 	var seat_y := -0.14 if model_id == "scooter" else clampf(_size_m.y * 0.03, -0.02, 0.06)
 	var seat_z := -_size_m.z * 0.30 if model_id == "scooter" else -_size_m.z * 0.14
 	var local_seat := Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0.0, seat_y, seat_z))
-	return global_transform * Transform3D(Basis(Vector3.BACK, -extra_lean), Vector3.ZERO) * local_seat
+	return global_transform * Transform3D(Basis(Vector3.BACK, -extra_lean) * Basis(Vector3.RIGHT, -body_pitch), Vector3.ZERO) * local_seat
 
 func get_telemetry() -> Dictionary:
 	return {
@@ -464,8 +466,9 @@ func _update_visual_lean(delta: float) -> void:
 	if _visual == null or delta <= 0.0:
 		return
 	if driver == null:
-		if _vlean_base_set and extra_lean != 0.0:
+		if _vlean_base_set and (extra_lean != 0.0 or body_pitch != 0.0):
 			extra_lean = 0.0
+			body_pitch = 0.0
 			_visual.transform.basis = _vlean_base
 		return
 	if not _vlean_base_set:
@@ -476,13 +479,16 @@ func _update_visual_lean(delta: float) -> void:
 	if fwd_flat.length_squared() < 0.0001:
 		return
 	var left := Vector3.UP.cross(fwd_flat.normalized())
-	var lat := (linear_velocity - _vlean_prev_vel).dot(left) / delta
+	var dv := linear_velocity - _vlean_prev_vel
+	var lat := dv.dot(left) / delta
+	_vlean_long = lerpf(_vlean_long, dv.dot(fwd_flat.normalized()) / delta / 9.81, 1.0 - exp(-8.0 * delta))
 	_vlean_prev_vel = linear_velocity
 	_vlean_lat = lerpf(_vlean_lat, lat, 1.0 - exp(-5.0 * delta))
+	body_pitch = BikeDynamics.body_pitch(_vlean_long, model_id != "scooter" and model_id != "jawa_custom_bike")
 	var target := BikeDynamics.lean_target(_vlean_lat)
 	var physics_roll := asin(clampf(global_basis.y.dot(left), -1.0, 1.0))
 	extra_lean = clampf(target - physics_roll, -0.6, 0.6)
-	_visual.transform.basis = Basis(Vector3.BACK, -extra_lean) * _vlean_base
+	_visual.transform.basis = Basis(Vector3.BACK, -extra_lean) * Basis(Vector3.RIGHT, -body_pitch) * _vlean_base
 
 func _check_ground_recovery(delta: float) -> void:
 	if _ground_recover_cd > 0.0:

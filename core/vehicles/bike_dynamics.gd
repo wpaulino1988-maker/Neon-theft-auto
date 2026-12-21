@@ -25,3 +25,20 @@ static func brake_split(both: float, rear_button: bool, scale: float) -> Vector2
 	if rear_button:
 		rear = maxf(rear, REAR_ONLY * scale)
 	return Vector2(front, rear)
+
+
+## Body pitch (radians, + nose up) from the forward acceleration in g: the nose dips under
+## braking, and a sport bike's front lifts on a hard launch (Will, 2026-12-21: "Add both").
+const DIP_DEG_PER_G := 5.5
+const DIP_MAX_DEG := 6.5
+const LIFT_FROM_G := 0.45
+const LIFT_DEG_PER_G := 28.0
+const LIFT_MAX_DEG := 10.0
+
+
+static func body_pitch(long_g: float, can_lift: bool) -> float:
+	if long_g < 0.0:
+		return -deg_to_rad(minf(-long_g * DIP_DEG_PER_G, DIP_MAX_DEG))
+	if can_lift and long_g > LIFT_FROM_G:
+		return deg_to_rad(minf((long_g - LIFT_FROM_G) * LIFT_DEG_PER_G, LIFT_MAX_DEG))
+	return 0.0

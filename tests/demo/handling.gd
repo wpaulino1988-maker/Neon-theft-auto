@@ -149,10 +149,21 @@ func _bike_speed_up(v: RigidBody3D, kmh: float) -> void:
 	Input.action_release("move_forward")
 
 
+## Body pitch relative to the chassis, degrees, + nose up.
+func _bike_body_pitch_deg(v: RigidBody3D) -> float:
+	var body := v.get("_visual") as Node3D
+	if body == null:
+		return 0.0
+	var bf: Vector3 = body.global_basis.orthonormalized().z
+	var cf: Vector3 = v.global_basis.orthonormalized().z
+	return -rad_to_deg(cf.signed_angle_to(bf, v.global_basis.x))
+
+
 func _bike_body_lean_deg(v: RigidBody3D) -> float:
 	var body := v.get("_visual") as Node3D
 	var up: Vector3 = body.global_basis.orthonormalized().y if body != null else v.global_basis.y
-	return rad_to_deg(acos(clampf(up.dot(Vector3.UP), -1.0, 1.0)))
+	var side := _forward(v).cross(Vector3.UP).normalized() # roll only: pitch (dip, front lift) is checked apart
+	return rad_to_deg(absf(asin(clampf(up.dot(side), -1.0, 1.0))))
 
 
 func _bike_feel(model_id: String) -> void:
@@ -219,9 +230,22 @@ func _bike_feel(model_id: String) -> void:
 		for t in SETTLE:
 			_hold_wetness()
 			await tree.physics_frame
+		if b.get("_visual") == null:
+			var bstub := Node3D.new()
+			b.add_child(bstub)
+			b.set("_visual", bstub)
 		player.enter_vehicle(b)
+		var lift := 0.0
+		Input.action_press("move_forward")
+		for t in 60:
+			_hold_wetness()
+			await tree.physics_frame
+			lift = maxf(lift, _bike_body_pitch_deg(b))
+		Input.action_release("move_forward")
+		out["launch_lift_deg_" + mode] = lift
 		await _bike_speed_up(b, 80.0)
 		var dir := _forward(b)
+		var dip := 0.0
 		var from := b.global_position
 		Input.action_press("move_back" if mode == "both" else "handbrake")
 		var ticks := 0
@@ -229,11 +253,17 @@ func _bike_feel(model_id: String) -> void:
 			_hold_wetness()
 			await tree.physics_frame
 			ticks += 1
+			dip = minf(dip, _bike_body_pitch_deg(b))
+		out["brake_dip_deg_" + mode] = dip
 		Input.action_release("move_back")
 		Input.action_release("handbrake")
 		dists[mode] = (b.global_position - from).dot(dir) if is_instance_valid(b) else -1.0
 		await _finish(b)
 	out["brakes"] = dists
+	_report.check(float(out.get("brake_dip_deg_both", 0.0)) < -2.0 and float(out.get("brake_dip_deg_both", 0.0)) > -9.0, "handling.bike_nose_dip",
+		"%s nose dip under hard braking %.1f deg (needs 2-9 deg down)" % [model_id, float(out.get("brake_dip_deg_both", 0.0))], out)
+	_report.check(float(out.get("launch_lift_deg_both", 0.0)) > 2.0 and float(out.get("launch_lift_deg_both", 0.0)) < 12.0, "handling.bike_front_lift",
+		"%s front lift on a hard launch %.1f deg (needs 2-12 deg up)" % [model_id, float(out.get("launch_lift_deg_both", 0.0))], out)
 	_report.check(float(dists.get("both", 999.0)) > 0.0 and float(dists["both"]) < float(dists.get("rear", 0.0)) * 0.8, "handling.bike_brakes",
 		"%s L2 stop %.0f m should be well short of the rear-brake stop %.0f m" % [model_id, float(dists.get("both", -1.0)), float(dists.get("rear", -1.0))], dists)
 	# --- Rear brake slide at 50 km/h ---

@@ -54,6 +54,7 @@ var drift_parts: Dictionary = {} # fitted drift package parts: id -> true (Part 
 var _drift: Dictionary = {}
 var _drift_stock: Dictionary = {}
 var _class_grip := -1.0
+var _prev_vy := 0.0
 var _lean_base := Basis.IDENTITY
 var _lean_base_set := false
 var _lean_prev_vel := Vector3.ZERO
@@ -561,6 +562,17 @@ func _physics_process(delta: float) -> void:
 		_smoke_t += delta
 		_smoke_node.position.y = _size_m.y * 0.85 + fmod(_smoke_t * 1.8, 1.4)
 		_smoke_node.scale = Vector3.ONE * (0.8 + fmod(_smoke_t * 1.2, 0.9))
+
+	# Kerb strikes: the suspension soaks up a sudden upward kick instead of launching the car.
+	var grounded := false
+	for w in wheel_array:
+		if is_instance_valid(w) and w.is_colliding():
+			grounded = true
+			break
+	var vy := CarImpactResponse.limit_vertical_kick(_prev_vy, linear_velocity.y, grounded)
+	if vy != linear_velocity.y:
+		linear_velocity.y = vy
+	_prev_vy = linear_velocity.y
 
 	var parked := (driver == null or wrecked or controls_locked)
 	if parked:
