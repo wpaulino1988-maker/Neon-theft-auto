@@ -65,6 +65,9 @@ var steering_ratio := 0.0
 var last_collider
 var last_collision_point := Vector3.ZERO
 var last_collision_normal := Vector3.ZERO
+## Neon Theft Auto (Part 4b): load the tyre grip may use, as a multiple of this wheel's static
+## load. 0 keeps GEVP's original behaviour.
+var tire_load_cap_ratio := 0.0
 var current_cof := 0.0
 var current_rolling_resistance := 0.0
 var current_lateral_grip_assist := 0.0
@@ -304,7 +307,12 @@ func process_tires(braking : bool, delta : float):
 		slip_vector = Vector2(0.0001, 0.0001)
 	
 	var cornering_stiffness := 0.5 * current_tire_stiffness * pow(contact_patch, 2.0)
-	var friction := current_cof * spring_force - (spring_force / (tire_width * contact_patch * 0.2))
+	## Neon Theft Auto (Part 4b): a tyre's grip stops growing with load past a point, so a hard
+	## landing or kerb strike can't make the tyres snap the car straight in one tick.
+	var tire_load := spring_force
+	if tire_load_cap_ratio > 0.0:
+		tire_load = minf(spring_force, mass_over_wheel * 9.81 * tire_load_cap_ratio)
+	var friction := current_cof * tire_load - (tire_load / (tire_width * contact_patch * 0.2))
 	var deflect := 1.0 / (sqrt(pow(cornering_stiffness * slip_vector.y, 2.0) + pow(cornering_stiffness * slip_vector.x, 2.0)))
 	
 	## Adds in additional longitudinal grip when braking

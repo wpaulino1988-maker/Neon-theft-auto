@@ -55,6 +55,9 @@ var _drift: Dictionary = {}
 var _drift_stock: Dictionary = {}
 var _class_grip := -1.0
 var _prev_vy := 0.0
+var _air_s := 0.0 # time with no wheel on the ground (Part 4b)
+var _loose_rear_t := 0.0
+var _contact_normals: Array[Vector3] = []
 var _lean_base := Basis.IDENTITY
 var _lean_base_set := false
 var _lean_prev_vel := Vector3.ZERO
@@ -272,12 +275,13 @@ func _update_wetness(delta: float) -> void:
 	var w01 := clampf(_cached_wetness, 0.0, 1.0)
 	var traction := lerpf(1.0, WET_TRACTION_SCALE, w01) * 0.94 / (_class_grip * lat_mult)
 	var slide_assist := float(_drift.get("slide_assist", -1.0))
-	var rear_mult := float(_drift.get("rear_mult", 1.0))
+	var rear_mult := float(_drift.get("rear_mult", 1.0)) * (CarJumpDynamics.LOOSE_REAR_MULT if _loose_rear_t > 0.0 else 1.0)
 	var front_mult := float(_drift.get("front_mult", 1.0))
 	for w in wheel_array:
 		if is_instance_valid(w):
 			var is_rear: bool = (w == rear_left_wheel or w == rear_right_wheel)
 			var axle_mult := rear_mult if is_rear else front_mult
+			w.tire_load_cap_ratio = CarJumpDynamics.TIRE_LOAD_CAP
 			w.coefficient_of_friction["Road"] = road_cof * axle_mult
 			w.longitudinal_grip_ratio["Road"] = traction / axle_mult
 			if slide_assist >= 0.0 or w.has_meta(&"stock_slide_assist"):
@@ -564,14 +568,17 @@ func _physics_process(delta: float) -> void:
 		_smoke_node.scale = Vector3.ONE * (0.8 + fmod(_smoke_t * 1.2, 0.9))
 
 	# Kerb strikes: the suspension soaks up a sudden upward kick instead of launching the car.
-	var grounded := false
+	# A ramp may lift the car as fast as driving up it would (Part 4b).
+	_contact_normals.clear()
 	for w in wheel_array:
 		if is_instance_valid(w) and w.is_colliding():
-			grounded = true
-			break
-	var vy := CarImpactResponse.limit_vertical_kick(_prev_vy, linear_velocity.y, grounded)
+			_contact_normals.append(w.get_collision_normal())
+	var grounded := not _contact_normals.is_empty()
+	var ramp_vy := CarJumpDynamics.ramp_vy_allowance(_contact_normals, linear_velocity)
+	var vy := CarImpactResponse.limit_vertical_kick(_prev_vy, linear_velocity.y, grounded, ramp_vy)
 	if vy != linear_velocity.y:
 		linear_velocity.y = vy
+	_update_air(delta, grounded)
 	_prev_vy = linear_velocity.y
 
 	var parked := (driver == null or wrecked or controls_locked)
@@ -632,6 +639,32 @@ func _physics_process(delta: float) -> void:
 			_park_settle_t = 0.0
 	else:
 		_park_settle_t = 0.0
+
+## Air time, the small levelling help in the air, and what a landing does (Part 4b).
+func _update_air(delta: float, grounded: bool) -> void:
+	if _loose_rear_t > 0.0:
+		_loose_rear_t = maxf(0.0, _loose_rear_t - delta)
+		if absf(rad_to_deg(CarJumpDynamics.slide_angle(global_basis, linear_velocity))) < CarJumpDynamics.LOOSE_REAR_END_DEG:
+			_loose_rear_t = 0.0
+		if _loose_rear_t == 0.0:
+			_wetness_accum = WETNESS_POLL_INTERVAL # put the rear grip back now
+	if not grounded:
+		_air_s += delta
+		# Hold the gear in the air: free-spinning wheels would make the automatic box upshift
+		# and land the car with no pull (the shift timer blocks every shift while this is fresh).
+		last_shift_delta_time = delta_time
+		if driver != null and not wrecked:
+			apply_torque(CarJumpDynamics.air_assist_torque(global_basis, angular_velocity, mass, _air_s))
+		return
+	if _air_s >= CarJumpDynamics.LAND_MIN_AIR_S and driver != null and not wrecked:
+		var shake := CarJumpDynamics.landing_shake(-_prev_vy)
+		if shake > 0.0 and self == GameSession.active_pawn and GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
+			GameSession.camera_rig.call("add_shake", shake)
+		var slide := CarJumpDynamics.slide_angle(global_basis, linear_velocity)
+		if float(_drift.get("slide_assist", -1.0)) >= 0.0 and absf(rad_to_deg(slide)) > 10.0:
+			_loose_rear_t = CarJumpDynamics.LOOSE_REAR_S
+			_wetness_accum = WETNESS_POLL_INTERVAL # loosen the rear now
+	_air_s = 0.0
 
 func _check_ground_recovery(delta: float) -> void:
 	if _ground_recover_cd > 0.0:
@@ -737,6 +770,12 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		AudioManager.play_sfx("horn", -4.0)
 
 	steering_input = clampf(steer_in, -1.0, 1.0)
+	# Drift package: reverse entry swing and the throttle-and-countersteer pull back (Part 4b).
+	if float(_drift.get("steer_mult", 1.0)) > 1.0 and get_wheel_contact_count() >= 3:
+		var rt := CarJumpDynamics.reverse_entry_torque(CarJumpDynamics.slide_angle(global_basis, linear_velocity),
+			angular_velocity.y, steering_input, throttle, cmd.handbrake or cmd.jump_pressed, spd)
+		if rt != 0.0:
+			apply_torque(Vector3(0.0, rt * mass, 0.0))
 
 	var was_boosting := _boost_active
 	if _nitro_unlocked and cmd.sprint and _nitro_fuel > 0.02 and absf(throttle) > 0.04:
