@@ -52,7 +52,8 @@ func _register_core_actions() -> void:
 	])
 	register_action_group("Driving", [
 		{"name": "handbrake", "label": "Handbrake / Drift", "key": KEY_SPACE, "mouse": 0, "pad": JOY_BUTTON_X},
-		{"name": "horn", "label": "Horn / Siren", "key": KEY_H, "mouse": 0, "pad": JOY_BUTTON_LEFT_STICK},
+		# R3, not L3: L3 is Sprint / Boost, which is nitro while driving (2026-12-21 clash check).
+		{"name": "horn", "label": "Horn / Siren", "key": KEY_H, "mouse": 0, "pad": JOY_BUTTON_RIGHT_STICK},
 		{"name": "vehicle_flip", "label": "Flip Vehicle Upright (hold)", "key": KEY_R, "mouse": 0, "pad": JOY_BUTTON_DPAD_LEFT},
 	])
 	register_action_group("Flight", [
@@ -327,6 +328,8 @@ func load_bindings() -> void:
 				"pad":
 					var ej := InputEventJoypadButton.new()
 					ej.button_index = int(ed.get("v", 0)) as JoyButton
+					if a.name == "horn" and ej.button_index == JOY_BUTTON_LEFT_STICK:
+						ej.button_index = JOY_BUTTON_RIGHT_STICK # old saves had horn on L3 with nitro
 					_add_event(id, ej)
 	_sync_unprefixed_aliases()
 	changed.emit()

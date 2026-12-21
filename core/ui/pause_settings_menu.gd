@@ -110,6 +110,13 @@ func _ready() -> void:
 	_slider(vb, "Mouse Sensitivity", 0.0006, 0.0060, 0.0002, SettingsManager.mouse_sensitivity, "%.4f", func(v: float) -> void: SettingsManager.mouse_sensitivity = v; _commit_settings())
 	_slider(vb, "Gamepad Sensitivity", 0.8, 5.5, 0.1, SettingsManager.pad_sensitivity, "%.1f", func(v: float) -> void: SettingsManager.pad_sensitivity = v; _commit_settings())
 
+	_section(vb, "Vehicle Controls")
+	for kind: StringName in VehicleControlMap.KIND_NAMES:
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.text = "%s: %s" % [str(VehicleControlMap.KIND_NAMES[kind]), "  ·  ".join(VehicleControlMap.describe(kind))]
+		vb.add_child(lbl)
+
 	_section(vb, "AUDIO & WORLD DENSITY")
 	_pct_slider(vb, "Master Volume", SettingsManager.master_volume, func(v: float) -> void: SettingsManager.master_volume = v; _commit_settings())
 	_pct_slider(vb, "SFX Volume", SettingsManager.sfx_volume, func(v: float) -> void: SettingsManager.sfx_volume = v; _commit_settings())

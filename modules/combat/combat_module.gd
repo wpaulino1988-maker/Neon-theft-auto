@@ -398,7 +398,11 @@ func _process(delta: float) -> void:
 		if _reload_timer <= 0.0:
 			_finish_reload(w)
 
-	if Input.is_action_just_pressed("weapon_next"):
+	# In a plane L1/R1 and Q/E work the rudder, so they don't switch weapons there.
+	var flying := GameSession.player != null and GameSession.player.get("current_vehicle") is PlaneVehicle
+	if flying:
+		pass
+	elif Input.is_action_just_pressed("weapon_next"):
 		cycle_weapon(1)
 	elif Input.is_action_just_pressed("weapon_prev"):
 		cycle_weapon(-1)

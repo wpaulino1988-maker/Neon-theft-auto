@@ -57,6 +57,7 @@ var _in_open_seat := false
 var _has_apply_pawn_input := false
 var _has_aim_action := false
 var _has_fire_action := false
+var _controls_shown := {} # vehicle kinds whose controls were shown this session
 var _driving_car: CarVehicle = null
 var _driving_bike: BikeVehicle = null
 var _was_moving_anim := false
@@ -611,6 +612,11 @@ func enter_vehicle(vehicle: Node3D) -> void:
 	var open_seat := vehicle.has_method("has_open_seat") and bool(vehicle.call("has_open_seat")) and vehicle.has_method("get_rider_seat_transform")
 	_in_open_seat = open_seat
 	_has_apply_pawn_input = (_driving_car != null) or (_driving_bike != null) or vehicle.has_method("apply_pawn_input")
+	# First time in each kind of vehicle this session: show its controls (full list in Settings).
+	var vkind := InputCurves.vehicle_kind(vehicle)
+	if not _controls_shown.has(vkind):
+		_controls_shown[vkind] = true
+		GameSession.notify("Controls: " + "  ·  ".join(VehicleControlMap.describe(vkind).slice(0, 4)), 6.0, "info")
 	_seated_pose_applied = false
 	_idle_grounded_ticks = 0
 	visible = open_seat
