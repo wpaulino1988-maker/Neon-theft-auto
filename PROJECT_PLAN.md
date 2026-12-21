@@ -19,6 +19,10 @@ The bar for every visual and realism change is **Red Dead Redemption 2 / GTA VI 
 5. **Characters & animation (Sprint 06):** realistic rigged people and blended locomotion; the biggest step toward "lifelike" after lighting.
 6. **World density (Sprints 07 & 09):** foliage with wind, street clutter, crowds, paid for with LOD, HLOD and impostors.
 
+## Current plan (2026-12-21)
+
+Will: gameplay first (driving, walking, NPC behaviour), then the look. Milestones, tests and PC checks: [docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md](docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md).
+
 ## Will's decisions (2026-12-20 12:50Z)
 
 On main: guard rails at road drop-offs past 3 m (`f347395`), fallen bikes settle (`8864198`), wrecks towed 3 minutes after leaving sight and 150 m, cap 8 (`4aeda6a`, `7cb84c5`), a jetty and dock for the South Beach boats (`c39bd7f`), mechanics crouch (clip baked in `34b6c56`). The local PC build includes both Harbor quays, workers, fishermen and walking civilians (15 checks passed). Manual bike recovery supersedes the automatic recovery in `8864198`. Dropped by Will: the coastal crest jump. Downtown Medium ~57 FPS accepted; bikes at speed left as is. Details and owners: `HANDOFF.md`.

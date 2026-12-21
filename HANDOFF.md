@@ -8,11 +8,24 @@ Read `LEAD_DEV.md`, `AGENTS.md`, `PROJECT_PLAN.md`, and `tools/TOOLKIT.md`. Full
 - **World & gameplay landed:** Harbor quays + day/night staffing, South Beach jetty + moored starter boats, 3.26 km drop guard rails, fallen bikes stay down until hold-flip (`R`/pad left 1.2 s), `WreckTow` finite guards, prop streaming (`180 m / 220 m`, `105 m` cutoff), closest-4 witness LOS.
 - **Last verified (`c93d7b4`):** `tools/check.cmd -Audit` PASS (`34/34`, `compile_audit` 192 scripts / 63 scenes, 0 leaks); `tools/visual_test.cmd -Quick` PASS (`6/6`, 0 errors/warnings, 0 orphans).
 
-## Pending Signoff & Next Steps (Editor Closed)
-1. Apply CameraRig + HANDOFF patch (`tools/apply_gemini_patch.cmd`), then run `tools/rebuild_indexes.cmd` and `tools/check.cmd -Audit -TimeoutSec 180` (expect `35/35` PASS with `camera_rig_audit`).
-2. Collect Will's live playtest feedback on fallen bikes, drop rails, wreck towing, Harbor, South Beach jetty, buses, jobs, police, garage, and owner-attached audio.
-3. Run full GPU gates one at a time: `demo_audit.cmd` (`Population`, `Vehicles`, `Drive`, `Camera` at seed `41729`), full `visual_test.cmd` (inspect PNGs), and `fps_gate.cmd` (`Low 1600x900`, `Medium 1920x1080`).
-4. Backlog: missing `HANDS_UP`/`COWER`/`LEAN` clips, `POINT` stand-in, Pad Haptics, Realism L1 (guarded by `graphics_preset_audit`), Sprints 06/07/09/10. NPC conversation/voice work remains paused by Will.
+## Will's order and plan (lead dev, 2026-12-21)
+
+Will: gameplay first ("how the driving and walking/NPCs behave"), then the look; "aiming super high". Full plan with milestones and tests: [docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md](docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md).
+
+**Lead dev review of every commit since `cf1a48e` (2026-12-21):** the PC sessions' work checks out headless on `567179a`: 30 of 34 audits pass and the 4 misses need the art (engine `.ogg` files, prop models, player model, R8 model); the PC passed all 34 with the art. Test changes in `8bbd1af` fix the tests' own set-up (a driver in the impact car, the pool return wired); they do not loosen any check. `perf_audit` keeps its 480,000 budget, now lists triangles by part and fails at once.
+
+**Done 2026-12-21:** Pad Haptics (`539f5ed`): engine hum by speed, jolt on crashes and hard landings, kick on the player's shots, thump when hurt; off with the menu switch; `haptics_audit` 12.
+
+**Next steps (in order):**
+1. **Will's PC (when it is back on):** pull; commit the `.gd.uid` files Godot makes for `modules/vehicle/vehicle_haptics.gd` and `tests/haptics_audit.gd`; `tools\check.cmd -Audit -TimeoutSec 180`; feel the PS4 pad's rumble in a car (hum, crash) and on foot (shots, getting hit), USB and Bluetooth; bake the missing clips (HANDS_UP, COWER, LEAN and walk/jog/sprint starts and stops) from Quaternius UAL part 2 with `tools/bake_ual_clips.js`; then the drive test and GPU gates (Population, Vehicles, Drive, Camera, full `visual_test`, `fps_gate` Low and Medium).
+2. **Milestone 1, driving feels real (Sprint 05):** class feel profiles, progressive pad steering and throttle, weight/suspension/crash response, chase camera with weight.
+3. **Milestone 2, walking feels real (Sprint 06):** responsive locomotion, feet on kerbs and slopes, blended animation.
+4. **Milestone 3, NPCs behave like people (Sprints 07-08):** crossings and lights, daily routines, reactions with memory, smarter police.
+5. **Milestone 4, voice NPCs finished:** first opt-in run on the PC, 20 more staff roles, talk animations.
+6. **Milestone 5, the look:** Realism L1-L2 (each change a decision for Will with before/after screenshots).
+7. **Milestone 6, the full loop:** more jobs, Will's 20-minute playtest.
+
+Kept as is (Will, 2026-12-21): Downtown Medium FPS (passes); NPC voice and conversation stay opt-in.
 
 ## Preserve (Do-Not-Break Invariants)
 - **Axes:** `CarVehicle` (GEVP) `-Z` forward (`CameraRig` `forward_sign = -1.0`); bikes, aircraft, watercraft, and AI traffic/police `+Z` forward.
