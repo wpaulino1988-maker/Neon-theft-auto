@@ -40,6 +40,8 @@ func _ready() -> void:
 		var p: Vector3 = InputCurves.profile(kind)
 		_check(p.x > 0.0 and p.x < 0.2 and p.y >= 1.0 and p.y <= 2.2, "%s has a dead zone and a curve" % kind)
 	_check(InputCurves.vehicle_kind(null) == &"foot", "on foot when not in a vehicle")
+	# Plane pitch: pull back (stick down, +y) climbs; the invert setting flips it.
+	_check(InputCurves.flight_pitch(0.8, false) == 0.8 and InputCurves.flight_pitch(0.8, true) == -0.8, "invert flight pitch flips the stick")
 	# Plane rudder (L1/R1, Q/E): turns the nose in the air and steers on the ground; with the
 	# rudder released the plane turns from its bank alone, as before.
 	_check(PlaneVehicle.yaw_rate(0.0, 1.0, true, 0.0) > 0.0, "rudder turns the plane in the air")

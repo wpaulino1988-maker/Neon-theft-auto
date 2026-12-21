@@ -38,6 +38,11 @@ static func trigger(raw: float, exponent: float) -> float:
 	return pow(t, exponent)
 
 
+## Plane pitch from the stick's up/down value: pulling back (+y) climbs, unless inverted.
+static func flight_pitch(stick_y: float, invert: bool) -> float:
+	return -stick_y if invert else stick_y
+
+
 ## Which response a vehicle uses.
 static func vehicle_kind(vehicle: Node) -> StringName:
 	if vehicle == null or not is_instance_valid(vehicle):

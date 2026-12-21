@@ -17,6 +17,7 @@ var mouse_sensitivity: float = 0.0024
 var pad_sensitivity: float = 2.8
 var invert_y: bool = false
 var haptics_enabled: bool = true
+var invert_flight_pitch: bool = false # planes: push forward to climb when on
 var pad_glyph_style: String = "auto" # "auto" | "xbox" | "playstation"
 
 var master_volume: float = 0.9
@@ -103,6 +104,7 @@ func to_dict() -> Dictionary:
 		"pad_sensitivity": pad_sensitivity,
 		"invert_y": invert_y,
 		"haptics_enabled": haptics_enabled,
+		"invert_flight_pitch": invert_flight_pitch,
 		"pad_glyph_style": pad_glyph_style,
 		"master_volume": master_volume,
 		"sfx_volume": sfx_volume,
@@ -143,6 +145,7 @@ func apply_dict(pd: Dictionary) -> void:
 	pad_sensitivity = clampf(float(pd.get("pad_sensitivity", pad_sensitivity)) if pd.get("pad_sensitivity") != null else pad_sensitivity, 0.6, 6.0)
 	invert_y = GraphicsPresetRules.read_bool(pd, "invert_y", invert_y)
 	haptics_enabled = GraphicsPresetRules.read_bool(pd, "haptics_enabled", haptics_enabled)
+	invert_flight_pitch = GraphicsPresetRules.read_bool(pd, "invert_flight_pitch", invert_flight_pitch)
 	var pgs: Variant = pd.get("pad_glyph_style", pad_glyph_style)
 	if pgs is String:
 		pad_glyph_style = pgs as String

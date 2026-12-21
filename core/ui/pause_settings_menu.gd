@@ -104,6 +104,7 @@ func _ready() -> void:
 	_toggle(cam_toggles, "VSync", SettingsManager.vsync_enabled, func(on: bool) -> void: SettingsManager.vsync_enabled = on; _commit_settings())
 	_toggle(cam_toggles, "Invert Look Y", SettingsManager.invert_y, func(on: bool) -> void: SettingsManager.invert_y = on; _commit_settings())
 	_toggle(cam_toggles, "Pad Haptics", SettingsManager.haptics_enabled, func(on: bool) -> void: SettingsManager.haptics_enabled = on; _commit_settings())
+	_toggle(cam_toggles, "Invert Plane Pitch", SettingsManager.invert_flight_pitch, func(on: bool) -> void: SettingsManager.invert_flight_pitch = on; _commit_settings())
 
 	_slider(vb, "Base FOV", 60.0, 105.0, 1.0, SettingsManager.base_fov, "%d°", func(v: float) -> void: SettingsManager.base_fov = v; _commit_settings())
 	_slider(vb, "Mouse Sensitivity", 0.0006, 0.0060, 0.0002, SettingsManager.mouse_sensitivity, "%.4f", func(v: float) -> void: SettingsManager.mouse_sensitivity = v; _commit_settings())

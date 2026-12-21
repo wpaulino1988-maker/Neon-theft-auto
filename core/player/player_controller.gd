@@ -309,6 +309,7 @@ func _populate_pawn_input() -> void:
 			lt = ltr
 			throttle = rt - lt
 		if current_vehicle is PlaneVehicle:
+			iz = InputCurves.flight_pitch(iz, SettingsManager.invert_flight_pitch)
 			var keys := (1.0 if Input.is_physical_key_pressed(KEY_E) else 0.0) - (1.0 if Input.is_physical_key_pressed(KEY_Q) else 0.0)
 			_pawn_input.yaw = clampf(Gamepad.shoulder_axis() + keys, -1.0, 1.0)
 	_pawn_input.move_vec = Vector2(ix, iz)

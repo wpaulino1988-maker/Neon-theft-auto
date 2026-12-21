@@ -222,7 +222,7 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 
 ## Done 2026-12-21 afternoon
 
-- Task 1.2 core (`4d2e115`): `InputCurves` per-vehicle dead zone and curve, softer triggers, plane rudder on L1/R1 (Q/E), plane and helicopter rumble. Still open in 1.2: plane pitch invert setting, controls screen per vehicle, `control_map_audit` clash test.
+- Task 1.2 core (`4d2e115`): `InputCurves` per-vehicle dead zone and curve, softer triggers, plane rudder on L1/R1 (Q/E), plane and helicopter rumble. Invert Plane Pitch setting added. Still open in 1.2: controls screen per vehicle, `control_map_audit` clash test.
 - Shops renamed (`504c980`): Drift HQ, HKS Power, APEXi, Cusco, Tein (signs, mechanics, radio).
 - Task 1.2b drift package (`6514e55`, `2f99a2d`): five parts at Drift HQ; drift slide test (61 deg slide caught at 100 deg; stock 4 deg). Part photos listed in `docs/third_party_images.md` for Will's PC to download (replace before any release); later art step: our own part icons.
 
