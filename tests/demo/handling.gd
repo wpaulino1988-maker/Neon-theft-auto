@@ -49,6 +49,12 @@ const WET_GRIP_RATIO := [0.60, 0.80] # wet steady grip / dry steady grip
 ## Average braking from the brake marker to a stop, dry, per class. Real street cars with ABS:
 ## sports ~1.1 g, sedans ~0.95, muscle ~0.9, pickups ~0.85, buses and motorhomes ~0.6.
 ## Before 2026-12-21 every car braked at ~1.1 g and the bus at 1.37 g.
+## Body roll in the steady part of the step steer, degrees per g of sideways grip, per class.
+## Real cars: sports ~2-3 deg/g (stiff, low), sedans ~4, muscle ~5, pickups ~6, buses ~6.
+const CLASS_ROLL_DEG_PER_G := {
+	"sports": [1.2, 3.5], "sedan": [3.0, 5.5], "muscle": [3.5, 6.5],
+	"pickup": [4.5, 8.0], "heavy": [4.0, 9.0],
+}
 const CLASS_BRAKE_G := {
 	"sports": [1.02, 1.25], "sedan": [0.86, 1.02], "muscle": [0.80, 0.98],
 	"pickup": [0.76, 0.92], "heavy": [0.50, 0.70],
@@ -431,6 +437,13 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 	if is_instance_valid(v) and v.linear_velocity.dot(dir) * KMH >= _steer_kmh * 0.9:
 		var entry_kmh := v.linear_velocity.length() * KMH
 		var heading0 := _forward(v)
+		# Car models are not in Git: give a body-less cloud car a stand-in body so the
+		# class body lean can be measured (on the PC the real BodyVisual is used).
+		if v is CarVehicle and v.get("_visual") == null:
+			var stub := Node3D.new()
+			stub.name = "LeanStubBody"
+			v.add_child(stub)
+			v.set("_visual", stub)
 		Input.action_press("move_right")
 		var prev_vel := v.linear_velocity
 		var sum_lat := 0.0
@@ -443,6 +456,9 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 		var peak_slide := 0.0
 		var steady_sum := 0.0
 		var steady_n := 0
+		var roll_sum := 0.0
+		var body_roll_signed := 0.0 # body lean must go the same way as the chassis lean (outward)
+		var chassis_roll_signed := 0.0
 		for t in 60:
 			_hold_wetness()
 			await tree.physics_frame
@@ -460,6 +476,11 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 			if t >= 30:
 				steady_sum += lat
 				steady_n += 1
+				var body := v.get("_visual") as Node3D
+				var body_up: Vector3 = body.global_basis.orthonormalized().y if body != null else v.global_basis.y
+				roll_sum += rad_to_deg(absf(asin(clampf(body_up.dot(right), -1.0, 1.0))))
+				body_roll_signed += body_up.dot(right)
+				chassis_roll_signed += v.global_basis.y.dot(right)
 			peak_lat = maxf(peak_lat, lat)
 			if v.global_basis.y.y < 0.5:
 				rolled = true
@@ -473,6 +494,15 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 			out["steer"]["peak_slide_mps"] = peak_slide
 			var steady := steady_sum / maxf(1.0, float(steady_n))
 			out["steer"]["steady_lat_g"] = steady
+			var roll_per_g := (roll_sum / maxf(1.0, float(steady_n))) / maxf(0.05, steady)
+			out["steer"]["roll_deg_per_g"] = roll_per_g
+			if CLASS_ROLL_DEG_PER_G.has(label) and not rolled:
+				_report.check(signf(body_roll_signed) == signf(chassis_roll_signed), "handling.roll_outward",
+					case + " body leans into the turn instead of away from it", {"body": body_roll_signed, "chassis": chassis_roll_signed})
+			if wet < 0.5 and CLASS_ROLL_DEG_PER_G.has(label) and not rolled:
+				var rb: Array = CLASS_ROLL_DEG_PER_G[label]
+				_report.check(roll_per_g >= float(rb[0]) and roll_per_g <= float(rb[1]), "handling.class_roll",
+					"%s leans %.1f deg per g, outside the %s band %.1f-%.1f" % [case, roll_per_g, label, float(rb[0]), float(rb[1])], {"roll_deg_per_g": roll_per_g})
 			if CLASS_GRIP_G.has(label) and not rolled:
 				if wet < 0.5:
 					var band: Array = CLASS_GRIP_G[label]

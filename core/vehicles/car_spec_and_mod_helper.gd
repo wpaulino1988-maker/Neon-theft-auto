@@ -108,6 +108,21 @@ static func class_of(id: String, cat: String = "car", car_style: String = "") ->
 	return "sedan"
 
 
+## Extra body lean shown on the car body, degrees per g of sideways force, per class. The
+## physics chassis already leans about 1 deg/g; this brings the total to roughly sports 2,
+## sedan 4, muscle 5, pickup and heavy 6 deg/g. Visual only: grip and stability are untouched.
+const CLASS_BODY_LEAN_DEG_PER_G := {
+	"sports": 1.2, "sedan": 3.2, "muscle": 4.0, "pickup": 5.0, "heavy": 4.5,
+}
+const BODY_LEAN_MAX_DEG := 7.0
+
+
+## Body lean in radians for a sideways acceleration (in g, signed) and a handling class.
+static func body_lean_rad(lat_g: float, cls: String) -> float:
+	var deg := lat_g * float(CLASS_BODY_LEAN_DEG_PER_G.get(cls, 0.0))
+	return deg_to_rad(clampf(deg, -BODY_LEAN_MAX_DEG, BODY_LEAN_MAX_DEG))
+
+
 ## Multiplier on brake force for a handling class (1.0 for an unknown class).
 static func class_brake(cls: String) -> float:
 	return float(CLASS_BRAKE.get(cls, 1.0))

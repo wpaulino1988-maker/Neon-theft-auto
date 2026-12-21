@@ -50,7 +50,11 @@ var _base_torque := 520.0
 var _base_grip := 3.2
 var _catalog_cat := "car"
 var _class_grip_applied := false
-var _class_grip := -1.0 # sideways grip multiplier of this car's handling class (Task 1.1)
+var _class_grip := -1.0
+var _lean_base := Basis.IDENTITY
+var _lean_base_set := false
+var _lean_prev_vel := Vector3.ZERO
+var _lean_lat_g := 0.0 # sideways grip multiplier of this car's handling class (Task 1.1)
 var _brake_mult := 1.0
 var _boost_mult := 1.45
 var _underglow_light: OmniLight3D = null
@@ -637,7 +641,23 @@ func _check_ground_recovery(delta: float) -> void:
 	sync_physics_origin()
 	_ground_recover_cd = GROUND_RECOVER_COOLDOWN_S
 
+## Leans the car body (not the wheels) away from the turn by its class's amount (Task 1.1).
+func _update_body_lean(delta: float) -> void:
+	if _visual == null or delta <= 0.0:
+		return
+	if not _lean_base_set:
+		_lean_base = _visual.transform.basis
+		_lean_base_set = true
+	var right := global_basis.x
+	var lat_g := (linear_velocity - _lean_prev_vel).dot(right) / delta / 9.81
+	_lean_prev_vel = linear_velocity
+	_lean_lat_g = lerpf(_lean_lat_g, lat_g, 1.0 - exp(-6.0 * delta))
+	var cls := CarSpecAndModHelper.class_of(model_id, _catalog_cat, style)
+	var lean := CarSpecAndModHelper.body_lean_rad(_lean_lat_g, cls)
+	_visual.transform.basis = Basis(Vector3.BACK, lean) * _lean_base
+
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+	_update_body_lean(delta)
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:
 		return
 	if controls_locked:
