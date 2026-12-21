@@ -9,7 +9,7 @@ extends Node3D
 ##     HP scaling, underglow toggling, and paint tinting (skipping transparent/dark).
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 41
+const EXPECTED_CHECKS := 42
 
 var _failures: int = 0
 var _checks: int = 0
@@ -225,6 +225,7 @@ func _audit_drift_parts() -> void:
 		"a car that can't take drift parts ignores them")
 	_check(SpeedShopMenu.drift_offer("speed_shop_kurogane", "toyota_ae86") and not SpeedShopMenu.drift_offer("speed_shop_apex", "toyota_ae86")
 		and not SpeedShopMenu.drift_offer("speed_shop_kurogane", "toyota_hilux"), "Drift HQ sells the drift parts, only for cars that can take them")
+	_check(SpeedShopMenu.drift_icon_path("no_such_part") == "", "a missing part photo leaves the row without a picture")
 	car.queue_free()
 	sedan.queue_free()
 	await get_tree().process_frame

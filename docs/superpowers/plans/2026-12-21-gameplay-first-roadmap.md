@@ -220,6 +220,12 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 - [ ] 6.1 More jobs beyond Hot Cargo (taxi, tow, street race, heist prep) built on `JobDirector`; each with a `-Stage Playtest` leg.
 - [ ] 6.2 Will's 20-minute playtest night and day; his notes become the next round.
 
+## Done 2026-12-21 afternoon
+
+- Task 1.2 core (`4d2e115`): `InputCurves` per-vehicle dead zone and curve, softer triggers, plane rudder on L1/R1 (Q/E), plane and helicopter rumble. Still open in 1.2: plane pitch invert setting, controls screen per vehicle, `control_map_audit` clash test.
+- Shops renamed (`504c980`): Drift HQ, HKS Power, APEXi, Cusco, Tein (signs, mechanics, radio).
+- Task 1.2b drift package (`6514e55`, `2f99a2d`): five parts at Drift HQ; drift slide test (61 deg slide caught at 100 deg; stock 4 deg). Part photos listed in `docs/third_party_images.md` for Will's PC to download (replace before any release); later art step: our own part icons.
+
 ## Credit and time (2026-12-21)
 
 - Duet credit $354 of the $400 stop: this week covers about Tasks 1.1 and 1.2. The rest of Milestone 1 waits for the weekly credit reset. PC Claude Code sessions use Will's plan, not Duet credit, and can take the PC-only steps (FPS gates, clip baking, look checks).

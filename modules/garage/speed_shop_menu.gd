@@ -303,6 +303,15 @@ static func drift_offer(shop_id: String, model_id: String) -> bool:
 	return shop_id == "speed_shop_kurogane" and CarSpecAndModHelper.drift_eligible(model_id)
 
 
+## Part photo for the shop row, if Will's PC has saved it (docs/third_party_images.md).
+static func drift_icon_path(pid: String) -> String:
+	for ext: String in ["png", "jpg"]:
+		var p := "res://assets/ui/drift_parts/%s.%s" % [pid, ext]
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+
 func _add_drift_rows() -> void:
 	var car := _vehicle as CarVehicle
 	if car == null or not drift_offer(_shop_id, car.model_id):
@@ -315,6 +324,14 @@ func _add_drift_rows() -> void:
 		var price: int = int(round(float(int(part["price"])) * _discount_mult()))
 		var row := HBoxContainer.new()
 		_perm_box.add_child(row)
+		var icon_path := drift_icon_path(pid)
+		if icon_path != "":
+			var icon := TextureRect.new()
+			icon.texture = load(icon_path) as Texture2D
+			icon.custom_minimum_size = Vector2(64.0, 64.0)
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			row.add_child(icon)
 		var lbl := Label.new()
 		lbl.text = "%s — %s" % [str(part["name"]), str(part["desc"])]
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
