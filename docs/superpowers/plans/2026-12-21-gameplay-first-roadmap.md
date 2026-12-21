@@ -248,6 +248,16 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 
 - Task 1.5 camera: yaw follow stiffness 6 -> 64 (a 90 deg swing left 59% at 0.6 s, now settles in about half a second, lags a beat, no overshoot); top-speed widening 14 -> 8 deg (camera_rig_audit 20). The camera stage's crash scene stopped reaching a wall after the part 1 grip change (car ended nose-in against a low barrier); it now counts that stop as the crash. Camera feel is Will's call.
 
+- Task 1.8 helicopter (`484c541`, Will: "finish the helicopter work"; `heli_feel_audit` 8): tilt to move with momentum (0 to 33 m/s in 5 s, cruise 42), the body leans the way it is pushed, letting go coasts (about 8 s to stop) and pulling back stops it in about 2 s, height holds with no input, L1/R1 (Q/E) tilt it sideways; no weapon cycling in the seat.
+
+- Task 1.15 weather on aircraft (`4ee401c`): the weather's wind (`WorldRegistry.wind_velocity`) carries airborne planes (a 10 m/s cross wind moves a prop plane 30 m in 3 s) and a hands-off helicopter hover drifts with it; still air changes nothing. Boats already rock with storm swell through `sea_state` (`612a8ac`).
+
+- Task 1.13 rumble per vehicle (`7c5814d`; `haptics_audit` 19): bikes hum lighter than cars; planes and helicopters add a steady low rumble, with a propeller buzz on the prop plane and Spitfire and a rotor throb on the helicopter; one thump when a plane touches down; a tap when a boat slaps a wave (not counted as a crash). Engine sounds were already per vehicle (`72b3e2b`).
+
+- Task 1.11 part one (`0097dd2`): civilians within 40 m run from a plane passing under 30 m at over 15 m/s, from one 4 Hz scan around the player's aircraft. Not done: traffic slowing for low planes, and the bike checks (people stepping aside from a bike on the pavement, traffic giving a bike a car's gap).
+
+- Not done in Milestone 1 (next steps): Task 1.14 visible damage (smoke, sputter, bent wheel, loose parts; the look goes to Will), shallow-water spray, the rest of Task 1.11.
+
 ## Credit and time (2026-12-21)
 
 - Duet credit $354 of the $400 stop: this week covers about Tasks 1.1 and 1.2. The rest of Milestone 1 waits for the weekly credit reset. PC Claude Code sessions use Will's plan, not Duet credit, and can take the PC-only steps (FPS gates, clip baking, look checks).
