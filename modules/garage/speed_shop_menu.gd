@@ -296,6 +296,53 @@ func _refresh_permanent_upgrades() -> void:
 			) != OK:
 				push_warning("SpeedShopMenu: failed to connect permanent upgrade button")
 		row.add_child(btn)
+	_add_drift_rows()
+
+## Drift HQ sells the drift package (Part 2b), only for cars that can take it.
+static func drift_offer(shop_id: String, model_id: String) -> bool:
+	return shop_id == "speed_shop_kurogane" and CarSpecAndModHelper.drift_eligible(model_id)
+
+
+func _add_drift_rows() -> void:
+	var car := _vehicle as CarVehicle
+	if car == null or not drift_offer(_shop_id, car.model_id):
+		return
+	var head := Label.new()
+	head.text = "Drift Parts"
+	_perm_box.add_child(head)
+	for pid: String in CarSpecAndModHelper.DRIFT_PARTS:
+		var part: Dictionary = CarSpecAndModHelper.DRIFT_PARTS[pid]
+		var price: int = int(round(float(int(part["price"])) * _discount_mult()))
+		var row := HBoxContainer.new()
+		_perm_box.add_child(row)
+		var lbl := Label.new()
+		lbl.text = "%s — %s" % [str(part["name"]), str(part["desc"])]
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(lbl)
+		var btn := Button.new()
+		var fitted: bool = car.drift_parts.get(pid, false) == true
+		btn.text = "Remove (free)" if fitted else "Buy (%s)" % GameSession.format_money(price)
+		btn.disabled = not fitted and not GameSession.can_afford(price)
+		if btn.pressed.connect(func() -> void: _on_drift_part(pid, not fitted, int(part["price"]))) != OK:
+			push_warning("SpeedShopMenu: failed to connect drift part button")
+		row.add_child(btn)
+
+
+func _on_drift_part(pid: String, fit: bool, base_cost: int) -> void:
+	var car := _vehicle as CarVehicle
+	if car == null:
+		return
+	if fit and not _try_spend(base_cost):
+		return
+	var parts: Dictionary = car.drift_parts.duplicate()
+	if fit:
+		parts[pid] = true
+	else:
+		parts.erase(pid)
+	car.apply_mod_state({"drift_parts": parts})
+	_refresh()
+
 
 func _on_repair() -> void:
 	if not is_instance_valid(_vehicle):

@@ -95,6 +95,66 @@ const CLASS_BRAKE := {
 }
 
 
+## Drift package (Part 2b, Will 2026-12-21; part ideas from drifthq.com). Sports cars plus
+## the classic rear-drive drift cars. Each part is removable at the shop.
+const DRIFT_PARTS := {
+	"drift_tyres": {"name": "Drift Tyres", "price": 900, "desc": "Less grip, but a slide holds instead of spinning"},
+	"angle_kit": {"name": "Steering Angle Kit", "price": 1400, "desc": "More lock and quicker countersteer"},
+	"hydro_handbrake": {"name": "Hydraulic Handbrake", "price": 700, "desc": "Instant rear lock to start a slide"},
+	"welded_diff": {"name": "Welded Diff", "price": 500, "desc": "Rear wheels locked together, all power to the rear"},
+	"drift_coilovers": {"name": "Drift Coilovers", "price": 1800, "desc": "Stiffer and lower, half the body lean"},
+}
+const DRIFT_EXTRA_IDS := ["toyota_ae86", "bmw_m3_e30", "bmw_e36_m3"]
+
+
+static func drift_eligible(id: String) -> bool:
+	return id in DRIFT_EXTRA_IDS or (CAR_CLASSES.has(id) and str(CAR_CLASSES[id]) == "sports")
+
+
+## What the fitted drift parts change. parts: part id -> true.
+static func compute_drift(parts: Dictionary) -> Dictionary:
+	var n := 0
+	for pid: String in parts:
+		if parts[pid] == true and DRIFT_PARTS.has(pid):
+			n += 1
+	return {
+		"lat_mult": 0.80 if parts.get("drift_tyres", false) == true else 1.0,
+		"slide_assist": 0.35 if parts.get("drift_tyres", false) == true else -1.0,
+		"steer_mult": 1.35 if parts.get("angle_kit", false) == true else 1.0,
+		"countersteer_mult": 1.3 if parts.get("angle_kit", false) == true else 1.0,
+		"handbrake_mult": 1.6 if parts.get("hydro_handbrake", false) == true else 1.0,
+		"rwd": parts.get("welded_diff", false) == true,
+		"lean_mult": 0.5 if parts.get("drift_coilovers", false) == true else 1.0,
+		"stability_mult": maxf(0.2, 1.0 - 0.25 * float(n)),
+	}
+
+
+## Applies the car's drift_parts on top of its stock setup (captured the first time).
+static func apply_drift(car: CarVehicle) -> void:
+	if car._drift_stock.is_empty():
+		car._drift_stock = {"max_steer": car.max_steer, "countersteer_assist": car.countersteer_assist,
+			"countersteer_speed": car.countersteer_speed, "stability": car.stability_yaw_strength,
+			"split": car.front_torque_split, "rear_lock": car.rear_locking_differential_engage_torque}
+	var st := car._drift_stock
+	var d := compute_drift(car.drift_parts)
+	car._drift = d
+	car.max_steer = float(st["max_steer"]) * float(d["steer_mult"])
+	car.countersteer_assist = float(st["countersteer_assist"]) * float(d["countersteer_mult"])
+	car.countersteer_speed = float(st["countersteer_speed"]) * float(d["countersteer_mult"])
+	car.stability_yaw_strength = float(st["stability"]) * float(d["stability_mult"])
+	car.front_torque_split = 0.0 if d["rwd"] == true else float(st["split"])
+	car.rear_locking_differential_engage_torque = 0.0 if d["rwd"] == true else float(st["rear_lock"])
+	if car.rear_axle != null:
+		car.rear_axle.differential_lock_torque = car.rear_locking_differential_engage_torque
+	if car.handling_config != null:
+		car.handling_config.set("steer_angle_low_speed", car.max_steer)
+		car.handling_config.set("steer_angle_high_speed", car.max_steer * 0.24)
+	car._class_grip = -1.0 # re-read class grip with the tyre multiplier on the next wetness poll
+	car._wetness_accum = 999.0
+	if car.is_ready:
+		car.calculate_brake_force()
+
+
 ## Handling class of a car. Cars outside the table fall back by catalog category and style.
 static func class_of(id: String, cat: String = "car", car_style: String = "") -> String:
 	if CAR_CLASSES.has(id):
@@ -294,10 +354,19 @@ static func get_mod_state(car: CarVehicle) -> Dictionary:
 		"wheel_pack_glb": car.wheel_pack_glb,
 		"underglow_color": [car.underglow_color.r, car.underglow_color.g, car.underglow_color.b, car.underglow_color.a],
 		"perf_stage": car.perf_stage.duplicate(),
+		"drift_parts": car.drift_parts.duplicate(),
 	}
 
 
 static func apply_mod_state(car: CarVehicle, state: Dictionary) -> void:
+	if state.has("drift_parts") and state["drift_parts"] is Dictionary:
+		var fitted := {}
+		if drift_eligible(car.model_id):
+			for pid: String in (state["drift_parts"] as Dictionary):
+				if DRIFT_PARTS.has(pid) and (state["drift_parts"] as Dictionary)[pid] == true:
+					fitted[pid] = true
+		car.drift_parts = fitted
+		apply_drift(car)
 	if state.has("paint_hex"):
 		var new_hex: int = int(state["paint_hex"])
 		var force_paint: bool = (state.get("apply_paint", false) == true) or (state.get("custom_painted", false) == true)

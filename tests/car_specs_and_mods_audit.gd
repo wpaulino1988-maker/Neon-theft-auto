@@ -9,7 +9,7 @@ extends Node3D
 ##     HP scaling, underglow toggling, and paint tinting (skipping transparent/dark).
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 25
+const EXPECTED_CHECKS := 41
 
 var _failures: int = 0
 var _checks: int = 0
@@ -32,6 +32,7 @@ func _ready() -> void:
 	_audit_catalog_and_tuning_math()
 	_audit_governor_and_handling_config()
 	await _audit_live_car_mod_state()
+	await _audit_drift_parts()
 
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
@@ -166,4 +167,64 @@ func _audit_live_car_mod_state() -> void:
 
 	car.queue_free()
 	floor_body.queue_free()
+	await get_tree().process_frame
+
+
+## Part 2b drift package (Will, 2026-12-21): five parts for sports cars and the classic
+## rear-drive drift cars, each removable, saved with the car.
+func _audit_drift_parts() -> void:
+	for id: String in ["mclaren_f1_1993", "toyota_ae86", "bmw_m3_e30", "bmw_e36_m3"]:
+		_check(CarSpecAndModHelper.drift_eligible(id), "%s can take drift parts" % id)
+	var no_drift := ["toyota_hilux", "town_bus", "bmw_e34"]
+	var none_ok := true
+	for id: String in no_drift:
+		if CarSpecAndModHelper.drift_eligible(id):
+			none_ok = false
+	_check(none_ok, "pickups, buses and plain sedans can't take drift parts")
+	var prices := {"drift_tyres": 900, "angle_kit": 1400, "hydro_handbrake": 700, "welded_diff": 500, "drift_coilovers": 1800}
+	var price_ok := CarSpecAndModHelper.DRIFT_PARTS.size() == 5
+	for pid: String in prices:
+		if not CarSpecAndModHelper.DRIFT_PARTS.has(pid) or int((CarSpecAndModHelper.DRIFT_PARTS[pid] as Dictionary)["price"]) != int(prices[pid]):
+			price_ok = false
+	_check(price_ok, "five drift parts at the agreed prices")
+
+	var car := CarVehicle.new()
+	car.model_id = "toyota_ae86"
+	car.position = Vector3(6.0, 0.3, 0.0)
+	add_child(car)
+	await get_tree().physics_frame
+	var stock_steer: float = car.max_steer
+	var stock_stab: float = car.stability_yaw_strength
+	var stock_split: float = car.front_torque_split
+	car.calculate_brake_force()
+	var stock_hb: float = car.max_handbrake_force
+	var all_on := {"drift_tyres": true, "angle_kit": true, "hydro_handbrake": true, "welded_diff": true, "drift_coilovers": true}
+	car.apply_mod_state({"drift_parts": all_on})
+	car.calculate_brake_force()
+	_check(is_equal_approx(car._drift.get("lat_mult", 1.0), 0.80), "drift tyres take 20%% off sideways grip (%.2f)" % float(car._drift.get("lat_mult", 1.0)))
+	_check(car.max_steer > stock_steer * 1.2, "angle kit adds steering lock (%.2f -> %.2f)" % [stock_steer, car.max_steer])
+	_check(car.max_handbrake_force > stock_hb * 1.4, "hydraulic handbrake locks the rear harder")
+	_check(is_zero_approx(car.front_torque_split) and stock_split > 0.0, "welded diff sends all power to the rear")
+	_check(is_equal_approx(car._drift.get("lean_mult", 1.0), 0.5), "coilovers halve the body lean")
+	_check(car.stability_yaw_strength < stock_stab * 0.5, "the anti-spin help is turned down")
+	_check((car.get_mod_state().get("drift_parts", {}) as Dictionary).get("welded_diff", false) == true, "fitted parts are saved with the car")
+	car.apply_mod_state({"drift_parts": {}})
+	car.calculate_brake_force()
+	_check(is_equal_approx(car.max_steer, stock_steer) and is_equal_approx(car.stability_yaw_strength, stock_stab)
+		and is_equal_approx(car.front_torque_split, stock_split) and is_equal_approx(car.max_handbrake_force, stock_hb),
+		"removing every part puts the stock setup back")
+
+	var sedan := CarVehicle.new()
+	sedan.model_id = "bmw_e34"
+	sedan.position = Vector3(-6.0, 0.3, 0.0)
+	add_child(sedan)
+	await get_tree().physics_frame
+	var sedan_steer: float = sedan.max_steer
+	sedan.apply_mod_state({"drift_parts": all_on})
+	_check(is_equal_approx(sedan.max_steer, sedan_steer) and (sedan.get_mod_state().get("drift_parts", {}) as Dictionary).is_empty(),
+		"a car that can't take drift parts ignores them")
+	_check(SpeedShopMenu.drift_offer("speed_shop_kurogane", "toyota_ae86") and not SpeedShopMenu.drift_offer("speed_shop_apex", "toyota_ae86")
+		and not SpeedShopMenu.drift_offer("speed_shop_kurogane", "toyota_hilux"), "Drift HQ sells the drift parts, only for cars that can take them")
+	car.queue_free()
+	sedan.queue_free()
 	await get_tree().process_frame

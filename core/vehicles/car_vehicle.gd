@@ -50,6 +50,9 @@ var _base_torque := 520.0
 var _base_grip := 3.2
 var _catalog_cat := "car"
 var _class_grip_applied := false
+var drift_parts: Dictionary = {} # fitted drift package parts: id -> true (Part 2b)
+var _drift: Dictionary = {}
+var _drift_stock: Dictionary = {}
 var _class_grip := -1.0
 var _lean_base := Basis.IDENTITY
 var _lean_base_set := false
@@ -231,7 +234,7 @@ func calculate_brake_force() -> void:
 		max_brake_force /= _class_grip
 		max_handbrake_force /= _class_grip
 	max_brake_force *= CarSpecAndModHelper.class_brake(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
-	max_handbrake_force *= _handbrake_bias_comp
+	max_handbrake_force *= _handbrake_bias_comp * float(_drift.get("handbrake_mult", 1.0))
 
 func _ensure_handling_config() -> void:
 	if handling_config == null:
@@ -263,13 +266,21 @@ func _update_wetness(delta: float) -> void:
 		_class_grip = CarSpecAndModHelper.class_lateral_grip(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
 	# The class scales sideways grip only; the along-tyre ratio is divided by the same
 	# factor so launch and braking grip stay as calibrated.
-	var road_cof := _base_grip * wet_grip * _class_grip
+	var lat_mult := float(_drift.get("lat_mult", 1.0))
+	var road_cof := _base_grip * wet_grip * _class_grip * lat_mult
 	var w01 := clampf(_cached_wetness, 0.0, 1.0)
-	var traction := lerpf(1.0, WET_TRACTION_SCALE, w01) * 0.94 / _class_grip
+	var traction := lerpf(1.0, WET_TRACTION_SCALE, w01) * 0.94 / (_class_grip * lat_mult)
+	var slide_assist := float(_drift.get("slide_assist", -1.0))
 	for w in wheel_array:
 		if is_instance_valid(w):
 			w.coefficient_of_friction["Road"] = road_cof
 			w.longitudinal_grip_ratio["Road"] = traction
+			if slide_assist >= 0.0 or w.has_meta(&"stock_slide_assist"):
+				if not w.has_meta(&"stock_slide_assist"):
+					w.set_meta(&"stock_slide_assist", float(w.lateral_grip_assist["Road"]))
+				w.lateral_grip_assist["Road"] = slide_assist if slide_assist >= 0.0 else float(w.get_meta(&"stock_slide_assist"))
+				if w.surface_type == "Road":
+					w.current_lateral_grip_assist = w.lateral_grip_assist["Road"]
 			if w.surface_type == "Road":
 				w.current_cof = road_cof
 				w.current_longitudinal_grip_ratio = traction
@@ -653,7 +664,7 @@ func _update_body_lean(delta: float) -> void:
 	_lean_prev_vel = linear_velocity
 	_lean_lat_g = lerpf(_lean_lat_g, lat_g, 1.0 - exp(-6.0 * delta))
 	var cls := CarSpecAndModHelper.class_of(model_id, _catalog_cat, style)
-	var lean := CarSpecAndModHelper.body_lean_rad(_lean_lat_g, cls)
+	var lean := CarSpecAndModHelper.body_lean_rad(_lean_lat_g, cls) * float(_drift.get("lean_mult", 1.0))
 	_visual.transform.basis = Basis(Vector3.BACK, lean) * _lean_base
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
