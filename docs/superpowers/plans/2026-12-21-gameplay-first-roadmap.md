@@ -219,3 +219,4 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 ## Done this round (2026-12-21)
 
 - Pad Haptics (`539f5ed`): engine hum, crash jolts, shot kick, hurt thump; `haptics_audit` 12.
+- Task 1.1 part one (car class grip): every car cornered at 1.8-2.4 g (shared tyre grip 3.2). Now sideways grip is scaled per class (`CarSpecAndModHelper.CAR_CLASSES` / `CLASS_LATERAL_GRIP`): measured steady grip dry sports 1.04 g, sedan 0.82, muscle 0.85, pickup 0.72, heavy 0.56; wet 67-69% of dry. Launch and braking grip unchanged (0-100 times and brake g as before). Still open in 1.1: per-class braking and body roll. Cloud numbers use stand-in wheels (no art in Git): rerun `-Stage Handling` on Will's PC to confirm the bands with the real wheels.

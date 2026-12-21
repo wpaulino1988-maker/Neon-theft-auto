@@ -48,6 +48,9 @@ var _base_power := DEFAULT_ENGINE_POWER
 var _base_max_speed := DEFAULT_MAX_SPEED_MPS
 var _base_torque := 520.0
 var _base_grip := 3.2
+var _catalog_cat := "car"
+var _class_grip_applied := false
+var _class_grip := -1.0 # sideways grip multiplier of this car's handling class (Task 1.1)
 var _brake_mult := 1.0
 var _boost_mult := 1.45
 var _underglow_light: OmniLight3D = null
@@ -218,6 +221,11 @@ func _ensure_headlight_spot() -> void:
 
 func calculate_brake_force() -> void:
 	super.calculate_brake_force()
+	# GEVP sizes the brakes from the road's tyre friction, which the handling class has
+	# scaled down for cornering; undo that so the brakes stay as calibrated (Task 1.1).
+	if _class_grip_applied and _class_grip > 0.0:
+		max_brake_force /= _class_grip
+		max_handbrake_force /= _class_grip
 	max_handbrake_force *= _handbrake_bias_comp
 
 func _ensure_handling_config() -> void:
@@ -246,9 +254,13 @@ func _update_wetness(delta: float) -> void:
 	else:
 		_cached_wetness = 0.0
 	var wet_grip := float(handling_config.call("get_wet_grip_scale", _cached_wetness)) if handling_config != null else 1.0
-	var road_cof := _base_grip * wet_grip
+	if _class_grip < 0.0:
+		_class_grip = CarSpecAndModHelper.class_lateral_grip(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
+	# The class scales sideways grip only; the along-tyre ratio is divided by the same
+	# factor so launch and braking grip stay as calibrated.
+	var road_cof := _base_grip * wet_grip * _class_grip
 	var w01 := clampf(_cached_wetness, 0.0, 1.0)
-	var traction := lerpf(1.0, WET_TRACTION_SCALE, w01) * 0.94
+	var traction := lerpf(1.0, WET_TRACTION_SCALE, w01) * 0.94 / _class_grip
 	for w in wheel_array:
 		if is_instance_valid(w):
 			w.coefficient_of_friction["Road"] = road_cof
@@ -256,6 +268,7 @@ func _update_wetness(delta: float) -> void:
 			if w.surface_type == "Road":
 				w.current_cof = road_cof
 				w.current_longitudinal_grip_ratio = traction
+	_class_grip_applied = true
 	# Brakes: the dry brake force was sized to dry grip, so a wet road needs less of it
 	# before the tyres lock (ABS then pulses). Scale it with wetness.
 	var wet_brake := lerpf(1.0, WET_BRAKE_SCALE, w01)
@@ -346,6 +359,7 @@ func _can_auto_sleep() -> bool:
 	return contacts >= 3
 
 func _apply_catalog_physics(entry: Dictionary) -> void:
+	_catalog_cat = str(entry.get("category", "car"))
 	CarSpecAndModHelper.apply_catalog_physics(self, entry)
 
 func _apply_real_specs() -> void:

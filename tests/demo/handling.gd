@@ -19,7 +19,8 @@ const MODELS := [
 	["mclaren_f1_1993", "car", "sports"],
 	["bmw_e34", "car", "sedan"],
 	["toyota_hilux", "car", "pickup"],
-	["town_bus", "car", "bus"],
+	["oldsmobile_cutlass_71", "car", "muscle"],
+	["town_bus", "car", "heavy"],
 	["scooter", "bike", "scooter"],
 ]
 const START := Vector2(-735.0, 496.0) # accel/brake lane, clear of the parked jet at z ~508
@@ -36,6 +37,16 @@ const G := 9.81
 const STRIP_Y := 600.0
 const STRIP_X0 := -3400.0
 const STRIP_LEN := 7000.0
+## Steady sideways grip in the 1 s step steer (mean of its last half second), dry, per car
+## class (Milestone 1 Task 1.1). Real road cars on street tyres: sports ~1.0 g, sedans ~0.8,
+## muscle ~0.85, pickups ~0.7, buses and motorhomes ~0.55. Before 2026-12-21 every car held
+## 1.8-2.2 g because all classes shared one tyre grip of 3.2.
+const CLASS_GRIP_G := {
+	"sports": [0.92, 1.12], "sedan": [0.72, 0.88], "muscle": [0.76, 0.92],
+	"pickup": [0.62, 0.78], "heavy": [0.45, 0.65],
+}
+const WET_GRIP_RATIO := [0.60, 0.80] # wet steady grip / dry steady grip
+var _dry_grip := {}
 const ACCEL_TOL := 0.15
 const TOP_TOL := 0.05
 
@@ -59,6 +70,11 @@ func run(main: MainBootstrapper, report: Report) -> void:
 		await main.get_tree().physics_frame
 	_atmo = main.get_tree().get_first_node_in_group(&"world_atmosphere")
 	report.check(_atmo != null and "wetness" in _atmo, "handling.atmosphere", "WorldAtmosphere with wetness needed for the wet runs")
+	var unmapped: PackedStringArray = []
+	for id: String in CarVehicle.REAL_SPECS:
+		if not CLASS_GRIP_G.has(CarSpecAndModHelper.class_of(id)):
+			unmapped.append(id)
+	report.check(unmapped.is_empty(), "handling.class_map", "Cars with no handling class", {"ids": unmapped})
 	var only := OS.get_environment("HANDLING_MODELS").strip_edges()
 	var filter: PackedStringArray = only.split(",", false) if only != "" else PackedStringArray()
 	var calibrate := OS.get_environment("HANDLING_CALIBRATE") == "1"
@@ -413,6 +429,8 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 		var yaw_total := 0.0
 		var prev_heading := heading0
 		var peak_slide := 0.0
+		var steady_sum := 0.0
+		var steady_n := 0
 		for t in 60:
 			_hold_wetness()
 			await tree.physics_frame
@@ -427,6 +445,9 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 			var lat := absf((v.linear_velocity - prev_vel).dot(right) * 60.0) / G
 			prev_vel = v.linear_velocity
 			sum_lat += lat
+			if t >= 30:
+				steady_sum += lat
+				steady_n += 1
 			peak_lat = maxf(peak_lat, lat)
 			if v.global_basis.y.y < 0.5:
 				rolled = true
@@ -438,6 +459,19 @@ func _measure(model_id: String, kind: String, label: String, wet: float) -> void
 				"yaw_1s_deg": rad_to_deg(-yaw), "exit_kmh": v.linear_velocity.length() * KMH, "rolled": rolled}
 			out["steer"]["yaw_total_deg"] = rad_to_deg(-yaw_total)
 			out["steer"]["peak_slide_mps"] = peak_slide
+			var steady := steady_sum / maxf(1.0, float(steady_n))
+			out["steer"]["steady_lat_g"] = steady
+			if CLASS_GRIP_G.has(label) and not rolled:
+				if wet < 0.5:
+					var band: Array = CLASS_GRIP_G[label]
+					_dry_grip[model_id] = steady
+					_report.check(steady >= float(band[0]) and steady <= float(band[1]), "handling.class_grip",
+						"%s steady grip %.2f g outside the %s band %.2f-%.2f" % [case, steady, label, float(band[0]), float(band[1])],
+						{"steady_lat_g": steady})
+				elif _dry_grip.has(model_id):
+					var ratio := steady / maxf(0.01, float(_dry_grip[model_id]))
+					_report.check(ratio >= float(WET_GRIP_RATIO[0]) and ratio <= float(WET_GRIP_RATIO[1]), "handling.wet_grip",
+						"%s wet grip is %.0f%% of dry" % [case, ratio * 100.0], {"ratio": ratio})
 			_report.check(not rolled, "handling.steer_roll", case + " rolled in the step steer")
 			_report.check(-yaw_total > 0.05, "handling.steer", case + " right lock did not turn right", {"yaw_rad": yaw, "yaw_total_rad": yaw_total})
 			# A full-lock step at 50 km/h should turn hard, not spin: under 120 degrees in the

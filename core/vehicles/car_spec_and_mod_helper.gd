@@ -69,6 +69,43 @@ const GOVERNOR_FADE_START := 0.985
 const GOVERNOR_FADE_END := 1.02
 
 
+## Handling classes (Milestone 1 Task 1.1). Each class scales the tyres' sideways grip so a
+## car corners like its kind: sports ~1.0 g, sedan ~0.8, muscle ~0.85, pickup ~0.7, heavy
+## ~0.55 (checked in tests/demo/handling.gd). Grip along the tyre (launch and braking)
+## is kept as it was, so the real 0-100 times and brake balance stay calibrated.
+const CAR_CLASSES := {
+	"audi_r8_v10": "sports", "lamborghini_countach": "sports", "mclaren_f1_1993": "sports",
+	"porsche_911_930": "sports", "porsche_911_carrera_4s": "sports", "bmw_e36_m3": "sports",
+	"bmw_m3_e30": "sports",
+	"bmw_e34": "sedan", "mercedes_maybach_2022": "sedan", "police_crown_vic": "sedan",
+	"tesla_model_3": "sedan", "toyota_celica": "sedan", "toyota_ae86": "sedan",
+	"oldsmobile_cutlass_71": "muscle",
+	"toyota_hilux": "pickup",
+	"town_bus": "heavy", "gmc_motorhome": "heavy",
+}
+const CLASS_LATERAL_GRIP := {
+	"sports": 0.44, "sedan": 0.32, "muscle": 0.35, "pickup": 0.29, "heavy": 0.33,
+}
+
+
+## Handling class of a car. Cars outside the table fall back by catalog category and style.
+static func class_of(id: String, cat: String = "car", car_style: String = "") -> String:
+	if CAR_CLASSES.has(id):
+		return str(CAR_CLASSES[id])
+	if cat == "bus":
+		return "heavy"
+	if cat == "truck" or car_style == "suv":
+		return "pickup"
+	if id in EXOTIC_IDS or car_style in ["hyper", "f1"]:
+		return "sports"
+	return "sedan"
+
+
+## Multiplier on the tyres' sideways grip for a handling class (1.0 for an unknown class).
+static func class_lateral_grip(cls: String) -> float:
+	return float(CLASS_LATERAL_GRIP.get(cls, 1.0))
+
+
 ## The real 0-target figure for this car, or {} if it has none: {top_kmh, seconds, kmh}.
 static func real_accel_target(id: String) -> Dictionary:
 	if not REAL_SPECS.has(id):
