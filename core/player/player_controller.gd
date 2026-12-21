@@ -671,13 +671,15 @@ func exit_current_vehicle() -> void:
 	GameSession.set_active_pawn(self)
 	GameSession.vehicle_exited.emit(self, v)
 
-## Sprint 06: the vehicle's own exit spot unless it would leave the player over a drop (a pier
-## or deck edge, a bridge side) or on the roof in a narrow alley. Then the other side, behind or in front of the vehicle, the
-## first that is clear of walls and has ground within EXIT_MAX_DROP_M below; else the original.
+## Sprint 06 / Task 1.9: the vehicle's own exit spot unless it would leave the player over a
+## drop (a pier or deck edge, a bridge side), inside a wall or kerb (the body is checked, not
+## just a line to the spot) or on the roof in a narrow alley. Then the other side, behind, in
+## front, or a step further out, the first that is clear and has ground within EXIT_MAX_DROP_M
+## below; the player is set on that ground. Off a boat, a dock or shore beside it comes first;
+## with none, the player steps into the water as before.
 const EXIT_MAX_DROP_M := 2.0
 func _grounded_exit_spot(v: Node3D, spot: Vector3) -> Vector3:
-	if v is WatercraftVehicle or _exit_spot_grounded(spot):
-		return spot # boats let you step into the water on purpose
+	var boat := v is WatercraftVehicle
 	var flat := spot - v.global_position
 	flat.y = 0.0
 	var lat := maxf(flat.length(), 2.2)
@@ -685,17 +687,46 @@ func _grounded_exit_spot(v: Node3D, spot: Vector3) -> Vector3:
 	var half_len := 2.6
 	if v.get("_size_m") is Vector3:
 		half_len = maxf((v.get("_size_m") as Vector3).z * 0.5 + 1.0, 1.8)
-	# Fallback spots sit at standing height, also when the original was the roof (both sides walled).
+	var side := flat.normalized() if flat.length_squared() > 0.01 else b.x
 	var up := Vector3(0.0, clampf(spot.y - v.global_position.y, 0.6, 1.2), 0.0)
-	var space := get_world_3d().direct_space_state
-	for offset: Vector3 in [-flat.normalized() * lat if flat.length_squared() > 0.01 else -b.x * lat, -b.z * half_len, b.z * half_len]:
-		var cand := v.global_position + offset + up
-		var q := PhysicsRayQueryParameters3D.create(v.global_position + Vector3(0.0, 1.0, 0.0), cand, PhysicsLayers.WORLD_SOLID)
-		if not space.intersect_ray(q).is_empty():
-			continue
-		if _exit_spot_grounded(cand):
-			return cand
+	var cands: Array[Vector3] = [spot]
+	for offset: Vector3 in [-side * lat, -b.z * half_len, b.z * half_len, side * (lat + 1.0), -side * (lat + 1.0)]:
+		cands.append(v.global_position + offset + up)
+	for cand in cands:
+		var ground := _exit_ground(v, cand, boat)
+		if ground.is_finite():
+			return ground
 	return spot
+
+## Where the player would stand at cand: on the ground below it, clear of walls and vehicles;
+## INF if that spot doesn't work. For boats the ground must be dry (a dock or the shore).
+func _exit_ground(v: Node3D, cand: Vector3, dry_only: bool) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	# Clear path at chest height (a dock edge or kerb below that is stepped onto, not walked through).
+	var chest := maxf(cand.y, v.global_position.y) + 1.2
+	var q := PhysicsRayQueryParameters3D.create(Vector3(v.global_position.x, chest, v.global_position.z), Vector3(cand.x, chest, cand.z), PhysicsLayers.WORLD_SOLID)
+	if not space.intersect_ray(q).is_empty():
+		return Vector3.INF
+	# Ground from a little above the spot (a dock can sit higher than a boat's deck) to the drop limit.
+	var down := PhysicsRayQueryParameters3D.create(cand + Vector3.UP * 1.2, cand + Vector3.DOWN * (EXIT_MAX_DROP_M + 0.3), PhysicsLayers.WORLD_SOLID)
+	var hit := space.intersect_ray(down)
+	if hit.is_empty():
+		return Vector3.INF
+	var feet := (hit["position"] as Vector3) + Vector3.UP * 0.05
+	if dry_only:
+		var wl: float = WorldRegistry.get_water_level_at(feet)
+		if is_finite(wl) and feet.y < wl + 0.05:
+			return Vector3.INF
+	if _col_shape != null:
+		var sq := PhysicsShapeQueryParameters3D.new()
+		sq.shape = _col_shape.shape
+		sq.transform = Transform3D(Basis.IDENTITY, feet + _col_shape.position + Vector3.UP * 0.04)
+		sq.collision_mask = PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE
+		sq.exclude = [get_rid()]
+		sq.margin = -0.02
+		if not space.intersect_shape(sq, 1).is_empty():
+			return Vector3.INF
+	return feet
 
 func _exit_spot_grounded(spot: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.3, spot + Vector3.DOWN * (EXIT_MAX_DROP_M + 0.3), PhysicsLayers.WORLD_SOLID)
@@ -710,8 +741,11 @@ func apply_save_state(d: Dictionary) -> void:
 	deserialize_state(d)
 
 func serialize_state() -> Dictionary:
+	# Vehicles aren't saved, so a save made while seated stores where the player would stand
+	# (Task 1.9): beside the vehicle, under a flying plane, or the nearest shore from a boat.
+	var at := SeatedSaveSpot.find(self, current_vehicle) if is_in_vehicle and current_vehicle != null else global_position
 	return {
-		"pos": [global_position.x, global_position.y, global_position.z],
+		"pos": [at.x, at.y, at.z],
 		"yaw": _facing_yaw,
 		"hp": hp,
 		"armor": armor,

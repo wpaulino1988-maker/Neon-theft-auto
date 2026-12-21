@@ -15,6 +15,10 @@ extends Node3D
 @export var reverse_lookback_delay: float = 0.6
 @export var reverse_lookback_offset: float = 1.4
 
+const CAM_MAX_GLIDE_MPS := 50.0
+const CAM_MAX_ARM_MPS := 40.0
+var _last_base_pos := Vector3.ZERO
+var _last_target: Node3D = null
 var yaw := 0.0
 var pitch := -0.26
 var first_person := false
@@ -245,13 +249,24 @@ func _process(delta: float) -> void:
 
 	# Position & orient rig (rotate FPV offset into world space)
 	var target_pos := base_pos + ((target_pawn.global_transform.basis * anchor_offset) if (is_vehicle and first_person) else (anchor_offset + _look_ahead_offset))
+	var prev_rig := global_position
+	var pawn_step := (base_pos - _last_base_pos) if target_pawn == _last_target else Vector3.ZERO
+	_last_base_pos = base_pos
+	_last_target = target_pawn
 	if global_position.distance_squared_to(target_pos) > 100.0:
 		global_position = target_pos
 	else:
 		var follow_rate := 22.0 if (is_vehicle and not first_person) else 30.0
 		global_position = global_position.lerp(target_pos, 1.0 - exp(-follow_rate * dt))
+		# Getting in or out moves the anchor by metres at once: glide there instead of jumping
+		# (Task 1.9: the camera never moves more than about 2 m in a frame beyond the pawn's own move).
+		var extra := global_position - prev_rig - pawn_step
+		var cap := CAM_MAX_GLIDE_MPS * dt
+		if extra.length() > cap:
+			global_position = prev_rig + pawn_step + extra.limit_length(cap)
 	rotation = Vector3(pitch, yaw, 0.0)
-	_spring_arm.spring_length = lerpf(_spring_arm.spring_length, desired_arm, 1.0 - exp(-10.0 * dt))
+	var arm_next := lerpf(_spring_arm.spring_length, desired_arm, 1.0 - exp(-10.0 * dt))
+	_spring_arm.spring_length = move_toward(_spring_arm.spring_length, arm_next, CAM_MAX_ARM_MPS * dt)
 
 	# Dynamic speed FOV / ADS Scope Zoom (base_fov -> base_fov + max_speed_fov_boost)
 	var fov_speed := horiz_speed_mps if is_vehicle else speed_mps
