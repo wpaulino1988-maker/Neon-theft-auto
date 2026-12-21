@@ -9,7 +9,7 @@ extends Node3D
 ##     HP scaling, underglow toggling, and paint tinting (skipping transparent/dark).
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 25
 
 var _failures: int = 0
 var _checks: int = 0
@@ -157,6 +157,12 @@ func _audit_live_car_mod_state() -> void:
 	car.apply_mod_state({"underglow_color": [0.0, 0.0, 0.0, 0.0], "perf_stage": {"engine": -2}})
 	_check(int(car.perf_stage["engine"]) == 0 and car._underglow_light != null and not car._underglow_light.visible and int(saved["paint_hex"]) == 0x22c55e,
 			"Negative perf_stage clamps to 0, zero alpha hides underglow, and get_mod_state preserves snapshot")
+
+	# Shops named after drift and tuning brands (Will, 2026-12-21); shop ids stay the same.
+	var want := {"speed_shop_kurogane": "Drift HQ", "speed_shop_apex": "HKS Power", "speed_shop_volt": "APEXi",
+		"speed_shop_veloce": "Cusco", "speed_shop_outlaws": "Tein"}
+	for sid: String in want:
+		_check(str(CrewCatalog.get_crew_def(sid).get("crew_name", "")) == str(want[sid]), "%s is named %s" % [sid, want[sid]])
 
 	car.queue_free()
 	floor_body.queue_free()

@@ -441,14 +441,14 @@ func _ready() -> void:
 	# ------------------------------------------------------------------
 	# 6) Hero Buildings + Grounded Ferrari F40 Showcase Verification
 	# ------------------------------------------------------------------
-	# Move player near Voltwerks Speed Shop (-38, 1.5, 28) and wait >0.6s for HeroLightCullTimer
+	# Move player near APEXi Speed Shop (-38, 1.5, 28) and wait >0.6s for HeroLightCullTimer
 	player.global_position = Vector3(-42.0, 1.7, 14.0)
 	for _i in 45:
 		await get_tree().physics_frame
 		await get_tree().process_frame
 
 	var speed_shop := _find_hero_speed_shop(inst, "speed_shop_volt")
-	_check(speed_shop != null, "Downtown Voltwerks Speed Shop not found")
+	_check(speed_shop != null, "Downtown APEXi Speed Shop not found")
 	if speed_shop != null:
 		var near_root := speed_shop.find_child("_NearDetails", true, false) as Node3D
 		_check(near_root != null, "Speed Shop _NearDetails failed to stream in when player approached")

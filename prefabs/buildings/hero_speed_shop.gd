@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## Parameterized Underground Race-Team Speed Shop Prefab.
 
 @export var shop_id := "speed_shop_kurogane"
-@export var crew_name := "Kurogane Drift"
+@export var crew_name := "Drift HQ"
 @export var theme_color := Color(0.96, 0.18, 0.78)
 @export var showcase_model_id := "toyota_ae86"
 @export var showcase_wheel_glb := "res://assets/vehicles/wheels/pack/wheel_03.glb"

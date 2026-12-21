@@ -81,7 +81,7 @@ const OFFLINE_LINES: Dictionary = {
 	],
 	"dj_zonk": [
 		"Yooo... wait, is my mic on? Bro, I can literally hear the color purple right now—let's get wobbly!",
-		"Yo, straight roads are a government psy-op, bro. Hit Kurogane Drift on the Strip!",
+		"Yo, straight roads are a government psy-op, bro. Hit Drift HQ on the Strip!",
 	],
 	"rex_calder": [
 		"Wake up, sheep! Rex Calder on Metro Talk 92.3—I have the Harbor Freight documents right here!",
@@ -89,7 +89,7 @@ const OFFLINE_LINES: Dictionary = {
 	],
 	"axel_vance": [
 		"Crank it past eleven, maniacs! Axel Vance on Voltage 104.3!",
-		"Redline Outlaws Speed Shop—if you want a quiet muffler, go buy a bicycle.",
+		"Tein Speed Shop—if you want a quiet muffler, go buy a bicycle.",
 	],
 	"boone_walker": [
 		"Well howdy, highway haulers. Boone Walker on Outlaw 98.5, keeping you company to the coast.",

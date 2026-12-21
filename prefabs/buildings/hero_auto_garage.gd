@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 2/10 Hero Prefab: Drive-In 2-Bay Auto Garage with Hydraulic Lift (Driving / Life-Sim ready).
 
 func _init() -> void:
-	building_name = "Apex Syndicate Speed Shop"
+	building_name = "HKS Power Speed Shop"
 	poi_id = "speed_shop_apex"
 	poi_category = "garage"
 	poi_color = Color(0.98, 0.44, 0.12)
@@ -39,4 +39,4 @@ func _build_structure(root: Node3D) -> void:
 	_add_sign(root, "APEX SYNDICATE SPEED SHOP", Vector3(0.0, 5.3, 8.35), 0.0, Color(0.98, 0.44, 0.12), 0.026)
 	_add_interior_light(root, Vector3(-4.0, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.9, 18.0)
 	_add_interior_light(root, Vector3(4.5, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.9, 18.0)
-	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Mod Vehicle — Apex Syndicate", "speed_shop_apex", 5.5)
+	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Mod Vehicle — HKS Power", "speed_shop_apex", 5.5)
