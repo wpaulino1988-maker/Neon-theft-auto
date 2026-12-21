@@ -218,6 +218,7 @@ func _process(delta: float) -> void:
 
 	_blend_overcast = lerpf(_blend_overcast, target_overcast, clampf(dt * 0.35, 0.0, 1.0))
 	_blend_wind = lerpf(_blend_wind, target_wind, clampf(dt * 0.45, 0.0, 1.0))
+	WorldRegistry.sea_state = clampf((_blend_wind - 0.2) / 0.8, 0.0, 1.0) # storm swell for boats
 
 	var base_dir := Vector3(0.8944, 0.0, 0.4472)
 	if storm_cell != null and storm_cell.drift_velocity.length_squared() > 0.25:

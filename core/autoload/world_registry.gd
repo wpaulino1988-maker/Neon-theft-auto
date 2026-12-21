@@ -305,6 +305,21 @@ func get_terrain_height(x: float, z: float) -> float:
 	return 0.0
 
 
+## Sea state 0..1 for the storm swell, pushed by WeatherDirector from its wind (Task 1.6a).
+var sea_state: float = 0.0
+
+
+## Water surface with waves (for boats and floating things), or -INF outside water. Swimming,
+## traffic and everything else keep the flat get_water_level_at.
+func get_water_height_at(world_pos: Vector3) -> float:
+	var flat := get_water_level_at(world_pos)
+	if not is_finite(flat):
+		return flat
+	var depth := flat - get_terrain_height(world_pos.x, world_pos.z)
+	var t := float(Time.get_ticks_msec()) * 0.001
+	return flat + WaterWaves.height_at(world_pos, t, sea_state, depth)
+
+
 ## Zero-allocation water surface query: returns surface_y if inside a WaterVolume3D, else -INF.
 func get_water_level_at(world_pos: Vector3) -> float:
 	for vol in water_volumes:
