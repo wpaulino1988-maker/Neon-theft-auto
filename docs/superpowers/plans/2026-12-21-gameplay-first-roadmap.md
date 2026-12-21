@@ -19,12 +19,14 @@
 - Voice chat stays opt-in (off by default; no download or process on a default start); Will's intent rules hold.
 - Binary assets never in Git; art and GPU checks on Will's PC.
 - Agents stop at $400 of the $500 weekly Duet credit.
+- Before each task: `git pull --rebase`, `godot --headless --import` (stale class cache otherwise), delete untracked `*.uid` the audits make, revert `assets/*.import`.
+- Tests build their own fixtures in code (boxes for kerbs, walls, ledges, docks; box meshes for vehicles) because models, textures and sounds are not in Git; anything about looks or sound is checked on Will's PC.
 
 ## Review Focus
 
 - A PS4 (DS4) pad over USB and Bluetooth: rumble, glyphs and every new action must work with it, not only Xbox and keyboard.
 - A Downtown police chase at Medium on the target card class must hold 60 FPS (FPS gate Medium with a chase going); Will's laptop result is informational only.
-- Save and reload in the middle of a new behaviour (a chase, a job, a car mid-crash) restores a sane state.
+- Saving while in any vehicle (vehicles are not saved, Will's choice) and loading puts the player on foot at a safe ground spot, never in mid-air or in the sea (`save_system.gd` stores only the player's position today).
 - Rain at night: grip, visibility and NPC behaviour all change, and nothing gets stuck.
 - Many NPCs at once downtown (full density + police chase): no stuck traffic, no T-posing or sliding people.
 
@@ -37,7 +39,7 @@ Design and research: `docs/superpowers/specs/2026-12-21-vehicle-feel-design.md`.
 ### Task 1.1: Car class feel profiles
 
 **Files:** Modify `core/vehicles/car_spec_and_mod_helper.gd`, `core/vehicles/car_vehicle.gd` (`_configure_gevp_defaults` reads the profile); Test `tests/demo/handling.gd`.
-**Interfaces:** Produces `CarSpecAndModHelper.class_of(model_id: String) -> String` (one of `sports`, `sedan`, `muscle`, `pickup`, `heavy`) and `CarSpecAndModHelper.class_profile(cls: String) -> Dictionary` with keys `road_grip`, `tire_stiffness`, `front_arb`, `rear_arb`, `brake_bias_front`, `max_steer_deg`, `stability_yaw`, `cog_offset`, `steer_low_rad`, `steer_high_mult`. Steering lock per class goes through the existing `VehicleHandlingConfig.get_steer_limit` (0.44 rad blending to x0.24 by 45 m/s today), not a second lock.
+**Interfaces:** Produces `CarSpecAndModHelper.class_of(model_id: String) -> String` (one of `sports`, `sedan`, `muscle`, `pickup`, `heavy`) and `CarSpecAndModHelper.class_profile(cls: String) -> Dictionary` with keys `road_grip`, `tire_stiffness`, `front_arb`, `rear_arb`, `brake_bias_front`, `stability_yaw`, `cog_offset`, `steer_low_rad`, `steer_high_mult`. Steering lock per class goes through the existing `VehicleHandlingConfig.get_steer_limit` (0.44 rad blending to x0.24 by 45 m/s today), not a second lock.
 - [ ] Test (handling stage): for one car per class, dry, skidpad at 60 km/h steady lateral g in band: sports 0.95-1.10, sedan 0.75-0.85, muscle 0.80-0.90, pickup 0.65-0.75, heavy 0.50-0.62; wet = dry x 0.65-0.75. 100-0 km/h dry stop: sports <= 36 m, sedan <= 42 m, pickup <= 46 m. Body roll at 0.7 g: sports < pickup.
 - [ ] Run `DEMO_STAGE=handling`; expect FAIL on the new bands (all cars share grip today).
 - [ ] Implement profiles; every one of the 17 catalog cars/trucks maps to a class (test asserts no unmapped id).
@@ -47,9 +49,11 @@ Design and research: `docs/superpowers/specs/2026-12-21-vehicle-feel-design.md`.
 
 **Files:** Create `core/player/input_curves.gd` and `core/player/vehicle_control_map.gd`; Modify `core/player/pawn_input.gd` (add `pitch`, `roll`, `yaw`, `climb`), `core/autoload/gamepad.gd` (raw stick read for vehicles, so dead zones are not applied twice), each vehicle's `apply_pawn_input`, `core/player/player_controller.gd` (`_populate_pawn_input`), `core/autoload/input_manager.gd` (new actions `rudder_left`, `rudder_right`, `invert_flight_pitch` setting); Test `tests/input_curves_audit.gd` + `.tscn` and `tests/control_map_audit.gd` + `.tscn`.
 **Interfaces:** Produces `InputCurves.stick(raw: float, exponent: float) -> float` (sign kept, 0 at 0, 1 at 1, monotonic), `InputCurves.trigger(raw: float, exponent: float) -> float`; constants `CAR_STEER_EXP := 1.6`, `BIKE_STEER_EXP := 1.5`, `BOAT_STEER_EXP := 1.3`, `AIR_STICK_EXP := 1.4`, `TRIGGER_EXP := 1.3`, per-type dead zones applied inside `InputCurves` only (Gamepad's 0.16 radial dead zone stays for walking): `CAR_DZ := 0.10`, `BIKE_DZ := 0.10`, `BOAT_DZ := 0.12`, `AIR_DZ := 0.08`, `TRIGGER_DZ := 0.06`. Produces `VehicleControlMap.map(kind: String, pad: Dictionary, keys: Dictionary) -> Dictionary` returning `throttle`, `brake`, `steer`, `pitch`, `roll`, `yaw`, `climb`.
-Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): cars and bikes: left stick steer, R2 throttle, L2 brake/reverse, Square (`JOY_BUTTON_X`) handbrake, which on bikes is the rear brake. Boats: left stick rudder, R2 forward, L2 reverse. Planes: left stick pitch and roll like a flight stick (pull back = nose up, setting to invert), R2/L2 throttle up/down as a lever, L1/R1 (`JOY_BUTTON_LEFT_SHOULDER`/`RIGHT_SHOULDER`, weapon switching while on foot) rudder, right stick camera. Helicopter: left stick tilt, right stick yaw, R2/L2 climb/descend. Keyboard fallback: W/S throttle or pitch, A/D steer or roll, Z/C rudder, R/F throttle lever for planes, Space handbrake (Q/E, Shift and Ctrl keep their on-foot jobs).
+Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): cars and bikes: left stick steer, R2 throttle, L2 brake/reverse, Square (`JOY_BUTTON_X`) handbrake, which on bikes is the rear brake. Boats: left stick rudder, R2 forward, L2 reverse. Planes: left stick pitch and roll like a flight stick (pull back = nose up, setting to invert), R2/L2 throttle up/down as a lever, L1/R1 (`JOY_BUTTON_LEFT_SHOULDER`/`RIGHT_SHOULDER`, weapon switching while on foot) rudder, right stick camera. Helicopter: left stick tilt, right stick yaw, R2/L2 climb/descend. Keyboard fallback: W/S throttle or pitch, A/D steer or roll, Space handbrake; aircraft only: Shift/Ctrl throttle lever (as today) and Q/E rudder. Z, C, R and F are taken (weapon_prev, melee, vehicle_flip, enter_exit) and R/F stay live in every vehicle; the clash test confirms the final keys.
 - [ ] Test (input_curves): stick(0.25, 1.6) < 0.25; stick(1,e) == 1; stick(-x) == -stick(x); monotonic over 101 samples; trigger(0.5,1.3) < 0.5; keyboard values (exact -1/0/1) pass through unchanged.
 - [ ] Test (control_map): for each kind, each pad control and each keyboard key produces the documented output and nothing else; pulling the plane stick back gives nose up unless inverted; in each vehicle kind no two live actions share a pad button or key, and no live control fights another (e.g. R2 never brakes a car); the full chain from a raw stick value to the vehicle input is tested, not the curve alone; releasing everything gives zero input for every kind.
+- [ ] Test: bindings saved by the current version still load (`InputManager.load_bindings`) and the new actions get their defaults.
+- [ ] Fix the rumble gap found in review here, since it is small: `VehicleHaptics.tick` reads velocity from CharacterBody3D as well, so planes and the helicopter rumble; haptics_audit adds a plane and a helicopter case.
 - [ ] Implement; curves and maps applied once in the controller per active vehicle kind, not inside vehicle files; controls screen lists the layout for the current vehicle.
 - [ ] Run input_curves, control_map, systems, handling, drive, haptics; commit. Exponents and the plane layout are Will's call after his drive.
 
@@ -64,7 +68,7 @@ Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): ca
 ### Task 1.4: Crashes and kerbs (cars and bikes)
 
 **Files:** Create `core/vehicles/car_impact_response.gd` (RefCounted, keeps `car_vehicle.gd` under 1k lines with 1.1 and 1.14); Modify `core/vehicles/car_vehicle.gd`, `core/vehicles/bike_vehicle.gd`; Test `tests/crash_audit.gd` + `.tscn` (headless, prints `PASS crash_audit`).
-- [ ] Test: 30 km/h straight kerb hit lifts the car < 0.3 m; 60 km/h wall hit cuts >= 70% speed and yaws < 180 deg; drops at each guard-rail gap land with up-vector y > 0.7; bike hitting a kerb at 30 km/h stays upright.
+- [ ] Test (fixtures built in code: a 0.15 m kerb box, a wall, ledges at the guard-rail drop heights read from the guard-rail data): 30 km/h straight kerb hit lifts the car < 0.3 m; 60 km/h wall hit cuts >= 70% speed and yaws < 180 deg; drops at each guard-rail gap land with up-vector y > 0.7; bike hitting a kerb at 30 km/h stays upright.
 - [ ] Implement (bump stop and post-impact yaw damping); run drive, movement, world_collision (logic part), systems; commit.
 
 ### Task 1.5: Weighted chase camera (all vehicles)
@@ -77,21 +81,22 @@ Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): ca
 
 **Files:** Create `core/world/water_waves.gd` (RefCounted); Modify `core/autoload/world_registry.gd` (`get_water_height_at(pos: Vector3) -> float` = surface_y + waves); water shader uses the same formula; Test `tests/water_waves_audit.gd` + `.tscn`.
 **Interfaces:** Produces `WaterWaves.height_at(pos: Vector3, t: float, storm: float) -> float` (no allocation).
-- [ ] Test: calm sea height stays within +-0.15 m; storm (1.0) within +-1.2 m; same inputs give the same value; the shader constants match the script's (one shared constants file); the old flat `get_water_level_at` is unchanged for swimming and traffic.
+Limits found in review: the water mesh has 68 m cells (`water_volume_3d.gd`), so it cannot show short waves; the coast is built for a 0.13 m crest (`island_terrain_3d.gd`). So physics waves are long and gentle (wavelength >= 40 m), calm amplitude <= 0.13 m, storm swell only offshore and fading to calm within 60 m of the shore. Showing bigger waves on screen (denser mesh or shader) is a look change and goes to Decisions for Will with an FPS number.
+- [ ] Test: calm sea height stays within +-0.13 m; storm (1.0) within +-1.2 m offshore and within +-0.13 m inside 60 m of the shore; same inputs give the same value; the shader constants match the script's (one shared constants file); the old flat `get_water_level_at` is unchanged for swimming and traffic.
 - [ ] Implement; run water_waves, harbor_life, systems; commit. Tasks 1.6, 1.13 and 1.15 depend on this.
 
 ### Task 1.6: Boats float, grip the water and lean
 
 **Files:** Modify `core/vehicles/watercraft_vehicle.gd`; Create `core/vehicles/hull_forces.gd` (RefCounted); Test `tests/boat_feel_audit.gd` + `.tscn`.
 **Interfaces:** Produces `HullForces.float_points(size_m: Vector3) -> PackedVector3Array` (4 corner points), `HullForces.drag_local(v_local: Vector3, side_k: float, fwd_k: float) -> Vector3`, `HullForces.rudder_yaw(steer: float, flow_mps: float) -> float`.
-- [ ] Test: stopped speedboat with full rudder yaws < 0.15 rad/s; at 15 m/s full rudder turns and sideways speed stays < 25% of forward speed; bow pitches up while accelerating 0-12 m/s then trims within 3 deg; jetski banks into turns 10-30 deg; a boat dropped 2 m settles upright within 3 s; idle boats far from the player still sleep (no new cost).
+- [ ] Test: stopped speedboat with full rudder yaws < 0.15 rad/s; at 15 m/s full rudder turns and sideways speed stays < 25% of forward speed; bow pitches up while accelerating 0-12 m/s then trims within 3 deg; jetski banks into turns 10-30 deg; a boat dropped 2 m settles upright within 3 s; idle boats far from the player still sleep (no new cost); parked boats near the player bob on the waves without physics (set position from the wave height) so they cost nothing and never drift into the jetty.
 - [ ] Implement four float points (reading `get_water_height_at`), directional drag, stern thrust, flow-scaled rudder, planing lift; submarine keeps its depth control; run boat_feel, harbor_life, systems; commit.
 
 ### Task 1.7: Planes fly with momentum, lift and stall
 
 **Files:** Modify `core/vehicles/plane_vehicle.gd`; Create `core/vehicles/flight_model.gd` (RefCounted) and per-aircraft profiles in it; Test `tests/flight_feel_audit.gd` + `.tscn`.
-**Interfaces:** Produces `FlightModel.profile(model_id: String) -> Dictionary` (`takeoff_mps`, `max_mps`, `roll_rate`, `pitch_rate`, `stall_aoa_deg`, `aerobatic: bool`) and `FlightModel.step(state: FlightState, input: PawnInput, profile: Dictionary, dt: float) -> void` updating a typed `FlightState` (RefCounted: velocity, pitch, roll, yaw, stalled) in place. The hovercar keeps its 8 m/s takeoff.
-- [ ] Test: a 30 deg climb at constant throttle loses speed and a 30 deg dive gains it; holding full nose-up below takeoff speed stalls (nose drops, warning flag set) and recovers by itself within 4 s when the stick is released; prop plane takes off slower than the airliner jet; F-22 and Spitfire complete a loop and a roll, the airliner can't pass 60 deg bank; releasing the stick levels the wings within 3 s; landing below 4 m/s sink keeps the plane intact.
+**Interfaces:** Produces `FlightModel.profile(model_id: String) -> Dictionary` (`takeoff_mps`, `max_mps`, `roll_rate`, `pitch_rate`, `stall_aoa_deg`, `aerobatic: bool`) and `FlightModel.step(state: FlightState, input: PawnInput, profile: Dictionary, dt: float) -> void` updating a typed `FlightState` (RefCounted: velocity, pitch, roll, yaw, stalled) in place. The hovercar keeps its 8 m/s takeoff. Takeoff speeds are game values, not real ones: every aircraft must leave the ground within 300 m, because the airfield runway is 380 m (`district_chunk_3d.gd`). The camera must follow through loops and rolls without flipping (touches `camera_rig.gd`, after Task 1.5).
+- [ ] Test: a 30 deg climb at constant throttle loses speed and a 30 deg dive gains it; holding full nose-up below takeoff speed stalls (nose drops, warning flag set) and recovers by itself within 4 s when the stick is released; prop plane takes off slower than the airliner jet; F-22 and Spitfire complete a loop and a roll, the airliner can't pass 60 deg bank; releasing the stick levels the wings within 3 s; landing below 4 m/s sink keeps the plane intact; each aircraft's takeoff roll at full throttle is under 300 m; the chase camera stays upright and behind the plane through a full loop and roll.
 - [ ] Implement; hovercar keeps its hover profile; run flight_feel, systems, compile; commit.
 
 ### Optional Task 1.8 (only if Will adds it): Helicopter tilt-to-move with momentum.
@@ -99,13 +104,13 @@ Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): ca
 ### Task 1.9: Getting in and out (every vehicle)
 
 **Files:** Modify `core/vehicles/vehicle_spawner.gd` (`find_safe_exit`), seat code in each vehicle; Test `tests/transitions_audit.gd` + `.tscn`.
-- [ ] Test: enter and exit each type (car, bike, boat at a dock, jetski, plane on the runway, helicopter) 20 times at spots next to walls, kerbs, the jetty edge and slopes; the player never ends inside geometry, never falls through, never stays stuck > 1 s, and the camera never jumps more than 2 m in one frame; boat to dock puts the player on the planks, not in the water; leaving a moving bike or boat (bail out) never clips or launches the player.
-- [ ] Implement fixes; run transitions, movement, harbor_life, systems; commit.
+- [ ] Test: enter and exit each type (car, bike, boat at a dock, jetski, plane on the runway, helicopter) 20 times at spots next to walls, kerbs, the jetty edge and slopes; the player never ends inside geometry, never falls through, never stays stuck > 1 s, and the camera never jumps more than 2 m in one frame; boat to dock puts the player on the planks, not in the water; leaving a moving bike or boat (bail out) never clips or launches the player; saving while seated in a car, boat or flying plane and loading puts the player on foot at the nearest safe ground spot (no vehicle saving).
+- [ ] Implement fixes (including `serialize_state` storing a safe ground spot while seated); run transitions, movement, harbor_life, systems; commit.
 
 ### Task 1.10: Edge cases between vehicles and the world
 
 **Files:** Modify the vehicle files from 1.3, 1.6, 1.7; Test `tests/vehicle_edge_audit.gd` + `.tscn`.
-- [ ] Test: a plane lands on a straight road and rolls to a stop intact; a speedboat driven onto the beach slows, grounds and can reverse off; a bike ridden into water stops, the rider is put in the water and swims (no endless sinking or launching); a car driven into the sea floats briefly then sinks and lets the player out.
+- [ ] Test: the prop plane lands on a straight road and rolls to a stop intact (the jets are wider than the roads); a speedboat driven onto the beach slows, grounds and can reverse off; a bike ridden into water stops, the rider is put in the water and swims (no endless sinking or launching); a car driven into the sea floats briefly then sinks and lets the player out into the existing swim mode (`player_swim_helper.gd`).
 - [ ] Implement; run vehicle_edge, systems, movement; commit.
 
 ### Task 1.11: People and traffic react to bikes and low planes
@@ -114,27 +119,30 @@ Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): ca
 - [ ] Test: pedestrians step aside from a bike on the pavement as they do for cars, and traffic gives a bike in its lane the same gap as a car; a plane passing under 30 m makes people within 40 m duck or look up and traffic slow, driven by one 4 Hz scan around the player's aircraft (not a check per agent); perf_audit frame cost unchanged with a crowd.
 - [ ] Implement; run traffic, population, police_reactions, systems; commit.
 
+### Task 1.12: removed (Will, 2026-12-21: police keep the one cop car)
+
 ### Task 1.13: Sound and rumble per vehicle type
 
-**Files:** Modify `modules/vehicle/vehicle_haptics.gd` (today it only handles RigidBody3D, so planes and the helicopter give no rumble: read velocity from CharacterBody3D too), `core/autoload/audio_manager.gd` profile selection; Test `tests/haptics_audit.gd` (new checks, including a plane and a helicopter giving a non-zero engine rumble).
+**Files:** Modify `modules/vehicle/vehicle_haptics.gd` (the plane and helicopter rumble fix lands earlier, in Task 1.2), `core/autoload/audio_manager.gd` profile selection; Test `tests/haptics_audit.gd` (new checks).
 - [ ] Test: boats rumble on each wave hit (pulse per float-point impact, not engine hum); planes give a steady low rumble with a buzz only on the prop plane and Spitfire; bikes hum higher and lighter than cars; landing gear touchdown gives one thump.
 - [ ] Implement; run haptics, vehicle_audio (logic part), systems; commit.
 
 ### Task 1.14: Visible damage
 
 **Files:** Create `core/vehicles/vehicle_damage_visuals.gd` (RefCounted, shared); Modify car, bike, boat and plane hp hooks; Test `tests/damage_visuals_audit.gd` + `.tscn`.
+Risk found in review: pushing in vertices of the imported car models on the CPU breaks their LOD levels and costs time on every hit. So the order is: smoke, sputter, bent wheel and loose parts (bumper, bonnet, door where the model has them as separate pieces) first; dents only after a spike on Will's PC proves they hold 60 FPS on Medium. Effects run on the player's vehicle and the 4 nearest damaged ones, with pooled particles.
 - [ ] Test: below 60% hp light smoke starts, below 30% heavy smoke and engine sputter; a hard hit on a corner bends that wheel's camber so the car pulls to one side and the wheel wobbles visibly; panels near an impact push in (vertex offset on the body, capped); repairs at a garage reset it all; damage effects stay inside the particle and vertex budget (perf_audit unchanged).
 - [ ] Implement; the look of smoke and dents goes to Decisions for Will with screenshots; run damage_visuals, perf, systems; commit.
 
 ### Task 1.15: Weather for boats and planes
 
 **Files:** Modify `core/vehicles/watercraft_vehicle.gd`, `core/vehicles/flight_model.gd`; Test boat_feel and flight_feel (new checks).
-- [ ] Test: in a storm, waves are bigger and boats pitch more; wind pushes planes and helicopters sideways in proportion to its strength; rain lowers plane visibility only through the existing fog, no new cost; dry weather unchanged.
+- [ ] Test: in a storm, waves are bigger and boats pitch more; wind (the existing `WeatherDirector` wind value, no new weather system) pushes planes and helicopters sideways in proportion to its strength; rain lowers plane visibility only through the existing fog, no new cost; dry weather unchanged.
 - [ ] Implement; run boat_feel, flight_feel, weather_transition, systems; commit.
 
 ### Milestone 1 gate
 
-- [ ] Full audits pass; Will's PC: FPS gate Medium with a Downtown police chase, then his PS4 drive of every vehicle type.
+- [ ] Full audits pass; FPS gate Medium with a Downtown police chase (`tools\fps_gate.cmd -Police chase`) on the target card class, or on Will's laptop with the stand-in rule he agrees to (his laptop is below the target, so it cannot prove 60 on Medium by itself); then his PS4 drive of every vehicle type.
 
 ## Milestone 2: Walking feels real (Sprint 06)
 
@@ -145,6 +153,8 @@ Will tests: walk, jog and sprint downtown, up and down kerbs and hills, get in a
 **Files:** Create `core/player/locomotion_model.gd` (`LocomotionModel.step(vel: Vector3, wish: Vector3, grounded: bool, dt: float) -> Vector3`); Modify `core/player/player_controller.gd`; Test `tests/locomotion_audit.gd`.
 - [ ] Test: walk 1.4 m/s, jog 3.2, sprint 6.0; 0 to jog in 0.25-0.35 s; stop from sprint in under 0.5 s; a 180-degree turn plants and pivots instead of sliding.
 - [ ] Implement; commit.
+
+Cloud and PC split: 2.1 runs fully in the cloud; 2.2's logic is tested in the cloud on a skeleton built in code, and its look on Will's PC; 2.3 needs his PC (clip baking), which is offline today, so 2.3 and Milestone 4.3 wait for it.
 
 ### Task 2.2: Feet on the ground
 
@@ -191,6 +201,7 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 
 ## Milestone 5: The look (realism track L1-L2, after Milestones 1-3)
 
+- [ ] 5.0 Re-baseline Medium for the new target: option D (75% resolution + FSR1) was sized for Will's laptop; raise Medium for RTX 3050 / RX 6600 class cards and keep the laptop on Low, measured as in the Milestone 1 gate.
 - [ ] 5.1 FSR 2 on Medium/High, sun/sky/exposure retune, half-res SSAO/SSIL on Medium/High, reflection probes downtown, marina, garage (each a decision for Will with before/after screenshots from `visual_test`).
 - [ ] 5.2 One PBR standard across assets, clear-coat car paint, wet-road puddles.
 
@@ -198,6 +209,11 @@ Done: opt-in voice runtime, 2-thread model, Will's intent rules, on-foot bark ca
 
 - [ ] 6.1 More jobs beyond Hot Cargo (taxi, tow, street race, heist prep) built on `JobDirector`; each with a `-Stage Playtest` leg.
 - [ ] 6.2 Will's 20-minute playtest night and day; his notes become the next round.
+
+## Credit and time (2026-12-21)
+
+- Duet credit $354 of the $400 stop: this week covers about Tasks 1.1 and 1.2. The rest of Milestone 1 waits for the weekly credit reset. PC Claude Code sessions use Will's plan, not Duet credit, and can take the PC-only steps (FPS gates, clip baking, look checks).
+- Rough size: 1.1, 1.3, 1.5, 1.6a, 1.11, 1.13, 1.15 small to medium; 1.2, 1.4, 1.6, 1.7, 1.9, 1.10, 1.14 medium to large.
 
 ## Done this round (2026-12-21)
 
