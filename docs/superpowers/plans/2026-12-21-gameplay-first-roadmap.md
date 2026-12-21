@@ -58,6 +58,15 @@ Layouts (PS4 glyph = Godot enum; only vehicle actions are live while seated): ca
 - [ ] Implement; curves and maps applied once in the controller per active vehicle kind, not inside vehicle files; controls screen lists the layout for the current vehicle.
 - [ ] Run input_curves, control_map, systems, handling, drive, haptics; commit. Exponents and the plane layout are Will's call after his drive.
 
+### Task 1.2b: Drift package in the mod shops (Will, 2026-12-21: "Yes they're spot on")
+
+**Files:** Modify `core/vehicles/car_spec_and_mod_helper.gd` (mod state keys `drift_tyres`, `angle_kit`, `hydro_handbrake`, `welded_diff`, `drift_coilovers`; save and load), `core/vehicles/car_vehicle.gd` (apply them on top of the class grip, brake and lean), `modules/garage/speed_shop_menu.gd` (buy and remove), `core/world/crew_catalog.gd` (shop names); Test `tests/demo/handling.gd` (drift checks) and `tests/car_specs_and_mods_audit.gd` (save, eligibility, prices).
+**Interfaces:** Produces `CarSpecAndModHelper.drift_eligible(model_id: String) -> bool` (sports class plus `toyota_ae86`, `bmw_m3_e30`, `bmw_e36_m3`; never pickup or heavy) and `CarSpecAndModHelper.DRIFT_PARTS` (id -> name, price).
+Parts (ideas from drifthq.com's part types): drift tyres $900 (sideways grip x0.80 of the class grip and less grip loss once sliding, wet still about a third less); steering angle kit $1,400 (more lock, quicker countersteer); hydraulic handbrake $700 (stronger instant rear lock on Square); welded diff $500 (rear wheels locked together; all power to the rear on the AWD cars: R8, 911 Carrera 4S, Tesla); drift coilovers $1,800 (stiffer, lower, half the class body lean). Each part turns down the anti-spin stability help; any part removes for free.
+- [ ] Test: stock cars unchanged (all class bands still pass); with drift tyres a handbrake slide at 50 km/h on a sports car passes 25 degrees of slide, is held or recovered with countersteer and never spins past 180; parts save and load with the car; the shop offers them only on eligible cars; removing a part restores the stock numbers.
+- [ ] Shop names (Will: rename the shops after brands from drifthq.com, one named after Drift HQ for its drift team), display names only (`shop_id` stays): Kurogane Drift -> Drift HQ (sells the drift package); Apex Syndicate (turbo power) -> HKS Power; Voltwerks Underground (ECU and nitrous) -> APEXi; Veloce Corsa (brakes) -> Cusco; Redline Outlaws (track chassis) -> Tein. Waiting on Will's OK of the names.
+- [ ] Implement after Task 1.2 (needs the pad curves and Square handbrake); run handling, car_specs_and_mods, systems, starter_fleet; commit.
+
 ### Task 1.3: Bikes lean, brake and pitch like bikes
 
 **Files:** Modify `core/vehicles/bike_vehicle.gd` (extract `core/vehicles/bike_dynamics.gd` RefCounted if the file passes 600 lines); Test `tests/bike_feel_audit.gd` + `.tscn`.
