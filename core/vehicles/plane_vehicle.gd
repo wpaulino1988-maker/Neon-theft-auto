@@ -249,6 +249,10 @@ func _fly(stick: Vector2, rudder: float, delta: float) -> void:
 	velocity = flight.velocity
 	if flight.on_ground and flight.velocity.y <= 0.0:
 		velocity.y = -1.0 # keep the wheels pressed to the runway so is_on_floor holds
+	elif not flight.on_ground:
+		# In the air the plane flies through the moving air: the wind carries it (Task 1.15).
+		var wind := WorldRegistry.wind_velocity
+		velocity += Vector3(wind.x, 0.0, wind.z)
 	var before := flight.velocity
 	if _water_touch(before):
 		return

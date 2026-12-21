@@ -244,6 +244,21 @@ func _ready() -> void:
 	_check(behind_frac >= 0.8, "the chase camera stays behind the plane through a loop (%.0f%% of frames)" % (behind_frac * 100.0))
 	_check(max_jump < 0.35, "the chase camera never jumps more than 20 deg in a frame (%.2f rad)" % max_jump)
 
+	# Task 1.15: a cross wind carries a level plane sideways; still air doesn't.
+	var drift := {}
+	for w in [0.0, 10.0]:
+		WorldRegistry.wind_velocity = Vector3(w, 0.0, 0.0)
+		var wind_plane := _plane("prop_plane", Vector3(4000.0 + w * 50.0, 400.0, 0.0))
+		_airborne(wind_plane, wind_plane.global_position, 50.0)
+		var x0 := wind_plane.global_position.x
+		await _fly(wind_plane, 0.7, 0.0, 0.0, 180)
+		drift[w] = wind_plane.global_position.x - x0
+		wind_plane.queue_free()
+	WorldRegistry.wind_velocity = Vector3.ZERO
+	_r["wind_drift_m"] = drift
+	_check(absf(drift[0.0]) < 2.0, "in still air a level plane holds its line (%.1f m sideways in 3 s)" % drift[0.0])
+	_check(drift[10.0] > 20.0, "a 10 m/s cross wind carries the plane sideways (%.1f m in 3 s)" % drift[10.0])
+
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	print("[FLIGHT] ", _r)

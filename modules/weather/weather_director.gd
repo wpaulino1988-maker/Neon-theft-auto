@@ -225,6 +225,7 @@ func _process(delta: float) -> void:
 		base_dir = storm_cell.drift_velocity.normalized()
 	var wind_speed := lerpf(3.35, 16.0, _blend_wind)
 	_wind_velocity = _wind_velocity.lerp(base_dir * wind_speed, clampf(dt * 0.8, 0.0, 1.0))
+	WorldRegistry.wind_velocity = _wind_velocity # planes and helicopters drift with it
 	if not _last_pushed_wind_vel.is_finite() or _wind_velocity.distance_squared_to(_last_pushed_wind_vel) > 0.0004:
 		_last_pushed_wind_vel = _wind_velocity
 		RenderingServer.global_shader_parameter_set(&"world_wind_velocity", _wind_velocity)

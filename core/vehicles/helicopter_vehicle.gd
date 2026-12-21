@@ -246,7 +246,10 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
 	var right := fwd.cross(Vector3.UP)
 	var h := Vector3(velocity.x, 0.0, velocity.z)
-	var acc := tilt_step(Vector2(pitch_in, strafe_in), Vector2(h.dot(fwd), h.dot(right)), delta)
+	# The air moves with the wind (Task 1.15): drag works against the air, so a hover drifts with it.
+	var wind := WorldRegistry.wind_velocity
+	var air := h - Vector3(wind.x, 0.0, wind.z)
+	var acc := tilt_step(Vector2(pitch_in, strafe_in), Vector2(air.dot(fwd), air.dot(right)), delta)
 	h += (fwd * acc.x + right * acc.y) * delta
 	velocity.x = h.x
 	velocity.z = h.z

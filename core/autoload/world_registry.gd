@@ -307,6 +307,8 @@ func get_terrain_height(x: float, z: float) -> float:
 
 ## Sea state 0..1 for the storm swell, pushed by WeatherDirector from its wind (Task 1.6a).
 var sea_state: float = 0.0
+## Wind over the map (m/s), pushed by WeatherDirector; aircraft drift with it (Task 1.15).
+var wind_velocity := Vector3.ZERO
 
 
 ## Water surface with waves (for boats and floating things), or -INF outside water. Swimming,

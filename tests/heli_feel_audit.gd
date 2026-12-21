@@ -101,6 +101,19 @@ func _ready() -> void:
 	_check(moved > 5.0, "R1 tilts it sideways and it slides right (%.1f m in 3 s)" % moved)
 	h2.queue_free()
 
+	# Task 1.15: a hands-off hover drifts with a cross wind and settles near the wind's speed.
+	WorldRegistry.wind_velocity = Vector3(8.0, 0.0, 0.0)
+	var h3 := _heli(Vector3(-300.0, 200.0, 0.0))
+	var w0 := h3.global_position.x
+	for i in 600:
+		await _tick(h3, 0.0)
+	var wind_drift := h3.global_position.x - w0
+	_r["wind_drift_10s_m"] = wind_drift
+	_r["wind_speed_after_10s"] = h3.velocity.x
+	_check(wind_drift > 15.0 and h3.velocity.x > 4.0 and h3.velocity.x < 8.5, "an 8 m/s wind carries a hands-off hover with it (%.0f m in 10 s, now %.1f m/s)" % [wind_drift, h3.velocity.x])
+	WorldRegistry.wind_velocity = Vector3.ZERO
+	h3.queue_free()
+
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	print("[HELI] ", _r)
