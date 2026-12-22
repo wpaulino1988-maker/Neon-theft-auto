@@ -610,17 +610,42 @@ static func _limit_bends(pts: Array[Vector3], pinned: PackedByteArray, closed_lo
 			var delta := 0.0
 			if absf(bend) > GRADE_BEND_MAX:
 				delta = (bend - signf(bend) * GRADE_BEND_MAX) / (1.0 / d0 + 1.0 / d1)
-			# A pinned neighbour can't move: its bend is eased from this side.
+			# A neighbour that can't move (pinned, or at its height limit the way it would
+			# need to go) has its bend eased from this side (coast road east of the Glowworm).
 			for side: int in [-1, 1]:
+				if delta != 0.0:
+					break
 				var j := ip if side < 0 else inx
-				if delta != 0.0 or not (pinned.size() == n and pinned[j] == 1):
-					continue
 				var dj := d0 if side < 0 else d1
 				var g_in := g0 if side < 0 else g1
-				var g_out := (_carry(pts, pinned, j, i, side, n, closed_loop) - pts[j].y) / dj * float(-side)
-				var bj := (g_in - g_out) * float(-side)
+				var bj := 0.0
+				if pinned.size() == n and pinned[j] == 1:
+					var g_out := (_carry(pts, pinned, j, i, side, n, closed_loop) - pts[j].y) / dj * float(-side)
+					bj = (g_in - g_out) * float(-side)
+				else:
+					var k := j + side
+					if closed_loop:
+						k = (j + side + last) % last
+					elif k < 0 or k > last or _fixed(pinned, j, n, closed_loop):
+						continue
+					var dk := Vector2(pts[k].x - pts[j].x, pts[k].z - pts[j].z).length()
+					if dk < 0.05:
+						continue
+					var g_far := (pts[k].y - pts[j].y) / dk * float(side)
+					bj = (g_far - g_in) * float(side)
+					# Free to move the way it needs: it eases itself.
+					var need_up := bj > 0.0
+					if (need_up and pts[j].y < ceil_y[j] - 0.01) or (not need_up and pts[j].y > floor_y[j] + 0.01):
+						continue
 				if absf(bj) > GRADE_BEND_MAX:
 					delta = -(bj - signf(bj) * GRADE_BEND_MAX) * dj
+					# but never so far that this sample's own bend passes the cap.
+					var k_i := 1.0 / d0 + 1.0 / d1
+					var after := bend - delta * k_i
+					if absf(after) > GRADE_BEND_MAX:
+						delta = (bend - signf(after) * GRADE_BEND_MAX) / k_i
+						if signf(delta) != signf(-(bj - signf(bj) * GRADE_BEND_MAX) * dj):
+							delta = 0.0
 			if absf(delta) < 0.002:
 				continue
 			var y := clampf(pts[i].y + delta * 0.5, floor_y[i], ceil_y[i])
