@@ -1,22 +1,20 @@
 # NTA project plan
 
-Adopted 2026-12-19. Updated 2026-12-20 at main **`9751aef`** by the lead dev reviewer; [LEAD_DEV.md](LEAD_DEV.md) has the open requests and [HANDOFF.md](HANDOFF.md) the next steps and decisions for Will. Read [GEMINI.md](GEMINI.md) and [HANDOFF.md](HANDOFF.md) for the current state. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
+Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current state and the next steps; [LEAD_DEV.md](LEAD_DEV.md) has the rules and decisions. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
 ## Model integration plan
 
-Will approved this order on December 21. Start with street furniture in a fresh session. Will released vehicle code work on December 22; how the vehicles look and handle stays Will's call. The earlier gameplay milestones remain open.
+Will approved this order on December 21. Step 1 is built and awaits his look; step 2 is next. Will released vehicle code work on December 22; how the vehicles look and handle stays Will's call. The earlier gameplay milestones remain open.
 
 Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local inventory at `C:\Dev\nta-models.tsv`. Check actual runtime use before adding anything. A missing literal reference can still mean a dynamic spawn. Prefer improving an existing model over making a replacement. Keep source files intact and binary assets local.
 
-### 1. Street furniture and downtown detail â€” start here
+### 1. Street furniture and downtown detail — built (`1712cbc`), awaiting Will's look
 
-- [ ] Capture a fixed Downtown block at midday, dusk, night and wet night before editing. Map existing benches, lights, hydrants, crossings, doorways, pedestrian routes and parking edges to avoid duplicates.
-- [ ] Inspect `prop_city_collection_vol1.glb` and `prop_street_asset_pack.glb`. Follow the existing hydrant example in `core/world/world_prop_assets.gd`. Extract matched parts together, preserve materials, correct pivots and ground contact, and verify dimensions in metres. Keep the existing hydrants.
-- [ ] First block â€” place a shelter and sign together, a bench facing the street, a litter bin, parking meters beside actual spaces and drains against the curb. Use `district_street_builder.gd` and `district_batch_helper.gd`. Keep footpaths, ramps, sightlines, entrances, junctions and traffic lanes clear.
-- [ ] Extend to bank ATMs, post boxes, park benches, bollards, utility cabinets, lamps, manholes, grates and crossing details. Place dumpsters with lids, commercial bins, bags, bottles, cups and cardboard near service entrances. Reserve cones, barriers, barrels, broken fragments and warning signs for plausible worksites.
-- [ ] Review the pilot block at walking height and from the chase camera before repeating it. Check collision, scale, shadows, night visibility, duplicate placements, streaming and FPS. Use district-specific layouts and avoid repeating the same arrangement along every street.
+Shelters, signs, benches, bins, meters, bollards, ATMs, post boxes, drains, manholes, dumpsters and worksites on every Downtown block, from `core/world/downtown_layout_north.gd` and `downtown_layout_south.gd` through `downtown_block_dresser.gd`. Test: `street_furniture_audit`. Parked cars stand in painted bays with meters (not on Low).
 
-### 2. Vegetation and landscapes
+### 2. Vegetation and landscapes — next
+
+Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vegetation.md). It rejects some of the kits named below after inspection; where they differ, the detailed plan counts.
 
 - [ ] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas.
 - [ ] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions.
@@ -43,12 +41,12 @@ Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local 
 
 - [ ] Test the animated Nile crocodile at suitable wetlands, compare both bear rigs and review existing animal habitats, behavior, sound and animation. Keep the werewolf out of normal spawning unless Will approves a separate encounter.
 
-### 8. Passenger and service traffic â€” HOLD
+### 8. Passenger and service traffic — HOLD
 
 - [ ] After release, verify the missing body paths, stock wheels and catalog entries for compact, coupe, hatchback, minivan, off-road, pickup, sedan, sport, SUV and wagon. Evaluate lower-cost parked and ambient traffic with district-specific mixes.
 - [ ] Review ambulance, fire truck, police sedan, garbage truck, postal van, service truck, school bus, city bus, taxi and tow truck. Preserve the single police system. Test response roles, scheduled routes, passenger stops and wreck recovery separately.
 
-### 9. Exotic vehicles and aircraft â€” HOLD
+### 9. Exotic vehicles and aircraft — HOLD
 
 - [ ] Assess Ferrari F40, GHS sports car, McLaren Elva, their 12 wheels and the business jet. Verify licenses, scale, wheel alignment, vehicle axes and LODs. Optimize the 1.32-million-triangle Elva before any showcase or dealership use.
 
@@ -60,10 +58,6 @@ Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local 
 
 - [ ] Compare the 81 ammunition and 28 attachment WebP alternatives against existing GLBs for quality, memory and load time. Retain one preferred export per item and reconcile catalog paths after verification.
 - [ ] For each pass, review materials and scale in Blender or Godot, simplify costly meshes, batch repeat props, apply culling and use collision only where needed. Check Low, Medium, High and Ultra High. Use the [tool guide](tools/TOOLKIT.md) for matched screenshots, district streaming, road clearance, gameplay QA and isolated FPS runs. Record before/after results and remaining issues in the handoff. Keep the existing performance goals and flag regressions.
-
-## December 21 PC visual pass
-
-Will requested a repeatable look review and an opt-in Ultra High setting while vehicle changes wait for his drive. Use the [visual review commands](tools/TOOLKIT.md#visual-review-and-ultra-high) and [handoff](HANDOFF.md) for results. Next art review should cover distant city detail, shore dressing and nighttime visibility on foot. Keep the existing vehicle milestone open.
 
 ## What the player should feel
 
@@ -82,13 +76,9 @@ The bar for every visual and realism change is **Red Dead Redemption 2 / GTA VI 
 5. **Characters & animation (Sprint 06):** realistic rigged people and blended locomotion; the biggest step toward "lifelike" after lighting.
 6. **World density (Sprints 07 & 09):** foliage with wind, street clutter, crowds, paid for with LOD, HLOD and impostors.
 
-## Current plan (2026-12-21)
+## Current plan
 
-Will: gameplay first (driving, walking, NPC behaviour), then the look. Milestones, tests and PC checks: [docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md](docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md).
-
-## Will's decisions (2026-12-20 12:50Z)
-
-On main: guard rails at road drop-offs past 3 m (`f347395`), fallen bikes settle (`8864198`), wrecks towed 3 minutes after leaving sight and 150 m, cap 8 (`4aeda6a`, `7cb84c5`), a jetty and dock for the South Beach boats (`c39bd7f`), mechanics crouch (clip baked in `34b6c56`). The local PC build includes both Harbor quays, workers, fishermen and walking civilians (15 checks passed). Manual bike recovery supersedes the automatic recovery in `8864198`. Dropped by Will: the coastal crest jump. Downtown Medium ~57 FPS accepted; bikes at speed left as is. Details and owners: `HANDOFF.md`.
+Will: gameplay first (driving, walking, NPC behaviour), then the look. The remaining milestone tasks and what their tests must show are in [HANDOFF.md](HANDOFF.md) section 4.
 
 ## Delivery order
 
@@ -99,13 +89,13 @@ On main: guard rails at road drop-offs past 3 m (`f347395`), fallen bikes settle
 | 03 · P1.1 | Vehicle integrity & road/world fixes | **Complete** (`7f9b7e4`) | 4 retired models removed; `35` playable (`30` imported + `5` built-in); `0.8m` volumetric road/junction decks; Airfield reroutes; duplicate grey roads removed; `Roads 111,000/111,000`; `Vehicles 826/826` |
 | 04 · P1.2 | Performance & real-world look/feel | **Complete** (`d68dcde`) | Windows PC Forward+ **~60 FPS** (`gpu_ms 9.75–9.81 ms`, `cpu_rt 1.96–2.06 ms`); `check -Audit` **8/8** (`tris=458,816`, `meshes=766`); `Roads 111k/111k` (0 leaks); `Vehicles 826/826` (0 leaks); `visual_test` **20/20** (0 errors, 0 warnings) |
 | C1 | Cleanup: unused addons, dead scripts, legacy traffic node, stale docs | **Complete** (merged to main 2026-12-20) | Old branch kept as history only |
-| C2 | Merge doubled systems: one police+pursuit (`PoliceModule` + `PursuitDirector`), one garage (`GarageModule` + `GarageUpgradeStation`), one HUD/radar (`CoreHUD` + `JobHUD`/`NeonRadar`), one cash source (`GameSession.cash` vs `PlayerEconomy`) | **On main** (merged 2026-12-20, `b97549e`), awaiting Will's play test | Same audits; jobs, pursuit, garage and save/reload still work; see `docs/PC_TEST_PLAN.md` |
+| C2 | Merge doubled systems: one police+pursuit (`PoliceModule` + `PursuitDirector`), one garage (`GarageModule` + `GarageUpgradeStation`), one HUD/radar (`CoreHUD` + `JobHUD`/`NeonRadar`), one cash source (`GameSession.cash` vs `PlayerEconomy`) | **On main** (merged 2026-12-20, `b97549e`), awaiting Will's play test | Same audits; jobs, pursuit, garage and save/reload still work |
 | R1 | Roads: district cross streets become real `RoadSpline3D` roads; invisible slabs and ghost lanes removed | **On main** (plus the road rework `c0adff4`, `f6f0dfb`), awaiting Will's drive | `road_graph_audit` (80 nodes, 1 piece), `demo_audit -Stage Roads` (1 art-only miss of 113,467), `road_clearance_audit`; ledge drop-offs past 3 m are Will's call |
 | 03 follow-up · P0.3 | Two-way repaired-road playtest | Automated drive done (2026-12-20); live night/rain drive by Will open | `demo_audit -Stage Drive`: 28/28 car drives (7 roads, both ways, dry and wet); airfield helicopter moved off `west_canyon_rd`; coastal crest unchanged at Will's request |
-| 05 | Handling and chase camera | **In progress** (agent 1): real top speeds, scooter spin-out and McLaren braking fixed (`28a576d`), per-vehicle engine sounds (`72b3e2b`); headless chase camera checks clean (`-Stage Camera`: occlusion, inside walls, reverse look-back, crash recovery); live feel is Will's drive | Distinct class feel, progressive steering and braking, suspension, weight transfer, wet grip. Test reverse, corners, impacts, occlusion, recovery, sound and vibration |
-| 06 | Character movement | Pending | Responsive starts, turns and stops, planted feet on slopes and curbs, blended animation, aligned seats and clear exits |
+| 05 | Handling and chase camera | **Built** (Milestone 1, December 21 and 22), awaiting Will's drive | Distinct class feel, progressive steering and braking, suspension, weight transfer, wet grip. Test reverse, corners, impacts, occlusion, recovery, sound and vibration |
+| 06 | Character movement | **Part built**: real movement and foot placement (`818dbbb`, `53c6b46`); blended animation is Task 2.3 | Responsive starts, turns and stops, planted feet on slopes and curbs, blended animation, aligned seats and clear exits |
 | 07 | Traffic and pedestrians | In progress: traffic flow gate `demo_audit -Stage Traffic` (2026-12-20, full density, five city stops, 90 s each: 0 stuck cars, 0 over-long red waits, every stop crossing junctions); district/time pedestrian density, panic and dodging already on main | Signals, anticipation, blocked-route recovery, district and time-based density, routines and hazard reactions |
-| 08 | Police and world reactions | In progress (witnesses, search, loss of sight and de-escalation on main 2026-12-20; junction intercepts `21684a9`; roadblocks on main 2026-12-20, need a PC drive) | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
+| 08 | Police and world reactions | **Part built**: witnesses, search, roadblocks, box-in and PIT; reactions with memory is Task 3.3 | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
 | V1 | Voice NPCs, radio and staff (Will's bundles) | **On main, awaiting PC** | Voice bundle with Will's four changes `93c34ec`, v3 `21684a9`, 6-station radio `d1c45a1`, staff `ca59ff5`; audits voice 75, radio 23, staff 29, police_pursuit 21 |
 | W1 | Weather performance (Will's patch) | **On main, awaiting PC** | `9751aef`, weather_perf 21; GPU gain needs the PC |
 | 09 | Environment | Pending | Smooth weather transitions, wet materials and sound, wildlife, day/night routines and persistent consequences |
@@ -135,7 +125,7 @@ On main: guard rails at road drop-offs past 3 m (`f347395`), fallen bikes settle
 
 ## Remaining work (detailed)
 
-### P0.3 Driving the repaired roads (Next)
+### P0.3 Driving the repaired roads (automated drive done; Will's own drive is open)
 
 Extend `tests/demo/vehicles.gd`. Keep its downtown catalog coverage, McLaren F1 and scooter bridge 1 and ring runs, and sandbox BMW E34 and scooter checks. Add short two-way segments from the final `baked_surface_pts`, with approach distance and a tangent at each start. Use seed `41729`. Avoid hardcoded world centers.
 

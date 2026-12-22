@@ -1,53 +1,158 @@
 # Neon Theft Auto | Handoff | 2026-12-22
 
-Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [model plan](PROJECT_PLAN.md#model-integration-plan), the [roadmap](docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md) and the [tool guide](tools/TOOLKIT.md). Older notes: `git show 84301c1:HANDOFF.md` (graphics pass, PC checks) and `git show fc8bbf0:HANDOFF.md` (vehicles).
+The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
-## In progress (2026-12-22)
+## 1. Orientation
 
-- Everything up to the merge of the three cloud branches is pushed; ask Will before pushing (the repo is public).
-- **Built overnight, committed here, not played:** crash damage for cars and bikes (free below about 22 km/h of lost speed, numbers at the top of `crash_damage.gd`), New Game in the pause menu, per-slot upgrades, solid trees and boulders, better smoke and spray, repairs that keep colours, fewer hitches, all nine review findings (`docs/reviews/2026-12-22-review.md`).
-- **Merged on Will's word, not played:** police tactics (Task 3.4), real walking (Tasks 2.1, 2.2: walk 1.4, jog 3.2, sprint 6.0 m/s) and road and sidewalk gaps. Reports: `docs/POLICE_TACTICS_REPORT.md`, `docs/superpowers/plans/2026-12-22-milestone-2-walking-report.md` and the road report beside them.
-- Anything laid beside a road must expect the carve to lower the ground by `CARVE_DEPTH` afterwards. 132 known gaps at road edges remain, mostly at open junctions (`sidewalk_level_audit -- --list`).
-- Open for Will: a walk key for the keyboard (keys always jog), grass and bushes on Low, pushing.
-- The driveway at the ring highway stop (-593, 20, -290) sticks up through the road's shoulder; older than all this.
-- **Batches and view distance:** Godot counts a batch's range from its middle, so wide batches hid grass, and solid trees, beside the player. Fixed (`cell_size_for`); grass and bushes on Low wait for Will (vegetation decision 4).
+- **Game:** open-world driving and crime game for Windows. Godot 4.7.2, Forward+, Jolt, strictly typed GDScript, one 2.4 km island. Owner and tester: **Will**, with a PS4 controller.
+- **Repo:** github.com/wpaulino1988-maker/Neon-theft-auto. **`main` is the only version.** Work straight on it, no new branches. `git pull --rebase` before pushing. The repo is public: ask Will before each push unless he already told you to.
+- **Will's PC:** `C:\Dev\Neon-theft-auto`. It has the models, textures and sounds. They are not in Git, so a cloud copy runs without art.
+- **Map of the code:** [AGENTS.md](AGENTS.md). Look things up with `.\tools\lookup.cmd code <name>` or `CODE_INDEX.tsv` before opening files.
+- **Nothing is done until Will has played it.** "Built" below means the checks passed, no more.
+
+## 2. State of main
+
+Everything from every branch is on `main`, including the independent review. The older work (one money balance, one police system, one HUD, one garage, the city street grid) is there too. Built on December 21 and 22:
+
+| Area | What is in | Played by Will |
+| --- | --- | --- |
+| Vehicles (Milestone 1) | All tasks: see section 5 | No |
+| Crash damage | Cars and bikes lose health above about 22 km/h of lost speed | No |
+| Walking (Tasks 2.1, 2.2) | Walk 1.4, jog 3.2, sprint 6.0 m/s, real starts, stops and turns, feet on kerbs and slopes | No |
+| Police tactics (Task 3.4) | Box-in, PIT, widening search | No |
+| Roads and sidewalks | Sidewalks level with roads, solid ground behind them, road shoulders that meet the ground | No |
+| Downtown street furniture (model step 1) | Every Downtown block: shelters, benches, bins, meters, bollards, ATMs, post boxes, drains, dumpsters, worksites, 8 parked cars. Low has no parked cars or service groups | No |
+| Solid trees and boulders | Trunks and boulders stop cars; the chase camera passes trunks | No |
+| Saves | Continues from the newest save, New Game in the pause menu, upgrades and job count per slot | No |
+| Review of `84301c1..304436a` | All nine findings fixed (`5e65a59`, `ed78e96`); `save_load_audit` covers the save ones | n/a |
+| Speed | Island build 7.5 s to 5.0 s headless with an identical world | n/a |
+
+## 3. Test status
+
+Figures below are from earlier runs on Will's PC (integrated Radeon), except the first line.
+
+- `tools\check.cmd` passed on 2026-12-22 after the last branch merge: 254 scripts and 93 scenes load, the game boots.
+- All 59 headless audits passed on the PC on 2026-12-22 with the walking, police and road branches in and the real art. The full suite takes about 16 minutes.
+- Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken.
+- FPS, Low 1600x900, calm: 60/60/60 (Downtown, Midtown, Estates), but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen, so it is frame pacing, not a slow game.
+- FPS, Medium 1920x1080, police chase: 50/60/55. Medium is not expected to pass on this laptop; the stand-in rule is in LEAD_DEV.md.
+- Street furniture GPU cost on Medium: 0.35 ms average, 0.87 ms worst view (limits 0.50 and 1.00).
+- In a copy without art, `district_streaming`, `street_furniture` and `vehicle_audio` audits fail for that reason alone.
+
+**How much to test:** Will wants code, not long test runs. After a change run `tools\check.cmd` and the one audit for what you touched. Run the full suite, visual suite, FPS gate or GPU probes only when he asks. One Godot at a time; close the editor first.
+
+## 4. What is next, in order
+
+1. **Will plays** (list in section 6). His notes come first.
+2. **Vegetation, model step 2:** [the plan](docs/superpowers/plans/2026-12-22-vegetation.md). Still an open plan. Done from it: solid trees and boulders, and Task 1 for Medium and up (plants no longer vanish beside you). Next is Task 2, building the pilot assets in Blender. Decisions 2 to 6 at the end of the plan wait for Will.
+3. **Rest of the model order**, steps 3 to 10 in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
+4. **Gameplay milestones** still to build. Write the failing test first, bring Will a short plan before each:
+
+| Task | Build | Test must show |
+| --- | --- | --- |
+| 1 gate | Milestone 1 sign-off | Audits pass, `fps_gate -Police chase` on Medium meets the stand-in rule, Will has driven every vehicle type |
+| 2.3 Blended animation (PC only) | Bake walk/jog/sprint starts and stops with `tools/bake_ual_clips.js` from Quaternius UAL part 2 (CC0, not on the PC yet), Meshy if it lacks them. Hands-up, cower and lean came from UAL part 1 through `tools/bake_reactions.js`. Blend by speed and turn rate in `scripts/pedestrian_clips.gd` | No state change snaps the pose more than 30 degrees in one frame |
+| 3.1 Crossings and lights | `core/ai/pedestrian_agent.gd`, `modules/traffic/intersection_controller.gd` | People cross only at crossings on their green, traffic yields, nobody crosses mid-block Downtown |
+| 3.2 Daily routines | New `core/ai/routine_planner.gd`: `next_goal(role, hour, district)` | Staff open and close by hour, commuters go to transit at 8 and 17, Harbor busy by day and quiet at night (`harbor_life_audit` keeps passing) |
+| 3.3 Reactions with memory | `core/ai/pedestrian_manager.gd` | Witnesses keep away from the player for 60 s, film or call it in, then go back to routine; drivers honk, swerve or flee by temperament |
+| 4.1 Voice, first run (PC) | Opt in (about 1.4 GB download) | FPS gate with a conversation and with the radio DJ talking |
+| 4.2 Voice staff | The 20 P2 roles in `docs/NPC_LIST.md`, following `docs/VOICE_NPC_CONTRACT.md` | One role per commit, each with a staff audit check |
+| 4.3 Talk animations | Needs 2.3 | |
+| 5.0 Medium for real target cards | Medium's 75% resolution with FSR 1 was sized for Will's laptop; raise it for RTX 3050 / RX 6600 | Measured as in the 1 gate |
+| 5.1, 5.2 The look | FSR 2, sun and sky retune, half-res SSAO/SSIL, reflection probes; one material standard, clear-coat paint, puddles | Each is a decision for Will with before and after pictures |
+| 6.1 More jobs | Taxi, tow, street race, heist prep on `JobDirector` | A `-Stage Playtest` leg each |
+| 6.2 Full playtest | Will plays 20 minutes, day and night | His notes become the next round |
+
+## 5. How the recent systems work
+
+Feel and look numbers are named constants at the top of the file named here. Change those, not the logic. How they feel is Will's call.
+
+**Vehicles**
+
+| System | Behaviour | Code | Audit |
+| --- | --- | --- | --- |
+| Car classes | Grip, braking and body lean per class: sports, sedan, muscle, pickup, heavy. Dry grip 1.04 / 0.82 / 0.85 / 0.72 / 0.56 g, wet about 68% | `car_spec_and_mod_helper.gd` | `car_specs_and_mods`, demo `Handling` |
+| Controls | Stick curves and dead zones per vehicle, applied once; button-clash check; horn on R3 | `input_curves.gd`, `vehicle_control_map.gd` | `input_curves`, `control_map` |
+| Drift parts | Five parts at the Drift HQ shop; sports cars plus AE86, E30, E36 | same helper, `speed_shop_menu.gd` | demo `Handling` |
+| Bikes | A gyro holds the bike up. The rider and body lean the real angle; physics lean stops at 25 degrees. L2 both brakes, Square rear only | `bike_dynamics.gd`, `bike_vehicle.gd` | `crash`, demo `Drive` |
+| Kerbs, jumps, landings | Kerbs thump, ramps launch at speed x slope. Tyre grip capped at 2.5x static load (a change in `addons/gevp/scripts/wheel.gd`, `tire_load_cap_ratio`, 0 = original) | `car_impact_response.gd`, `car_jump_dynamics.gd` | `crash`, `jump` |
+| Boats | Four float points on waves, strong sideways drag, rudder needs water flow. Hold Square (E) near a berth to auto-dock | `hull_forces.gd`, `water_waves.gd`, `boat_autodock.gd`, `boat_berth.gd` | `boat_feel`, `water_waves`, `dock` |
+| Planes | Momentum, lift, stall; F-22 and Spitfire loop and roll; airliners stop at 60 degrees bank. Takeoff must fit the 380 m runway | `flight_model.gd` (`PROFILES`), `flight_state.gd` | `flight_feel` |
+| Helicopter | Tilt to move with momentum, holds height | `helicopter_vehicle.gd` | `heli_feel` |
+| Getting in and out | Whole body checked at the exit; a save made while seated loads on dry ground | `seated_save_spot.gd`, `player_controller.gd` | `transitions`, `vehicle_exit` |
+| Water and ditching | Cars flood and sink, bikes throw the rider, planes ditch or crash | `vehicle_water.gd` | `vehicle_edge` |
+| Damage | Light smoke below 60% health, heavy smoke and engine sputter below 30%, bent wheels that pull; a repair resets it. No dents: pushing in vertices breaks the models' detail levels | `crash_damage.gd`, `vehicle_damage_visuals.gd`, `damage_smoke_rig.gd` | `crash_damage`, `damage_visuals`, `repair_colour` |
+| Spray | Wheels throw water in shallow water, player's vehicle only | `modules/vfx/wheel_water_spray.gd` | `water_spray` |
+| Reactions | People run from a plane under 30 m; traffic slows for it and gives bikes a car's gap. One scan 4 times a second, not one per agent | `PedestrianManager.low_flyover`, `traffic_director.gd` | `traffic_awareness`, `pedestrian_reactions` |
+| Rumble and wind | Rumble differs per vehicle; wind pushes aircraft | `vehicle_haptics.gd`, `WorldRegistry.wind_velocity` | `haptics` |
+
+**Walking.** `locomotion_model.gd` (speeds, weight, turning), `player_step_helper.gd` (kerbs), `player_gait.gd` (clips by distance covered), `foot_ik.gd` (ground rays, legs, hips). Test: `locomotion_audit`. Low skips foot IK when the camera is over 15 m away. Some audit limits were loosened to fit the result, and an odd quick foot at a kerb while running is known. The shared `human.gd` is untouched, so pedestrians and staff walk as before.
+
+**Police.** `police_maneuvers.gd` (tuning at the top), `police_search_pattern.gd`. Two or more cruisers box a car stopped for 1 s and leave one side open. PIT only by the lead cruiser, at 3+ stars, 9 to 32 m/s, on straight road with no junction for 45 m, then a 12 s wait. Hidden players are searched for in a ring that grows to 60 m. Test: `police_tactics_audit`.
+
+**Roads.** The game's own builder (`RoadSpline3D`, `road_junction_builder.gd`); Will chose it over a road add-on. City grid: `CITY_GRID_LINES` in `base_island_world.gd`. Streets are trimmed to their crossings so there are no dead ends except coast spurs. `tests/road_map_dump.tscn` writes the map to `build/road_map.json`. Sidewalks: `SidewalkStrip` and `_bed_footpaths` in `district_street_builder.gd`. Test: `sidewalk_level_audit` (`-- --list` prints every spot).
+
+**Voice NPCs.** Off by default. Speech recognition, a small language model and speech all run on the CPU in a sidecar process (`tools/voice_sidecar/`). Rules are in LEAD_DEV.md, roles in `voice_role_catalog.gd`. `voice_npc_module.gd` and `district_chunk_3d.gd` have been split into helpers; keep scripts under 1,000 lines.
+
+## 6. For Will to play and check on the PC
+
+1. **Drive everything with the PS4 pad:** each car class, a jump, a drift landing, a crash, bikes, boats (hold Square to dock at South Beach and the Harbor), planes (take off, loop, land), the helicopter, a car into the sea. Two-way drives over the repaired roads, dry by day and wet at night. Rumble over USB and Bluetooth.
+2. **Walk:** walking, jogging and sprinting Downtown, kerbs, stairs and hills; poses after swimming, leaving a seat and the flight suit; the FPS cost of the foot rays.
+3. **Police:** box-in Downtown, PIT strength (`PIT_NUDGE_MPS`), following distance at 1 to 2 stars, search on real streets, sight, roadblocks.
+4. **World:** street furniture, sidewalks and road edges, the climbing walk at Downtown's west end, solid trees, shops, diner steps, night visibility, wet crossings, Ultra High.
+5. **Game:** continue from the last save, New Game, storms from the sandbox menu, spray and nitro position, sheep, cows and pugs (they were invisible).
+6. **Voice:** quit after a voice chat and check nothing keeps running (the shutdown now ends the whole process tree, untested with the models installed).
+7. Send the laptop's exact graphics chip name for the FPS rule.
+
+## 7. Decisions waiting for Will
+
+- A walk key for the keyboard: keys always jog.
+- Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
+- Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
+- The look of damage smoke, bent wheels and spray.
+- While the player hides, new cruisers still appear 65 to 95 m from where they really are, not from where they were last seen (`_spawn_cruiser(pawn_pos)` in `police_module.gd`).
+- Shorter guard-rail openings at junctions (would close most of the road-edge gaps below).
+- Boats pull away more slowly so the bow can rise; raise `accel` in `HullForces.drive_profile` if it feels slow.
+- Sidewalks are about 26% darker than intended; an optional tint is in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff`.
+- Local streets for Harbor and Estates, which have none now.
+
+## 8. Known faults
+
+- 132 known gaps at road edges, 84 of them at junction and driveway openings, plus 7 Harbor quay ends that drop to the shore. The audit caps them, so a new one fails.
+- The driveway at the ring highway stop (-593, 20, -290) sticks up through the road's shoulder.
 - The Shipwreck Cove road runs about 85 m past the cove into the sea; not looked into.
-- **Next model step:** `docs/superpowers/plans/2026-12-22-vegetation.md`. Will has only decided on solid trees; decisions 2 to 6 there are open.
-
-## Where things stand
-
-- **Downtown street furniture (model plan step 1) is built** on every Downtown block: shelters, benches, bins, meters, bollards, dumpsters, worksites and 8 parked cars. Low has no parked cars or service groups.
-- **Whole-code review fixes and Will's 18 answers are in** (list in LEAD_DEV.md, "Decisions (Will, 2026-12-22)").
-- **Island build is faster:** about 7.5 s before, 5.0 s now (headless), with an identical world (roads, graph, terrain heights, batches).
-- **Vehicle code (Tasks 1.14, 1.11, shallow spray) is merged:** damage smoke below 60% and 30% health, engine sputter, bent wheels that pull, wheel spray in shallow water, traffic that yields to bikes and slows under a low plane. Look and feel numbers are named constants at the top of `vehicle_damage_visuals.gd`, `damage_smoke_rig.gd` and `wheel_water_spray.gd`; Will has not approved the look.
-- Nothing here is "done" until Will has played it.
-
-## Checks on this PC (Radeon integrated, Godot 4.7.2)
-
-- All 59 headless audits pass. `vehicle_edge_audit` failed once under load: boat waves ran on the wall clock. They now run on physics time and repeat exactly.
-- Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken; pictures of all 30 imported vehicles look right.
-- New prop GPU cost on Medium: 0.35 ms average, 0.87 ms worst view (limits 0.50 and 1.00).
-- FPS Low 1600x900 calm: 60/60/60, but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen (18.6 ms in draw and present, 5 ms of GPU work): pacing of driver or window, not a slow game.
-- FPS Medium 1920x1080 chase: 50/60/55, no graphics errors (42/45/43 the evening before). Will: Medium is not expected to pass on this laptop.
-
-## Traps
-
-- **Graphics memory on integrated GPUs.** `VkResult error -10` means the driver refused memory: police and traffic cars lose their models and every frame logs errors. Keeping the city kit scene loaded while districts build caused it on Medium. Headless audits cannot see it, and the visual test runs on Low. `fps_gate` now fails on it: run it on Medium after any change to loading or caching.
-- **Real ground:** measure with physics rays (`tests/ground_probe.gd`), never the height function. Plaza tiles have no collider.
-- `block_tag` in DistrictBatchHelper keeps each block's batches apart. `city_bench` needs +PI/2 to face the road; dumpster hinges (local +X) go to the wall.
-- StreetLampRegistry must outlive the batch commit. Service wall lamps are in group `service_wall_spot` and light at dusk.
-- A red-light queue is counted by `red_queue_rank` (capped, so a ring of cars cannot wait for ever).
-
-## Open
-
-- Will to play: auto-continue from the last save, storms from the sandbox menu, police sight, spray and nitro position, sheep, cows and pugs (they were invisible).
-- Voice sidecar shutdown now ends its whole process tree; needs a manual test with the models installed.
-- The dumpster texture carries a real company's logo and phone number, and the shop photos are private: replace before distribution.
-- Sidewalks are about 26% darker than intended; optional tint in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff` needs Will's eye.
+- Pedestrians skip the outer 35 m of Downtown's west arm: `world_registry.gd` accepts walks only within 0.5 m of the district height. About 1.1 would let them in.
 - No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look. Shop paint on code-built cars and bikes stays hidden behind their own material.
+- 109 ammo and attachment models named in `weapon_catalog.json` have no file under that name (other encodings are installed).
 
-## Preserve
+**Before anyone else gets the game:** replace the dumpster texture (a real company's logo and phone number), the private shop photos and the Drift HQ product photos; clear or rename the shops named after real brands (fallbacks: HKX Power, Apex Eye, Kusco, Tien, Drift Base); find the licences of the vegetation source models.
+
+## 9. Traps
+
+- **Graphics memory.** `VkResult error -10` means the driver refused memory: police and traffic cars lose their models and every frame logs errors. Keeping the city kit scene loaded while districts build caused it on Medium. Headless audits cannot see it and the visual test runs on Low, so run `fps_gate` on Medium after any change to loading or caching.
+- **Real ground.** Measure with physics rays (`tests/ground_probe.gd`), never the height function; props passed that way while floating. Plaza tiles have no collider.
+- **The road carve comes last.** Anything laid beside a road must expect the ground to drop by `CARVE_DEPTH` afterwards.
+- **View distance.** Godot measures a batch's range from its middle, so a wide batch hides plants beside the player. Use `cell_size_for`.
+- **Budget draws, not triangles**, for new props (Will). `perf_audit` does not count MultiMesh batches.
+- `block_tag` in `DistrictBatchHelper` keeps blocks' batches apart. `city_bench` needs +PI/2 to face the road; dumpster hinges (local +X) go to the wall.
+- `StreetLampRegistry` must outlive the batch commit. Service wall lamps are in group `service_wall_spot`.
+- `red_queue_rank` counts a red-light queue and is capped, so a ring of cars cannot wait for ever.
+- `GameSession.paused` does not freeze bodies: call `sync_physics_origin()` after moving a car by hand, or it counts as a crash.
+- A new `class_name` needs one `--import` before headless runs. A parse error makes a test hang, so use a timeout. Audits touch `assets/*.import`: revert those.
+- `assets/**` binaries are ignored by Git, so a merge or a second worktree never brings models.
+
+## 10. Preserve
 
 - **Axes:** `CarVehicle` `-Z` forward (`CameraRig` `forward_sign = -1.0`); bikes, aircraft, watercraft, AI traffic and police `+Z`.
-- **Core contracts:** `PhysicsLayers` (1-8), `NodePool` resets, `WorldRegistry`/`GameSession` APIs, `AudioManager.request_spatial_voice`/`release_spatial_voice`, `0.8 m` road shells, `CARVE_DEPTH = 0.45`, dry-land clamp `>= 0.70`, airfield clearance, 35 playable / 30 imported vehicles, Low LOD bias `0.5`, Medium option D, Forward+, 480,000 world triangles without vehicles and 1,500,000 with them.
-- **Repo hygiene:** binaries and personal audio stay local, protect `.godot/bin` and backups, `main` only, `git pull --rebase` before pushing.
+- **Core contracts:** `PhysicsLayers` (1-8), `NodePool` resets, `WorldRegistry`/`GameSession` APIs, `AudioManager.request_spatial_voice`/`release_spatial_voice`, `0.8 m` road shells, `CARVE_DEPTH = 0.45`, dry-land clamp `>= 0.70`, airfield clearance, 35 playable / 30 imported vehicles, Low LOD bias `0.5`, Medium option D (75% resolution, FSR 1), Forward+, 480,000 world triangles without vehicles and 1,500,000 with them.
+- **Repo hygiene:** binaries and personal audio stay local, protect `.godot/bin` and the backups in `C:\Dev\Neon-migration-backups`, `main` only.
+
+## 11. Where the older detail is
+
+Folded into this note on 2026-12-22. To read an original in full use `git show ddcee7f:<path>`:
+
+- `docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md`: every Milestone 1 task with measured numbers
+- `docs/superpowers/specs/2026-12-21-vehicle-feel-design.md`: why the vehicles are built this way, with sources
+- `docs/superpowers/plans/2026-12-22-milestone-2-walking-report.md`, `docs/POLICE_TACTICS_REPORT.md`, `docs/ROAD_SIDEWALK_REPORT.md` (coordinates of every known gap), `docs/ROADS_LAYOUT_HANDOFF.md`
+- `docs/reviews/2026-12-22-review.md`, `docs/PC_TEST_PLAN.md`, `PATCH_NOTES.md` (voice bundle)
+- `git show 84301c1:HANDOFF.md` (graphics pass), `git show fc8bbf0:HANDOFF.md` (vehicles)

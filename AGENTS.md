@@ -1,8 +1,8 @@
 # AGENTS.md — Neon-theft-auto / FreeRoam Base World (Godot 4.7, Jolt 3D, Win)
 
-Shared repo rules for **OpenAI Codex** and **Google Antigravity** (used sequentially, one agent at a time).
+Shared repo rules for every coding agent, one agent at a time.
 
-Start with [LEAD_DEV.md](LEAD_DEV.md) (lead developer rules, priorities and open list), then [GEMINI.md](GEMINI.md) for the Google takeover, [HANDOFF.md](HANDOFF.md) for verified results, [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
+Start with [HANDOFF.md](HANDOFF.md) (current state and next steps), then [LEAD_DEV.md](LEAD_DEV.md) (rules, decisions, open requests), [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
 
 ## Project Map (Do Not Re-Discover)
 - **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Vulkan on Win), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).
@@ -18,7 +18,7 @@ Start with [LEAD_DEV.md](LEAD_DEV.md) (lead developer rules, priorities and open
 - **Protect working fixes:** Do not silently revert, simplify away, or rewrite recent fixes or core contracts listed in `HANDOFF.md` (vehicle forward axes, `NodePool` resets, `PhysicsLayers`, `WorldRegistry`/`GameSession` APIs). If a prior fix conflicts with the new goal, flag the trade-off before changing it.
 - **Respect uncommitted work:** If `git status` shows uncommitted changes you did not make, pause and ask before overwriting or branching over them.
 - **Stop workaround loops:** If a fix fails twice or forces brittle workarounds, stop, summarize the root cause, and propose options.
-- **Leave a clean handoff:** When finishing a task, update root `HANDOFF.md` (keep under 50 lines) with what changed, what was verified, any new do-not-break invariants, and the next logical step.
+- **Leave a clean handoff:** When finishing a task, update root `HANDOFF.md` (the one status note: correct it in place, no second notes or reports) with what changed, what was verified, any new do-not-break invariants, and the next logical step.
 
 ## 2. Low-Token Policy & Tools
 - **Skip heavy/stale reads:** Avoid `README.md`, legacy `docs/*` archives, `*catalog.json`, `*MANIFEST.json`, `*_profiles.json`, `.glb`, `.import`, `.exr`, `.ctex`, `.scn`, and raw `.tscn`/`.tres` (shielded by `.rgignore`) unless explicitly editing scene serialization.

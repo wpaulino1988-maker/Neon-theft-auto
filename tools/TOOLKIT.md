@@ -61,7 +61,7 @@ Handling baseline (Sprint 05): `.\tools\demo_audit.cmd -Stage Handling -Seed 417
 
 FPS gate police modes (2026-12-20): `calm` (default) clears wanted and pauses police at every spot, `chase` holds 3 stars, `live` leaves police alone and varies run to run. Godmode is on so police cannot kill or bust the standing player; a spot where the player still moved over 40 m prints `FPS_GATE moved` and fails as `MOVED`. Every spot prints an `FPS_GATE police` line; crimes, busts and job starts are logged. `fps_ab` copies the origin/main gate over each commit's own gate, so both commits run the same tool. Every spot also prints an `FPS_GATE frames` line (frames over 25 ms vs the rest: process, physics, GPU). For a cost breakdown run the console exe directly with `-- --gate-quality=medium --gate-res=1920x1080 --gate-breakdown`: after downtown it hides each top-level part of Main and the world in turn (draws, tris, GPU saved), then pauses each part's processing (frame time saved; about 2 ms of noise on this PC).
 
-- Check-only and the full 8-audit suite (movement, natural world, performance `< 480,000` world tris without vehicles and `< 1,500,000` with them, road graph, systems, visual, world collision) all PASS at `d68dcde`. Expect `35` unique playable vehicles (`30` imported + `5` `BUILTIN_FLEET`), zero retired models.
+- The full suite is every `tests/*_audit.tscn` (59 on 2026-12-22, about 16 minutes); run it only when Will asks. World limits are 480,000 triangles without vehicles and 1,500,000 with them. Expect `35` unique playable vehicles (`30` imported + `5` `BUILTIN_FLEET`), zero retired models.
 - Full Vulkan visual testing requires GPU access. Leave `-Quick` off. Read `qa_summary.json` and `report.txt` and inspect `00_contact_sheet.png`, chase camera, bike, helicopter, marina, island graph, ring, and sandbox images at full size.
 - Save test results under a fresh output directory on each rerun and update [HANDOFF.md](../HANDOFF.md) with git revision, seed, command, result, report path, remaining risks, and next step.
 
@@ -103,7 +103,7 @@ Look up IDs or patterns before reading targeted source ranges. Other domains are
 
 ## Asset and repository recovery
 
-**Same working copy** — continue in place from pushed `origin/main` (`d68dcde`). Older transfer zips/patches are superseded and cleaned up.
+**Same working copy** — continue in place from pushed `origin/main`. Older transfer zips/patches are superseded and cleaned up.
 
 GitHub main contains filtered history, code, scenes, settings, tests, UID and import sidecars, indexes and text manifests. Keep the original Desktop snapshot, old Drive copies and external backup `C:\Dev\Neon-migration-backups\desktop-20261218-203730\.git` intact. Do not merge pre-migration branches into main.
 
