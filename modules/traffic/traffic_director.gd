@@ -354,7 +354,8 @@ func swerve_check(pawn: Node3D, cars: Array) -> void:
 
 func _step_awareness() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
-	swerve_check(pawn, _active)
+	if PedestrianManager.behaviour_on:
+		swerve_check(pawn, _active)
 	var plane_low := PedestrianManager.low_flyover(pawn)
 	_bikes.clear()
 	for v in WorldRegistry.active_vehicles:

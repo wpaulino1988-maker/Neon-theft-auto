@@ -47,6 +47,9 @@ var _senses_timer := 0.0
 var _storm := 0.0
 var _raining := false
 var senses_scans := 0 # tests read this
+## Debug switch for the NPC plan's new behaviour (crossings, routines, reactions, senses,
+## driver moods), so npc_perf_audit can time the game with and without it.
+static var behaviour_on := true
 ## The manager in play, for walkers that need the crowd or routine spots.
 static var current: PedestrianManager = null
 ## Routine goal spots are searched within the walker's wander range of home.
@@ -388,7 +391,7 @@ func _process(delta: float) -> void:
 		if low_flyover(pawn):
 			flyover_scares += panic_at(pawn.global_position, FLYOVER_RADIUS_M, true)
 	_senses_timer += delta
-	if _senses_timer >= SENSES_SCAN_S:
+	if _senses_timer >= SENSES_SCAN_S and behaviour_on:
 		_senses(_senses_timer)
 		_senses_timer = 0.0
 	_lod_timer += delta

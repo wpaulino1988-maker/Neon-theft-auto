@@ -382,7 +382,7 @@ func _pick_next_target() -> void:
 	_end_crossing()
 	_end_activity()
 	# Sometimes cross the street, at a light or all-way-stop crosswalk (near walkers only).
-	var may_cross := is_civilian and _ai_lod == 0 and WorldRegistry.road_graph != null
+	var may_cross := is_civilian and _ai_lod == 0 and WorldRegistry.road_graph != null and PedestrianManager.behaviour_on
 	if may_cross and rng.randf() < PedCrossing.CROSS_CHANCE:
 		var pl := PedCrossing.plan(global_position, WorldRegistry.road_graph as RoadGraph, rng)
 		if not pl.is_empty():
@@ -390,7 +390,7 @@ func _pick_next_target() -> void:
 				_begin_crossing(pl)
 				return
 	# A routine goal: wait at a stop, lean by a bench, chat, look in a shop window...
-	if is_civilian and PedestrianManager.current != null and rng.randf() < GOAL_CHANCE:
+	if is_civilian and PedestrianManager.current != null and PedestrianManager.behaviour_on and rng.randf() < GOAL_CHANCE:
 		var act := PedestrianManager.current.make_activity(self)
 		if act != null:
 			_activity = act
