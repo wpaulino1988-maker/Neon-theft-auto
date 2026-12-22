@@ -175,10 +175,12 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Top left: Find a ride, Lose the police, Reach the water. Take the car, get two stars, drive south past the Salt-Spray wash to the South Beach jetty, take the speedboat out.
    - Police on shore drive to the nearest road and watch; out past about 115 m they lose you and the stars clear. A card then shows your time and how you got away, and you keep playing.
    - Load a slot afterwards: the clock and your own people density come back.
+   - **Pictures of the route:** `tools\look_review.cmd -Quality medium -Set demo` saves eight views along the route at 17:15, 17:54 and 18:18 (and sunset haze at 17:54) plus `overview.png`. Look for bare spots at the plaza and the avenue, the cars, and the Harbor and beach light. No Hilux or E30 should be parked in the demo.
    - **FPS with 60% people:** one `tools\fps_gate.cmd -Police chase` on Medium and Low during the demo. If it misses 60, the demo's density comes down.
 
 ## 7. Decisions waiting for Will
 
+- Demo light: the demo runs in clear weather (Will's pick: dusk and dry). Sunset haze is also dry and is what the standard look review uses for dusk. `tools\look_review.cmd -Set demo` shows both at 17:54; lead dev's pick is to keep clear unless the haze pictures look better to Will.
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
 - The look of damage smoke, bent wheels and spray.
