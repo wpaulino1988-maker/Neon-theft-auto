@@ -1,0 +1,157 @@
+class_name PlayerGait
+extends RefCounted
+## Plays the shared walk, jog and sprint clips (scripts/pedestrian_clips.gd) on the player by
+## distance walked, so a planted foot stays where it was put. Knows which foot is planted for
+## FootIK. Pedestrians drive the same clips themselves (Human.animate_pedestrian): nothing here
+## touches them.
+
+const Clips := preload("res://scripts/pedestrian_clips.gd")
+
+## Ground covered by one full cycle (two steps), metres. The walk's comes from the clip's own
+## planted foot on the player's legs; jog and sprint give 148 and 195 steps a minute.
+const WALK_CYCLE_M := 1.42
+const JOG_CYCLE_M := 2.6
+const SPRINT_CYCLE_M := 3.7
+## Clip samples (of 32) between which the LEFT foot is planted; the right is half a cycle later.
+const WALK_PLANT := Vector2(-1.0, 16.8)
+const JOG_PLANT := Vector2(0.8, 6.4)
+const SPRINT_PLANT := Vector2(1.9, 6.6)
+## Metres of ground under one planted foot in jog and sprint. The rest of the cycle is flight.
+const JOG_PLANT_M := 1.02
+const SPRINT_PLANT_M := 0.88
+## The ball of the foot lands this far ahead of the body: walk, jog, sprint (from the clips).
+const LANDS_AHEAD_M := Vector3(0.36, 0.44, 0.34)
+const LAND_SAMPLES := 2.0 # a foot comes down over this many samples before it is planted
+const LIFT_SAMPLES := 3.0 # and leaves over this many after
+
+## How fast the pose follows a change of pace: walk weight per second, and m/s of clip pace.
+const SETTLE_RATE := 6.0
+const PACE_RATE := 14.0
+const BREATH_SEC := 2.5
+
+var ready := false
+## 1 = planted, 0 = swinging; right, left (the clips' order).
+var planted := Vector2.ONE
+## Ground the body still covers before each foot lands (INF: planted, standing or backing up),
+## and how far ahead of the body the ball of that foot then comes down.
+var lands_in := Vector2(INF, INF)
+var lands_ahead := 0.0
+
+var _rig: Node3D
+var _fast: Dictionary
+var _cycle := 0.0  # 0..1 of the distance through a cycle
+var _breath := 0.0
+var _walk := 0.0   # 0 standing, 1 walking or faster
+var _pace := 0.0
+var _playing := false
+var _pose: Array[float] = []
+
+
+## False (and the old Human.animate walk stays) when the model has no legs to drive.
+func setup(rig: Node3D) -> bool:
+	ready = false
+	if rig == null or not rig.has_meta("skel"):
+		return false
+	Human.prepare_pedestrian(rig)
+	_fast = Human._get_anim_fast(rig)
+	if not _fast.has("pose"):
+		return false
+	var idxs: PackedInt32Array = _fast["idxs"]
+	for i: int in [0, 1, 4, 5, 8, 9]:
+		if idxs[i] < 0:
+			return false
+	_rig = rig
+	_pose.resize(13)
+	ready = true
+	return true
+
+
+func skeleton() -> Skeleton3D:
+	return _fast["sk"] as Skeleton3D
+
+
+## Thigh, calf and foot bone of one leg (0 right, 1 left).
+func leg_bones(side: int) -> Vector3i:
+	var idxs: PackedInt32Array = _fast["idxs"]
+	return Vector3i(idxs[4 + side], idxs[side], idxs[8 + side])
+
+
+## `travel` is the ground covered this tick, negative when walking backward.
+func step(travel: float, dt: float) -> void:
+	var speed := absf(travel) / maxf(dt, 0.001)
+	_pace = move_toward(_pace, speed, PACE_RATE * dt)
+	var walk_goal := 0.0 if speed < 0.05 else clampf(sqrt(speed / LocomotionModel.WALK_MPS), 0.0, 1.0)
+	_walk = move_toward(_walk, walk_goal, SETTLE_RATE * dt)
+	_breath = fposmod(_breath + dt / BREATH_SEC, 1.0)
+	var jog := smoothstep(LocomotionModel.WALK_MPS, LocomotionModel.JOG_MPS, _pace)
+	var sprint := smoothstep(LocomotionModel.JOG_MPS, LocomotionModel.SPRINT_MPS, _pace)
+	# Short steps at a slow walk: the legs swing less, so each cycle covers less ground.
+	var cycle_m := lerpf(lerpf(WALK_CYCLE_M, JOG_CYCLE_M, jog), SPRINT_CYCLE_M, sprint) * maxf(_walk, 0.3)
+	_cycle = fposmod(_cycle + travel / cycle_m, 1.0)
+
+	var walk_at := _cycle * 32.0
+	var jog_at := run_sample(_cycle, JOG_PLANT, JOG_PLANT_M / JOG_CYCLE_M)
+	var sprint_at := run_sample(_cycle, SPRINT_PLANT, SPRINT_PLANT_M / SPRINT_CYCLE_M)
+	_mix(Clips.IDLE_LOOP, _breath * 32.0, 1.0, true)
+	_mix(Clips.WALK_LOOP, walk_at, _walk)
+	_mix(Clips.JOG_FWD_LOOP, jog_at, _walk * jog)
+	_mix(Clips.SPRINT_LOOP, sprint_at, _walk * sprint)
+	for side in 2:
+		var other := 16.0 if side == 0 else 0.0
+		var p := lerpf(lerpf(plant(walk_at - other, WALK_PLANT), plant(jog_at - other, JOG_PLANT), jog),
+			plant(sprint_at - other, SPRINT_PLANT), sprint)
+		planted[side] = lerpf(1.0, p, _walk)
+		var left := fposmod((0.5 if side == 0 else 1.0) - _cycle, 1.0)
+		lands_in[side] = left * cycle_m if travel > 0.0 and planted[side] < 0.99 and left < 0.6 else INF
+	lands_ahead = lerpf(lerpf(LANDS_AHEAD_M.x, LANDS_AHEAD_M.y, jog), LANDS_AHEAD_M.z, sprint) * _walk
+	Human.animate_clip(_rig, [_pose], 0.0, 10.0) # one ready-mixed sample, no extra smoothing
+	_playing = true
+
+
+## Distance through the cycle (0..1) to a clip sample. The clip runs at ground speed while a
+## foot is planted (`share` of the cycle's ground per foot) and at its own rate in flight.
+static func run_sample(cycle: float, plant_at: Vector2, share: float) -> float:
+	var half := floorf(cycle * 2.0)
+	var d := cycle - half * 0.5 # 0..0.5
+	var span := plant_at.y - plant_at.x
+	var at := plant_at.x + d / share * span if d < share else plant_at.y + (d - share) / (0.5 - share) * (16.0 - span)
+	return at + half * 16.0
+
+
+## How planted the left foot is at a clip sample: 1 on the ground, 0 in the air.
+static func plant(sample: float, plant_at: Vector2) -> float:
+	var since := fposmod(sample - plant_at.x, 32.0)
+	var span := plant_at.y - plant_at.x
+	if since <= span:
+		return 1.0
+	return maxf(1.0 - (since - span) / LIFT_SAMPLES, 1.0 - (32.0 - since) / LAND_SAMPLES) if since < span + LIFT_SAMPLES or since > 32.0 - LAND_SAMPLES else 0.0
+
+
+## Hands the body back (a seat, the water, the flight suit): no sway, twist or ankle angle left.
+func release() -> void:
+	if not ready or not _playing:
+		return
+	_playing = false
+	_walk = 0.0
+	_pace = 0.0
+	planted = Vector2.ONE
+	lands_in = Vector2(INF, INF)
+	_rig.position = Vector3.ZERO
+	_rig.rotation.y = 0.0
+	var sk := skeleton()
+	for side in 2:
+		var foot := leg_bones(side).z
+		sk.set_bone_pose_rotation(foot, sk.get_bone_rest(foot).basis.get_rotation_quaternion())
+	_fast["was_moving"] = true # so the next Human.animate(moving = false) sets its own stand
+
+
+func _mix(clip: Array, sample: float, weight: float, first := false) -> void:
+	if weight <= 0.0:
+		return
+	var at := fposmod(sample, 32.0)
+	var a: Array = clip[int(at) % 32]
+	var b: Array = clip[(int(at) + 1) % 32]
+	var f := at - floorf(at)
+	for i in 13:
+		var v := lerpf(float(a[i]), float(b[i]), f)
+		_pose[i] = v if first else lerpf(_pose[i], v, weight)

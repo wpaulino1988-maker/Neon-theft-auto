@@ -20,6 +20,7 @@ const JUMP_BUFFER := 0.14
 const KNOCKDOWN_GETUP_SEC := 1.2
 const WINDED_STAMINA := 4.0
 const RECOVERED_STAMINA := 60.0
+const LOW_FOOT_IK_M := 15.0 # Low quality: no foot IK with the camera further away than this
 
 var hp := 100.0
 var max_hp := 100.0
@@ -45,6 +46,8 @@ var _jump_buf := 0.0
 var _mantle_helper: PlayerMantleHelper = PlayerMantleHelper.new()
 var _swim_helper: PlayerSwimHelper = PlayerSwimHelper.new()
 var _step_helper: PlayerStepHelper = PlayerStepHelper.new()
+var _gait: PlayerGait = PlayerGait.new()
+var _foot_ik: FootIK = null
 var _winded := false # out of breath: no sprint until the key is let go or stamina is back
 var _walk_phase := 0.0
 var _facing_yaw := 0.0
@@ -105,6 +108,16 @@ func _ready() -> void:
 	_human_rig = Human.build_model("peter", 0xdfb28a, 0x1e5a8c, 0x242834, 0x261a10, -1, false)
 	_visual_root.add_child(_human_rig)
 	Human.animate(_human_rig, 0.0, false, 0.7, 0.49, true)
+	if _gait.setup(_human_rig):
+		_foot_ik = FootIK.new()
+		_foot_ik.name = "FootIK"
+		_gait.skeleton().add_child(_foot_ik)
+		if _foot_ik.setup(self, _human_rig, _gait):
+			_gait.skeleton().modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_PHYSICS
+		else:
+			_foot_ik.queue_free()
+			_foot_ik = null
+	_release_gait()
 	_cache_human_meshes(_human_rig)
 	_apply_quality_shadow_policy()
 	if not SettingsManager.changed.is_connected(_apply_quality_shadow_policy):
@@ -308,6 +321,7 @@ func apply_vehicle_impact(veh: Node3D, veh_vel: Vector3, hit_pos: Vector3, _vehi
 	return 2
 
 func _step_knockdown(delta: float) -> void:
+	_release_gait()
 	_knockdown_timer -= delta
 	_knockdown_vel.y -= GRAVITY * delta
 	velocity = _knockdown_vel
@@ -445,6 +459,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if flight_override:
+		_release_gait()
 		if do_scan:
 			_scan_interactions()
 		return
@@ -474,6 +489,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if is_swimming:
 		_air_bail = false # landed in water: survives
 
+	if is_swimming or _mantle_helper.is_mantling or is_mantling:
+		_release_gait()
 	if _mantle_helper.is_mantling or is_mantling:
 		is_mantling = _mantle_helper.step(self, dt)
 		return
@@ -597,17 +614,43 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 			if collider is RigidBody3D and ((collider as RigidBody3D).collision_layer & PhysicsLayers.PROP) != 0:
 				(collider as RigidBody3D).apply_central_impulse(-col.get_normal() * 14.0)
 
-	# Animate Human skeleton (skip completely when already settled in idle pose)
-	if _human_rig != null and _human_rig.visible:
-		var speed_h_sq := velocity.x * velocity.x + velocity.z * velocity.z
-		var is_moving_anim := speed_h_sq > 0.0225
-		if is_moving_anim:
-			_walk_phase += sqrt(speed_h_sq) * dt * 1.45
-			Human.animate(_human_rig, _walk_phase, true)
-			_was_moving_anim = true
-		elif _was_moving_anim:
-			Human.animate(_human_rig, _walk_phase, false)
-			_was_moving_anim = false
+	_animate_walk(dt)
+
+func _animate_walk(dt: float) -> void:
+	if _human_rig == null or not _human_rig.visible:
+		return
+	var flat := get_position_delta() # the ground really covered: walking into a wall stands still
+	flat.y = 0.0
+	if not _gait.ready:
+		var moving := flat.length() > 0.15 * dt
+		if moving or _was_moving_anim:
+			_walk_phase += flat.length() * 1.45
+			Human.animate(_human_rig, _walk_phase, moving)
+			_was_moving_anim = moving
+		return
+	var back := flat.dot(_visual_root.global_basis.z) < -0.3 * flat.length()
+	_gait.step(-flat.length() if back else flat.length(), dt)
+	if _foot_ik == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var far := cam != null and cam.global_position.distance_squared_to(global_position) > LOW_FOOT_IK_M * LOW_FOOT_IK_M
+	var use_ik := not _airborne_long(dt) and not (far and SettingsManager.get_effective_quality() == "low")
+	_foot_ik.use(use_ik, dt)
+	_foot_ik.planted = _gait.planted
+	_foot_ik.lands_in = _gait.lands_in
+	_foot_ik.lands_ahead = _gait.lands_ahead
+
+var _air_sec := 0.0
+## Stepping off a kerb leaves the floor for a few ticks too: that is not a jump.
+func _airborne_long(dt: float) -> bool:
+	_air_sec = 0.0 if is_on_floor() else _air_sec + dt
+	return velocity.y > 1.0 or _air_sec > 0.25
+
+## Leaves the walk for a pose set elsewhere (a seat, swimming, climbing, the flight suit).
+func _release_gait() -> void:
+	_gait.release()
+	if _foot_ik != null:
+		_foot_ik.active = false
 
 func _scan_vehicle_interactable() -> void:
 	_nearby_interactable = null
@@ -686,6 +729,7 @@ func enter_vehicle(vehicle: Node3D) -> void:
 		GameSession.notify("Controls: " + "  ·  ".join(VehicleControlMap.describe(vkind).slice(0, 4)), 6.0, "info")
 	_seated_pose_applied = false
 	_idle_grounded_ticks = 0
+	_release_gait()
 	visible = open_seat
 	collision_layer = 0
 	collision_mask = 0

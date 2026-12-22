@@ -1,6 +1,8 @@
 extends Node3D
-## Milestone 2 Tasks 2.1 (and 2.2): the player's walking, measured on the real PlayerController.
-## Everything is built in code: floors, kerbs, ledges and the character's skeleton.
+## Milestone 2 Tasks 2.1 and 2.2: the player's walking and feet, measured on the real
+## PlayerController. Floors, kerbs and slopes are built in code. The player's real bones come
+## from assets/characters/peter/scene.gltf, which is in Git; its mesh and textures are not, and
+## are left out, so the numbers are the same here and on the PC.
 ## Prints `PASS locomotion_audit: N checks` and exits 0, or `FAIL` lines and exits 1.
 
 const DT := 1.0 / 60.0
@@ -13,6 +15,9 @@ var _fails := 0
 var _player: PlayerController
 var _rig: CameraRig
 var _cmd := PawnInput.new()
+var _feet: Array[Dictionary] = [] # right, left: the bone and sole points, filled by _find_feet
+var _track: Array[Dictionary] = [] # one entry per tick while _tracking
+var _tracking := false
 
 
 func _check(ok: bool, what: String) -> void:
@@ -23,7 +28,15 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _ready() -> void:
+	# Four times real time with the same 1/60 s step, so the audit takes well under a minute.
+	Engine.physics_ticks_per_second = 240
+	Engine.time_scale = 4.0
+	Engine.max_physics_steps_per_frame = 32
 	_box(Vector3(0.0, -0.5, 0.0), Vector3(400.0, 1.0, 400.0))
+	var bones := _player_bones()
+	_check(bones != null, "the player's skeleton can be built from peter/scene.gltf")
+	if bones != null:
+		Human._scene_cache["peter"] = bones
 	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
 	add_child(_player)
 	_player.set_physics_process(false)
@@ -41,6 +54,9 @@ func _ready() -> void:
 	await _audit_tired_sprint()
 	await _audit_kerbs()
 	await _audit_jump_and_vault()
+	if _find_feet():
+		await _audit_feet()
+		await _audit_feet_released()
 
 	GameSession.started = false
 	GameSession.camera_rig = null
@@ -315,3 +331,248 @@ func _audit_jump_and_vault() -> void:
 	await _tick(60)
 	_check(climbing and _player.global_position.y > 2.1, "vaulting a 2.2 m wall: climbing %s, height %.2f" % [climbing, _player.global_position.y])
 	wall.queue_free()
+
+
+# --- Task 2.2: feet on the ground --------------------------------------------------------------
+
+const FOOT_TOLERANCE := 0.03
+const HEEL_BACK := 0.07 # sole points, metres from the ankle and the ball of the foot
+const TOE_AHEAD := 0.09
+
+
+## The importer's own skeleton for the player, from the committed gltf without its mesh.
+func _player_bones() -> PackedScene:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/peter/scene.gltf"))
+	if not (parsed is Dictionary):
+		return null
+	var j := parsed as Dictionary
+	for key: String in ["meshes", "buffers", "bufferViews", "accessors", "materials", "textures", "images", "samplers", "animations", "extensionsUsed", "extensionsRequired"]:
+		j.erase(key)
+	for node: Dictionary in j["nodes"]:
+		node.erase("mesh")
+		node.erase("skin")
+	for skin: Dictionary in j["skins"]:
+		skin.erase("inverseBindMatrices")
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_buffer(JSON.stringify(j).to_utf8_buffer(), "", state) != OK:
+		return null
+	var root := doc.generate_scene(state)
+	var packed := PackedScene.new()
+	var ok := packed.pack(root) == OK
+	root.free()
+	return packed if ok else null
+
+
+func _find_feet() -> bool:
+	var rig := _player.get_human_rig()
+	var sk := (rig.get_meta("skel") if rig != null and rig.has_meta("skel") else null) as Skeleton3D
+	if sk == null:
+		_check(false, "the player has no skeleton")
+		return false
+	# Sole points from the rest pose, where the soles are flat on the model's ground (y = 0).
+	var to_rig := rig.global_transform.affine_inverse() * sk.global_transform
+	for side: String in ["r", "l"]:
+		var foot := sk.find_bone("foot_r_0325" if side == "r" else "foot_l_0301")
+		var ball := sk.find_bone("ball_r_0326" if side == "r" else "ball_l_0302")
+		var ft := to_rig * sk.get_bone_global_rest(foot)
+		var bt := to_rig * sk.get_bone_global_rest(ball)
+		_feet.append({"sk": sk, "foot": foot, "ball": ball, "thigh": sk.get_bone_parent(sk.get_bone_parent(foot)),
+			"heel_at": ft.affine_inverse() * Vector3(ft.origin.x, 0.0, ft.origin.z - HEEL_BACK),
+			"ball_at": ft.affine_inverse() * Vector3(bt.origin.x, 0.0, bt.origin.z),
+			"toe_at": bt.affine_inverse() * Vector3(bt.origin.x, 0.0, bt.origin.z + TOE_AHEAD)})
+	if sk.skeleton_updated.connect(_on_skeleton) != OK:
+		return false
+	return true
+
+
+## The final pose, after every skeleton modifier: what the player sees.
+func _on_skeleton() -> void:
+	if not _tracking:
+		return
+	var row := {"tick": Engine.get_physics_frames(), "body": _player.global_position}
+	var i := 0
+	for f in _feet:
+		var sk := f["sk"] as Skeleton3D
+		var ft := sk.global_transform * sk.get_bone_global_pose(int(f["foot"]))
+		var bt := sk.global_transform * sk.get_bone_global_pose(int(f["ball"]))
+		var knee := (sk.global_transform * sk.get_bone_global_pose(sk.get_bone_parent(int(f["foot"])))).origin
+		var hip := (sk.global_transform * sk.get_bone_global_pose(int(f["thigh"]))).origin
+		var tag := "r" if i == 0 else "l"
+		row[tag] = [ft * (f["heel_at"] as Vector3), ft * (f["ball_at"] as Vector3), bt * (f["toe_at"] as Vector3)]
+		row["knee_" + tag] = (knee - (hip + ft.origin) * 0.5).dot(_facing())
+		row["leg_" + tag] = hip.distance_to(knee) + knee.distance_to(ft.origin)
+		row["hip_" + tag] = hip
+		i += 1
+	if not _track.is_empty() and int(_track[-1]["tick"]) == int(row["tick"]):
+		_track[-1] = row
+	else:
+		_track.append(row)
+
+
+func _record(ticks: int) -> void:
+	_track.clear()
+	_tracking = true
+	await _tick(ticks)
+	await get_tree().physics_frame
+	_tracking = false
+
+
+## `ground` gives the true height at a point, so the test never trusts the game's own rays.
+## A foot is planted while its lowest sole point hardly moves in the world; then that point must be within
+## 3 cm of the ground. A foot in the air may lift, but no part of it may sink more than 3 cm.
+func _judge(what: String, ground: Callable, moving := true) -> void:
+	var planted_worst := 0.0
+	var sunk_worst := 0.0
+	var no_support := 0
+	var both := 0
+	var planted_ticks := 0
+	var skate := 0.0
+	var lift := 0.0
+	var hip_rate := 0.0
+	var foot_rate := 0.0
+	var knee_back := 0.0
+	var leg_change := 0.0
+	var worst_note := ""
+	for t in range(1, _track.size()):
+		var supported := false
+		var near := 0
+		for tag: String in ["r", "l"]:
+			var now: Array = _track[t][tag]
+			var was: Array = _track[t - 1][tag]
+			var low := INF
+			var low_k := 0
+			for k in 3:
+				var p := now[k] as Vector3
+				var c := p.y - float(ground.call(p))
+				# The toe tip overhanging a kerb counts as over the lower ground.
+				sunk_worst = minf(sunk_worst, c)
+				if k < 2 and c < low:
+					low = c
+					low_k = k
+			var travel := (now[low_k] as Vector3) - (was[low_k] as Vector3)
+			var rate := travel.length() / DT # rising straight up at toe-off is not planted either
+			foot_rate = maxf(foot_rate, absf(travel.y) / DT)
+			lift = maxf(lift, low)
+			if absf(low) <= FOOT_TOLERANCE:
+				supported = true
+				near += 1
+			if rate < 0.45:
+				planted_ticks += 1
+				skate += rate
+				if absf(low) > absf(planted_worst):
+					planted_worst = low
+					worst_note = "%s foot, tick %d, point %d at %s" % [tag, t, low_k, now[low_k]]
+			knee_back = minf(knee_back, float(_track[t]["knee_" + tag]))
+			leg_change = maxf(leg_change, absf(float(_track[t]["leg_" + tag]) - float(_track[0]["leg_" + tag])))
+			hip_rate = maxf(hip_rate, absf((_track[t]["hip_" + tag] as Vector3).y - (_track[t - 1]["hip_" + tag] as Vector3).y) / DT)
+		no_support += 0 if supported else 1
+		both += 1 if near == 2 else 0
+	var n := maxi(1, _track.size() - 1)
+	if OS.get_environment("LOCO_TRACE") == what:
+		for t in _track.size():
+			print("T %d body %s" % [t, _track[t]["body"]], " hip %.3f r %s l %s" % [(_track[t]["hip_r"] as Vector3).y, _track[t]["r"], _track[t]["l"]])
+	print("MEASURE feet %s: planted foot off by at most %.1f cm, deepest point %.1f cm, ticks with no foot down %d of %d, both down %d, lift %.0f cm, skate %.2f m/s, foot %.1f m/s, hip %.2f m/s" % [
+		what, planted_worst * 100.0, sunk_worst * 100.0, no_support, n, both, lift * 100.0, skate / maxf(1.0, planted_ticks), foot_rate, hip_rate])
+	_check(planted_ticks > n * 0.6, "%s: feet planted only %d ticks of %d" % [what, planted_ticks, n])
+	_check(absf(planted_worst) <= FOOT_TOLERANCE, "%s: a planted foot is %.1f cm off the ground (%s)" % [what, planted_worst * 100.0, worst_note])
+	_check(sunk_worst >= -FOOT_TOLERANCE, "%s: a foot sinks %.1f cm into the ground" % [what, -sunk_worst * 100.0])
+	_check(no_support == 0, "%s: %d of %d ticks with no foot on the ground" % [what, no_support, n])
+	_check(knee_back > -0.02, "%s: a knee bends backward %.1f cm" % [what, -knee_back * 100.0])
+	_check(leg_change < 0.005, "%s: a leg stretches %.1f cm" % [what, leg_change * 100.0])
+	_check(hip_rate < 1.0, "%s: the hips jump at %.2f m/s" % [what, hip_rate])
+	if moving:
+		_check(lift > 0.05 and lift < 0.40, "%s: the swinging foot lifts %.0f cm" % [what, lift * 100.0])
+		_check(skate / maxf(1.0, planted_ticks) < 0.2, "%s: planted feet skate at %.2f m/s" % [what, skate / maxf(1.0, planted_ticks)])
+		_check(foot_rate < 4.0, "%s: a foot snaps up or down at %.1f m/s" % [what, foot_rate])
+	else:
+		_check(both == n, "%s: both feet down only %d of %d ticks" % [what, both, n])
+
+
+func _audit_feet() -> void:
+	var flat := func(_p: Vector3) -> float: return 0.0
+	await _place(Vector3(0.0, 0.1, -20.0))
+	await _record(30)
+	_judge("standing", flat, false)
+	_push(0.5)
+	await _tick(90)
+	await _record(180)
+	_judge("walking on the flat", flat)
+
+	# Along a kerb with one foot up and one down, both ways, then standing there.
+	var kerb := _box(Vector3(122.04, 0.075, 0.0), Vector3(4.0, 0.15, 60.0))
+	var kerb_y := func(p: Vector3) -> float: return 0.15 if p.x > 120.04 and p.x < 124.04 and absf(p.z) < 30.0 else 0.0
+	for yaw: float in [0.0, PI]:
+		await _place(Vector3(120.0, 0.3, -10.0 * cos(yaw)), yaw)
+		_push(0.5, yaw)
+		await _tick(90)
+		await _record(180)
+		_judge("walking along a kerb, heading %.0f" % rad_to_deg(yaw), kerb_y)
+	_push(0.0)
+	await _tick(60)
+	await _record(30)
+	_judge("standing astride a kerb", kerb_y, false)
+	# Up onto it and down off it, square and slanted, from different places in the stride.
+	for yaw: float in [PI * 0.5, PI * 0.5 + 0.6]:
+		for lead: float in [2.5, 2.75, 3.0, 3.25, 3.5]:
+			await _place(Vector3(120.0 - lead, 0.1, 0.0), PI * 0.5)
+			_push(0.5, yaw)
+			await _tick(30)
+			await _record(420)
+			_judge("over a kerb, heading %.0f from %.2f m" % [rad_to_deg(yaw), lead], kerb_y)
+	kerb.queue_free()
+
+	var tilt := atan(0.2)
+	var ramp := _box(Vector3(160.0, 0.0, 0.0), Vector3(30.0, 1.0, 60.0), -tilt)
+	var ramp_y := func(p: Vector3) -> float: return maxf(0.0, p.z * 0.2 + 0.5 / cos(tilt))
+	for way: Array in [["up", 0.0], ["down", PI], ["across", PI * 0.5]]:
+		var yaw := float(way[1])
+		var start := Vector3(160.0 - 4.0 * sin(yaw), 0.0, 12.0 - 6.0 * cos(yaw))
+		start.y = float(ramp_y.call(start)) + 0.2
+		await _place(start, yaw)
+		_push(0.5, yaw)
+		await _tick(90)
+		await _record(180)
+		_judge("%s a 20%% slope" % way[0], ramp_y)
+	_push(0.0)
+	await _tick(60)
+	await _record(30)
+	_judge("standing on a 20% slope", ramp_y, false)
+	ramp.queue_free()
+
+
+## Nothing of the walk stays behind in a seat, and Low leaves the feet alone past 15 m.
+func _audit_feet_released() -> void:
+	var ik := _player.find_child("FootIK", true, false)
+	_check(ik is SkeletonModifier3D, "the player's feet use a SkeletonModifier3D")
+	if ik == null:
+		return
+	var was := SettingsManager.graphics_quality
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.make_current()
+	await _place(Vector3(0.0, 0.1, 0.0))
+	for row: Array in [["low", 14.0, true], ["low", 16.0, false], ["medium", 40.0, true]]:
+		SettingsManager.graphics_quality = str(row[0])
+		cam.global_position = _player.global_position + Vector3(0.0, 0.0, float(row[1]))
+		await _tick(3)
+		_check((ik as SkeletonModifier3D).active == bool(row[2]), "%s at %.0f m: foot IK should be %s" % [row[0], row[1], "on" if row[2] else "off"])
+	SettingsManager.graphics_quality = was
+	cam.queue_free()
+	_push(1.0)
+	await _tick(37)
+	var bike := VehicleSpawner.spawn(self, "motorcycle_street", _player.global_position + Vector3(3.0, 0.3, 0.0)) as BikeVehicle
+	_player.enter_vehicle(bike)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var rig := _player.get_human_rig()
+	_check(rig.position.length() < 0.001 and absf(rig.rotation.y) < 0.001, "seated, the body keeps the walk's sway %s" % rig.position)
+	_check(not (ik as SkeletonModifier3D).active, "seated, the foot IK still runs")
+	for f in _feet:
+		var sk := f["sk"] as Skeleton3D
+		var foot := int(f["foot"])
+		_check(sk.get_bone_pose_rotation(foot).angle_to(sk.get_bone_rest(foot).basis.get_rotation_quaternion()) < 0.01, "seated, an ankle keeps the walk's angle")
+	_player.exit_current_vehicle()
+	bike.queue_free()
+	await _tick(5)
+	_check((ik as SkeletonModifier3D).active, "back on foot, the foot IK stays off")
