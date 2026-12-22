@@ -4,8 +4,9 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## 0. Who's working on what (2026-12-22)
 
-- **Lead dev (cloud):** the road leftovers (Highlands corner, junction apron edges) after the Wednesday 2 AM credit reset. Demo bugs done: flung car, helicopter, speedboat, start point.
-- **PC session (Will's PC):** police pursuit and sight (combined fix `6139ccf`), and playing landed fixes in the real window.
+- **Lead dev (cloud):** the demo plan (one stretch, about 15 minutes, plan only for Will's OK). Done today: flung car, helicopter (slide and exit damage), speedboat, start point, Highlands corner, junction apron edges, roadside stop lots, coast road end barriers.
+- **NPC agent (cloud):** pop-ups drawn over the job card (`976e96e`) and a visible crouch (`4903090`), both landed; next as the coordinating chat gives it.
+- **PC session (Will's PC):** real-window checks of landed fixes, then nights too dark on Low (`201bf73`) and the fox and bear poses (`5e8b176`), which need the art. Police pursuit and sight stay as they are until Will tests tonight.
 
 Rules: one owner for each job. Pull and read this list before starting anything. A bug found in someone else's area goes to its owner, not fixed by you. New jobs are given out by the coordinating chat, which updates the owners here. Each session removes its own line when done.
 
@@ -138,6 +139,9 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Helicopter: sit in it on the pad without touching the stick. It stays put and takes off cleanly once you climb.
    - South Beach jetty: the speedboat, jetski and submarine sit bow out to sea. Take the speedboat straight out without hitting the jetski, and get out of each boat onto the dock.
    - Start point: New Game and a respawn put you on the sidewalk beside the Downtown avenue (about 9 m east of the old spot), not in its traffic.
+   - Helicopter exit: start the rotor, get out, and check you lose no health. Walking into the tail rotor still knocks you down.
+   - Roadside stops: drive into the Lookout gas station (near -610, -294) and two or three others. The forecourt sits flat on a concrete base, the driveway sides reach the ground, no boulder or tree stands on it, and no hillside shows inside the shop.
+   - Road ends: Shipwreck Cove and Black Sand Spit now end at a guard rail. The Highlands joint (-220, -475) has extra asphalt and a rail on the inside of the bend, and four ring-road junction corners slope down to the ground instead of ending in a step.
 
 10. **NPCs (new 2026-12-22):** pull, then open the project in the editor once (or run `tools\check.cmd`) so Godot picks up the new scripts (`PedCrossing`, `RoutinePlanner`, `PedReactions`, `PedBarks`, `PedUpkeep`, `TrafficDriverMood` and others). If you use voice chat, restart it so the sidecar loads the new street lines. Then, Will's own test: stand on a Downtown corner by the light for 5 minutes by day and again at night, then cause trouble.
    - People wait at the kerb and cross on their walk light; cars, turning ones too, wait for them. Nobody crosses mid-block Downtown.
@@ -182,7 +186,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 ## 8. Known faults
 
 - About 1 run in 6, `pedestrian_crossing_audit` fails its Downtown mid-block check: one calm walker near the central junction drifts steadily away from its target and off the kerb into the road for a few seconds (seen on main before the 2026-12-22 people fixes too; not reproduced in 3 later runs). Cause not found yet; a parked or traffic car pushing it is the main suspect.
-- 79 known gaps at road edges (was 132): 32 at junction and driveway openings, 47 small ditches under 1 m along cuttings and between paired roads (real drainage ditches; left), plus 7 Harbor quay ends that drop to the shore. The audit caps them, so a new one fails. Left at openings: the inner corner of the Highlands joint (-224...-217, -483), where traffic's turn curve passes within 1.6 m of the edge so a rail would be hit (needs a small asphalt fillet at sharp two-road joints); short mouth flares at Black Sand and the Glowworm turnoff; and junction apron corners that end above the next road's falling shoulder by up to 1 m at (-13.4, 1.3, -704), (52.9, 4.6, -705), (209.7, 19.5, -701), (782.2, 5.5, 181.2) (needs a visible sloped apron edge; the apron's collider flange is invisible today).
+- 77 known gaps at road edges (was 132): 21 at junction and driveway openings, 49 small ditches and bank steps under 1 m along cuttings and between paired roads (real drainage ditches; two are where the Lookout gas forecourt cut meets the coast highway bank, 0.4 to 0.5 m), plus 7 Harbor quay ends that drop to the shore. The audit caps them, so a new one fails. The biggest left at openings: the Black Sand junction mouth (about 2 m from the spit road down to the slope), one corner of the Glowworm turnoff (1.7 m), the outer end of the Highlands fillet (0.5 m), and short steps at the Basalt Stacks spur mouth.
 - Black Sand Spit and Glowworm Cave reach their land over shallow water on a low causeway (90 m and 50 m). Proper low bridges with rails would look better.
 - Pedestrians skip the outer 35 m of Downtown's west arm: `world_registry.gd` accepts walks only within 0.5 m of the district height. About 1.1 would let them in.
 - No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look. Shop paint on code-built cars and bikes stays hidden behind their own material.
