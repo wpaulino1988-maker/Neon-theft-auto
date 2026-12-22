@@ -3,6 +3,9 @@ extends Vehicle
 ## GEVP (Godot Easy Vehicle Physics) powered car controller for Jolt 3D.
 ## Local forward is -Z (GEVP standard); VehicleSpawner adds +PI yaw so world facing matches +Z game convention.
 
+## Top reversing speed, 30 km/h (Will, 2026-12-22: "Yes, slow it down"; was up to 83 km/h).
+const REVERSE_MAX_MPS := 8.33
+const REVERSE_FADE_MPS := 1.5
 const DEFAULT_ENGINE_POWER := 4400.0
 const DEFAULT_MAX_SPEED_MPS := 46.0
 const WETNESS_POLL_INTERVAL := 0.2
@@ -885,7 +888,10 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		else:
 			if current_gear != -1:
 				current_gear = -1
-			throttle_input = clampf(absf(throttle), 0.0, 1.0)
+			# Backing up tops out at REVERSE_MAX_MPS; the reverse gear alone ran to the rev limit
+			# (sports car 83 km/h). Power fades over the last REVERSE_FADE_MPS so it levels off.
+			var back := maxf(0.0, -fwd_speed)
+			throttle_input = clampf(absf(throttle), 0.0, 1.0) * clampf((REVERSE_MAX_MPS - back) / REVERSE_FADE_MPS, 0.0, 1.0)
 			brake_input = 0.0
 	else:
 		throttle_input = 0.0
