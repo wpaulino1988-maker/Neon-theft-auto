@@ -231,6 +231,10 @@ func enter_seat(actor: Node3D) -> void:
 
 func _chase_target() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn
+	if is_instance_valid(pursuit_module) and pursuit_module.player_on_water():
+		# Out on the water: drive to the road nearest the player and watch from there.
+		var shore: Vector3 = pursuit_module.shore_point(pawn.global_position)
+		return shore if shore != Vector3.INF else global_position
 	if is_instance_valid(pursuit_module) and not pursuit_module.has_los and pursuit_module.last_known_pos != Vector3.ZERO:
 		return pursuit_module.get_search_target(true, self)
 	if tactical_role != TacticalRole.CHASER and tactical_target != Vector3.ZERO:
@@ -269,7 +273,9 @@ func _physics_process(delta: float) -> void:
 	_step_lightbar(dt)
 
 	var pawn: Node3D = GameSession.active_pawn
-	var sees_player: bool = not is_instance_valid(pursuit_module) or pursuit_module.has_los
+	# No boxing, leading or PIT against a boat or a swimmer: those moves would drive into the sea.
+	var sees_player: bool = (not is_instance_valid(pursuit_module) or pursuit_module.has_los) \
+			and not (is_instance_valid(pursuit_module) and pursuit_module.player_on_water())
 	var target_vel: Vector3 = _pawn_velocity(pawn) if sees_player else Vector3.ZERO
 	var base_target: Vector3 = _chase_target()
 	var target: Vector3 = base_target

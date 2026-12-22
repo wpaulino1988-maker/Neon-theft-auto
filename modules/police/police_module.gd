@@ -524,8 +524,12 @@ func _process(delta: float) -> void:
 		return
 	_step_roadblock(delta, pawn)
 
+	var on_water := player_on_water()
+	var shore := shore_point(pawn_pos) if on_water else Vector3.INF
 	for o in _officers:
 		var pursue_pos: Vector3 = pawn_pos if has_los else get_search_target(false, o)
+		if on_water:
+			pursue_pos = shore if shore != Vector3.INF else o.global_position # wait on the shore
 		o.pursuit_target = pursue_pos
 		o.has_pursuit_target = pursue_pos != Vector3.ZERO
 	_pick_arresting_officer(pawn, pawn_pos)
@@ -807,6 +811,25 @@ func _spawn_cruiser(near_pos: Vector3, keep_clear := Vector3.INF) -> void:
 	var spd: float = 34.0 if wanted_stars >= 4 else 26.0
 	cruiser.reset_for_pursuit(spawn_pt, spd, self, near_pos)
 	_cruisers.append(cruiser)
+
+## On the water (Will's demo pick, 2026-12-22): units on shore can't follow a boat or a swimmer.
+## They head for the road nearest the player and watch from there; out past their sight range
+## (CRUISER_SIGHT_M, OFFICER_SIGHT_M) the player is lost like anywhere else, and the evade
+## timer runs as usual.
+const SHORE_SEARCH_M := 400.0
+func player_on_water() -> bool:
+	if GameSession.active_pawn is WatercraftVehicle:
+		return true
+	var pl := GameSession.player as PlayerController
+	return pl != null and not pl.is_in_vehicle and pl.is_swimming
+
+## The road point nearest `pos` within SHORE_SEARCH_M, or Vector3.INF when there is none.
+func shore_point(pos: Vector3) -> Vector3:
+	var rg := WorldRegistry.road_graph as RoadGraph
+	if rg == null:
+		return Vector3.INF
+	var hit: Dictionary = rg.find_nearest_edge(pos, SHORE_SEARCH_M)
+	return Vector3.INF if hit.is_empty() else hit["point"] as Vector3
 
 func _snap_to_road(pos: Vector3) -> Vector3:
 	var rg := WorldRegistry.road_graph as RoadGraph
