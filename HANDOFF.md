@@ -7,7 +7,7 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 - `origin/main` is `304436a`. Later commits are local; ask Will before pushing (the repo is public).
 - **Three agents still edit this checkout**, uncommitted: smoke and spray look; repair colours plus crash damage for cars and bikes (0.035 of max health per m/s lost above 6); script speed. Review each diff before committing.
 - **Three cloud sessions** push branches named `claude/*`: walking (Tasks 2.1, 2.2), police tactics (3.4), road and sidewalk gaps. Merge only after testing here with the real assets.
-- Review findings (`docs/reviews/2026-12-22-review.md`): all fixed except 2 (a menu at speed counts as a crash), which the repair agent has. Finding 5: a cleared slot stays cleared, but there is no "New game" button; ask Will.
+- Review findings (`docs/reviews/2026-12-22-review.md`): all fixed except 2 (a menu at speed counts as a crash), which the repair agent has. New Game is in the pause menu (finding 5).
 - Trees and boulders are solid (`solid_scenery.gd`, `solid_scenery_audit`). Two roads were blocked by cliffs and are open again. Not seen on screen yet. The Shipwreck Cove road still runs about 85 m past the cove; not looked into.
 - **Next model step:** `docs/superpowers/plans/2026-12-22-vegetation.md`. Will has only decided on solid trees; decisions 2 to 6 there are open.
 

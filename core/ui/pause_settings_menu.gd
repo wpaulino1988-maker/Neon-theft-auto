@@ -15,6 +15,8 @@ var _rebind_buttons: Dictionary = {} # "action:device" -> Button
 var _rebinding_action := ""
 var _rebinding_device := ""
 var _voice_toggle: CheckButton = null
+var _new_game_btn: Button
+var _new_game_armed := false
 
 func _ready() -> void:
 	layer = 30
@@ -87,11 +89,14 @@ func _ready() -> void:
 		, 74.0))
 		_slot_del_btns.append(_btn(row, "Clear", func() -> void:
 			SaveSystem.delete_slot(slot)
+			_disarm_new_game()
 			_status_lbl.text = "Cleared Slot %d." % slot
 			if slot == SaveSystem.active_slot:
 				_status_lbl.text += " Autosave is off until you save or load."
 			_refresh_slot_summaries()
 		, 68.0))
+
+	_new_game_btn = _btn(vb, "New Game", _on_new_game)
 
 	_section(vb, "DISPLAY & CAMERA")
 	var disp_row := _hbox(vb, 6)
@@ -171,6 +176,28 @@ func _ready() -> void:
 		get_tree().quit())
 	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
 		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
+
+## Asks once more on the same button (works the same with a mouse or a gamepad).
+func _on_new_game() -> void:
+	var slot := SaveSystem.new_game_slot()
+	if slot == 0:
+		_status_lbl.text = "All 3 slots are in use. Clear one to start a new game."
+		return
+	if not _new_game_armed:
+		_new_game_armed = true
+		_new_game_btn.text = "Start New Game in Slot %d?" % slot
+		_status_lbl.text = "You start with nothing. Your saved games are kept. Press again to start."
+		return
+	_disarm_new_game()
+	if SaveSystem.new_game():
+		toggle(false)
+		GameSession.notify("New game in Slot %d." % slot, 4.0, "info")
+	else:
+		_status_lbl.text = "The new game could not be saved. Check your disk space."
+
+func _disarm_new_game() -> void:
+	_new_game_armed = false
+	_new_game_btn.text = "New Game"
 
 ## Voice chat can be switched back off from outside the menu (download declined), so keep the box honest.
 func _sync_voice_toggle() -> void:
@@ -335,6 +362,7 @@ func toggle(force_state: Variant = null) -> void:
 	is_open = not is_open if force_state == null else bool(force_state)
 	visible = is_open
 	_cancel_rebind()
+	_disarm_new_game()
 	if is_open:
 		_status_lbl.text = ""
 		_refresh_slot_summaries()

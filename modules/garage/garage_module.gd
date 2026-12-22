@@ -68,6 +68,7 @@ func _resolve_economy() -> Node:
 		if economy != null and economy.has_signal("upgrade_unlocked"):
 			if not economy.is_connected("upgrade_unlocked", _on_upgrade_unlocked):
 				economy.connect("upgrade_unlocked", _on_upgrade_unlocked)
+				economy.connect("upgrades_replaced", apply_owned_upgrades_all)
 	return economy
 
 func _on_interaction_triggered(actor: Node3D, _interactable: Node3D, action_id: StringName) -> void:

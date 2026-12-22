@@ -48,6 +48,8 @@ func _ready() -> void:
 	if economy == null and get_tree() != null:
 		economy = get_tree().get_first_node_in_group(&"player_economy")
 
+	if GameSession.new_game_started.connect(fail_active_job) != OK:
+		push_warning("JobDirector: failed to connect new_game_started")
 	call_deferred("_queue_next_pickup")
 
 func _seed_routes() -> void:

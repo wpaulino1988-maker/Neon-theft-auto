@@ -636,6 +636,7 @@ func deserialize_state(data: Variant) -> void:
 				ammo_reserve[ks] = maxi(0, int((ar as Dictionary)[k]))
 	var ma: Variant = d.get("mag_ammo", {})
 	if ma is Dictionary:
+		mag_ammo.clear()
 		for k: Variant in (ma as Dictionary).keys():
 			var ks: String = str(k)
 			if str(WeaponDB.get_weapon(ks).get("id", "")) == ks:

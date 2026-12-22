@@ -6,6 +6,7 @@ extends Node
 
 signal cash_changed(new_cash: int)
 signal upgrade_unlocked(id: String)
+signal upgrades_replaced
 
 const SAVE_PATH := "user://save_profile.json"
 const DEFAULT_CASH := 500 # keep equal to GameSession.STARTING_CASH
@@ -56,6 +57,18 @@ func grant_upgrade(id: String) -> void:
 
 func record_job_completed() -> void:
 	completed_jobs += 1
+	_queue_save()
+
+## Each save slot keeps its own upgrades and job count (the cash is saved by SaveSystem).
+func serialize_state() -> Dictionary:
+	return {"completed_jobs": completed_jobs, "owned_upgrades": owned_upgrades.duplicate()}
+
+func deserialize_state(d: Dictionary) -> void:
+	var jobs: Variant = d.get("completed_jobs", 0)
+	completed_jobs = maxi(0, int(jobs)) if jobs is float or jobs is int else 0
+	var upg: Variant = d.get("owned_upgrades", {})
+	owned_upgrades = (upg as Dictionary).duplicate() if upg is Dictionary else {}
+	upgrades_replaced.emit()
 	_queue_save()
 
 ## Several changes in one frame (pay + upgrade) write the file once.

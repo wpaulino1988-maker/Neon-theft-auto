@@ -126,6 +126,7 @@ func _ready() -> void:
 
 	if not is_headless:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	SaveSystem.remember_fresh_start()
 	# Only a real launch: tests load this scene inside their own.
 	if get_tree().current_scene == self:
 		_continue_last_save()

@@ -47,6 +47,8 @@ func _ready() -> void:
 	GameSession.register_module("racing", self)
 	if GameSession.interaction_triggered.connect(_on_interaction_triggered) != OK:
 		push_warning("RacingModule: failed to connect interaction_triggered")
+	if GameSession.new_game_started.connect(stop_event) != OK:
+		push_warning("RacingModule: failed to connect new_game_started")
 	enabled = SettingsManager.module_racing
 	if SettingsManager.changed.connect(func() -> void:
 		enabled = SettingsManager.module_racing
@@ -257,6 +259,16 @@ func spawn_rival_grid(laps: int, ai_spd: float) -> void:
 		r.rotation.y = 0.0
 		_rivals.append(r)
 		idx += 1
+
+## Ends a race or time trial without a result.
+func stop_event() -> void:
+	active_event = false
+	active_race = false
+	_countdown = 0.0
+	_set_start_lock(null)
+	cleanup_racers()
+	if _ui != null:
+		_ui.set_hud_visible(false)
 
 func cleanup_racers() -> void:
 	for r in _rivals:

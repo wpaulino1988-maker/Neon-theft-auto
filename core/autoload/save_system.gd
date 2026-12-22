@@ -18,6 +18,8 @@ var _autosave_t: float = 0.0
 var _slot_bound := false
 ## The slot in use was cleared: nothing is written until the player saves or loads by hand.
 var _cleared := false
+## How the game stands at launch, before any save is loaded: what New Game goes back to.
+var _fresh_start: Dictionary = {}
 var _last_safe_pos: Vector3 = Vector3(0.0, 3.0, 14.0)
 
 func _ready() -> void:
@@ -34,14 +36,23 @@ func has_save(slot: int) -> bool:
 ## The slot saved most recently, or 0 when there is no save.
 func latest_slot() -> int:
 	var best := 0
-	var best_time := -1
+	var best_time := -1.0
 	for s in range(1, MAX_SLOTS + 1):
 		if has_save(s):
-			var t := int(FileAccess.get_modified_time(_slot_path(s)))
+			var t := _saved_at(s)
 			if t > best_time:
 				best_time = t
 				best = s
 	return best
+
+## Kept in the save itself: file times only count whole seconds, so two saves could tie.
+func _saved_at(slot: int) -> float:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(_slot_path(slot))) == OK and json.data is Dictionary:
+		var at: Variant = (json.data as Dictionary).get("saved_at", null)
+		if _is_number(at):
+			return float(at)
+	return float(FileAccess.get_modified_time(_slot_path(slot)))
 
 ## A session that has not loaded or saved yet only writes when there is no save at all: a fresh
 ## start in an empty slot would become the newest save and hide the real one.
@@ -83,7 +94,8 @@ static func _is_usable(parsed: Variant) -> bool:
 		return false
 	var d := parsed as Dictionary
 	var player: Variant = d.get("player", {})
-	if not (player is Dictionary) or not (d.get("modules", {}) is Dictionary):
+	if not (player is Dictionary) or not (d.get("modules", {}) is Dictionary) \
+			or not (d.get("profile", {}) is Dictionary):
 		return false
 	for part: Dictionary in [d, player as Dictionary]:
 		for key: String in ["version", "time_hours", "cash", "bank", "player_yaw", "yaw", "hp", "armor"]:
@@ -144,10 +156,39 @@ func save_slot(slot: int = active_slot) -> bool:
 	if not GameSession.started:
 		return false
 	active_slot = clampi(slot, 1, MAX_SLOTS)
+	if not _write_slot(active_slot, _build_payload()):
+		return false
+	_slot_bound = true
+	_cleared = false
+	return true
+
+func _write_slot(slot: int, payload: Dictionary) -> bool:
 	var mk_err: Error = DirAccess.make_dir_recursive_absolute(save_dir)
 	if mk_err != OK:
 		push_warning("SaveSystem: failed to create save_dir %s (err %d)" % [save_dir, mk_err])
+	var final_path: String = _slot_path(slot)
+	var tmp_path: String = final_path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if f == null:
+		return false
+	if not f.store_string(JSON.stringify(payload, "\t")):
+		f.close()
+		return false
+	f.flush()
+	f.close()
+	var err: Error = DirAccess.rename_absolute(tmp_path, final_path)
+	if err != OK:
+		if FileAccess.file_exists(final_path):
+			var rm_err: Error = DirAccess.remove_absolute(final_path)
+			if rm_err != OK:
+				push_warning("SaveSystem: failed to remove old save %s (err %d)" % [final_path, rm_err])
+		err = DirAccess.rename_absolute(tmp_path, final_path)
+	return err == OK
 
+func _economy() -> Node:
+	return get_tree().get_first_node_in_group(&"player_economy")
+
+func _build_payload() -> Dictionary:
 	var player_state: Dictionary = {
 		"pos": [_last_safe_pos.x, _last_safe_pos.y, _last_safe_pos.z],
 		"yaw": 0.0,
@@ -168,8 +209,10 @@ func save_slot(slot: int = active_slot) -> bool:
 		if is_instance_valid(mnode) and mnode.has_method("serialize_state"):
 			module_data[mid] = mnode.call("serialize_state")
 
-	var payload: Dictionary = {
+	var econ := _economy()
+	return {
 		"version": SCHEMA_VERSION,
+		"saved_at": Time.get_unix_time_from_system(),
 		"player": player_state,
 		"time_hours": GameSession.time_hours,
 		"weather": GameSession.weather,
@@ -180,28 +223,8 @@ func save_slot(slot: int = active_slot) -> bool:
 		"waypoint_pos": [GameSession.waypoint_pos.x, GameSession.waypoint_pos.y, GameSession.waypoint_pos.z],
 		"waypoint_label": GameSession.waypoint_label,
 		"modules": module_data,
+		"profile": econ.call("serialize_state") if econ != null else {},
 	}
-	var final_path: String = _slot_path(active_slot)
-	var tmp_path: String = final_path + ".tmp"
-	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
-	if f == null:
-		return false
-	if not f.store_string(JSON.stringify(payload, "\t")):
-		f.close()
-		return false
-	f.flush()
-	f.close()
-	var err: Error = DirAccess.rename_absolute(tmp_path, final_path)
-	if err != OK:
-		if FileAccess.file_exists(final_path):
-			var rm_err: Error = DirAccess.remove_absolute(final_path)
-			if rm_err != OK:
-				push_warning("SaveSystem: failed to remove old save %s (err %d)" % [final_path, rm_err])
-		err = DirAccess.rename_absolute(tmp_path, final_path)
-	if err == OK:
-		_slot_bound = true
-		_cleared = false
-	return err == OK
 
 func load_slot(slot: int = active_slot) -> bool:
 	var from_slot := clampi(slot, 1, MAX_SLOTS)
@@ -219,8 +242,10 @@ func load_slot(slot: int = active_slot) -> bool:
 	_slot_bound = true
 	_cleared = false
 
-	var d: Dictionary = _migrate_to_current(parsed as Dictionary)
+	_apply_payload(_migrate_to_current(parsed as Dictionary))
+	return true
 
+func _apply_payload(d: Dictionary) -> void:
 	var raw_time: float = float(d.get("time_hours", 11.5))
 	GameSession.time_hours = clampf(raw_time if is_finite(raw_time) else 11.5, 0.0, 24.0)
 	var raw_weather: String = str(d.get("weather", "clear"))
@@ -274,6 +299,53 @@ func load_slot(slot: int = active_slot) -> bool:
 			var mnode: Node = GameSession.get_module(str(mid))
 			if is_instance_valid(mnode) and mnode.has_method("deserialize_state"):
 				mnode.call("deserialize_state", (mdata as Dictionary)[mid])
+
+	# Saves from before 2026-12-22 have no profile: they keep the upgrades of the shared one.
+	var econ := _economy()
+	if econ != null and d.get("profile", null) is Dictionary:
+		econ.call("deserialize_state", d["profile"])
+
+## Called once at launch, before the last save is continued.
+func remember_fresh_start() -> void:
+	_fresh_start = _build_payload()
+	_fresh_start["cash"] = GameSession.STARTING_CASH # the shared profile has already set the cash
+	_fresh_start["profile"] = {}
+
+## The empty slot a new game would go to (after saving the current one), or 0 when all are in use.
+func new_game_slot() -> int:
+	for s in range(1, MAX_SLOTS + 1):
+		if not has_save(s) and not (s == active_slot and GameSession.started and _may_write_active_slot()):
+			return s
+	return 0
+
+## Saves the current game, then starts from nothing in an empty slot. Never replaces a save.
+func new_game() -> bool:
+	var slot := new_game_slot()
+	if slot == 0 or _fresh_start.is_empty():
+		return false
+	if _may_write_active_slot() and not save_slot(active_slot):
+		return false
+	if not _keep_upgrades_in_old_saves():
+		return false
+	GameSession.new_game_started.emit()
+	var police := GameSession.get_module("police")
+	if police != null:
+		police.call("clear_wanted")
+	GameSession.godmode = false
+	_apply_payload(_fresh_start.duplicate(true))
+	return save_slot(slot)
+
+## Upgrades used to live only in the shared profile, which a new game empties.
+func _keep_upgrades_in_old_saves() -> bool:
+	var econ := _economy()
+	for s in range(1, MAX_SLOTS + 1):
+		if econ == null or not has_save(s):
+			continue
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(_slot_path(s)))
+		if _is_usable(d) and not (d as Dictionary).has("profile"):
+			(d as Dictionary)["profile"] = econ.call("serialize_state")
+			if not _write_slot(s, d as Dictionary):
+				return false
 	return true
 
 func delete_slot(slot: int) -> void:

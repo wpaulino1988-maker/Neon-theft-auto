@@ -2,7 +2,7 @@ extends Node
 ## Saving and loading in the whole game (docs/reviews/2026-12-22-review.md, findings 1, 3 to 6 and 9):
 ## indoors you load on the floor you stood on, a fresh start never adds a save in front of a real
 ## one, a cleared slot stays cleared, a save with wrong values is refused whole, rain comes back
-## where the player is, and a gun store clerk can give the discount the store then charges.
+## where the player is, New Game starts from nothing without touching older games, and a gun store clerk can give the discount the store then charges.
 
 const DIR := "user://__save_load_audit"
 
@@ -29,6 +29,8 @@ func _ready() -> void:
 	_audit_fresh_start()
 	_audit_cleared_slot()
 	_audit_wrong_values()
+	await _audit_new_game()
+	_audit_new_game_button()
 	await _audit_rain()
 	await _audit_clerk()
 	_wipe()
@@ -104,6 +106,29 @@ func _audit_cleared_slot() -> void:
 	_check(SaveSystem.has_save(2), "clearing another slot must not turn autosave off")
 
 
+## The menu asks once more, and a closed menu forgets the first press.
+func _audit_new_game_button() -> void:
+	_wipe()
+	SaveSystem.save_slot(1)
+	GameSession.cash = 4_321
+	var menu: PauseSettingsMenu = null
+	for n in find_children("*", "CanvasLayer", true, false):
+		if n is PauseSettingsMenu:
+			menu = n
+	_check(menu != null, "no pause menu")
+	if menu == null:
+		return
+	menu.toggle(true)
+	menu._new_game_btn.pressed.emit()
+	_check(GameSession.cash == 4_321 and menu.is_open, "one press already started a new game")
+	menu.toggle(false)
+	menu.toggle(true)
+	menu._new_game_btn.pressed.emit()
+	_check(GameSession.cash == 4_321, "a closed menu remembered the first press")
+	menu._new_game_btn.pressed.emit()
+	_check(GameSession.cash == GameSession.STARTING_CASH and not menu.is_open and SaveSystem.active_slot == 2, "the second press did not start a new game")
+
+
 func _audit_wrong_values() -> void:
 	_wipe()
 	SaveSystem.save_slot(2)
@@ -124,6 +149,69 @@ func _audit_wrong_values() -> void:
 		_check(not SaveSystem.load_slot(3) and SaveSystem.active_slot == 2, "a save where %s was loaded" % what)
 		_check(SaveSystem.get_slot_summary(3).contains("Corrupted"), "a save where %s is not shown as corrupted" % what)
 	_check(SaveSystem.load_slot(2), "a good save no longer loads")
+
+
+func _slot_data(slot: int) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(SaveSystem._slot_path(slot)))
+
+
+## Plays a rich game in slot 1, starts a new one, then goes back.
+func _audit_new_game() -> void:
+	_wipe()
+	var econ := get_tree().get_first_node_in_group(&"player_economy") as PlayerEconomy
+	var combat := GameSession.get_module("combat") as CombatModule
+	var garage := GameSession.get_module("garage") as GarageModule
+	var police := GameSession.get_module("police")
+	var racing := GameSession.get_module("racing") as RacingModule
+	var jobs := find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n is JobDirector)[0] as JobDirector
+	var player := GameSession.player as PlayerController
+	SaveSystem.save_slot(1)
+	GameSession.cash = 90_000
+	GameSession.bank = 70_000
+	GameSession.time_hours = 22.0
+	econ.completed_jobs = 9
+	econ.owned_upgrades = {"nitrous_system": true}
+	combat.owned_weapons = ["fists", "frag_grenade"]
+	combat.mag_ammo = {"frag_grenade": 3}
+	combat.ammo_reserve["sidearms"] = 40
+	garage.personal_ride = {"model_id": "sports"}
+	player.hp = 40.0
+	player.global_position = WorldRegistry.find_safe_ground_point(Vector2(-300.0, 200.0))
+	var rich_pos := player.global_position
+	GameSession.godmode = true
+	police.call("report_crime", 3, player.global_position)
+	racing.active_event = true
+	jobs.active_job = jobs._routes[0]
+	jobs.state = JobDirector.JobState.ACTIVE_DELIVERY
+	# An older save in slot 3, from before slots kept the upgrades.
+	var old := _slot_data(1)
+	old.erase("profile")
+	var f := FileAccess.open(SaveSystem._slot_path(3), FileAccess.WRITE)
+	f.store_string(JSON.stringify(old))
+	f.close()
+	SaveSystem.active_slot = 1
+	SaveSystem._slot_bound = true
+
+	_check(SaveSystem.new_game_slot() == 2, "a new game should go to the empty slot 2")
+	_check(SaveSystem.new_game(), "new_game() failed")
+	_check(SaveSystem.active_slot == 2 and SaveSystem.latest_slot() == 2, "the new game is not in slot 2, or not the one the next launch continues")
+	_check(GameSession.cash == GameSession.STARTING_CASH and GameSession.bank == 10_000, "a new game starts with $%d and $%d in the bank" % [GameSession.cash, GameSession.bank])
+	_check(econ.completed_jobs == 0 and econ.owned_upgrades.is_empty(), "upgrades or jobs came along into the new game")
+	_check(combat.owned_weapons == ["fists"] and combat.mag_ammo.is_empty() and int(combat.ammo_reserve["sidearms"]) == 0, "guns or ammo came along into the new game")
+	_check(garage.personal_ride.is_empty(), "the saved car came along into the new game")
+	_check(is_equal_approx(GameSession.time_hours, 11.5) and not GameSession.godmode, "the clock or god mode was not reset")
+	_check(player.hp == player.max_hp and player.global_position.distance_to(rich_pos) > 100.0, "the player was not healed and moved to the start")
+	_check(int(police.get("wanted_stars")) == 0 and not racing.active_event and jobs.state != JobDirector.JobState.ACTIVE_DELIVERY, "police, a race or a job carried on into the new game")
+
+	_check(int(_slot_data(1)["cash"]) == 90_000, "the old game was not saved before the new one started")
+	_check(SaveSystem.load_slot(1), "the old game no longer loads")
+	_check(GameSession.cash == 90_000 and econ.completed_jobs == 9 and econ.has_upgrade("nitrous_system") and "frag_grenade" in combat.owned_weapons, "the old game lost money, jobs, upgrades or guns")
+	_check(SaveSystem.load_slot(2) and econ.owned_upgrades.is_empty(), "loading the new game again keeps the old game's upgrades")
+	_check(SaveSystem.load_slot(3) and econ.has_upgrade("nitrous_system"), "an older save lost its upgrades to the new game")
+	var before := _slot_data(3).hash()
+	_check(SaveSystem.new_game_slot() == 0 and not SaveSystem.new_game(), "with three saves a new game must not replace one")
+	_check(_slot_data(3).hash() == before, "a refused new game changed a save")
+	await get_tree().physics_frame
 
 
 func _audit_rain() -> void:

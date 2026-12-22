@@ -27,6 +27,8 @@ signal hit_confirmed(target: Node3D, damage: float)
 ## The one money balance in the game. Every purchase, payout and fine goes through
 ## `cash` (or add_cash / spend_cash), so HUDs, shops and saves always agree.
 signal cash_changed(new_cash: int)
+## New Game was chosen: end anything in progress (a job, a race).
+signal new_game_started
 
 var started: bool = false
 var paused: bool = false
