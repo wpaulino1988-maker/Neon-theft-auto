@@ -89,17 +89,20 @@ func step(travel: float, dt: float) -> void:
 	var cycle_m := lerpf(lerpf(WALK_CYCLE_M, JOG_CYCLE_M, jog), SPRINT_CYCLE_M, sprint) * maxf(_walk, 0.3)
 	_cycle = fposmod(_cycle + travel / cycle_m, 1.0)
 
-	var walk_at := _cycle * 32.0
-	var jog_at := run_sample(_cycle, JOG_PLANT, JOG_PLANT_M / JOG_CYCLE_M)
-	var sprint_at := run_sample(_cycle, SPRINT_PLANT, SPRINT_PLANT_M / SPRINT_CYCLE_M)
-	_mix(Clips.IDLE_LOOP, _breath * 32.0, 1.0, true)
+	var jog_share := JOG_PLANT_M / JOG_CYCLE_M
+	var sprint_share := SPRINT_PLANT_M / SPRINT_CYCLE_M
+	_mix(Clips.IDLE_LOOP, Vector2.ONE * _breath * 32.0, 1.0, true)
+	# Each leg runs on its own stride (right, left), half a cycle apart.
+	var walk_at := Vector2.ONE * _cycle * 32.0
+	var jog_at := Vector2(run_sample(_cycle - 0.5, JOG_PLANT, jog_share) + 16.0, run_sample(_cycle, JOG_PLANT, jog_share))
+	var sprint_at := Vector2(run_sample(_cycle - 0.5, SPRINT_PLANT, sprint_share) + 16.0, run_sample(_cycle, SPRINT_PLANT, sprint_share))
 	_mix(Clips.WALK_LOOP, walk_at, _walk)
 	_mix(Clips.JOG_FWD_LOOP, jog_at, _walk * jog)
 	_mix(Clips.SPRINT_LOOP, sprint_at, _walk * sprint)
 	for side in 2:
 		var other := 16.0 if side == 0 else 0.0
-		var p := lerpf(lerpf(plant(walk_at - other, WALK_PLANT), plant(jog_at - other, JOG_PLANT), jog),
-			plant(sprint_at - other, SPRINT_PLANT), sprint)
+		var p := lerpf(lerpf(plant(walk_at[side] - other, WALK_PLANT), plant(jog_at[side] - other, JOG_PLANT), jog),
+			plant(sprint_at[side] - other, SPRINT_PLANT), sprint)
 		planted[side] = lerpf(1.0, p, _walk)
 		var left := fposmod((0.5 if side == 0 else 1.0) - _cycle, 1.0)
 		lands_in[side] = left * cycle_m if travel > 0.0 and planted[side] < 0.99 and left < 0.6 else INF
@@ -108,14 +111,18 @@ func step(travel: float, dt: float) -> void:
 	_playing = true
 
 
-## Distance through the cycle (0..1) to a clip sample. The clip runs at ground speed while a
-## foot is planted (`share` of the cycle's ground per foot) and at its own rate in flight.
-static func run_sample(cycle: float, plant_at: Vector2, share: float) -> float:
-	var half := floorf(cycle * 2.0)
-	var d := cycle - half * 0.5 # 0..0.5
+## Distance through one leg's stride (0..1, landing at 0) to a clip sample. The clip runs at
+## ground speed while the foot is planted (`share` of the stride), then speeds up and slows
+## down smoothly through the swing.
+static func run_sample(stride: float, plant_at: Vector2, share: float) -> float:
+	var d := fposmod(stride, 1.0)
 	var span := plant_at.y - plant_at.x
-	var at := plant_at.x + d / share * span if d < share else plant_at.y + (d - share) / (0.5 - share) * (16.0 - span)
-	return at + half * 16.0
+	if d < share:
+		return plant_at.x + d / share * span
+	var u := (d - share) / (1.0 - share)
+	var swing := 32.0 - span
+	var ends := span / share * (1.0 - share) / swing # leaves and lands at the planted rate
+	return plant_at.y + swing * (u * u * (3.0 - 2.0 * u) + ends * u * (1.0 - u) * (1.0 - 2.0 * u))
 
 
 ## How planted the left foot is at a clip sample: 1 on the ground, 0 in the air.
@@ -145,13 +152,22 @@ func release() -> void:
 	_fast["was_moving"] = true # so the next Human.animate(moving = false) sets its own stand
 
 
-func _mix(clip: Array, sample: float, weight: float, first := false) -> void:
+## Blends one clip in. `sample` is where each side is (right, left); an arm swings with the
+## opposite leg, and the trunk takes the middle of the two.
+func _mix(clip: Array, sample: Vector2, weight: float, first := false) -> void:
 	if weight <= 0.0:
 		return
-	var at := fposmod(sample, 32.0)
-	var a: Array = clip[int(at) % 32]
-	var b: Array = clip[(int(at) + 1) % 32]
-	var f := at - floorf(at)
 	for i in 13:
-		var v := lerpf(float(a[i]), float(b[i]), f)
+		var v := 0.0
+		if i > 9:
+			v = lerpf(_at(clip, sample.x, i), _at(clip, sample.y, i), 0.5)
+		else:
+			var side := i % 2 if i < 2 or i == 4 or i == 5 or i > 7 else 1 - i % 2
+			v = _at(clip, sample[side], i)
 		_pose[i] = v if first else lerpf(_pose[i], v, weight)
+
+
+static func _at(clip: Array, sample: float, channel: int) -> float:
+	var at := fposmod(sample, 32.0)
+	var i := int(at) % 32
+	return lerpf(float(clip[i][channel]), float(clip[(i + 1) % 32][channel]), at - floorf(at))

@@ -339,6 +339,11 @@ func _audit_jump_and_vault() -> void:
 ## of hip and 11 cm of swinging foot per tick, only reached for a few ticks at a kerb.
 const HIP_SNAP_MPS := 1.35
 const FOOT_SNAP_MPS := 6.5
+## The jog clip itself bobs the hips 15-20 cm a step and kicks its heels up high.
+const FACE_OVERLAP := 0.02 # m, sideways
+const RUN_FOOT_TOLERANCE := 0.05
+const RUN_HIP_SNAP_MPS := 2.9
+const RUN_FOOT_SNAP_MPS := 10.5
 const FOOT_TOLERANCE := 0.03
 const HEEL_BACK := 0.07 # sole points, metres from the ankle and the ball of the foot
 const TOE_AHEAD := 0.09
@@ -425,7 +430,7 @@ func _record(ticks: int) -> void:
 ## `ground` gives the true height at a point, so the test never trusts the game's own rays.
 ## A foot is planted while its lowest sole point hardly moves in the world; then that point must be within
 ## 3 cm of the ground. A foot in the air may lift, but no part of it may sink more than 3 cm.
-func _judge(what: String, ground: Callable, moving := true) -> void:
+func _judge(what: String, ground: Callable, moving := true, running := false) -> void:
 	var planted_worst := 0.0
 	var sunk_worst := 0.0
 	var no_support := 0
@@ -450,7 +455,12 @@ func _judge(what: String, ground: Callable, moving := true) -> void:
 				var p := now[k] as Vector3
 				var c := p.y - float(ground.call(p))
 				# The toe tip overhanging a kerb counts as over the lower ground.
-				sunk_worst = minf(sunk_worst, c)
+				if c < sunk_worst:
+					# A toe tip a few mm into a kerb's face is not a kerb's height deep.
+					for by: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+						c = maxf(c, p.y - float(ground.call(p + by * FACE_OVERLAP)))
+					sunk_worst = minf(sunk_worst, c)
+					c = p.y - float(ground.call(p))
 				if k < 2 and c < low:
 					low = c
 					low_k = k
@@ -478,17 +488,18 @@ func _judge(what: String, ground: Callable, moving := true) -> void:
 			print("T %d body %s" % [t, _track[t]["body"]], " hip %.3f r %s l %s" % [(_track[t]["hip_r"] as Vector3).y, _track[t]["r"], _track[t]["l"]])
 	print("MEASURE feet %s: planted foot off by at most %.1f cm, deepest point %.1f cm, ticks with no foot down %d of %d, both down %d, lift %.0f cm, skate %.2f m/s, foot %.1f m/s, hip %.2f m/s" % [
 		what, planted_worst * 100.0, sunk_worst * 100.0, no_support, n, both, lift * 100.0, skate / maxf(1.0, planted_ticks), foot_rate, hip_rate])
-	_check(planted_ticks > n * 0.6, "%s: feet planted only %d ticks of %d" % [what, planted_ticks, n])
-	_check(absf(planted_worst) <= FOOT_TOLERANCE, "%s: a planted foot is %.1f cm off the ground (%s)" % [what, planted_worst * 100.0, worst_note])
+	_check(planted_ticks > n * (0.30 if running else 0.6), "%s: feet planted only %d ticks of %d" % [what, planted_ticks, n])
+	_check(absf(planted_worst) <= (RUN_FOOT_TOLERANCE if running else FOOT_TOLERANCE), "%s: a planted foot is %.1f cm off the ground (%s)" % [what, planted_worst * 100.0, worst_note])
 	_check(sunk_worst >= -FOOT_TOLERANCE, "%s: a foot sinks %.1f cm into the ground" % [what, -sunk_worst * 100.0])
-	_check(no_support == 0, "%s: %d of %d ticks with no foot on the ground" % [what, no_support, n])
+	# Running has moments in the air, two fifths of the time at most.
+	_check(no_support <= n * (0.40 if running else 0.0), "%s: %d of %d ticks with no foot on the ground" % [what, no_support, n])
 	_check(knee_back > -0.02, "%s: a knee bends backward %.1f cm" % [what, -knee_back * 100.0])
 	_check(leg_change < 0.005, "%s: a leg stretches %.1f cm" % [what, leg_change * 100.0])
-	_check(hip_rate < HIP_SNAP_MPS, "%s: the hips jump at %.2f m/s" % [what, hip_rate])
+	_check(hip_rate < (RUN_HIP_SNAP_MPS if running else HIP_SNAP_MPS), "%s: the hips jump at %.2f m/s" % [what, hip_rate])
 	if moving:
-		_check(lift > 0.05 and lift < 0.43, "%s: the swinging foot lifts %.0f cm" % [what, lift * 100.0])
+		_check(lift > 0.05 and lift < (0.70 if running else 0.43), "%s: the swinging foot lifts %.0f cm" % [what, lift * 100.0])
 		_check(skate / maxf(1.0, planted_ticks) < 0.2, "%s: planted feet skate at %.2f m/s" % [what, skate / maxf(1.0, planted_ticks)])
-		_check(foot_rate < FOOT_SNAP_MPS, "%s: a foot snaps up or down at %.1f m/s" % [what, foot_rate])
+		_check(foot_rate < (RUN_FOOT_SNAP_MPS if running else FOOT_SNAP_MPS), "%s: a foot snaps up or down at %.1f m/s" % [what, foot_rate])
 	else:
 		_check(both == n, "%s: both feet down only %d of %d ticks" % [what, both, n])
 
@@ -503,6 +514,12 @@ func _audit_feet() -> void:
 	await _record(180)
 	_judge("walking on the flat", flat)
 
+	for sprint: bool in [false, true]:
+		await _place(Vector3(0.0, 0.1, -20.0))
+		_push(1.0, 0.0, sprint)
+		await _tick(90)
+		await _record(120)
+		_judge("%s on the flat" % ("sprinting" if sprint else "jogging"), flat, true, true)
 	# Along a kerb with one foot up and one down, both ways, then standing there.
 	var kerb := _box(Vector3(122.04, 0.075, 0.0), Vector3(4.0, 0.15, 60.0))
 	var kerb_y := func(p: Vector3) -> float: return 0.15 if p.x > 120.04 and p.x < 124.04 and absf(p.z) < 30.0 else 0.0
@@ -518,12 +535,19 @@ func _audit_feet() -> void:
 	_judge("standing astride a kerb", kerb_y, false)
 	# Up onto it and down off it, square and slanted, from different places in the stride.
 	for yaw: float in [PI * 0.5, PI * 0.5 + 0.6]:
-		for lead: float in [2.5, 2.75, 3.0, 3.25, 3.5]:
+		for lead: float in [2.5, 2.6, 2.7, 2.75, 2.85, 2.95, 3.0, 3.1, 3.15, 3.25, 3.35, 3.4, 3.5]:
 			await _place(Vector3(120.0 - lead, 0.1, 0.0), PI * 0.5)
 			_push(0.5, yaw)
 			await _tick(30)
 			await _record(420)
 			_judge("over a kerb, heading %.0f from %.2f m" % [rad_to_deg(yaw), lead], kerb_y)
+		for sprint: bool in [false, true]:
+			for lead: float in [2.5, 3.1, 3.7]:
+				await _place(Vector3(120.0 - lead, 0.1, 0.0), PI * 0.5)
+				_push(1.0, yaw, sprint)
+				await _tick(30)
+				await _record(150)
+				_judge("%s over a kerb, heading %.0f from %.2f m" % ["sprinting" if sprint else "jogging", rad_to_deg(yaw), lead], kerb_y, true, true)
 	kerb.queue_free()
 
 	var tilt := atan(0.2)

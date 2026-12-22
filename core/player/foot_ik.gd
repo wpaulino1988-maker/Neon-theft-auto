@@ -20,11 +20,13 @@ const FALL_RATE := 3.8 # m/s, the fastest a swinging foot comes down
 ## and is there, with this to spare, at the second.
 const LOOK_FROM_M := 0.50
 const LOOK_TO_M := 0.22
-const LOOK_CLEAR_M := 0.02
+const LOOK_CLEAR_M := 0.03
 const STEP_M := 0.05 # a rise this big at the landing spot is a step, not a slope
 ## Steeper than this between heel and ball is a step edge, not a slope: the sole stays level.
 const MAX_SLOPE := 0.6
 ## A foot about to land half on a step edge is put down up to this much shorter or longer.
+## The heel lands this far past an edge it steps down from (from the ball), to clear it on the way.
+const HEEL_CLEAR_M := 0.33
 const PLACE_MAX_M := 0.27
 const PLACE_TRY_M := 0.025
 const PLACE_SPARE_M := 0.05 # past the edge, as the landing is only a forecast
@@ -36,6 +38,7 @@ const HIP_RISE_MAX_M := 0.10
 ## The hips follow the ground like a weight on a spring: share of the gap closed per 1/60 s.
 const HIP_FOLLOW := 0.09
 const HIP_EASE := 0.3 # m/s, how fast the hips give to a stretched leg and come back
+const HIP_GIVE_RATE := 1.0 # m/s, the most they give at once
 const EASE_IN_RATE := 10.0
 const LEG_REACH := 0.998 # of the straight leg
 ## A trailing leg out of reach rolls further onto the ball of the foot before the hips drop.
@@ -299,7 +302,7 @@ func _spot_ok(ball: Vector3, toward: Vector3, plane: float) -> bool:
 	var ball_y := _ground(ball, plane)
 	# With a few cm to spare at both ends, as the landing is only a forecast.
 	return _ground(ball + toward * (TOE_AHEAD_M + 0.05), plane) - ball_y < MAX_SLOPE * 0.14 \
-		and _ground(ball - toward * 0.22, plane) - ball_y < MAX_SLOPE * 0.19
+		and _ground(ball - toward * HEEL_CLEAR_M, plane) - ball_y < MAX_SLOPE * 0.19
 
 
 ## 2. The hips follow the lower ground smoothly, then drop further only if a planted leg that
@@ -340,7 +343,12 @@ func _move_hips(sk: Skeleton3D, world: Transform3D, plane: float, dt: float) -> 
 		if planted[side] > 0.99:
 			must = maxf(must, shift - tallest)
 		soon_must = maxf(soon_must, (shift - tallest) * planted[side])
-	_drop = maxf(must, clampf(soon_must, _drop - HIP_EASE * dt, _drop + HIP_EASE * dt)) if not _fresh else must
+	if _fresh:
+		_drop = must
+	else:
+		# Past this rate the foot leaves the ground early instead of the hips snapping down.
+		must = minf(must, _drop + HIP_GIVE_RATE * dt)
+		_drop = maxf(must, clampf(soon_must, _drop - HIP_EASE * dt, _drop + HIP_EASE * dt))
 	return shift - _drop
 
 
