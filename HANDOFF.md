@@ -43,7 +43,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 - All 59 headless audits passed on the PC on 2026-12-22 with the walking, police and road branches in and the real art. The full suite takes about 16 minutes.
 - Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken.
 - FPS, Low 1600x900, calm: 60/60/60 (Downtown, Midtown, Estates), but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen, so it is frame pacing, not a slow game.
-- FPS, Medium 1920x1080, police chase: 50/60/55. Medium is not expected to pass on this laptop; the stand-in rule is in LEAD_DEV.md.
+- FPS, Medium 1920x1080, police chase, 2026-12-22 on `4903090`, two runs each (Downtown/Midtown/Estates): new people behaviour on 52/55/56, off 49/54/54, so the people are not the cause of Midtown being under the older 50/60/55; that cause is still open. Low chase: 60/60/60. Medium is not expected to pass on this laptop; the stand-in rule is in LEAD_DEV.md.
 - Street furniture GPU cost on Medium: 0.35 ms average, 0.87 ms worst view (limits 0.50 and 1.00).
 - In a copy without art, `district_streaming`, `street_furniture` and `vehicle_audio` audits fail for that reason alone.
 
@@ -150,6 +150,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Walk straight at people: they step aside. Park across a crosswalk: they go another way. A storm sends people near a bus shelter under it.
    - FPS: one `tools\fps_gate.cmd -Police chase` on Medium and one on Low, as the stand-in rule says. The headless run showed no added cost through its noise.
    - Art still to make on the PC (the code already falls back): a sit-on-bench clip (people lean for now), phone-at-ear and filming poses (phone held up for now), the umbrella model (`res://assets/immersion/umbrella.glb`, none until then) and a hold-umbrella walk, walk start and stop clips. Dog walkers use `res://assets/immersion/pug.glb`.
+11. **Nights and Highlands animals (new 2026-12-22):** drive and walk Downtown around 22:30, clear and in rain: you, the road and the headlight beam should be visible, and it should still feel like night. Numbers: `NIGHT_*` at the top of `world_atmosphere.gd`, `HEADLIGHT_*` in `car_vehicle.gd`, night asphalt in `road_nfs.gdshader`. In the Highlands the fox, bear, elk and deer stand or lie on the ground (`wildlife_pose_audit`, needs the models). Still odd: the chicken model is only 9 cm tall, and the cat stands on two legs.
 
 11. **HUD and crouch (new 2026-12-22):**
    - Start a delivery (J), get in a car with the radio on and get a message at the top: the radio tuner, the delivery card with its arrow and the message now sit one under the other. At the bottom, the walker and staff lines, the DJ subtitle and the prompts stack too. `hud_layout_audit` checks it at 16:9, 16:10, 4:3 and ultrawide.

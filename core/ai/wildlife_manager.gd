@@ -35,6 +35,18 @@ const FLYERS := {
 	"pigeon": [6.5, 4.5, 5.0, 0.35],
 	"bat": [4.0, 4.5, 4.5, 0.5],
 }
+## How far each model floats above its own origin in the clip it plays (m): its height was set from
+## the file's rest pose, but the bear and elk only have lying clips. Checked by wildlife_pose_audit.
+const GROUND_DROP := {
+	"wildlife_bear_animated": 0.70, "wildlife_elk_animated": 0.85, "wildlife_deer": 0.85,
+	"wildlife_cat_stylized": 0.20, "wildlife_chicken_rigged": 0.21, "wildlife_duck_animated": 0.28,
+	"crab": 0.08, "frog": 0.04,
+}
+## One-shot clips played back and forth (the fox gets up, looks round and lies down again).
+const PING_PONG_SPECIES: Array[String] = ["wildlife_fox", "wildlife_deer"]
+## The deer clip stretches the legs up to 5 m: these bones keep their first pose, so it stands
+## still and only its neck, head, ears and tail move.
+const HELD_BONES := {"wildlife_deer": ["Body", "Torso", "Shoulder", "Leg"]}
 const BEE_RANGE := 1.6
 const BEE_SPEED := 1.3
 var _night := false
@@ -172,9 +184,16 @@ func _create_animal(species: String) -> Node:
 				var anim := ap.get_animation(clip)
 				if anim != null and anim.loop_mode == Animation.LOOP_NONE:
 					anim.loop_mode = Animation.LOOP_LINEAR
+		if species in PING_PONG_SPECIES and chosen != "":
+			ap.get_animation(chosen).loop_mode = Animation.LOOP_PINGPONG
 		# These species only ever play the clip chosen above (the birds below also fly off).
 		if chosen != "" and species.begins_with("wildlife_"):
 			_use_slim_clip(species, inst, ap, chosen)
+	var drop: float = GROUND_DROP.get(species, 0.0)
+	if drop > 0.0:
+		for c in inst.get_children():
+			if c is Node3D:
+				(c as Node3D).position.y -= drop
 	# Keep shadows only on the largest body mesh at all distances
 	var meshes: Array[MeshInstance3D] = []
 	var primary_mesh: MeshInstance3D = null
@@ -218,6 +237,7 @@ func _use_slim_clip(species: String, inst: Node, ap: AnimationPlayer, clip: Stri
 		return
 	if not _slim_clips.has(species):
 		var anim := ap.get_animation(clip).duplicate() as Animation
+		_hold_bones(anim, HELD_BONES.get(species, []) as Array)
 		var used := _skinned_bones(inst)
 		var held: Array[Array] = []
 		for t in range(anim.get_track_count() - 1, -1, -1):
@@ -254,6 +274,17 @@ func _use_slim_clip(species: String, inst: Node, ap: AnimationPlayer, clip: Stri
 				skel.set_bone_pose_rotation(bone, h[2] as Quaternion)
 			Animation.TYPE_SCALE_3D:
 				skel.set_bone_pose_scale(bone, h[2] as Vector3)
+
+
+## Keeps only the first key of every track that moves a bone with one of these names in it.
+static func _hold_bones(anim: Animation, names: Array) -> void:
+	for t in anim.get_track_count():
+		var bone := anim.track_get_path(t).get_concatenated_subnames()
+		for part: String in names:
+			if part in bone:
+				for k in range(anim.track_get_key_count(t) - 1, 0, -1):
+					anim.track_remove_key(t, k)
+				break
 
 
 ## The one value a track holds from start to end, or null when it changes.
@@ -340,6 +371,9 @@ func _on_animal_acquire(n: Node) -> void:
 		var anim: String = str(n.get_meta("_default_anim", ""))
 		if anim != "":
 			ap.play(anim)
+			# A pose right now: Low pauses far animals at once, and unposed they show the file's raw
+			# bind pose (the fox upright on its tail). A random moment, so two never move in step.
+			ap.seek(randf() * ap.get_animation(anim).length, true)
 
 
 func _detach_wildlife_voices(n: Node) -> void:
