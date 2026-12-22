@@ -701,6 +701,11 @@ class SidewalkStrip extends RefCounted:
 		_chunk = chunk
 		_mats = mats
 		_terrain = chunk._resolve_terrain()
+		# The chunk sits under Districts/<district>, not beside the terrain, so its own lookup
+		# finds nothing and the verge fell back to pure grass: a second green with a hard seam
+		# where it meets the terrain (PC look review 2026-12-22, plaza corner (13, 15)).
+		if _terrain == null and not Engine.is_editor_hint():
+			_terrain = WorldRegistry.terrain_node as IslandTerrain3D
 
 	## Joins consecutive rows (same point count, ordered from the street outward). `out` points
 	## away from the street, so kerb faces turn toward it. `all_verge` draws every band as ground.
