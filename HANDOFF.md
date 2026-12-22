@@ -44,6 +44,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
    - **Second pass (lead dev, from the PC's measurements; the PC to confirm with the same views):**
      - South Beach sand: the shader now uses the sand photo only for its grain (divided by its average, sRGB 96, 86, 72) and takes the colour from the tan tint at 70%, about sRGB (206, 192, 168) on average instead of about (95, 79, 57). This brightens every sand shore; black sand, grass, dirt and rock are untouched. Uniforms `sand_tex_mean` and `sand_brightness` in `terrain_splat.gdshader` if it's too pale.
      - Service Bay wall: pit stop walls now use the corrugated metal's ridges (normal and roughness maps) without its dark green photo, in the flat paint colour (`Build.painted_sheet`). Only the four pit stops use it; other "industrial" buildings are unchanged and still carry the green photo, which may be worth the same look later.
+     - **PC confirmed both at 6a39dce (Medium, same views): the sand reads as pale dry sand and the Service Bay wall as painted metal. Will, 2026-12-22: "both look good". Leave them as they are.**
 5. Tonight Will judges: night brightness, the police getaway, crouch, bike turn-in (lead dev's pick: leave it).
 
 ## 0. Who's working on what (2026-12-22)
