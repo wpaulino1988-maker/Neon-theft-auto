@@ -67,6 +67,7 @@ var _vlean_lat := 0.0
 var _vlean_long := 0.0
 var body_pitch := 0.0 # radians, + nose up: dip under braking, front lift on hard launches
 var _size_m := Vector3(0.75, 1.05, 2.2)
+var water_depth_m := -INF # over the wheels' ground, -INF out of water (WheelWaterSpray reads it)
 var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
 var _base_power := 1950.0
 var _base_max_speed := 48.0
@@ -389,6 +390,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# Water (Task 1.10): the rider is thrown off into it and the bike sinks.
 	var wd := VehicleWater.depth(self)
+	water_depth_m = wd
 	if is_finite(wd) and wd > VehicleWater.BIKE_WADE_M:
 		apply_central_force(VehicleWater.water_drag(linear_velocity) * mass)
 		if driver is PlayerController:

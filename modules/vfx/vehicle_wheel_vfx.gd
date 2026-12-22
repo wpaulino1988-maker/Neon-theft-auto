@@ -30,6 +30,7 @@ var _smoke_left: GPUParticles3D = null
 var _smoke_right: GPUParticles3D = null
 var _nitro_flame: GPUParticles3D = null
 var _nitro_mat: ParticleProcessMaterial = null
+var water_spray: WheelWaterSpray = null
 
 var _prev_pos: Vector3 = Vector3.ZERO
 var _has_prev_pos: bool = false
@@ -148,6 +149,9 @@ func _setup_emitters() -> void:
 	_nitro_mat.scale_max = 1.25
 	_nitro_flame = _make_gpu_emitter("NitroExhaustFlame", 48, 0.18, _nitro_mat, nitro_quad)
 
+	water_spray = WheelWaterSpray.new()
+	add_child(water_spray)
+
 func _make_smoke_proc_mat() -> ParticleProcessMaterial:
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
@@ -260,8 +264,10 @@ func _process(delta: float) -> void:
 	if wd != null and wd.has_method("get_wind_velocity"):
 		wind_vel = wd.call("get_wind_velocity") as Vector3
 
-	var is_asphalt := surface == "asphalt"
-	var is_offroad := surface == "offroad" or surface == "gravel" or surface == "sand"
+	# Standing in shallow water the wheels throw water: no dust, road spray or tyre smoke.
+	var in_water := water_spray.follow(target)
+	var is_asphalt := surface == "asphalt" and not in_water
+	var is_offroad := (surface == "offroad" or surface == "gravel" or surface == "sand") and not in_water
 
 	if grounded and is_asphalt and wetness > 0.3 and speed > 6.0:
 		var ratio := clampf((speed - 6.0) / 30.0, 0.0, 1.0) * wetness
@@ -330,6 +336,7 @@ func _process(delta: float) -> void:
 		_nitro_flame.amount_ratio = 0.0
 
 func _disable_all() -> void:
+	water_spray.rest()
 	for p: GPUParticles3D in [_spray_left, _spray_right, _dust_left, _dust_right, _smoke_left, _smoke_right, _nitro_flame]:
 		if p != null:
 			p.emitting = false

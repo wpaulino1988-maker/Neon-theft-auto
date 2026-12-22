@@ -58,6 +58,7 @@ var _prev_vy := 0.0
 var _air_s := 0.0 # time with no wheel on the ground (Part 4b)
 var _water_t := 0.0 # time flooded (Task 1.10)
 var engine_drowned := false
+var water_depth_m := -INF # over the wheels' ground, -INF out of water (WheelWaterSpray reads it)
 var _wade_over_t := 0.0
 var _loose_rear_t := 0.0
 var _contact_normals: Array[Vector3] = []
@@ -640,6 +641,7 @@ func _physics_process(delta: float) -> void:
 ## trapped air holds it up nose-down for a couple of seconds, it sinks, and the player gets out.
 func _update_water(delta: float) -> void:
 	var d := VehicleWater.depth(self)
+	water_depth_m = d
 	# Once flooded it stays flooded while it is in the water (it bobs at the surface first).
 	if not is_finite(d) or (d <= 0.02 and _water_t == 0.0) or d < -0.5:
 		_water_t = 0.0

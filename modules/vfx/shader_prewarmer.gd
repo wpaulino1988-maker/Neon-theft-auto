@@ -12,7 +12,7 @@ const BUILDING_GLASS_SHADER := "res://shaders/building_glass.gdshader"
 var _container: Node3D = null
 var _stage: int = 0
 var _stage_frames: int = 0
-const TOTAL_STAGES := 8
+const TOTAL_STAGES := 9
 
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -47,6 +47,8 @@ func _process(_delta: float) -> void:
 				_add_storm_fog_warmup()
 			7:
 				_spawn_warmup_particles("WarmupDamageSmoke", DamageSmokeRig.make_smoke(true), DamageSmokeRig.make_puff_mesh())
+			8:
+				_spawn_warmup_particles("WarmupWaterSpray", WheelWaterSpray.make_throw(), WheelWaterSpray.make_drop_mesh())
 			_:
 				queue_free()
 				return
