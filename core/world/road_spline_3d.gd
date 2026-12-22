@@ -526,7 +526,15 @@ static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, clo
 				continue
 			var g0 := (pts[i].y - pts[ip].y) / d0
 			var g1 := (pts[inx].y - pts[i].y) / d1
-			if absf(g1 - g0) <= GRADE_EASE_MAX:
+			# The break can also sit on a fixed neighbour, which can't move itself: a climb
+			# leaving a flat pinned junction bends at the pinned sample (Southside, by the pawn shop).
+			var fixed_break := false
+			# Pinned samples only: a road's open end meets a pad the junction builder slopes to fit.
+			if pinned.size() == n and pinned[ip] == 1:
+				fixed_break = absf(g0 - (_carry(pts, pinned, ip, i, -1, n, closed_loop) - pts[ip].y) / d0) > GRADE_EASE_MAX
+			if not fixed_break and pinned.size() == n and pinned[inx] == 1:
+				fixed_break = absf(g1 - (pts[inx].y - _carry(pts, pinned, inx, i, 1, n, closed_loop)) / d1) > GRADE_EASE_MAX
+			if absf(g1 - g0) <= GRADE_EASE_MAX and not fixed_break:
 				continue
 			var target := lerpf(pts[ip].y, pts[inx].y, d0 / (d0 + d1))
 			var weight := 1.0
