@@ -33,6 +33,14 @@ The one status note. It assumes you know nothing about the project. Read it top 
    - South Beach sand (390 to 460, 680): the wet-sand band reached 1.12 m up; now about 0.45 m, every shore (0986612; only the PC can judge it).
    - Dusk by 17:54: a timing choice for Will (section 7, "Demo sunset timing").
    - Boats at the jetty are plain blocks: art, PC job.
+   - **PC recheck (2026-12-22, main e85132f, Medium, 32 of 32 pictures, same views as the morning set). Four fixed, two not:**
+     - Plaza corner seam: fixed. Both grass areas are the same green; only the slope's own shade shows at 17:15.
+     - Avenue by the garage: fixed. A tree in a planter and a bench now stand there; the open lot behind still shows, as planned.
+     - Boulevard z 220 on: fixed. Trees, palms and bushes on both sides, with shadows across the road.
+     - Salt-Spray car wash: fixed. Name, "JET WASH -1 star" and a light band face the road. Small: at 17:15 the white "JET WASH" line is faint on the white wall, and the name sits across the roof edge with buildings behind it; both read better once it's dark.
+     - **Service Bay wall: NOT fixed.** Still near black-green from (140, 322): about RGB (14, 22, 18) on screen at 17:15, was (11, 19, 13). Likely cause (not tested): the texture, not the metal. `architecture/metal_corrugated/albedo.png` is dark green, average (41, 82, 37), and the pale wall colour only multiplies it. `stucco_plaster` averages (217, 213, 210).
+     - **South Beach sand: NOT fixed.** The wet band is gone (sand by the sea now matches the inland side), but it all still reads as orange-brown soil: about (118, 71, 44) at 17:15, was (106, 66, 47). Likely cause (not tested): `terrain/sand_coastal/albedo.png` is dark, average (96, 86, 72), and `terrain_splat.gdshader` multiplies it by a tan tint, which darkens it more. It needs a brighter base, not a smaller wet band.
+     - Boats at the jetty: still plain blocks (art, PC job). 17:54 and 18:18 are still grey-blue; the 17:30 start doesn't change these pictures.
 5. Tonight Will judges: night brightness, the police getaway, crouch, bike turn-in (lead dev's pick: leave it).
 
 ## 0. Who's working on what (2026-12-22)
