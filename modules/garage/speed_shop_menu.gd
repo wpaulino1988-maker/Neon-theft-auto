@@ -125,7 +125,7 @@ func _ready() -> void:
 	_rim_opt.set_item_metadata(0, "")
 	_wheel_pack = VehicleVisuals.list_wheel_pack()
 	for wp in _wheel_pack:
-		_rim_opt.add_item("%s ($400)" % str(wp["id"]).capitalize())
+		_rim_opt.add_item("%s ($400)" % rim_label(str(wp["id"])))
 		_rim_opt.set_item_metadata(_rim_opt.item_count - 1, str(wp["glb"]))
 	rim_row.add_child(_rim_opt)
 	var rim_btn := Button.new()
@@ -248,7 +248,7 @@ func _refresh() -> void:
 		var row := HBoxContainer.new()
 		_stage_box.add_child(row)
 		var lbl := Label.new()
-		lbl.text = "%s: Stage %d / 3" % [cat.to_upper(), cur]
+		lbl.text = "%s: Stage %d / 3" % [stage_label(cat), cur]
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lbl)
 		var btn := Button.new()
@@ -407,5 +407,18 @@ func _on_upgrade_stage(cat: String, next_stage: int, base_cost: int) -> void:
 		var stages: Dictionary = (st.get("perf_stage", {}) as Dictionary).duplicate()
 		stages[cat] = next_stage
 		_vehicle.call("apply_mod_state", {"perf_stage": stages})
-		GameSession.notify("%s upgraded to Stage %d!" % [cat.to_upper(), next_stage], 2.4)
+		GameSession.notify("%s upgraded to Stage %d!" % [stage_label(cat), next_stage], 2.4)
 		_refresh()
+
+
+## "wheel_07" reads as "Rim Style 7" in the shop.
+static func rim_label(id: String) -> String:
+	var num := id.get_slice("_", id.get_slice_count("_") - 1)
+	return "Rim Style %d" % int(num) if num.is_valid_int() else id.replace("_", " ").capitalize()
+
+
+const STAGE_LABELS := {"engine": "Engine", "ecu": "ECU Tune", "handling": "Handling", "brakes": "Brakes", "armor": "Armor"}
+
+
+static func stage_label(cat: String) -> String:
+	return str(STAGE_LABELS.get(cat, cat.capitalize()))

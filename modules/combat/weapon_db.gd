@@ -72,7 +72,7 @@ static func _ensure_loaded() -> void:
 					var wcls := "firearms_pistols_iconic_modern" if "pistol" in wid else ("firearms_shotguns_exotic_sporting" if "shotgun" in wid else "firearms_rifles_assault_iconic")
 					var sfx_id := "pistol_9x19_ppq_close" if "pistol" in wid else ("shotgun_12ga_nova_close" if "shotgun" in wid else "rifle_556x45_ar15_close")
 					var mf := "mf_pistol_compact" if "pistol" in wid else ("mf_shotgun_12ga" if "shotgun" in wid else "mf_rifle_flash_hider_a2")
-					var wname := wid.replace("gun_", "").replace("_", " ").capitalize()
+					var wname := str(EXTRA_NAMES.get(wid, wid.replace("gun_", "").replace("_", " ").capitalize()))
 					_add_entry(_build_stats(wid, wname, wcls, "custom", "double_stack", mf, sfx_id, cols[5], "extra_firearms"))
 
 static func _add_entry(d: Dictionary) -> void:
@@ -169,5 +169,40 @@ static func weapons_in_category(cat: String) -> Array[Dictionary]:
 			out.append(w)
 	return out
 
+## Shop names for the catalogue's classes (the gun store lists these). A class missing
+## here still reads as words, without the "firearms_" prefix.
+const CATEGORY_LABELS := {
+	"melee": "Melee",
+	"ordnance": "Grenades",
+	"extra_firearms": "Specials",
+	"firearms_pistols_iconic_modern": "Modern Pistols",
+	"firearms_pistols_historic_classics": "Classic Pistols",
+	"firearms_revolvers_magnums": "Revolvers and Magnums",
+	"firearms_western_blackpowder": "Old West Guns",
+	"firearms_machine_pistols_compact": "Machine Pistols",
+	"firearms_smgs_tactical_pdw": "SMGs",
+	"firearms_wwii_smgs_lmgs": "WWII SMGs and Machine Guns",
+	"firearms_shotguns_tactical_pump": "Pump Shotguns",
+	"firearms_shotguns_exotic_sporting": "Sporting Shotguns",
+	"firearms_rifles_assault_iconic": "Assault Rifles",
+	"firearms_bullpups_modern_rifles": "Bullpup Rifles",
+	"firearms_wwii_rifles_bolts": "WWII Bolt-Action Rifles",
+	"firearms_battle_rifles_dmrs": "Battle Rifles and DMRs",
+	"firearms_snipers_modern_heavy": "Sniper Rifles",
+	"firearms_lmgs_heavy_machineguns": "Machine Guns",
+	"firearms_launchers_heavy_ordnance": "Launchers",
+}
+## Names for the five extra guns, whose index gives only an id.
+const EXTRA_NAMES := {
+	"gun_pistol_9mm_extra": "9mm Service Pistol",
+	"gun_pistol_type64_compact": "Type 64 Compact Pistol",
+	"gun_rifle_ar15_anime": "AR-15 Custom Rifle",
+	"gun_shotgun_double_barrel": "Double-Barrel Shotgun",
+	"gun_shotgun_single_barrel": "Single-Barrel Shotgun",
+}
+
+
 static func category_label(cat: String) -> String:
+	if CATEGORY_LABELS.has(cat):
+		return str(CATEGORY_LABELS[cat])
 	return cat.replace("firearms_", "").replace("_", " ").capitalize()
