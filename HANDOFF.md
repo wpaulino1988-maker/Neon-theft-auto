@@ -4,7 +4,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## 0. Who's working on what (2026-12-22)
 
-- **Lead dev (cloud):** the demo plan (one stretch, about 15 minutes, plan only for Will's OK). Done today: flung car, helicopter (slide and exit damage), speedboat, start point, Highlands corner, junction apron edges, roadside stop lots, coast road end barriers.
+- **Lead dev (cloud):** the demo slice ([plan](docs/superpowers/plans/2026-12-22-demo-slice.md), Will chose all six picks): gameplay half landed (`58a9b20` police and boats, `9f2d7f5` Play Demo); next the look half, after Will plays it. Owns `core/demo/` and the police on-water rule; the chase, sight (115 m) and 12 s caller values stay as they are until Will judges the getaway.
 - **NPC agent (cloud):** pop-ups drawn over the job card (`976e96e`) and a visible crouch (`4903090`), both landed; next as the coordinating chat gives it.
 - **PC session (Will's PC):** real-window checks of landed fixes, then nights too dark on Low (`201bf73`) and the fox and bear poses (`5e8b176`), which need the art. Police pursuit and sight stay as they are until Will tests tonight.
 
@@ -170,9 +170,15 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Shop names: gun store categories read as names ("WWII Bolt-Action Rifles", not "Wwii Rifles Bolts"), the five extra guns have names, rims read "Rim Style 7" and speed shop stages "ECU Tune". Labels are in `WeaponDB.CATEGORY_LABELS` and `speed_shop_menu.gd`.
    - **Clips and poses:** `CROUCH_IDLE_LOOP`, `CROUCH_FWD_LOOP` and `SIT_BENCH_LOOP` are baked in `scripts/pedestrian_clips.gd` (also `SIT_TALK_LOOP`, unused). Phone and umbrella arms are not clips but `HumanArm.POSES`, laid over the walk, stand or sit clip. Still open: `AIM_PISTOL_LOOP` (optional, in place of `apply_aim`; UAL part 1 has `Pistol_Aim_Neutral`, `_Up` and `_Down`).
 
+14. **Demo slice (new 2026-12-22):** pull, open the project in the editor once (new script `DemoDirector`), then Esc and **Play Demo (15 min, not saved)**. Your game is saved first and nothing in the demo is saved.
+   - You start on the plaza sidewalk at 17:15, dry, with more people (60%) and a sports car at the kerb. The sun sets about halfway through.
+   - Top left: Find a ride, Lose the police, Reach the water. Take the car, get two stars, drive south past the Salt-Spray wash to the South Beach jetty, take the speedboat out.
+   - Police on shore drive to the nearest road and watch; out past about 115 m they lose you and the stars clear. A card then shows your time and how you got away, and you keep playing.
+   - Load a slot afterwards: the clock and your own people density come back.
+   - **FPS with 60% people:** one `tools\fps_gate.cmd -Police chase` on Medium and Low during the demo. If it misses 60, the demo's density comes down.
+
 ## 7. Decisions waiting for Will
 
-- The demo slice: six choices at the end of [the demo plan](docs/superpowers/plans/2026-12-22-demo-slice.md) (stretch, time and weather, goals on screen, people, police and boats, the ending).
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
 - The look of damage smoke, bent wheels and spray.
