@@ -66,8 +66,10 @@ def flush():
         bm=bmesh.new()
         bm.from_mesh(data)
         bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+        if far and module=='interiors' and asset_name in ('Warehouse-crate','Parcels','Tool-cabinet'):
+            bevel=0
         if bevel:
-            bmesh.ops.bevel(bm,geom=list(bm.edges),offset=bevel,segments=3,affect='EDGES',clamp_overlap=True)
+            bmesh.ops.bevel(bm,geom=list(bm.edges),offset=bevel,segments=1 if module in ("quay","interiors") else 3,affect='EDGES',clamp_overlap=True)
         if smooth:
             for f in bm.faces: f.smooth=True
             for e in bm.edges:
@@ -217,14 +219,23 @@ def studio(name,view):
 def build(name,fn,view=(.85,-1,.47)):
     if len(args)>1 and name not in args[1:]: return
     setup()
+    global asset_name
+    asset_name=name
     random.seed(74)
     group(name)
     fn()
     flush()
     bpy.context.view_layer.update()
-    if far and name not in street_names:
+    if far and name not in street_names and name not in ('Warehouse-crate','Parcels','Tool-cabinet'):
         simplify(name)
-    if module in {'edge','cosmos'} or name in street_names or name in repeat_names or name in {'Bank-front','Mini-sub','Jet-ski'}:
+    if module in ('quay','interiors'):
+        atlas([o for o in scene.objects if o.type=="MESH"],name)
+        for obj in scene.objects:
+            if obj.name.startswith(('Optic','Moving')):
+                pivot=sum((V(p) for p in obj.bound_box),V())/8
+                obj.data.transform(Matrix.Translation(-pivot))
+                obj.location=pivot
+    elif module in {'edge','cosmos'} or name in street_names or name in repeat_names or name in {'Bank-front','Mini-sub','Jet-ski'}:
         pack_prop(name)
         labels=[o for o in scene.objects if o.type=='FONT']
         for o in labels: o.data.materials[0]=labels[0].data.materials[0]

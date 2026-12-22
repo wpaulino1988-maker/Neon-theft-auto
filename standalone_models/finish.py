@@ -46,7 +46,7 @@ def texture(name,values,linear=True):
 
 def atlas(objects,name,lenses=False):
     if not objects: return
-    normal_detail=name in street_names
+    normal_detail=name in street_names or module in ("quay","interiors")
     keys={}
     faces=[]
     for o in objects:
@@ -61,6 +61,8 @@ def atlas(objects,name,lenses=False):
         for f in o.data.polygons:
             kind=''
             if normal_detail:
+                if part=='Optic': kind='LED'
+                if part=='Grain': kind='Slat'
                 normal=tuple(abs(x) for x in f.normal)
                 if part=='Anchor' and normal[2]>.999: kind='Anchor'
                 if part=='Hardware' and normal[2]>.999: kind='Hardware'
