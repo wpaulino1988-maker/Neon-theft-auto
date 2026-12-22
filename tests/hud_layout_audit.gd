@@ -55,6 +55,12 @@ func _one(size: Vector2i, convo: bool) -> void:
 	else:
 		voice.set_proximity_prompt("Diner Server")
 	voice.show_bark("Passer-by", "Hey, watch it! That's a sidewalk, not a racetrack!", "npc_3d", 4.0)
+	# The demo's goals panel, top left, at its widest line.
+	var demo := DemoDirector.new()
+	vp.add_child(demo)
+	demo._build_ui()
+	demo.done = [true, false, false]
+	demo._goals_label.text = demo.goals_text()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var pieces: Array[Control] = []
@@ -66,6 +72,9 @@ func _one(size: Vector2i, convo: bool) -> void:
 	for side: Control in hud.find_children("*", "PanelContainer", true, false):
 		if side.is_visible_in_tree() and not side.is_in_group(HudStack.GROUP_TOP) and not side.is_in_group(HudStack.GROUP_BOTTOM) and side.get_parent() == hud.get_child(0):
 			pieces.append(side)
+	var goals := demo.find_child("DemoGoals", true, false) as Control
+	if goals != null and goals.is_visible_in_tree():
+		pieces.append(goals)
 	var overlaps: Array[String] = []
 	var off_screen: Array[String] = []
 	var screen := Rect2(Vector2.ZERO, Vector2(size))

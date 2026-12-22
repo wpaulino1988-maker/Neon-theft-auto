@@ -21,6 +21,10 @@ const WATER_REACH_M := 80.0          # this close to the South Beach jetty count
 const CAR_WASH_REACH_M := 40.0
 const CARD_SEC := 10.0
 const GOALS: Array[String] = ["Find a ride", "Lose the police", "Reach the water"]
+## Models the PC play found looking wrong (2026-12-22); parked ones become a sedan in the demo.
+## Traffic already leaves both out (TrafficDirector.TEXTURE_HEAVY_IDS).
+const OFF_MODELS: Array[String] = ["toyota_hilux", "bmw_m3_e30"]
+const OFF_MODEL_SWAP := "sedan"
 
 var active := false
 var done: Array[bool] = [false, false, false]
@@ -72,6 +76,7 @@ func start() -> bool:
 		if spot.is_finite():
 			pl.global_position = spot + Vector3.UP
 			pl.velocity = Vector3.ZERO
+	_swap_off_models()
 	_ensure_car()
 	_build_ui()
 	_refresh_goals()
@@ -90,6 +95,20 @@ func stop() -> void:
 	if _layer != null:
 		_layer.queue_free()
 		_layer = null
+
+
+## Parked cars whose model looks wrong become a sedan in the same spot, so the demo shows none.
+func _swap_off_models() -> void:
+	var vehicles := get_parent().get_node_or_null("Vehicles") as Node3D if get_parent() != null else null
+	if vehicles == null:
+		return
+	for v in vehicles.get_children():
+		var car := v as CarVehicle
+		if car != null and car.driver == null and car.model_id in OFF_MODELS:
+			var xf := car.global_transform
+			car.queue_free()
+			var fresh := VehicleSpawner.spawn(vehicles, OFF_MODEL_SWAP, xf.origin, 0.0)
+			fresh.global_transform = xf
 
 
 ## A free car to take near the start, unless one already stands there.
@@ -188,7 +207,7 @@ func goals_text() -> String:
 	for i in GOALS.size():
 		var line := ("[x] " if done[i] else "[ ] ") + GOALS[i]
 		if i == 1 and not done[1] and not _was_wanted and done[0]:
-			line += " (get their attention first)"
+			line += " (cause some trouble)"
 		elif i == 1 and not done[1] and police != null and police.wanted_stars > 0:
 			line += "  " + "★".repeat(police.wanted_stars)
 		lines.append(line)
@@ -210,13 +229,16 @@ func _build_ui() -> void:
 	_layer.layer = 5
 	add_child(_layer)
 	var panel := PanelContainer.new()
+	panel.name = "DemoGoals"
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	panel.offset_left = 16.0
 	panel.offset_top = 16.0
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.theme = load("res://core/ui/theme/base_theme.tres") as Theme # the HUD's own look
 	_layer.add_child(panel)
 	_goals_label = Label.new()
-	_goals_label.add_theme_font_size_override(&"font_size", 18)
+	_goals_label.add_theme_font_size_override(&"font_size", 15)
+	_goals_label.add_theme_constant_override(&"outline_size", 4)
 	panel.add_child(_goals_label)
 	_card = PanelContainer.new()
 	_card.set_anchors_preset(Control.PRESET_CENTER)
@@ -226,6 +248,7 @@ func _build_ui() -> void:
 	_card.offset_bottom = 70.0
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.visible = false
+	_card.theme = panel.theme
 	_layer.add_child(_card)
 	_card_label = Label.new()
 	_card_label.add_theme_font_size_override(&"font_size", 20)

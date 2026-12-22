@@ -52,6 +52,11 @@ func _ready() -> void:
 		if v is CarVehicle and (v as Node3D).global_position.distance_to(start) < DemoDirector.CAR_REACH_M:
 			car = v as Node3D
 	_check(car != null, "a car to take stands within 40 m of the start")
+	var off := 0
+	for v in main.get_node("Vehicles").get_children():
+		if v is CarVehicle and not (v as Node).is_queued_for_deletion() and (v as CarVehicle).model_id in DemoDirector.OFF_MODELS:
+			off += 1
+	_check(off == 0, "no parked Hilux or E30 in the demo (%d)" % off)
 	_check(demo.goals_text().contains("[ ] Find a ride"), "goal 1 shows: %s" % demo.goals_text())
 
 	pl.enter_vehicle(car)
