@@ -28,7 +28,17 @@ static func _box(st: SurfaceTool, size: Vector3, center: Vector3) -> void:
 
 
 ## Two stacked cardboard parcels beside a cargo contact, as one mesh.
-static func boxes() -> MeshInstance3D:
+static func boxes() -> Node3D:
+	if CoastalModelLibrary.has_model("second_set", "Parcels"):
+		var built := CoastalModelLibrary.build_lod_node(
+			"second_set", "Parcels", 18.0, 45.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		if not built.is_empty():
+			var root_n := built["root"] as Node3D
+			root_n.name = "Parcels"
+			root_n.position = Vector3(0.75, 0.0, 0.1)
+			return root_n
 	if _boxes_mesh == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -46,7 +56,17 @@ static func boxes() -> MeshInstance3D:
 
 
 ## A plain steel wrench for mechanics, held in the right hand.
-static func wrench() -> MeshInstance3D:
+static func wrench() -> Node3D:
+	if CoastalModelLibrary.has_model("second_set", "Mechanic-wrench"):
+		var grip_tf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, -0.13, 0.0))
+		var built := CoastalModelLibrary.build_single_lod_node(
+			"second_set", "Mechanic-wrench", false, 30.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, {}, [], grip_tf
+		)
+		if not built.is_empty():
+			var wn := built["root"] as Node3D
+			wn.name = "Wrench"
+			return wn
 	if _wrench_mesh == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -64,8 +84,17 @@ static func wrench() -> MeshInstance3D:
 
 ## A fishing rod propped on the quay in front of a fisherman, leaning out over the water, with
 ## its line and a bait bucket, as one mesh (staff face +Z).
-static func fishing_rod() -> MeshInstance3D:
-	if _rod_mesh == null:
+static func fishing_rod() -> Node3D:
+	if CoastalModelLibrary.has_model("second_set", "Rod-and-bucket"):
+		var built := CoastalModelLibrary.build_lod_node(
+			"second_set", "Rod-and-bucket", 20.0, 45.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			{"Reel": ["Moving | reel"]}
+		)
+		if not built.is_empty():
+			var rn := built["root"] as Node3D
+			rn.name = "FishingRod"
+			return rn
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var lean := Basis(Vector3.RIGHT, deg_to_rad(58.0))

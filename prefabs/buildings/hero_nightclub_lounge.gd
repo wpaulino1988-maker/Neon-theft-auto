@@ -32,7 +32,35 @@ func _build_structure(root: Node3D) -> void:
 	Build.put_box(root, Vector3(8.5, 0.06, 8.5), Vector3(0.0, 0.38, 0.5), cyan)
 	# DJ stage & booth at back
 	Build.add_solid_box(root, Vector3(9.0, 0.85, 3.6), Vector3(0.0, 0.75, -7.2), dark)
-	Build.add_solid_box(root, Vector3(3.4, 1.15, 0.9), Vector3(0.0, 1.72, -6.2), magenta)
+	if CoastalModelLibrary.has_model("second_set", "DJ-console"):
+		var dj_col := Build.static_box_body(Vector3(3.4, 1.15, 0.9), Vector3(0.0, 1.72, -6.2), PhysicsLayers.STATIC)
+		root.add_child(dj_col)
+		var dj_built := CoastalModelLibrary.build_lod_node(
+			"second_set", "DJ-console", 25.0, 90.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			{"PlatterLeft": ["Moving | platter -1"], "PlatterRight": ["Moving | platter 1"]},
+			[], Transform3D.IDENTITY, false, 0.09
+		)
+		if not dj_built.is_empty():
+			var djn := dj_built["root"] as Node3D
+			djn.position = Vector3(0.0, 1.175, -6.2)
+			root.add_child(djn)
+	else:
+		Build.add_solid_box(root, Vector3(3.4, 1.15, 0.9), Vector3(0.0, 1.72, -6.2), magenta)
+	# New curved lounge sofas flanking the west side of the dancefloor (clear of bar, stage, doorway)
+	if CoastalModelLibrary.has_model("second_set", "Lounge-sofa"):
+		for sz: float in [-2.5, 3.0]:
+			var s_built := CoastalModelLibrary.build_lod_node(
+				"second_set", "Lounge-sofa", 25.0, 90.0,
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			if not s_built.is_empty():
+				var sn := s_built["root"] as Node3D
+				sn.position = Vector3(-7.8, 0.35, sz)
+				sn.rotation.y = PI * 0.5
+				root.add_child(sn)
+				var sc := Build.static_box_body(Vector3(1.5, 0.9, 3.6), Vector3(-9.1, 0.80, sz), PhysicsLayers.STATIC)
+				root.add_child(sc)
 	# Cocktail bar along east wall
 	Build.add_solid_box(root, Vector3(1.2, 1.1, 10.0), Vector3(8.2, 0.88, 0.0), velvet)
 

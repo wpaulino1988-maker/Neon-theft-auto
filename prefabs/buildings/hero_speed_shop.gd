@@ -55,8 +55,26 @@ func _build_structure(root: Node3D) -> void:
 			root.add_child(bush)
 
 	# Hydraulic lift posts
-	Build.add_solid_box(root, Vector3(0.35, 3.8, 0.35), Vector3(-6.2, 2.0, -1.0), steel)
-	Build.add_solid_box(root, Vector3(0.35, 3.8, 0.35), Vector3(-2.2, 2.0, -1.0), steel)
+	if CoastalModelLibrary.has_model("second_set", "Hydraulic-lift"):
+		root.add_child(Build.static_box_body(Vector3(0.35, 3.8, 0.35), Vector3(-6.2, 2.0, -1.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(0.35, 3.8, 0.35), Vector3(-2.2, 2.0, -1.0), PhysicsLayers.STATIC))
+		var lift_sep := {
+			"LiftArm_0": ["Moving | lift arm -1 -1"],
+			"LiftArm_1": ["Moving | lift arm -1 1"],
+			"LiftArm_2": ["Moving | lift arm 1 -1"],
+			"LiftArm_3": ["Moving | lift arm 1 1"],
+		}
+		var l_built := CoastalModelLibrary.build_lod_node(
+			"second_set", "Hydraulic-lift", 30.0, 110.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, lift_sep
+		)
+		if not l_built.is_empty():
+			var ln := l_built["root"] as Node3D
+			ln.position = Vector3(-4.2, 0.30, -1.0)
+			root.add_child(ln)
+	else:
+		Build.add_solid_box(root, Vector3(0.35, 3.8, 0.35), Vector3(-6.2, 2.0, -1.0), steel)
+		Build.add_solid_box(root, Vector3(0.35, 3.8, 0.35), Vector3(-2.2, 2.0, -1.0), steel)
 
 	_near_root = null
 

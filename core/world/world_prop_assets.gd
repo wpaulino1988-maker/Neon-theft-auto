@@ -274,11 +274,83 @@ static func extract_kit_part(root: Node3D, prefix: Variant, width: float, flags 
 	return result
 
 
+## Optional Coastal replacements mapped from existing prop asset names.
+## Values: [collection, model_name, yaw_rad, separate_groups, near_dist]
+const COASTAL_PROP_MAP := {
+	"city_hydrant": ["coastal", "Fire-hydrant", 0.0, {}, 35.0],
+	"street_litter_bin": ["coastal", "Litter-bin", 0.0, {}, 35.0],
+	"city_bin_commercial": ["coastal", "Litter-bin", 0.0, {}, 35.0],
+	"city_bin_large": ["coastal", "Litter-bin", 0.0, {}, 35.0],
+	"street_bench": ["coastal", "Teak-bench", PI, {}, 40.0],
+	"city_bench": ["coastal", "Teak-bench", -PI * 0.5, {}, 40.0],
+	"city_bench_concrete": ["coastal", "Teak-bench", -PI * 0.5, {}, 40.0],
+	"streetlamp_modern": ["coastal", "Street-lamp", PI, {"LampHead": ["Luminaire | cast housing"], "LampLens": ["Lamp lens"]}, 50.0],
+}
+
+
 static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.42)) -> Array[Dictionary]:
-	var cache_key := "%s|%d" % [asset_name, lamp_color.to_rgba32()]
+	var q_tag := 1 if CoastalModelLibrary.is_low_quality() else 0
+	var cache_key := "%s|%d|%d" % [asset_name, lamp_color.to_rgba32(), q_tag]
 	if _submesh_cache.has(cache_key):
 		return _submesh_cache[cache_key] as Array[Dictionary]
 	var out: Array[Dictionary] = []
+	if COASTAL_PROP_MAP.has(asset_name):
+		var cfg: Array = COASTAL_PROP_MAP[asset_name]
+		var col_name := str(cfg[0])
+		var model_name := str(cfg[1])
+		if CoastalModelLibrary.has_model(col_name, model_name):
+			var yaw := float(cfg[2])
+			var sep: Dictionary = cfg[3] as Dictionary
+			var near_d := float(cfg[4])
+			var base_tf := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+			var use_far_only := CoastalModelLibrary.is_low_quality()
+			var b := CoastalModelLibrary.get_bundle(col_name, model_name, use_far_only, sep, [], base_tf)
+			if not b.is_empty():
+				var bf := {} if use_far_only else CoastalModelLibrary.get_bundle(col_name, model_name, true, sep, [], base_tf)
+				var far_by_name := {}
+				if not bf.is_empty():
+					for fsp: Dictionary in (bf["static_parts"] as Array):
+						far_by_name[String(fsp["name"])] = fsp
+					var fgroups: Dictionary = bf["groups"]
+					for fgk: String in fgroups.keys():
+						var far_arr: Array = fgroups[fgk]
+						if far_arr.size() > 0:
+							far_by_name[fgk] = far_arr[0]
+				for sp: Dictionary in (b["static_parts"] as Array):
+					var sname := String(sp["name"])
+					var fentry: Variant = far_by_name.get(sname, null)
+					out.append({
+						"name": sname,
+						"mesh": sp["mesh"] as Mesh,
+						"material": sp["material"] as Material,
+						"local_tf": Transform3D.IDENTITY,
+						"cast_shadow": asset_name != "streetlamp_modern",
+						"tintable": false,
+						"near_dist": 0.0 if use_far_only else near_d,
+						"far_mesh": (fentry["mesh"] as Mesh) if fentry is Dictionary else null,
+						"far_material": (fentry["material"] as Material) if fentry is Dictionary else null,
+						"far_local_tf": Transform3D.IDENTITY,
+					})
+				var groups: Dictionary = b["groups"]
+				for gk: String in groups.keys():
+					for gd: Dictionary in (groups[gk] as Array):
+						var is_lens := gk.to_lower().contains("lamplens")
+						var mat: Material = get_lamp_lens_mat(lamp_color) if is_lens else (gd["material"] as Material)
+						var fentry: Variant = far_by_name.get(gk, null)
+						out.append({
+							"name": String(gd["name"]),
+							"mesh": gd["mesh"] as Mesh,
+							"material": mat,
+							"local_tf": gd["local_tf"] as Transform3D,
+							"cast_shadow": (not is_lens) and asset_name != "streetlamp_modern",
+							"tintable": false,
+							"near_dist": 0.0 if use_far_only else near_d,
+							"far_mesh": (fentry["mesh"] as Mesh) if fentry is Dictionary else null,
+							"far_material": mat if is_lens else ((fentry["material"] as Material) if fentry is Dictionary else null),
+							"far_local_tf": (fentry["local_tf"] as Transform3D) if fentry is Dictionary else (gd["local_tf"] as Transform3D),
+						})
+				_submesh_cache[cache_key] = out
+				return out
 	var path := PROPS_DIR + asset_name + ".glb"
 	var kit_part: Array = KIT_PARTS.get(asset_name, [])
 	if not kit_part.is_empty():

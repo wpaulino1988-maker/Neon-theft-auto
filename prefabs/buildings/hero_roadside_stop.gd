@@ -170,7 +170,26 @@ func _build_pit_stop(root: Node3D) -> void:
 	# Tire stacks & tool bench
 	for tz: float in [-5.4, -3.8]:
 		Build.put_cyl(root, 0.55, 1.35, Vector3(-5.8, 0.95, tz), tire)
-	Build.add_solid_box(root, Vector3(3.4, 1.0, 0.9), Vector3(4.5, 0.78, -6.1), red_box)
+	if CoastalModelLibrary.has_model("second_set", "Tool-cabinet"):
+		root.add_child(Build.static_box_body(Vector3(1.57, 1.85, 0.79), Vector3(4.5, 1.045, -6.1), PhysicsLayers.STATIC))
+		var cab_sep := {
+			"Drawer_L0": ["Moving | drawer -1 0"], "Drawer_L1": ["Moving | drawer -1 1"],
+			"Drawer_L2": ["Moving | drawer -1 2"], "Drawer_L3": ["Moving | drawer -1 3"],
+			"Drawer_L4": ["Moving | drawer -1 4"], "Drawer_R0": ["Moving | drawer 1 0"],
+			"Drawer_R1": ["Moving | drawer 1 1"], "Drawer_R2": ["Moving | drawer 1 2"],
+			"Drawer_R3": ["Moving | drawer 1 3"], "Drawer_R4": ["Moving | drawer 1 4"],
+		}
+		var t_built := CoastalModelLibrary.build_lod_node(
+			"second_set", "Tool-cabinet", 25.0, 90.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, cab_sep
+		)
+		if not t_built.is_empty():
+			var tn := t_built["root"] as Node3D
+			tn.set_meta(&"no_stop_batch", true)
+			tn.position = Vector3(4.5, 0.12, -6.1)
+			root.add_child(tn)
+	else:
+		Build.add_solid_box(root, Vector3(3.4, 1.0, 0.9), Vector3(4.5, 0.78, -6.1), red_box)
 	Build.add_solid_box(root, Vector3(1.2, 2.1, 0.9), Vector3(-2.5, 1.33, -6.1), Build.matte(Color(0.16, 0.48, 0.85), 0.5))
 
 	_add_interactable(root, Vector3(-2.5, 1.3, -4.8), "Vending & First-Aid (Restore Health)", "heal", 2.2)

@@ -30,6 +30,38 @@ func _build_visual_and_shape() -> void:
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	var glb_path := model_path
+	if glb_path == "" and prop_type in ["hydrant", "trash_can", "lamppost"]:
+		var c_model := "Fire-hydrant" if prop_type == "hydrant" else ("Litter-bin" if prop_type == "trash_can" else "Street-lamp")
+		if CoastalModelLibrary.has_model("coastal", c_model):
+			var base_tf := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) if prop_type == "lamppost" else Transform3D.IDENTITY
+			var sep := {"LampHead": ["Luminaire | cast housing"], "LampLens": ["Lamp lens"]} if prop_type == "lamppost" else {}
+			var built := CoastalModelLibrary.build_lod_node(
+				"coastal", c_model, 40.0, 140.0,
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, sep, [], base_tf
+			)
+			if not built.is_empty():
+				var root_n := built["root"] as Node3D
+				if prop_type == "lamppost":
+					var lens_mat := WorldPropAssets.get_lamp_lens_mat(Color(1.0, 0.78, 0.42))
+					for gdict: Dictionary in [built["groups_near"] as Dictionary, built["groups_far"] as Dictionary]:
+						for lmi: MeshInstance3D in (gdict.get("LampLens", []) as Array):
+							lmi.material_override = lens_mat
+				add_child(root_n)
+				if prop_type == "hydrant":
+					mass = 45.0
+					shape.size = Vector3(0.42, 0.88, 0.42)
+					col.position = Vector3(0.0, 0.44, 0.0)
+				elif prop_type == "trash_can":
+					mass = 24.0
+					shape.size = Vector3(0.58, 0.96, 0.58)
+					col.position = Vector3(0.0, 0.48, 0.0)
+				else:
+					mass = 85.0
+					shape.size = Vector3(0.36, 7.1, 0.36)
+					col.position = Vector3(0.0, 3.55, 0.0)
+				col.shape = shape
+				add_child(col)
+				return
 	if glb_path == "":
 		match prop_type:
 			"rusty_car":
