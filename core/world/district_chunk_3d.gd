@@ -616,7 +616,7 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 				if _is_clear_of_roads(pp, 2.5) and _is_clear_of_airfield(pp, 10.0):
 					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, pp), 150.0)
 
-func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3]) -> void:
+func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3], part := "") -> void:
 	if _props_root == null or not is_instance_valid(_props_root):
 		return
 	var pad := maxf(box_size.x, box_size.z) * 0.5 + 2.5
@@ -625,6 +625,15 @@ func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Ve
 	var vis := VehicleVisuals.instantiate_glb(res_path)
 	if vis == null:
 		return
+	if not part.is_empty():
+		var pieces := WorldPropAssets.extract_kit_part(vis, part, box_size.x)
+		vis.free()
+		if pieces == null:
+			return
+		vis = pieces
+		box_size = vis.get_meta("part_size")
+	if res_path.ends_with("building_old_house.glb"):
+		vis.name = "HighlandsHouse"
 	vis.position = local_pos
 	vis.rotation.y = yaw
 	VehicleVisuals.apply_lod_culling(vis, 120.0 if _low_quality else 300.0, not _low_quality)
@@ -676,11 +685,12 @@ func _spawn_dynamic_kits(exclusions: Array[Vector3]) -> void:
 			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, -22.0), 0.06, exclusions)
 			_spawn_parked_bike("jawa_custom_bike", Vector3(-8.4, 0.15, 24.0), PI, exclusions)
 		"airfield":
-			_spawn_streamed_glb_prop("res://assets/buildings/building_rural_set.glb", Vector3(150.0, 0.0, 110.0), Vector3(1.26, 0.11, 1.30), 0.4, exclusions)
+			# Extract one diner at real scale instead of displaying an entire 11 cm tall sample kit.
+			_spawn_streamed_glb_prop("res://assets/buildings/building_rural_set.glb", Vector3(100.0, _sample_local_terrain_y(100.0, 130.0), 130.0), Vector3(14.0, 4.6, 7.0), 0.4, exclusions, "Rural_Diner_1_")
 			_spawn_streamed_glb_prop("res://assets/props_env/env_stylized_stones.glb", Vector3(-145.0, 0.0, 120.0), Vector3(3.04, 1.66, 10.07), 1.1, exclusions)
 		"highlands":
 			var h_kits := [
-				["res://assets/buildings/building_rural_set.glb", Vector3(72.0, 0.0, 96.0), Vector3(1.26, 0.11, 1.30), 1.2],
+				["res://assets/buildings/building_old_house.glb", Vector3(72.0, 0.0, 96.0), Vector3(7.22, 4.42, 6.83), 1.2],
 				["res://assets/props_env/env_stylized_stones.glb", Vector3(58.0, 0.0, -45.0), Vector3(3.04, 1.66, 10.07), 0.8],
 			]
 			for k: Array in h_kits:

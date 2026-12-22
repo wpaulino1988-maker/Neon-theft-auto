@@ -67,6 +67,15 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
 
 	var bonemap := {}
 	if sk != null:
+		if kind == "peter":
+			# This export puts the head 10 cm sideways in the neck's local Z axis.
+			# Correct the pose once, keeping the skin bind matrices and neck pitch intact.
+			var head := sk.find_bone("head_0121")
+			if head >= 0 and sk.get_bone_parent(head) == sk.find_bone("neck_02_0120"):
+				var offset := sk.get_bone_pose_position(head)
+				if is_equal_approx(offset.z, 0.10156766):
+					offset.z = 0.0
+					sk.set_bone_pose_position(head, offset)
 		var bones_cfg: Dictionary = cfg["bones"] as Dictionary
 		for logical: String in bones_cfg:
 			var idx := _find_bone_like(sk, str(bones_cfg[logical]))
@@ -229,7 +238,20 @@ static func prepare_pedestrian(node: Node3D) -> void:
 		inv.append(parent.inverse())
 		rest.append(parent * sk.get_bone_rest(foot).basis.get_rotation_quaternion() if foot >= 0 else Quaternion.IDENTITY)
 	fast["idxs"] = idxs
+	reset_gait(node)
+
+
+static func reset_gait(node: Node3D) -> void:
+	var fast := _get_anim_fast(node)
 	fast["pose"] = PackedFloat32Array(Gaits.IDLE_LOOP[0])
+	fast["last_speed"] = 0.0
+	fast["transition"] = 0.0
+
+
+# Stop on the last sample rather than wrapping a one-shot back to its first pose.
+static func animate_once(node: Node3D, clip: Array, progress: float, elapsed: float) -> void:
+	var phase := TAU * clampf(progress, 0.0, 1.0) * (clip.size() - 1) / clip.size()
+	animate_clip(node, clip, phase, elapsed)
 
 
 static func animate_pedestrian(node: Node3D, phase: float, speed: float, formal: bool, elapsed: float) -> void:
@@ -244,6 +266,20 @@ static func animate_pedestrian(node: Node3D, phase: float, speed: float, formal:
 		clip = Gaits.SPRINT_LOOP
 	elif speed > 2.4:
 		clip = Gaits.JOG_FWD_LOOP
+	var previous: float = fast["last_speed"]
+	fast["last_speed"] = speed
+	if (previous < 0.15) != (speed < 0.15):
+		fast["transition"] = 0.24
+		fast["transition_speed"] = maxf(speed, previous)
+	var remaining: float = fast["transition"]
+	if remaining > 0.0:
+		fast["transition"] = maxf(0.0, remaining - elapsed)
+		if float(fast["transition_speed"]) > 4.6:
+			var entry: Array = Gaits.SPRINT_START if speed >= 0.15 else Gaits.SPRINT_STOP
+			animate_once(node, entry, 1.0 - remaining / 0.24, elapsed)
+			return
+		# Walk and jog keep their distance-driven foot phase and ease into or out of idle.
+		elapsed *= lerpf(0.25, 1.0, 1.0 - remaining / 0.24)
 	_play_clip(node, fast, clip, phase, elapsed)
 
 
@@ -275,6 +311,10 @@ static func _play_clip(node: Node3D, fast: Dictionary, clip: Array, phase: float
 		var q := Quaternion(axis, pose[i])
 		if i == 6 or i == 7:
 			q = q * (fast["q_arm_r_down" if i == 6 else "q_arm_l_down"] as Quaternion)
+		elif i == 2 or i == 3:
+			# Elbows inherit the shoulder's T-pose correction. Bend around the lowered axis.
+			var down: Quaternion = fast["q_arm_r_down" if i == 2 else "q_arm_l_down"]
+			q = down.inverse() * q * down
 		sk.set_bone_pose_rotation(idxs[i], inv[i] * q * rest[i])
 	node.position = Vector3(pose[11], pose[10], 0.0)
 	node.rotation.y = pose[12] * 0.8

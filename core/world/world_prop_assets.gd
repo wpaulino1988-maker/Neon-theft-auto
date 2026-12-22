@@ -188,12 +188,53 @@ static func _resolve_override_mat(mesh_name: String, base_mat: Material, lamp_co
 		return get_umbrella_fabric_mat()
 	return base_mat
 
+# Kit exports store multiple props in one scene, offset from its origin.
+# Keep shared meshes and their material slots, then center the chosen part at ground level.
+static func extract_kit_part(root: Node3D, prefix: String, width: float) -> Node3D:
+	var result := Node3D.new()
+	result.name = prefix.trim_suffix("_")
+	var bounds := AABB()
+	for node in root.find_children(prefix + "*", "MeshInstance3D", true, false):
+		var source := node as MeshInstance3D
+		if source.mesh == null:
+			continue
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = source.mesh
+		mesh.material_override = source.material_override
+		for surface in source.get_surface_override_material_count():
+			mesh.set_surface_override_material(surface, source.get_surface_override_material(surface))
+		var tf := source.transform
+		var parent := source.get_parent()
+		while parent != root:
+			if parent is Node3D:
+				tf = (parent as Node3D).transform * tf
+			parent = parent.get_parent()
+		mesh.transform = tf
+		var box := tf * mesh.get_aabb()
+		bounds = box if result.get_child_count() == 0 else bounds.merge(box)
+		result.add_child(mesh)
+	if bounds.size.x < 0.001:
+		result.free()
+		return null
+	var base := bounds.get_center()
+	base.y = bounds.position.y
+	var scale_factor := width / bounds.size.x
+	for child in result.get_children():
+		var piece := child as MeshInstance3D
+		piece.position -= base
+		piece.transform = piece.transform.scaled(Vector3.ONE * scale_factor)
+	result.set_meta("part_size", bounds.size * scale_factor)
+	return result
+
+
 static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.42)) -> Array[Dictionary]:
 	var cache_key := "%s|%d" % [asset_name, lamp_color.to_rgba32()]
 	if _submesh_cache.has(cache_key):
 		return _submesh_cache[cache_key] as Array[Dictionary]
 	var out: Array[Dictionary] = []
 	var path := PROPS_DIR + asset_name + ".glb"
+	if asset_name == "city_hydrant":
+		path = "res://assets/props_env/prop_city_collection_vol1.glb"
 	if not ResourceLoader.exists(path):
 		_submesh_cache[cache_key] = out
 		return out
@@ -202,6 +243,10 @@ static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.4
 		_submesh_cache[cache_key] = out
 		return out
 	var inst := packed.instantiate()
+	if asset_name == "city_hydrant" and inst is Node3D:
+		var part := extract_kit_part(inst as Node3D, "FireHydrant_", 0.42)
+		inst.free()
+		inst = part
 	if inst != null:
 		_collect(inst, Transform3D.IDENTITY, true, lamp_color, out, asset_name)
 		inst.free()

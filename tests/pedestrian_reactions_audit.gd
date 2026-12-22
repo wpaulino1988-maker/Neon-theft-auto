@@ -31,6 +31,12 @@ func _ready() -> void:
 	_check(near_civ._flee_timer > 0.0 and far_civ._flee_timer > 0.0, "explosion should scatter both civilians within 55 m")
 	_check(mgr.panic_at(Vector3(500.0, 0.0, 500.0), 10.0) == 0, "panic far from everyone should move nobody")
 
+	near_civ._flee_timer = 0.0
+	mgr.panic_at(Vector3.ZERO, 10.0, true)
+	_check(near_civ._reaction == Human.Gaits.DUCK and near_civ._reaction_left > 0.0, "low plane starts a duck")
+	near_civ.reset_pooled_state()
+	_check(near_civ._reaction.is_empty() and near_civ._reaction_left == 0.0, "reused pedestrian clears reaction")
+
 	# Density: inject one district so the lookup has something to find.
 	var saved: Array[Dictionary] = WorldRegistry.districts.duplicate()
 	WorldRegistry.districts.clear()

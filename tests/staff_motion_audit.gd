@@ -6,7 +6,7 @@ extends Node3D
 ## 32 samples of 13 channels. Failures print "Assertion failed: ...".
 
 const Gaits := preload("res://scripts/pedestrian_clips.gd")
-const EXPECTED_CHECKS := 28
+const EXPECTED_CHECKS := 29
 
 var _failures := 0
 var _checks := 0
@@ -52,6 +52,8 @@ func _audit_clip_lookup() -> void:
 	var talk_clip: Array = StaffMotions.resolve_clip(StaffMotions.TALK)
 	var want: Array = (Gaits as Script).get_script_constant_map().get("TALK_LOOP", Gaits.IDLE_LOOP)
 	_check(talk_clip == want, "talk plays TALK_LOOP when it exists and the idle clip until then")
+	_check(StaffMotions.has_clip(StaffMotions.HANDS_UP) and StaffMotions.has_clip(StaffMotions.COWER)
+			and StaffMotions.has_clip(StaffMotions.LEAN), "alarm and counter poses have dedicated clips")
 	var fake_talk := [[1.0]]
 	var fake := {"IDLE_LOOP": [[0.0]], "TALK_LOOP": fake_talk}
 	_check(StaffMotions.resolve_clip(StaffMotions.TALK, fake) == fake_talk, "an added TALK_LOOP is picked up by name")

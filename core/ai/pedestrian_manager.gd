@@ -64,11 +64,13 @@ func _on_crime_committed(crime_type: StringName, world_pos: Vector3, _severity: 
 
 
 ## Civilians within radius run from the spot; cops stand their ground.
-func panic_at(origin: Vector3, radius: float) -> int:
+func panic_at(origin: Vector3, radius: float, flyover := false) -> int:
 	var r2 := radius * radius
 	var count := 0
 	for p in _peds:
 		if is_instance_valid(p) and p.is_civilian and p.global_position.distance_squared_to(origin) <= r2:
+			if flyover:
+				p.duck_for_flyover()
 			p.alert_flee(origin)
 			count += 1
 	return count
@@ -140,7 +142,7 @@ func _process(delta: float) -> void:
 		_flyover_timer = 0.0
 		var pawn := GameSession.active_pawn as Node3D
 		if low_flyover(pawn):
-			flyover_scares += panic_at(pawn.global_position, FLYOVER_RADIUS_M)
+			flyover_scares += panic_at(pawn.global_position, FLYOVER_RADIUS_M, true)
 	_lod_timer += delta
 	_timer += delta
 	if _timer >= 1.5:

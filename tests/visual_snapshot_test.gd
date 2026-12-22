@@ -1018,6 +1018,12 @@ func _check_player_spawn_pose(player: PlayerController) -> void:
 	var bm: Dictionary = rig.get_meta("bonemap", {}) as Dictionary
 	if sk == null:
 		return
+	var head := sk.find_bone("head_0121")
+	var neck := sk.find_bone("neck_02_0120")
+	if head >= 0 and neck >= 0:
+		var delta := sk.get_bone_global_pose(head).origin - sk.get_bone_global_pose(neck).origin
+		var lateral := (Human._skel_to_model_basis(sk, rig) * delta).x
+		_check(absf(lateral) < 0.01, "Player head is off the neck centerline by %.3f m" % lateral)
 	var angles: Dictionary = {}
 	for side_key: String in ["upperarm_l", "upperarm_r"]:
 		var bname := str(bm.get(side_key, ""))

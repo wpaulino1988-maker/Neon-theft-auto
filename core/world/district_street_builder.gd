@@ -256,6 +256,10 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 								var bench_yaw := (0.0 if side > 0.0 else PI) if is_ew else (PI * 0.5 if side < 0.0 else -PI * 0.5)
 								if chunk._is_prop_spot_valid(bench_pos, 2.6, 1.0, chunk._exclusions):
 									chunk._push_world_prop("street_bench", Transform3D(Basis(Vector3.UP, bench_yaw), bench_pos), 130.0)
+					if t_idx == 0 and not chunk._low_quality:
+						var hydrant := Vector3(dir_s * (t_pos - 6.0), 0.24, side * lamp_offset)
+						if chunk._is_prop_spot_valid(hydrant, 2.5, 1.0, chunk._exclusions):
+							chunk._push_world_prop("city_hydrant", Transform3D(Basis.IDENTITY, hydrant), 48.0)
 					var is_cyan_lamp := (t_idx % 3 == 0)
 					var l_col := Color(0.28, 0.90, 1.0) if is_cyan_lamp else Color(1.0, 0.80, 0.48)
 					var lp_ew := Vector3(dir_s * (t_pos - 12.0), 0.24, side * lamp_offset)

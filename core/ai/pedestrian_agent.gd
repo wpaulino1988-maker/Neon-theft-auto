@@ -38,6 +38,9 @@ var _walk_speed := 1.85
 var hurry := 1.0
 var _formal_walk := false
 var _anim_elapsed := 0.0
+var _reaction: Array = []
+var _reaction_left := 0.0
+const REACTION_SECONDS := 0.38
 var _target := Vector3.ZERO
 var _home := Vector3.ZERO
 var _phase := 0.0
@@ -156,6 +159,10 @@ func set_ai_lod(tier: int) -> void:
 
 
 func reset_pooled_state() -> void:
+	_reaction = []
+	_reaction_left = 0.0
+	if _visual != null:
+		Human.reset_gait(_visual)
 	_retarget_wait = 0.0
 	_state = PedState.PATROL
 	_tumble_vel = Vector3.ZERO
@@ -332,6 +339,12 @@ func _check_car_spotter() -> void:
 	_spot_cooldown = 14.0
 	_set_phone_visible(true)
 
+func duck_for_flyover() -> void:
+	if _flee_timer <= 0.0 and _dodge_timer <= 0.0:
+		_reaction = Human.Gaits.DUCK
+		_reaction_left = REACTION_SECONDS
+
+
 func alert_flee(threat_pos: Vector3) -> void:
 	_spot_timer = 0.0
 	_spot_target = null
@@ -490,6 +503,7 @@ func _check_oncoming_vehicles() -> void:
 	var best_d2: float = ONCOMING_RANGE_M * ONCOMING_RANGE_M
 	var chosen_dir: Vector3 = Vector3.ZERO
 	var threat_pos: Vector3 = Vector3.ZERO
+	var bike_threat := false
 
 	for v: Node3D in WorldRegistry.active_vehicles:
 		if not is_instance_valid(v):
@@ -520,9 +534,13 @@ func _check_oncoming_vehicles() -> void:
 		var away_sign: float = 1.0 if to_npc.dot(right_v) >= 0.0 else -1.0
 		chosen_dir = (right_v * away_sign + veh_dir * 0.15).normalized()
 		threat_pos = v.global_position
+		bike_threat = v is BikeVehicle
 		best_d2 = d2
 
 	if chosen_dir != Vector3.ZERO:
+		if _dodge_timer <= 0.0:
+			_reaction = Human.Gaits.SIDESTEP if bike_threat else Human.Gaits.FLINCH
+			_reaction_left = REACTION_SECONDS
 		_dodge_dir = chosen_dir
 		_dodge_timer = 0.9
 		alert_flee(threat_pos)
@@ -590,6 +608,7 @@ func _physics_process(delta: float) -> void:
 	if _state == PedState.LETHAL_TUMBLE:
 		_step_tumble(delta, true)
 		return
+	_reaction_left = maxf(0.0, _reaction_left - delta)
 	if _state == PedState.KNOCKDOWN_RECOVER:
 		_step_tumble(delta, false)
 		return
@@ -772,5 +791,8 @@ func _physics_process(delta: float) -> void:
 		if d2 <= max_anim_sq:
 			_anim_tick = (_anim_tick + 1) % 2
 			if d2 <= full_anim_sq or _anim_tick == 0:
-				Human.animate_pedestrian(_visual, _phase, actual, _formal_walk, _anim_elapsed)
+				if _reaction_left > 0.0:
+					Human.animate_once(_visual, _reaction, 1.0 - _reaction_left / REACTION_SECONDS, _anim_elapsed)
+				else:
+					Human.animate_pedestrian(_visual, _phase, actual, _formal_walk, _anim_elapsed)
 				_anim_elapsed = 0.0
