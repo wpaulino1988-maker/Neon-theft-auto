@@ -120,10 +120,15 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - New guard rails at the ring highway stop by the Lookout, the Highlands joint (-220, -475) and the Black Sand junction (-108, -707); turn through each in a car, a truck and the bus and check nothing scrapes a rail.
    - Check the other moved stops look right: Canyon Dust car wash (moved 60 m), Northgate gas (40 m), Afterhours Neon Liquor (42 m), Westgate Liquor, Summit Foothill and Runway Approach pit stops, Salt-Spray car wash.
    - Crash into any guard rail from the road side and from the field side: both now stop the car.
+9. **Demo fixes from the first PC play (new 2026-12-22):**
+   - Police: get a star in the open, then drive off. Called-in cruisers now head for you instead of the empty crime scene, officers see you from 65 m and cruisers from 115 m.
+   - Crossings: drive between two traffic cars, or let one box you in, and check your car is never thrown into the air.
+   - Helicopter: sit in it on the pad without touching the stick. It stays put and takes off cleanly once you climb.
+   - South Beach jetty: the speedboat, jetski and submarine sit bow out to sea. Take the speedboat straight out without hitting the jetski, and get out of each boat onto the dock.
+   - Start point: New Game and a respawn put you on the sidewalk beside the Downtown avenue (about 9 m east of the old spot), not in its traffic.
 
 ## 7. Decisions waiting for Will
 
-- A walk key for the keyboard: keys always jog.
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
 - The look of damage smoke, bent wheels and spray.
@@ -131,13 +136,6 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Sidewalks are about 26% darker than intended; an optional tint is in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff`.
 - Bigger storm waves on screen (needs a denser water mesh and an FPS number; today the physics waves are larger than the picture).
 - Local streets for Harbor and Estates, which have none now.
-
-9. **Demo fixes from the first PC play (new 2026-12-22):**
-   - Police: get a star in the open, then drive off. Called-in cruisers now head for you instead of the empty crime scene, officers see you from 65 m and cruisers from 115 m.
-   - Crossings: drive between two traffic cars, or let one box you in, and check your car is never thrown into the air.
-   - Helicopter: sit in it on the pad without touching the stick. It stays put and takes off cleanly once you climb.
-   - South Beach jetty: the speedboat, jetski and submarine sit bow out to sea. Take the speedboat straight out without hitting the jetski, and get out of each boat onto the dock.
-   - Start point: New Game and a respawn put you on the sidewalk beside the Downtown avenue (about 9 m east of the old spot), not in its traffic.
 
 ## 8. Known faults
 
