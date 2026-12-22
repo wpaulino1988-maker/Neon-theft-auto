@@ -693,7 +693,9 @@ def build_bark_prompt(req: dict[str, Any]) -> str:
             sit = f"Give live radio commentary on a police chase in {district} ({stars} stars)."
         return f"{persona} Situation: {sit} Write ONE punchy spoken radio line (10 to 24 words max, no quotes, no stage directions)."
 
-    if channel == "npc_3d":
+    if channel == "npc_3d" and role == "passer_by":
+        speaker_role = "an ordinary passer-by on the street"
+    elif channel == "npc_3d":
         place = f" at {shop_name}" if shop_name else ""
         speaker_role = f"{npc_name} ({role}) working{place}"
     elif channel == "megaphone":
@@ -718,6 +720,13 @@ def build_bark_prompt(req: dict[str, Any]) -> str:
         "diner_order": "The player just ordered food and coffee at the diner counter.",
         "flight_ops": "Clearing the player's aircraft for takeoff on the runway.",
         "car_wash": "Waving the player's car into the drive-thru car wash.",
+        "ped_bumped": "The player just bumped into you on the sidewalk.",
+        "ped_near_miss": "The player's car just nearly ran you over on the sidewalk.",
+        "ped_gun_aimed": "The player is pointing a gun at you. You are scared and want to get away.",
+        "ped_witnessed_crime": "You just saw the player commit a crime right in front of you.",
+        "ped_chase_passing": "A police chase just roared past you.",
+        "ped_rain": "It just started raining and you have no umbrella.",
+        "ped_greeting": "The player is standing right in your face and will not move.",
     }
     event_desc = event_desc_map.get(event_kind, "Active street interaction.")
 

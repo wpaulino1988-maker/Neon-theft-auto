@@ -133,6 +133,7 @@ func sense_player(pawn: Node3D, on_foot: bool, aiming: bool, aim_dir: Vector3, d
 		elif wanted > 0 and d2 < CHASE_RANGE_M * CHASE_RANGE_M and now > p.sense_cooldown_until and p.memory.role == &"":
 			p.sense_cooldown_until = now + EVENT_COOLDOWN_S
 			PedReactions.start(p, PedReactions.choose(&"chase_passing", p.temperament, sqrt(d2), p.rng), pawn, ppos, &"chase_passing")
+			p.request_bark(&"chase_passing")
 		if on_foot and d2 < CLOSE_STAND_M * CLOSE_STAND_M and pvel.length() < 0.5:
 			p.close_stand_t += dt
 			if p.close_stand_t > CLOSE_STAND_S:
@@ -240,7 +241,27 @@ func witness_event(kind: StringName, pos: Vector3, source: Node3D) -> int:
 		var reaction: StringName = &"flee" if everyone_runs else PedReactions.choose(&"crime", p.temperament, sqrt(d2), p.rng)
 		PedReactions.start(p, reaction, source, pos, kind)
 		count += 1
+	if count > 0:
+		var speaker := _nearest_to_player(radius)
+		if speaker != null:
+			speaker.request_bark(&"witnessed_crime")
 	return count
+
+
+## The civilian nearest the player within radius of them (who speaks for a crowd), or null.
+func _nearest_to_player(radius: float) -> PedestrianAgent:
+	var pawn := GameSession.active_pawn as Node3D
+	if pawn == null or not is_instance_valid(pawn):
+		return null
+	var best: PedestrianAgent = null
+	var best_d2 := radius * radius
+	for p in _peds:
+		if is_instance_valid(p) and p.is_civilian and p.hp > 0.0:
+			var d2 := p.global_position.distance_squared_to(pawn.global_position)
+			if d2 < best_d2:
+				best_d2 = d2
+				best = p
+	return best
 
 
 ## Civilians within radius run from the spot; cops stand their ground.

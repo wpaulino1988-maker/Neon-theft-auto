@@ -101,6 +101,12 @@ static func on_bark_failed(mod: VoiceNpcModule, _reason: String) -> void:
 
 
 static func emit_fallback_bark(mod: VoiceNpcModule, event_kind: String, district: String, channel: String) -> void:
+	if event_kind.begins_with("ped_"):
+		# A walker's cached line missed: a ready-made walker line, only for things aimed at the player.
+		var ped_event := StringName(event_kind.substr(4))
+		if ped_event in PedBarks.AIMED_AT_PLAYER:
+			PedBarks._show_ready_made(mod, ped_event)
+		return
 	var pool_var: Variant = VoiceNpcModule.FALLBACK_BARKS.get(event_kind, VoiceRoleCatalog.ACTION_FALLBACK_BARKS.get(event_kind, []))
 	if not (pool_var is Array):
 		return

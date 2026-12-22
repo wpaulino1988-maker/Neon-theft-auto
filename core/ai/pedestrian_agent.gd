@@ -523,9 +523,9 @@ func step_aside_from(pos: Vector3) -> void:
 	request_bark(&"greeting")
 
 
-## Task 5 speaks through PedBarks; until then a no-op hook the senses call.
-func request_bark(_event: StringName) -> bool:
-	return false
+## A line from this walker (PedBarks applies Will's voice rules). True when one was shown or queued.
+func request_bark(event: StringName) -> bool:
+	return PedBarks.request(self, event) != "none"
 
 
 ## True while the phone is out (tests read this).
@@ -708,6 +708,7 @@ func _check_oncoming_vehicles() -> void:
 	var chosen_dir: Vector3 = Vector3.ZERO
 	var threat_pos: Vector3 = Vector3.ZERO
 	var bike_threat := false
+	var threat_is_player := false
 
 	for v: Node3D in WorldRegistry.active_vehicles:
 		if not is_instance_valid(v):
@@ -739,6 +740,7 @@ func _check_oncoming_vehicles() -> void:
 		chosen_dir = (right_v * away_sign + veh_dir * 0.15).normalized()
 		threat_pos = v.global_position
 		bike_threat = v is BikeVehicle
+		threat_is_player = v == GameSession.active_pawn
 		best_d2 = d2
 
 	if chosen_dir != Vector3.ZERO:
@@ -748,6 +750,8 @@ func _check_oncoming_vehicles() -> void:
 		_dodge_dir = chosen_dir
 		_dodge_timer = 0.9
 		alert_flee(threat_pos)
+		if threat_is_player:
+			request_bark(&"near_miss")
 
 
 func _compute_parked_vehicle_avoidance(desired_dir: Vector3) -> Vector3:
