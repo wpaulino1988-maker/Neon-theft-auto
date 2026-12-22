@@ -2,16 +2,18 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
-## Resume here: NPC agent, road surface (2026-12-22, 22:00Z)
+## Resume here: NPC agent, road surface (2026-12-22, 22:25Z)
 
-- **Last commits:** b495431 (stuck cruiser fix, demo chase), cecc6ad (grade breaks 6 to 3).
-- **Done:** demo chase tests (10465c7) and the stuck cruiser (b495431); road sweep `road_surface_audit`; joints (c277e3d); grade breaks 32 to 3 (b982044, 441fda4, bed31d5, 2de08f2, 6be8a0b, b375c13, cecc6ad: `RoadSpline3D._ease_grade_breaks` and `_limit_bends`, raise up to 1 m, 2 m on fill, sink up to 0.8 m on fill and 0.4 m in a shallow cutting); parked cars (fdd7173); pavement ends (39ba441, d9736c1).
+- **Last commits:** efec024 (UNDER check), b495431 (stuck cruiser fix), cecc6ad (grade breaks to 3).
+- **Done today on roads:** sweep `road_surface_audit` (11 groups, `-- --list` prints all); joints (c277e3d); grade breaks 32 to 3 (`RoadSpline3D._ease_grade_breaks`, `_limit_bends`); parked cars (fdd7173); pavement ends (39ba441, d9736c1); stuck cruiser (b495431).
 - **In the middle of:** nothing half done; no uncommitted code (no patch needed).
-- **Next, in order:**
-  1. Raised road edge a car can get under (section 8), then the 3 grade breaks left, all 0.12 to 0.13: spur_smuggler_cave (-789, 417) and the river_bridge_0 east end (-263, -360). Guards: `sidewalk_level_audit`, `road_surface_audit`, `drive_feel_audit`. Skip the old jump crest.
-  2. Two lane-edge ridges: south_haul_west by the Runway Approach Pit Stop (-410, 2.2, 365), a 0.4 m terrain gap between two ribbons 16 m west of node_0020; west_canyon_rd by the hangar (-528, 2.1, 360), the lane's side on the road's rounded edge on a bend (minor).
-  3. Lookout steps: 0.4 and 0.5 m bank walls beside the coast highway at (-603, 29, -316) and (-604, 29, -313), just off the asphalt.
-- **For lead dev:** downtown_ave_e85 (88, 2, 91) and marina_beach_ew_2 (455 to 475, 1, 517 to 523) are not grade breaks by the sweep's measure (over 0.12 change in 2 m); worth a look at what the drive flags there.
+- **Left, each written up, none blocking the demo:**
+  1. 3 grade breaks, 0.12 to 0.13, each held by a junction and the ground beside it: spur_smuggler_cave (-789, 417) leaves the flat coast road and climbs 0.17 straight away; river_bridge_0 east end crest (-263, 13, -360) sits in a cutting. Easing either needs the ground or bank moved.
+  2. Ridge by the Runway Approach Pit Stop (-411, 2.3, 365): south_haul_west turns 90 degrees onto bridge 2 within about 15 m (control points (-418, 382), (-417, 360), (-403, 360)) and its inner lane cuts the inside of that turn onto the shoulder, 0.33 m down. Sampling the road every 4 m filled it but changed the road graph at the airfield junction (node_0045, new ACROSS, STEP and GRADE spots), so it was undone. The real fix is rounding the turn, which moves the road: a decision for lead dev and Will.
+  3. Ridge on west_canyon_rd by the hangar (-528, 2.1, 360): the lane side reaches the road's rounded edge on a bend, 0.18 m. Minor.
+  4. Lookout steps (-603, 29, -316) and (-604, 29, -313): beside the coast highway's steep climb (0.24 a metre), the terrain carve takes the lowest nearby road segment's trench, so the ground just past the west shoulder foot sits 0.4 to 0.5 m under it. The shoulder was sized on the ground before the carve. Fix idea: size shoulders on the carved ground, or let the carve's trench follow the climb (`IslandTerrain3D._apply_road_carve`, the `past` term). Terrain-wide, so not tonight.
+  5. Raised road edges a car can get under (208 spots, section 8): a look decision.
+- **Next:** take these up after Will's play, decisions first.
 
 ## Resume here (lead dev, 2026-12-22, 20:40Z)
 
