@@ -222,11 +222,13 @@ func _forward(v: RigidBody3D) -> Vector3:
 
 ## Signed horizontal offset of p from the lane, + to the right of travel (outward: each
 ## lane runs 0.48 x half width right of the road centre), measured to the nearest of the
-## segments around point i (idx runs up to 5 m ahead, so the car can be two segments back).
+## segments around point i (idx runs up to 5 m ahead, so the car can be two segments back;
+## three where a lane turns hard, as at south_haul_west's end, where idx skipped a point
+## behind the bend and the car read 4.7 m off a lane it was on).
 static func _lateral(pts: PackedVector3Array, i: int, p: Vector3) -> float:
 	var best := INF
 	var signed := 0.0
-	for k: int in [i - 2, i - 1, i]:
+	for k: int in [i - 3, i - 2, i - 1, i]:
 		if k < 0 or k + 1 >= pts.size():
 			continue
 		var a := Vector2(pts[k].x, pts[k].z)
