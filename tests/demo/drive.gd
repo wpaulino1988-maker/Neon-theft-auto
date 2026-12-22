@@ -21,12 +21,21 @@ const INNER_EDGE := 1.48
 const HALF_CAR_M := 0.9
 const STALL_TICKS := 240
 const KMH := 3.6
+## What a player would call broken (Will, 2026-12-22: "The driving and roads"), measured every
+## tick and reported per run as feel metrics. A run fails on a launch, a snag or a slide.
+const LAUNCH_VY := 2.5        # m/s upward off a road that rises less than this
+const SNAG_DROP_MPS := 4.0    # speed lost within SNAG_WINDOW ticks with no brake pressed
+const SNAG_WINDOW := 15
+const SLIDE_MPS := 3.0        # sideways speed with the wheel nearly straight
+const SLIDE_STEER := 0.25
+const SHAKE_RAD_S := 1.2      # roll or pitch rate with the wheel nearly straight
 
 var _report: Report
 var _main: MainBootstrapper
 var _atmo: Node = null
 var _wet := 0.0
 var _trace := OS.get_environment("DRIVE_TRACE") == "1"
+var _cruise := CRUISE_MPS
 ## Called every physics tick of a drive with the vehicle (the camera stage samples here).
 var tick_hook: Callable
 
@@ -48,10 +57,25 @@ func run(main: MainBootstrapper, report: Report) -> void:
 	await _check_flip("scooter", -PI * 0.5, BikeVehicle.BIKE_DOWN_UP_Y)
 	var only := OS.get_environment("DRIVE_ROADS").strip_edges()
 	var roads: PackedStringArray = only.split(",", false) if only != "" else PackedStringArray(ROADS)
+	if only == "all": # every road with a lane each way
+		roads = PackedStringArray()
+		for lane: Dictionary in WorldRegistry.road_lanes:
+			var id := str(lane.get("id", ""))
+			if id.ends_with("_fwd") and not _lane(id.trim_suffix("_fwd") + "_rev").is_empty():
+				roads.append(id.trim_suffix("_fwd"))
 	var model := OS.get_environment("DRIVE_MODEL").strip_edges()
 	if model == "":
 		model = "bmw_e34"
-	for wet: float in [0.0, 1.0]:
+	var cruise_env := OS.get_environment("DRIVE_CRUISE").to_float()
+	if cruise_env > 0.0:
+		_cruise = cruise_env
+	var wets: Array[float] = [0.0, 1.0]
+	match OS.get_environment("DRIVE_WET"):
+		"dry":
+			wets = [0.0]
+		"wet":
+			wets = [1.0]
+	for wet: float in wets:
 		_wet = wet
 		for road: String in roads:
 			for suffix: String in ["_fwd", "_rev"]:
@@ -225,7 +249,7 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 	var pts: PackedVector3Array = lane["points"]
 	var width := float(lane.get("width", 7.0))
 	var limit := float(lane.get("speed_limit", CRUISE_MPS))
-	var cruise := minf(CRUISE_MPS, limit if limit > 1.0 else CRUISE_MPS)
+	var cruise := _cruise if _cruise != CRUISE_MPS else minf(CRUISE_MPS, limit if limit > 1.0 else CRUISE_MPS)
 	# Total length, cut at MAX_RUN_M.
 	var end_i := pts.size() - 1
 	var run_len := 0.0
@@ -259,6 +283,11 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 	var ticks := 0
 	var max_ticks := int((run_len / 8.0 + 40.0) * 60.0)
 	var lat_a := LAT_ACCEL_WET if _wet > 0.5 else LAT_ACCEL_DRY
+	var feel := {"launch_vy": 0.0, "snag_mps": 0.0, "slide_mps": 0.0, "shake_rad_s": 0.0, "air_ticks": 0}
+	var feel_at := {}
+	var spd_hist: Array[float] = []
+	var braking := 0
+	var last_steer := 0.0
 	while ticks < max_ticks:
 		_hold_wetness()
 		await tree.physics_frame
@@ -280,6 +309,8 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 			tick_hook.call(v)
 		if _trace and ticks % 15 == 0:
 			print("[DRIVE] trace %s t=%.2f idx=%d kmh=%.1f p=%s up=%.2f lat=%.2f touching=%s" % [case, ticks / 60.0, idx, spd * KMH, str(p.round()), v.global_basis.y.y, _lateral(pts, idx, p), _touching(v)])
+		if ticks > 90:
+			_feel_tick(v, pts, idx, spd, last_steer, braking > 0, spd_hist, feel, feel_at)
 		var lat := _lateral(pts, idx, p)
 		if absf(lat) > absf(worst_lat):
 			worst_lat = lat
@@ -312,6 +343,7 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 		var ang := fwd.signed_angle_to(to_t, Vector3.UP) # + = target to the left
 		var steer := clampf(-ang * 2.2, -1.0, 1.0) # + = steer right
 		_steer(steer)
+		last_steer = steer
 		# Speed: slow for the sharpest bend from just behind the car (it may still be in the
 		# corner idx has run ahead of) to 50 m ahead.
 		var k := maxi(idx - 2, 0)
@@ -329,12 +361,24 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 		if max_turn > 0.0001:
 			target = minf(target, sqrt(lat_a / max_turn))
 		target = maxf(target, 5.0)
+		braking = 20 if spd > target + 2.5 else maxi(braking - 1, 0) # the brake's effect lingers a little
 		_throttle(spd, target)
 	_release_all()
 	var reached := bad == "" and ticks < max_ticks
 	if bad == "" and not reached:
 		bad = "did not reach the end in %.0f s (got to point %d of %d)" % [max_ticks / 60.0, idx, end_i]
 	print("[DRIVE] %s %s" % [case, JSON.stringify({"m": run_len, "s": ticks / 60.0, "top_kmh": top * KMH, "worst_lat_m": worst_lat, "worst_at": worst_at, "half_width_m": width, "fault": bad})])
+	print("[FEEL] %s %s %s" % [case, JSON.stringify(feel), JSON.stringify(feel_at)])
+	var feel_bad := ""
+	if float(feel["launch_vy"]) > LAUNCH_VY:
+		feel_bad += " launched %.1f m/s at %s;" % [feel["launch_vy"], feel_at.get("launch_vy", "")]
+	if float(feel["snag_mps"]) > SNAG_DROP_MPS:
+		feel_bad += " snagged, lost %.1f m/s at %s;" % [feel["snag_mps"], feel_at.get("snag_mps", "")]
+	if float(feel["slide_mps"]) > SLIDE_MPS:
+		feel_bad += " slid %.1f m/s sideways at %s;" % [feel["slide_mps"], feel_at.get("slide_mps", "")]
+	if float(feel["shake_rad_s"]) > SHAKE_RAD_S:
+		feel_bad += " shook %.1f rad/s at %s;" % [feel["shake_rad_s"], feel_at.get("shake_rad_s", "")]
+	_report.check(feel_bad == "", "drive.feel", case + feel_bad)
 	_report.check(bad == "", "drive.run", case + " " + bad, {"tick": ticks, "x": v.global_position.x if is_instance_valid(v) else 0.0, "z": v.global_position.z if is_instance_valid(v) else 0.0})
 	if is_instance_valid(v):
 		if _main.player.current_vehicle == v:
@@ -346,6 +390,37 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 		_main.player.current_vehicle = null
 	await tree.physics_frame
 	await tree.physics_frame
+
+
+## One tick of the feel metrics: the worst launch, snag, slide and shake of the run, with where.
+func _feel_tick(v: RigidBody3D, pts: PackedVector3Array, idx: int, spd: float, steer: float, braking: bool,
+		spd_hist: Array[float], feel: Dictionary, feel_at: Dictionary) -> void:
+	var where := "point %d (%s) %.0f km/h, touching %s" % [idx, str(v.global_position.round()), spd * KMH, _touching(v)]
+	var seg := pts[idx] - pts[idx - 1]
+	var rise := absf(seg.y) / maxf(Vector2(seg.x, seg.z).length(), 0.1) * spd # the road's own climb rate
+	var vy := v.linear_velocity.y - rise
+	if vy > float(feel["launch_vy"]):
+		feel["launch_vy"] = vy
+		feel_at["launch_vy"] = where
+	spd_hist.append(spd)
+	if spd_hist.size() > SNAG_WINDOW:
+		spd_hist.pop_front()
+	if not braking and spd_hist.size() == SNAG_WINDOW:
+		var drop := spd_hist[0] - spd
+		if drop > float(feel["snag_mps"]):
+			feel["snag_mps"] = drop
+			feel_at["snag_mps"] = where
+	var right := v.global_basis.x.slide(Vector3.UP).normalized()
+	if absf(steer) < SLIDE_STEER:
+		var side := absf(v.linear_velocity.dot(right))
+		if side > float(feel["slide_mps"]):
+			feel["slide_mps"] = side
+			feel_at["slide_mps"] = where
+		var fwd_axis := v.global_basis.z.normalized()
+		var rate := maxf(absf(v.angular_velocity.dot(fwd_axis)), absf(v.angular_velocity.dot(v.global_basis.x.normalized())))
+		if rate > float(feel["shake_rad_s"]):
+			feel["shake_rad_s"] = rate
+			feel_at["shake_rad_s"] = where
 
 
 ## Names of what the car is pressed against, for the fault message.

@@ -4,8 +4,8 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## 0. Who's working on what (2026-12-22)
 
-- **Lead dev (cloud):** the demo slice ([plan](docs/superpowers/plans/2026-12-22-demo-slice.md)): gameplay half landed (`58a9b20`, `9f2d7f5`); now the look half (plaza and avenue dressing, the route's car models, dusk light on the route, Harbor and South Beach on the route, the chase HUD). Owns `core/demo/` and the police on-water rule.
-- **NPC agent (cloud, demo):** testing demo gameplay items 3 to 5 (getting wanted, the chase on the route, the ways out) and any police code fix they need. Chase, sight (115 m) and 12 s caller values stay until Will judges the getaway tonight.
+- **Lead dev (cloud):** how vehicles drive (Will, 2026-12-22: "The driving and roads"): steering, grip, braking, slides, landings, kerbs and collisions, reversing, pad input and the driving camera, for every car and bike. Scripted runs over the real roads with feel checks; handling numbers go to Decisions for Will. Also owns `core/demo/` (the demo slice; plaza dressing once the PC pictures land).
+- **NPC agent (cloud):** demo gameplay tests (getting wanted, the chase on the route, the ways out) and any police fix they need; then the road surface (gaps, steps, seams, bad junctions, props in the road), including the Lookout forecourt bank steps and the big gaps listed in section 8. Road faults found by others go in section 8 with coordinates.
 - **PC session (Will's PC):** playing the demo in the real window, fixing the raised leg on the man in the white T-shirt, and the walker art (crouch, phone, bench, umbrella). Night brightness, the police getaway and crouch are Will's to judge tonight.
 
 Rules: one owner for each job. Pull and read this list before starting anything. A bug found in someone else's area goes to its owner, not fixed by you. New jobs are given out by the coordinating chat, which updates the owners here. Each session removes its own line when done.
