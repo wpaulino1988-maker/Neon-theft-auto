@@ -111,8 +111,41 @@ func _ready() -> void:
 	_r["wind_drift_10s_m"] = wind_drift
 	_r["wind_speed_after_10s"] = h3.velocity.x
 	_check(wind_drift > 15.0 and h3.velocity.x > 4.0 and h3.velocity.x < 8.5, "an 8 m/s wind carries a hands-off hover with it (%.0f m in 10 s, now %.1f m/s)" % [wind_drift, h3.velocity.x])
-	WorldRegistry.wind_velocity = Vector3.ZERO
 	h3.queue_free()
+
+	# Demo play 2026-12-22: parked on the ground in the same wind, hands off, it stays put.
+	var pad := StaticBody3D.new()
+	var pcs := CollisionShape3D.new()
+	var pbs := BoxShape3D.new()
+	pbs.size = Vector3(60.0, 1.0, 60.0)
+	pcs.shape = pbs
+	pad.add_child(pcs)
+	add_child(pad)
+	pad.global_position = Vector3(300.0, -0.5, 0.0)
+	var h4 := VehicleSpawner.spawn(self, "helicopter", Vector3(300.0, 1.5, 0.0), 0.0) as HelicopterVehicle
+	for i in 90:
+		await get_tree().physics_frame # settles onto the pad with nobody aboard
+	var d4 := Node3D.new()
+	add_child(d4)
+	h4.enter_seat(d4)
+	for i in 60:
+		await _tick(h4, 0.0)
+	var g0 := h4.global_position
+	for i in 420:
+		await _tick(h4, 0.0)
+	var ground_slide := Vector2(h4.global_position.x - g0.x, h4.global_position.z - g0.z).length()
+	_r["ground_slide_7s_m"] = ground_slide
+	_check(ground_slide < 0.5, "a parked helicopter stays put in an 8 m/s wind (slid %.1f m in 7 s)" % ground_slide)
+	# Lifting off: climb takes it off the skids, and then the wind carries it.
+	for i in 240:
+		_cmd.reset()
+		_cmd.trigger_r = 1.0
+		h4.apply_pawn_input(_cmd, 1.0 / 60.0)
+		await get_tree().physics_frame
+	_check(h4.global_position.y > g0.y + 5.0, "it still lifts off from the ground (%.1f m up)" % (h4.global_position.y - g0.y))
+	WorldRegistry.wind_velocity = Vector3.ZERO
+	h4.queue_free()
+	pad.queue_free()
 
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused

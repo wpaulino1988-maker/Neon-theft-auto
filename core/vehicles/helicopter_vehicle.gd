@@ -30,6 +30,10 @@ const TILT_RESPONSE := 3.0 # 1/s, how fast the body follows the stick
 const HOVER_ASSIST := 0.35 # stick let go: the body leans back a little against the drift
 const THRUST_GAIN := 3.5 # game value: real rotor thrust at this tilt would take far longer to get going
 const G := 9.81
+## On its skids and not lifting off, it stays put: no wind drift and no sliding on the stick
+## (demo play 2026-12-22: wind slid a parked helicopter 30 m in 7 s before takeoff).
+const SKID_GRIP := 14.0 # m/s per second of braking from the skids
+const LIFT_OFF_CLIMB := 0.05
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -244,14 +248,23 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	var fwd := Vector3(sin(_yaw), 0.0, cos(_yaw))
 	var right := fwd.cross(Vector3.UP)
 	var h := Vector3(velocity.x, 0.0, velocity.z)
-	# The air moves with the wind (Task 1.15): drag works against the air, so a hover drifts with it.
-	var wind := WorldRegistry.wind_velocity
-	var air := h - Vector3(wind.x, 0.0, wind.z)
-	var acc := tilt_step(Vector2(pitch_in, strafe_in), Vector2(air.dot(fwd), air.dot(right)), delta)
-	h += (fwd * acc.x + right * acc.y) * delta
+	# Hands-off holds height, so a parked helicopter never presses on the floor: look just below.
+	var on_skids := climb_in < LIFT_OFF_CLIMB and (is_on_floor() or test_move(global_transform, Vector3.DOWN * 0.35))
+	if on_skids:
+		# On the skids: they grip the ground, and the body sits level.
+		h = h.move_toward(Vector3.ZERO, SKID_GRIP * delta)
+		tilt = tilt.lerp(Vector2.ZERO, 1.0 - exp(-TILT_RESPONSE * delta))
+	else:
+		# The air moves with the wind (Task 1.15): drag works against the air, so a hover drifts with it.
+		var wind := WorldRegistry.wind_velocity
+		var air := h - Vector3(wind.x, 0.0, wind.z)
+		var acc := tilt_step(Vector2(pitch_in, strafe_in), Vector2(air.dot(fwd), air.dot(right)), delta)
+		h += (fwd * acc.x + right * acc.y) * delta
 	velocity.x = h.x
 	velocity.z = h.z
 	velocity.y = lerpf(velocity.y, climb_in * max_climb_speed, 3.2 * delta)
+	if on_skids:
+		velocity.y = minf(velocity.y, -0.5) # stay planted on the skids
 
 	_visual.rotation.x = tilt.x
 	_visual.rotation.z = tilt.y + yaw_in * 0.12
