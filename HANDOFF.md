@@ -5,12 +5,10 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 ## In progress (2026-12-22)
 
 - `origin/main` is `304436a`. Later commits are local; ask Will before pushing (the repo is public).
-- **Smoke and spray: done and reviewed, uncommitted.** Commit it together with the crash damage work (they share `damage_visuals_audit`). Heavy smoke may cost about 2 ms on Medium: check with fps_gate.
-- **Two agents still edit this checkout**, uncommitted: repair colours plus crash damage plus review finding 2; script speed. Review each diff before committing.
-- Overnight order: those two reviews, grass Task 1 of the vegetation plan (Medium and up only; Low waits for Will), all audits, visual test, FPS Low and Medium, cloud branches, commit. Do not push.
-- **Three cloud sessions** push branches named `claude/*`: walking (Tasks 2.1, 2.2), police tactics (3.4), road and sidewalk gaps. Merge only after testing here with the real assets.
-- Review findings (`docs/reviews/2026-12-22-review.md`): all fixed except 2 (a menu at speed counts as a crash), which the repair agent has. New Game is in the pause menu (finding 5).
-- Trees and boulders are solid (`solid_scenery.gd`, `solid_scenery_audit`). Two roads were blocked by cliffs and are open again. Not seen on screen yet. The Shipwreck Cove road still runs about 85 m past the cove; not looked into.
+- **Built overnight, committed here, not played:** crash damage for cars and bikes (free below about 22 km/h of lost speed, numbers at the top of `crash_damage.gd`), New Game in the pause menu, per-slot upgrades, solid trees and boulders, better smoke and spray, repairs that keep colours, fewer hitches, all nine review findings (`docs/reviews/2026-12-22-review.md`).
+- **Cloud branches, waiting for Will's OK to merge:** police tactics (`claude/tender-johnson-oybo3b`: 57/57 audits with the real assets, chase FPS unchanged), walking (`claude/quirky-brown-ocih5g`), road and sidewalk gaps (`claude/trusting-fermi-9r3k3g`).
+- **Batches and view distance:** Godot counts a batch's range from its middle, so wide batches hid grass, and solid trees, beside the player. Fixed (`cell_size_for`); grass and bushes on Low wait for Will (vegetation decision 4).
+- The Shipwreck Cove road runs about 85 m past the cove into the sea; not looked into.
 - **Next model step:** `docs/superpowers/plans/2026-12-22-vegetation.md`. Will has only decided on solid trees; decisions 2 to 6 there are open.
 
 ## Where things stand
@@ -23,11 +21,11 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 
 ## Checks on this PC (Radeon integrated, Godot 4.7.2)
 
-- All 50 headless audits pass with everything merged. `vehicle_edge_audit` failed once under load: boat waves ran on the wall clock. They now run on physics time and repeat exactly.
+- All 56 headless audits pass. `vehicle_edge_audit` failed once under load: boat waves ran on the wall clock. They now run on physics time and repeat exactly.
 - Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken; pictures of all 30 imported vehicles look right.
 - New prop GPU cost on Medium: 0.35 ms average, 0.87 ms worst view (limits 0.50 and 1.00).
-- FPS Low 1600x900 calm: 60/60/60. The gate still fails Downtown on p95 (24.5 ms against 20).
-- FPS Medium 1920x1080 chase: 42/45/43 with everything merged. The code before the review fixes gave 40 Downtown the same evening; an earlier run gave 59, so this PC varies a lot. Will: Medium is not expected to pass on this laptop.
+- FPS Low 1600x900 calm: 60/60/60, but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen (18.6 ms in draw and present, 5 ms of GPU work): pacing of driver or window, not a slow game.
+- FPS Medium 1920x1080 chase: 49/60/54, no graphics errors (42/45/43 the evening before). Will: Medium is not expected to pass on this laptop.
 
 ## Traps
 
@@ -43,9 +41,7 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 - Voice sidecar shutdown now ends its whole process tree; needs a manual test with the models installed.
 - The dumpster texture carries a real company's logo and phone number, and the shop photos are private: replace before distribution.
 - The outer west arm climbs up to 0.6 m above its sidewalk (no kerb bays there). Sidewalks are about 26% darker than intended; optional tint in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff` needs Will's eye.
-- Look, for Will: the water spray is barely visible on Medium, and heavy smoke breaks into separate puffs while driving.
-- Crashes cost boats and planes health but not cars and bikes, so a crash alone never makes a car smoke. No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look.
-- `repair_full()` probably strips the colour of code-built boats (reported from reading, not checked).
+- No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look. Shop paint on code-built cars and bikes stays hidden behind their own material.
 
 ## Preserve
 
