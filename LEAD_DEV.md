@@ -64,7 +64,11 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 - Will's standing rules: one version on main, no new branches; voice chat opt-in (a default start downloads nothing and starts no process); `llama -t 2`; hard intent rules (bribe only at 1-2 stars and affordable, let-go never above 2 stars, one discount per shop per game day at most 15%, talking never cancels an alarm or a witness call); police chase lines ready-made only, 12 s apart across all units; bark cache only for NPCs on foot while the player is on foot and not wanted, never while driving or chased; the radio AI DJ may use the model while driving when voice chat is on; anything that changes the look or feel is Will's call.
 - `tools\check.cmd -Audit` (fixed 2026-12-20 by the reviewer, not yet run on the PC): an audit that prints its own `PASS <name>` line now runs to its end (up to 240 s) and fails if that line is missing; before, a 300-frame cap cut `police_pursuit_audit` and `staff_npc_audit` off and still reported a pass. It also rescans scripts (`--import`) before the audits, so a new `class_name` from a pull is known. Every new audit prints `PASS <name>: ...` and calls `get_tree().quit()`.
 
-## Open requests (Will, 2026-12-20)
+## Open requests (Will, 2026-12-21)
+
+- Visual review and Ultra High are ready for Will to try. Compare the same street at noon and night, then check the wet crossing. Keep Ultra High manual and preserve Auto, Low, Medium and High preset budgets.
+- Hold vehicle changes, including damage visuals and spray, until Will has driven the current build. Driving feel and controller feedback still await his verdict.
+
 
 | Request | State |
 | --- | --- |

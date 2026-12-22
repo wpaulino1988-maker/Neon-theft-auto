@@ -17,7 +17,7 @@ static func compute_far_clip(quality: String) -> float:
 	match quality:
 		"low":
 			return FAR_LOW
-		"high":
+		"high", "ultra_high":
 			return FAR_HIGH
 		_:
 			return FAR_MEDIUM

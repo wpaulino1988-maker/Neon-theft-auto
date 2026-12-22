@@ -1,0 +1,114 @@
+extends Node
+## Fixed views of the actual game. See tools/look_review.ps1. No gameplay or save edits.
+const VIEWS := [
+	["avenue", Vector3(3, 3.28, 16), Vector3(3, 4, -24), 60.0],
+	["pavement", Vector3(2, 2.25, 13), Vector3(1, 1.65, 8), 48.0],
+	["bank", Vector3(-5, 3.25, 5), Vector3(-21, 5, -16), 55.0],
+	["skyline", Vector3(9, 5, 22), Vector3(16, 20, -17), 63.0],
+	["bridge", Vector3(-245, 26, -52), Vector3(-290, 5, 0), 54.0],
+	["coast", Vector3(400, 14, 470), Vector3(440, 1, 520), 55.0],
+]
+const LIGHT := [
+	["day", 11.5, "clear", 0.06],
+	["dusk", 17.55, "sunset_haze", 0.06],
+	["night", 22.5, "clear", 0.06],
+	["rain", 22.5, "rain", 0.88],
+]
+var results: Array[Dictionary] = []
+var failed := false
+
+func _ready() -> void:
+	var out := OS.get_environment("SNAP_DIR")
+	var quality := OS.get_environment("LOOK_QUALITY")
+	if out.is_empty() or quality not in ["low", "medium", "high", "ultra_high"]:
+		push_error("Use tools/look_review.ps1")
+		get_tree().quit(1)
+		return
+	SettingsManager.graphics_quality = quality
+	SettingsManager.window_mode = "windowed"
+	SettingsManager.apply_all()
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+	seed(41729)
+	GameSession.godmode = true
+	var world := (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(world)
+	for i in 40:
+		await get_tree().physics_frame
+	var sky := get_tree().get_first_node_in_group(&"world_atmosphere")
+	var lamps := world.find_children("*", "WorldBiomeDecorator", true, false)
+	var cam := Camera3D.new()
+	add_child(cam)
+	var sheet := Image.create_empty(4 * 448, VIEWS.size() * 252, false, Image.FORMAT_RGB8)
+	for row in VIEWS.size():
+		var view: Array = VIEWS[row]
+		var eye: Vector3 = view[1]
+		# Stream distant districts around the viewpoint before holding the simulation still.
+		if row >= 4:
+			world.process_mode = Node.PROCESS_MODE_INHERIT
+			GameSession.player.global_position = WorldRegistry.find_safe_ground_point(Vector2(eye.x, eye.z)) + Vector3.UP * 0.2
+			for frame in 30:
+				await get_tree().physics_frame
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		for layer in world.find_children("*", "CanvasLayer", true, false):
+			(layer as CanvasLayer).hide()
+		cam.far = CameraChaseMath.compute_far_clip(quality)
+		cam.fov = view[3]
+		cam.position = eye
+		cam.look_at(view[2])
+		cam.make_current()
+		for col in LIGHT.size():
+			var light: Array = LIGHT[col]
+			GameSession.time_hours = light[1]
+			GameSession.weather = light[2]
+			sky.call("apply_state", light[1], light[2])
+			sky.call("set_wetness", light[3])
+			# The lamp pool normally updates every half-second. Refresh it even when time is frozen.
+			for rig in lamps:
+				(rig as WorldBiomeDecorator)._process(0.51)
+			if row == 0 and col == 2:
+				var lit := 0
+				for lamp in world.find_children("StreetLampPool_*", "SpotLight3D", true, false):
+					if (lamp as SpotLight3D).is_visible_in_tree():
+						lit += 1
+				print("Downtown active streetlights ", lit)
+				if lit == 0:
+					failed = true
+			for frame in 12:
+				await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			var key := "%s_%s" % [view[0], light[0]]
+			if img.save_png(out.path_join(key + ".png")) != OK or img.get_size() != Vector2i(1920, 1080):
+				failed = true
+			_measure(img, key, cam)
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(448, 252, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(col * 448, row * 252))
+	if sheet.save_png(out.path_join("overview.png")) != OK:
+		failed = true
+	var report := FileAccess.open(out.path_join("review.json"), FileAccess.WRITE)
+	report.store_string(JSON.stringify({"quality": quality, "scale": get_viewport().scaling_3d_scale,
+		"gpu": RenderingServer.get_video_adapter_name(), "views": results}, "\t"))
+	report.close()
+	print("LOOK_REVIEW ", "FAIL" if failed else "PASS", " ", results.size())
+	get_tree().quit(1 if failed else 0)
+
+func _measure(img: Image, key: String, cam: Camera3D) -> void:
+	var values := PackedFloat32Array()
+	var dark := 0
+	var white := 0
+	for y in range(0, img.get_height(), 6):
+		for x in range(0, img.get_width(), 6):
+			var l := img.get_pixel(x, y).get_luminance()
+			values.append(l)
+			dark += int(l < 0.02)
+			white += int(l > 0.98)
+	values.sort()
+	var n := values.size()
+	if values[n - 1] - values[0] < 0.03:
+		failed = true
+	results.append({"shot": key, "eye": str(cam.position), "fov": cam.fov,
+		"p05": values[int(n * 0.05)], "median": values[n >> 1], "p95": values[int(n * 0.95)],
+		"near_black_pct": dark * 100.0 / n, "near_white_pct": white * 100.0 / n,
+		"draws": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"triangles": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)})
+	print("VIEW ", key)

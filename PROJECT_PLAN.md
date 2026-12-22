@@ -2,6 +2,10 @@
 
 Adopted 2026-12-19. Updated 2026-12-20 at main **`9751aef`** by the lead dev reviewer; [LEAD_DEV.md](LEAD_DEV.md) has the open requests and [HANDOFF.md](HANDOFF.md) the next steps and decisions for Will. Read [GEMINI.md](GEMINI.md) and [HANDOFF.md](HANDOFF.md) for the current state. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
+## December 21 PC visual pass
+
+Will requested a repeatable look review and an opt-in Ultra High setting while vehicle changes wait for his drive. Use the [visual review commands](tools/TOOLKIT.md#visual-review-and-ultra-high) and [handoff](HANDOFF.md) for results. Next art review should cover distant city detail, shore dressing and nighttime visibility on foot. Keep the existing vehicle milestone open.
+
 ## What the player should feel
 
 Build an original Windows PC open world with the weight, responsiveness and attention to everyday detail the player admires in Red Dead Redemption 2 and GTA VI. Start small enough to prove the experience. A ten-minute drive without a mission should be enjoyable.

@@ -74,7 +74,7 @@ void fragment() {
 
 	// Embankment skirt blend outside UV.x in [0.0, 1.0] (disabled on welded junction pads)
 	float shoulder_mask = is_junction_pad ? 0.0 : max(
-		smoothstep(0.02, -0.06, UV.x),
+		1.0 - smoothstep(-0.06, 0.02, UV.x),
 		smoothstep(0.98, 1.06, UV.x)
 	);
 	float in_road = 1.0 - shoulder_mask;
@@ -82,7 +82,10 @@ void fragment() {
 	// Rich dark charcoal asphalt albedo (clean daylight readability, zero grey washout)
 	vec3 asphalt_col = asphalt_tint * mix(0.84, 1.14, macro);
 	if (has_albedo && shoulder_mask < 0.995) {
-		asphalt_col = textureGrad(albedo_tex, road_uv, road_dx, road_dy).rgb * 0.21 * mix(0.85, 1.08, macro);
+		// Weathered bitumen stays neutral under the warm coastal sun.
+		vec3 stone = textureGrad(albedo_tex, road_uv, road_dx, road_dy).rgb;
+		float luma = dot(stone, vec3(0.2126, 0.7152, 0.0722));
+		asphalt_col = mix(vec3(luma), stone, 0.32) * vec3(0.158, 0.175, 0.192) * mix(0.85, 1.08, macro);
 	}
 
 	// Screen-space derivative anti-aliased lane markings (eliminates shimmer & moire at glancing angles)
@@ -127,8 +130,8 @@ void fragment() {
 	if (!is_junction_pad && in_road > 0.001) {
 		float lane_d = abs(abs(UV.x - 0.5) - 0.25);
 		float wheel_pair = abs(lane_d - 0.085);
-		track = smoothstep(0.11, 0.0, wheel_pair) * in_road;
-		gutter_ao = (smoothstep(0.09, 0.0, UV.x) + smoothstep(0.91, 1.0, UV.x)) * in_road;
+		track = (1.0 - smoothstep(0.0, 0.11, wheel_pair)) * in_road;
+		gutter_ao = (1.0 - smoothstep(0.0, 0.09, UV.x) + smoothstep(0.91, 1.0, UV.x)) * in_road;
 	}
 
 	// Derivative-faded aggregate micro-grain (skipped completely beyond ~20m or >85m)
@@ -137,7 +140,7 @@ void fragment() {
 		float grain_fw = max(abs(wp_dx.x) + abs(wp_dy.x) + abs(wp_dx.y) + abs(wp_dy.y), 0.001);
 		float grain_fade = 1.0 - smoothstep(0.08, 0.35, grain_fw);
 		if (grain_fade > 0.01) {
-			aggregate = (value_noise(v_world_pos.xz * 6.5) - 0.5) * 0.024 * grain_fade * in_road;
+			aggregate = (value_noise(v_world_pos.xz * 19.0) - 0.5) * 0.009 * grain_fade * in_road;
 		}
 	}
 	float tar_patch = smoothstep(0.62, 0.88, is_far ? macro_a : macro_b) * 0.16;

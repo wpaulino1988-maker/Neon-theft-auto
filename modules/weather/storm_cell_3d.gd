@@ -72,7 +72,7 @@ func _apply_quality_to_fog() -> void:
 	var quality := "medium"
 	if _sm != null and _sm.has_method("get_effective_quality"):
 		quality = str(_sm.call("get_effective_quality"))
-	var use_single: bool = quality != "high"
+	var use_single: bool = quality not in ["high", "ultra_high"]
 	if not _single_octave_applied or use_single != _last_single_octave:
 		_fog_mat.set_shader_parameter("single_octave", use_single)
 		_last_single_octave = use_single

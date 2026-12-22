@@ -95,8 +95,19 @@ func _ready() -> void:
 	var disp_row := _hbox(vb, 6)
 	_cycle(disp_row, "Window", ["windowed", "borderless", "fullscreen"], SettingsManager.window_mode, func(v: String) -> void:
 		SettingsManager.window_mode = v; _commit_settings())
-	_cycle(disp_row, "Quality", ["auto", "low", "medium", "high"], SettingsManager.graphics_quality, func(v: String) -> void:
-		SettingsManager.graphics_quality = v; _commit_settings())
+	# Never apply Ultra High just to cycle from High back to Auto.
+	var quality_button := OptionButton.new()
+	quality_button.name = "GraphicsQuality"
+	quality_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for preset in GraphicsPresetRules.VALID_QUALITIES:
+		quality_button.add_item("Quality: " + preset.capitalize())
+	quality_button.select(GraphicsPresetRules.VALID_QUALITIES.find(SettingsManager.graphics_quality))
+	quality_button.tooltip_text = "Ultra High renders at 150% on each axis with 2× MSAA. For high-end GPUs with ample video memory."
+	quality_button.item_selected.connect(func(index: int) -> void:
+		SettingsManager.graphics_quality = GraphicsPresetRules.VALID_QUALITIES[index]
+		_commit_settings()
+	)
+	disp_row.add_child(quality_button)
 	_cycle(disp_row, "Pad Icons", ["auto", "xbox", "playstation"], SettingsManager.pad_glyph_style, func(v: String) -> void:
 		SettingsManager.pad_glyph_style = v; _commit_settings(); _refresh_rebind_labels())
 

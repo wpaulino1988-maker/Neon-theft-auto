@@ -121,7 +121,7 @@ func _ensure_nodes() -> void:
 	_env.fog_height_density = 0.0012
 	var in_editor := Engine.is_editor_hint()
 	var is_low := _is_low_quality()
-	var is_high := _get_quality_preset() == "high"
+	var is_high := _get_quality_preset() in ["high", "ultra_high"]
 	_env.glow_enabled = (not in_editor) and (not is_low)
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	_env.glow_hdr_threshold = 1.10
@@ -275,7 +275,7 @@ func _apply_blended(hours: float, weather: String) -> void:
 	sun_col = sun_col.lerp(Color(0.68, 0.76, 0.86), 0.52 * clampf(w_o + w_r, 0.0, 1.0))
 	var moon_col := Color(0.38, 0.56, 0.94)
 	var storm_moon_dim := 1.0 - clampf((storm_intensity - 0.3) / 0.7, 0.0, 1.0) * 0.45
-	var moon_energy := 0.14 * storm_moon_dim
+	var moon_energy := 0.24 * storm_moon_dim
 	var weather_mul := 1.0 + w_o * (0.70 - 1.0) + w_r * (0.52 - 1.0)
 	_unstormed_day_energy = lerpf(0.32, 2.85, day_amt) * weather_mul
 	var day_energy := _unstormed_day_energy * lerpf(1.0, 0.62, storm_intensity)
@@ -316,11 +316,12 @@ func _apply_blended(hours: float, weather: String) -> void:
 		if _has_global_wetness:
 			RenderingServer.global_shader_parameter_set(&"wetness", wetness)
 
-	_env.tonemap_exposure = lerpf(0.66, 1.00, day_amt)
+	_env.tonemap_exposure = lerpf(0.86, 1.00, day_amt)
 	_env.tonemap_white = 6.5
 	_env.adjustment_enabled = true
-	_env.adjustment_contrast = 1.14
-	_env.adjustment_saturation = 1.20
+	# Keep dark pavement above black while retaining daytime contrast.
+	_env.adjustment_contrast = lerpf(1.01, 1.14, day_amt)
+	_env.adjustment_saturation = lerpf(1.08, 1.20, day_amt)
 	# Only the four named weathers have weights; any other name keeps its old untinted fog.
 	var tint_clear := w_clear if weather in ["clear", "overcast", "rain", "sunset_haze"] else 0.0
 	_env.fog_light_color = sky_hor.lerp(Color(0.74, 0.86, 0.98), day_amt * 0.25 * tint_clear)
@@ -338,7 +339,7 @@ func _apply_blended(hours: float, weather: String) -> void:
 		_volfog_want_initialized = true
 	_env.volumetric_fog_density = lerpf(0.0010, 0.014, storm_intensity)
 	_env.volumetric_fog_anisotropy = 0.65
-	_env.ambient_light_energy = lerpf(0.045, 0.38, day_amt) * lerpf(1.0, 0.72, storm_intensity)
+	_env.ambient_light_energy = lerpf(0.14, 0.38, day_amt) * lerpf(1.0, 0.72, storm_intensity)
 	var cur_quality := _get_quality_preset()
 	if cur_quality != _last_applied_quality:
 		_apply_quality_preset()
@@ -388,7 +389,7 @@ func set_storm_intensity(intensity: float, overcast_blend: float = -1.0) -> void
 		_env.volumetric_fog_anisotropy = 0.65
 	if _sun != null:
 		var storm_moon_dim := 1.0 - clampf((storm_intensity - 0.3) / 0.7, 0.0, 1.0) * 0.45
-		var moon_energy := 0.14 * storm_moon_dim
+		var moon_energy := 0.24 * storm_moon_dim
 		var day_energy := _unstormed_day_energy * lerpf(1.0, 0.62, storm_intensity)
 		_base_sun_energy = lerpf(moon_energy, day_energy, _day_amt)
 		_apply_sun_with_lightning()

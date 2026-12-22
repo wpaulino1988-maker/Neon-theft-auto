@@ -76,7 +76,7 @@ func _apply_quality_preset() -> void:
 			target_amount = 650
 			target_quad = Vector2(0.028, 1.05)
 			use_hf = false
-		"high":
+		"high", "ultra_high":
 			target_amount = max_particles
 			target_quad = Vector2(0.024, 0.92)
 			use_hf = true
@@ -87,9 +87,9 @@ func _apply_quality_preset() -> void:
 
 	_hf_enabled_for_quality = use_hf
 	# High keeps the original lit streaks and the 512 heightfield; Low/Medium use unshaded streaks.
-	_apply_rain_shading(quality == "high")
+	_apply_rain_shading(quality in ["high", "ultra_high"])
 	if _heightfield != null:
-		_heightfield.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_512 if quality == "high" else GPUParticlesCollisionHeightField3D.RESOLUTION_256
+		_heightfield.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_512 if quality in ["high", "ultra_high"] else GPUParticlesCollisionHeightField3D.RESOLUTION_256
 	if _particles != null and _particles.amount != target_amount:
 		_particles.amount = target_amount
 	if _quad_mesh != null:

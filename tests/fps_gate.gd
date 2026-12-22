@@ -5,7 +5,7 @@ extends Node
 ##
 ## Settings are forced, never read from or saved to the player's settings.json,
 ## so two checkouts measure exactly the same thing. User args (after "--"):
-##   --gate-quality=low|medium|high|own   default low (own = the player's saved settings)
+##   --gate-quality=low|medium|high|ultra_high|own   default low (own = the player's saved settings)
 ##   --gate-res=1600x900                  default 1600x900 (ignored for own)
 ##   --gate-police=calm|chase|live        default calm
 ##       calm:  wanted cleared and police paused at every spot (no cruisers or officers)
@@ -112,7 +112,7 @@ func _ready() -> void:
 				res = Vector2i(int(parts[0]), int(parts[1]))
 	if quality != "own":
 		# In memory only: save_settings() is never called, so settings.json is untouched.
-		SettingsManager.graphics_quality = quality if quality in ["low", "medium", "high"] else "low"
+		SettingsManager.graphics_quality = quality if quality in ["low", "medium", "high", "ultra_high"] else "low"
 		SettingsManager.window_mode = "windowed"
 		SettingsManager.apply_all()
 		DisplayServer.window_set_size(res)

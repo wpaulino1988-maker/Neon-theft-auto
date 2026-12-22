@@ -174,7 +174,7 @@ func _ready() -> void:
 		recycle_interval = maxf(recycle_interval, 0.60)
 		_shadow_cull_dist_sq = 40.0 * 40.0
 		_max_shadow_cars = 1
-	elif eff_q == "high":
+	elif eff_q in ["high", "ultra_high"]:
 		_shadow_cull_dist_sq = 105.0 * 105.0
 		_max_shadow_cars = 10
 	else:

@@ -14,7 +14,7 @@ V-Sync is off and settings.json is never changed.
 #>
 param(
     [string]$GodotPath = $env:GODOT,
-    [string]$Quality = "low",
+    [ValidateSet("low","medium","high","ultra_high","own")][string]$Quality = "low",
     [string]$Res = "1600x900",
     [ValidateSet("calm", "chase", "live")][string]$Police = "calm",
     [int]$Seed = 41729,

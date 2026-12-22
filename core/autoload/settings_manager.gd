@@ -11,7 +11,7 @@ const MEDIUM_FSR_SHARPNESS := GraphicsPresetRules.MEDIUM_FSR_SHARPNESS
 
 var window_mode: String = "windowed" # "windowed" | "borderless" | "fullscreen"
 var vsync_enabled: bool = true
-var graphics_quality: String = "auto" # "auto" | "low" | "medium" | "high"
+var graphics_quality: String = "auto" # "auto" | "low" | "medium" | "high" | "ultra_high"
 var base_fov: float = 72.0
 var mouse_sensitivity: float = 0.0024
 var pad_sensitivity: float = 2.8

@@ -101,8 +101,9 @@ func _ready() -> void:
 		atmo.call("apply_state", 22.5, "rain")
 		if atmo.has_method("set_wetness"):
 			atmo.call("set_wetness", 0.85)
-		for _i in 6:
-			await get_tree().process_frame
+		# Let the incremental sky finish filtering the previous daylight reflections.
+		for _i in 16:
+			await RenderingServer.frame_post_draw
 		await _save_shot(out_dir.path_join("02_downtown_night.png"), "02_downtown_night")
 		print("[SNAP] 02_downtown_night saved")
 		if _shot_metrics.has("01_downtown_day") and _shot_metrics.has("02_downtown_night"):
@@ -120,8 +121,8 @@ func _ready() -> void:
 		atmo.call("apply_state", 11.5, "clear")
 		if atmo.has_method("set_wetness"):
 			atmo.call("set_wetness", 0.15)
-		for _i in 4:
-			await get_tree().process_frame
+		for _i in 16:
+			await RenderingServer.frame_post_draw
 
 	# ------------------------------------------------------------------
 	# 2b) Shot 19: Downtown 3-Car Wheel-Level Grounding + Perf Gate
@@ -248,7 +249,7 @@ func _ready() -> void:
 		for _i in 2:
 			var cr := car.global_transform.basis.x
 			var cf := (-car.global_transform.basis.z).normalized()
-			snap_cam.global_position = car.global_position + cr * 4.4 + cf * 2.2 + Vector3(0.0, 1.35, 0.0)
+			snap_cam.global_position = car.global_position - cr * 4.4 + cf * 2.2 + Vector3(0.0, 1.35, 0.0)
 			snap_cam.look_at(car.global_position + Vector3(0.0, 0.55, 0.0), Vector3.UP)
 			await get_tree().process_frame
 		await _save_shot(out_dir.path_join("03_car_driving.png"), "03_car_driving")

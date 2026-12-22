@@ -73,6 +73,7 @@ var _driftwood_mat: Material = null
 var _boulder_mat: StandardMaterial3D = null
 var _lamp_positions: PackedVector3Array = PackedVector3Array()
 var _lamp_colors: Array[Color] = []
+var _lamp_energy := PackedFloat32Array()
 var _spot_pool: Array[SpotLight3D] = []
 var _light_accum: float = 0.0
 var _terrain: IslandTerrain3D = null
@@ -281,9 +282,10 @@ func _slope_ny(x: float, z: float) -> float:
 	var hu := _sample_y(x, z + 2.0)
 	return Vector3(hl - hr, 4.0, hd - hu).normalized().y
 
-func _register_lamp(pos: Vector3, col: Color) -> void:
+func _register_lamp(pos: Vector3, col: Color, energy: float = 5.2) -> void:
 	_lamp_positions.append(pos)
 	_lamp_colors.append(col)
+	_lamp_energy.append(energy)
 
 func rebuild() -> void:
 	_low_quality = _check_low_quality()
@@ -294,6 +296,7 @@ func rebuild() -> void:
 	_colliders.clear()
 	_lamp_positions.clear()
 	_lamp_colors.clear()
+	_lamp_energy.clear()
 	if _terrain == null:
 		return
 
@@ -564,7 +567,8 @@ func _collect_urban_lamp_positions() -> void:
 		for oi in offsets.size():
 			var lp := c + offsets[oi]
 			var col := Color(0.28, 0.90, 1.0) if (is_neon or (di == 0 and oi % 3 == 0)) else Color(1.0, 0.80, 0.48)
-			_register_lamp(lp, col)
+			# Compensate for inverse-square falloff from the tall boulevard masts.
+			_register_lamp(lp, col, 26.0)
 
 func _commit_batches() -> void:
 	var root := Node3D.new()
@@ -673,7 +677,7 @@ func _process(delta: float) -> void:
 			slot -= 1
 		best_d2[slot] = d2
 		best_idx[slot] = i
-	var intensity := smoothstep(0.18, 0.55, night) * 5.2
+	var intensity := smoothstep(0.18, 0.55, night)
 	for k in NIGHT_LIGHT_POOL_SIZE:
 		var sp := _spot_pool[k]
 		var idx := best_idx[k]
@@ -682,5 +686,5 @@ func _process(delta: float) -> void:
 		else:
 			sp.global_position = _lamp_positions[idx]
 			sp.light_color = _lamp_colors[idx]
-			sp.light_energy = intensity
+			sp.light_energy = intensity * _lamp_energy[idx]
 			sp.visible = true

@@ -11,7 +11,7 @@ extends Node3D
 ## Failures print "Assertion failed: ...".
 
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 25
 
 var _failures: int = 0
 var _checks: int = 0
@@ -125,7 +125,26 @@ func _audit_live_world_atmosphere() -> void:
 	_check(env.ssr_enabled and env.ssao_enabled and env.ssil_enabled and not env.sdfgi_enabled,
 			"Live WorldAtmosphere High enables SSR/SSAO/SSIL while keeping SDFGI off until L1")
 
-	# Switching back from High to Low must clear every High-only post-FX flag.
+	SettingsManager.graphics_quality = "ultra_high"
+	atmo._on_settings_changed()
+	var menu := PauseSettingsMenu.new()
+	add_child(menu)
+	var picker := menu.find_child("GraphicsQuality", true, false) as OptionButton
+	_check(picker != null and picker.item_count == 5 and picker.text == "Quality: Ultra High",
+			"Pause menu restores Ultra High and offers all presets directly")
+	menu.queue_free()
+	var ultra := GraphicsPresetRules.viewport_spec("ultra_high")
+	_check(SettingsManager.get_effective_quality() == "ultra_high" and ultra.scaling_3d_scale == 1.5
+			and ultra.msaa_3d == Viewport.MSAA_2X and ultra.directional_shadow_atlas_size == 8192
+			and ultra.mesh_lod_threshold == 0.5, "Ultra High enables supersampling and finer shadows and geometry")
+	_check(env.ssr_enabled and env.ssr_max_steps == 128 and env.volumetric_fog_enabled
+			and env.ssao_enabled and env.ssil_enabled and sun.directional_shadow_max_distance == 460.0,
+			"Ultra High keeps High effects and extends shadows and reflections")
+	SettingsManager.graphics_quality = "high"
+	atmo._on_settings_changed()
+	_check(env.ssr_max_steps == 48 and sun.directional_shadow_max_distance == 320.0,
+			"Returning to High restores its original rendering budget")
+
 	SettingsManager.graphics_quality = "low"
 	atmo._on_settings_changed()
 	_check(not env.glow_enabled and not env.ssr_enabled and not env.ssao_enabled and not env.ssil_enabled and not env.volumetric_fog_enabled,
@@ -156,4 +175,6 @@ func _audit_settings_null_safety() -> void:
 	var d: Dictionary = sm.call("to_dict") as Dictionary
 	_check(d.has("graphics_quality") and d.has("radio_volume") and d.has("module_voice_npc"),
 			"SettingsManager.to_dict exports required keys cleanly")
+	sm.call("apply_dict", {"graphics_quality": "ultra_high"})
+	_check(sm.call("to_dict")["graphics_quality"] == "ultra_high", "Ultra High survives a settings round trip")
 	sm.free()

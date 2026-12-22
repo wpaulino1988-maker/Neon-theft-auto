@@ -1,13 +1,13 @@
 class_name GraphicsPresetRules
 extends RefCounted
-## Single source of truth for Low / Medium (Option D) / High graphics presets
+## Single source of truth for Low / Medium (Option D) / High / Ultra High graphics presets
 ## shared by SettingsManager (Viewport + shadow atlases) and WorldAtmosphere
 ## (DirectionalLight3D shadows, sky radiance, glow, volumetric fog, SSR/SSAO/SSIL).
 ## Protects the ~60 FPS Radeon Low 1600x900 floor before Realism L1 changes.
 
 const MEDIUM_3D_SCALE := 0.75
 const MEDIUM_FSR_SHARPNESS := 0.2 # 0 = sharpest, 2 = softest
-const VALID_QUALITIES: Array[String] = ["auto", "low", "medium", "high"]
+const VALID_QUALITIES: Array[String] = ["auto", "low", "medium", "high", "ultra_high"]
 const VOLFOG_ON_THRESHOLD := 0.05
 const VOLFOG_OFF_THRESHOLD := 0.03
 
@@ -41,7 +41,7 @@ static func is_integrated_gpu(adapter_name: String) -> bool:
 static func resolve_quality(requested: String, adapter_name: String) -> String:
 	if requested == "auto":
 		return "low" if is_integrated_gpu(adapter_name) else "medium"
-	if requested in ["low", "medium", "high"]:
+	if requested in ["low", "medium", "high", "ultra_high"]:
 		return requested
 	return "medium"
 
@@ -50,13 +50,20 @@ static func should_enable_volumetric_fog(quality: String, storm_intensity: float
 		prev_enabled: bool, in_editor: bool = false) -> bool:
 	if in_editor or quality == "low":
 		return false
-	if quality == "high":
+	if quality in ["high", "ultra_high"]:
 		return true
 	# Medium: storms-only volumetric fog (on above 0.05, off below 0.03 to prevent edge flicker).
 	return storm_intensity > (VOLFOG_OFF_THRESHOLD if prev_enabled else VOLFOG_ON_THRESHOLD)
 
 
 static func viewport_spec(quality: String) -> Dictionary:
+	# 1.5x per axis = 2.25x the native pixels before 2x MSAA. Manual opt-in only.
+	if quality == "ultra_high":
+		var spec := viewport_spec("high")
+		spec["scaling_3d_scale"] = 1.5
+		spec["mesh_lod_threshold"] = 0.5
+		spec["directional_shadow_atlas_size"] = 8192
+		return spec
 	match quality:
 		"low":
 			return {
@@ -98,6 +105,14 @@ static func viewport_spec(quality: String) -> Dictionary:
 
 
 static func atmosphere_spec(quality: String) -> Dictionary:
+	if quality == "ultra_high":
+		var spec := atmosphere_spec("high")
+		spec["shadow_max_distance"] = 460.0
+		spec["shadow_blur"] = 1.2
+		spec["radiance_size"] = Sky.RADIANCE_SIZE_512
+		spec["ssr_max_steps"] = 128
+		spec["volumetric_fog_length"] = 260.0
+		return spec
 	match quality:
 		"low":
 			return {

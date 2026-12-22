@@ -35,7 +35,7 @@ static func get_world_cull_dist() -> float:
 	match _get_quality_name():
 		"low":
 			return 620.0
-		"high":
+		"high", "ultra_high":
 			return VISIBILITY_END
 		_:
 			return 980.0
@@ -46,7 +46,7 @@ static func _get_bucket_cull_dist(bucket_style: String, base_cull: float) -> flo
 		match q:
 			"low":
 				return minf(base_cull, 420.0)
-			"high":
+			"high", "ultra_high":
 				return minf(base_cull, 980.0)
 			_:
 				return minf(base_cull, 650.0)
@@ -57,7 +57,7 @@ static func _get_bucket_cull_dist(bucket_style: String, base_cull: float) -> flo
 		match q:
 			"low":
 				return minf(base_cull, 280.0)
-			"high":
+			"high", "ultra_high":
 				return minf(base_cull, 620.0)
 			_:
 				return minf(base_cull, 420.0)
