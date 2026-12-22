@@ -89,6 +89,9 @@ var _lost_t := 0.0
 var _search_age := 0.0
 var _search_pos := Vector3.ZERO
 var _search_road_pos := Vector3.ZERO
+var _search := PoliceSearchPattern.new()
+## Box-in, following and PIT (Task 3.4).
+var maneuvers := PoliceManeuvers.new()
 
 ## Roadblocks (Sprint 08): at 3+ stars, two cruisers park across the road ahead of a driving
 ## player, out of sight, with a car-width gap between them. Removed once passed, when the
@@ -183,10 +186,13 @@ func _stand_down_extra_units(pawn_pos: Vector3) -> void:
 
 
 ## Where units head when they can't see the player: the last known position at first,
-## then points around it that spread wider the longer the player stays hidden.
-func get_search_target(for_cruiser := false) -> Vector3:
+## then points around it that spread wider the longer the player stays hidden. With `unit`,
+## the point is that unit's own, so units cover different directions.
+func get_search_target(for_cruiser := false, unit: Node3D = null) -> Vector3:
 	if has_los or last_known_pos == Vector3.ZERO or _lost_t < SEARCH_START_SEC:
 		return last_known_pos
+	if unit != null:
+		return _search.target_for(self, unit, for_cruiser)
 	if _search_pos == Vector3.ZERO or _search_age >= SEARCH_REPICK_SEC:
 		_search_age = 0.0
 		var radius := minf(SEARCH_RADIUS_MIN + _lost_t * SEARCH_RADIUS_GROWTH, SEARCH_RADIUS_MAX)
@@ -194,6 +200,10 @@ func get_search_target(for_cruiser := false) -> Vector3:
 		_search_pos = last_known_pos + Vector3(cos(ang), 0.0, sin(ang)) * randf_range(radius * 0.4, radius)
 		_search_road_pos = _snap_to_road(_search_pos)
 	return _search_road_pos if for_cruiser else _search_pos
+
+func clear_search() -> void:
+	_search_pos = Vector3.ZERO
+	_search.clear()
 
 func _on_interaction_triggered(_actor: Node3D, _interactable: Node3D, action_id: StringName) -> void:
 	if action_id == &"precinct_desk":
@@ -354,7 +364,8 @@ func clear_wanted(keep_pending_reports := false) -> void:
 	if not keep_pending_reports:
 		_pending_reports.clear()
 	_lost_t = 0.0
-	_search_pos = Vector3.ZERO
+	clear_search()
+	maneuvers.reset()
 	_cooldown = 0.0
 	_bust_timer = 0.0
 	for i in range(_officers.size() - 1, -1, -1):
@@ -443,11 +454,13 @@ func _process(delta: float) -> void:
 	_los_accum += delta
 	var los_interval: float = 0.4 if SettingsManager.get_effective_quality() == "low" else 0.25
 	if _los_accum >= los_interval:
+		var tick := _los_accum
 		_los_accum = 0.0
 		_update_pursuit_blackboard(pawn_pos)
 		# _evade_total stays at the full timer from report_crime: the rules keep counting
 		# down while seen, so restarting the bar here showed 0% when nearly escaped.
 		_pick_lead_cruiser(pawn_pos)
+		maneuvers.update(self, tick, pawn)
 
 	# 2 Hz AI/Physics LOD sweep
 	_lod_timer += delta
@@ -468,7 +481,7 @@ func _process(delta: float) -> void:
 		_stand_down_extra_units(pawn_pos)
 	if has_los:
 		_lost_t = 0.0
-		_search_pos = Vector3.ZERO
+		clear_search()
 	else:
 		_lost_t += delta
 		_search_age += delta
@@ -484,8 +497,8 @@ func _process(delta: float) -> void:
 		return
 	_step_roadblock(delta, pawn)
 
-	var pursue_pos: Vector3 = pawn_pos if has_los else get_search_target()
 	for o in _officers:
+		var pursue_pos: Vector3 = pawn_pos if has_los else get_search_target(false, o)
 		o.pursuit_target = pursue_pos
 		o.has_pursuit_target = pursue_pos != Vector3.ZERO
 	_pick_arresting_officer(pawn, pawn_pos)
