@@ -83,9 +83,15 @@ const SEARCH_RADIUS_GROWTH := 1.5
 const SEARCH_RADIUS_MAX := 60.0
 ## Units this close to the player never stand down, so nobody vanishes in view.
 const STAND_DOWN_MIN_DIST := 70.0
+## First response: until a unit has seen them, callers keep telling police where a driving player is,
+## for this long after a crime is reported. A later loss of sight never brings it back.
+const RESPONSE_SEC := 12.0
+## Only for a report made this close to the player; a late call about an old scene gives nothing away.
+const RESPONSE_REPORT_DIST := 150.0
 var _pending_reports: Array[Dictionary] = []
 var _ped_mgr: PedestrianManager = null
 var _lost_t := 0.0
+var _response_left := 0.0
 var _search_age := 0.0
 var _search_pos := Vector3.ZERO
 var _search_road_pos := Vector3.ZERO
@@ -329,6 +335,8 @@ func report_crime(severity: int, pos: Vector3) -> void:
 		return
 	crime_reported.emit(severity, pos)
 	last_known_pos = pos
+	if not has_los:
+		_start_first_response(pos)
 	var changed: bool = _rules.report_crime(severity)
 	has_los = _rules.has_los
 	_cooldown = _rules.evade_cooldown
@@ -338,6 +346,20 @@ func report_crime(severity: int, pos: Vector3) -> void:
 		wanted_changed.emit(wanted_stars)
 		GameSession.notify("Wanted Level: %s" % "★".repeat(wanted_stars), 3.0, "warn")
 		_emit_callout("chase_started" if wanted_stars == 1 else "star_escalated", {}, 6.0)
+
+func _start_first_response(pos: Vector3) -> void:
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	if pawn == null or not _is_player_in_vehicle():
+		return
+	if pawn.global_position.distance_squared_to(pos) <= RESPONSE_REPORT_DIST * RESPONSE_REPORT_DIST:
+		_response_left = RESPONSE_SEC
+
+func _step_first_response(delta: float, pawn_pos: Vector3) -> void:
+	if _response_left <= 0.0:
+		return
+	_response_left = maxf(0.0, _response_left - delta) if _is_player_in_vehicle() else 0.0
+	if _response_left > 0.0:
+		last_known_pos = pawn_pos
 
 func reduce_wanted_if_hidden(amount: int) -> int:
 	if wanted_stars <= 0:
@@ -364,6 +386,7 @@ func clear_wanted(keep_pending_reports := false) -> void:
 	if not keep_pending_reports:
 		_pending_reports.clear()
 	_lost_t = 0.0
+	_response_left = 0.0
 	clear_search()
 	maneuvers.reset()
 	_cooldown = 0.0
@@ -462,6 +485,8 @@ func _process(delta: float) -> void:
 		_pick_lead_cruiser(pawn_pos)
 		maneuvers.update(self, tick, pawn)
 
+	_step_first_response(delta, pawn_pos)
+
 	# 2 Hz AI/Physics LOD sweep
 	_lod_timer += delta
 	if _lod_timer >= 0.5:
@@ -479,7 +504,7 @@ func _process(delta: float) -> void:
 		wanted_stars = _rules.stars
 		wanted_changed.emit(wanted_stars)
 		_stand_down_extra_units(pawn_pos)
-	if has_los:
+	if has_los or _response_left > 0.0:
 		_lost_t = 0.0
 		clear_search()
 	else:
@@ -516,7 +541,9 @@ func _process(delta: float) -> void:
 		if in_vehicle:
 			target_cruisers = maxi(target_cruisers, 1)
 		if _cruisers.size() < target_cruisers:
-			_spawn_cruiser(pawn_pos)
+			var arrival := _cruiser_arrival_centre(pawn_pos)
+			if arrival != Vector3.INF:
+				_spawn_cruiser(arrival, pawn_pos)
 
 	# Periodic armed officer engagement when close with LOS
 	_engage_timer += delta
@@ -691,6 +718,7 @@ func _unit_sees(unit: Node3D, target_pos: Vector3) -> bool:
 		return false
 	has_los = true
 	last_known_pos = target_pos
+	_response_left = 0.0
 	return true
 
 ## Only the cruiser nearest the player runs real OmniLights and the siren; the rest
@@ -739,9 +767,19 @@ func _spawn_officer(near_pos: Vector3, exact_pos := Vector3.INF) -> void:
 	cop.set_primary_shadow_enabled(not is_low or sp.distance_squared_to(near_pos) <= SHADOW_DIST_SQ)
 	_officers.append(cop)
 
+## Where new cruisers arrive: round the player while police know where they are, otherwise round
+## the place they were last seen, to join the search. INF: that is too far off to keep units loaded.
+func _cruiser_arrival_centre(pawn_pos: Vector3) -> Vector3:
+	if has_los or _response_left > 0.0 or last_known_pos == Vector3.ZERO:
+		return pawn_pos
+	var cull_sq: float = CRUISER_CULL_DIST_LOW_SQ if SettingsManager.get_effective_quality() == "low" else CRUISER_CULL_DIST_SQ
+	var reach := sqrt(cull_sq) - CRUISER_SPAWN_MAX_M
+	return last_known_pos if last_known_pos.distance_squared_to(pawn_pos) <= reach * reach else Vector3.INF
+
 ## Cruisers arrive from behind the player, on the nearest road, in a spot clear of
 ## buildings and other cars (no more cruisers dropped inside walls or on roofs).
-func _spawn_cruiser(near_pos: Vector3) -> void:
+## Never within CRUISER_SPAWN_MIN_M of `keep_clear` (the player), so none pops up beside them.
+func _spawn_cruiser(near_pos: Vector3, keep_clear := Vector3.INF) -> void:
 	var fwd: Vector3 = _travel_forward()
 	var base_ang: float = atan2(fwd.z, fwd.x) + PI if fwd != Vector3.ZERO else randf_range(0.0, TAU)
 	var spawn_pt := Vector3.INF
@@ -753,6 +791,8 @@ func _spawn_cruiser(near_pos: Vector3) -> void:
 		if cand.y < 0.6:
 			continue
 		cand = _snap_to_road(cand)
+		if keep_clear != Vector3.INF and near_pos != keep_clear and Vector2(cand.x - keep_clear.x, cand.z - keep_clear.z).length() < CRUISER_SPAWN_MIN_M:
+			continue
 		spawn_pt = _find_clear_spot(cand)
 		if spawn_pt != Vector3.INF:
 			break

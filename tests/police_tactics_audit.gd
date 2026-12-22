@@ -4,7 +4,7 @@ extends Node3D
 ## Built from boxes and a hand-made road graph. Failures print "Assertion failed: ...".
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
-const EXPECTED_CHECKS := 80
+const EXPECTED_CHECKS := 90
 
 var _failures := 0
 var _checks := 0
@@ -53,6 +53,8 @@ func _ready() -> void:
 	await _audit_pit_drive(3)
 	await _audit_pit_drive(3, true)
 	await _audit_pit_drive(2)
+	await _audit_first_response()
+	await _audit_hidden_arrivals()
 	_audit_search_spread()
 	_audit_search_moves_on()
 	_audit_search_speed()
@@ -504,3 +506,69 @@ func _audit_search_speed() -> void:
 	_check(near > 8.0 and near < 20.0, "searching units cruise, they do not race (%.1f m/s)" % near)
 	_check(PoliceManeuvers.search_speed(26.0, 200.0, 2.0) == 26.0, "but they race to the last known position (%.1f)" % PoliceManeuvers.search_speed(26.0, 200.0, 2.0))
 	_check(PoliceManeuvers.search_speed(26.0, 0.0, 20.0) >= 4.0, "and never park on the spot")
+
+
+# --- First response and arrivals ----------------------------------------------
+
+func _run_police(seconds: float) -> void:
+	for i in int(seconds / 0.25):
+		_police._process(0.25)
+
+
+## Demo play 2026-12-22: a driver nobody had seen yet left the scene, and every cruiser drove
+## back to the scene, away from them.
+func _audit_first_response() -> void:
+	var car := _car(Vector3(0.0, 0.6, 0.0))
+	car.freeze = true
+	await get_tree().physics_frame
+	_police.clear_wanted()
+	_police.report_crime(3, car.global_position)
+	car.global_position = Vector3(0.0, 0.6, 150.0)
+	_run_police(8.0)
+	_check(not _police.has_los, "nobody has seen the driver yet")
+	_check(_flat(_police.get_search_target(true), car.global_position) < 1.0, "units answering the call head for the driver, not the empty scene (%s)" % str(_police.get_search_target(true)))
+	_run_police(5.0)
+	var told := _police.last_known_pos
+	car.global_position = Vector3(0.0, 0.6, 400.0)
+	_run_police(1.0)
+	_check(_police.last_known_pos.is_equal_approx(told), "a driver unseen for long enough gets away")
+
+	# Seen once, then lost: from then on only what police see counts.
+	_police.clear_wanted()
+	_police.report_crime(3, car.global_position)
+	var pts: Array[Vector3] = [car.global_position + Vector3(0.0, -0.5, 20.0)]
+	_cruisers(pts, car.global_position, false)
+	await get_tree().physics_frame
+	_run_police(0.5)
+	_check(_police.has_los, "the cruiser sees the car")
+	var seen_at := _police.last_known_pos
+	car.global_position = Vector3(0.0, 0.6, 0.0)
+	_run_police(2.0)
+	_check(not _police.has_los and _police.last_known_pos.is_equal_approx(seen_at), "out of sight after a sighting, nobody tells police where the car went")
+
+	_police.clear_wanted()
+	_driver.is_in_vehicle = false
+	_police.report_crime(3, Vector3.ZERO)
+	car.global_position = Vector3(0.0, 0.6, 150.0)
+	_run_police(2.0)
+	_check(_flat(_police.last_known_pos, Vector3.ZERO) < 1.0, "someone who slips away on foot is not followed by callers")
+	_driver.is_in_vehicle = true
+	await _end_scene(car)
+
+
+## New cruisers join the search where the player was last seen, not beside a hidden player.
+func _audit_hidden_arrivals() -> void:
+	var car := _car(Vector3(0.0, 0.6, 150.0))
+	await get_tree().physics_frame
+	_wanted(3, Vector3.ZERO)
+	_police._response_left = 0.0
+	_police.last_known_pos = Vector3(0.0, 0.0, 30.0)
+	_check(_police._cruiser_arrival_centre(car.global_position).is_equal_approx(car.global_position), "in sight, cruisers arrive round the player")
+	_police.has_los = false
+	_check(_police._cruiser_arrival_centre(car.global_position).is_equal_approx(_police.last_known_pos), "hidden, cruisers arrive where the player was last seen")
+	_police._response_left = 5.0
+	_check(_police._cruiser_arrival_centre(car.global_position).is_equal_approx(car.global_position), "answering a call, cruisers arrive round the driver")
+	_police._response_left = 0.0
+	_police.last_known_pos = Vector3(0.0, 0.0, 900.0)
+	_check(_police._cruiser_arrival_centre(car.global_position) == Vector3.INF, "none arrive at a search too far off to be kept loaded")
+	await _end_scene(car)

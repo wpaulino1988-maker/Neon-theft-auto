@@ -91,7 +91,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 **Walking.** `locomotion_model.gd` (speeds, weight, turning), `player_step_helper.gd` (kerbs), `player_gait.gd` (clips by distance covered), `foot_ik.gd` (ground rays, legs, hips). Test: `locomotion_audit`. Low skips foot IK when the camera is over 15 m away. Some audit limits were loosened to fit the result, and an odd quick foot at a kerb while running is known. The shared `human.gd` is untouched, so pedestrians and staff walk as before.
 
-**Police.** `police_maneuvers.gd` (tuning at the top), `police_search_pattern.gd`. Two or more cruisers box a car stopped for 1 s and leave one side open. PIT only by the lead cruiser, at 3+ stars, 9 to 32 m/s, on straight road with no junction for 45 m, then a 12 s wait. Hidden players are searched for in a ring that grows to 60 m. Test: `police_tactics_audit`.
+**Police.** `police_maneuvers.gd` (tuning at the top), `police_search_pattern.gd`. Until a unit has seen a driving player, police are told where they are for up to 12 s after a report (`RESPONSE_SEC` in `police_module.gd`); after that, or once seen and lost, only the last sighting counts, and new cruisers arrive round it instead of round the hidden player. Two or more cruisers box a car stopped for 1 s and leave one side open. PIT only by the lead cruiser, at 3+ stars, 9 to 32 m/s, on straight road with no junction for 45 m, then a 12 s wait. Hidden players are searched for in a ring that grows to 60 m. Test: `police_tactics_audit`.
 
 **Roads.** The game's own builder (`RoadSpline3D`, `road_junction_builder.gd`); Will chose it over a road add-on. City grid: `CITY_GRID_LINES` in `base_island_world.gd`. Streets are trimmed to their crossings so there are no dead ends except coast spurs. `tests/road_map_dump.tscn` writes the map to `build/road_map.json`. Sidewalks: `SidewalkStrip` and `_bed_footpaths` in `district_street_builder.gd`. Test: `sidewalk_level_audit` (`-- --list` prints every spot).
 
@@ -119,7 +119,6 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
 - The look of damage smoke, bent wheels and spray.
-- While the player hides, new cruisers still appear 65 to 95 m from where they really are, not from where they were last seen (`_spawn_cruiser(pawn_pos)` in `police_module.gd`).
 - Boats pull away more slowly so the bow can rise; raise `accel` in `HullForces.drive_profile` if it feels slow.
 - Sidewalks are about 26% darker than intended; an optional tint is in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff`.
 - Bigger storm waves on screen (needs a denser water mesh and an FPS number; today the physics waves are larger than the picture).
