@@ -14,6 +14,25 @@ const LIGHT := [
 	["night", 22.5, "clear", 0.06],
 	["rain", 22.5, "rain", 0.88],
 ]
+## LOOK_SET=demo: the demo slice's route (docs/superpowers/plans/2026-12-22-demo-slice.md) at
+## its own hours, in its clear weather and in sunset haze for comparison. Eye and target heights
+## are metres above the ground under them.
+const DEMO_VIEWS := [
+	["plaza_start", Vector3(13, 2.2, 21), Vector3(1, 1.2, 4), 55.0],
+	["avenue_south", Vector3(4, 3.0, 40), Vector3(3, 1.5, 130), 58.0],
+	["boulevard_mid", Vector3(6, 3.0, 220), Vector3(5, 1.5, 320), 58.0],
+	["crossroads", Vector3(140, 4.0, 322), Vector3(170, 0.5, 345), 58.0],
+	["salt_spray_wash", Vector3(150, 4.0, 590), Vector3(175, 1.0, 548), 55.0],
+	["coast_to_jetty", Vector3(390, 4.0, 670), Vector3(475, 0.5, 720), 55.0],
+	["jetty_boats", Vector3(455, 3.0, 735), Vector3(480, 0.3, 752), 55.0],
+	["sea_looking_back", Vector3(475, 3.0, 860), Vector3(470, 2.0, 690), 60.0],
+]
+const DEMO_LIGHT := [
+	["start", 17.25, "clear", 0.0],
+	["sunset", 17.9, "clear", 0.0],
+	["end", 18.3, "clear", 0.0],
+	["sunset_haze", 17.9, "sunset_haze", 0.0],
+]
 var results: Array[Dictionary] = []
 var failed := false
 
@@ -38,16 +57,25 @@ func _ready() -> void:
 	var lamps := world.find_children("*", "WorldBiomeDecorator", true, false)
 	var cam := Camera3D.new()
 	add_child(cam)
-	var sheet := Image.create_empty(4 * 448, VIEWS.size() * 252, false, Image.FORMAT_RGB8)
-	for row in VIEWS.size():
-		var view: Array = VIEWS[row]
+	var demo_set := OS.get_environment("LOOK_SET") == "demo"
+	var views: Array = DEMO_VIEWS if demo_set else VIEWS
+	var lights: Array = DEMO_LIGHT if demo_set else LIGHT
+	var sheet := Image.create_empty(4 * 448, views.size() * 252, false, Image.FORMAT_RGB8)
+	for row in views.size():
+		var view: Array = (views[row] as Array).duplicate()
 		var eye: Vector3 = view[1]
 		# Stream distant districts around the viewpoint before holding the simulation still.
-		if row >= 4:
+		if (row >= 4 and not demo_set) or (demo_set and Vector2(eye.x, eye.z).length() > 60.0):
 			world.process_mode = Node.PROCESS_MODE_INHERIT
 			GameSession.player.global_position = WorldRegistry.find_safe_ground_point(Vector2(eye.x, eye.z)) + Vector3.UP * 0.2
 			for frame in 30:
 				await get_tree().physics_frame
+		if demo_set: # heights above the ground (or the sea) under the eye and the target
+			var tgt: Vector3 = view[2]
+			eye.y += maxf(WorldRegistry.get_terrain_height(eye.x, eye.z), 0.0)
+			tgt.y += maxf(WorldRegistry.get_terrain_height(tgt.x, tgt.z), 0.0)
+			view[1] = eye
+			view[2] = tgt
 		world.process_mode = Node.PROCESS_MODE_DISABLED
 		for layer in world.find_children("*", "CanvasLayer", true, false):
 			(layer as CanvasLayer).hide()
@@ -56,8 +84,8 @@ func _ready() -> void:
 		cam.position = eye
 		cam.look_at(view[2])
 		cam.make_current()
-		for col in LIGHT.size():
-			var light: Array = LIGHT[col]
+		for col in lights.size():
+			var light: Array = lights[col]
 			GameSession.time_hours = light[1]
 			GameSession.weather = light[2]
 			sky.call("apply_state", light[1], light[2])
@@ -65,7 +93,7 @@ func _ready() -> void:
 			# The lamp pool normally updates every half-second. Refresh it even when time is frozen.
 			for rig in lamps:
 				(rig as WorldBiomeDecorator)._process(0.51)
-			if row == 0 and col == 2:
+			if row == 0 and col == 2 and not demo_set:
 				var lit := 0
 				for lamp in world.find_children("StreetLampPool_*", "SpotLight3D", true, false):
 					if (lamp as SpotLight3D).is_visible_in_tree():
