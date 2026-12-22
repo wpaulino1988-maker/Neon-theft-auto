@@ -49,6 +49,12 @@ var _in_junction: bool = false
 var _next_edge_id: StringName = &""
 var _next_dir: int = 1
 var _next_resume_wp: int = 0
+## Task 4: driver temperament, swerving from a head-on car, fleeing gunfire.
+var temperament: StringName = &"average"
+var _swerve_t := 0.0
+var _swerve_side := 0
+var swerve_offset := 0.0 # metres off the lane line (tests read this)
+var flee_t := 0.0
 ## Node of the junction being crossed (for exit crosswalk checks).
 var _junction_node_id: StringName = &""
 ## Turn chosen on approach to the next junction ({} = choose on entry).
@@ -220,6 +226,11 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	_next_resume_wp = 0
 	_junction_node_id = &""
 	_planned_turn = {}
+	temperament = TrafficDriverMood.pick(_rng)
+	_swerve_t = 0.0
+	_swerve_side = 0
+	swerve_offset = 0.0
+	flee_t = 0.0
 	_stop_wait_t = 0.0
 	_blocked_t = 0.0
 	_honked = false
@@ -426,7 +437,7 @@ func _physics_process(delta: float) -> void:
 		if blocker == null and is_instance_valid(bike_ahead):
 			blocker = bike_ahead # held up by a bike the ray doesn't touch
 		var by_player: bool = blocker != null and (blocker == GameSession.active_pawn or blocker == GameSession.player)
-		if by_player and not _honked and _blocked_t > HONK_AFTER_SEC:
+		if by_player and not _honked and _blocked_t > TrafficDriverMood.honk_after(temperament):
 			_honked = true
 			_flash_timer = 0.72
 			AudioManager.play_vehicle_call(self, "horn", _rng.randf_range(0.9, 1.1))
@@ -471,6 +482,7 @@ func _physics_process(delta: float) -> void:
 	var fwd := global_transform.basis.z
 	velocity.x = fwd.x * _speed
 	velocity.z = fwd.z * _speed
+	_apply_swerve(dt)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 	move_and_slide()
 	_has_lane_contact = true
@@ -488,6 +500,37 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 			_set_brake_lights(true)
 			break
+
+
+## Swerve: a sideways step off the lane line, then back.
+func start_swerve(side: int) -> void:
+	if side == 0 or _swerve_t > 0.0:
+		return
+	_swerve_side = side
+	_swerve_t = TrafficDriverMood.SWERVE_S
+
+
+func start_flee() -> void:
+	flee_t = TrafficDriverMood.FLEE_S
+
+
+func _apply_swerve(dt: float) -> void:
+	if flee_t > 0.0:
+		flee_t = maxf(0.0, flee_t - dt)
+	var lat := 0.0
+	if _swerve_t > 0.0:
+		_swerve_t -= dt
+		if absf(swerve_offset) < TrafficDriverMood.SWERVE_MAX_M:
+			lat = float(_swerve_side) * TrafficDriverMood.SWERVE_MPS
+	elif absf(swerve_offset) > 0.02:
+		lat = -signf(swerve_offset) * minf(TrafficDriverMood.SWERVE_RETURN_MPS, absf(swerve_offset) / dt)
+	else:
+		swerve_offset = 0.0
+		return
+	var right := Vector3(-cos(rotation.y), 0.0, sin(rotation.y))
+	velocity.x += right.x * lat
+	velocity.z += right.z * lat
+	swerve_offset += lat * dt
 
 
 func _is_out_of_sight() -> bool:

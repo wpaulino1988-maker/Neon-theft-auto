@@ -78,7 +78,11 @@ static func evaluate_approach(a: TrafficAgent3D, dt: float, desired_in: float) -
 		a.red_queue_rank = 1
 		out["signal_brake"] = true
 		desired_spd = 0.0 if dist_to_stop <= YIELD_STOP_M else minf(desired_spd, clampf((dist_to_stop - YIELD_STOP_M) * 0.9, 0.0, a.speed_limit))
-	if target_node.control_type == RoadGraph.ControlType.TRAFFIC_LIGHT:
+	if not can_enter:
+		pass # people on the crosswalk: waits even when fleeing
+	elif a.flee_t > 0.0:
+		pass # fleeing gunfire: through the light or stop unless a car is in front (the ray stops it)
+	elif target_node.control_type == RoadGraph.ControlType.TRAFFIC_LIGHT:
 		var ctrl: Node = WorldRegistry.intersection_controller
 		if ctrl != null and ctrl.has_method(&"get_signal_state"):
 			var sig: Dictionary = ctrl.call(&"get_signal_state", target_node_id, a._edge_id) as Dictionary

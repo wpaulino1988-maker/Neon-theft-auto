@@ -176,6 +176,8 @@ func _build_weighted_roster(target_size: int) -> Array[Dictionary]:
 
 func _ready() -> void:
 	add_to_group(&"traffic_director")
+	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
+		push_warning("TrafficDirector: failed to connect weapon_fired")
 	_rng.seed = 47018
 	var eff_q := SettingsManager.get_effective_quality()
 	_is_low_quality = eff_q == "low"
@@ -313,8 +315,46 @@ func _process(delta: float) -> void:
 		_aware_accum = 0.0
 		_step_awareness()
 
+## Task 4: drivers within FLEE_RANGE_M of gunfire speed off for FLEE_S.
+var flees := 0 # tests read this
+var swerves := 0 # tests read this
+func driver_event(kind: StringName, pos: Vector3) -> int:
+	if kind != &"gunfire":
+		return 0
+	var n := 0
+	var r2 := TrafficDriverMood.FLEE_RANGE_M * TrafficDriverMood.FLEE_RANGE_M
+	for c in _active:
+		if is_instance_valid(c) and c is TrafficAgent3D and (c as Node3D).global_position.distance_squared_to(pos) <= r2:
+			(c as TrafficAgent3D).start_flee()
+			n += 1
+	flees += n
+	return n
+
+
+func _on_weapon_fired(_shooter: Node3D, _weapon_id: StringName, origin: Vector3) -> void:
+	driver_event(&"gunfire", origin)
+
+
+## Head-on check from the shared scan: the player's car closing fast on a traffic car.
+func swerve_check(pawn: Node3D, cars: Array) -> void:
+	if pawn == null or not (pawn is RigidBody3D):
+		return
+	var pvel := (pawn as RigidBody3D).linear_velocity
+	for c: Variant in cars:
+		if not is_instance_valid(c) or not (c is TrafficAgent3D):
+			continue
+		var car := c as TrafficAgent3D
+		if car.global_position.distance_squared_to(pawn.global_position) > TrafficDriverMood.SWERVE_RANGE_M * TrafficDriverMood.SWERVE_RANGE_M:
+			continue
+		var side := TrafficDriverMood.swerve_side(car, car.velocity, pawn, pvel)
+		if side != 0 and car._swerve_t <= 0.0:
+			car.start_swerve(side)
+			swerves += 1
+
+
 func _step_awareness() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	swerve_check(pawn, _active)
 	var plane_low := PedestrianManager.low_flyover(pawn)
 	_bikes.clear()
 	for v in WorldRegistry.active_vehicles:
