@@ -29,6 +29,16 @@ const SETTLE_RATE := 6.0
 const PACE_RATE := 14.0
 const BREATH_SEC := 2.5
 
+## Crouch (Ctrl / pad B): the legs bend and the body lowers, standing or walking. Built from the
+## same knee, hip, ankle and lift channels the clips use (the brace in tools/bake_reactions.js),
+## since no crouch idle or crouch walk clip is baked yet. Look numbers: Will's call.
+const CROUCH_BEND_STILL := 1.5    # knee bend standing crouched (radians)
+const CROUCH_BEND_MOVING := 1.15  # knee bend added to the walk while crouch-walking
+const CROUCH_RATE := 5.0          # crouch weight per second, down and up
+const LEG_REACH_M := 0.87         # thigh plus shin, for how far the body drops
+var crouching := false
+var _crouch := 0.0
+
 var ready := false
 ## 1 = planted, 0 = swinging; right, left (the clips' order).
 var planted := Vector2.ONE
@@ -107,8 +117,25 @@ func step(travel: float, dt: float) -> void:
 		var left := fposmod((0.5 if side == 0 else 1.0) - _cycle, 1.0)
 		lands_in[side] = left * cycle_m if travel > 0.0 and planted[side] < 0.99 and left < 0.6 else INF
 	lands_ahead = lerpf(lerpf(LANDS_AHEAD_M.x, LANDS_AHEAD_M.y, jog), LANDS_AHEAD_M.z, sprint) * _walk
+	_crouch = move_toward(_crouch, 1.0 if crouching else 0.0, CROUCH_RATE * dt)
+	if _crouch > 0.0:
+		apply_crouch(_pose, _walk, _crouch)
 	Human.animate_clip(_rig, [_pose], 0.0, 10.0) # one ready-mixed sample, no extra smoothing
 	_playing = true
+
+
+## Bends a mixed pose into a crouch. Standing, the legs take the brace stance (both feet under
+## the hips); walking, the bend is added on top of the stride so the legs still swing.
+## `walk` is 0 standing to 1 walking, `weight` how far into the crouch (0..1).
+static func apply_crouch(pose: Array[float], walk: float, weight: float) -> void:
+	var still := [CROUCH_BEND_STILL, CROUCH_BEND_STILL, -CROUCH_BEND_STILL * 0.5, -CROUCH_BEND_STILL * 0.5, -CROUCH_BEND_STILL * 0.5, -CROUCH_BEND_STILL * 0.5]
+	var chans := [0, 1, 4, 5, 8, 9]
+	for k in 6:
+		var c: int = chans[k]
+		var moving: float = pose[c] + (CROUCH_BEND_MOVING if k < 2 else -CROUCH_BEND_MOVING * 0.5)
+		pose[c] = lerpf(pose[c], lerpf(float(still[k]), moving, walk), weight)
+	var bend := lerpf(CROUCH_BEND_STILL, CROUCH_BEND_MOVING, walk)
+	pose[10] = lerpf(pose[10], pose[10] - LEG_REACH_M * (1.0 - cos(bend * 0.5)), weight)
 
 
 ## Distance through one leg's stride (0..1, landing at 0) to a clip sample. The clip runs at

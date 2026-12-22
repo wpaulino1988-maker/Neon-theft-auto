@@ -151,6 +151,10 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - FPS: one `tools\fps_gate.cmd -Police chase` on Medium and one on Low, as the stand-in rule says. The headless run showed no added cost through its noise.
    - Art still to make on the PC (the code already falls back): a sit-on-bench clip (people lean for now), phone-at-ear and filming poses (phone held up for now), the umbrella model (`res://assets/immersion/umbrella.glb`, none until then) and a hold-umbrella walk, walk start and stop clips. Dog walkers use `res://assets/immersion/pug.glb`.
 
+11. **HUD and crouch (new 2026-12-22):**
+   - Start a delivery (J), get in a car with the radio on and get a message at the top: the radio tuner, the delivery card with its arrow and the message now sit one under the other. At the bottom, the walker and staff lines, the DJ subtitle and the prompts stack too. `hud_layout_audit` checks it at 16:9, 16:10, 4:3 and ultrawide.
+   - Crouch (Ctrl or pad B), standing and walking: the knees bend and the body drops about 0.23 m; crouch speed is unchanged (3.1 m/s). The pose is built from the clips' own leg channels, as the cower is. For a real crouch idle and crouch walk, bake them from Quaternius UAL part 1 on the PC: `node tools/bake_ual_clips.js <path>/UAL1.glb CROUCH_IDLE_LOOP=Crouch_Idle_Loop CROUCH_FWD_LOOP=Crouch_Fwd_Loop`, add the two clips to `scripts/pedestrian_clips.gd`, and blend them in `PlayerGait.step` in place of `apply_crouch`.
+
 ## 7. Decisions waiting for Will
 
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).

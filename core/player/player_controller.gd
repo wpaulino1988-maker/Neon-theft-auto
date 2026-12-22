@@ -632,6 +632,7 @@ func _animate_walk(dt: float) -> void:
 			_was_moving_anim = moving
 		return
 	var back := flat.dot(_visual_root.global_basis.z) < -0.3 * flat.length()
+	_gait.crouching = is_crouching
 	_gait.step(-flat.length() if back else flat.length(), dt)
 	if _foot_ik == null:
 		return
