@@ -7,16 +7,16 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 - **Downtown street furniture (model plan step 1) is built** on every Downtown block: shelters, benches, bins, meters, bollards, dumpsters, worksites and 8 parked cars. Low has no parked cars or service groups.
 - **Whole-code review fixes and Will's 18 answers are in** (list in LEAD_DEV.md, "Decisions (Will, 2026-12-22)").
 - **Island build is faster:** about 7.5 s before, 5.0 s now (headless), with an identical world (roads, graph, terrain heights, batches).
-- Vehicle code work is released. How vehicles look and handle stays Will's call.
+- **Vehicle code (Tasks 1.14, 1.11, shallow spray) is merged:** damage smoke below 60% and 30% health, engine sputter, bent wheels that pull, wheel spray in shallow water, traffic that yields to bikes and slows under a low plane. Look and feel numbers are named constants at the top of `vehicle_damage_visuals.gd`, `damage_smoke_rig.gd` and `wheel_water_spray.gd`; Will has not approved the look.
 - Nothing here is "done" until Will has played it.
 
 ## Checks on this PC (Radeon integrated, Godot 4.7.2)
 
-- 47 headless audits pass. `vehicle_edge_audit` failed once under load: boat waves ran on the wall clock. They now run on physics time and repeat exactly.
+- All 50 headless audits pass with everything merged. `vehicle_edge_audit` failed once under load: boat waves ran on the wall clock. They now run on physics time and repeat exactly.
 - Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken; pictures of all 30 imported vehicles look right.
 - New prop GPU cost on Medium: 0.35 ms average, 0.87 ms worst view (limits 0.50 and 1.00).
 - FPS Low 1600x900 calm: 60/60/60. The gate still fails Downtown on p95 (24.5 ms against 20).
-- FPS Medium 1920x1080 chase: 40/43/38. The code before the review fixes gives the same 40 Downtown the same evening; an earlier run gave 59, so this PC varies a lot. Will: Medium is not expected to pass on this laptop.
+- FPS Medium 1920x1080 chase: 42/45/43 with everything merged. The code before the review fixes gave 40 Downtown the same evening; an earlier run gave 59, so this PC varies a lot. Will: Medium is not expected to pass on this laptop.
 
 ## Traps
 
@@ -32,6 +32,8 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 - Voice sidecar shutdown now ends its whole process tree; needs a manual test with the models installed.
 - The dumpster texture carries a real company's logo and phone number, and the shop photos are private: replace before distribution.
 - The outer west arm climbs up to 0.6 m above its sidewalk (no kerb bays there). Sidewalks are about 26% darker than intended; optional tint in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff` needs Will's eye.
+- Look, for Will: the water spray is barely visible on Medium, and heavy smoke breaks into separate puffs while driving.
+- Crashes cost boats and planes health but not cars and bikes, so a crash alone never makes a car smoke. No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look.
 - `repair_full()` probably strips the colour of code-built boats (reported from reading, not checked).
 
 ## Preserve

@@ -439,6 +439,9 @@ func _physics_process(delta: float) -> void:
 			_blocked = false
 		if not _blocked and _bike_in_way(_body_half_len + 0.15, RAY_RANGE_M):
 			_blocked = not (_turning_back and bike_ahead.get_instance_id() == _turn_back_from)
+			if red_queue_rank != 1: # held up by the bike, not by the light
+				red_queue_rank = 0
+				waiting_at_red_light = false
 
 	if _blocked and not waiting_at_red_light and _speed < 0.5:
 		_blocked_t += dt
