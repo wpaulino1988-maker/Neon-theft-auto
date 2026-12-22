@@ -28,7 +28,7 @@ const DEMO_VIEWS := [
 	["sea_looking_back", Vector3(475, 3.0, 860), Vector3(470, 2.0, 690), 60.0],
 ]
 const DEMO_LIGHT := [
-	["start", 17.25, "clear", 0.0],
+	["start", 17.5, "clear", 0.0], # DemoDirector.START_HOUR; 17.9 is about 5 minutes in
 	["sunset", 17.9, "clear", 0.0],
 	["end", 18.3, "clear", 0.0],
 	["sunset_haze", 17.9, "sunset_haze", 0.0],

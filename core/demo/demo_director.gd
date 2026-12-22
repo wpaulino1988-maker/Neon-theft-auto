@@ -8,8 +8,11 @@ extends Node
 ## clock speed and people density back. Normal play and New Game never touch any of this.
 
 const GROUP := &"demo_director"
-const START_HOUR := 17.25          # golden hour; the sun sets at 18:00 (world_atmosphere.gd)
-const DAY_SPEED_HOURS_PER_MIN := 0.08 # 15 real minutes = 1.2 game hours, so the chase ends at dusk
+## The sun's colour peaks at 17:32 and it sets at 18:00 (world_atmosphere.gd). Starting at 17:30
+## (Will, 2026-12-22: "Yes", was 17:15) gives even a 5-minute run the warm light and the first
+## sunset sky (17:54); a full 15 minutes ends after dark, light bars on.
+const START_HOUR := 17.5
+const DAY_SPEED_HOURS_PER_MIN := 0.08 # 15 real minutes = 1.2 game hours
 const PEOPLE_DENSITY := 0.6
 ## Steady traffic for carjacking at the lights: about 8 of the 24 pooled cars by day and 6 at dusk
 ## (TrafficDirector.target_count). Will's own setting can be as low as 5%, which is one car.
