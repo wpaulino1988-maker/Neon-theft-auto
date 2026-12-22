@@ -237,6 +237,9 @@ func _ready() -> void:
 	_dbg_label.modulate = Color(0.55, 1.0, 0.6)
 	_dbg_panel.add_child(_dbg_label)
 
+	HudStack.add(_obj_panel, true, 1)
+	HudStack.add(_toast_label, true, 2)
+	HudStack.add(_prompt_panel, false, 4)
 	if GameSession.toast_requested.connect(_on_toast) != OK:
 		push_warning("CoreHUD: failed to connect toast_requested")
 	if GameSession.hit_confirmed.connect(_on_hit_confirmed) != OK:
@@ -436,6 +439,7 @@ func _update_debug_overlay(delta: float) -> void:
 	_dbg_dt_max = 0.0
 
 func _process(delta: float) -> void:
+	HudStack.layout(get_tree()) # centre pieces never draw over each other
 	if _dbg_visible:
 		_update_debug_overlay(delta)
 	if _hitmarker_timer > 0.0:

@@ -61,6 +61,7 @@ func _build_ui() -> void:
 	_prompt_panel.offset_right = 160.0
 	_prompt_panel.offset_top = -64.0
 	_prompt_panel.offset_bottom = -28.0
+	HudStack.add(_prompt_panel, false, 1)
 	_prompt_panel.visible = false
 	_root.add_child(_prompt_panel)
 
@@ -82,6 +83,7 @@ func _build_ui() -> void:
 	_dialogue_panel.offset_right = 290.0
 	_dialogue_panel.offset_top = -132.0
 	_dialogue_panel.offset_bottom = -26.0
+	HudStack.add(_dialogue_panel, false, 0)
 	_dialogue_panel.visible = false
 	_root.add_child(_dialogue_panel)
 
@@ -143,6 +145,7 @@ func _build_ui() -> void:
 	_bark_panel.offset_right = 300.0
 	_bark_panel.offset_top = -108.0
 	_bark_panel.offset_bottom = -32.0
+	HudStack.add(_bark_panel, false, 3)
 	_bark_panel.visible = false
 	_root.add_child(_bark_panel)
 

@@ -21,9 +21,12 @@ var _dj_speaker_label: Label = null
 var _dj_line_label: Label = null
 var _dj_timer: float = 0.0
 
+## Tests build the panels headless to check the HUD layout.
+var force_build_for_test := false
+
 func _ready() -> void:
 	layer = 44
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" and not force_build_for_test:
 		visible = false
 		return
 	_build_ui()
@@ -55,6 +58,7 @@ func _build_ui() -> void:
 	_tuner_panel.offset_right = 205.0
 	_tuner_panel.offset_top = 12.0
 	_tuner_panel.offset_bottom = 54.0
+	HudStack.add(_tuner_panel, true, 0)
 	_tuner_panel.visible = false
 	_root.add_child(_tuner_panel)
 
@@ -97,6 +101,7 @@ func _build_ui() -> void:
 	_dj_panel.offset_right = 280.0
 	_dj_panel.offset_top = -90.0
 	_dj_panel.offset_bottom = -16.0
+	HudStack.add(_dj_panel, false, 2)
 	_dj_panel.visible = false
 	_root.add_child(_dj_panel)
 

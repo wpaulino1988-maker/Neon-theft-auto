@@ -37,6 +37,7 @@ func _build_hud() -> void:
 	_panel.offset_right = 130.0
 	_panel.offset_top = -175.0
 	_panel.offset_bottom = -125.0
+	HudStack.add(_panel, false, 5)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 
