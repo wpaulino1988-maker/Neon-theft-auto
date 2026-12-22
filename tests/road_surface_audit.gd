@@ -45,7 +45,7 @@ const ACROSS_KNOWN := 2 # the lane edge by the Runway Approach Pit Stop and on w
 const OBSTACLE_KNOWN := 0
 const OFFROAD_KNOWN := 0
 const PATHEND_KNOWN := 0
-const GRADE_KNOWN := 26 # crests and dips where a climb meets a flat junction or a bridge end, both directions (32 on 2026-12-22; RoadSpline3D eases dips and approaches)
+const GRADE_KNOWN := 24 # crests and dips where a climb meets a flat junction or a bridge end, both directions (32 on 2026-12-22; RoadSpline3D eases dips and approaches)
 
 var _failures := 0
 var _checks := 0

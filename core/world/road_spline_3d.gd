@@ -501,7 +501,7 @@ func rebuild() -> void:
 ## pinned samples and the two ends stay where they are.
 const GRADE_EASE_MAX := 0.05
 const GRADE_EASE_PASSES := 60
-const GRADE_EASE_MAX_SHIFT_M := 0.5 # a sample rises at most this far, so road edges stay on their banks
+const GRADE_EASE_MAX_SHIFT_M := 1.0 # a sample rises at most this far, so road edges stay on their banks
 const GRADE_EASE_MAX_DROP_M := 0.0 # and never sinks: in a cutting the bank wall would grow by as much (sidewalk_level_audit)
 
 static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, closed_loop: bool) -> void:
