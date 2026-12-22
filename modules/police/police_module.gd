@@ -653,8 +653,19 @@ func get_roadblock() -> Dictionary:
 func _officer_alive(o: PedestrianAgent) -> bool:
 	return is_instance_valid(o) and o._state != PedestrianAgent.PedState.LETHAL_TUMBLE
 
-## The police see the player only when some unit within 65 m really has a clear view. Any unit
-## counts, not just the nearest (Will, 2026-12-22): one behind a wall used to blind the rest.
+## The police see the player only when some unit within its sight range really has a clear view.
+## Any unit counts, not just the nearest (Will, 2026-12-22): one behind a wall used to blind the
+## rest. Cruisers see further than officers on foot: they arrive CRUISER_SPAWN_MIN_M to
+## CRUISER_SPAWN_MAX_M away, and with a 65 m sight they never saw a player parked in the open,
+## drove on to the old last known spot and let 3 stars fall to 1 (demo play, 2026-12-22).
+const OFFICER_SIGHT_M := 65.0
+const CRUISER_SIGHT_M := 115.0
+const CRUISER_SPAWN_MIN_M := 65.0
+const CRUISER_SPAWN_MAX_M := 95.0
+
+static func sight_range_for(unit: Node3D) -> float:
+	return CRUISER_SIGHT_M if unit is PoliceCruiserAgent else OFFICER_SIGHT_M
+
 func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 	has_los = false
 	for c in _cruisers:
@@ -668,7 +679,8 @@ func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 			return
 
 func _unit_sees(unit: Node3D, target_pos: Vector3) -> bool:
-	if unit.global_position.distance_squared_to(target_pos) >= 65.0 * 65.0:
+	var reach := sight_range_for(unit)
+	if unit.global_position.distance_squared_to(target_pos) >= reach * reach:
 		return false
 	var q := PhysicsRayQueryParameters3D.create(
 		unit.global_position + Vector3(0.0, 1.6, 0.0),
@@ -735,7 +747,7 @@ func _spawn_cruiser(near_pos: Vector3) -> void:
 	var spawn_pt := Vector3.INF
 	for _attempt in 4:
 		var ang: float = base_ang + randf_range(-1.05, 1.05)
-		var dist: float = randf_range(65.0, 95.0)
+		var dist: float = randf_range(CRUISER_SPAWN_MIN_M, CRUISER_SPAWN_MAX_M)
 		var cand := Vector3(near_pos.x + cos(ang) * dist, 0.0, near_pos.z + sin(ang) * dist)
 		cand.y = WorldRegistry.get_terrain_height(cand.x, cand.z)
 		if cand.y < 0.6:

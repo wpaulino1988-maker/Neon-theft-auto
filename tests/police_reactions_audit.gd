@@ -6,7 +6,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 
-const EXPECTED_CHECKS := 42
+const EXPECTED_CHECKS := 45
 
 var _failures := 0
 var _checks := 0
@@ -269,6 +269,18 @@ func _audit_review_cases() -> void:
 	_check(_police.wanted_stars == 0, "gunfire with nobody within earshot should go unreported (got %d)" % _police.wanted_stars)
 	wall.queue_free()
 	_clear_peds()
+
+	# Sight range (demo play 2026-12-22): a cruiser arriving in the open can see the player.
+	_check(PoliceModule.CRUISER_SPAWN_MAX_M < PoliceModule.CRUISER_SIGHT_M and PoliceModule.sight_range_for(PoliceCruiserAgent.new()) == PoliceModule.CRUISER_SIGHT_M,
+			"a cruiser should see further than the farthest it arrives (%.0f m vs %.0f m)" % [PoliceModule.CRUISER_SIGHT_M, PoliceModule.CRUISER_SPAWN_MAX_M])
+	var near_cop := PedestrianAgent.new()
+	add_child(near_cop)
+	near_cop.global_position = Vector3(0.0, 0.0, -50.0)
+	_check(_police._unit_sees(near_cop, Vector3.ZERO), "an officer 50 m away with a clear view should see the player")
+	near_cop.global_position = Vector3(0.0, 0.0, -90.0)
+	_check(not _police._unit_sees(near_cop, Vector3.ZERO), "an officer on foot 90 m away should not see the player")
+	near_cop.queue_free()
+	_police.has_los = false
 
 	# Car wash: the drop restarts the cool-off clock and sends extra units home.
 	_police.report_crime(3, spot)
