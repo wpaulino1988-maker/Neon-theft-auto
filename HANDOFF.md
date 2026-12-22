@@ -15,6 +15,16 @@ The one status note. It assumes you know nothing about the project. Read it top 
   5. Raised road edges a car can get under (208 spots, section 8): a look decision.
 - **Next:** take these up after Will's play, decisions first.
 
+## Resume here: PC session, now lead dev for driving, camera, boats and the demo (2026-12-22, 22:25Z)
+
+- **Done and on main:** the 10 m speedboat (Will's own look, 100 mph), boarding from the dock, Harbor Skiff and rowboat moored in place of the block jetski and Mini-Sub, a current near the end of the ocean. Sand and Service Bay wall: Will says "both look good".
+- **Checked in the real window on Low:** board all three from the dock, drive, turn, dock (20 s), demo ending card, sea edge; about 140 FPS out there. Real saves untouched.
+- **In the middle of:** nothing. No uncommitted code.
+- **Waiting for Will:** how the boat feels at 100 mph (`HullForces.SPEEDBOAT_*`); whether the rowboat should be slower (it still does 45 mph); his "edge of the world" idea for the end of the sea (waterfall into the stars, joke signs, bait shop, rescue back to the jetty): only an idea, nothing built.
+- **Models:** Will is having the jet ski, mini-sub, street lamps, traffic lights, beach set, benches, bins, hydrants, trees and palms remade with another tool. Don't start on those; approved ones get hooked up here.
+- **Model files stay out of Git:** `assets/vehicles/boats/speedboat/body.glb` exists only on Will's PC until he syncs assets to Drive (`tools\sync_assets.cmd Push`). Its Blender build script is `C:\Dev\nta-speedboat\build_boat.py`.
+- The Offshore Trawler can't be moored: it is scaled to 22 m and floats 5 m under, tilted.
+
 ## Resume here (lead dev, 2026-12-22, 20:40Z)
 
 **Handed over to the PC session (2026-12-22, 21:50Z):** driving, camera, boats, `core/demo/` and the demo's look. Last lead dev commit on them: 3518a0d (speedboat 10 m). Lead dev now only checks the PC's pushes from the cloud.
