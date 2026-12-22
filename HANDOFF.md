@@ -6,7 +6,8 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 
 - `origin/main` is `304436a`. Later commits are local; ask Will before pushing (the repo is public).
 - **Built overnight, committed here, not played:** crash damage for cars and bikes (free below about 22 km/h of lost speed, numbers at the top of `crash_damage.gd`), New Game in the pause menu, per-slot upgrades, solid trees and boulders, better smoke and spray, repairs that keep colours, fewer hitches, all nine review findings (`docs/reviews/2026-12-22-review.md`).
-- **Cloud branches, waiting for Will's OK to merge:** police tactics (`claude/tender-johnson-oybo3b`: 57/57 audits with the real assets, chase FPS unchanged), walking (`claude/quirky-brown-ocih5g`), road and sidewalk gaps (`claude/trusting-fermi-9r3k3g`).
+- **Three cloud branches, waiting for Will's OK to merge:** police tactics (`claude/tender-johnson-oybo3b`), walking (`claude/quirky-brown-ocih5g`), roads and sidewalks (`claude/trusting-fermi-9r3k3g`). Tested together with the real assets: no conflicts, 59/59 audits, FPS unchanged, pictures good. After merging, `visual_snapshot_test` needs two limits changed: walk distance 0.6 to 0.45 m (starts are no longer instant) and arm angle 32 to 40 degrees (new standing pose). Import once for the new class names.
+- The driveway at the ring highway stop (-593, 20, -290) sticks up through the road's shoulder; older than all this.
 - **Batches and view distance:** Godot counts a batch's range from its middle, so wide batches hid grass, and solid trees, beside the player. Fixed (`cell_size_for`); grass and bushes on Low wait for Will (vegetation decision 4).
 - The Shipwreck Cove road runs about 85 m past the cove into the sea; not looked into.
 - **Next model step:** `docs/superpowers/plans/2026-12-22-vegetation.md`. Will has only decided on solid trees; decisions 2 to 6 there are open.
