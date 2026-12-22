@@ -405,6 +405,10 @@ static func facade(color: Color, style := "stucco") -> Material:
 			return pbr("Bricks051", Color.WHITE.lerp(color, 0.35), 0.50, 0.88)
 		"industrial", "metal":
 			return arch_pbr("architecture/metal_corrugated", color, 0.38, 0.52, 0.55, 0.90)
+		"industrial_painted":
+			# Painted sheeting: bare metal shows a dim dusk sky instead of its colour, so a wall in
+			# shade went near black (Crossroads Service Bay, PC look review 2026-12-22).
+			return arch_pbr("architecture/metal_corrugated", color, 0.38, 0.62, 0.12, 0.90)
 		"stucco":
 			return arch_pbr("architecture/stucco_plaster", color, 0.36, 0.84, 0.0, 0.70)
 		"sidewalk", "tile":

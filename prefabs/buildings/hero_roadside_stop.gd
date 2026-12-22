@@ -107,6 +107,10 @@ func _build_car_wash(root: Node3D) -> void:
 	Build.add_solid_box(root, Vector3(13.0, 4.5, 0.4), Vector3(0.0, 2.5, -3.75), wall)
 	Build.add_solid_box(root, Vector3(13.0, 4.5, 0.4), Vector3(0.0, 2.5, 3.75), wall)
 	Build.put_box(root, Vector3(13.2, 0.28, 8.0), Vector3(0.0, 4.7, 0.0), trim)
+	# A coloured band along both long walls, so neither side reads as a blank white box
+	# (Salt-Spray Auto Wash from the south, PC look review 2026-12-22).
+	for side: float in [-1.0, 1.0]:
+		Build.put_box(root, Vector3(13.2, 0.35, 0.06), Vector3(0.0, 2.5, side * 3.98), trim)
 
 	# Roller brushes & water curtains
 	for bx: float in [-3.0, 3.0]:
@@ -116,7 +120,12 @@ func _build_car_wash(root: Node3D) -> void:
 	Build.put_box(root, Vector3(0.18, 3.8, 6.8), Vector3(5.8, 2.2, 0.0), mist)
 
 	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Drive-Thru Jet Wash (Repair & -1★)", "car_wash", 5.2)
-	_add_sign(root, "JET WASH — -1★ HEAT", Vector3(0.0, 4.9, 4.1), 0.0, accent_color, 0.025)
+	# The name and the offer on both long sides; one sign facing one way read backwards or not at
+	# all from the other side.
+	for side: float in [1.0, -1.0]:
+		var rot := 0.0 if side > 0.0 else PI
+		_add_sign(root, building_name.to_upper(), Vector3(0.0, 4.9, side * 4.1), rot, accent_color, 0.025)
+		_add_sign(root, "JET WASH  -1★ HEAT", Vector3(0.0, 3.35, side * 4.02), rot, Color(0.95, 0.97, 1.0), 0.018)
 	_add_interior_light(root, Vector3(0.0, 4.1, 0.0), Color(0.55, 0.92, 1.0), 2.2, 18.0)
 
 func _build_robbable_store(root: Node3D) -> void:
@@ -146,7 +155,7 @@ func _build_robbable_store(root: Node3D) -> void:
 	_add_interior_light(root, Vector3(0.0, 3.9, -2.0), Color(1.0, 0.92, 0.84), 1.9, 16.0)
 
 func _build_pit_stop(root: Node3D) -> void:
-	var wall := Build.facade(Color(0.68, 0.72, 0.78), "industrial")
+	var wall := Build.facade(Color(0.68, 0.72, 0.78), "industrial_painted")
 	var trim := Build.glow(accent_color, 1.5)
 	var tire := Build.matte(Color(0.11, 0.12, 0.13), 0.9)
 	var red_box := Build.metal(Color(0.82, 0.18, 0.16), 0.45, 0.38)
