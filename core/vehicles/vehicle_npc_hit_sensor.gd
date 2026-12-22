@@ -187,6 +187,8 @@ func _handle_hit_candidate(body: Node3D, vel: Vector3) -> void:
 		return
 
 	var rotor_kill: bool = (_kind == VehicleKind.HELICOPTER and _rotor_hazard_active)
+	if rotor_kill and _owner_body.has_method(&"rotor_strikes"):
+		rotor_kill = bool(_owner_body.call(&"rotor_strikes", body)) # only inside a blade's sweep
 	var hit_pos: Vector3 = _hit_area.global_position
 	var impact_tier: int = int(body.call(&"apply_vehicle_impact", _owner_body, vel, hit_pos, int(_kind), rotor_kill))
 	if impact_tier <= 0:

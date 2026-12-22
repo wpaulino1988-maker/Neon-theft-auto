@@ -15,6 +15,12 @@ var max_hp := 850.0
 var hp := 850.0
 var wrecked := false
 var _rotor_speed := 0.0
+const PERSON_REACH_M := 1.9 # feet to raised hand: what a spinning blade can strike
+const MAIN_ROTOR_R := 4.8
+const TAIL_ROTOR_R := 1.0
+const EXIT_GRACE_MS := 1500 # the pilot walking away from the door
+var _exited: Node3D = null
+var _exit_ms := -100000
 var _main_rotor: Node3D = null
 var _tail_rotor: Node3D = null
 var _visual: Node3D = null
@@ -170,9 +176,30 @@ func enter_seat(actor: Node3D) -> void:
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
+	_exited = _actor
+	_exit_ms = Time.get_ticks_msec()
 	set_physics_process(true)
 	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, 3.0, 4.0, 1.2, 0.6)
+
+## True when a person standing at `person` is inside a spinning blade's sweep: the main rotor
+## only when its disc hangs within their reach, the tail rotor at their side. The pilot who just
+## stepped out gets EXIT_GRACE_MS to walk clear.
+func rotor_strikes(person: Node3D) -> bool:
+	if person == _exited and Time.get_ticks_msec() - _exit_ms < EXIT_GRACE_MS:
+		return false
+	var feet := person.global_position
+	if _main_rotor != null:
+		var c := _main_rotor.global_position
+		if c.y > feet.y - 0.2 and c.y < feet.y + PERSON_REACH_M \
+				and Vector2(c.x - feet.x, c.z - feet.z).length() < MAIN_ROTOR_R + 0.4:
+			return true
+	if _tail_rotor != null:
+		var c := _tail_rotor.global_position
+		var body_pt := feet + Vector3.UP * clampf(c.y - feet.y, 0.0, PERSON_REACH_M)
+		if c.distance_to(body_pt) < TAIL_ROTOR_R + 0.4:
+			return true
+	return false
 
 func get_telemetry() -> Dictionary:
 	return {

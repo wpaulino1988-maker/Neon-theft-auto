@@ -37,6 +37,35 @@ func _heli(pos: Vector3) -> HelicopterVehicle:
 	return h
 
 
+## Will's PC replay (2026-12-22): stepping out of a running helicopter knocked the player down
+## for 95 damage every time. A blade only strikes someone standing inside its sweep: the tail
+## rotor at head height, the main rotor only when it is low enough to reach.
+func _check_rotor_strikes() -> void:
+	var h := VehicleSpawner.spawn(self, "helicopter", Vector3(320.0, 1.5, 0.0), 0.0) as HelicopterVehicle
+	for i in 90:
+		await get_tree().physics_frame
+	var pilot := Node3D.new()
+	add_child(pilot)
+	h.enter_seat(pilot)
+	for i in 120:
+		await _tick(h, 0.0)
+	var ground := h.global_position.y
+	var out := h.exit_seat(pilot)
+	pilot.global_position = out
+	var someone := Node3D.new()
+	add_child(someone)
+	someone.global_position = out
+	_check(not h.rotor_strikes(someone), "someone at the exit spot %s is outside every blade's sweep" % out)
+	var tail := h._tail_rotor.global_position
+	someone.global_position = Vector3(tail.x, ground, tail.z)
+	_check(h.rotor_strikes(someone), "someone standing at the tail rotor is struck")
+	pilot.global_position = Vector3(tail.x, ground, tail.z)
+	_check(not h.rotor_strikes(pilot), "the pilot who just stepped out is not struck at once")
+	h.queue_free()
+	pilot.queue_free()
+	someone.queue_free()
+
+
 func _ready() -> void:
 	var prev_started: bool = GameSession.started
 	var prev_paused: bool = GameSession.paused
@@ -145,6 +174,7 @@ func _ready() -> void:
 	_check(h4.global_position.y > g0.y + 5.0, "it still lifts off from the ground (%.1f m up)" % (h4.global_position.y - g0.y))
 	WorldRegistry.wind_velocity = Vector3.ZERO
 	h4.queue_free()
+	await _check_rotor_strikes()
 	pad.queue_free()
 
 	GameSession.started = prev_started
