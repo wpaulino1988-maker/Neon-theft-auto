@@ -2,6 +2,17 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
+## Resume here: NPC agent, road surface (2026-12-22, 17:20Z)
+
+- **Last commit:** 6d7bddd (road sweep lanes over bare ground), then the parked-cars check with this note.
+- **Done:** demo chase tests (10465c7); road sweep `road_surface_audit` (c277e3d, bbd1d54, 6d7bddd); bent two-road joints filled (c277e3d); grade breaks 32 to 26 by raising only (b982044); parked cars: traffic already keeps to the inner lane, `traffic_parked_audit` proves it (Will's pick, nothing else to change).
+- **In the middle of:** nothing half done; no uncommitted code (no patch needed).
+- **Next, in order:**
+  1. Pavement ends a car can roll over: the PC session hit ~0.4 m sidewalk ends above the west verge at (-9, 289) and (-5, 349) by the lights, and a smaller hop at (16, 369). Probe them, find the builder (probably `DistrictStreetBuilder` footpath or sidewalk arm ends), slope the end, and check every repeat. Will said yes.
+  2. Two lane-edge ridges: south_haul_west by the Runway Approach Pit Stop (-410, 2.2, 365) is a 0.4 m terrain gap between the south_haul_west ribbon and the river_bridge_2 ribbon 16 m west of node_0020 (a slight bend, 27 degrees, so neither the fillet nor the outer fan covers it); west_canyon_rd by the hangar (-528, 2.1, 360) is the lane's side reaching the road's rounded edge on a bend (minor).
+  3. The 26 grade breaks: lowering crests needs the bank beside the road to follow (lowering 0.2 to 0.5 m in a cutting grew a 1.2 to 1.5 m bank wall on highlands_scenic_road at (-273, 17, -496)). One place at a time, `sidewalk_level_audit` and `road_surface_audit` as the guards. Skip the old jump crest.
+  4. Lookout steps: 0.4 and 0.5 m bank walls beside the coast highway at (-603, 29, -316) and (-604, 29, -313), just off the asphalt.
+
 ## 0. Who's working on what (2026-12-22)
 
 - **Lead dev (cloud):** how vehicles drive (Will, 2026-12-22: "The driving and roads"): steering, grip, braking, slides, landings, kerbs and collisions, reversing, pad input and the driving camera, for every car and bike. Scripted runs over the real roads with feel checks; handling numbers go to Decisions for Will. Also owns `core/demo/` (the demo slice; plaza dressing once the PC pictures land).
@@ -182,7 +193,6 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 ## 7. Decisions waiting for Will
 
-- **Parked cars in Downtown's bays stand in the boulevards' outer lane** (NPC agent, 2026-12-22): traffic in that lane drives into them. Choices: (a) traffic keeps to the inner lane along the blocks with bays, so the bays work as a parking lane; (b) move the bays and cars to side streets; (c) take the parked cars away. Pick: **(a)**, since the cars stay to steal and the streets look the same.
 
 - Demo traffic: the demo runs its own 35% traffic (about 8 cars by day, 6 at dusk) so there is a car to carjack at the lights; your own setting (5% in your settings file) comes back when you load a slot or start a new game and is never overwritten. If the FPS gate misses 60 in the demo, lower `TRAFFIC_DENSITY` in `core/demo/demo_director.gd` first.
 - Demo light: the demo runs in clear weather (Will's pick: dusk and dry). Sunset haze is also dry and is what the standard look review uses for dusk. `tools\look_review.cmd -Set demo` shows both at 17:54; lead dev's pick is to keep clear unless the haze pictures look better to Will.
@@ -211,7 +221,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
   - river_bridge_0, both bridge ends: dip and crest at (-271, 13, -357) (launch 2.7 to 4.8 m/s, shake 3.0) and crest at (-414, 44, -363) (launch 3.0 to 3.4 m/s).
   - city_st_s360 heading west, crest at (-107, 2, 357): launch 2.9 m/s at 128 km/h.
   - Fix wanted: ease each road's grade into and out of junctions and bridge ends over about 15 to 20 m (a vertical curve), so the grade change is spread out. Check with `DEMO_STAGE=drive DRIVE_ROADS=all DRIVE_WET=dry` (the `drive.feel` checks fail today on these roads).
-- **Parked cars in the outer lane (NPC agent checked, 2026-12-22):** all 8 cars parked in Downtown's metered bays (central_ns_boulevard and central_ew_boulevard_east, e.g. (6.3, 1.7, -115) and (-6.3, 1.7, -52)) stand 0.7 m from the centre of the boulevard's outer traffic lane, so a car in that lane runs into them. The bays are painted inside the outer lane. This needs a choice (section 7), since either the lanes or the bays move.
+- **Parked cars in the outer lane, settled (Will chose "traffic keeps to the inner lane", 2026-12-22):** game traffic already drives only the inner lane (`TrafficDirector.get_edge_lane` returns lane 0, the inner one), so it passes the bay cars with 1.8 m to spare; `traffic_parked_audit` checks it. The outer lane is the kerb lane where cars park, as on a real street. Earlier note: all 8 cars parked in Downtown's metered bays (central_ns_boulevard and central_ew_boulevard_east, e.g. (6.3, 1.7, -115) and (-6.3, 1.7, -52)) stand 0.7 m from the centre of the boulevard's outer traffic lane, so a car in that lane runs into them. The bays are painted inside the outer lane. This needs a choice (section 7), since either the lanes or the bays move.
 - **south_haul_west end (NPC agent checked):** every lane point there sits on asphalt (`road_surface_audit` OFFROAD finds none on the island), so the scripted drive leaving the road at 16 km/h is the drive's steering, not the surface: lead dev's line.
 - **Parked cars in a traffic lane on downtown_st_n90 (for the NPC agent, props in the road):** the scripted drive runs into parked cars at (7, 2, -87) heading north and (5, 2, -92) heading south and stalls; the bike flips. `drive.parked_in_lane` doesn't catch them, so its lane test misses this street.
 - **south_haul_west, heading east, end of the road (for the NPC agent):** the scripted drive leaves the asphalt 3.1 m right of the lane at its last points (about point 24 of 26), at 16 km/h, sedan and bike alike.
