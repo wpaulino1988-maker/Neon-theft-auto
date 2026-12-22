@@ -17,7 +17,7 @@ const CROSS_HURRY_PACE := 1.6       # under HURRY_CLEARANCE_S of walk left, or t
 const HURRY_CLEARANCE_S := 3.0
 const CROSS_CLEAR_S := 6.0          # someone caught mid-crossing reaches the kerb within this
 const WAIT_GIVE_UP_S := 60.0        # a full light cycle is 38-75 s
-const BLOCKED_GIVE_UP_S := 8.0      # a car parked on the crosswalk: pick another target
+const BLOCKED_GIVE_UP_S := 6.0      # a car parked on the crosswalk: pick another target
 const KERB_REACH_M := 1.0
 const KERB_RINGS: Array[float] = [0.0, 1.0, 2.0, 3.0] # waiting spot searched around the crosswalk's end
 const ALL_WAY_CAR_MPS := 1.0        # at an all-way stop, a car moving faster than this in the box blocks
@@ -246,6 +246,15 @@ static func step(a: PedestrianAgent, dt: float, near: bool) -> bool:
 			a._cross_check_t += dt
 			if a._cross_check_t >= 0.25:
 				a._cross_check_t = 0.0
+				# A car parked on the crosswalk: wait a little, then go somewhere else.
+				if PedUpkeep.crosswalk_blocked(a):
+					a._cross_blocked_t += 0.25
+					if a._cross_blocked_t >= BLOCKED_GIVE_UP_S:
+						a.reroutes += 1
+						a._end_crossing()
+						a._pick_next_target()
+					return true
+				a._cross_blocked_t = 0.0
 				if may_start(a):
 					claim(a, a._cross["node_id"] as StringName, int(a._cross["cw_idx"]))
 					a._cross_claimed = true

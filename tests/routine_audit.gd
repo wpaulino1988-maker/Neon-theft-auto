@@ -182,7 +182,7 @@ func _world_checks() -> void:
 		var ped := mgr._pool.acquire() as PedestrianAgent
 		ped.rng.seed = 300 + i
 		ped.reset_for_spawn(pt + Vector3.UP * 0.03)
-		ped.set_role(RoutinePlanner.pick_role("downtown", 12.0, ped.rng))
+		PedActivity.apply_role(ped, RoutinePlanner.pick_role("downtown", 12.0, ped.rng))
 		mgr._peds.append(ped)
 		walkers.append(ped)
 	GameSession.player.global_position = WorldRegistry.find_safe_ground_point(Vector2(dt.x + 20.0, dt.z + 20.0))

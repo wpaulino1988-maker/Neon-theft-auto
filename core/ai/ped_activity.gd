@@ -46,7 +46,7 @@ func step(a: PedestrianAgent, dt: float) -> void:
 	a._m_spd = 0.0
 	var look := face
 	if kind == &"chat":
-		var partner := a.nearest_civilian(CHAT_PARTNER_M)
+		var partner := nearest_civilian(a, CHAT_PARTNER_M)
 		if partner != null:
 			look = partner.global_position - a.global_position
 	look.y = 0.0
@@ -61,7 +61,7 @@ func _begin_pose(a: PedestrianAgent) -> void:
 		&"sit_or_lean":
 			a.hold_pose = Human.Gaits.LEAN_LOOP
 		&"chat":
-			a.hold_pose = Human.Gaits.TALK_LOOP if a.nearest_civilian(CHAT_PARTNER_M) != null else []
+			a.hold_pose = Human.Gaits.TALK_LOOP if nearest_civilian(a, CHAT_PARTNER_M) != null else []
 			if a.hold_pose.is_empty():
 				a._set_phone_visible(true) # nobody to talk to: on the phone instead
 		&"phone":
@@ -78,3 +78,35 @@ func finish(a: PedestrianAgent) -> void:
 	a.hold_pose = []
 	if a._spot_timer <= 0.0:
 		a._set_phone_visible(false)
+
+
+static func apply_role(a: PedestrianAgent, r: StringName) -> void:
+	a.role = r
+	var spd: float = float(RoutinePlanner.ROLE_SPEED.get(r, 0.0))
+	if spd > 0.0:
+		a._walk_speed = spd + 0.1 * sin(a._phase)
+	if r == &"dog_walker" and PedDog.available():
+		if a._dog == null:
+			a._dog = PedDog.new()
+			a.add_child(a._dog)
+		a._dog.visible = true
+		a._dog.snap_to(a)
+	elif a._dog != null:
+		a._dog.visible = false
+
+
+## Nearest other civilian within radius (chat partners), or null.
+static func nearest_civilian(a: PedestrianAgent, radius: float) -> PedestrianAgent:
+	var mgr := PedestrianManager.current
+	if mgr == null:
+		return null
+	var best: PedestrianAgent = null
+	var best_d2 := radius * radius
+	for p in mgr._peds:
+		if p == a or not is_instance_valid(p) or not p.is_civilian:
+			continue
+		var d2 := p.global_position.distance_squared_to(a.global_position)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = p
+	return best

@@ -44,6 +44,8 @@ const CLOSE_STAND_M := 1.2
 const CLOSE_STAND_S := 3.0
 const EVENT_COOLDOWN_S := 20.0
 var _senses_timer := 0.0
+var _storm := 0.0
+var _raining := false
 var senses_scans := 0 # tests read this
 ## The manager in play, for walkers that need the crowd or routine spots.
 static var current: PedestrianManager = null
@@ -109,6 +111,7 @@ func _senses(dt: float) -> void:
 ## a chase going past (onlookers), someone standing in their face (step aside, Task 6).
 ## Split out so tests can drive it with a chosen aim.
 func sense_player(pawn: Node3D, on_foot: bool, aiming: bool, aim_dir: Vector3, dt: float) -> void:
+	PedUpkeep.update_separation(_peds)
 	var ppos := pawn.global_position
 	var pvel := PedestrianAgent._read_vehicle_velocity(pawn) if not (pawn is CharacterBody3D) else (pawn as CharacterBody3D).velocity
 	pvel.y = 0.0
@@ -134,6 +137,8 @@ func sense_player(pawn: Node3D, on_foot: bool, aiming: bool, aim_dir: Vector3, d
 			p.sense_cooldown_until = now + EVENT_COOLDOWN_S
 			PedReactions.start(p, PedReactions.choose(&"chase_passing", p.temperament, sqrt(d2), p.rng), pawn, ppos, &"chase_passing")
 			p.request_bark(&"chase_passing")
+		if on_foot and d2 < PedUpkeep.STEP_ASIDE_RANGE_M * PedUpkeep.STEP_ASIDE_RANGE_M:
+			PedUpkeep.maybe_step_aside(p, ppos, pvel)
 		if on_foot and d2 < CLOSE_STAND_M * CLOSE_STAND_M and pvel.length() < 0.5:
 			p.close_stand_t += dt
 			if p.close_stand_t > CLOSE_STAND_S:
@@ -144,6 +149,23 @@ func sense_player(pawn: Node3D, on_foot: bool, aiming: bool, aim_dir: Vector3, d
 	if aim_target != null and not (aim_target.memory.role in [&"hands_up", &"cower"]):
 		PedReactions.start(aim_target, PedReactions.choose(&"gun_aimed", aim_target.temperament, sqrt(aim_best), aim_target.rng), pawn, ppos, &"gun_aimed")
 		aim_target.request_bark(&"gun_aimed")
+
+
+## Storm: walkers near a shelter go and stand under it (others hurry on and thin out).
+func send_to_shelter() -> int:
+	var n := 0
+	for p in _peds:
+		if not is_instance_valid(p) or not p.is_civilian or p._ai_lod != 0 or p._state != PedestrianAgent.PedState.PATROL:
+			continue
+		if p._cross_phase != PedCrossing.Phase.NONE or p.memory.role != &"" or (p._activity != null and p._activity.kind == &"shelter"):
+			continue
+		var act := PedUpkeep.shelter_activity(p)
+		if act != null:
+			p._end_activity()
+			p._activity = act
+			p._target = act.spot
+			n += 1
+	return n
 
 
 ## A routine goal for this walker now (RoutinePlanner), resolved to a reachable spot near
@@ -316,6 +338,8 @@ func density_scale(focus: Vector3) -> float:
 		storm = sky.get_storm_intensity()
 	scale *= lerpf(1.0, NIGHTLIFE_DENSITY if district_id == "arts_neon" else NIGHT_DENSITY, night)
 	var raining := GameSession.weather == "rain" or storm > 0.15
+	_storm = storm
+	_raining = raining
 	if storm > 0.4:
 		scale *= STORM_DENSITY
 	elif raining:
@@ -413,6 +437,9 @@ func _sync_population() -> void:
 	for p in _peds:
 		if is_instance_valid(p):
 			p.hurry = _hurry
+			PedUpkeep.set_umbrella(p, _raining)
+	if _storm >= PedUpkeep.STORM_SHELTER:
+		send_to_shelter()
 
 	# Thin out from the far edge so nobody vanishes in front of the player when the
 	# district, hour or weather lowers the target.
@@ -480,7 +507,7 @@ func _sync_population() -> void:
 		if ped == null:
 			break
 		ped.reset_for_spawn(spawn_pt)
-		ped.set_role(RoutinePlanner.pick_role(district_id_at(spawn_pt), GameSession.time_hours, ped.rng))
+		PedActivity.apply_role(ped, RoutinePlanner.pick_role(district_id_at(spawn_pt), GameSession.time_hours, ped.rng))
 		ped.hurry = _hurry
 		if dist >= lod0_dist:
 			ped.set_ai_lod(1)

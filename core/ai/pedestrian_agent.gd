@@ -90,6 +90,7 @@ var _cross_claimed := false
 var _cross_wait_t := 0.0
 var _cross_check_t := 0.0
 var _cross_hurry := false
+var _cross_blocked_t := 0.0
 var _cross_leg := 0 # on the road: 0 to the near end, 1 to the far end, 2 to the far kerb
 var crossings_done := 0 # tests read this
 ## Who this walker is today (RoutinePlanner role) and what they are doing.
@@ -101,6 +102,16 @@ var memory := PedMemory.new()
 var temperament: StringName = &"average"
 var shoves := 0 # tests read this
 var sense_cooldown_until := 0.0
+## Task 6: stuck checks, a slow sidestep, walking back to the kerb, umbrella.
+var _stuck_t := 0.0
+var _stuck_from := Vector3.ZERO
+var _stuck_accum := 0.0
+var _dodge_speed := 6.8
+var _kerb_return := false
+var _umbrella: Node3D = null
+var reroutes := 0 # tests read this
+var _flee_check_t := 0.0
+var _flee_dir := Vector3.ZERO
 var close_stand_t := 0.0
 
 
@@ -203,6 +214,14 @@ func reset_pooled_state() -> void:
 	PoliceWitnessSystem.caller_recycled(self, memory.report_id)
 	memory.clear()
 	shoves = 0
+	_stuck_t = 0.0
+	_stuck_accum = 0.0
+	_dodge_speed = 6.8
+	_kerb_return = false
+	reroutes = 0
+	_flee_check_t = 0.0
+	if _umbrella != null:
+		_umbrella.visible = false
 	sense_cooldown_until = 0.0
 	close_stand_t = 0.0
 	crossings_done = 0
@@ -274,7 +293,7 @@ var _retarget_wait := 0.0
 ## pedestrian spawned (sidewalk walks used to chain across the map).
 ## True while walking over the road on a planned crossing.
 func on_crossing() -> bool:
-	return _cross_phase == PedCrossing.Phase.CROSS
+	return _cross_phase == PedCrossing.Phase.CROSS or _kerb_return
 
 
 func _memory_active() -> bool:
@@ -298,38 +317,6 @@ func _end_activity() -> void:
 	_activity = null
 
 
-func set_role(r: StringName) -> void:
-	role = r
-	var spd: float = float(RoutinePlanner.ROLE_SPEED.get(r, 0.0))
-	if spd > 0.0:
-		_walk_speed = spd + 0.1 * sin(_phase)
-	if r == &"dog_walker" and PedDog.available():
-		if _dog == null:
-			_dog = PedDog.new()
-			add_child(_dog)
-		_dog.visible = true
-		_dog.snap_to(self)
-	elif _dog != null:
-		_dog.visible = false
-
-
-## Nearest other civilian within radius (chat partners), or null.
-func nearest_civilian(radius: float) -> PedestrianAgent:
-	var mgr := PedestrianManager.current
-	if mgr == null:
-		return null
-	var best: PedestrianAgent = null
-	var best_d2 := radius * radius
-	for p in mgr._peds:
-		if p == self or not is_instance_valid(p) or not p.is_civilian:
-			continue
-		var d2 := p.global_position.distance_squared_to(global_position)
-		if d2 < best_d2:
-			best_d2 = d2
-			best = p
-	return best
-
-
 func _begin_crossing(pl: Dictionary) -> void:
 	_end_crossing()
 	_cross = pl
@@ -337,6 +324,7 @@ func _begin_crossing(pl: Dictionary) -> void:
 	_cross_check_t = 0.0
 	_cross_hurry = false
 	_cross_leg = 0
+	_cross_blocked_t = 0.0
 	if bool(pl.get("midblock", false)):
 		_cross_phase = PedCrossing.Phase.CROSS
 		_cross_leg = 2
@@ -514,6 +502,13 @@ func duck_for_flyover() -> void:
 
 
 ## Someone stands in this walker's face for a while: step to the side and carry on.
+## A short, unhurried step to one side (making room on the pavement).
+func soft_dodge(dir: Vector3, secs: float, speed: float) -> void:
+	_dodge_dir = dir
+	_dodge_timer = secs
+	_dodge_speed = speed
+
+
 func step_aside_from(pos: Vector3) -> void:
 	var away := global_position - pos
 	away.y = 0.0
@@ -546,6 +541,7 @@ func alert_flee(threat_pos: Vector3) -> void:
 	_set_phone_visible(false)
 	_flee_from = threat_pos
 	_flee_timer = 8.0
+	_flee_check_t = 0.0
 	if _state == PedState.PATROL:
 		_state = PedState.FLEE
 
@@ -698,6 +694,14 @@ func _step_tumble(delta: float, is_lethal: bool) -> void:
 			_state = PedState.FLEE
 			_flee_timer = 8.0
 			_tumble_vel = Vector3.ZERO
+			# Knocked onto the road: walk straight back to the nearest kerb first.
+			if is_civilian and WorldRegistry.is_point_on_road(global_position, 0.0):
+				var kerb := PedUpkeep.nearest_kerb(global_position)
+				if kerb.is_finite():
+					_state = PedState.PATROL
+					_flee_timer = 0.0
+					_kerb_return = true
+					_target = kerb
 			if _visual != null:
 				_visual.rotation = Vector3.ZERO
 				_visual.position = Vector3.ZERO
@@ -845,8 +849,14 @@ func _physics_process(delta: float) -> void:
 		_threat_accum = 0.0
 		_check_oncoming_vehicles()
 		_check_car_spotter()
-	_decide_motion(delta, true)
+	var trying := _decide_motion(delta, true) and _m_spd > 0.3 and _m_dir.length_squared() > 0.01
 	PedMotion.step_near(self, _m_dir, _m_spd, delta)
+	_stuck_accum += delta
+	if _stuck_accum >= 1.0:
+		if PedUpkeep.check_stuck(self, _stuck_accum, trying and is_civilian and _state == PedState.PATROL):
+			reroutes += 1
+			_pick_next_target()
+		_stuck_accum = 0.0
 
 
 ## Direction and speed for this tick, written to _m_dir and _m_spd (no allocation).
@@ -858,7 +868,9 @@ func _decide_motion(dt: float, near: bool) -> bool:
 	if near and _dodge_timer > 0.0:
 		_dodge_timer = maxf(0.0, _dodge_timer - dt)
 		_m_dir = _dodge_dir
-		_m_spd = 6.8
+		_m_spd = _dodge_speed
+		if _dodge_timer <= 0.0:
+			_dodge_speed = 6.8
 	elif not is_civilian and has_pursuit_target:
 		var to_p := pursuit_target - global_position
 		to_p.y = 0.0
@@ -874,6 +886,13 @@ func _decide_motion(dt: float, near: bool) -> bool:
 		_m_dir = global_position - _flee_from
 		_m_dir.y = 0.0
 		_m_spd = 4.9
+		if is_civilian and near:
+			# Never run off a quay into the water (checked 5 times a second, not every frame).
+			_flee_check_t -= dt
+			if _flee_check_t <= 0.0:
+				_flee_check_t = 0.2
+				_flee_dir = PedUpkeep.dry_flee_dir(self, _m_dir)
+			_m_dir = _flee_dir
 	elif is_civilian and _memory_active() and PedReactions.step(self, dt):
 		_state = PedState.PATROL
 	elif near and _spot_timer > 0.0:
@@ -887,6 +906,12 @@ func _decide_motion(dt: float, near: bool) -> bool:
 		if _spot_timer <= 0.0:
 			_spot_target = null
 			_set_phone_visible(false)
+	elif _kerb_return:
+		_state = PedState.PATROL
+		_m_dir = Vector3(_target.x - global_position.x, 0.0, _target.z - global_position.z)
+		if _m_dir.length() < 0.8 or not WorldRegistry.is_point_on_road(global_position, 0.0) and _m_dir.length() < 3.0:
+			_kerb_return = false
+			_pick_next_target()
 	elif _cross_phase != PedCrossing.Phase.NONE:
 		_state = PedState.PATROL
 		return PedCrossing.step(self, dt, near)
