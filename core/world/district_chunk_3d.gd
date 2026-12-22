@@ -31,6 +31,8 @@ var _sidewalks_root: Node3D
 var footpaths: Array[PackedVector3Array] = []
 ## XZ footprints of the procedural buildings placed by the last build (chunk-local).
 var building_rects: Array[Rect2] = []
+## Street tree planters placed by the last build (chunk-local), for tests/street_tree_audit.
+var street_tree_spots: Array[Vector3] = []
 ## Harbor quay walk pieces (world space): {"pos": centre of the walk, "edge": the spot by the
 ## water, "face": direction toward the water}. StaffManager posts dock workers and fishermen here.
 var quay_spots: Array[Dictionary] = []

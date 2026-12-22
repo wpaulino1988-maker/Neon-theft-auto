@@ -60,6 +60,11 @@ static func build_footpaths(chunk: DistrictChunk3D, half_span: float, mat: Mater
 
 
 ## Downtown sidewalk profile, metres out from the street centreline.
+## Street trees keep this far from a hero building's centre. They used the 36 m that keeps
+## generated buildings away, which left the avenue east of the parking garage an empty field in
+## the demo's first view (PC look review, 2026-12-22). tests/street_tree_audit checks that every
+## tree still stands in the open.
+const TREE_HERO_CLEAR_M := 20.0
 const KERB_IN := 7.46
 const KERB_OUT := 7.70
 const WALK_BACK_EDGE := 11.1
@@ -492,13 +497,15 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 		var t_idx := 0
 		var lamp_rng := RandomNumberGenerator.new()
 		lamp_rng.seed = chunk.district_seed + 4099
+		chunk.street_tree_spots.clear()
 		while t_pos < max_t:
 			for dir_s: float in [-1.0, 1.0]:
 				for side: float in [-1.0, 1.0]:
 					for p_idx: int in 2:
 						var is_ew := (p_idx == 0)
 						var p_tree := Vector3(dir_s * t_pos, 0.0, side * tree_offset) if is_ew else Vector3(side * tree_offset, 0.0, dir_s * t_pos)
-						if chunk._is_prop_spot_valid(p_tree, 3.2, 1.0, chunk._exclusions):
+						if chunk._is_prop_spot_valid(p_tree, 3.2, 1.0, chunk._exclusions, TREE_HERO_CLEAR_M):
+							chunk.street_tree_spots.append(p_tree)
 							var yaw_t := lamp_rng.randf_range(0.0, TAU)
 							var sc_t := lamp_rng.randf_range(0.88, 1.18)
 							# Planter keeps its 0.55 top but reaches 0.45 m down: the deferred road carve
