@@ -4,7 +4,7 @@ extends Node3D
 ## Built from boxes and a hand-made road graph. Failures print "Assertion failed: ...".
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
-const EXPECTED_CHECKS := 79
+const EXPECTED_CHECKS := 80
 
 var _failures := 0
 var _checks := 0
@@ -45,6 +45,7 @@ func _ready() -> void:
 	_audit_box_slots()
 	_audit_box_route()
 	await _audit_box_orders()
+	await _audit_live_loop()
 	await _audit_box_walls()
 	await _audit_box_drive()
 	_audit_straight_road()
@@ -234,6 +235,19 @@ func _audit_box_orders() -> void:
 	for i in 8:
 		m.update(_police, 0.25, car)
 	_check(_boxed(units) == 0, "a single unit pulls alongside as before")
+	await _end_scene(car)
+
+
+## The game's own police loop, with its real sight check, gives the orders.
+func _audit_live_loop() -> void:
+	var car := _car(Vector3(600.0, 0.6, 0.0))
+	await get_tree().physics_frame
+	_wanted(4, car.global_position)
+	var pts: Array[Vector3] = [Vector3(600.0, 0.1, 20.0), Vector3(603.0, 0.1, 30.0)]
+	var units := _cruisers(pts, car.global_position, false)
+	for i in 8: # 2 s
+		_police._process(0.25)
+	_check(_police.has_los and _boxed(units) == 2, "the live police loop boxes in a stopped car (%d units)" % _boxed(units))
 	await _end_scene(car)
 
 
