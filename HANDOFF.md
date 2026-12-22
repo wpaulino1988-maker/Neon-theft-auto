@@ -4,7 +4,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## 0. Who's working on what (2026-12-22)
 
-- **Lead dev (cloud):** speedboat at the South Beach jetty, player start point; then the road leftovers (Highlands corner, junction apron edges) after the Wednesday 2 AM credit reset.
+- **Lead dev (cloud):** the road leftovers (Highlands corner, junction apron edges) after the Wednesday 2 AM credit reset. Demo bugs done: flung car, helicopter, speedboat, start point.
 - **NPC agent (cloud):** walkers, traffic drivers, witnesses, pedestrian lines (NPC plan Tasks 3 to 7).
 - **PC session (Will's PC):** police pursuit and sight (combined fix `6139ccf`), and playing landed fixes in the real window.
 
@@ -131,6 +131,13 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Sidewalks are about 26% darker than intended; an optional tint is in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff`.
 - Bigger storm waves on screen (needs a denser water mesh and an FPS number; today the physics waves are larger than the picture).
 - Local streets for Harbor and Estates, which have none now.
+
+9. **Demo fixes from the first PC play (new 2026-12-22):**
+   - Police: get a star in the open, then drive off. Called-in cruisers now head for you instead of the empty crime scene, officers see you from 65 m and cruisers from 115 m.
+   - Crossings: drive between two traffic cars, or let one box you in, and check your car is never thrown into the air.
+   - Helicopter: sit in it on the pad without touching the stick. It stays put and takes off cleanly once you climb.
+   - South Beach jetty: the speedboat, jetski and submarine sit bow out to sea. Take the speedboat straight out without hitting the jetski, and get out of each boat onto the dock.
+   - Start point: New Game and a respawn put you on the sidewalk beside the Downtown avenue (about 9 m east of the old spot), not in its traffic.
 
 ## 8. Known faults
 
