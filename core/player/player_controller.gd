@@ -10,8 +10,6 @@ signal prompt_changed(text: String)
 ## Task 1.10: the player died (cause: "hurt", "drowned", "fall", "crash"), just before the respawn.
 signal died(cause: String)
 
-const WALK_SPEED := 5.6
-const SPRINT_SPEED := 9.8
 const CROUCH_SPEED := 3.1
 const SWIM_SPEED := 4.8
 const SWIM_SPRINT_SPEED := 7.2
@@ -20,6 +18,8 @@ const GRAVITY := 19.6
 const COYOTE_TIME := 0.14
 const JUMP_BUFFER := 0.14
 const KNOCKDOWN_GETUP_SEC := 1.2
+const WINDED_STAMINA := 4.0
+const RECOVERED_STAMINA := 60.0
 
 var hp := 100.0
 var max_hp := 100.0
@@ -44,6 +44,8 @@ var _coyote := 0.0
 var _jump_buf := 0.0
 var _mantle_helper: PlayerMantleHelper = PlayerMantleHelper.new()
 var _swim_helper: PlayerSwimHelper = PlayerSwimHelper.new()
+var _step_helper: PlayerStepHelper = PlayerStepHelper.new()
+var _winded := false # out of breath: no sprint until the key is let go or stamina is back
 var _walk_phase := 0.0
 var _facing_yaw := 0.0
 var _combat_face_timer := 0.0
@@ -79,6 +81,7 @@ func _ready() -> void:
 	collision_mask = PhysicsLayers.PLAYER_MASK
 	floor_max_angle = deg_to_rad(48.0)
 	floor_snap_length = 0.25
+	floor_constant_speed = true # the pace is measured along the ground, uphill too
 
 	_col_shape = get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if _col_shape == null:
@@ -512,32 +515,29 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 
 	var move_dir := _get_camera_move_dir(cmd)
 	var move_len_sq := move_dir.length_squared()
-	var wants_sprint := cmd.sprint and not cmd.aim_pressed and not is_crouching and stamina > 4.0 and move_len_sq > 0.04
+	if stamina <= WINDED_STAMINA:
+		_winded = true
+	elif not cmd.sprint or stamina >= RECOVERED_STAMINA:
+		_winded = false
+	var wants_sprint := cmd.sprint and not cmd.aim_pressed and not is_crouching and not _winded and move_len_sq > 0.04
 	if wants_sprint:
 		stamina = maxf(0.0, stamina - 16.0 * dt)
 	elif stamina < 100.0:
 		stamina = minf(100.0, stamina + 20.0 * dt)
 
-	var target_speed := CROUCH_SPEED if is_crouching else (SPRINT_SPEED if wants_sprint else WALK_SPEED)
-	var horiz := Vector3(velocity.x, 0.0, velocity.z)
-	var desired := move_dir * target_speed
-	var accel := 6.5
+	var amount := move_dir.length()
+	var wish := move_dir * CROUCH_SPEED if is_crouching else move_dir.normalized() * LocomotionModel.pace(amount, wants_sprint)
 	var on_floor := is_on_floor()
-	if on_floor:
-		var reversing := move_len_sq < 0.01 or horiz.dot(desired) < 0.0
-		accel = 34.0 if reversing else 24.0
-	horiz = horiz.move_toward(desired, accel * target_speed * dt)
-	velocity.x = horiz.x
-	velocity.z = horiz.z
+	var moving_was := velocity
+	velocity = LocomotionModel.step(velocity, wish, on_floor, dt)
 
 	if _combat_face_timer > 0.0 and GameSession.camera_rig is CameraRig:
 		var cy: float = (GameSession.camera_rig as CameraRig).get_yaw()
 		var aim_yaw := atan2(-sin(cy), -cos(cy))
 		_facing_yaw = lerp_angle(_facing_yaw, aim_yaw, minf(1.0, 28.0 * dt))
 		_visual_root.rotation.y = _facing_yaw
-	elif move_len_sq > 0.01:
-		var target_yaw := atan2(move_dir.x, move_dir.z)
-		_facing_yaw = lerp_angle(_facing_yaw, target_yaw, minf(1.0, 18.0 * dt))
+	else:
+		_facing_yaw = LocomotionModel.face(_facing_yaw, moving_was, wish, dt)
 		_visual_root.rotation.y = _facing_yaw
 
 	# Coyote time & jump buffer + Ledge Mantle check
@@ -581,6 +581,7 @@ func _process_ground_air(dt: float, cmd: PawnInput) -> void:
 
 	if run_slide:
 		var fall_speed := -velocity.y
+		_step_helper.prepare(self, wish if velocity.y <= 0.0 else Vector3.ZERO, _capsule.radius if _capsule != null else 0.36, dt)
 		move_and_slide()
 		if _air_bail and is_on_floor():
 			# Jumped out of an aircraft in the air and hit the ground, not deep water (Task 1.10).
