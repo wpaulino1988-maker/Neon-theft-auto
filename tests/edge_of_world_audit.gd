@@ -50,6 +50,7 @@ func _ready() -> void:
 
 	_test_rules()
 	await _test_current()
+	await _test_scenery()
 
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
@@ -112,4 +113,44 @@ func _test_current() -> void:
 		b.queue_free()
 	idle_out.queue_free()
 	idle_side.queue_free()
+	await _frames(2)
+
+
+## Task 2: where the signs and the shop stand, and that nothing breaks without the models.
+func _test_scenery() -> void:
+	var spots := EdgeScenery.sign_spots()
+	_check(spots.size() == 24, "24 signs, three in each of eight places (%d)" % spots.size())
+	var lip_z := sqrt(EdgeMath.LIP_R * EdgeMath.LIP_R - EdgeScenery.RUN_X * EdgeScenery.RUN_X)
+	var want := {"Buoy-01-Turn-back": 600.0, "Buoy-02-Seriously": 300.0, "Buoy-03-We-ran-out-of-ocean": 100.0}
+	var side := 0.0
+	for i in 3:
+		var pos: Vector3 = spots[i]["pos"]
+		var stem: String = spots[i]["stem"]
+		_check(absf(lip_z - pos.z - float(want[stem])) < 1.0, "%s stands %.0f m before the lip (%.0f)" % [stem, want[stem], lip_z - pos.z])
+		side = pos.x - EdgeScenery.RUN_X
+		_check(absf(absf(side) - 20.0) < 0.5, "%s is 20 m to the side of the run (%.0f)" % [stem, side])
+	for s: Dictionary in spots:
+		var pos: Vector3 = s["pos"]
+		var front := Vector3.BACK.rotated(Vector3.UP, float(s["yaw"]))
+		_check(front.dot(-EdgeMath.outward(pos)) > 0.95, "a sign faces the island (%s)" % str(pos.round()))
+		_check(is_finite(WorldRegistry.get_water_level_at(pos)), "a sign floats inside the lip (%s)" % str(pos.round()))
+	var shack := EdgeScenery.shack_transform()
+	_check(absf(absf(shack.origin.x - EdgeScenery.RUN_X) - 25.0) < 0.5 and signf(shack.origin.x - EdgeScenery.RUN_X) == -signf(side), "the shop is 25 m to the other side of the run")
+	_check(absf(Vector2(shack.origin.x, shack.origin.z).length() - EdgeMath.LIP_R) < 6.0, "the shop is on the lip")
+	_check(shack.basis.z.dot(Vector3.FORWARD) > 0.9, "the shop front faces boats from the jetty")
+	var bare := EdgeScenery.new()
+	bare.folder = "res://assets/props_world/not_here/"
+	add_child(bare)
+	await _frames(2)
+	bare.queue_free()
+	var full := EdgeScenery.new()
+	add_child(full)
+	await _frames(2)
+	if ResourceLoader.exists(EdgeModels.DIR + "Waterfall-sector.glb"):
+		var meshes := {}
+		for n in full.find_children("*", "MeshInstance3D", true, false):
+			meshes[(n as MeshInstance3D).mesh] = true
+		_check(meshes.size() <= 14, "each model is one mesh, or the graphics driver runs out (%d)" % meshes.size())
+		_check(full.ring_piece_count() == 36, "36 waterfall pieces (%d)" % full.ring_piece_count())
+	full.queue_free()
 	await _frames(2)

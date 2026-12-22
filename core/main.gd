@@ -180,6 +180,7 @@ func _spawn_starter_fleet() -> void:
 	# they lie along the floating dock, starboard side in, so getting out lands on the dock.
 	var jetty := SouthBeachJetty.new()
 	(world if world != null else self).add_child(jetty)
+	(world if world != null else self).add_child(EdgeScenery.new())
 	for i in SouthBeachJetty.BERTHS.size():
 		VehicleSpawner.spawn(vehicles_root, str(SouthBeachJetty.BERTHS[i][0]), SouthBeachJetty.berth_position(i), SouthBeachJetty.BERTH_YAW)
 	# 3. Helicopter at Civic Police Precinct & Horizon Airfield
