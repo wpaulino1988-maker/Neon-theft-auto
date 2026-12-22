@@ -29,6 +29,8 @@ var radio_volume: float = 0.78
 # Ambient world life density (0.0 = empty sandbox, 1.0 = full city life).
 var traffic_density: float = 0.30
 var pedestrian_density: float = 0.30
+## While the demo slice runs at its own density, the player's own value, which is what saves.
+var demo_saved_density: float = -1.0
 
 # Optional plug-in gameplay modules (toggleable at runtime or per derived game).
 var module_combat: bool = true
@@ -116,7 +118,7 @@ func to_dict() -> Dictionary:
 		"ambient_volume": ambient_volume,
 		"radio_volume": radio_volume,
 		"traffic_density": traffic_density,
-		"pedestrian_density": pedestrian_density,
+		"pedestrian_density": demo_saved_density if demo_saved_density >= 0.0 else pedestrian_density,
 		"module_combat": module_combat,
 		"module_police": module_police,
 		"module_racing": module_racing,

@@ -1,0 +1,234 @@
+class_name DemoDirector
+extends Node
+## The 15-minute demo slice (docs/superpowers/plans/2026-12-22-demo-slice.md, Will's six picks,
+## 2026-12-22): Downtown Plaza at dusk, dry, 60% people, three goals on screen (find a ride,
+## lose the police, reach the water) and a card at the end, then you keep playing.
+## Idle until start() is called from the pause menu's "Play Demo". The demo session is never
+## saved (SaveSystem.demo_active) and loading a slot or starting a new game ends it, putting the
+## clock speed and people density back. Normal play and New Game never touch any of this.
+
+const GROUP := &"demo_director"
+const START_HOUR := 17.25          # golden hour; the sun sets at 18:00 (world_atmosphere.gd)
+const DAY_SPEED_HOURS_PER_MIN := 0.08 # 15 real minutes = 1.2 game hours, so the chase ends at dusk
+const PEOPLE_DENSITY := 0.6
+const WEATHER := "clear"
+const CAR_KEY := "sports"           # a model that looks right (the Hilux and E30 are off)
+const CAR_SPOT := Vector3(6.2, 1.75, 16.0) # the avenue kerb outside the plaza (main.gd's starter car)
+const CAR_SPOT_YAW := PI
+const CAR_REACH_M := 40.0
+const JETTY := Vector3(475.0, 0.5, 720.0)
+const WATER_REACH_M := 80.0          # this close to the South Beach jetty counts as at the water
+const CAR_WASH_REACH_M := 40.0
+const CARD_SEC := 10.0
+const GOALS: Array[String] = ["Find a ride", "Lose the police", "Reach the water"]
+
+var active := false
+var done: Array[bool] = [false, false, false]
+var escaped_by := ""                 # how the stars cleared: "water", "car_wash" or "sight"
+var top_stars := 0
+var elapsed := 0.0
+var card_text := ""
+
+var _was_wanted := false
+var _saved_speed := 0.0
+var _saved_density := 0.0
+var _card_t := 0.0
+var _layer: CanvasLayer = null
+var _goals_label: Label = null
+var _card: PanelContainer = null
+var _card_label: Label = null
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+
+
+## Starts the demo: a fresh, unsaved session at the plaza. Returns false when the save system
+## couldn't keep the current game first.
+func start() -> bool:
+	if not SaveSystem.start_demo():
+		return false
+	if not active:
+		_saved_speed = GameSession.day_speed_hours_per_min
+		_saved_density = SettingsManager.pedestrian_density
+	active = true
+	done = [false, false, false]
+	escaped_by = ""
+	top_stars = 0
+	elapsed = 0.0
+	card_text = ""
+	_was_wanted = false
+	_card_t = 0.0
+	GameSession.time_hours = START_HOUR
+	GameSession.day_speed_hours_per_min = DAY_SPEED_HOURS_PER_MIN
+	GameSession.set_weather(WEATHER)
+	SettingsManager.demo_saved_density = _saved_density # the settings file keeps the player's own
+	SettingsManager.pedestrian_density = PEOPLE_DENSITY
+	var pl := GameSession.player as PlayerController
+	if pl != null:
+		if pl.is_in_vehicle:
+			pl.exit_current_vehicle()
+		var spot := WorldRegistry.find_player_start()
+		if spot.is_finite():
+			pl.global_position = spot + Vector3.UP
+			pl.velocity = Vector3.ZERO
+	_ensure_car()
+	_build_ui()
+	_refresh_goals()
+	GameSession.notify("Demo: about 15 minutes. Steal a car, get chased, get away. This session isn't saved.", 6.0, "info")
+	return true
+
+
+## Ends the demo and puts the clock speed and people density back.
+func stop() -> void:
+	if not active:
+		return
+	active = false
+	GameSession.day_speed_hours_per_min = _saved_speed
+	SettingsManager.pedestrian_density = _saved_density
+	SettingsManager.demo_saved_density = -1.0
+	if _layer != null:
+		_layer.queue_free()
+		_layer = null
+
+
+## A free car to take near the start, unless one already stands there.
+func _ensure_car() -> void:
+	var vehicles := get_parent().get_node_or_null("Vehicles") as Node3D if get_parent() != null else null
+	if vehicles == null:
+		return
+	for v in vehicles.get_children():
+		var n := v as Node3D
+		if n != null and n.get("driver") == null and n.global_position.distance_to(CAR_SPOT) < CAR_REACH_M \
+				and not (n is WatercraftVehicle) and not (n is HelicopterVehicle):
+			return
+	VehicleSpawner.spawn(vehicles, CAR_KEY, CAR_SPOT, CAR_SPOT_YAW)
+
+
+func _process(delta: float) -> void:
+	if not active:
+		return
+	if not SaveSystem.demo_active:
+		stop() # a slot was loaded or a new game started
+		return
+	if GameSession.paused:
+		return
+	if _card_t > 0.0:
+		_card_t -= delta
+		if _card_t <= 0.0 and _card != null:
+			_card.visible = false
+	if card_text != "":
+		return
+	elapsed += delta
+	if GameSession.weather != WEATHER:
+		GameSession.set_weather(WEATHER) # dry for the whole demo (Will's pick 2)
+	step_goals()
+
+
+## One look at where the player stands against the three goals.
+func step_goals() -> void:
+	var pl := GameSession.player as PlayerController
+	var police := GameSession.get_module("police") as PoliceModule
+	var stars: int = police.wanted_stars if police != null else 0
+	top_stars = maxi(top_stars, stars)
+	if pl != null and pl.is_in_vehicle:
+		done[0] = true
+	if stars > 0:
+		_was_wanted = true
+	elif _was_wanted and not done[1]:
+		done[1] = true
+		escaped_by = _escape_kind()
+	if _at_water():
+		done[2] = true
+	_refresh_goals()
+	if done[0] and done[1] and done[2]:
+		_show_card()
+
+
+func _at_water() -> bool:
+	var police := GameSession.get_module("police") as PoliceModule
+	if police != null and police.player_on_water():
+		return true
+	var pawn := GameSession.active_pawn
+	return pawn != null and Vector2(pawn.global_position.x - JETTY.x, pawn.global_position.z - JETTY.z).length() < WATER_REACH_M
+
+
+func _escape_kind() -> String:
+	var police := GameSession.get_module("police") as PoliceModule
+	if police != null and police.player_on_water():
+		return "water"
+	var pawn := GameSession.active_pawn
+	var stops: Node = get_parent().get_node_or_null("BaseIslandWorld/_RoadsideStops") if get_parent() != null else null
+	if pawn != null and stops != null:
+		for s in stops.get_children():
+			var stop := s as HeroRoadsideStop
+			if stop != null and stop.stop_kind == HeroRoadsideStop.StopKind.CAR_WASH \
+					and stop.global_position.distance_to(pawn.global_position) < CAR_WASH_REACH_M:
+				return "car_wash"
+	return "sight"
+
+
+func _show_card() -> void:
+	var mins := int(elapsed) / 60
+	var secs := int(elapsed) % 60
+	var how := {"water": "You got away out on the water.", "car_wash": "You got away through the car wash."}.get(escaped_by, "You got away by staying out of sight.") as String
+	card_text = "DEMO COMPLETE   %d:%02d\n%s Top wanted level: %s.\nKeep playing, or press Esc for the menu. This session isn't saved." % [mins, secs, how, "★".repeat(maxi(top_stars, 1))]
+	GameSession.day_speed_hours_per_min = _saved_speed # the clock runs normally again
+	if _card_label != null:
+		_card_label.text = card_text
+		_card.visible = true
+	_card_t = CARD_SEC
+	if _goals_label != null:
+		_goals_label.visible = false
+
+
+func goals_text() -> String:
+	var lines: Array[String] = ["DEMO"]
+	var police := GameSession.get_module("police") as PoliceModule
+	for i in GOALS.size():
+		var line := ("[x] " if done[i] else "[ ] ") + GOALS[i]
+		if i == 1 and not done[1] and not _was_wanted and done[0]:
+			line += " (get their attention first)"
+		elif i == 1 and not done[1] and police != null and police.wanted_stars > 0:
+			line += "  " + "★".repeat(police.wanted_stars)
+		lines.append(line)
+	return "\n".join(lines)
+
+
+func _refresh_goals() -> void:
+	if _goals_label != null:
+		_goals_label.text = goals_text()
+
+
+func _build_ui() -> void:
+	if _layer != null:
+		_goals_label.visible = true
+		_card.visible = false
+		return
+	_layer = CanvasLayer.new()
+	_layer.name = "DemoHUD"
+	_layer.layer = 5
+	add_child(_layer)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.offset_left = 16.0
+	panel.offset_top = 16.0
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(panel)
+	_goals_label = Label.new()
+	_goals_label.add_theme_font_size_override(&"font_size", 18)
+	panel.add_child(_goals_label)
+	_card = PanelContainer.new()
+	_card.set_anchors_preset(Control.PRESET_CENTER)
+	_card.offset_left = -300.0
+	_card.offset_right = 300.0
+	_card.offset_top = -70.0
+	_card.offset_bottom = 70.0
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.visible = false
+	_layer.add_child(_card)
+	_card_label = Label.new()
+	_card_label.add_theme_font_size_override(&"font_size", 20)
+	_card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card.add_child(_card_label)

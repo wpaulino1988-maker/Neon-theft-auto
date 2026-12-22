@@ -97,6 +97,7 @@ func _ready() -> void:
 		, 68.0))
 
 	_new_game_btn = _btn(vb, "New Game", _on_new_game)
+	_btn(vb, "Play Demo (15 min, not saved)", _on_play_demo)
 
 	_section(vb, "DISPLAY & CAMERA")
 	var disp_row := _hbox(vb, 6)
@@ -194,6 +195,15 @@ func _on_new_game() -> void:
 		GameSession.notify("New game in Slot %d." % slot, 4.0, "info")
 	else:
 		_status_lbl.text = "The new game could not be saved. Check your disk space."
+
+## The demo slice (Will, 2026-12-22). The current game is saved first, as New Game does.
+func _on_play_demo() -> void:
+	_disarm_new_game()
+	var demo := get_tree().get_first_node_in_group(DemoDirector.GROUP) as DemoDirector
+	if demo != null and demo.start():
+		toggle(false)
+	else:
+		_status_lbl.text = "The demo could not start. Your game could not be saved first."
 
 func _disarm_new_game() -> void:
 	_new_game_armed = false

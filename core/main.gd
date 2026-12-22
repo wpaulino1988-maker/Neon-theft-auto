@@ -128,6 +128,10 @@ func _ready() -> void:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	_place_player_at_start()
 	SaveSystem.remember_fresh_start()
+	if get_node_or_null("DemoDirector") == null:
+		var demo := DemoDirector.new()
+		demo.name = "DemoDirector"
+		add_child(demo) # idle until "Play Demo" in the pause menu
 	# Only a real launch: tests load this scene inside their own.
 	if get_tree().current_scene == self:
 		_continue_last_save()

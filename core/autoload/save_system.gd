@@ -20,6 +20,9 @@ var _slot_bound := false
 var _cleared := false
 ## How the game stands at launch, before any save is loaded: what New Game goes back to.
 var _fresh_start: Dictionary = {}
+## True while the demo slice runs (DemoDirector): nothing is saved, so the demo never writes
+## over a real game. Loading a slot or starting a new game ends it.
+var demo_active := false
 var _last_safe_pos: Vector3 = Vector3(0.0, 3.0, 14.0)
 
 func _ready() -> void:
@@ -57,7 +60,7 @@ func _saved_at(slot: int) -> float:
 ## A session that has not loaded or saved yet only writes when there is no save at all: a fresh
 ## start in an empty slot would become the newest save and hide the real one.
 func _may_write_active_slot() -> bool:
-	return not _cleared and (_slot_bound or latest_slot() == 0)
+	return not demo_active and not _cleared and (_slot_bound or latest_slot() == 0)
 
 ## Saves before quitting. Both the window's close button and "Quit to Desktop" use it.
 func save_on_exit() -> void:
@@ -241,6 +244,7 @@ func load_slot(slot: int = active_slot) -> bool:
 	active_slot = from_slot
 	_slot_bound = true
 	_cleared = false
+	demo_active = false
 
 	_apply_payload(_migrate_to_current(parsed as Dictionary))
 	return true
@@ -326,7 +330,9 @@ func new_game() -> bool:
 	var slot := new_game_slot()
 	if slot == 0 or _fresh_start.is_empty():
 		return false
-	if _may_write_active_slot() and not save_slot(active_slot):
+	var was_demo := demo_active
+	demo_active = false # a demo session is never saved, so nothing is kept from it
+	if not was_demo and _may_write_active_slot() and not save_slot(active_slot):
 		return false
 	if not _keep_upgrades_in_old_saves():
 		return false
@@ -337,6 +343,21 @@ func new_game() -> bool:
 	GameSession.godmode = false
 	_apply_payload(_fresh_start.duplicate(true))
 	return save_slot(slot)
+
+## The demo slice: keeps the current game first (as New Game does), then starts from nothing
+## without a slot. Nothing is saved until a slot is loaded or a new game starts.
+func start_demo() -> bool:
+	if _fresh_start.is_empty():
+		return false
+	if _may_write_active_slot() and not save_slot(active_slot):
+		return false
+	demo_active = true
+	var police := GameSession.get_module("police")
+	if police != null:
+		police.call("clear_wanted")
+	GameSession.godmode = false
+	_apply_payload(_fresh_start.duplicate(true))
+	return true
 
 ## Upgrades used to live only in the shared profile, which a new game empties.
 func _keep_upgrades_in_old_saves() -> bool:
