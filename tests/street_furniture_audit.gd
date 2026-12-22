@@ -66,6 +66,9 @@ const WALL_GAP_M := 0.15
 const DECOR_ASSETS := {"coastal_bush": true, "beach_grass_tuft": true}
 const TREE_ASSETS := {"palm_tree_curved": true, "palm_tree_tall": true, "urban_tree_broadleaf": true, "alpine_pine_tree": true}
 ## Older props already breaking a rule before this work. More than this is a regression.
+## 2026-12-22: the 8 are the four corner lamps at (+-11, +-11), each counted in two crosswalk
+## zones. Not a fault: the pole starts 0.25 m behind the paint (which ends 10.5 m out), at the back
+## corner of the landing, and only touches the zone's 0.3 m margin. There is no slab further out.
 const KNOWN_BASELINE := 8
 const LEGACY_KIT := {"city_hydrant": true, "street_bench": true}
 
@@ -89,7 +92,6 @@ var _geo_cache: Dictionary = {}
 var _violations: Dictionary = {}  # key -> {check, msg, assets, qualities}
 var _errors: PackedStringArray = []
 var _counts: Dictionary = {}      # quality -> {asset -> count}
-var _slabs: Array[Dictionary] = []
 var _junctions: Array[Dictionary] = []
 var _graph_crosswalks: Array[Dictionary] = []
 var _ray_excludes: Array[RID] = []
@@ -161,7 +163,6 @@ func _ready() -> void:
 # --- one quality pass --------------------------------------------------------------
 
 func _audit_pass(tag: String, records: Array[Dictionary]) -> Dictionary:
-	_collect_slabs()
 	if _chunk.footpaths.is_empty():
 		_errors.append("[%s] downtown registered no footpaths" % tag)
 	if _chunk._road_segments.is_empty():
@@ -628,20 +629,6 @@ func _check_layouts(records: Array[Dictionary]) -> void:
 
 # --- scene data --------------------------------------------------------------------
 
-func _collect_slabs() -> void:
-	_slabs.clear()
-	var root := _chunk._sidewalks_root
-	if root == null or not is_instance_valid(root):
-		return
-	for cs_node in root.find_children("*", "CollisionShape3D", true, false):
-		var cs := cs_node as CollisionShape3D
-		if not (cs.shape is BoxShape3D):
-			continue
-		var size := (cs.shape as BoxShape3D).size
-		var o := _chunk.to_local(cs.global_position)
-		_slabs.append({"rect": Rect2(o.x - size.x * 0.5, o.z - size.z * 0.5, size.x, size.z), "top": o.y + size.y * 0.5})
-
-
 func _collect_graph_features() -> void:
 	var graph := WorldRegistry.road_graph as RoadGraph
 	if graph == null:
@@ -745,8 +732,8 @@ func _report(totals: Dictionary) -> void:
 		push_error("Assertion failed: street_furniture_audit: " + e)
 	if _ray_misses > 0:
 		print("NOTE %d props had no solid ground below them (reported as HEIGHT)" % _ray_misses)
-	var summary := "%d violations (%d KNOWN baseline, %d new) by check %s; %d footpaths, %d slabs, %d junctions, %d graph crosswalks" % [
-		keys.size(), known, new_bad, str(by_check), _chunk.footpaths.size(), _slabs.size(), _junctions.size(), _graph_crosswalks.size()]
+	var summary := "%d violations (%d KNOWN baseline, %d new) by check %s; %d footpaths, %d junctions, %d graph crosswalks" % [
+		keys.size(), known, new_bad, str(by_check), _chunk.footpaths.size(), _junctions.size(), _graph_crosswalks.size()]
 	if _selftest:
 		var missing := PackedStringArray()
 		for chk: String in ["ROAD", "LANE", "SPACING", "CROSSING", "HEIGHT", "WALL"]:

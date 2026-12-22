@@ -11,6 +11,7 @@ extends Node
 
 const INSIDE_MARGIN_M := 0.5   # must reach this far inside the carriageway edge
 const MAX_HEIGHT_GAP_M := 5.0  # ignore things well above/below the road (bridges)
+const MIN_RISE_M := 0.25        # a trimesh wall that stays below this over the road is buried, not an obstacle
 const MAX_SAMPLES_PER_SHAPE := 400
 const VIS_CELL_M := 16.0
 const VIS_MAX_EXTENT_M := 450.0  # bigger visuals (terrain, ocean) cover nothing useful
@@ -270,6 +271,7 @@ func _skip(body: StaticBody3D) -> bool:
 func _check_shape(body: StaticBody3D, cs: CollisionShape3D) -> void:
 	var xf := cs.global_transform
 	var pts := PackedVector3Array()
+	var tops := PackedFloat32Array()  # trimesh walls only: the highest corner behind each point
 	var shape := cs.shape
 	if shape is HeightMapShape3D or shape is WorldBoundaryShape3D:
 		return
@@ -293,6 +295,7 @@ func _check_shape(body: StaticBody3D, cs: CollisionShape3D) -> void:
 			var n := (b - a).cross(c - a)
 			if n.length_squared() > 0.0001 and absf(n.normalized().y) < 0.3:
 				pts.append((a + b + c) / 3.0) # walls only
+				tops.append(maxf(a.y, maxf(b.y, c.y)))
 			i += 3 * stride
 	elif shape is ConvexPolygonShape3D:
 		var cp := (shape as ConvexPolygonShape3D).points
@@ -305,12 +308,15 @@ func _check_shape(body: StaticBody3D, cs: CollisionShape3D) -> void:
 			return
 		for p in cp:
 			pts.append(xf * p)
-	for p in pts:
+	for pi in pts.size():
+		var p := pts[pi]
 		var hit: Dictionary = _graph.find_nearest_edge(p, 30.0)
 		if hit.is_empty():
 			continue
 		var edge := hit["edge"] as RoadGraph.RoadEdge
 		var road_pt: Vector3 = hit["point"]
+		if not tops.is_empty() and tops[pi] < road_pt.y + MIN_RISE_M:
+			continue
 		if float(hit["dist_xz"]) <= edge.total_width * 0.5 - INSIDE_MARGIN_M and absf(p.y - road_pt.y) <= MAX_HEIGHT_GAP_M:
 			_offenders[str(body.get_path())] = Vector3(roundf(p.x), roundf(p.y), roundf(p.z))
 			return

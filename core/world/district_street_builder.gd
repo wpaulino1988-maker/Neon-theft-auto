@@ -71,11 +71,12 @@ const PED_MAX_RISE := 0.48       # WorldRegistry.walk_floor accepts walks up to 
 
 
 ## Height of the asphalt (chunk-local) of the street running along `axis`, nearest to local `p`.
-static func _street_top(chunk: DistrictChunk3D, axis: Vector3, p: Vector3) -> float:
+## `streets` narrows the search to a preselected few; empty searches the whole district.
+static func _street_top(chunk: DistrictChunk3D, axis: Vector3, p: Vector3, streets: Array[Dictionary] = []) -> float:
 	var q := Vector2(chunk.global_position.x + p.x, chunk.global_position.z + p.z)
 	var best := INF
 	var y := 0.145
-	for s: Dictionary in chunk._road_segments:
+	for s: Dictionary in (chunk._road_segments if streets.is_empty() else streets):
 		var a: Vector2 = s["a"]
 		var ab: Vector2 = (s["b"] as Vector2) - a
 		var l2 := ab.length_squared()
@@ -103,9 +104,12 @@ static func walk_top(chunk: DistrictChunk3D, p: Vector3) -> float:
 	return _kerbed_top(_street_top(chunk, axis, p))
 
 
-## True when a street that crosses `axis` (not one running along it) covers local `p`.
-static func _on_crossing_street(chunk: DistrictChunk3D, axis: Vector3, p: Vector3) -> bool:
-	var q := Vector2(chunk.global_position.x + p.x, chunk.global_position.z + p.z)
+## The road segments that cross `axis` (not those running along it) near its sidewalk on the
+## `out` side. Picked once per arm: scanning the whole district for every kerb point took seconds.
+static func _crossing_streets(chunk: DistrictChunk3D, axis: Vector3, out: Vector3) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var o := Vector2(out.x, out.z)
+	var c := Vector2(chunk.global_position.x, chunk.global_position.z)
 	for s: Dictionary in chunk._road_segments:
 		var a: Vector2 = s["a"]
 		var b: Vector2 = s["b"]
@@ -113,7 +117,19 @@ static func _on_crossing_street(chunk: DistrictChunk3D, axis: Vector3, p: Vector
 		if absf(ab.x * axis.x + ab.y * axis.z) >= 0.9 * ab.length():
 			continue
 		var r := float(s["half_w"])
-		if q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q, a, b)) < r * r:
+		var la := (a - c).dot(o)
+		var lb := (b - c).dot(o)
+		if maxf(la, lb) + r > 0.0 and minf(la, lb) - r < WALK_BACK_EDGE + 2.0:
+			found.append(s)
+	return found
+
+
+## True when one of `streets` covers local `p`.
+static func _on_street(chunk: DistrictChunk3D, streets: Array[Dictionary], p: Vector3) -> bool:
+	var q := Vector2(chunk.global_position.x + p.x, chunk.global_position.z + p.z)
+	for s in streets:
+		var r := float(s["half_w"])
+		if q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q, s["a"], s["b"])) < r * r:
 			return true
 	return false
 
@@ -124,6 +140,7 @@ static func _on_crossing_street(chunk: DistrictChunk3D, axis: Vector3, p: Vector
 static func _emit_sidewalk_arm(chunk: DistrictChunk3D, strip: SidewalkStrip, u: Vector3, out: Vector3, from: float, to: float) -> void:
 	const STEP := 0.25
 	var lats: Array[float] = [KERB_IN, 9.3, WALK_BACK_EDGE]
+	var crossing := _crossing_streets(chunk, u, out)
 	var n := int((to - from) / STEP)
 	var i := 0
 	while i <= n:
@@ -132,30 +149,31 @@ static func _emit_sidewalk_arm(chunk: DistrictChunk3D, strip: SidewalkStrip, u: 
 		while i <= n:
 			free = true
 			for lat in lats:
-				free = free and not _on_crossing_street(chunk, u, u * (from + i * STEP) + out * lat)
+				free = free and not _on_street(chunk, crossing, u * (from + i * STEP) + out * lat)
 			if not free:
 				break
 			i += 1
 		if i - start >= int(4.0 / STEP):
-			_emit_sidewalk_run(chunk, strip, u, out, from + start * STEP, from + (i - 1) * STEP, start > 0, i <= n)
+			_emit_sidewalk_run(chunk, strip, crossing, u, out, from + start * STEP, from + (i - 1) * STEP, start > 0, i <= n)
 		i += 1
 
 
-static func _emit_sidewalk_run(chunk: DistrictChunk3D, strip: SidewalkStrip, u: Vector3, out: Vector3, t0: float, t1: float,
-		start_at_street: bool, end_at_street: bool) -> void:
+static func _emit_sidewalk_run(chunk: DistrictChunk3D, strip: SidewalkStrip, crossing: Array[Dictionary],
+		u: Vector3, out: Vector3, t0: float, t1: float, start_at_street: bool, end_at_street: bool) -> void:
+	var along := _streets_along(chunk, u, u * t0 + out * KERB_IN, u * t1 + out * KERB_IN)
 	var rows: Array[PackedVector3Array] = []
 	var line := PackedVector3Array()  # walking line for the pedestrians
 	if start_at_street:
-		rows.append(_street_end_row(chunk, u, out, t0, -1.0))
+		rows.append(_street_end_row(chunk, crossing, u, out, t0, -1.0))
 		t0 += RAMP_M
 	var stop := t1 - (RAMP_M if end_at_street else 0.0)
 	var n := maxi(1, int(ceil((stop - t0) / 4.0)))
 	for k in n + 1:
-		var row := _sidewalk_row(chunk, u, out, lerpf(t0, stop, float(k) / n))
+		var row := _sidewalk_row(chunk, u, out, lerpf(t0, stop, float(k) / n), along)
 		line.append(Vector3(0.0, row[4].y, 0.0) + u * lerpf(t0, stop, float(k) / n) + out * 9.3)
 		rows.append(row)
 	if end_at_street:
-		rows.append(_street_end_row(chunk, u, out, t1, 1.0))
+		rows.append(_street_end_row(chunk, crossing, u, out, t1, 1.0))
 	strip.add(rows, out)
 	if not end_at_street:
 		var last := rows[rows.size() - 1]
@@ -168,8 +186,9 @@ static func _emit_sidewalk_run(chunk: DistrictChunk3D, strip: SidewalkStrip, u: 
 
 
 ## Kerb-to-verge points of the slab at `t` along the arm (chunk-local).
-static func _sidewalk_row(chunk: DistrictChunk3D, u: Vector3, out: Vector3, t: float) -> PackedVector3Array:
-	var road_y := _street_top(chunk, u, u * t + out * KERB_IN)
+static func _sidewalk_row(chunk: DistrictChunk3D, u: Vector3, out: Vector3, t: float,
+		streets: Array[Dictionary] = []) -> PackedVector3Array:
+	var road_y := _street_top(chunk, u, u * t + out * KERB_IN, streets)
 	var top := _kerbed_top(road_y)
 	var back := u * t + out * (WALK_BACK_EDGE + 1.2)
 	# The street's carve lowers this ground after the build, to CARVE_DEPTH below the asphalt.
@@ -186,13 +205,13 @@ static func _sidewalk_row(chunk: DistrictChunk3D, u: Vector3, out: Vector3, t: f
 
 ## The slab's last row, 0.3 m under the edge of the crossing street and level with it. Each point
 ## finds that edge for itself, so a slanting street leaves no wedge.
-static func _street_end_row(chunk: DistrictChunk3D, u: Vector3, out: Vector3, t: float, dir_s: float) -> PackedVector3Array:
+static func _street_end_row(chunk: DistrictChunk3D, crossing: Array[Dictionary], u: Vector3, out: Vector3, t: float, dir_s: float) -> PackedVector3Array:
 	var row := _sidewalk_row(chunk, u, out, t - dir_s * RAMP_M)
 	var drop := row[4].y - row[5].y
 	for i in row.size():
 		var lat := minf(row[i].dot(out), WALK_BACK_EDGE + 1.0)
 		var at := t
-		while absf(at - t) < 5.0 and not _on_crossing_street(chunk, u, u * at + out * lat):
+		while absf(at - t) < 5.0 and not _on_street(chunk, crossing, u * at + out * lat):
 			at += dir_s * 0.25
 		if absf(at - t) >= 5.0:
 			at = t
@@ -227,7 +246,7 @@ static func _register_walk(chunk: DistrictChunk3D, line: PackedVector3Array, tri
 ## The square slab where two arms meet, with a kerb on both street sides.
 static func _emit_sidewalk_corner(chunk: DistrictChunk3D, strip: SidewalkStrip, u: Vector3, out: Vector3) -> void:
 	var c := u * 9.3 + out * 9.3
-	if _on_crossing_street(chunk, u, c) or _on_crossing_street(chunk, out, c):
+	if _on_street(chunk, _crossing_streets(chunk, u, out), c) or _on_street(chunk, _crossing_streets(chunk, out, u), c):
 		return
 	var kerb := _sidewalk_row(chunk, u, out, WALK_BACK_EDGE)
 	kerb.resize(5)
@@ -279,10 +298,11 @@ static func _bed_footpath(chunk: DistrictChunk3D, strip: SidewalkStrip, a: Vecto
 	var fixed_gap := HarborQuayBuilder.HARBOR_WALK_GAP if chunk.free_footpaths else 0.0
 	var rows: Array[PackedVector3Array] = []
 	var out := Vector3.ZERO
+	var streets := _streets_along(chunk, u, a, b)
 	var n := maxi(1, int(ceil(length / 4.0)))
 	for i in n + 1:
 		var p := a + u * (length * i / n)
-		var street := _nearest_street(chunk, u, p)
+		var street := _nearest_street(chunk, streets, u, p)
 		if street.is_empty() or float(street["gap"]) > (8.0 if fixed_gap > 0.0 else 4.2):
 			return PackedVector3Array()
 		if out == Vector3.ZERO:
@@ -315,19 +335,31 @@ static func _bed_footpath(chunk: DistrictChunk3D, strip: SidewalkStrip, a: Vecto
 	return line
 
 
-## Nearest street running along `u`: {gap: metres from its edge to local `p`, y: its asphalt
-## height, out: unit vector from the street toward p}. Empty when none runs along it.
-static func _nearest_street(chunk: DistrictChunk3D, u: Vector3, p: Vector3) -> Dictionary:
+## The road segments running along `u` within 20 m of the path from local `a` to `b`.
+static func _streets_along(chunk: DistrictChunk3D, u: Vector3, a: Vector3, b: Vector3) -> Array[Dictionary]:
+	var c := Vector2(chunk.global_position.x, chunk.global_position.z)
+	var box := Rect2(c + Vector2(a.x, a.z), Vector2.ZERO).expand(c + Vector2(b.x, b.z)).grow(20.0)
+	var found: Array[Dictionary] = []
+	for s: Dictionary in chunk._road_segments:
+		var sa: Vector2 = s["a"]
+		var sb: Vector2 = s["b"]
+		var ab := sb - sa
+		if ab.length_squared() > 0.0001 and absf(ab.x * u.x + ab.y * u.z) >= 0.9 * ab.length() \
+				and box.intersects(Rect2(sa, Vector2.ZERO).expand(sb), true):
+			found.append(s)
+	return found
+
+
+## Nearest of `streets`: {gap: metres from its edge to local `p`, y: its asphalt height, out: unit
+## vector from the street toward p}. Empty when there is none.
+static func _nearest_street(chunk: DistrictChunk3D, streets: Array[Dictionary], u: Vector3, p: Vector3) -> Dictionary:
 	var q := Vector2(chunk.global_position.x + p.x, chunk.global_position.z + p.z)
 	var best := {}
 	var best_d := INF
-	for s: Dictionary in chunk._road_segments:
+	for s in streets:
 		var a: Vector2 = s["a"]
 		var ab: Vector2 = (s["b"] as Vector2) - a
-		var l2 := ab.length_squared()
-		if l2 < 0.0001 or absf(ab.x * u.x + ab.y * u.z) < 0.9 * sqrt(l2):
-			continue
-		var f := clampf((q - a).dot(ab) / l2, 0.0, 1.0)
+		var f := clampf((q - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 		var off := q - (a + ab * f)
 		var d := off.length() - float(s["half_w"])
 		if d < best_d:
@@ -659,6 +691,7 @@ class SidewalkStrip extends RefCounted:
 	var _faces := PackedVector3Array()
 	var _tools := {}  # material -> SurfaceTool
 	var _terrain: IslandTerrain3D
+	var _tints := {}  # vertex -> terrain colour; neighbouring triangles share most of them
 
 	func _init(chunk: DistrictChunk3D, mats: Array) -> void:
 		_chunk = chunk
@@ -705,8 +738,10 @@ class SidewalkStrip extends RefCounted:
 			for j in 3:
 				var v := tris[i + j]
 				if ground:
-					var w := _chunk.to_global(v)
-					st.set_color(_terrain._vertex_color(w.x, w.y, w.z) if _terrain != null else Color(1.0, 0.0, 0.0, 0.0))
+					if not _tints.has(v):
+						var w := _chunk.to_global(v)
+						_tints[v] = _terrain._vertex_color(w.x, w.y, w.z) if _terrain != null else Color(1.0, 0.0, 0.0, 0.0)
+					st.set_color(_tints[v])
 				st.set_uv(Vector2(v.x, v.z) * 0.1)
 				st.add_vertex(v)
 

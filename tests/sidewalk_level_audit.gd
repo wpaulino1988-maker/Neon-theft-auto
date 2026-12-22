@@ -158,8 +158,8 @@ func _check_roads(world: Node3D) -> void:
 				for lat: float in [-0.95, -0.5, 0.0, 0.5, 0.95]:
 					var on := c + out * lat * rs.road_width * 0.5
 					var y := _probe(on, 2.0)
-					if _hit_name == "terrain" and y > on.y - 0.05:
-						poke.append([y - on.y, Vector3(on.x, y, on.z), rs.road_id])
+					if (_hit_name == "terrain" and y > on.y - 0.05) or (_hit_name.begins_with("walk:") and absf(lat) < 0.9 and y > on.y + 0.05):
+						poke.append([y - on.y, Vector3(on.x, y, on.z), rs.road_id + " " + _hit_name])
 				for side: float in [-1.0, 1.0]:
 					n += 1
 					_scan(c + out * side * (rs.road_width * 0.5 + 2.0), out * side, 3.0, rs.road_id, found)
@@ -176,7 +176,7 @@ func _check_roads(world: Node3D) -> void:
 		(openings if _near(at, nodes, OPENING_NODE_M) or _near(at, drives, OPENING_DRIVE_M) else edges).append(f)
 	_report("ROADS at junction and driveway openings", openings, n, OPENINGS_KNOWN)
 	_report("ROADS along the edges", edges, n, EDGES_KNOWN, EDGE_WORST)
-	_report("GRASS through the asphalt", poke, n)
+	_report("GRASS or WALK through the asphalt", poke, n)
 
 
 ## Rays every 10 cm from -reach to +reach along `dir` through `c`; appends the worst wall and
