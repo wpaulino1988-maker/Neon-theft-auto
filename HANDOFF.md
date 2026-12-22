@@ -2,13 +2,13 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
-## Resume here: NPC agent, road surface (2026-12-22, 20:15Z)
+## Resume here: NPC agent, road surface (2026-12-22, 20:45Z)
 
-- **Last commit:** f425167 (crests and dips on fill eased; grade breaks 22 to 14).
-- **Done:** demo chase tests (10465c7); road sweep `road_surface_audit` (c277e3d, bbd1d54, 6d7bddd); bent two-road joints filled (c277e3d); grade breaks 32 to 26 (b982044), 26 to 24 with a 1 m raise limit (441fda4), 24 to 22 by easing a bend on a pinned junction sample, Southside by the pawn shop (bed31d5), 22 to 14 by letting the road sink up to 0.8 m where it stands 1 m or more over the ground under it and its banks, and rise up to 2 m where it stands 3 m or more over the ground, over a cove (f425167); parked cars (fdd7173); pavement ends (39ba441, d9736c1).
+- **Last commit:** 6be8a0b (bend limiter; grade breaks 14 to 12).
+- **Done:** demo chase tests (10465c7); road sweep `road_surface_audit` (c277e3d, bbd1d54, 6d7bddd); bent two-road joints filled (c277e3d); grade breaks 32 to 26 (b982044), 26 to 24 (441fda4), 24 to 22 Southside by the pawn shop (bed31d5), 22 to 14 by sinking roads on fill up to 0.8 m and raising them up to 2 m (2de08f2), 14 to 12 with a bend limiter after the smoothing, `RoadSpline3D._limit_bends`, which caps each bend at 0.09 and rounds a crest off a flat junction over several points, Northgate link by Summit Foothill (6be8a0b); parked cars (fdd7173); pavement ends (39ba441, d9736c1).
 - **In the middle of:** nothing half done; no uncommitted code (no patch needed).
 - **Next, in order:**
-  1. The 14 grade breaks left (`godot --headless --path . res://tests/road_surface_audit.tscn -- --list`), led by northgate_ring_link by Summit Foothill (-203, -481) and both river_bridge_0 ends. Guards: `sidewalk_level_audit` (the bank at (-273, 18, -497) on highlands_scenic_road sits at 0.79 m of its 1 m limit) and `road_surface_audit`. Road ends keep their easing as is. Skip the old jump crest.
+  1. The 12 grade breaks left (`godot --headless --path . res://tests/road_surface_audit.tscn -- --list`), led by the coast highway east of the Glowworm junction (228 to 233, -678 to -689) and both river_bridge_0 ends. Guards: `sidewalk_level_audit` (the bank at (-273, 18, -497) on highlands_scenic_road sits at 0.79 m of its 1 m limit), `road_surface_audit`, and lead dev's `drive_feel_audit`. Road ends keep their easing as is. Skip the old jump crest.
   2. Two lane-edge ridges: south_haul_west by the Runway Approach Pit Stop (-410, 2.2, 365), a 0.4 m terrain gap between two ribbons 16 m west of node_0020; west_canyon_rd by the hangar (-528, 2.1, 360), the lane's side on the road's rounded edge on a bend (minor).
   3. Lookout steps: 0.4 and 0.5 m bank walls beside the coast highway at (-603, 29, -316) and (-604, 29, -313), just off the asphalt.
 - **For lead dev:** downtown_ave_e85 (88, 2, 91) and marina_beach_ew_2 (455 to 475, 1, 517 to 523) are not grade breaks by the sweep's measure (over 0.12 change in 2 m); worth a look at what the drive flags there.
