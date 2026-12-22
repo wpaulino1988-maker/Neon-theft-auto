@@ -4,9 +4,9 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## 0. Who's working on what (2026-12-22)
 
-- **Lead dev (cloud):** the demo slice ([plan](docs/superpowers/plans/2026-12-22-demo-slice.md), Will chose all six picks): gameplay half landed (`58a9b20` police and boats, `9f2d7f5` Play Demo); next the look half, after Will plays it. Owns `core/demo/` and the police on-water rule; the chase, sight (115 m) and 12 s caller values stay as they are until Will judges the getaway.
-- **NPC agent (cloud):** pop-ups drawn over the job card (`976e96e`) and a visible crouch (`4903090`), both landed; next as the coordinating chat gives it.
-- **PC session (Will's PC):** real-window checks of landed fixes, then nights too dark on Low (`201bf73`) and the fox and bear poses (`5e8b176`), which need the art. Police pursuit and sight stay as they are until Will tests tonight.
+- **Lead dev (cloud):** the demo slice ([plan](docs/superpowers/plans/2026-12-22-demo-slice.md)): gameplay half landed (`58a9b20`, `9f2d7f5`); now the look half (plaza and avenue dressing, the route's car models, dusk light on the route, Harbor and South Beach on the route, the chase HUD). Owns `core/demo/` and the police on-water rule.
+- **NPC agent (cloud, demo):** testing demo gameplay items 3 to 5 (getting wanted, the chase on the route, the ways out) and any police code fix they need. Chase, sight (115 m) and 12 s caller values stay until Will judges the getaway tonight.
+- **PC session (Will's PC):** playing the demo in the real window, fixing the raised leg on the man in the white T-shirt, and the walker art (crouch, phone, bench, umbrella). Night brightness, the police getaway and crouch are Will's to judge tonight.
 
 Rules: one owner for each job. Pull and read this list before starting anything. A bug found in someone else's area goes to its owner, not fixed by you. New jobs are given out by the coordinating chat, which updates the owners here. Each session removes its own line when done.
 
