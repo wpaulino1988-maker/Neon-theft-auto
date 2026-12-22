@@ -66,6 +66,8 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 
 ## Open requests (Will, 2026-12-21)
 
+- Will approved the [model integration order](PROJECT_PLAN.md#model-integration-plan). Begin with one Downtown street furniture pilot. Vehicle work requires an explicit release from Will.
+
 - PC art review uses the Desktop raw library. Will to check the corrected head, pedestrian reactions, staff poses, new buildings and shop photos. Check the remaining model inventory before creating assets.
 - Visual review and Ultra High are ready for Will to try. Compare the same street at noon and night, then check the wet crossing. Keep Ultra High manual and preserve Auto, Low, Medium and High preset budgets.
 - Hold vehicle changes, including damage visuals and spray, until Will has driven the current build. Driving feel and controller feedback still await his verdict.

@@ -2,6 +2,65 @@
 
 Adopted 2026-12-19. Updated 2026-12-20 at main **`9751aef`** by the lead dev reviewer; [LEAD_DEV.md](LEAD_DEV.md) has the open requests and [HANDOFF.md](HANDOFF.md) the next steps and decisions for Will. Read [GEMINI.md](GEMINI.md) and [HANDOFF.md](HANDOFF.md) for the current state. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
+## Model integration plan
+
+Will approved this order on December 21. Start with street furniture in a fresh session. **Vehicle work stays on hold until Will explicitly releases it.** Skip held items when working on independent scenery. The earlier gameplay milestones remain open.
+
+Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local inventory at `C:\Dev\nta-models.tsv`. Check actual runtime use before adding anything. A missing literal reference can still mean a dynamic spawn. Prefer improving an existing model over making a replacement. Keep source files intact and binary assets local.
+
+### 1. Street furniture and downtown detail â€” start here
+
+- [ ] Capture a fixed Downtown block at midday, dusk, night and wet night before editing. Map existing benches, lights, hydrants, crossings, doorways, pedestrian routes and parking edges to avoid duplicates.
+- [ ] Inspect `prop_city_collection_vol1.glb` and `prop_street_asset_pack.glb`. Follow the existing hydrant example in `core/world/world_prop_assets.gd`. Extract matched parts together, preserve materials, correct pivots and ground contact, and verify dimensions in metres. Keep the existing hydrants.
+- [ ] First block â€” place a shelter and sign together, a bench facing the street, a litter bin, parking meters beside actual spaces and drains against the curb. Use `district_street_builder.gd` and `district_batch_helper.gd`. Keep footpaths, ramps, sightlines, entrances, junctions and traffic lanes clear.
+- [ ] Extend to bank ATMs, post boxes, park benches, bollards, utility cabinets, lamps, manholes, grates and crossing details. Place dumpsters with lids, commercial bins, bags, bottles, cups and cardboard near service entrances. Reserve cones, barriers, barrels, broken fragments and warning signs for plausible worksites.
+- [ ] Review the pilot block at walking height and from the chase camera before repeating it. Check collision, scale, shadows, night visibility, duplicate placements, streaming and FPS. Use district-specific layouts and avoid repeating the same arrangement along every street.
+
+### 2. Vegetation and landscapes
+
+- [ ] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas.
+- [ ] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions.
+
+### 3. Rural buildings and neighborhoods
+
+- [ ] Retain the airfield diner and Highlands house. Extract more stores, diners, sheds and cabins individually from the rural kit. Check the autumn wooden house and trailer park at human scale. Give each location access paths and appropriate dressing.
+- [ ] Assess the million-triangle barn for simplification and restoration use. Separate wooden bridge sections for trails and river crossings. Verify collision, foundations and clearance before opening paths.
+
+### 4. Industrial and harbor detail
+
+- [ ] Separate modular pipes and fittings for factories, rooftops, maintenance areas and fuel storage. Reuse cargo pieces, covered crates, pallets, boxes and barrels around loading bays. Preserve navigation and working space. Hold forklift changes with the other vehicles.
+
+### 5. NPC activities
+
+- [ ] Match fishing rods to anglers, cameras to tourists, guitars to performers, umbrellas and volleyballs to beach activities, and mowers to gardeners. Add seating, queues, vending-machine and ATM interactions near suitable props. Review fountain placement and delivery work.
+- [ ] Prefer existing animation clips. Verify hand contact, interrupted actions, pooling resets and distance limits. Evaluate the static people pack for distant crowds only. Hold bicycles and moving equipment until vehicle work resumes.
+
+### 6. Road details
+
+- [ ] Inspect the road sign collection, stop and yield signs, warning signs, poles, modular roads and road section. Match signs to actual junction rules. Use compatible sections for driveways, service roads and parking lots. Check markings and avoid duplicate surfaces, collision or changes to the existing road graph.
+
+### 7. Wildlife
+
+- [ ] Test the animated Nile crocodile at suitable wetlands, compare both bear rigs and review existing animal habitats, behavior, sound and animation. Keep the werewolf out of normal spawning unless Will approves a separate encounter.
+
+### 8. Passenger and service traffic â€” HOLD
+
+- [ ] After release, verify the missing body paths, stock wheels and catalog entries for compact, coupe, hatchback, minivan, off-road, pickup, sedan, sport, SUV and wagon. Evaluate lower-cost parked and ambient traffic with district-specific mixes.
+- [ ] Review ambulance, fire truck, police sedan, garbage truck, postal van, service truck, school bus, city bus, taxi and tow truck. Preserve the single police system. Test response roles, scheduled routes, passenger stops and wreck recovery separately.
+
+### 9. Exotic vehicles and aircraft â€” HOLD
+
+- [ ] Assess Ferrari F40, GHS sports car, McLaren Elva, their 12 wheels and the business jet. Verify licenses, scale, wheel alignment, vehicle axes and LODs. Optimize the 1.32-million-triangle Elva before any showcase or dealership use.
+
+### 10. Hidden locations and missions
+
+- [ ] Evaluate the abandoned tunnel, shipwreck hideout, lakeside exterior and restored barn for exploration, fishing, hideouts and discoveries. Verify access, interiors, collision and streaming before adding jobs. Hold driving, boating and barn-find vehicle gameplay.
+
+### Verification and asset housekeeping
+
+- [ ] Compare the 81 ammunition and 28 attachment WebP alternatives against existing GLBs for quality, memory and load time. Retain one preferred export per item and reconcile catalog paths after verification.
+- [ ] For each pass, review materials and scale in Blender or Godot, simplify costly meshes, batch repeat props, apply culling and use collision only where needed. Check Low, Medium, High and Ultra High. Use the [tool guide](tools/TOOLKIT.md) for matched screenshots, district streaming, road clearance, gameplay QA and isolated FPS runs. Record before/after results and remaining issues in the handoff. Keep the existing performance goals and flag regressions.
+
 ## December 21 PC visual pass
 
 Will requested a repeatable look review and an opt-in Ultra High setting while vehicle changes wait for his drive. Use the [visual review commands](tools/TOOLKIT.md#visual-review-and-ultra-high) and [handoff](HANDOFF.md) for results. Next art review should cover distant city detail, shore dressing and nighttime visibility on foot. Keep the existing vehicle milestone open.

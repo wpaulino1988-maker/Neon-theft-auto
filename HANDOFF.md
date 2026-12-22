@@ -2,6 +2,12 @@
 
 Will asked for a local baseline, a detailed visual test and Ultra High for high-end PCs. **Hold all vehicle edits until Will drives the latest vehicles.** The earlier vehicle handoff, file map, decisions and backlog are preserved in `git show fc8bbf0:HANDOFF.md`. See [LEAD_DEV.md](LEAD_DEV.md), the [roadmap](docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md), the [vehicle design](docs/superpowers/specs/2026-12-21-vehicle-feel-design.md) and [tool guide](tools/TOOLKIT.md).
 
+## Start here — Downtown street furniture
+
+Will approved the [ten-step model integration plan](PROJECT_PLAN.md#model-integration-plan). No implementation started in this planning pass. **All vehicle changes remain on hold until Will explicitly releases them**, including damage, spray, traffic models and aircraft. The earlier gameplay backlog remains open.
+
+Start with one Downtown block. Capture the existing street first, then extract the bus shelter, sign, bench, bin, parking meters and drains from the local kits. Follow the hydrant example in WorldPropAssets and the district street builder. Test pedestrian clearance, streaming, road clearance and matched screenshots before expanding. Use the current art build (4f2a10e) as the starting point. The earlier FPS figures predate those art changes.
+
 ## PC art follow-up after 88f30d7
 
 - Prefer existing assets. Local inventory C:/Dev/nta-models.tsv compares 672 source files under Desktop/Raw Game 3D models to project paths. 394 byte matches, 132 different exports, 109 alternative ammo/attachment encodings with standard GLBs installed, one animation library and 36 absent vehicle paths (24 bodies and 12 wheels). Literal references are leads only. Dynamic spawns need runtime checks. Leave vehicles on hold.

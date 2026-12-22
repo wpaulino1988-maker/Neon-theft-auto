@@ -1,5 +1,7 @@
 # Gameplay-First Roadmap (Will, 2026-12-21) Implementation Plan
 
+**Current priority** — Follow the [ten-step model integration order](../../../PROJECT_PLAN.md#model-integration-plan), starting with the Downtown street furniture pilot. Vehicle work remains on hold until Will explicitly releases it.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make Neon Theft Auto play far better, in Will's order: driving, walking and NPC behaviour first, then the look (RDR2 / GTA VI bar).
