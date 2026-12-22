@@ -70,6 +70,10 @@ var _shadow_cull_dist_sq: float = 65.0 * 65.0
 var _max_shadow_cars: int = 6
 var _agent_meshes: Dictionary = {}    # instance_id -> Array[GeometryInstance3D]
 var _agent_shadow_on: Dictionary = {} # instance_id -> bool
+## Cars just released that still wear their model, oldest first. The pool hands the newest one
+## out again at the next refill, so keeping it saves freeing and reloading the same model.
+var _dressed_spares: Array[Node] = []
+var _want := 0 # cars that should drive now, from the last refill
 
 # Pre-allocated scratch buffers for zero-allocation top-K spotlight & spawn selection
 var _top_indices: PackedInt32Array = PackedInt32Array()
@@ -244,6 +248,9 @@ func _on_agent_acquire(n: Node) -> void:
 	if not WorldRegistry.active_vehicles.has(n):
 		WorldRegistry.register_vehicle(n)
 	var id := n.get_instance_id()
+	if _dressed_spares.has(n):
+		_dressed_spares.erase(n)
+		return # same model as before, with its shadow state still tracked
 	var geos: Array[GeometryInstance3D] = []
 	for ch: Node in n.find_children("*", "GeometryInstance3D", true, false):
 		var g := ch as GeometryInstance3D
@@ -256,18 +263,29 @@ func _on_agent_acquire(n: Node) -> void:
 
 func _on_agent_release(n: Node) -> void:
 	AudioManager.stop_vehicle_call(n)
-	var id := n.get_instance_id()
-	_agent_meshes.erase(id)
-	_agent_shadow_on.erase(id)
 	WorldRegistry.unregister_vehicle(n)
-	if n.has_method("detach_visual"):
-		n.call("detach_visual")
+	if _agent_meshes.has(n.get_instance_id()):
+		_dressed_spares.append(n)
 	if n.has_method("set_spotlight_enabled"):
 		n.call("set_spotlight_enabled", false)
 	if n.has_method("set_night_lights"):
 		n.call("set_night_lights", false)
 	if n is CharacterBody3D:
 		(n as CharacterBody3D).velocity = Vector3.ZERO
+
+## Frees the models of spares the next refill will not use. Driving cars and dressed spares
+## together never exceed the target, so this holds no more models than a full street does.
+func _undress_spares() -> void:
+	while not _dressed_spares.is_empty() and _active.size() + _dressed_spares.size() > _want:
+		var n := _dressed_spares[0]
+		_dressed_spares.remove_at(0)
+		if not is_instance_valid(n):
+			continue
+		var id := n.get_instance_id()
+		_agent_meshes.erase(id)
+		_agent_shadow_on.erase(id)
+		if n.has_method("detach_visual"):
+			n.call("detach_visual")
 
 func _on_agent_return_requested(car: TrafficCar) -> void:
 	var idx := _active.find(car)
@@ -473,6 +491,10 @@ func _world_night() -> float:
 func _step_ring_recycle() -> void:
 	if _pool == null:
 		return
+	_refill_ring()
+	_undress_spares()
+
+func _refill_ring() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var focus_pos: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
 	var max_d2 := max_active_dist * max_active_dist
@@ -490,6 +512,7 @@ func _step_ring_recycle() -> void:
 	var want := TrafficDirector.target_count(pool_size, SettingsManager.traffic_density, _world_night())
 	if _is_low_quality:
 		want = mini(want, 3)
+	_want = want
 	_trim_excess(want)
 
 	if _active.size() >= want:

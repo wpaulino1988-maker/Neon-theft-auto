@@ -42,12 +42,17 @@ var _storm := false
 var _animals: Array[Node3D] = []
 var _species_pools: Dictionary = {} # String -> NodePool
 var _timer: float = 0.0
+var _slim_clips: Dictionary = {} # species -> {lib, held}, see _use_slim_clip
+var _loaded_scene: Resource = null # held only while its first animal is built
+var _waiting: Array[Dictionary] = [] # chosen animals whose model is still loading
 
 
 func _process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
 	_move_airborne(delta)
+	if not _waiting.is_empty():
+		_place_waiting()
 	_timer += delta
 	if _timer < 1.8:
 		return
@@ -78,19 +83,19 @@ func _local_species(pos: Vector3, original: String) -> String:
 	if _storm or not ResourceLoader.exists("res://assets/immersion/pigeon.glb"):
 		return original
 	if pos.y < -0.2 and pos.distance_to(MARINA_CENTER) < 300.0 and not _night:
-		return "pelican" if _animals.size() % 3 == 0 else "gull"
+		return "pelican" if _count() % 3 == 0 else "gull"
 	if pos.y < 0.7 or WorldRegistry.is_point_on_road(pos, 2.0):
 		return original
 	if pos.y <= 1.1 and pos.distance_to(MARINA_CENTER) < 200.0:
 		return "frog" if _night else "crab"
 	if pos.distance_to(HIGHLANDS_CENTER) < 245.0:
 		if _night:
-			return "bat" if _animals.size() % 2 == 0 else "owl"
-		return ["wildlife_deer", "bird", "bee"][_animals.size() % 3]
+			return "bat" if _count() % 2 == 0 else "owl"
+		return ["wildlife_deer", "bird", "bee"][_count() % 3]
 	if pos.distance_to(SUBURBS_CENTER) < 145.0:
 		return "pug"
 	if pos.distance_to(SUBURBS_CENTER) < 270.0 and pos.y > 1.5:
-		return "cow" if _animals.size() % 2 == 0 else "sheep"
+		return "cow" if _count() % 2 == 0 else "sheep"
 	if not _night and WorldRegistry.is_paved_walk_spot(pos):
 		return "pigeon"
 	return original
@@ -120,9 +125,32 @@ func _get_species_pool(species: String) -> NodePool:
 	return pool
 
 
+static func _scene_path(species: String) -> String:
+	return "res://assets/%s/%s.glb" % ["wildlife" if species.begins_with("wildlife_") else "immersion", species]
+
+
+## Loads a model on a worker thread when a species is picked and its file is not in memory; the
+## animal appears a moment later instead of stopping the game. True once it can be made.
+func _scene_ready(species: String) -> bool:
+	var pool := _get_species_pool(species)
+	if pool.pooled_count() > 0:
+		return true
+	var path := _scene_path(species)
+	match ResourceLoader.load_threaded_get_status(path):
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		ResourceLoader.THREAD_LOAD_LOADED:
+			_loaded_scene = ResourceLoader.load_threaded_get(path)
+			return true
+		ResourceLoader.THREAD_LOAD_FAILED:
+			return true # let the plain load report it
+	if ResourceLoader.has_cached(path) or not ResourceLoader.exists(path):
+		return true
+	return ResourceLoader.load_threaded_request(path) != OK
+
+
 func _create_animal(species: String) -> Node:
-	var folder := "wildlife" if species.begins_with("wildlife_") else "immersion"
-	var inst: Node3D = VehicleVisuals.instantiate_glb("res://assets/%s/%s.glb" % [folder, species])
+	var inst: Node3D = VehicleVisuals.instantiate_glb(_scene_path(species))
 	if inst == null:
 		return null
 	inst.set_meta("_species", species)
@@ -144,6 +172,9 @@ func _create_animal(species: String) -> Node:
 				var anim := ap.get_animation(clip)
 				if anim != null and anim.loop_mode == Animation.LOOP_NONE:
 					anim.loop_mode = Animation.LOOP_LINEAR
+		# These species only ever play the clip chosen above (the birds below also fly off).
+		if chosen != "" and species.begins_with("wildlife_"):
+			_use_slim_clip(species, inst, ap, chosen)
 	# Keep shadows only on the largest body mesh at all distances
 	var meshes: Array[MeshInstance3D] = []
 	var primary_mesh: MeshInstance3D = null
@@ -175,6 +206,94 @@ func _create_animal(species: String) -> Node:
 	inst.set_meta("_shadow_on", true)
 	inst.set_meta("_anim_paused", false)
 	return inst
+
+
+## The rat's clip drives 360 bones with 632 tracks, 0.3 to 0.6 ms a frame for each rat. Most
+## tracks hold one value or move helper bones no vertex follows. Those are taken out and the held
+## values set once, so the visible pose is the same at every moment. The other clips go too: a
+## bone they move would be reset to its rest pose. The imported file itself is not changed.
+func _use_slim_clip(species: String, inst: Node, ap: AnimationPlayer, clip: String) -> void:
+	var root := ap.get_node_or_null(ap.root_node)
+	if root == null or not ap.has_animation_library(&""):
+		return
+	if not _slim_clips.has(species):
+		var anim := ap.get_animation(clip).duplicate() as Animation
+		var used := _skinned_bones(inst)
+		var held: Array[Array] = []
+		for t in range(anim.get_track_count() - 1, -1, -1):
+			var type := anim.track_get_type(t)
+			if type not in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
+				continue
+			var path := anim.track_get_path(t)
+			var skel := root.get_node_or_null(NodePath(path.get_concatenated_names())) as Skeleton3D
+			var bone := skel.find_bone(path.get_subname(0)) if skel != null and path.get_subname_count() == 1 else -1
+			if bone < 0 or not used.has(skel):
+				continue
+			if (used[skel] as Dictionary).has(bone):
+				var value: Variant = _held_value(anim, t)
+				if value == null:
+					continue
+				held.append([path, type, value])
+			anim.remove_track(t)
+		var lib := AnimationLibrary.new()
+		lib.add_animation(clip, anim)
+		_slim_clips[species] = {"lib": lib, "held": held}
+	var slim: Dictionary = _slim_clips[species]
+	ap.remove_animation_library(&"")
+	ap.add_animation_library(&"", slim["lib"] as AnimationLibrary)
+	for h: Array in slim["held"]:
+		var path: NodePath = h[0]
+		var skel := root.get_node_or_null(NodePath(path.get_concatenated_names())) as Skeleton3D
+		if skel == null:
+			continue
+		var bone := skel.find_bone(path.get_subname(0))
+		match int(h[1]):
+			Animation.TYPE_POSITION_3D:
+				skel.set_bone_pose_position(bone, h[2] as Vector3)
+			Animation.TYPE_ROTATION_3D:
+				skel.set_bone_pose_rotation(bone, h[2] as Quaternion)
+			Animation.TYPE_SCALE_3D:
+				skel.set_bone_pose_scale(bone, h[2] as Vector3)
+
+
+## The one value a track holds from start to end, or null when it changes.
+static func _held_value(anim: Animation, t: int) -> Variant:
+	var keys := anim.track_get_key_count(t)
+	if keys == 0:
+		return null
+	var first: Variant = anim.track_get_key_value(t, 0)
+	for k in range(1, keys):
+		if anim.track_get_key_value(t, k) != first:
+			return null
+	return first
+
+
+## Skeleton3D -> set of the bones that move something visible: skinned or attached, with parents.
+static func _skinned_bones(inst: Node) -> Dictionary:
+	var out := {}
+	for n: Node in inst.find_children("*", "Node3D", true, false):
+		var bones := PackedInt32Array()
+		var skel: Skeleton3D = null
+		if n is BoneAttachment3D:
+			skel = n.get_parent() as Skeleton3D
+			bones.append((n as BoneAttachment3D).bone_idx)
+		elif n is MeshInstance3D and (n as MeshInstance3D).skin != null:
+			var mi := n as MeshInstance3D
+			skel = mi.get_node_or_null(mi.skeleton) as Skeleton3D
+			if skel != null:
+				for i in mi.skin.get_bind_count():
+					var bind := mi.skin.get_bind_name(i)
+					bones.append(skel.find_bone(bind) if bind != &"" else mi.skin.get_bind_bone(i))
+		if skel == null:
+			continue
+		if not out.has(skel):
+			out[skel] = {}
+		var seen: Dictionary = out[skel]
+		for b in bones:
+			while b >= 0 and not seen.has(b):
+				seen[b] = true
+				b = skel.get_bone_parent(b)
+	return out
 
 
 ## The sheep, cow and pug files give their plain body colours zero opacity, which cut most of the
@@ -411,12 +530,12 @@ func _sync_wildlife() -> void:
 			_set_animal_shadow(a, not is_low or d2 <= SHADOW_DIST_SQ)
 			_set_animal_anim_paused(a, is_low and d2 > ANIM_DIST_LOW_SQ)
 
-	while _animals.size() > max_active:
+	while _animals.size() > max_active: # waiting ones count once they are placed
 		var excess: Node3D = _animals.pop_back()
 		if is_instance_valid(excess):
 			_release_animal(excess)
 
-	if _animals.size() >= max_active:
+	if _count() >= max_active:
 		return
 
 	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
@@ -426,7 +545,7 @@ func _sync_wildlife() -> void:
 
 	var spawned: int = 0
 	for _attempt in 6:
-		if _animals.size() >= max_active or spawned >= 2:
+		if _count() >= max_active or spawned >= 2:
 			break
 		var species: String = _pick_species(focus)
 		var ang: float = (base_ang + randf_range(-half_cone, half_cone)) if has_fwd else randf_range(0.0, TAU)
@@ -460,19 +579,39 @@ func _sync_wildlife() -> void:
 			ay += 1.0
 		if species == "pigeon":
 			ay = WorldRegistry.walk_floor(spot).y
-		var pool: NodePool = _get_species_pool(species)
-		var inst: Node3D = pool.acquire() as Node3D
-		if inst == null:
-			continue
-		inst.global_position = Vector3(sx, ay, sz)
-		inst.rotation.y = randf_range(0.0, TAU)
-		if FLYERS.has(species) or species == "bee":
-			_start_airborne(inst, species, Vector3(sx, ay, sz))
-		var sp_d2: float = dist * dist
-		_set_animal_shadow(inst, not is_low or sp_d2 <= SHADOW_DIST_SQ)
-		_set_animal_anim_paused(inst, is_low and sp_d2 > ANIM_DIST_LOW_SQ)
-		_animals.append(inst)
-		spawned += 1
+		if not _scene_ready(species):
+			_waiting.append({"species": species, "pos": Vector3(sx, ay, sz), "d2": dist * dist})
+			spawned += 1
+		elif _place_animal(species, Vector3(sx, ay, sz), dist * dist):
+			spawned += 1
+
+
+func _count() -> int:
+	return _animals.size() + _waiting.size()
+
+
+func _place_waiting() -> void:
+	for i in range(_waiting.size() - 1, -1, -1):
+		var w := _waiting[i]
+		if _scene_ready(w["species"]):
+			_waiting.remove_at(i)
+			_place_animal(w["species"], w["pos"], w["d2"])
+
+
+func _place_animal(species: String, pos: Vector3, sp_d2: float) -> bool:
+	var inst: Node3D = _get_species_pool(species).acquire() as Node3D
+	_loaded_scene = null
+	if inst == null:
+		return false
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	inst.global_position = pos
+	inst.rotation.y = randf_range(0.0, TAU)
+	if FLYERS.has(species) or species == "bee":
+		_start_airborne(inst, species, pos)
+	_set_animal_shadow(inst, not is_low or sp_d2 <= SHADOW_DIST_SQ)
+	_set_animal_anim_paused(inst, is_low and sp_d2 > ANIM_DIST_LOW_SQ)
+	_animals.append(inst)
+	return true
 
 
 func get_pool_stats() -> Dictionary:

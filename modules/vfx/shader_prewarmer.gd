@@ -133,18 +133,7 @@ func _add_wheel_spray_warmup() -> void:
 	pm.scale_min = 0.65
 	pm.scale_max = 1.6
 
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.45, 0.45)
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_texture = _make_radial_tex()
-	mat.albedo_color = Color(0.76, 0.84, 0.94, 0.34)
-	mat.roughness = 0.35
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	quad.material = mat
-
+	var quad := VehicleWheelVFX.make_puff_quad(_make_radial_tex(), VehicleWheelVFX.ROAD_SPRAY_COLOR, 0.35)
 	_spawn_warmup_particles("WarmupWetSpray", pm, quad)
 
 func _add_wheel_dust_warmup() -> void:
@@ -158,18 +147,7 @@ func _add_wheel_dust_warmup() -> void:
 	pm.scale_min = 0.85
 	pm.scale_max = 2.3
 
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.85, 0.85)
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_texture = _make_radial_tex()
-	mat.albedo_color = Color(0.76, 0.65, 0.50, 0.38)
-	mat.roughness = 0.92
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	quad.material = mat
-
+	var quad := VehicleWheelVFX.make_puff_quad(_make_radial_tex(), VehicleWheelVFX.DUST_COLOR, 0.92)
 	_spawn_warmup_particles("WarmupOffroadDust", pm, quad)
 
 func _add_storm_debris_warmup() -> void:

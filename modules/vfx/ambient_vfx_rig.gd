@@ -21,6 +21,8 @@ var _debris_proc_mat: ParticleProcessMaterial = null
 var _steam_vents: Array[GPUParticles3D] = []
 var _steam_proc_mats: Array[ParticleProcessMaterial] = []
 
+var _steam_drift := Vector3.INF # last drift written to the steam materials
+
 static var _steam_tex: GradientTexture2D = null
 
 func _ready() -> void:
@@ -144,6 +146,7 @@ func spawn_steam_vent(world_pos: Vector3) -> GPUParticles3D:
 	vent.global_position = world_pos
 	_steam_vents.append(vent)
 	_steam_proc_mats.append(pm)
+	_steam_drift = Vector3.INF # the new vent needs the current drift too
 	return vent
 
 func _process(_delta: float) -> void:
@@ -185,5 +188,7 @@ func _process(_delta: float) -> void:
 
 	# 2. Drift urban steam plumes with synchronized wind
 	var steam_drift := Vector3(wind_vel.x * 0.22, 0.18, wind_vel.z * 0.22)
-	for pm: ParticleProcessMaterial in _steam_proc_mats:
-		pm.gravity = steam_drift
+	if steam_drift != _steam_drift:
+		_steam_drift = steam_drift
+		for pm: ParticleProcessMaterial in _steam_proc_mats:
+			pm.gravity = steam_drift

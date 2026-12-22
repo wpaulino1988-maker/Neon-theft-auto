@@ -129,8 +129,7 @@ func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
 	_damage = VehicleDamageVisuals.repaired(_damage)
-	for ch in find_children("*", "MeshInstance3D", true, false):
-		(ch as MeshInstance3D).material_override = null
+	VehicleSpawner.unscorch(self)
 
 func take_damage(amount: float) -> void:
 	if wrecked:

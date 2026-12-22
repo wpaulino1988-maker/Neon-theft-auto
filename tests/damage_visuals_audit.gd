@@ -4,7 +4,7 @@ extends Node3D
 ## the car pulls to that side (and a square hit or a teleport that doesn't), loose body parts,
 ## smoke only on the player's vehicle and the 4 nearest damaged ones, and repair resetting it all.
 
-const EXPECTED_CHECKS := 60
+const EXPECTED_CHECKS := 63
 const STEP := 1.0 / 60.0
 
 var _failures := 0
@@ -166,6 +166,7 @@ func _audit_car_smoke_and_sputter() -> void:
 	await _frames(20)
 	var heavy := _emitter(car)
 	_check(heavy != null and heavy.emitting and heavy.amount_ratio > light_ratio, "a car at 20% health smokes harder")
+	await _audit_trail(car, heavy)
 	weakest = 1.0
 	var total := 0.0
 	var cuts := 0
@@ -202,6 +203,26 @@ func _audit_car_smoke_and_sputter() -> void:
 	await _frames(2)
 
 
+## The puffs a moving car leaves must overlap, or the trail breaks into single round puffs.
+func _audit_trail(car: CarVehicle, e: GPUParticles3D) -> void:
+	var parked := e.amount * DamageSmokeRig.PARKED_SHARE / DamageSmokeRig.PUFF_LIFE_S
+	const MPS := 14.0
+	for i in 180:
+		await get_tree().physics_frame
+		car.linear_velocity = Vector3(0.0, car.linear_velocity.y, -MPS * minf(1.0, i / 60.0)) # no jolt: it would count as a crash
+	var a_second := e.amount * e.amount_ratio / e.lifetime
+	var gap := MPS / a_second
+	var pm := e.process_material as ParticleProcessMaterial
+	var newborn := pm.scale_min * (pm.scale_curve as CurveTexture).curve.sample(0.0)
+	_r["trail"] = {"puffs_a_second": a_second, "parked": parked, "gap_m": gap, "smallest_puff_m": newborn}
+	_check(a_second > parked * 2.0, "a moving car leaves more puffs a second (%.0f, parked %.0f)" % [a_second, parked])
+	_check(gap < newborn * 0.5, "even the smallest new puffs overlap at 50 km/h (%.2f m apart, %.2f m wide)" % [gap, newborn])
+	for i in 180:
+		await get_tree().physics_frame
+		car.linear_velocity = Vector3(0.0, car.linear_velocity.y, -MPS * maxf(0.0, 1.0 - i / 60.0))
+	_check(absf(e.amount * e.amount_ratio / e.lifetime - parked) < parked * 0.1, "and goes back to parked smoke when it stops")
+
+
 ## Runs a car nose first into a wall whose right-hand edge is at edge_x from the car's middle.
 func _ram(at: Vector3, edge_x: float) -> CarVehicle:
 	var wall := _box(Vector3(12.0, 4.0, 1.0), at + Vector3(edge_x - 6.0, 2.0, -14.0))
@@ -225,7 +246,10 @@ func _audit_corner_hits() -> void:
 		and is_zero_approx(car.rear_right_wheel.wheel_node.rotation.z), "and no other wheel")
 	_check(fl.wheel_node.rotation.y != 0.0, "the bent wheel wobbles as it turns")
 	_check(fl.toe > -car.front_toe + 0.001 and is_equal_approx(fr.toe, car.front_toe), "it steers to the damaged side")
-	_check(is_equal_approx(car.hp, car.max_hp) and _emitter(car) == null, "a bent wheel alone makes no smoke")
+	# The crash itself costs health (CrashDamage), so what smokes is decided by that alone.
+	car.hp = car.max_hp
+	await _frames(20)
+	_check(car._damage != null and _emitter(car) == null, "a bent wheel alone makes no smoke")
 	car.repair_full()
 	_check(car._damage == null and is_zero_approx(fl.wheel_node.rotation.z) and is_zero_approx(fl.wheel_node.rotation.y)
 		and is_equal_approx(fl.toe, -car.front_toe), "a repair straightens the wheel")
@@ -233,7 +257,10 @@ func _audit_corner_hits() -> void:
 
 	var square: CarVehicle = await _ram(Vector3(-140.0, 0.0, 0.0), 6.0)
 	_check(square.linear_velocity.length() < 8.0, "the square hit really hit the wall (%.1f m/s left)" % square.linear_velocity.length())
-	_check(square._damage == null, "a square hit on a wall bends no wheel")
+	var bent := 0
+	for w: Wheel in [square.front_left_wheel, square.front_right_wheel, square.rear_left_wheel, square.rear_right_wheel]:
+		bent += 0 if is_zero_approx(w.wheel_node.rotation.z) else 1
+	_check(bent == 0, "a square hit on a wall bends no wheel (%d bent)" % bent)
 	square.queue_free()
 	await _frames(2)
 

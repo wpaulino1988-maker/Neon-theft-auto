@@ -11,6 +11,7 @@ const GROUND_CLIP_DEPTH_M := 3.5
 const VOID_FALL_Y_M := -30.0
 const GROUND_RECOVER_COOLDOWN_S := 0.5
 const GROUND_RECOVER_POLL_INTERVAL := 0.15
+const CrashDamageScript := preload("res://core/vehicles/crash_damage.gd")
 const VehicleHandlingConfigScript := preload("res://modules/vehicle/vehicle_handling_config.gd")
 
 const REAL_SPECS := CarSpecAndModHelper.REAL_SPECS
@@ -70,6 +71,7 @@ var _brake_mult := 1.0
 var _boost_mult := 1.45
 var _underglow_light: OmniLight3D = null
 var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
+var _crash := CrashDamageScript.new() # health lost in crashes
 var _prev_speed: float = 0.0
 var _hit_vel := Vector3.ZERO # last step's velocities, to tell where a hard hit landed
 var _hit_spin := Vector3.ZERO
@@ -429,11 +431,9 @@ func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
 	_damage = VehicleDamageVisuals.repaired(_damage)
-	if _visual != null:
-		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
-			(ch as MeshInstance3D).material_override = null
-		if custom_painted:
-			_apply_paint_tint(paint_hex)
+	VehicleSpawner.unscorch(_visual)
+	if custom_painted:
+		_apply_paint_tint(paint_hex)
 
 func take_damage(amount: float) -> void:
 	if wrecked:
@@ -463,6 +463,7 @@ func _forget_last_speed() -> void:
 	_prev_speed = linear_velocity.length()
 	_hit_vel = linear_velocity
 	_hit_spin = angular_velocity
+	_crash.forget(self)
 
 func enter_seat(actor: Node3D) -> void:
 	if wrecked:
@@ -561,7 +562,11 @@ func get_telemetry() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
+		_forget_last_speed() # bodies keep moving while a menu is open: what they lose is no crash
 		return
+	var hurt := _crash.step(self, driver != null and not wrecked and not controls_locked, water_depth_m, delta)
+	if hurt > 0.0:
+		take_damage(hurt * max_hp)
 
 	# Kerb strikes: the suspension soaks up a sudden upward kick instead of launching the car.
 	# A ramp may lift the car as fast as driving up it would (Part 4b).

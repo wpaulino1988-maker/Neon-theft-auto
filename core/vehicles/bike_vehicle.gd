@@ -3,6 +3,7 @@ extends VehicleBody3D
 ## Jolt 3D VehicleBody3D motorcycle with upright gyro stabilization, cornering lean,
 ## agile acceleration, and impact wobble recovery.
 
+const CrashDamageScript := preload("res://core/vehicles/crash_damage.gd")
 const IMPACT_WOBBLE_DURATION: float = 0.55
 const GROUND_CLIP_DEPTH_M := 3.5
 const VOID_FALL_Y_M := -30.0
@@ -69,6 +70,7 @@ var body_pitch := 0.0 # radians, + nose up: dip under braking, front lift on har
 var _size_m := Vector3(0.75, 1.05, 2.2)
 var water_depth_m := -INF # over the wheels' ground, -INF out of water (WheelWaterSpray reads it)
 var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
+var _crash := CrashDamageScript.new() # health lost in crashes
 var _base_power := 1950.0
 var _base_max_speed := 48.0
 var _base_grip := 3.4
@@ -311,11 +313,9 @@ func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
 	_damage = VehicleDamageVisuals.repaired(_damage)
-	if _visual != null:
-		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
-			(ch as MeshInstance3D).material_override = null
-		if custom_painted:
-			_apply_paint_tint(paint_hex)
+	VehicleSpawner.unscorch(_visual)
+	if custom_painted:
+		_apply_paint_tint(paint_hex)
 
 func _set_npc_sensor_active(active: bool) -> void:
 	if _sensor_active == active:
@@ -336,6 +336,10 @@ func take_damage(amount: float) -> void:
 		wrecked = true
 		VehicleSpawner.eject_and_scorch(driver, _visual, 25.0)
 
+## After a reset or teleport (VehicleFlip calls this, as it does for cars): not a crash.
+func sync_physics_origin() -> void:
+	_crash.forget(self)
+
 func enter_seat(actor: Node3D) -> void:
 	if wrecked:
 		return
@@ -345,6 +349,7 @@ func enter_seat(actor: Node3D) -> void:
 	sleeping = false
 	_set_npc_sensor_active(true)
 	brake = 0.0
+	_crash.forget(self)
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
@@ -387,7 +392,11 @@ func get_telemetry() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
+		_crash.forget(self)
 		return
+	var hurt := _crash.step(self, driver != null and not wrecked and not controls_locked, water_depth_m, delta)
+	if hurt > 0.0:
+		take_damage(hurt * max_hp)
 	# Water (Task 1.10): the rider is thrown off into it and the bike sinks.
 	var wd := VehicleWater.depth(self)
 	water_depth_m = wd
@@ -535,6 +544,7 @@ func _check_ground_recovery(delta: float) -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	global_transform = Transform3D(preserved_basis, Vector3(pos.x, target_y, pos.z))
+	sync_physics_origin()
 	_ground_recover_cd = GROUND_RECOVER_COOLDOWN_S
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:

@@ -511,6 +511,11 @@ func _process(delta: float) -> void:
 			_nitro_bar.value = float(ns.get("fuel", 0.0))
 	_nitro_box.visible = show_nitro
 
+## Writing the colour a label already has still makes it lay out its text again (about 20 us).
+func _set_label_color(label: Label, col: Color) -> void:
+	if label.get_theme_color(&"font_color") != col:
+		label.add_theme_color_override(&"font_color", col)
+
 func _update_police_panel(pm: PoliceModule) -> void:
 	if pm == null or pm.wanted_stars <= 0:
 		_police_panel.visible = false
@@ -520,15 +525,15 @@ func _update_police_panel(pm: PoliceModule) -> void:
 	_police_panel.visible = true
 	if bust > 0.02:
 		_police_label.text = "BUSTED..."
-		_police_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
+		_set_label_color(_police_label, Color(1.0, 0.25, 0.25))
 		_police_bar.value = bust
 	elif bool(st.get("evading", false)):
 		_police_label.text = "EVADING — stay out of sight"
-		_police_label.add_theme_color_override("font_color", Color(0.32, 0.92, 1.0))
+		_set_label_color(_police_label, Color(0.32, 0.92, 1.0))
 		_police_bar.value = float(st.get("evade_progress", 0.0))
 	else:
 		_police_label.text = "POLICE CAN SEE YOU"
-		_police_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+		_set_label_color(_police_label, Color(1.0, 0.45, 0.35))
 		_police_bar.value = 0.0
 
 func _update_objective() -> void:
@@ -546,11 +551,11 @@ func _update_objective() -> void:
 		dist_m = int(round(sqrt(dx * dx + dz * dz)))
 	_obj_meta_label.text = "%d m   |   %02d:%02d" % [dist_m, mins, secs]
 	if rem < 5.0:
-		_obj_meta_label.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
+		_set_label_color(_obj_meta_label, Color(1.0, 0.25, 0.25))
 	elif rem < 15.0:
-		_obj_meta_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.20))
+		_set_label_color(_obj_meta_label, Color(1.0, 0.72, 0.20))
 	else:
-		_obj_meta_label.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+		_set_label_color(_obj_meta_label, Color(0.95, 0.97, 1.0))
 	_update_compass_chevron(target_pos)
 
 func _update_compass_chevron(target_pos: Vector3) -> void:

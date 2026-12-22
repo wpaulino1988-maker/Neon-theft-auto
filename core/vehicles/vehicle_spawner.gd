@@ -11,6 +11,8 @@ const CAR_PRESETS := {
 	"f1": ["1993 McLaren F1", "mclaren_f1_1993", "hyper", 0xff8000, 6800.0, 66.0],
 }
 
+const PRE_SCORCH_META := &"pre_scorch_material"
+
 static var _scorched_mat: StandardMaterial3D = null
 
 static func spawn(parent: Node, vehicle_key: String, world_pos: Vector3, yaw := 0.0) -> Node3D:
@@ -130,7 +132,26 @@ static func eject_and_scorch(drv: Node3D, visual_root: Node, dmg: float) -> void
 			_scorched_mat.albedo_color = Color(0.12, 0.12, 0.13)
 			_scorched_mat.roughness = 0.95
 		for ch in visual_root.find_children("*", "MeshInstance3D", true, false):
-			(ch as MeshInstance3D).material_override = _scorched_mat
+			var mi := ch as MeshInstance3D
+			if mi.material_override == _scorched_mat:
+				continue
+			if mi.material_override != null:
+				mi.set_meta(PRE_SCORCH_META, mi.material_override)
+			mi.material_override = _scorched_mat
+
+## Undoes the scorch for repair_full(). Only scorched meshes change: vehicles built in code keep
+## their one colour in material_override, so clearing it everywhere turned them white.
+static func unscorch(visual_root: Node) -> void:
+	if visual_root == null or _scorched_mat == null:
+		return
+	for ch in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := ch as MeshInstance3D
+		if mi.material_override != _scorched_mat:
+			continue
+		mi.material_override = null
+		if mi.has_meta(PRE_SCORCH_META):
+			mi.material_override = mi.get_meta(PRE_SCORCH_META) as Material
+			mi.remove_meta(PRE_SCORCH_META)
 
 static func convert_agent_to_car(src: Node3D, actor: Node3D, dname: String, mid: String, style_s: String, paint: int, severity: int) -> void:
 	var scene := src.get_tree().current_scene if src.get_tree() != null else null

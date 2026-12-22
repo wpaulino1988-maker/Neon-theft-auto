@@ -147,9 +147,7 @@ func _wrap_rotor_pivot(rotor_node: Node3D, visual_root: Node3D, pivot_name: Stri
 func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
-	if _visual != null:
-		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
-			(ch as MeshInstance3D).material_override = null
+	VehicleSpawner.unscorch(_visual)
 
 func take_damage(amount: float) -> void:
 	if wrecked:

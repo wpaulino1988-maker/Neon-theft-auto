@@ -4,6 +4,22 @@ extends Node3D
 ## off-road/beach dust & sand puffs. Attach directly to a player vehicle or
 ## place under Modules to auto-track GameSession.active_pawn.
 
+# --- Look and feel (Will's to set). Sizes in metres, Vector2 = (least, most) a puff grows to ------
+const ROAD_SPRAY_M := Vector2(0.9, 1.8)
+const DUST_M := Vector2(1.2, 2.5)
+const TYRE_SMOKE_M := Vector2(1.2, 2.5)
+const ROAD_SPRAY_COLOR := Color(0.80, 0.87, 0.95, 0.17)
+const DUST_COLOR := Color(0.76, 0.65, 0.50, 0.30)
+const TYRE_SMOKE_COLOR := Color(0.86, 0.88, 0.90, 0.30)
+const PUFF_OPENS_AT := 0.55 # share of its full size a puff starts at
+const ROAD_SPRAY_PUFFS := 96 # per wheel on Medium and High ...
+const DUST_PUFFS := 72
+const TYRE_SMOKE_PUFFS := 64
+const LOW_PUFF_SHARE := 0.5 # ... and this share of them on Low
+const FADE_NEAR_M := 0.8 # puffs this close to the camera are gone ...
+const FADE_FAR_M := 3.0 # ... and full from here
+const SIM_FPS := 60 # at the usual 30 the puffs leave in clumps at speed
+
 @export var vehicle_path: NodePath = NodePath()
 @export var atmosphere_path: NodePath = NodePath()
 @export var rear_left_offset: Vector3 = Vector3(-0.85, 0.18, -1.35)
@@ -74,55 +90,22 @@ static func _get_soft_puff_tex() -> GradientTexture2D:
 	return _soft_puff_tex
 
 func _setup_emitters() -> void:
-	var spray_quad := QuadMesh.new()
-	spray_quad.size = Vector2(0.45, 0.45)
-	var spray_draw_mat := StandardMaterial3D.new()
-	spray_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spray_draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	spray_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	spray_draw_mat.albedo_texture = _get_soft_puff_tex()
-	spray_draw_mat.albedo_color = Color(0.76, 0.84, 0.94, 0.34)
-	spray_draw_mat.roughness = 0.35
-	spray_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	spray_quad.material = spray_draw_mat
-
+	var spray_quad := make_puff_quad(_get_soft_puff_tex(), ROAD_SPRAY_COLOR, 0.35)
 	_spray_mat_l = _make_spray_proc_mat()
 	_spray_mat_r = _make_spray_proc_mat()
-	_spray_left = _make_gpu_emitter("WetSprayLeft", 96, 0.65, _spray_mat_l, spray_quad)
-	_spray_right = _make_gpu_emitter("WetSprayRight", 96, 0.65, _spray_mat_r, spray_quad)
+	_spray_left = _make_gpu_emitter("WetSprayLeft", ROAD_SPRAY_PUFFS, 0.65, _spray_mat_l, spray_quad)
+	_spray_right = _make_gpu_emitter("WetSprayRight", ROAD_SPRAY_PUFFS, 0.65, _spray_mat_r, spray_quad)
 
-	var dust_quad := QuadMesh.new()
-	dust_quad.size = Vector2(0.85, 0.85)
-	var dust_draw_mat := StandardMaterial3D.new()
-	dust_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dust_draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	dust_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	dust_draw_mat.albedo_texture = _get_soft_puff_tex()
-	dust_draw_mat.albedo_color = Color(0.76, 0.65, 0.50, 0.38)
-	dust_draw_mat.roughness = 0.92
-	dust_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	dust_quad.material = dust_draw_mat
-
+	var dust_quad := make_puff_quad(_get_soft_puff_tex(), DUST_COLOR, 0.92)
 	_dust_mat_l = _make_dust_proc_mat()
 	_dust_mat_r = _make_dust_proc_mat()
-	_dust_left = _make_gpu_emitter("OffroadDustLeft", 72, 1.05, _dust_mat_l, dust_quad)
-	_dust_right = _make_gpu_emitter("OffroadDustRight", 72, 1.05, _dust_mat_r, dust_quad)
+	_dust_left = _make_gpu_emitter("OffroadDustLeft", DUST_PUFFS, 1.05, _dust_mat_l, dust_quad)
+	_dust_right = _make_gpu_emitter("OffroadDustRight", DUST_PUFFS, 1.05, _dust_mat_r, dust_quad)
 
 	# Drift tire smoke emitters
-	var smoke_quad := QuadMesh.new()
-	smoke_quad.size = Vector2(0.95, 0.95)
-	var smoke_draw_mat := StandardMaterial3D.new()
-	smoke_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smoke_draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	smoke_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	smoke_draw_mat.albedo_texture = _get_soft_puff_tex()
-	smoke_draw_mat.albedo_color = Color(0.86, 0.88, 0.90, 0.36)
-	smoke_draw_mat.roughness = 0.96
-	smoke_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	smoke_quad.material = smoke_draw_mat
-
-	_smoke_left = _make_gpu_emitter("DriftSmokeLeft", 64, 1.15, _make_smoke_proc_mat(), smoke_quad)
-	_smoke_right = _make_gpu_emitter("DriftSmokeRight", 64, 1.15, _make_smoke_proc_mat(), smoke_quad)
+	var smoke_quad := make_puff_quad(_get_soft_puff_tex(), TYRE_SMOKE_COLOR, 0.96)
+	_smoke_left = _make_gpu_emitter("DriftSmokeLeft", TYRE_SMOKE_PUFFS, 1.15, _make_smoke_proc_mat(), smoke_quad)
+	_smoke_right = _make_gpu_emitter("DriftSmokeRight", TYRE_SMOKE_PUFFS, 1.15, _make_smoke_proc_mat(), smoke_quad)
 
 	# Nitrous exhaust flame burst emitter
 	var nitro_quad := QuadMesh.new()
@@ -132,6 +115,7 @@ func _setup_emitters() -> void:
 	nitro_draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	nitro_draw_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	nitro_draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	nitro_draw_mat.billboard_keep_scale = true # or the flames' own sizes are ignored
 	nitro_draw_mat.albedo_texture = _get_soft_puff_tex()
 	nitro_draw_mat.albedo_color = Color(0.25, 0.82, 1.0, 0.92)
 	nitro_draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
@@ -151,6 +135,66 @@ func _setup_emitters() -> void:
 
 	water_spray = WheelWaterSpray.new()
 	add_child(water_spray)
+	_apply_quality()
+	if SettingsManager.changed.connect(_apply_quality) != OK:
+		push_warning("VehicleWheelVFX: failed to connect SettingsManager.changed")
+
+## Dust, road spray and tyre smoke share this material setup, the same one DamageSmokeRig's puffs
+## use, so the shader ShaderPrewarmer warms up for those serves them all.
+static func make_puff_quad(tex: Texture2D, color: Color, roughness: float) -> QuadMesh:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX # flat puffs light the same, for far less
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true # or the puffs' own sizes are ignored
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = tex
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = FADE_NEAR_M
+	mat.distance_fade_max_distance = FADE_FAR_M
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE # the particle scale is the size in metres
+	quad.material = mat
+	return quad
+
+## A puff opens from this share of its full size.
+static func make_growth(from: float) -> CurveTexture:
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, from))
+	grow.add_point(Vector2(1.0, 1.0))
+	var tex := CurveTexture.new()
+	tex.curve = grow
+	return tex
+
+## Fades a puff in until fade_in and out from hold to the end of its life (shares of its life).
+static func make_fade(fade_in: float, hold: float) -> GradientTexture1D:
+	var clear := Color(1.0, 1.0, 1.0, 0.0)
+	var fade := Gradient.new()
+	if fade_in > 0.0:
+		fade.offsets = PackedFloat32Array([0.0, fade_in, hold, 1.0])
+		fade.colors = PackedColorArray([clear, Color.WHITE, Color.WHITE, clear])
+	else:
+		fade.offsets = PackedFloat32Array([0.0, hold, 1.0])
+		fade.colors = PackedColorArray([Color.WHITE, Color.WHITE, clear])
+	var tex := GradientTexture1D.new()
+	tex.width = 64
+	tex.gradient = fade
+	return tex
+
+func _apply_quality() -> void:
+	var share := LOW_PUFF_SHARE if SettingsManager.get_effective_quality() == "low" else 1.0
+	_set_puffs([_spray_left, _spray_right], ROAD_SPRAY_PUFFS, share)
+	_set_puffs([_dust_left, _dust_right], DUST_PUFFS, share)
+	_set_puffs([_smoke_left, _smoke_right], TYRE_SMOKE_PUFFS, share)
+
+func _set_puffs(emitters: Array[GPUParticles3D], full: int, share: float) -> void:
+	var n := roundi(full * share)
+	for p in emitters:
+		if p.amount != n:
+			p.amount = n
 
 func _make_smoke_proc_mat() -> ParticleProcessMaterial:
 	var pm := ParticleProcessMaterial.new()
@@ -163,8 +207,12 @@ func _make_smoke_proc_mat() -> ParticleProcessMaterial:
 	pm.gravity = Vector3(0.0, 0.75, 0.0)
 	pm.damping_min = 1.5
 	pm.damping_max = 2.6
-	pm.scale_min = 0.85
-	pm.scale_max = 2.4
+	pm.scale_min = TYRE_SMOKE_M.x
+	pm.scale_max = TYRE_SMOKE_M.y
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.scale_curve = make_growth(PUFF_OPENS_AT)
+	pm.color_ramp = make_fade(0.06, 0.3)
 	return pm
 
 func _make_spray_proc_mat() -> ParticleProcessMaterial:
@@ -178,8 +226,12 @@ func _make_spray_proc_mat() -> ParticleProcessMaterial:
 	pm.gravity = Vector3(0.0, -4.5, 0.0)
 	pm.damping_min = 2.0
 	pm.damping_max = 3.5
-	pm.scale_min = 0.65
-	pm.scale_max = 1.6
+	pm.scale_min = ROAD_SPRAY_M.x
+	pm.scale_max = ROAD_SPRAY_M.y
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.scale_curve = make_growth(PUFF_OPENS_AT)
+	pm.color_ramp = make_fade(0.06, 0.3)
 	return pm
 
 func _make_dust_proc_mat() -> ParticleProcessMaterial:
@@ -193,8 +245,12 @@ func _make_dust_proc_mat() -> ParticleProcessMaterial:
 	pm.gravity = Vector3(0.0, 0.35, 0.0)
 	pm.damping_min = 1.4
 	pm.damping_max = 2.8
-	pm.scale_min = 0.85
-	pm.scale_max = 2.3
+	pm.scale_min = DUST_M.x
+	pm.scale_max = DUST_M.y
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	pm.scale_curve = make_growth(PUFF_OPENS_AT)
+	pm.color_ramp = make_fade(0.06, 0.3)
 	return pm
 
 func _make_gpu_emitter(node_name: String, amount: int, lifetime: float, pm: ParticleProcessMaterial, mesh: Mesh) -> GPUParticles3D:
@@ -204,9 +260,10 @@ func _make_gpu_emitter(node_name: String, amount: int, lifetime: float, pm: Part
 	p.amount_ratio = 0.0
 	p.lifetime = lifetime
 	p.emitting = false
+	p.fixed_fps = SIM_FPS
 	p.local_coords = false
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.visibility_aabb = AABB(Vector3(-8.0, -4.0, -8.0), Vector3(16.0, 10.0, 16.0))
+	p.visibility_aabb = AABB(Vector3(-40.0, -4.0, -40.0), Vector3(80.0, 12.0, 80.0))
 	p.process_material = pm
 	p.draw_pass_1 = mesh
 	add_child(p)

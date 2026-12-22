@@ -16,10 +16,25 @@ var _traffic_dir: Node = null
 var _accum: float = 0.0
 var _pulse_t: float = 0.0
 var _resolved: bool = false
+var _backdrop: Control = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(RADAR_RADIUS * 2.0 + 12.0, RADAR_RADIUS * 2.0 + 12.0)
+	_backdrop = Control.new()
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.show_behind_parent = true
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if _backdrop.draw.connect(_draw_backdrop) != OK:
+		push_warning("NeonRadar: failed to connect backdrop draw")
+	add_child(_backdrop)
+
+## The dial never changes, so it is drawn once behind the blips (and again only on resize).
+func _draw_backdrop() -> void:
+	var center := size * 0.5
+	_backdrop.draw_circle(center, RADAR_RADIUS, Color(0.04, 0.06, 0.10, 0.80))
+	_backdrop.draw_arc(center, RADAR_RADIUS * 0.5, 0.0, TAU, 36, Color(0.20, 0.78, 0.96, 0.16), 1.0, true)
+	_backdrop.draw_arc(center, RADAR_RADIUS, 0.0, TAU, 48, Color(0.22, 0.84, 0.98, 0.65), 2.0, true)
 
 func _resolve_nodes() -> void:
 	if _resolved:
@@ -60,11 +75,6 @@ func _world_to_radar(world_pos: Vector3, origin: Vector3, cam_fwd: Vector2, cam_
 
 func _draw() -> void:
 	var center := size * 0.5
-	# Dark translucent circular radar backdrop + neon rim + range rings
-	draw_circle(center, RADAR_RADIUS, Color(0.04, 0.06, 0.10, 0.80))
-	draw_arc(center, RADAR_RADIUS * 0.5, 0.0, TAU, 36, Color(0.20, 0.78, 0.96, 0.16), 1.0, true)
-	draw_arc(center, RADAR_RADIUS, 0.0, TAU, 48, Color(0.22, 0.84, 0.98, 0.65), 2.0, true)
-
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var origin := pawn.global_position if pawn != null else Vector3.ZERO
 	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
