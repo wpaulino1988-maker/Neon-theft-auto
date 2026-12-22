@@ -5,7 +5,6 @@ The one status note. It assumes you know nothing about the project. Read it top 
 ## 0. Who's working on what (2026-12-22)
 
 - **Lead dev (cloud):** the road leftovers (Highlands corner, junction apron edges) after the Wednesday 2 AM credit reset. Demo bugs done: flung car, helicopter, speedboat, start point.
-- **NPC agent (cloud):** walkers, traffic drivers, witnesses, pedestrian lines (NPC plan Tasks 3 to 7).
 - **PC session (Will's PC):** police pursuit and sight (combined fix `6139ccf`), and playing landed fixes in the real window.
 
 Rules: one owner for each job. Pull and read this list before starting anything. A bug found in someone else's area goes to its owner, not fixed by you. New jobs are given out by the coordinating chat, which updates the owners here. Each session removes its own line when done.
@@ -50,6 +49,8 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 
 **How much to test:** Will wants code, not long test runs. After a change run `tools\check.cmd` and the one audit for what you touched. Run the full suite, visual suite, FPS gate or GPU probes only when he asks. One Godot at a time; close the editor first.
 
+- NPC plan (2026-12-22, cloud, no art): new audits `pedestrian_crossing` (15 checks), `routine` (13), `witness_memory` (14), `traffic_temperament` (6), `pedestrian_bark` (7), `pedestrian_edge` (8), `npc_perf` (3) pass, with `pedestrian_reactions`, `traffic_blocked`, `traffic_awareness`, `traffic_night`, `harbor_life`, `staff_npc`, `police_reactions`, `police_pursuit`, `police_tactics`, `voice_npc`, `damage_visuals` and `compile_audit`.
+
 ## 4. What is next, in order
 
 1. **Will plays** (list in section 6). His notes come first.
@@ -57,15 +58,12 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 3. **Rest of the model order**, steps 3 to 10 in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
 4. **Gameplay milestones** still to build. Write the failing test first, bring Will a short plan before each:
 
-   Will approved both plans on 2026-12-22 with all the recommended picks: [road fixes](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3 are built (Task 4, the small ditches, left as real drainage ditches); [NPC behavior](docs/superpowers/plans/2026-12-22-npc-behavior.md) (Tasks 3.1 to 3.3) is being built.
+   Will approved both plans on 2026-12-22 with all the recommended picks: [road fixes](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3 are built (Task 4, the small ditches, left as real drainage ditches); [NPC behavior](docs/superpowers/plans/2026-12-22-npc-behavior.md) Tasks 0 to 7 are built (see section 5, NPCs); what is left of it is PC art and the FPS gate (section 6, item 10).
 
 | Task | Build | Test must show |
 | --- | --- | --- |
 | 1 gate | Milestone 1 sign-off | Audits pass, `fps_gate -Police chase` on Medium meets the stand-in rule, Will has driven every vehicle type |
 | 2.3 Blended animation (PC only) | Bake walk/jog/sprint starts and stops with `tools/bake_ual_clips.js` from Quaternius UAL part 2 (CC0, not on the PC yet), Meshy if it lacks them. Hands-up, cower and lean came from UAL part 1 through `tools/bake_reactions.js`. Blend by speed and turn rate in `scripts/pedestrian_clips.gd` | No state change snaps the pose more than 30 degrees in one frame |
-| 3.1 Crossings and lights | `core/ai/pedestrian_agent.gd`, `modules/traffic/intersection_controller.gd` | People cross only at crossings on their green, traffic yields, nobody crosses mid-block Downtown |
-| 3.2 Daily routines | New `core/ai/routine_planner.gd`: `next_goal(role, hour, district)` | Staff open and close by hour, commuters go to transit at 8 and 17, Harbor busy by day and quiet at night (`harbor_life_audit` keeps passing) |
-| 3.3 Reactions with memory | `core/ai/pedestrian_manager.gd` | Witnesses keep away from the player for 60 s, film or call it in, then go back to routine; drivers honk, swerve or flee by temperament |
 | 4.1 Voice, first run (PC) | Opt in (about 1.4 GB download) | FPS gate with a conversation and with the radio DJ talking |
 | 4.2 Voice staff | The 20 P2 roles in `docs/NPC_LIST.md`, following `docs/VOICE_NPC_CONTRACT.md` | One role per commit, each with a staff audit check |
 | 4.3 Talk animations | Needs 2.3 | |
@@ -103,6 +101,20 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 **Roads.** The game's own builder (`RoadSpline3D`, `road_junction_builder.gd`); Will chose it over a road add-on. City grid: `CITY_GRID_LINES` in `base_island_world.gd`. Streets are trimmed to their crossings so there are no dead ends except coast spurs. `tests/road_map_dump.tscn` writes the map to `build/road_map.json`. Sidewalks: `SidewalkStrip` and `_bed_footpaths` in `district_street_builder.gd`. Test: `sidewalk_level_audit` (`-- --list` prints every spot).
 
+**NPCs (NPC plan, built 2026-12-22, Will's picks 1-8).** Feel numbers are constants at the top of each file. The new behaviour can be switched off with `PedestrianManager.behaviour_on` (perf tests).
+
+| System | Behaviour | Code | Audit |
+| --- | --- | --- | --- |
+| Movement | One step for both LOD tiers; on a crossing walkers follow the ground by ray so kerbs don't stop them | `core/ai/ped_motion.gd` | all below |
+| Crossings | Only at light or all-way-stop crosswalks, on their walk signal with 4 s left; brisker when time runs short. No mid-block Downtown or Midtown; elsewhere 1 in 10 mid-block with no car within 40 m. Traffic picks its turn on approach and waits for people on its entry or exit crosswalk | `ped_crossing.gd`, `intersection_controller.gd` (`ped_clearance_left`), `modules/traffic/traffic_junction_logic.gd` | `pedestrian_crossing` |
+| Routines | Roles by district and hour (commuter, shopper, office worker, jogger, tourist, night crowd, dock worker, dog walker) and goals (wait for a bus, lean by a bench, chat, phone, window-shop). Benches, shelters and ATMs recorded as districts lay them. Only one bus shelter exists, so commuters mostly wait at the kerb | `routine_planner.gd`, `ped_activity.gd`, `ped_poi.gd` (hook in `district_batch_helper.gd`), `ped_dog.gd` | `routine` |
+| Shop hours | Diner 6 AM-2 AM, stores 8 AM-10 PM, speed shops 8 AM-8 PM, market, gas, precinct, cargo always. Closed: no clerk, the register, counter or pit service says "Closed until..." | `shop_hours.gd`, `staff_manager.gd` (`post_live_at_hour`), `interactable_3d.gd` | `routine` |
+| Witnesses | Temperaments (timid, average, curious, bold). After a crime: run, film from 15-25 m, watch; keep 18 m from the player for 60 game seconds. Gun aimed close: hands up or cower. Bold 1 in 10 shove back after a bump (no weapon). At most 2 callers, phone at the ear; knock down or scare off the caller and that report ends; a caller recycled far away still gets through. Shots and explosions: everyone runs. Shop staff cower at shots | `ped_memory.gd`, `ped_reactions.gd`, `pedestrian_manager.gd` (`witness_event`, `sense_player`), `police_witness_system.gd` (`queue_report` callers) | `witness_memory` |
+| Drivers | Patient / average / hothead honk after 5 / 2.5 / 1 s; swerve up to 1.8 m from the player's car closing head-on; flee gunfire within 30 m for 10 s (through a light unless a car is in front, never through people on a crosswalk) | `modules/traffic/traffic_driver_mood.gd`, `traffic_director.gd` | `traffic_temperament` |
+| Lines | Voice on, on foot, not wanted: a cached AI line (role passer_by). Otherwise on-screen lines only for bumped, near miss, gun aimed, crime seen. One walker line per 8 s, own gap apart from staff and police | `ped_barks.gd`, `voice_bark_dispatcher.gd`, sidecar prompts in `tools/voice_sidecar/server.py` | `pedestrian_bark` |
+| Upkeep | Personal space and keep right; step aside for the player; car parked on a crosswalk: go elsewhere after 6 s; stuck 5 s: new target; knocked onto the road: back to the kerb; flee never into water; storms: under a shelter within 30 m; umbrellas for half in rain once the model exists | `ped_upkeep.gd` | `pedestrian_edge` |
+| Cost | 32 walkers and traffic at the Downtown light, on against off | `tests/npc_perf_audit.gd` | `npc_perf` |
+
 **Voice NPCs.** Off by default. Speech recognition, a small language model and speech all run on the CPU in a sidecar process (`tools/voice_sidecar/`). Rules are in LEAD_DEV.md, roles in `voice_role_catalog.gd`. `voice_npc_module.gd` and `district_chunk_3d.gd` have been split into helpers; keep scripts under 1,000 lines.
 
 ## 6. For Will to play and check on the PC
@@ -127,6 +139,18 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - South Beach jetty: the speedboat, jetski and submarine sit bow out to sea. Take the speedboat straight out without hitting the jetski, and get out of each boat onto the dock.
    - Start point: New Game and a respawn put you on the sidewalk beside the Downtown avenue (about 9 m east of the old spot), not in its traffic.
 
+10. **NPCs (new 2026-12-22):** pull, then open the project in the editor once (or run `tools\check.cmd`) so Godot picks up the new scripts (`PedCrossing`, `RoutinePlanner`, `PedReactions`, `PedBarks`, `PedUpkeep`, `TrafficDriverMood` and others). If you use voice chat, restart it so the sidecar loads the new street lines. Then, Will's own test: stand on a Downtown corner by the light for 5 minutes by day and again at night, then cause trouble.
+   - People wait at the kerb and cross on their walk light; cars, turning ones too, wait for them. Nobody crosses mid-block Downtown.
+   - People stop at benches, chat, phone, look in shop windows; commuters wait at the kerb in the morning and evening rush. Pugs on leads in the suburbs by day.
+   - Shop hours: the diner closes at 2 AM, the gun stores at 10 PM, speed shops at 8 PM. A closed register says "Closed until..." and cannot be robbed.
+   - Rob or carjack someone: people run, film you or watch, and keep their distance for a minute. Up to two people pull out a phone and call it in. Knock a caller down (or aim at them) before the call goes through and nobody calls.
+   - Aim at someone close: hands up or cower. Bump people while running: about 1 in 10 shouts and shoves back.
+   - Block a traffic car on foot: honks come after 1, 2.5 or 5 s. Drive straight at an oncoming car: it swerves. Fire a gun near traffic: cars speed off.
+   - With voice chat off, short on-screen lines when bumped, nearly hit or aimed at, at most one every 8 s.
+   - Walk straight at people: they step aside. Park across a crosswalk: they go another way. A storm sends people near a bus shelter under it.
+   - FPS: one `tools\fps_gate.cmd -Police chase` on Medium and one on Low, as the stand-in rule says. The headless run showed no added cost through its noise.
+   - Art still to make on the PC (the code already falls back): a sit-on-bench clip (people lean for now), phone-at-ear and filming poses (phone held up for now), the umbrella model (`res://assets/immersion/umbrella.glb`, none until then) and a hold-umbrella walk, walk start and stop clips. Dog walkers use `res://assets/immersion/pug.glb`.
+
 ## 7. Decisions waiting for Will
 
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
@@ -136,6 +160,8 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Sidewalks are about 26% darker than intended; an optional tint is in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff`.
 - Bigger storm waves on screen (needs a denser water mesh and an FPS number; today the physics waves are larger than the picture).
 - Local streets for Harbor and Estates, which have none now.
+- NPC feel numbers (all named constants): crossing chance 35% of new targets (`PedCrossing.CROSS_CHANCE`), routine goal 45% (`PedestrianAgent.GOAL_CHANCE`), temperament mix 30/40/20/10 and the reaction shares (`PedReactions`), drivers 25/55/20 patient/average/hothead (`TrafficDriverMood`), walker line gap 8 s (`PedBarks`). The island has only one bus shelter, so most waiting happens at the kerb; more shelters would be a world change.
+- Crowd size on Medium: still 32 (Will's pick 7); try 40 once the PC FPS figures are in (`PedestrianManager.MAX_PEDS`).
 
 ## 8. Known faults
 
