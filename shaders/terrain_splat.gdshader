@@ -325,7 +325,9 @@ void fragment() {
 
 	// Animated coastal ocean swash + wet reflective shoreline sand
 	float swash = sin(TIME * 0.95 + world_pos.x * 0.03 + world_pos.z * 0.025) * 0.16;
-	float shore = 1.0 - smoothstep(0.05, 1.12 + swash, world_pos.y);
+	// Wet sand only in the swash band just above the sea (0.0): up to 1.12 m darkened South
+	// Beach by the road (0.7 to 0.9 m up) until it read as soil (PC look review, 2026-12-22).
+	float shore = 1.0 - smoothstep(0.05, 0.45 + swash * 0.5, world_pos.y);
 	float wet_n = clamp(wetness - 0.04, 0.0, 1.0);
 	float wet_fac = max(shore * 0.90, wet_n * 0.42);
 	col *= mix(1.0, 0.54, wet_fac);
