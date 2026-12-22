@@ -91,6 +91,7 @@ _stt_model = None
 _stt_module = None
 _tts_backend = None
 _llama_proc: subprocess.Popen[bytes] | None = None
+_llama_job: Any = None  # Windows job handle, see _end_with_this_process
 _mock_mode = False
 
 _bark_lock = threading.Lock()
@@ -160,6 +161,45 @@ def is_llm_ready() -> bool:
         return False
 
 
+def _end_with_this_process(proc: subprocess.Popen[bytes]) -> None:
+    """Windows ends proc when this sidecar ends, however it ends. After a crash nothing else
+    would: the next sidecar only finds the old model server answering and connects to it."""
+    global _llama_job
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class BasicLimits(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD), ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class ExtendedLimits(ctypes.Structure):
+        _fields_ = [
+            ("Basic", BasicLimits), ("IoCounters", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    limits = ExtendedLimits()
+    limits.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    job = k32.CreateJobObjectW(None, None)
+    # 9 = JobObjectExtendedLimitInformation. The handle stays open for as long as this process lives.
+    if job and k32.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)) \
+            and k32.AssignProcessToJobObject(job, int(proc._handle)):
+        _llama_job = job
+    else:
+        print(f"[sidecar] llama-server may outlive a crash (Windows error {ctypes.get_last_error()})")
+
+
 def stop_llama_server() -> None:
     global _llama_proc
     if _llama_proc is not None and _llama_proc.poll() is None:
@@ -194,6 +234,7 @@ def ensure_llama_server(autostart: bool, local_gguf: str = "", llama_exe: str = 
 
     print(f"[sidecar] Launching CPU-only llama-server: {' '.join(cmd)}")
     _llama_proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _end_with_this_process(_llama_proc)
     atexit.register(stop_llama_server)
 
     for _ in range(15):

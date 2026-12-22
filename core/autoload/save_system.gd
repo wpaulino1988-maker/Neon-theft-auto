@@ -16,6 +16,8 @@ var _autosave_t: float = 0.0
 ## True once this session has loaded or written active_slot. Until then autosave leaves an
 ## existing save alone, so a fresh start can never replace it.
 var _slot_bound := false
+## The slot in use was cleared: nothing is written until the player saves or loads by hand.
+var _cleared := false
 var _last_safe_pos: Vector3 = Vector3(0.0, 3.0, 14.0)
 
 func _ready() -> void:
@@ -41,8 +43,10 @@ func latest_slot() -> int:
 				best = s
 	return best
 
+## A session that has not loaded or saved yet only writes when there is no save at all: a fresh
+## start in an empty slot would become the newest save and hide the real one.
 func _may_write_active_slot() -> bool:
-	return _slot_bound or not has_save(active_slot)
+	return not _cleared and (_slot_bound or latest_slot() == 0)
 
 ## Saves before quitting. Both the window's close button and "Quit to Desktop" use it.
 func save_on_exit() -> void:
@@ -58,13 +62,37 @@ func get_slot_summary(slot: int) -> String:
 		return "Slot %d — Unreadable" % slot
 	var d: Variant = JSON.parse_string(f.get_as_text())
 	f.close()
-	if not (d is Dictionary):
+	if not _is_usable(d):
 		return "Slot %d — Corrupted" % slot
 	var migrated: Dictionary = _migrate_to_current(d as Dictionary)
 	var dist := str(migrated.get("district", "Island"))
 	var hrs := clampf(float(migrated.get("time_hours", 12.0)), 0.0, 24.0)
 	var cash := maxi(0, int(migrated.get("cash", 0)))
 	return "Slot %d — %s (%02d:00 · %s)" % [slot, dist, int(hrs) % 24, GameSession.format_money(cash)]
+
+static func _is_number(v: Variant) -> bool:
+	return v is float or v is int
+
+static func _is_place(v: Variant) -> bool:
+	return v is Array and (v as Array).size() >= 3 and (v as Array).all(_is_number)
+
+## Every value load_slot reads has the kind it expects. Checked before anything is applied, so a
+## damaged save is refused whole instead of being half loaded and then saved over.
+static func _is_usable(parsed: Variant) -> bool:
+	if not (parsed is Dictionary):
+		return false
+	var d := parsed as Dictionary
+	var player: Variant = d.get("player", {})
+	if not (player is Dictionary) or not (d.get("modules", {}) is Dictionary):
+		return false
+	for part: Dictionary in [d, player as Dictionary]:
+		for key: String in ["version", "time_hours", "cash", "bank", "player_yaw", "yaw", "hp", "armor"]:
+			if part.has(key) and not _is_number(part[key]):
+				return false
+		for key: String in ["player_pos", "pos", "waypoint_pos"]:
+			if part.has(key) and not _is_place(part[key]):
+				return false
+	return d.get("has_waypoint", false) is bool
 
 func _migrate_to_current(data: Dictionary) -> Dictionary:
 	var out: Dictionary = data.duplicate(true)
@@ -170,7 +198,9 @@ func save_slot(slot: int = active_slot) -> bool:
 			if rm_err != OK:
 				push_warning("SaveSystem: failed to remove old save %s (err %d)" % [final_path, rm_err])
 		err = DirAccess.rename_absolute(tmp_path, final_path)
-	_slot_bound = _slot_bound or err == OK
+	if err == OK:
+		_slot_bound = true
+		_cleared = false
 	return err == OK
 
 func load_slot(slot: int = active_slot) -> bool:
@@ -182,11 +212,12 @@ func load_slot(slot: int = active_slot) -> bool:
 		return false
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	f.close()
-	if not (parsed is Dictionary):
+	if not _is_usable(parsed):
 		return false
 	# Only now: a failed load must not point autosave at a save it could not read.
 	active_slot = from_slot
 	_slot_bound = true
+	_cleared = false
 
 	var d: Dictionary = _migrate_to_current(parsed as Dictionary)
 
@@ -229,7 +260,10 @@ func load_slot(slot: int = active_slot) -> bool:
 			var raw_z: float = float(parr[2])
 			if is_finite(raw_x) and is_finite(raw_z):
 				target_xz = Vector2(raw_x, raw_z)
-		var safe_pt: Vector3 = WorldRegistry.find_safe_ground_point(target_xz)
+		var saved_y := float((pa as Array)[1]) if _is_place(pa) else INF
+		var safe_pt := WorldRegistry.find_floor_near(Vector3(target_xz.x, saved_y, target_xz.y))
+		if not safe_pt.is_finite():
+			safe_pt = WorldRegistry.find_safe_ground_point(target_xz)
 		p_data["pos"] = [safe_pt.x, safe_pt.y, safe_pt.z]
 		if GameSession.player.has_method("deserialize_state"):
 			GameSession.player.call("deserialize_state", p_data)
@@ -247,6 +281,8 @@ func delete_slot(slot: int) -> void:
 		var err: Error = DirAccess.remove_absolute(_slot_path(slot))
 		if err != OK:
 			push_warning("SaveSystem: failed to delete slot %d (err %d)" % [slot, err])
+		elif clampi(slot, 1, MAX_SLOTS) == active_slot:
+			_cleared = true
 
 func _process(delta: float) -> void:
 	if not GameSession.started or GameSession.paused:

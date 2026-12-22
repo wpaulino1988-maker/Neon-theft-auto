@@ -98,9 +98,6 @@ func start_recording() -> bool:
 	set_process(true)
 	return true
 
-func is_recording() -> bool:
-	return _recording
-
 func _process(delta: float) -> void:
 	if not _recording or _capture == null:
 		return

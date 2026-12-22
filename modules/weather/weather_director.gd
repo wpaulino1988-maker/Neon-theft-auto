@@ -163,6 +163,9 @@ func _spawn_storm_cell(strength: float, near_camera: bool) -> void:
 	if near_camera:
 		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
 		var anchor := cam.global_position if cam != null else Vector3.ZERO
+		# After a load the player has already moved, but the camera only follows on the next frame.
+		if is_instance_valid(GameSession.active_pawn):
+			anchor = GameSession.active_pawn.global_position
 		var ang := _rng.randf_range(0.0, TAU)
 		dir = Vector3(cos(ang), 0.0, sin(ang))
 		start_pos = Vector3(anchor.x, altitude, anchor.z) - dir * _rng.randf_range(40.0, 160.0)

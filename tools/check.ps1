@@ -2,7 +2,7 @@
 .SYNOPSIS
 Headless Godot 4.7 verification helper for Neon-theft-auto.
 Usage:
-  .\tools\check.ps1                          # Fast --check-only GDScript parse check
+  .\tools\check.ps1                          # Fast check: boots the game and, at the same time, loads every script and scene
   .\tools\check.ps1 -Audit                   # Run all headless world/physics/movement audit scenes
   .\tools\check.ps1 -Scene res://tests/world_collision_audit.tscn
 #>
@@ -23,6 +23,12 @@ if (-not $GodotExe) {
 }
 
 function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
+    return (Wait-GodotHeadless (Start-GodotHeadless $ArgsList $Label))
+}
+
+# Starts Godot and returns at once, so two checks can run side by side. Pass the result to
+# Wait-GodotHeadless, which reports the outcome.
+function Start-GodotHeadless([string[]]$ArgsList, [string]$Label) {
     # Let the 600-physics-frame traffic soak finish before the frame cap.
     $graphAudit = $ArgsList[-1] -eq "res://tests/road_graph_audit.tscn"
     $limitSec = $TimeoutSec
@@ -63,7 +69,13 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
     [void]$proc.Start()
     $outTask = $proc.StandardOutput.ReadToEndAsync()
     $errTask = $proc.StandardError.ReadToEndAsync()
+    return @{ proc = $proc; sw = $sw; outTask = $outTask; errTask = $errTask; label = $Label
+        limitSec = $limitSec; graphAudit = $graphAudit; markerName = $markerName }
+}
 
+function Wait-GodotHeadless($Run) {
+    $proc = $Run.proc; $sw = $Run.sw; $outTask = $Run.outTask; $errTask = $Run.errTask
+    $Label = $Run.label; $limitSec = $Run.limitSec; $graphAudit = $Run.graphAudit; $markerName = $Run.markerName
     $peakBytes = [long]0
     $engine = $null  # *_console.exe is only a launcher: measure the engine it starts
     while (-not $proc.WaitForExit(100)) {
@@ -94,7 +106,8 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
     }
     $proc.WaitForExit()
     $sw.Stop()
-    $elapsed = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    # Not the stopwatch: a run that ended while another was waited for would look longer.
+    $elapsed = [math]::Round(($proc.ExitTime - $proc.StartTime).TotalSeconds, 2)
     try {
         $proc.Refresh()
         if ($proc.PeakWorkingSet64 -gt $peakBytes) { $peakBytes = $proc.PeakWorkingSet64 }
@@ -105,8 +118,11 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
 
     $combined = ($outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult())
     $allLines = @($combined -split "\r?\n" | Where-Object { $_ -ne "" })
-    $errors = @($allLines | Select-String -Pattern "SCRIPT ERROR:|PARSE ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|Invalid get index|Invalid set index|Invalid call|Invalid assignment" | Select-Object -First 25)
+    $errors = @($allLines | Select-String -Pattern "SCRIPT ERROR:|PARSE ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|Failed loading resource|Resource file not found|Invalid get index|Invalid set index|Invalid call|Invalid assignment" | Select-Object -First 25)
     $passLines = @($allLines | Select-String -Pattern "^PASS\b")
+    if ($errors -match "Could not find type|not declared in the current scope") {
+        Write-Host "note [$Label]: a class_name added since Godot last scanned the project fails like this too (-Audit rescans first)"
+    }
 
     if ($graphAudit -and -not ($allLines -match '^PASS road_graph_audit:')) {
         Write-Host "FAIL [$Label] missing road_graph_audit completion marker"
@@ -116,7 +132,7 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
     if ($markerName -and -not ($allLines -match "^PASS $markerName\b")) {
         Write-Host "FAIL [$Label] no 'PASS $markerName' line (it failed, or stopped before its end)"
         # Its own FAIL line is on stdout, which the last lines (stderr) would hide.
-        $allLines | Select-String -Pattern "^FAIL\b|Assertion failed" | Select-Object -First 5 | ForEach-Object { Write-Host "  $($_.Line)" }
+        $allLines | Select-String -Pattern "^FAIL\b|^COMPILE FAIL|Parse Error|Assertion failed" | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }
         $allLines | Select-Object -Last 10 | ForEach-Object { Write-Host "  $_" }
         return $false
     }
@@ -172,9 +188,15 @@ try {
         exit 0
     }
 
-    if (-not (Invoke-GodotHeadless @("--headless", "--quit", "--check-only", "--path", $script:RepoRoot) "check-only")) {
-        exit 1
-    }
+    # Booting the game only parses the scripts it reaches; compile_audit loads every one.
+    $boot = Start-GodotHeadless @("--headless", "--quit", "--check-only", "--path", $script:RepoRoot) "check-only"
+    # It works inside its first frame, so the frame cap only ends a failed run (its assert skips quit).
+    $compile = Start-GodotHeadless @("--headless", "--quit-after", "5", "--path", $script:RepoRoot, "res://tests/compile_audit.tscn") "compile_audit"
+    $compile.markerName = "compile_audit"
+    $compile.limitSec = [math]::Max($TimeoutSec, 240)
+    $compileOk = Wait-GodotHeadless $compile
+    $bootOk = Wait-GodotHeadless $boot
+    if (-not ($bootOk -and $compileOk)) { exit 1 }
 } finally {
     Cleanup-TempAppData
 }

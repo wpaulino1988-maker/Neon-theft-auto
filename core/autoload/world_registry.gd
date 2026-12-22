@@ -386,6 +386,18 @@ func _is_safe_ground_candidate(pt: Vector3) -> bool:
 	return true
 
 
+## The dry floor right under a remembered spot, or Vector3.INF. Keeps a player saved indoors or
+## under a bridge there; find_safe_ground_point looks from the sky and lands on the roof.
+func find_floor_near(pos: Vector3) -> Vector3:
+	if not pos.is_finite() or not is_instance_valid(terrain_node) or terrain_node.get_world_3d() == null:
+		return Vector3.INF
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP, pos + Vector3.DOWN * 3.0, PhysicsLayers.WORLD_SOLID)
+	var hit := terrain_node.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or not _is_safe_ground_candidate(hit["position"] as Vector3):
+		return Vector3.INF
+	return (hit["position"] as Vector3) + Vector3(0.0, 0.1, 0.0)
+
+
 ## Resolve a safe, non-underwater ground placement point near the requested (x, z).
 func find_safe_ground_point(xz: Vector2, _clearance_radius: float = 1.5) -> Vector3:
 	var sx: float = clampf(xz.x, -MAP_HALF_SIZE, MAP_HALF_SIZE) if is_finite(xz.x) else 0.0

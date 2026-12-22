@@ -20,6 +20,8 @@ var completed_jobs: int = 0
 var owned_upgrades: Dictionary = {}
 
 var _save_queued: bool = false
+## True while the profile on disk could not be read or set aside: saving would destroy it.
+var _profile_locked: bool = false
 ## Where the profile is kept. Headless runs never write the player's real profile; a test
 ## that points this somewhere else (tests/demo/playtest.gd) may save and load there.
 var save_path: String = SAVE_PATH
@@ -67,38 +69,82 @@ func _flush_save() -> void:
 	_save_queued = false
 	save_profile()
 
+## Headless runs must never write the player's real profile.
+func _may_write() -> bool:
+	return save_path != SAVE_PATH or DisplayServer.get_name() != "headless"
+
+## Writes a temp file and renames it over the profile, so a crash half way never leaves a
+## cut-off profile (same as SaveSystem.save_slot).
 func save_profile() -> void:
-	if DisplayServer.get_name() == "headless" and save_path == SAVE_PATH:
+	if not _may_write() or _profile_locked:
 		return
 	var payload: Dictionary = {
 		"cash": GameSession.cash,
 		"completed_jobs": completed_jobs,
 		"owned_upgrades": owned_upgrades,
 	}
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	var tmp_path: String = save_path + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
-		push_warning("PlayerEconomy: failed to open %s for writing" % save_path)
+		push_warning("PlayerEconomy: failed to open %s for writing" % tmp_path)
 		return
-	f.store_string(JSON.stringify(payload, "\t"))
+	var stored: bool = f.store_string(JSON.stringify(payload, "\t"))
+	f.flush()
+	stored = stored and f.get_error() == OK
 	f.close()
+	if not stored:
+		push_warning("PlayerEconomy: failed to write %s; the old profile is kept" % tmp_path)
+		return
+	var err: Error = DirAccess.rename_absolute(tmp_path, save_path)
+	if err != OK:
+		push_warning("PlayerEconomy: failed to replace %s (err %d)" % [save_path, err])
 
 func load_profile() -> void:
 	completed_jobs = 0
 	owned_upgrades = {}
-	var loaded_cash: int = DEFAULT_CASH
+	_profile_locked = false
+	var data: Dictionary = {}
 	if FileAccess.file_exists(save_path):
 		var f := FileAccess.open(save_path, FileAccess.READ)
-		if f != null:
+		if f == null:
+			# It may be fine and only in use or not permitted: leave it for the next launch.
+			_profile_locked = true
+			push_warning("PlayerEconomy: cannot open %s (err %d); using defaults and not saving over it" % [save_path, FileAccess.get_open_error()])
+		else:
 			var raw := f.get_as_text()
 			f.close()
-			var parsed: Variant = JSON.parse_string(raw)
+			var parsed: Variant = _parse_profile(raw)
 			if parsed is Dictionary:
-				var data := parsed as Dictionary
-				loaded_cash = maxi(0, int(data.get("cash", DEFAULT_CASH)))
-				completed_jobs = maxi(0, int(data.get("completed_jobs", 0)))
-				var upg: Variant = data.get("owned_upgrades", {})
-				if upg is Dictionary:
-					owned_upgrades = (upg as Dictionary).duplicate()
+				data = parsed as Dictionary
 			else:
-				push_warning("PlayerEconomy: corrupt save_profile.json; using defaults")
-	GameSession.cash = loaded_cash
+				_set_corrupt_aside()
+	elif FileAccess.file_exists(save_path + ".tmp"):
+		# Windows deletes the old file before moving the new one in; a crash between the two
+		# leaves only the finished temp file.
+		var recovered: Variant = _parse_profile(FileAccess.get_file_as_string(save_path + ".tmp"))
+		if recovered is Dictionary:
+			data = recovered as Dictionary
+			if _may_write() and DirAccess.rename_absolute(save_path + ".tmp", save_path) != OK:
+				push_warning("PlayerEconomy: could not finish the interrupted save of %s" % save_path)
+	completed_jobs = maxi(0, int(data.get("completed_jobs", 0)))
+	var upg: Variant = data.get("owned_upgrades", {})
+	if upg is Dictionary:
+		owned_upgrades = (upg as Dictionary).duplicate()
+	GameSession.cash = maxi(0, int(data.get("cash", DEFAULT_CASH)))
+
+## The profile's Dictionary, or null when the text is not a whole profile.
+func _parse_profile(raw: String) -> Variant:
+	var json := JSON.new()
+	return json.data if json.parse(raw) == OK and json.data is Dictionary else null
+
+## Renames a corrupt profile to the first free "<name>.corrupt<N>" so the next save cannot
+## destroy it. If that fails, this session does not save over it.
+func _set_corrupt_aside() -> void:
+	if not _may_write():
+		return
+	var n: int = 1
+	while FileAccess.file_exists("%s.corrupt%d" % [save_path, n]):
+		n += 1
+	var aside: String = "%s.corrupt%d" % [save_path, n]
+	_profile_locked = DirAccess.rename_absolute(save_path, aside) != OK
+	push_warning("PlayerEconomy: %s is corrupt; using defaults (%s)" % [save_path, "not saving over it" if _profile_locked else "kept as " + aside])

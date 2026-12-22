@@ -255,9 +255,6 @@ static func water_mat(color := Color(0.05, 0.28, 0.44, 0.88)) -> Material:
 	_surface_cache[key] = fallback
 	return fallback
 
-static func water() -> Material:
-	return water_mat()
-
 static func _bind_terrain_layer(sm: ShaderMaterial, layer: String, folder: String) -> void:
 	var base := "res://assets/textures/terrain/" + folder + "/"
 	var alb := _load_tex(base + "albedo.png")
@@ -417,17 +414,6 @@ static func facade(color: Color, style := "stucco") -> Material:
 
 static func roof_tiles(color: Color) -> Material:
 	return pbr("RoofingTiles010", Color.WHITE.lerp(color, 0.30), 0.45, 0.90)
-
-static func water_plane(w: float, d: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(w, d)
-	pm.subdivide_width = clampi(int(w / 14.0), 12, 80)
-	pm.subdivide_depth = clampi(int(d / 14.0), 12, 80)
-	mi.mesh = pm
-	mi.material_override = water()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
 
 static func box(w: float, h: float, d: float, material: Material = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

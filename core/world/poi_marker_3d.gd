@@ -5,16 +5,6 @@ extends Marker3D
 ## so the Rotating Radar, Full-Screen World Map, and Sandbox Teleport Menu
 ## discover every landmark dynamically without hardcoded coordinates.
 
-const CAT_LANDMARK: StringName = &"landmark"
-const CAT_INTERIOR: StringName = &"interior"
-const CAT_GARAGE: StringName = &"garage"
-const CAT_SAFEHOUSE: StringName = &"safehouse"
-const CAT_AIRFIELD: StringName = &"airfield"
-const CAT_MARINA: StringName = &"marina"
-const CAT_POLICE: StringName = &"police"
-const CAT_RACE: StringName = &"race"
-const CAT_SHOP: StringName = &"shop"
-
 @export var poi_id := ""
 @export var display_name := "Landmark"
 @export_enum("landmark", "interior", "garage", "safehouse", "airfield", "marina", "police", "race", "shop") var category := "landmark"

@@ -12,7 +12,7 @@ const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd"
 const MicCaptureScript := preload("res://modules/voice_npc/mic_capture.gd")
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
 
-const EXPECTED_CHECKS := 79
+const EXPECTED_CHECKS := 80
 
 var _failures := 0
 var _checks := 0
@@ -197,6 +197,12 @@ func _audit_default_boot() -> void:
 	_check(not bool(models.call("is_downloading")) and _counter(models, "download_start_count") == 0, "turning on without accepting must not download")
 	mod.call("_on_health_checked", false, {})
 	_check(_counter(models, "download_start_count") == 0 and _counter(mod, "launch_attempts") == 0, "a failed health check while the question is open must not download or launch")
+	# A runtime Windows refuses to start leaves no pid: it is still tried 3 times at most.
+	mod.set("launch_attempts", 3)
+	mod.set("_health_poll_left", 0)
+	VoiceRuntimeManager.launch_bundled_runtime(mod as VoiceNpcModule, {})
+	_check(_counter(mod, "launch_attempts") == 3 and int(mod.get("_health_poll_left")) == 0, "a fourth launch must not be tried")
+	mod.set("launch_attempts", 0)
 	if mod.has_method("_on_download_declined"):
 		mod.call("_on_download_declined")
 	_check(_counter(models, "download_start_count") == 0 and SettingsManager.get("voice_models_download_accepted") == false, "declining must not download or remember acceptance")

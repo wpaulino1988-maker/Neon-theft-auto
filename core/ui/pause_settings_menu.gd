@@ -88,6 +88,8 @@ func _ready() -> void:
 		_slot_del_btns.append(_btn(row, "Clear", func() -> void:
 			SaveSystem.delete_slot(slot)
 			_status_lbl.text = "Cleared Slot %d." % slot
+			if slot == SaveSystem.active_slot:
+				_status_lbl.text += " Autosave is off until you save or load."
 			_refresh_slot_summaries()
 		, 68.0))
 

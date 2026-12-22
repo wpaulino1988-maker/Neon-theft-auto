@@ -16,7 +16,6 @@ const VOICE_NPC_GROUP := &"voice_npc_speakers"
 
 var _visual: Node3D = null
 var _voice_player: AudioStreamPlayer3D = null
-var _base_yaw: float = 0.0
 
 func configure(p_role: String, p_name: String, p_shop: String, p_voice_id: String = "am_michael", p_kind: String = "nathan", p_shop_id: String = "") -> void:
 	npc_role = p_role
@@ -29,7 +28,6 @@ func configure(p_role: String, p_name: String, p_shop: String, p_voice_id: Strin
 func _ready() -> void:
 	add_to_group(VOICE_NPC_GROUP)
 	add_to_group(VoiceRoleCatalog.GROUP_UNIVERSAL)
-	_base_yaw = rotation.y
 	if not Engine.is_editor_hint():
 		_build_visual()
 		_setup_voice_player()

@@ -1,7 +1,7 @@
 extends Node
 ## Headless Gate 2 audit verifying RoadGraph topology, 1 connected component,
 ## dead-ends, and road proximity to all 10 Districts, 16 Roadside Stops,
-## Hero POIs, and 10 Coastal Landmarks.
+## Hero POIs, and 10 Coastal Landmarks. Fails when any of those lists was empty.
 
 func _nearest_road_dist(graph: RoadGraph, pos: Vector3, max_dy: float = 4.0) -> float:
 	var min_d := 1e9
@@ -87,28 +87,33 @@ func _ready() -> void:
 
 	var pois_far: PackedStringArray = PackedStringArray()
 	var hero_pois_far: PackedStringArray = PackedStringArray()
+	var hero_pois_checked := 0
 	for p: Dictionary in wr.pois:
 		var ppos := p.get("pos", Vector3.ZERO) as Vector3
 		var pcat := str(p.get("category", ""))
 		var dist := _nearest_road_dist(graph, ppos, -1.0 if pcat == "landmark" else 4.0)
+		if pcat != "landmark":
+			hero_pois_checked += 1
 		if dist > 60.0:
 			pois_far.append("%s[%s](%.1fm)" % [str(p.get("id", "?")), pcat, dist])
 			if pcat != "landmark" and dist > 75.0:
 				hero_pois_far.append("%s(%.1fm)" % [str(p.get("id", "?")), dist])
-	report_lines.append("[POIS>60m] count=%d list=%s" % [pois_far.size(), ",".join(pois_far)])
+	report_lines.append("[POIS>60m] hero_checked=%d count=%d list=%s" % [hero_pois_checked, pois_far.size(), ",".join(pois_far)])
 
 	var coast_node := world.find_child("_CoastalLandmarks", true, false)
 	var coast_far: PackedStringArray = PackedStringArray()
 	var coast_max := 0.0
+	var coast_checked := 0
 	if coast_node != null:
 		for lm in coast_node.get_children():
 			if lm is Node3D:
+				coast_checked += 1
 				var lpos := (lm as Node3D).global_position
 				var dist := _nearest_road_dist(graph, lpos, -1.0)
 				coast_max = maxf(coast_max, dist)
 				if dist > 60.0:
 					coast_far.append("%s(%.1fm)" % [lm.name, dist])
-	report_lines.append("[COAST_LMS] max_dist=%.1fm >60m=%s" % [coast_max, ",".join(coast_far)])
+	report_lines.append("[COAST_LMS] checked=%d max_dist=%.1fm >60m=%s" % [coast_checked, coast_max, ",".join(coast_far)])
 	for ln in report_lines:
 		print(ln)
 	var dump_path := OS.get_environment("RG_DUMP_FILE")
@@ -117,6 +122,17 @@ func _ready() -> void:
 		if fa != null:
 			fa.store_string("\n".join(report_lines) + "\n")
 			fa.close()
+
+	# An empty list would pass every distance check below without looking at anything.
+	var checked := {
+		"districts": wr.districts.size(), "roadside stops": BaseIslandWorld.ROADSIDE_STOPS.size(),
+		"hero POIs": hero_pois_checked, "coastal landmarks": coast_checked,
+	}
+	for what: String in checked:
+		if int(checked[what]) == 0:
+			print("FAIL road_graph_audit: nothing was checked (0 %s)" % what)
+			get_tree().quit(1)
+			return
 
 	var on_road := bool(wr.call("is_point_on_road", Vector3(0.0, 1.5, 0.0)))
 	var above_road := bool(wr.call("is_point_on_road", Vector3(0.0, 20.0, 0.0)))
@@ -296,13 +312,14 @@ func _ready() -> void:
 		str(saw_all_red), total_junc_crossings, max_non_red_stuck
 	])
 
-	print("PASS road_graph_audit: nodes=%d edges=%d components=%d dead_ends=%d districts_ok=%d/%d stops_ok=%d/%d coast_max=%.1fm" % [
+	print("PASS road_graph_audit: nodes=%d edges=%d components=%d dead_ends=%d districts_ok=%d/%d stops_ok=%d/%d hero_pois=%d coast=%d coast_max=%.1fm" % [
 		int(stats.get("node_count", 0)),
 		int(stats.get("edge_count", 0)),
 		comp_count,
 		dead_ends.size(),
 		districts_ok, wr.districts.size(),
 		stops_ok, BaseIslandWorld.ROADSIDE_STOPS.size(),
+		hero_pois_checked, coast_checked,
 		coast_max,
 	])
 	get_tree().quit(0)

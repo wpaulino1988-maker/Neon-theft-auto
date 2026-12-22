@@ -23,11 +23,7 @@ static func on_pursuit_callout(mod: VoiceNpcModule, event_kind: String, context:
 	if district == "":
 		district = "Downtown"
 
-	mod._pending_bark_speaker = speaker
 	mod._pending_bark_speaker_name = "NCPD Megaphone" if channel == "megaphone" else "NCPD Radio"
-	mod._pending_bark_event = event_kind
-	mod._pending_bark_channel = channel
-	mod._pending_bark_district = district
 	if mod._radio_mgr != null:
 		mod._radio_mgr.duck_for_priority(4.5)
 	emit_fallback_bark(mod, event_kind, district, channel)

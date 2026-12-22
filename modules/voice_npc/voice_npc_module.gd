@@ -137,11 +137,7 @@ var _bark_refill_allowed: bool = false
 ## The on-foot bark waiting for the cache (only npc_3d barks ever reach the runtime).
 var _cache_req: Dictionary = {}
 var _refill_state_t: float = 0.0
-var _pending_bark_speaker: Node3D = null
 var _pending_bark_speaker_name: String = "NCPD Radio"
-var _pending_bark_event: String = ""
-var _pending_bark_channel: String = "radio"
-var _pending_bark_district: String = "Downtown"
 
 func _ready() -> void:
 	GameSession.register_module("voice_npc", self)
@@ -258,11 +254,7 @@ func trigger_npc_bark(npc: Node3D, event_kind: String, extra: Dictionary = {}) -
 
 	var prof: Dictionary = VoiceRoleCatalog.resolve_npc_profile(npc)
 	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
-	_pending_bark_speaker = npc
 	_pending_bark_speaker_name = str(prof.get("display_name", "Staff"))
-	_pending_bark_event = event_kind
-	_pending_bark_channel = "npc_3d"
-	_pending_bark_district = district
 	if not _can_use_bark_cache() or _bridge == null or _bridge.is_bark_busy():
 		_emit_fallback_bark(event_kind, district, "npc_3d")
 		return
@@ -411,9 +403,6 @@ func _on_models_ready(paths: Dictionary) -> void:
 func _on_model_download_failed(reason: String) -> void:
 	VoiceRuntimeManager.on_model_download_failed(reason)
 
-func _launch_bundled_runtime(model_paths: Dictionary) -> void:
-	VoiceRuntimeManager.launch_bundled_runtime(self, model_paths)
-
 ## The runtime needs a while to load the models: re-check health until it answers.
 func _start_health_poll() -> void:
 	VoiceRuntimeManager.start_health_poll(self)
@@ -432,6 +421,7 @@ func _activate_voice() -> void:
 	if _voice_activated:
 		return
 	_voice_activated = true
+	launch_attempts = 0
 	if _models.are_all_models_present() or not auto_download_missing_models:
 		_bridge.check_health()
 	elif SettingsManager.voice_models_download_accepted:
@@ -604,9 +594,6 @@ func _on_pursuit_callout(event_kind: String, context: Dictionary) -> void:
 ## (Will: "Let the AI DJ run"), one request at a time.
 func _on_radio_bark_requested(payload: Dictionary) -> void:
 	VoiceBarkDispatcher.on_radio_bark_requested(self, payload)
-
-func _finish_radio_bark(req: Dictionary, line: String, stream: AudioStreamWAV) -> void:
-	VoiceBarkDispatcher.finish_radio_bark(self, req, line, stream)
 
 func _on_bark_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 	VoiceBarkDispatcher.on_bark_completed(self, data, stream)
@@ -894,9 +881,6 @@ func _stop_npc_voice(npc: Node3D) -> void:
 func compute_allowed_intents() -> PackedStringArray:
 	return VoiceIntentRules.compute_allowed_intents(self)
 
-func _discount_available(shop_id: String) -> bool:
-	return VoiceIntentRules.discount_available(self, shop_id)
-
 func _sanitize_intent(intent: String) -> String:
 	return VoiceIntentRules.sanitize_intent(self, intent)
 
@@ -904,10 +888,6 @@ func _sanitize_intent(intent: String) -> String:
 ## a kick-out or a police report (only an allowed bribe_ok / let_go clears heat).
 func _apply_gameplay_consequence(raw_intent: String) -> void:
 	VoiceIntentRules.apply_gameplay_consequence(self, raw_intent)
-
-## An NPC who raised the alarm or threw you out will not be talked round.
-func _shun_active_npc() -> void:
-	VoiceIntentRules.shun_active_npc(self)
 
 ## Pooled staff (StaffManager) move between posts, so they carry a per-post key.
 static func _npc_key(npc: Node) -> Variant:
@@ -964,9 +944,6 @@ func _get_police_module() -> Node:
 
 ## Cached AI barks are for NPCs on foot (walking or standing) while the player is on foot
 ## and not wanted. Driving or a chase always uses the ready-made lines.
-func _player_on_foot() -> bool:
-	return VoiceBarkDispatcher.player_on_foot()
-
 func _can_use_bark_cache() -> bool:
 	return VoiceBarkDispatcher.can_use_bark_cache(self)
 

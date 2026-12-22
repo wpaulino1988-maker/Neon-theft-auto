@@ -2,6 +2,11 @@ extends Node
 ## End-to-end headless runtime audit verifying scenes/main.tscn boots cleanly
 ## and exercises driving, Speed Shop modding, Gun Store purchase/fire/ordnance,
 ## 3-star Police Cruiser pursuit, Track Crew Racing, and Save/Load round-trips.
+## Fails when a wall check had no police or traffic car to look at.
+
+const TRAFFIC_WAIT_FRAMES := 600
+
+var _shapes_checked := 0 # collision shapes _overlaps_static really tested
 
 func _ready() -> void:
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
@@ -97,10 +102,23 @@ func _ready() -> void:
 	pm._spawn_cruiser(player.global_position + Vector3(40.0, 0.0, -30.0))
 	for _i in 3:
 		await get_tree().physics_frame
+	# A spawn finds no clear road now and then: try again so there is a car to check.
+	for _try in 10:
+		if not (pm.call("get_active_cruisers") as Array).is_empty():
+			break
+		pm._spawn_cruiser(player.global_position)
+		await get_tree().physics_frame
 	# Police cars must never appear inside buildings or walls.
+	var cruisers_checked := 0
+	_shapes_checked = 0
 	for cr: Node in pm.call("get_active_cruisers"):
 		if cr is CollisionObject3D and is_instance_valid(cr):
+			cruisers_checked += 1
 			assert(not _overlaps_static(cr as CollisionObject3D), "Police cruiser spawned inside a wall at %s" % str((cr as Node3D).global_position))
+	print("[SPAWN] police cars checked for walls: %d (%d shapes)" % [cruisers_checked, _shapes_checked])
+	if cruisers_checked == 0 or _shapes_checked == 0:
+		_fail_nothing_checked("police cars in walls: %d cars, %d shapes" % [cruisers_checked, _shapes_checked])
+		return
 	pm.clear_wanted()
 	assert(int(pm.wanted_stars) == 0, "Failed to clear wanted level")
 
@@ -163,17 +181,37 @@ func _ready() -> void:
 			assert(fm_mat != null and fm_mat.albedo_texture != null and fm_mat.uv1_triplanar, "Hero facade style '%s' missing PBR texture" % fs)
 
 	# Ambient traffic must never sit inside buildings or walls.
-	var td_active: Variant = td.get("_active")
+	var waited := 0
+	while _visible_traffic(td).is_empty() and waited < TRAFFIC_WAIT_FRAMES:
+		await get_tree().physics_frame
+		waited += 1
 	var traffic_checked := 0
-	if td_active is Array:
-		for tcar: Variant in (td_active as Array):
-			if tcar is CollisionObject3D and is_instance_valid(tcar) and (tcar as Node3D).visible:
-				traffic_checked += 1
-				assert(not _overlaps_static(tcar as CollisionObject3D), "Traffic car inside a wall at %s" % str((tcar as Node3D).global_position))
-	print("[SPAWN] traffic cars checked for walls: %d" % traffic_checked)
+	_shapes_checked = 0
+	for tcar in _visible_traffic(td):
+		traffic_checked += 1
+		assert(not _overlaps_static(tcar), "Traffic car inside a wall at %s" % str(tcar.global_position))
+	print("[SPAWN] traffic cars checked for walls: %d (%d shapes)" % [traffic_checked, _shapes_checked])
+	if traffic_checked == 0 or _shapes_checked == 0:
+		_fail_nothing_checked("traffic cars in walls: %d cars, %d shapes" % [traffic_checked, _shapes_checked])
+		return
 
 	print("PASS visual_audit: full runtime integration + %s" % ("PBR texture binding verified." if art_on_disk else "PBR texture checks skipped (no art on disk)."))
 	get_tree().quit(0)
+
+
+func _fail_nothing_checked(what: String) -> void:
+	print("FAIL visual_audit: nothing was checked (%s)" % what)
+	get_tree().quit(1)
+
+
+func _visible_traffic(td: Node) -> Array[CollisionObject3D]:
+	var out: Array[CollisionObject3D] = []
+	var active: Variant = td.get("_active")
+	if active is Array:
+		for tcar: Variant in (active as Array):
+			if is_instance_valid(tcar) and tcar is CollisionObject3D and (tcar as Node3D).visible:
+				out.append(tcar as CollisionObject3D)
+	return out
 
 
 ## True if any of the body's own collision shapes overlaps a building, wall or other static solid.
@@ -183,6 +221,7 @@ func _overlaps_static(body: CollisionObject3D) -> bool:
 		var cs := c as CollisionShape3D
 		if cs == null or cs.disabled or cs.shape == null:
 			continue
+		_shapes_checked += 1
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = cs.shape
 		# Shrink slightly so touching the ground or a kerb is not an overlap.

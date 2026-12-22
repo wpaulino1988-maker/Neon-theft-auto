@@ -3,6 +3,8 @@ extends RefCounted
 ## Optional local Voice AI sidecar lifecycle, health polling, and model download
 ## confirmation dialog extracted from VoiceNpcModule.
 
+const MAX_LAUNCHES := 3 # per time voice chat is turned on
+
 
 static func kill_sidecar(mod: VoiceNpcModule) -> void:
 	if mod._sidecar_pid > 0:
@@ -31,7 +33,7 @@ static func on_health_checked(mod: VoiceNpcModule, ok: bool, info: Dictionary) -
 	if not mod.enabled or not mod._voice_activated or mod._confirm_pending:
 		return
 	# A crashed runtime may be started again, at most 3 times.
-	if mod._sidecar_pid > 0 and mod.launch_attempts < 3 and not OS.is_process_running(mod._sidecar_pid):
+	if mod._sidecar_pid > 0 and mod.launch_attempts < MAX_LAUNCHES and not OS.is_process_running(mod._sidecar_pid):
 		mod._sidecar_pid = -1
 	if not mod.auto_start_sidecar or mod._sidecar_pid > 0 or mod._models.is_downloading():
 		return
@@ -54,6 +56,9 @@ static func on_model_download_failed(reason: String) -> void:
 
 static func launch_bundled_runtime(mod: VoiceNpcModule, model_paths: Dictionary) -> void:
 	if not mod.enabled or not mod._voice_activated:
+		return
+	# Also when Windows refuses to start it at all (no pid to watch): stop trying after 3.
+	if mod.launch_attempts >= MAX_LAUNCHES:
 		return
 	mod.launch_attempts += 1
 	var runtime_dir: String = mod._models.get_bundled_runtime_dir()

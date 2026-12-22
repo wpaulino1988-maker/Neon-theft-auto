@@ -1,7 +1,7 @@
 class_name VehicleRadioModule
 extends Node
 ## Always-on 6-station vehicle radio with zero-FPS background clocks, drop-in music/podcast playlists,
-## Day/Night host handovers, vehicle-matched defaults, FM tuner static, and 3D shop radios.
+## Day/Night host handovers, vehicle-matched defaults and FM tuner static.
 ## Voice chat off (the default): no requests and no processes; DJ banners use the ready-made lines in
 ## tools/voice_sidecar/radio_lines.json. Voice chat on: VoiceNpcModule asks the local AI for DJ talk
 ## (also while driving) and [T] calls in. Music and podcasts are the player's own files in
@@ -120,7 +120,6 @@ var _last_track_title: String = ""
 var _station_clocks: Array[float] = []
 var _playlists: Dictionary = {}
 var _track_cursors: Dictionary = {}
-var _world_radios: Array[AudioStreamPlayer3D] = []
 var offline_lines_shown: int = 0
 var _radio_lines: Dictionary = {}
 var _load_token: int = 0
@@ -310,27 +309,6 @@ func on_chase_event(event_kind: String, stars: int) -> void:
 		var mode: String = _get_vehicle_domain(_current_vehicle)
 		radio_ev = "radio_chase_%s" % mode
 	_request_dj_bark(radio_ev, stars)
-
-func attach_world_radio(host_node: Node3D) -> void:
-	if host_node == null or not is_instance_valid(host_node) or _is_headless():
-		return
-	if host_node.get_node_or_null("WorldShopRadio3D") != null:
-		return
-	var p3d := AudioStreamPlayer3D.new()
-	p3d.name = "WorldShopRadio3D"
-	p3d.bus = _pick_bus(&"RadioMusic", &"Ambient")
-	p3d.volume_db = -14.0
-	p3d.unit_size = 4.5
-	p3d.max_distance = 18.0
-	host_node.add_child(p3d)
-	_world_radios.append(p3d)
-	var tracks: Array = _get_tracks_for_station(STATIONS[0], _is_night_now())
-	if not tracks.is_empty():
-		var item: Dictionary = tracks[randi() % tracks.size()] as Dictionary
-		var s: AudioStream = _load_audio_file(str(item.get("path", "")))
-		if s != null:
-			p3d.stream = s
-			p3d.play()
 
 func _exit_tree() -> void:
 	for id: int in _load_tasks:

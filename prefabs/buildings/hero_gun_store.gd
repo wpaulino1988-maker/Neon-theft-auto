@@ -51,7 +51,7 @@ func _set_near_details_active(active: bool) -> void:
 	_built_root.add_child(_near_root)
 	var clerk := NpcClerkProp.new()
 	clerk.name = "GunStoreClerk"
-	clerk.configure("gun_clerk", "Armory Clerk", building_name, "am_michael", "nathan")
+	clerk.configure("gun_clerk", "Armory Clerk", building_name, "am_michael", "nathan", poi_id) # the id the till looks discounts up by
 	clerk.position = Vector3(0.0, 0.3, -4.7)
 	_near_root.add_child(clerk)
 	var display_glbs := [

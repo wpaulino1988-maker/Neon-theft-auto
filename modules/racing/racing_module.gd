@@ -215,6 +215,8 @@ func _place_player_on_grid(local_offset: Vector3) -> void:
 		if GameSession.active_pawn is RigidBody3D:
 			(GameSession.active_pawn as RigidBody3D).linear_velocity = Vector3.ZERO
 			(GameSession.active_pawn as RigidBody3D).angular_velocity = Vector3.ZERO
+		if GameSession.active_pawn.has_method("sync_physics_origin"):
+			GameSession.active_pawn.call("sync_physics_origin") # moving to the grid is not a crash
 
 ## Holds one vehicle's controls for the countdown, and always lets go of the previous one:
 ## leaving the car during the countdown used to leave it locked for good.
