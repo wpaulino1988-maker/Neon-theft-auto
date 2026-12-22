@@ -8,7 +8,7 @@ extends Node3D
 
 const WALKERS := 32
 const FRAMES := 600
-const RUNS := 2
+const RUNS := 4 # alternating on/off runs: headless timing drifts by up to 1 ms between runs
 const MAX_ADDED_AVG_MS := 0.35
 const MAX_ADDED_P99_MS := 1.0
 
