@@ -15,7 +15,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## Resume here (lead dev, 2026-12-22 ~12:30 PM, before the usage cut)
 
-**Last lead dev commit:** e42e8e8 (car reverse cap). Before it: 358033c notes, 0c899a4 demo fixes, c4040cb bike reverse.
+**Last lead dev commit:** e155d4b (kerb test fix; e42e8e8 car reverse cap). Before it: 358033c notes, 0c899a4 demo fixes, c4040cb bike reverse.
 **Done today:** demo bugs (bust isn't an escape, card waits for the water, loads start with no stars, demo cash not saved, police arrive on shore for a boat); bikes and cars back up slowly (cars 30 km/h, Will's yes); `tests/drive_feel_audit` (65 checks).
 **Was in the middle of:** sorting the flags from driving every road (`tests/demo/harness.tscn`, `DEMO_STAGE=drive DRIVE_ROADS=all`): sedan 21 of 758, street bike 21 of 758, sports car wet at 34 m/s 15 of 462. Most look like the road grade breaks the NPC agent is smoothing (same spots for all three vehicles, e.g. downtown_ave_e85 near (88, 2, 91) and marina_beach_ew_2 near (455 to 475, 1, 517 to 523)); rerun after its sweep lands and keep only what repeats on flat ground.
 **Unfinished work:** none on main. Safe copy of the last uncommitted diff: `/mnt/project-files/neon-theft-auto/handoff/lead-dev-2026-12-22.patch` (now committed, kept for reference).
