@@ -39,7 +39,7 @@ const STEP_KNOWN := 0
 const BUMP_KNOWN := 0
 const ACROSS_KNOWN := 2 # the lane edge by the Runway Approach Pit Stop and on west_canyon_rd by the hangar (2026-12-22)
 const OBSTACLE_KNOWN := 0
-const GRADE_KNOWN := 32 # crests and dips where a climb meets a flat junction or a bridge end, both directions (2026-12-22): to be eased
+const GRADE_KNOWN := 26 # crests and dips where a climb meets a flat junction or a bridge end, both directions (32 on 2026-12-22; RoadSpline3D eases dips and approaches)
 
 var _failures := 0
 var _checks := 0

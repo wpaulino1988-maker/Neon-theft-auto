@@ -193,9 +193,9 @@ func rebuild() -> void:
 				pts[i].y = clampf(pts[i].y, deck_y - rise, deck_y + rise)
 		# Harmonize junction/overlap heights to higher-priority splines so overlapping
 		# RoadCollider ribbons stay within ~0.02m of each other (eliminates road.height seams).
+		var pinned := PackedByteArray()
+		pinned.resize(n_pts)
 		if not ref_splines.is_empty():
-			var pinned := PackedByteArray()
-			pinned.resize(n_pts)
 			var snap_pad := half_w + 1.5 + trim_start_m
 			var blend_pad := half_w + 14.0
 			# Only the segments near this road can affect it: collect them once, in order.
@@ -286,6 +286,7 @@ func rebuild() -> void:
 				if closed_loop and (i == 0 or i == last):
 					pts[0].y = maxf(pts[0].y, pts[last].y)
 					pts[last].y = pts[0].y
+		_ease_grade_breaks(pts, pinned, closed_loop)
 		# Recompute surface normals after vertical smoothing.
 		for i in range(n_pts):
 			var p_p := pts[(i - 1 + n_pts - 1) % (n_pts - 1)] if closed_loop else pts[maxi(i - 1, 0)]
@@ -492,6 +493,79 @@ func rebuild() -> void:
 			})
 
 ## How far the ground at the outer foot of the default shoulder sits below the asphalt
+## Spreads each change of grade over the neighbouring samples. The profile is sampled only
+## every ~7 m, and the junction-overlap snap pins the samples near another road, so a climb
+## could meet a flat junction or bridge end in one vertex: a crest that threw cars and a dip
+## that shook them (road_surface_audit GRADE, lead dev's drive stage, 2026-12-22). Each free
+## sample whose grade changes more than GRADE_EASE_MAX moves halfway to its neighbours' line;
+## pinned samples and the two ends stay where they are.
+const GRADE_EASE_MAX := 0.05
+const GRADE_EASE_PASSES := 60
+const GRADE_EASE_MAX_SHIFT_M := 0.5 # a sample rises at most this far, so road edges stay on their banks
+const GRADE_EASE_MAX_DROP_M := 0.0 # and never sinks: in a cutting the bank wall would grow by as much (sidewalk_level_audit)
+
+static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, closed_loop: bool) -> void:
+	var n := pts.size()
+	if n < 3:
+		return
+	var last := n - 1
+	var orig := PackedFloat32Array()
+	orig.resize(n)
+	for k in n:
+		orig[k] = pts[k].y
+	for _pass in GRADE_EASE_PASSES:
+		var moved := false
+		for i in range(0 if closed_loop else 1, last if closed_loop else last):
+			if pinned.size() == n and pinned[i] == 1:
+				continue
+			var ip := (i - 1 + last) % last if closed_loop else i - 1
+			var inx := (i + 1) % last if closed_loop else i + 1
+			var d0 := Vector2(pts[i].x - pts[ip].x, pts[i].z - pts[ip].z).length()
+			var d1 := Vector2(pts[inx].x - pts[i].x, pts[inx].z - pts[i].z).length()
+			if d0 < 0.05 or d1 < 0.05:
+				continue
+			var g0 := (pts[i].y - pts[ip].y) / d0
+			var g1 := (pts[inx].y - pts[i].y) / d1
+			if absf(g1 - g0) <= GRADE_EASE_MAX:
+				continue
+			var target := lerpf(pts[ip].y, pts[inx].y, d0 / (d0 + d1))
+			var weight := 1.0
+			# A fixed neighbour (pinned to another road, or the end at a flat junction) can't
+			# move, so the break would stay on it: also pull towards carrying its grade on.
+			if _fixed(pinned, ip, n, closed_loop):
+				target += _carry(pts, pinned, ip, i, -1, n, closed_loop)
+				weight += 1.0
+			if _fixed(pinned, inx, n, closed_loop):
+				target += _carry(pts, pinned, inx, i, 1, n, closed_loop)
+				weight += 1.0
+			pts[i].y = clampf(lerpf(pts[i].y, target / weight, 0.5), orig[i] - GRADE_EASE_MAX_DROP_M, orig[i] + GRADE_EASE_MAX_SHIFT_M)
+			moved = true
+		if closed_loop:
+			pts[last].y = pts[0].y
+		if not moved:
+			break
+
+
+static func _fixed(pinned: PackedByteArray, j: int, n: int, closed_loop: bool) -> bool:
+	return (not closed_loop and (j == 0 or j == n - 1)) or (pinned.size() == n and pinned[j] == 1)
+
+
+## The height at sample `to` if the grade arriving at fixed sample `j` (from beyond it, on the
+## side away from `to`) carried on. Ends of a road meet a flat junction pad: grade 0 there.
+static func _carry(pts: Array[Vector3], pinned: PackedByteArray, j: int, to: int, side: int, n: int, closed_loop: bool) -> float:
+	var last := n - 1
+	var beyond := j + side
+	if closed_loop:
+		beyond = (j + side + last) % last
+	var grade := 0.0
+	if beyond >= 0 and beyond <= last and beyond != to:
+		var db := Vector2(pts[j].x - pts[beyond].x, pts[j].z - pts[beyond].z).length()
+		if db > 0.05:
+			grade = (pts[j].y - pts[beyond].y) / db
+	var dt := Vector2(pts[to].x - pts[j].x, pts[to].z - pts[j].z).length()
+	return pts[j].y + grade * dt
+
+
 ## edge (metres, plus 0.08 m of slack), or -1.0 where no terrain answers.
 func _edge_below(p: Vector3, out_dir: Vector3, half_w: float, island_terrain: IslandTerrain3D, wr_terrain: Node) -> float:
 	if not conform_to_terrain:
