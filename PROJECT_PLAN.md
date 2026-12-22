@@ -4,7 +4,7 @@ Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current
 
 ## Model integration plan
 
-Will approved this order on December 21. Step 1 is built and awaits his look; step 2 is next. Will released vehicle code work on December 22; how the vehicles look and handle stays Will's call. The earlier gameplay milestones remain open.
+Will approved this order on December 21. Step 1 is built and awaits his look; step 2 is next. Will released vehicle code work on December 22. The model steps marked HOLD, and the vehicle parts of steps 4, 5 and 10, add or change vehicle models: ask Will before starting those. The earlier gameplay milestones remain open.
 
 Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local inventory at `C:\Dev\nta-models.tsv`. Check actual runtime use before adding anything. A missing literal reference can still mean a dynamic spawn. Prefer improving an existing model over making a replacement. Keep source files intact and binary assets local.
 
@@ -78,7 +78,7 @@ The bar for every visual and realism change is **Red Dead Redemption 2 / GTA VI 
 
 ## Current plan
 
-Will: gameplay first (driving, walking, NPC behaviour), then the look. The remaining milestone tasks and what their tests must show are in [HANDOFF.md](HANDOFF.md) section 4.
+After Will's playtest: the model order above, then the remaining gameplay milestones, then the wider look. The remaining milestone tasks and what their tests must show are in [HANDOFF.md](HANDOFF.md) section 4.
 
 ## Delivery order
 
@@ -131,8 +131,8 @@ Extend `tests/demo/vehicles.gd`. Keep its downtown catalog coverage, McLaren F1 
 
 | Segment | What to look for |
 | --- | --- |
-| `river_bridge_2` and `south_haul_east` | Deck lip, suspension strike, clearance past Harbor Freight |
-| `west_canyon_rd` and `canyon_infield_link` near the airfield | Wall, hangar and circuit clearance, approach slope and lane continuity |
+| `river_bridge_2` | Deck lip, suspension strike, clearance past Harbor Freight |
+| `west_canyon_rd` near the airfield | Wall, hangar and circuit clearance, approach slope and lane continuity |
 | `highlands_scenic_road` | Crest contact, apron steps, uphill stalls and downhill braking |
 | `coastal_ring_highway` | Nine spur turns, distant road visibility, guardrails and safe merging |
 

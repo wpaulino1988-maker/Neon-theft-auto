@@ -1,5 +1,5 @@
 extends Node
-## Saving and loading in the whole game (docs/reviews/2026-12-22-review.md, findings 1, 3 to 6 and 9):
+## Saving and loading in the whole game (review of 2026-12-22, findings 1, 3 to 6 and 9):
 ## indoors you load on the floor you stood on, a fresh start never adds a save in front of a real
 ## one, a cleared slot stays cleared, a save with wrong values is refused whole, rain comes back
 ## where the player is, New Game starts from nothing without touching older games, and a gun store clerk can give the discount the store then charges.

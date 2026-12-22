@@ -100,7 +100,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 2. **Walk:** walking, jogging and sprinting Downtown, kerbs, stairs and hills; poses after swimming, leaving a seat and the flight suit; the FPS cost of the foot rays.
 3. **Police:** box-in Downtown, PIT strength (`PIT_NUDGE_MPS`), following distance at 1 to 2 stars, search on real streets, sight, roadblocks.
 4. **World:** street furniture, sidewalks and road edges, the climbing walk at Downtown's west end, solid trees, shops, diner steps, night visibility, wet crossings, Ultra High.
-5. **Game:** continue from the last save, New Game, storms from the sandbox menu, spray and nitro position, sheep, cows and pugs (they were invisible).
+5. **Game:** press J for a job (a Hot Cargo job brings police), lose them, get busted once, buy a garage upgrade, reload and check it is kept; messages at the top never overlap. Also continue from the last save, New Game, storms from the sandbox menu, spray and nitro position, sheep, cows and pugs (they were invisible).
 6. **Voice:** quit after a voice chat and check nothing keeps running (the shutdown now ends the whole process tree, untested with the models installed).
 7. Send the laptop's exact graphics chip name for the FPS rule.
 
@@ -114,6 +114,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Shorter guard-rail openings at junctions (would close most of the road-edge gaps below).
 - Boats pull away more slowly so the bow can rise; raise `accel` in `HullForces.drive_profile` if it feels slow.
 - Sidewalks are about 26% darker than intended; an optional tint is in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff`.
+- Bigger storm waves on screen (needs a denser water mesh and an FPS number; today the physics waves are larger than the picture).
 - Local streets for Harbor and Estates, which have none now.
 
 ## 8. Known faults
@@ -124,8 +125,9 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Pedestrians skip the outer 35 m of Downtown's west arm: `world_registry.gd` accepts walks only within 0.5 m of the district height. About 1.1 would let them in.
 - No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look. Shop paint on code-built cars and bikes stays hidden behind their own material.
 - 109 ammo and attachment models named in `weapon_catalog.json` have no file under that name (other encodings are installed).
+- The review found no test for police sight with several units at once; check `police_*_audit` before relying on it.
 
-**Before anyone else gets the game:** replace the dumpster texture (a real company's logo and phone number), the private shop photos and the Drift HQ product photos; clear or rename the shops named after real brands (fallbacks: HKX Power, Apex Eye, Kusco, Tien, Drift Base); find the licences of the vegetation source models.
+**Before anyone else gets the game:** replace the dumpster texture (a real company's logo and phone number), the private shop photos and the Drift HQ product photos; clear or rename the shops named after real brands (fallbacks: HKX Power, Apex Eye, Kusco, Tien, Drift Base); find the licences of the vegetation source models. To ship voice chat: `winget install llama.cpp`, run `tools\voice_sidecar\build_release_runtime.cmd`, and put `build\ai_runtime\` beside the game's exe.
 
 ## 9. Traps
 

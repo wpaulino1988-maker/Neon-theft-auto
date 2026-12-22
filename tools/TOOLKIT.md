@@ -74,7 +74,7 @@ FPS gate police modes (2026-12-20): `calm` (default) clears wanted and pauses po
 .\tools\demo_audit.cmd -Stage Profiles -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\p12-profiles"
 ```
 
-Retain the wrapper's full graph traffic run. For any world edit also run check-only, full audit and full visual testing. The demo stages are `All`, `Boot`, `Roads`, `Vehicles`, `Population`, `Framing`, `Profiles`, `Legacy` and `Gallery`. `demo_report.html` and `visual_shots.txt` support the reports and capture list.
+Retain the wrapper's full graph traffic run. For a world edit run check-only and the audit for what changed; the full audit and full visual test run only when Will asks (HANDOFF.md section 3). The demo stages are `All`, `Boot`, `Roads`, `Vehicles`, `Population`, `Framing`, `Profiles`, `Legacy` and `Gallery`. `demo_report.html` and `visual_shots.txt` support the reports and capture list.
 
 Current local reference outputs (outside Git) are `build\fps60-roads\`, `build\fps60-vehicles\`, and `build\fps60-visual\00_contact_sheet.png`.
 

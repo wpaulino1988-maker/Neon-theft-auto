@@ -1,4 +1,4 @@
-# NTA | Lead developer notes — read this first
+# NTA | Lead developer notes — rules and decisions (read after HANDOFF.md)
 
 Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). Every agent working in this repo follows this file; it overrides older direction in `GEMINI.md`, `AGENTS.md` and `PROJECT_PLAN.md` where they disagree. Keep it current.
 
@@ -34,7 +34,7 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 
 ## Order of work
 
-Gameplay first (driving, walking, NPC behaviour), then the look. The list is in [HANDOFF.md](HANDOFF.md) section 4; the model order is in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
+The driving, walking and police work of December 21 and 22 is built. Will's approved model order comes next, then the remaining gameplay milestones, then the wider look (Milestone 5). His playtest notes go ahead of all of it. The list is in [HANDOFF.md](HANDOFF.md) section 4; the model order is in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
 
 ## How Will wants agents to work
 
@@ -52,7 +52,7 @@ Gameplay first (driving, walking, NPC behaviour), then the look. The list is in 
 - Claims in the commit message and `HANDOFF.md` match the code and the test numbers.
 - Nothing lost: police reactions (Sprint 08), staff, Will's voice rules, 60 FPS settings (`d68dcde`, vehicle LOD bias 0.5), Medium option D, bus fix (`town_bus` off `BACKWARDS_MODELS`), road rework, handling calibration.
 - No binaries or personal audio in Git (`.ogg`, `.wav`, `.glb`, models, music, podcasts); `.import` records are fine.
-- No new draw or script cost without a number from the FPS gate.
+- Flag any new draw or script cost, and ask Will for an FPS gate run when it could matter; gate runs happen only when Will asks (HANDOFF.md section 3).
 - Will's standing rules: one version on main, no new branches; voice chat opt-in (a default start downloads nothing and starts no process); `llama -t 2`; hard intent rules (bribe only at 1-2 stars and affordable, let-go never above 2 stars, one discount per shop per game day at most 15%, talking never cancels an alarm or a witness call); police chase lines ready-made only, 12 s apart across all units; bark cache only for NPCs on foot while the player is on foot and not wanted, never while driving or chased; the radio AI DJ may use the model while driving when voice chat is on; anything that changes the look or feel is Will's call.
 - `tools\check.cmd -Audit`: an audit that prints its own `PASS <name>` line runs to its end (up to 240 s) and fails if that line is missing. It also rescans scripts (`--import`) before the audits, so a new `class_name` from a pull is known. Every new audit prints `PASS <name>: ...` and calls `get_tree().quit()`.
 
