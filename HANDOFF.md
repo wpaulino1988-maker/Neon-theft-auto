@@ -182,6 +182,8 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 ## 7. Decisions waiting for Will
 
+- **Parked cars in Downtown's bays stand in the boulevards' outer lane** (NPC agent, 2026-12-22): traffic in that lane drives into them. Choices: (a) traffic keeps to the inner lane along the blocks with bays, so the bays work as a parking lane; (b) move the bays and cars to side streets; (c) take the parked cars away. Pick: **(a)**, since the cars stay to steal and the streets look the same.
+
 - Demo traffic: the demo runs its own 35% traffic (about 8 cars by day, 6 at dusk) so there is a car to carjack at the lights; your own setting (5% in your settings file) comes back when you load a slot or start a new game and is never overwritten. If the FPS gate misses 60 in the demo, lower `TRAFFIC_DENSITY` in `core/demo/demo_director.gd` first.
 - Demo light: the demo runs in clear weather (Will's pick: dusk and dry). Sunset haze is also dry and is what the standard look review uses for dusk. `tools\look_review.cmd -Set demo` shows both at 17:54; lead dev's pick is to keep clear unless the haze pictures look better to Will.
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
@@ -209,6 +211,8 @@ Feel and look numbers are named constants at the top of the file named here. Cha
   - river_bridge_0, both bridge ends: dip and crest at (-271, 13, -357) (launch 2.7 to 4.8 m/s, shake 3.0) and crest at (-414, 44, -363) (launch 3.0 to 3.4 m/s).
   - city_st_s360 heading west, crest at (-107, 2, 357): launch 2.9 m/s at 128 km/h.
   - Fix wanted: ease each road's grade into and out of junctions and bridge ends over about 15 to 20 m (a vertical curve), so the grade change is spread out. Check with `DEMO_STAGE=drive DRIVE_ROADS=all DRIVE_WET=dry` (the `drive.feel` checks fail today on these roads).
+- **Parked cars in the outer lane (NPC agent checked, 2026-12-22):** all 8 cars parked in Downtown's metered bays (central_ns_boulevard and central_ew_boulevard_east, e.g. (6.3, 1.7, -115) and (-6.3, 1.7, -52)) stand 0.7 m from the centre of the boulevard's outer traffic lane, so a car in that lane runs into them. The bays are painted inside the outer lane. This needs a choice (section 7), since either the lanes or the bays move.
+- **south_haul_west end (NPC agent checked):** every lane point there sits on asphalt (`road_surface_audit` OFFROAD finds none on the island), so the scripted drive leaving the road at 16 km/h is the drive's steering, not the surface: lead dev's line.
 - **Parked cars in a traffic lane on downtown_st_n90 (for the NPC agent, props in the road):** the scripted drive runs into parked cars at (7, 2, -87) heading north and (5, 2, -92) heading south and stalls; the bike flips. `drive.parked_in_lane` doesn't catch them, so its lane test misses this street.
 - **south_haul_west, heading east, end of the road (for the NPC agent):** the scripted drive leaves the asphalt 3.1 m right of the lane at its last points (about point 24 of 26), at 16 km/h, sedan and bike alike.
 

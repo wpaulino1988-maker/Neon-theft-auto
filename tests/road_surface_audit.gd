@@ -6,6 +6,7 @@ extends Node3D
 ## Along every lane of every road (0.5 m apart) and every turn path through every junction:
 ##  HOLE      no road or ground within 1 m of the lane's height: a hole or missing collision.
 ##  POKE      the ground (terrain) stands above the road's own surface: terrain through the road.
+##  OFFROAD   the lane runs over bare ground, not asphalt: the road ends or narrows under it.
 ##  STEP      the surface jumps more than STEP_M in 0.5 m along the lane: a step or a lip.
 ##  BUMP      the slope changes more than BUMP_D2 within 1 m: a sharp ridge or dip a car hops on.
 ##  ACROSS    the surface 1.2 m to either side of the lane centre differs more than ACROSS_M:
@@ -39,6 +40,7 @@ const STEP_KNOWN := 0
 const BUMP_KNOWN := 0
 const ACROSS_KNOWN := 2 # the lane edge by the Runway Approach Pit Stop and on west_canyon_rd by the hangar (2026-12-22)
 const OBSTACLE_KNOWN := 0
+const OFFROAD_KNOWN := 0
 const GRADE_KNOWN := 26 # crests and dips where a climb meets a flat junction or a bridge end, both directions (32 on 2026-12-22; RoadSpline3D eases dips and approaches)
 
 var _failures := 0
@@ -48,7 +50,7 @@ var _space: PhysicsDirectSpaceState3D
 var _graph: RoadGraph
 var _box := BoxShape3D.new()
 var _class_cache := {}
-var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": [], "GRADE": []}
+var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": [], "GRADE": [], "OFFROAD": []}
 var _samples := 0
 
 
@@ -77,7 +79,7 @@ func _ready() -> void:
 			_sweep(lane, String(e.source_road_id))
 	for nid: Variant in _graph.nodes:
 		_sweep_turns(_graph.nodes[nid] as RoadGraph.RoadNode)
-	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN, "GRADE": GRADE_KNOWN}
+	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN, "GRADE": GRADE_KNOWN, "OFFROAD": OFFROAD_KNOWN}
 	print("[SURFACE] %d lane samples on %d roads and %d junctions" % [_samples, _graph.edges.size(), _graph.nodes.size()])
 	for g: String in _found:
 		_report(g, _found[g], int(known[g]))
@@ -141,6 +143,8 @@ func _sweep(lane: PackedVector3Array, road: String) -> void:
 			continue
 		var y := float(s["y"])
 		ys[i] = y
+		if not bool(s.get("road", false)):
+			_found["OFFROAD"].append([y - p.y, p, road])
 		if float(s.get("poke", 0.0)) > POKE_M:
 			_found["POKE"].append([float(s["poke"]), p, road])
 		for k: float in [-SIDE_M, SIDE_M]:
@@ -227,9 +231,9 @@ func _surface(p: Vector3) -> Dictionary:
 	if not is_nan(road_y):
 		if absf(road_y - p.y) > HOLE_M:
 			return {}
-		return {"y": road_y if is_nan(ground_y) else maxf(road_y, ground_y), "poke": 0.0 if is_nan(ground_y) else ground_y - road_y}
+		return {"y": road_y if is_nan(ground_y) else maxf(road_y, ground_y), "poke": 0.0 if is_nan(ground_y) else ground_y - road_y, "road": true}
 	if not is_nan(ground_y) and absf(ground_y - p.y) <= HOLE_M:
-		return {"y": ground_y, "poke": 0.0}
+		return {"y": ground_y, "poke": 0.0, "road": false}
 	return {}
 
 
