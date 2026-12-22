@@ -130,6 +130,33 @@ func _ready() -> void:
 	_check(bike_min_up > 0.64, "a bike over a 30 km/h kerb stays upright (up %.2f)" % bike_min_up)
 	bike.queue_free()
 
+	# --- Squeezed by a kinematic car (demo play 2026-12-22: 44 m/s sideways) ---
+	var scar := _car(Vector3(120.0, 0.6, 0.0))
+	await _settle(60)
+	var kin := CharacterBody3D.new()
+	kin.collision_layer = PhysicsLayers.VEHICLE
+	var kcs := CollisionShape3D.new()
+	var kbs := BoxShape3D.new()
+	kbs.size = Vector3(2.0, 1.4, 4.5)
+	kcs.shape = kbs
+	kin.add_child(kcs)
+	add_child(kin)
+	kin.global_position = Vector3(122.4, 0.8, 0.0)
+	await _settle(2)
+	scar.linear_velocity = Vector3(-44.0, 0.0, 0.0) # the kick a solver gives out of a squeeze
+	await get_tree().physics_frame
+	var squeeze_v := Vector2(scar.linear_velocity.x, scar.linear_velocity.z).length()
+	_results["squeeze_mps"] = squeeze_v
+	_check(squeeze_v <= CarImpactResponse.MAX_HV_GAIN_PER_TICK + 1.0, "a car squeezed by a kinematic car leaves at %.1f m/s (cap %.0f)" % [squeeze_v, CarImpactResponse.MAX_HV_GAIN_PER_TICK])
+	kin.queue_free()
+	scar.queue_free()
+	var fcar := _car(Vector3(160.0, 0.6, 0.0))
+	await _settle(60)
+	fcar.linear_velocity = Vector3(0.0, 0.0, 30.0)
+	await get_tree().physics_frame
+	_check(fcar.linear_velocity.length() > 25.0, "a speed set by code with no kinematic car near is kept (%.1f m/s)" % fcar.linear_velocity.length())
+	fcar.queue_free()
+
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	print("[CRASH] ", _results)

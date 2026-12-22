@@ -56,6 +56,7 @@ var _drift: Dictionary = {}
 var _drift_stock: Dictionary = {}
 var _class_grip := -1.0
 var _prev_vy := 0.0
+var _prev_hv := Vector3.ZERO # horizontal velocity after the last tick (CarImpactResponse squeeze cap)
 var _air_s := 0.0 # time with no wheel on the ground (Part 4b)
 var _water_t := 0.0 # time flooded (Task 1.10)
 var engine_drowned := false
@@ -460,6 +461,7 @@ func sync_physics_origin() -> void:
 
 ## A teleport, or a driver getting in later, is not a hit: compare the next step with now.
 func _forget_last_speed() -> void:
+	_prev_hv = Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 	_prev_speed = linear_velocity.length()
 	_hit_vel = linear_velocity
 	_hit_spin = angular_velocity
@@ -564,6 +566,10 @@ func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		_forget_last_speed() # bodies keep moving while a menu is open: what they lose is no crash
 		return
+	var hv := CarImpactResponse.limit_squeeze_kick(self, _prev_hv, _size_m)
+	if hv.x != linear_velocity.x or hv.z != linear_velocity.z:
+		linear_velocity = Vector3(hv.x, linear_velocity.y, hv.z)
+	_prev_hv = hv
 	var hurt := _crash.step(self, driver != null and not wrecked and not controls_locked, water_depth_m, delta)
 	if hurt > 0.0:
 		take_damage(hurt * max_hp)
