@@ -25,7 +25,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - Car reverse top speed: `CarVehicle.REVERSE_MAX_MPS` 8.33 (30 km/h, Will's pick).
 - Bikes: `core/vehicles/bike_vehicle.gd` `MAX_CORNER_ACCEL` 7.0, steer rates 14 and 10 in `apply_pawn_input`, `REVERSE_MAX_MPS` 4.0. Turn-in about 1 s (the lean), street bike 83 deg/s.
 - Driving camera: `core/camera/camera_rig.gd` exports `look_ahead_distance` 1.8, `fov_max_speed_mps` 55, `reverse_lookback_delay` 0.6; `core/camera/camera_chase_math.gd` `CHASE_YAW_STIFFNESS` 64, `MAX_SPEED_FOV_BOOST` 8. Boat chase distance: `WatercraftVehicle.get_telemetry()` `cam_dist` (length x 1.45, 14.5 m for the speedboat).
-- Boats: `core/vehicles/hull_forces.gd` `drive_profile()` (speedboat accel 6.5, top 20 m/s; jetski 7.5, 24.3), `RUDDER_K` 5.2, `BOW_TRIM_DEG` 7, `BANK_SPEEDBOAT_DEG` 8, `DRAG_SIDE` 7; `WatercraftVehicle.SPEEDBOAT_FEEL_BOX` (the 6.2 m inertia the 10 m boat keeps, so it turns as before).
+- Boats: `core/vehicles/hull_forces.gd` `drive_profile()` (speedboat accel 5.2, top 44.7 m/s = 100 mph, reverse 5 m/s, rudder eases past 20 m/s (`RUDDER_FULL_TO`); the other small boats 6.5, 20; jetski 7.5, 24.3), the sea edge current `EDGE_M` / `EDGE_PULL`, `RUDDER_K` 5.2, `BOW_TRIM_DEG` 7, `BANK_SPEEDBOAT_DEG` 8, `DRAG_SIDE` 7; `WatercraftVehicle.SPEEDBOAT_FEEL_BOX` (the 6.2 m inertia the 10 m boat keeps, so it turns as before).
 - Demo: `core/demo/demo_director.gd` `START_HOUR` 17.5, `DAY_SPEED_HOURS_PER_MIN` 0.08, `PEOPLE_DENSITY` 0.6, `TRAFFIC_DENSITY` 0.35, `CAR_KEY` "sports".
 - Checks to run after a change: `drive_feel_audit` (cars and bikes), `boat_feel_audit`, `dock_audit`, `starter_fleet_audit`, `vehicle_edge_audit`, `demo_slice_audit`, `demo_escape_audit`.
 
@@ -197,7 +197,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Police: get a star in the open, then drive off. Called-in cruisers now head for you instead of the empty crime scene, officers see you from 65 m and cruisers from 115 m.
    - Crossings: drive between two traffic cars, or let one box you in, and check your car is never thrown into the air.
    - Helicopter: sit in it on the pad without touching the stick. It stays put and takes off cleanly once you climb.
-   - South Beach jetty: the speedboat, jetski and submarine sit bow out to sea. Take the speedboat straight out without hitting the jetski, and get out of each boat onto the dock.
+   - South Beach jetty: the 10 m speedboat, Harbor Skiff and rowboat sit bow out to sea (the block jetski and Mini-Sub are only in the sandbox menu now). Board each from the dock with F, take the speedboat straight out: about 47 mph at 5 s, 76 mph at 10 s, 100 mph flat out, and a current holds boats 190 m short of the end of the sea.
    - Start point: New Game and a respawn put you on the sidewalk beside the Downtown avenue (about 9 m east of the old spot), not in its traffic.
    - Helicopter exit: start the rotor, get out, and check you lose no health. Walking into the tail rotor still knocks you down.
    - Roadside stops: drive into the Lookout gas station (near -610, -294) and two or three others. The forecourt sits flat on a concrete base, the driveway sides reach the ground, no boulder or tree stands on it, and no hillside shows inside the shop.

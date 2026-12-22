@@ -55,6 +55,8 @@ var _combat_face_timer := 0.0
 var _first_person_hidden := false
 var _active_prompt := ""
 var _nearby_interactable: Interactable3D = null
+const ENTER_M := 4.4 # to a vehicle's middle
+const BOARD_GAP_M := 2.2 # to a boat's edge
 var _nearby_vehicle: Node3D = null
 
 var _visual_root: Node3D
@@ -678,20 +680,30 @@ func _scan_vehicle_interactable() -> void:
 		_active_prompt = new_prompt
 		prompt_changed.emit(_active_prompt)
 
+## The nearest vehicle a player at `from` can get into, or null: its middle within ENTER_M. Boats
+## also count from the hull's edge, since a long one's middle is far from the dock it lies at
+## (Will, 2026-12-22: the 10 m speedboat could not be boarded from the dock).
+static func nearest_vehicle(from: Vector3) -> Node3D:
+	var best: Node3D = null
+	var best_d := ENTER_M
+	for v: Node3D in WorldRegistry.active_vehicles:
+		if not is_instance_valid(v):
+			continue
+		var d := from.distance_to(v.global_position)
+		if v is WatercraftVehicle and absf(from.y - v.global_position.y) < ENTER_M:
+			d = minf(d, (v as WatercraftVehicle).hull_gap(from) + ENTER_M - BOARD_GAP_M)
+		if d < best_d:
+			best_d = d
+			best = v
+	return best
+
 func _scan_interactions() -> void:
 	_nearby_interactable = null
 	_nearby_vehicle = null
 	var new_prompt := ""
 
-	# 1) Nearest registered vehicle within 4.4m
-	var best_d2 := 4.4 * 4.4
-	for v: Node3D in WorldRegistry.active_vehicles:
-		if not is_instance_valid(v):
-			continue
-		var d2 := global_position.distance_squared_to(v.global_position)
-		if d2 < best_d2:
-			best_d2 = d2
-			_nearby_vehicle = v
+	# 1) Nearest registered vehicle in reach
+	_nearby_vehicle = nearest_vehicle(global_position)
 	if _nearby_vehicle != null:
 		var dn: Variant = _nearby_vehicle.get("display_name")
 		var v_name := str(dn) if dn != null else "Vehicle"

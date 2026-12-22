@@ -4,6 +4,14 @@ extends RefCounted
 ## sideways and light forwards, a rudder that only works with water flowing past it, bow lift
 ## while getting up to speed, and a bank into turns.
 
+## The 10 m speedboat drives like the real thing (Will, 2026-12-22: "Make this boat performance
+## equal to real life or close to it"). boats.com tests: Cigarette 42X, 100 mph flat out;
+## Sunsation 32 Dominator (nearest in size), 3.3 s to plane, 40 to 60 mph in 3.8 s.
+const SPEEDBOAT_ACCEL := 5.2 # m/s^2 at rest: about 46 mph at 5 s, 75 mph at 10 s
+const SPEEDBOAT_TOP := 44.7 # m/s, 100 mph
+const SPEEDBOAT_REVERSE_TOP := 5.0 # m/s; a real one only creeps backwards
+const RUDDER_FULL_TO := 20.0 # m/s; past this the rudder eases so a turn stays under about 1 g
+
 const BUOY_K := 16.0 # per-unit-mass spring, shared out over the four float points
 const BUOY_DAMP := 2.5
 const FLOAT_POINT_HEIGHT := 0.45 # share of hull height where the float forces push
@@ -36,6 +44,8 @@ static func float_points(size_m: Vector3) -> PackedVector3Array:
 static func drive_profile(model_id: String, craft_kind: String) -> Dictionary:
 	if model_id == "boat_fishing_ship":
 		return {"accel": 2.5, "top": 10.0}
+	if craft_kind == "speedboat" and model_id == "":
+		return {"accel": SPEEDBOAT_ACCEL, "top": SPEEDBOAT_TOP, "linear_to": 6.0, "reverse_top": SPEEDBOAT_REVERSE_TOP}
 	if craft_kind == "jetski":
 		return {"accel": 7.5, "top": 24.3}
 	return {"accel": 6.5, "top": 20.0}
@@ -44,19 +54,30 @@ static func drive_profile(model_id: String, craft_kind: String) -> Dictionary:
 ## Along-hull drag factor so drag equals the push at top speed.
 static func fwd_drag_k(profile: Dictionary) -> float:
 	var top := float(profile["top"])
-	return maxf(0.0, (float(profile["accel"]) - DRAG_FWD_LINEAR * top) / (top * top))
+	return maxf(0.0, (float(profile["accel"]) - DRAG_FWD_LINEAR * minf(top, float(profile.get("linear_to", INF)))) / (top * top))
 
 
 ## Water drag (local frame, per unit mass) for a local velocity: x sideways, z along the hull
-## (grows with the square of speed, as water does).
-static func drag_local(v_local: Vector3, fwd_k: float) -> Vector3:
-	return Vector3(-v_local.x * DRAG_SIDE, 0.0, -v_local.z * (fwd_k * absf(v_local.z) + DRAG_FWD_LINEAR))
+## (grows with the square of speed, as water does). The small low-speed drag stops growing at
+## linear_to, or at 100 mph it alone would eat the whole push.
+static func drag_local(v_local: Vector3, fwd_k: float, linear_to := INF) -> Vector3:
+	var low := clampf(v_local.z, -linear_to, linear_to) * DRAG_FWD_LINEAR
+	return Vector3(-v_local.x * DRAG_SIDE, 0.0, -v_local.z * fwd_k * absf(v_local.z) - low)
+
+
+## Share of the push left in reverse: fades out at the hull's top speed backwards. Full while the
+## boat still moves forward, so pulling back always slows it.
+static func reverse_share(profile: Dictionary, fwd_speed: float, throttle: float) -> float:
+	if throttle >= 0.0 or not profile.has("reverse_top"):
+		return 1.0
+	return clampf(1.0 + fwd_speed / float(profile["reverse_top"]), 0.0, 1.0)
 
 
 ## How much the rudder works: 0 with no water flowing past it, 1 at RUDDER_FLOW_FULL.
 ## Throttle washes water over the rudder even from rest, a little.
 static func rudder_flow(fwd_speed: float, throttle: float) -> float:
-	return clampf((absf(fwd_speed) + absf(throttle) * 1.5) / RUDDER_FLOW_FULL, 0.0, 1.0)
+	var flow := clampf((absf(fwd_speed) + absf(throttle) * 1.5) / RUDDER_FLOW_FULL, 0.0, 1.0)
+	return flow * minf(1.0, RUDDER_FULL_TO / maxf(absf(fwd_speed), 0.1))
 
 
 ## Bow lift share 0..1: rises getting up to speed, gone once the hull planes (about 14 m/s).
@@ -92,6 +113,24 @@ static func trim_torque(b: Basis, angvel: Vector3, hump: float, mass: float, siz
 	var want := deg_to_rad(BOW_TRIM_DEG) * hump
 	var pitch_rate := angvel.dot(-b.x) # rotation about -X raises the bow
 	return -b.x * ((want - pitch) * TRIM_W * TRIM_W - pitch_rate * 2.0 * TRIM_ZETA * TRIM_W) * inertia * hump
+
+
+## The sea ends a few hundred metres past where a boat has any business, and at 100 mph it gets
+## there in under a minute. A current that grows over the last EDGE_M holds boats off the end.
+const EDGE_M := 240.0
+const EDGE_PULL := 0.09 # 1/s^2 per metre into the band
+const EDGE_DRAG := 0.5 # 1/s on speed still heading out
+
+
+## Push back (m/s^2) for a boat at `rel` from the middle of a sea `half` wide, moving at `vel`.
+static func edge_current(rel: Vector3, half: Vector3, vel: Vector3) -> Vector3:
+	var out := Vector3.ZERO
+	for i in [0, 2]:
+		var over := absf(rel[i]) - (half[i] - EDGE_M)
+		if over > 0.0:
+			var side := signf(rel[i])
+			out[i] = -side * (over * EDGE_PULL + maxf(0.0, vel[i] * side) * EDGE_DRAG)
+	return out
 
 
 ## Task 1.10 aground and hits.

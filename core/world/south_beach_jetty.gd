@@ -3,9 +3,9 @@ extends Node3D
 ## Code-built jetty off South Beach for the starter boats (Will's decision 9, 2026-12-20:
 ## "Make a jetty and dock for them"). A fixed timber pier runs from the sand below the coastal
 ## ring road out past the surf line, a short gangway steps down to a low floating dock (a
-## T-head across the end), and the speedboat, jetski and Mini-Sub lie along the dock's south
-## face, starboard side in, so getting out (VehicleSpawner.find_safe_exit tries the right side
-## first) lands on the dock. Everything is in world coordinates under a node at the origin.
+## T-head across the end), and the speedboat, Harbor Skiff and rowboat lie at the dock's south
+## face (Will, 2026-12-22: "We have boats you could have used"; the jetski and Mini-Sub that lay
+## here are plain blocks, still in the sandbox menu). Getting out lands on the dock. Everything is in world coordinates under a node at the origin.
 ## Built from MainBootstrapper._spawn_starter_fleet; checked by tests/starter_fleet_audit.gd.
 
 ## Fixed pier: centre x, from the sand (z start) to the gangway (z end); top 0.85 m above the sea.
@@ -29,8 +29,8 @@ const BERTH_GAP := 0.5
 ## play 2026-12-22). Getting out steps back onto the dock behind the stern.
 const BERTHS := [
 	["speedboat", 466.0, 5.0, 1.2], # the 10 m speedboat (WatercraftVehicle.SPEEDBOAT_SIZE)
-	["jetski", 477.0, 1.6, 0.575],
-	["submarine", 486.0, 2.6, 1.1],
+	["boat_fishing", 476.0, 1.6, 0.66], # the Harbor Skiff
+	["boat_old_rowboat", 483.0, 2.35, 0.95], # its oars reach 2.3 m each side
 ]
 const BERTH_YAW := 0.0
 const GROUP := &"south_beach_jetty"

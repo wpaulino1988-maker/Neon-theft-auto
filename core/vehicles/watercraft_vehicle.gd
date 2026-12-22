@@ -11,6 +11,11 @@ extends RigidBody3D
 @export var accent_color := Color(0.12, 0.62, 0.92)
 
 const BACKWARDS_WATERCRAFT := ["boat_fishing"]
+## A model that lies skewed in its file: the turn that points its bow along +Z, the hull's middle
+## after that turn, and the hull's own size (its oars reach 2.3 m each side and don't collide).
+const SKEWED_WATERCRAFT := {
+	"boat_old_rowboat": {"yaw_deg": -52.0, "middle": Vector3(-0.268, 0.0, 0.37), "size": Vector3(1.9, 1.0, 4.66)},
+}
 
 var driver: Node3D = null
 var max_hp := 700.0
@@ -27,6 +32,7 @@ const SPEEDBOAT_SIZE := Vector3(2.4, 1.25, 10.0)
 ## The old hull, whose inertia the new one keeps so it turns and pitches as before.
 const SPEEDBOAT_FEEL_BOX := Vector3(2.4, 1.25, 6.2)
 var _last_throttle := 0.0
+var _edge_told := false
 ## Hold-to-dock (Will, 2026-12-21): the berth on offer, the run under way, and moored.
 var moored := false
 var _dock_offer: Dictionary = {}
@@ -63,6 +69,9 @@ func _build_hull() -> void:
 		var entry := VehicleVisuals.load_vehicle_entry(model_id)
 		var sz: Array = entry.get("godot_size_m", [2.4, 1.25, 6.2])
 		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+		var skew: Dictionary = SKEWED_WATERCRAFT.get(model_id, {})
+		if not skew.is_empty():
+			_size_m = skew["size"]
 		var body: Node3D = null
 		if not VehicleVisuals._should_skip_poly(entry):
 			body = VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
@@ -74,7 +83,12 @@ func _build_hull() -> void:
 			VehicleVisuals.cull_low_quality_submeshes(body, model_id, true)
 			VehicleVisuals.apply_lod_culling(body, lod_dist, true)
 			add_child(body)
-			var visual_size := VehicleVisuals.fit_body_to_origin(body)
+			var visual_size := Vector3.ZERO
+			if skew.is_empty():
+				visual_size = VehicleVisuals.fit_body_to_origin(body)
+			else:
+				body.rotation.y = deg_to_rad(float(skew["yaw_deg"]))
+				body.position = -(skew["middle"] as Vector3)
 			if AABB(Vector3.ZERO, visual_size).has_volume():
 				_size_m = visual_size
 		else:
@@ -137,6 +151,11 @@ func _build_hull() -> void:
 
 static func _box_inertia(m: float, size: Vector3) -> Vector3:
 	return Vector3(size.y * size.y + size.z * size.z, size.x * size.x + size.z * size.z, size.x * size.x + size.y * size.y) * (m / 12.0)
+
+## How far a point is from the hull's edge, on the flat (0 inside it).
+func hull_gap(from: Vector3) -> float:
+	var p := global_transform.affine_inverse() * from
+	return Vector2(maxf(absf(p.x) - _size_m.x * 0.5, 0.0), maxf(absf(p.z) - _size_m.z * 0.5, 0.0)).length()
 
 func repair_full() -> void:
 	wrecked = false
@@ -267,8 +286,17 @@ func _apply_hull_forces(draft: float) -> void:
 	var v_local := b.inverse() * linear_velocity
 	if not _dock_plan.is_empty():
 		v_local = Vector3.ZERO # the docking autopilot sets the speed itself
-	var drag := HullForces.drag_local(v_local, HullForces.fwd_drag_k(HullForces.drive_profile(model_id, craft_kind))) * mass
+	var profile := HullForces.drive_profile(model_id, craft_kind)
+	var drag := HullForces.drag_local(v_local, HullForces.fwd_drag_k(profile), float(profile.get("linear_to", INF))) * mass
 	apply_central_force(b * drag)
+	var sea := WorldRegistry.get_water_surface_at(global_position).get("volume") as WaterVolume3D
+	if sea != null and minf(sea.volume_size.x, sea.volume_size.z) > 4000.0: # the open ocean only
+		var push := HullForces.edge_current(global_position - sea.global_position, sea.volume_size * 0.5, linear_velocity)
+		if push != Vector3.ZERO:
+			apply_central_force(push * mass)
+			if not _edge_told and driver != null and driver == GameSession.player:
+				GameSession.notify("The current is too strong to go further out.", 3.5, "info")
+		_edge_told = push != Vector3.ZERO
 	var aground := _aground_bow + _aground_stern
 	if aground > 0:
 		# The hull grinds on the bottom: it slows hard and stops (Task 1.10).
@@ -294,7 +322,8 @@ func _apply_hull_forces(draft: float) -> void:
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked:
 		return
-	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id, craft_kind), clampf(linear_velocity.length() / 22.0, 0.1, 1.0), 0.0)
+	var profile := HullForces.drive_profile(model_id, craft_kind)
+	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id, craft_kind), clampf(linear_velocity.length() / maxf(22.0, float(profile["top"])), 0.1, 1.0), 0.0)
 	if not is_finite(WorldRegistry.get_water_level_at(global_position)):
 		return
 
@@ -311,11 +340,11 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		return
 	if _damage != null and throttle != 0.0:
 		throttle *= _damage.sputter(delta)
-	var thrust := float(HullForces.drive_profile(model_id, craft_kind)["accel"]) * mass
-	thrust *= HullForces.aground_thrust(throttle, _aground_bow, _aground_stern)
-	apply_central_force(global_transform.basis.z * throttle * thrust)
 	# The rudder needs water flowing past it: a stopped boat barely turns (Task 1.6).
 	var fwd_speed := linear_velocity.dot(global_transform.basis.z)
+	var thrust := float(profile["accel"]) * mass * HullForces.reverse_share(profile, fwd_speed, throttle)
+	thrust *= HullForces.aground_thrust(throttle, _aground_bow, _aground_stern)
+	apply_central_force(global_transform.basis.z * throttle * thrust)
 	var flow := HullForces.rudder_flow(fwd_speed, throttle)
 	apply_torque(Vector3(0.0, steer * mass * HullForces.RUDDER_K * flow, 0.0))
 	_last_throttle = throttle

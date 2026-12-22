@@ -49,7 +49,7 @@ func _ready() -> void:
 	GameSession.started = true
 	GameSession.paused = false
 	var sea := WaterVolume3D.new()
-	sea.volume_size = Vector3(2000.0, 40.0, 2000.0)
+	sea.volume_size = Vector3(9000.0, 40.0, 9000.0) # room for 40 s at 100 mph
 	sea.surface_y = 0.0
 	sea.render_surface = false
 	add_child(sea)
@@ -70,11 +70,14 @@ func _ready() -> void:
 	var peak_pitch := 0.0
 	var t_to_12 := -1.0
 	var cmd := PawnInput.new()
-	for i in 480:
+	var at := {}
+	for i in 2400: # 40 s: a real one needs about that long for its last few mph
 		cmd.throttle = 1.0
 		cmd.steer = 0.0
 		b.apply_pawn_input(cmd, 1.0 / 60.0)
 		await get_tree().physics_frame
+		if i == 299 or i == 599:
+			at[(i + 1) / 60] = b.linear_velocity.length() * 2.237
 		if t_to_12 < 0.0:
 			peak_pitch = maxf(peak_pitch, _pitch_deg(b))
 			if b.linear_velocity.length() >= 12.0:
@@ -86,6 +89,12 @@ func _ready() -> void:
 	_check(t_to_12 > 1.5 and t_to_12 < 4.0, "a speedboat takes 1.5-4 s to reach 12 m/s (%.1f s)" % t_to_12)
 	_r["cruise_pitch_deg"] = cruise_pitch
 	_r["cruise_speed"] = cruise_speed
+	# Will, 2026-12-22: "Make this boat performance equal to real life or close to it". Real race
+	# boats of this kind: about 48 mph at 5 s and 75 mph at 10 s (32 ft), 100 mph flat out (42 ft).
+	_r["mph_5s_10s"] = at
+	_check(absf(float(at[5]) - 48.0) < 5.0, "about 48 mph after 5 s (%.0f)" % at[5])
+	_check(absf(float(at[10]) - 75.0) < 6.0, "about 75 mph after 10 s (%.0f)" % at[10])
+	_check(cruise_speed * 2.237 > 95.0 and cruise_speed * 2.237 < 103.0, "about 100 mph flat out (%.0f)" % (cruise_speed * 2.237))
 	_check(peak_pitch > 3.0 and peak_pitch < 15.0, "bow lifts 3-15 deg getting up to speed (%.1f)" % peak_pitch)
 	_check(cruise_pitch < 4.0, "the hull levels once up to speed (%.1f deg)" % cruise_pitch)
 
@@ -106,9 +115,32 @@ func _ready() -> void:
 	turned = rad_to_deg(absf(h0.signed_angle_to(b.global_basis.z, Vector3.UP)))
 	_r["turn_deg"] = turned
 	_r["side_slip_ratio"] = worst_side
-	_check(turned > 30.0, "full rudder at speed turns the boat (%.0f deg in 2 s)" % turned)
+	_check(turned > 15.0, "full rudder at speed turns the boat (%.0f deg in 2 s)" % turned)
+	# A hull this size can't pull much over 1 g sideways, however fast it goes.
+	var side_g := b.linear_velocity.length() * absf(b.angular_velocity.y) / 9.81
+	_r["turn_g"] = side_g
+	_check(side_g > 0.4 and side_g < 1.3, "flat-out turn pulls 0.4-1.3 g (%.2f)" % side_g)
+	_check(b.global_basis.y.y > 0.85, "it stays upright in a flat-out turn (up %.2f)" % b.global_basis.y.y)
 	_check(worst_side < 0.25, "the boat grips the water in a turn (sideways %.0f%% of forward)" % (worst_side * 100.0))
+	await _drive(b, -1.0, 0.0, 1500)
+	var back := -b.linear_velocity.dot(b.global_basis.z)
+	_r["reverse_mps"] = back
+	_check(back > 2.0 and back < 7.0, "reverse is slow, as on a real boat (%.1f m/s)" % back)
 	b.queue_free()
+
+	# Flat out at the end of the sea (100 mph gets there from the jetty in 45 s): held back, not over it.
+	var far := _boat("speedboat", Vector3(1000.0, -0.25, 4180.0))
+	far.linear_velocity = Vector3(0.0, 0.0, 44.0)
+	var furthest := 0.0
+	for i in 900:
+		cmd.throttle = 1.0
+		cmd.steer = 0.0
+		far.apply_pawn_input(cmd, 1.0 / 60.0)
+		await get_tree().physics_frame
+		furthest = maxf(furthest, far.global_position.z)
+	_r["edge_gap_m"] = 4500.0 - furthest
+	_check(furthest < 4490.0 and far.global_position.y > -2.0, "a boat can't leave the end of the sea (came within %.0f m)" % (4500.0 - furthest))
+	far.queue_free()
 
 	# Jetski banks into its turns.
 	var j := _boat("jetski", Vector3(200.0, 0.0, 0.0))
