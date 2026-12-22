@@ -21,7 +21,7 @@ const GAP_REACH := 1.5       # a dip wider than this from rim to rim is a slope,
 const LEVEL_TOL := 0.08      # 0.15 where a path's end runs under a junction's asphalt
 
 const QUAY_KNOWN := 7         # Harbor quay ends (harbor_quay_builder.gd)
-const OPENINGS_KNOWN := 84    # within OPENING_NODE_M of a junction or OPENING_DRIVE_M of a driveway
+const OPENINGS_KNOWN := 80    # within OPENING_NODE_M of a junction or OPENING_DRIVE_M of a driveway
 const EDGES_KNOWN := 48       # small cutting ditches and pairs of road shoulders, all under 1 m
 const EDGE_WORST := 1.0
 const OPENING_NODE_M := 25.0

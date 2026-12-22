@@ -43,25 +43,13 @@
 
 ---
 
-### Task 1: Coast spurs end on dry land (Shipwreck Cove, Black Sand Spit, Glowworm Cave, Twin Falls)
+### Task 1: Coast spurs end on dry land (done 2026-12-22)
 
-**Files:**
-- Modify: `core/world/base_island_world.gd` (the `COAST_SPUR_TARGETS` loop).
-- Test: create `tests/coastal_spur_audit.gd` + `.tscn`; adjust `OPENINGS_KNOWN` in `tests/sidewalk_level_audit.gd`.
+**Built:** `BaseIslandWorld._coast_spur_end(anchor: Vector3, target: Vector2) -> Vector3` in `core/world/base_island_world.gd`; test `tests/coastal_spur_audit.gd`. A spur now ends at the last dry ground (`SPUR_DRY_MIN_Y := 0.75`) on the way to its target, `SPUR_END_SETBACK_M := 4.0` short of it when open sea follows (ground under 0.3 m for more than `SPUR_MAX_WET_M := 20.0`); a creek up to 20 m is spanned.
 
-**Interfaces:**
-- Produces: `BaseIslandWorld._coast_spur_end(anchor: Vector3, target: Vector2) -> Vector3`: walks from the anchor towards the target in `SPUR_STEP_M := 2.0` steps and **stops at the first step** where the carved ground is under `SPUR_DRY_MIN_Y := 1.0` m or lies more than `SPUR_MAX_FILL_M := 2.5` m below the straight line from the anchor's deck height (the spline is later raised and smoothed, so the check uses the ground and the anchor, not the final deck), then pulls back `SPUR_END_SETBACK_M := 6.0` m so the road ends at the top of the beach, not at the waterline. The spur is built only if the result is at least 25 m from the anchor (today's rule). Risk: Glowworm's anchor is high, so its spur may come out under 25 m and be dropped; if so the task reports it and keeps Glowworm's spur ending at the last dry, low-fill point even if short, rather than losing the road.
+**Changed from the plan after measuring:** Black Sand Spit and Glowworm Cave do not run on past their land: they cross water first (90 m of shallow water from the ring causeway to the spit; a 50 m inlet before the Glowworm headland) and then end on dry ground. Shortening them would have deleted the Black Sand road and stranded Glowworm short of its headland, so they keep their crossings (listed as `CAUSEWAYS` in the audit) and only the water after the last land is cut. Making those two crossings proper low bridges with rails is a follow-up for Will. Twin Falls was not over water by physics ray (its pool is the water layer), so it is unchanged.
 
-- [ ] **Step 1: Write the failing test** `coastal_spur_audit` on the built world:
-  - `no_spur_over_water`: for every `Road_spur_*`, the length of deck whose ground (physics ray, terrain layer) is under 0.3 m is 0.
-  - `spur_end_dry`: the last baked point of every spur has ground within 2.5 m below the deck and above 0.70 m.
-  - `spur_reaches_landmark`: Shipwreck's end is within 30 m of its landmark root (112.8, 776.2); Black Sand's within 30 m of (-185, -868); Glowworm's end is on the cliff top within 120 m of its landmark (the cave is reached by boat).
-  - `dry_spurs_unchanged`: Mystery Pier, Thunder Arch, Smuggler's Cave, Basalt Stacks and Highlands Falls keep their end points within 0.5 m.
-  - A planted fault: setting `SPUR_DRY_MIN_Y` to -5 in a test copy makes `no_spur_over_water` fail (run once by hand, not kept).
-- [ ] **Step 2: Run** `tools\check.cmd -Scene tests/coastal_spur_audit.tscn`. Expected: FAIL on Shipwreck (99 m), Black Sand (77 m), Glowworm (57 m), Twin Falls (10 m).
-- [ ] **Step 3: Implement** `_coast_spur_end` and use it for `end_pt` in the loop. Leave `COAST_SPUR_TARGETS` as the direction; the end now comes from the ground.
-- [ ] **Step 4: Run** `coastal_spur_audit`, `road_graph_audit`, `road_clearance_audit`, `sidewalk_level_audit -- --list`. Expected: PASS; the four shipwreck spur openings and the Black Sand spit ones are gone. Lower `OPENINGS_KNOWN` to the new count.
-- [ ] **Step 5: Commit** `Roads: coast spurs end on dry land; Shipwreck Cove road no longer runs into the sea`.
+**Result:** Shipwreck Cove's spur is 96 m (was 194) and ends on dry ground at (131, 1.6, 762), 22 m from the cove's beach; Black Sand ends 6 m sooner, on dry ground. `coastal_spur_audit` PASS (36 checks); `road_graph_audit`, `road_clearance_audit`, `road_drop_rail_audit`, `sidewalk_level_audit` PASS; opening gaps 84 -> 80 (`OPENINGS_KNOWN` lowered).
 
 ### Task 2: Roadside lots level with their road, and driveways that follow it
 

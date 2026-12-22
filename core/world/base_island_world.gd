@@ -307,7 +307,7 @@ func _build_arterial_roads() -> void:
 				turnout = deck[i] - Vector3.UP * ring.surface_y_offset
 				best_cost = cost
 		anchor = turnout
-		var end_pt := Vector3(tx, _sample_road_y(tx, tz, 1.5), tz)
+		var end_pt := _coast_spur_end(anchor, Vector2(tx, tz))
 		if anchor.distance_to(end_pt) > 25.0:
 			_add_spline(str(sp[0]), [anchor, end_pt], 9.5, 18.0, false, false, 10.0, true, 7.2)
 
@@ -318,6 +318,49 @@ func _build_arterial_roads() -> void:
 	if not Engine.is_editor_hint():
 		_build_road_graph()
 		_trim_district_sidewalks()
+
+## Coast spurs stop where the land does (road plan 2026-12-22, Task 1). The targets give only the
+## direction: a spur ends at the last dry ground (SPUR_DRY_MIN_Y, the carver's dry line) on the way
+## to its target, and SPUR_END_SETBACK_M short of it when open sea follows (ground under SPUR_WET_Y
+## for more than SPUR_MAX_WET_M), so it stops at the top of the beach instead of running on over
+## the sea at the 1.5 m deck floor (Shipwreck Cove ran 99 m past its beach). Water crossed on the
+## way to land (the causeways to Black Sand Spit and the Glowworm headland) stays: it leads somewhere.
+const SPUR_STEP_M := 2.0
+const SPUR_WET_Y := 0.3
+const SPUR_MAX_WET_M := 20.0
+const SPUR_DRY_MIN_Y := 0.75
+const SPUR_END_SETBACK_M := 4.0
+
+func _coast_spur_end(anchor: Vector3, target: Vector2) -> Vector3:
+	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	var start := Vector2(anchor.x, anchor.z)
+	var span := start.distance_to(target)
+	if terrain == null or span < SPUR_STEP_M:
+		return Vector3(target.x, _sample_road_y(target.x, target.y, 1.5), target.y)
+	var dir := (target - start) / span
+	var steps := int(span / SPUR_STEP_M)
+	var last_dry := 0.0
+	var sea_after := false # an open-sea run after last_dry
+	var wet_from := -1.0
+	for i in range(1, steps + 2):
+		var d := minf(i * SPUR_STEP_M, span)
+		var q := start + dir * d
+		var h := terrain.sample_height(q.x, q.y)
+		if h >= SPUR_DRY_MIN_Y:
+			last_dry = d
+			sea_after = false
+		if h < SPUR_WET_Y:
+			if wet_from < 0.0:
+				wet_from = d
+			if d - wet_from >= SPUR_MAX_WET_M:
+				sea_after = true
+		else:
+			wet_from = -1.0
+	var end_d := span
+	if last_dry < span - 0.01:
+		end_d = maxf(0.0, last_dry - (SPUR_END_SETBACK_M if sea_after else 0.0))
+	var end2 := start + dir * end_d
+	return Vector3(end2.x, _sample_road_y(end2.x, end2.y, 1.5), end2.y)
 
 ## Road layout (2026-12-20 rework). Three tiers:
 ##  1. Coastal ring highway, the three river bridges and the two cross-island boulevards.
