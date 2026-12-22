@@ -15,7 +15,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## Resume here (lead dev, 2026-12-22 ~12:30 PM, before the usage cut)
 
-**Last lead dev commit:** 5592946 (street trees; 80b2d2c plaza green seam; e155d4b kerb test, e42e8e8 car reverse cap). Before it: 358033c notes, 0c899a4 demo fixes, c4040cb bike reverse.
+**Last lead dev commit:** 6a4119e (boulevard trees; 5592946 street trees; 80b2d2c plaza green seam; e155d4b kerb test, e42e8e8 car reverse cap). Before it: 358033c notes, 0c899a4 demo fixes, c4040cb bike reverse.
 **Done today:** demo bugs (bust isn't an escape, card waits for the water, loads start with no stars, demo cash not saved, police arrive on shore for a boat); bikes and cars back up slowly (cars 30 km/h, Will's yes); `tests/drive_feel_audit` (65 checks).
 **Was in the middle of:** nothing open on the car side. Rerun of every road at 441fda4 (sedan 25 of 758, street bike 19 of 758, sports car wet at 34 m/s 16 of 462): every flag is a road-surface spot already in section 8 (grade crests at (-208, 12, -483), (236, 20, -686), (-414, 44, -363), (-155, 5, 197), (-107, 2, 357); bridge and spur shakes; parked cars on downtown_st_n90) or the drive script's own steering at south_haul_west's end, plus new script misses on harbor_bayfront_rd and city_ave_490 for the bike and the wet sports car only. Flat-ground feel (`tests/drive_feel_audit`, 66 checks) shows no car fault.
 **Unfinished work:** none on main. Safe copy of the last uncommitted diff: `/mnt/project-files/neon-theft-auto/handoff/lead-dev-2026-12-22.patch` (now committed, kept for reference).
