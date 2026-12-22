@@ -148,6 +148,9 @@ void fragment() {
 	float albedo_mod = mix(1.0, 0.78, track) * mix(1.0, 0.70, gutter_ao * 0.85) * (1.0 - tar_patch);
 	asphalt_col = asphalt_col * albedo_mod + vec3(aggregate);
 
+	// Asphalt gives back about 2% of the light: at night street lamps and headlights hardly showed on it.
+	asphalt_col *= mix(1.0, 1.7, clamp(world_night, 0.0, 1.0));
+
 	if (any_mark > 0.001) {
 		vec3 paint_yellow = vec3(0.94, 0.68, 0.12) * mix(0.90, 1.03, macro_b);
 		vec3 paint_white = vec3(0.88, 0.90, 0.92) * mix(0.89, 1.02, macro_b);

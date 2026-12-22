@@ -83,6 +83,9 @@ var _nitro_fuel: float = 1.0
 var _nitro_exhaust_light: OmniLight3D = null
 var _brake_light_mat: StandardMaterial3D = null
 var _brake_lights_lit: bool = false
+## The one beam sits above the lamps: from bumper height it only grazes the road and does not show.
+const HEADLIGHT_RAISE_M := 1.0
+const HEADLIGHT_ENERGY := 26.0
 var _headlight_mat: StandardMaterial3D = null
 var _headlight_spot: SpotLight3D = null
 var _headlights_lit: bool = false
@@ -226,14 +229,14 @@ func _ensure_headlight_spot() -> void:
 	var front_z: float = -(_size_m.z * 0.5 + 0.02)
 	_headlight_spot = SpotLight3D.new()
 	_headlight_spot.name = "PlayerHeadlightSpot"
-	_headlight_spot.position = Vector3(0.0, y_pos + 0.06, front_z - 0.10)
-	_headlight_spot.rotation = Vector3(-0.07, 0.0, 0.0)
+	_headlight_spot.position = Vector3(0.0, y_pos + HEADLIGHT_RAISE_M, front_z - 0.10)
+	_headlight_spot.rotation = Vector3(-0.12, 0.0, 0.0)
 	_headlight_spot.light_color = Color(1.0, 0.95, 0.86)
-	_headlight_spot.light_energy = 2.8
-	_headlight_spot.light_volumetric_fog_energy = 1.4
-	_headlight_spot.spot_range = 38.0
-	_headlight_spot.spot_angle = 40.0
-	_headlight_spot.spot_attenuation = 1.3
+	_headlight_spot.light_energy = HEADLIGHT_ENERGY
+	_headlight_spot.light_volumetric_fog_energy = 0.15 # the same glow in fog as before
+	_headlight_spot.spot_range = 50.0
+	_headlight_spot.spot_angle = 34.0
+	_headlight_spot.spot_attenuation = 0.9
 	_headlight_spot.shadow_enabled = false
 	_headlight_spot.visible = false
 	add_child(_headlight_spot)

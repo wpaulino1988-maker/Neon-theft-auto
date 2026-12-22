@@ -4,6 +4,14 @@ extends Node3D
 ## Dynamic time-of-day sky, sun, moon, fog, weather presets, and global shader
 ## uniform driver (`world_night` for interior parallax windows).
 
+## Night light. With the sky giving all the background light (share 1.0), Godot ignores its energy
+## and colour, and the night sky is almost black: people and roads could not be seen (demo play
+## 2026-12-22). By day the share is 1.0, so the day look is unchanged. No extra lights, no FPS cost.
+const NIGHT_AMBIENT_COLOR := Color(0.36, 0.46, 0.72)
+const NIGHT_AMBIENT_ENERGY := 1.5
+const NIGHT_SKY_SHARE := 0.5
+const NIGHT_MOON_ENERGY := 0.42
+
 @export_range(0.0, 24.0, 0.05) var preview_time_hours := 11.5:
 	set(v):
 		preview_time_hours = v
@@ -275,7 +283,7 @@ func _apply_blended(hours: float, weather: String) -> void:
 	sun_col = sun_col.lerp(Color(0.68, 0.76, 0.86), 0.52 * clampf(w_o + w_r, 0.0, 1.0))
 	var moon_col := Color(0.38, 0.56, 0.94)
 	var storm_moon_dim := 1.0 - clampf((storm_intensity - 0.3) / 0.7, 0.0, 1.0) * 0.45
-	var moon_energy := 0.24 * storm_moon_dim
+	var moon_energy := NIGHT_MOON_ENERGY * storm_moon_dim
 	var weather_mul := 1.0 + w_o * (0.70 - 1.0) + w_r * (0.52 - 1.0)
 	_unstormed_day_energy = lerpf(0.32, 2.85, day_amt) * weather_mul
 	var day_energy := _unstormed_day_energy * lerpf(1.0, 0.62, storm_intensity)
@@ -339,7 +347,9 @@ func _apply_blended(hours: float, weather: String) -> void:
 		_volfog_want_initialized = true
 	_env.volumetric_fog_density = _storm_fog_density()
 	_env.volumetric_fog_anisotropy = 0.65
-	_env.ambient_light_energy = lerpf(0.14, 0.38, day_amt) * lerpf(1.0, 0.72, storm_intensity)
+	_env.ambient_light_color = NIGHT_AMBIENT_COLOR
+	_env.ambient_light_sky_contribution = lerpf(NIGHT_SKY_SHARE, 1.0, day_amt)
+	_env.ambient_light_energy = lerpf(NIGHT_AMBIENT_ENERGY, 0.38, day_amt) * lerpf(1.0, 0.72, storm_intensity)
 	var cur_quality := _get_quality_preset()
 	if cur_quality != _last_applied_quality:
 		_apply_quality_preset()
@@ -394,7 +404,7 @@ func set_storm_intensity(intensity: float, overcast_blend: float = -1.0) -> void
 		_env.volumetric_fog_anisotropy = 0.65
 	if _sun != null:
 		var storm_moon_dim := 1.0 - clampf((storm_intensity - 0.3) / 0.7, 0.0, 1.0) * 0.45
-		var moon_energy := 0.24 * storm_moon_dim
+		var moon_energy := NIGHT_MOON_ENERGY * storm_moon_dim
 		var day_energy := _unstormed_day_energy * lerpf(1.0, 0.62, storm_intensity)
 		_base_sun_energy = lerpf(moon_energy, day_energy, _day_amt)
 		_apply_sun_with_lightning()
