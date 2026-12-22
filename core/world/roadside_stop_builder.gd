@@ -33,7 +33,8 @@ func build_roadside_stops(world: BaseIslandWorld) -> void:
 		stop.position = Vector3(sx, world._sample_y(sx, sz), sz)
 		stop.rotation.y = _yaw_toward_dense_road(world, spot, road_pts)
 		stops_root.add_child(stop)
-		_build_stop_driveway(drive_root, stop.position, road_pts)
+		_build_lot_plinth(stop, world)
+		_build_stop_driveway(drive_root, stop.position, road_pts, world)
 	_batch_roadside_stop_meshes(world, stops_root)
 
 
@@ -321,7 +322,26 @@ static func _nearest_road_index(pos: Vector2, road_pts: Array) -> int:
 ## four corners (not a box), so its road end follows the road's own slope at each corner;
 ## a DRIVE_THICK_M skirt hides the underside. The corners are kept as metadata
 ## (`drive_mouth`: road end, `drive_lot`: lot end) for the guard rails and the audits.
-static func _build_stop_driveway(parent: Node3D, stop_pos: Vector3, road_pts: Array) -> void:
+## A concrete plinth under the 24 x 18 m apron, down past the lowest ground under it, so a
+## forecourt on a slope stands on something instead of floating over the hillside.
+const APRON_HALF := Vector2(12.0, 9.0)
+const APRON_BOTTOM_Y := -0.16 # HeroRoadsideStop's apron: 0.28 thick, centred at -0.02
+const PLINTH_SINK_M := 0.6
+static func _build_lot_plinth(stop: Node3D, world: BaseIslandWorld) -> void:
+	var low := stop.position.y - 0.15 # the lot carve's level
+	var terrain := world.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	for ix in 5:
+		for iz in 4:
+			# Out to 1.5 m past the edge, so on a steep fall the plinth's foot is still underground.
+			var local := Vector3(lerpf(-APRON_HALF.x - 1.5, APRON_HALF.x + 1.5, ix / 4.0), 0.0, lerpf(-APRON_HALF.y - 1.5, APRON_HALF.y + 1.5, iz / 3.0))
+			var p := stop.position + local.rotated(Vector3.UP, stop.rotation.y)
+			low = minf(low, terrain.sample_height(p.x, p.z) if terrain != null else world._sample_y(p.x, p.z))
+	var depth := stop.position.y + APRON_BOTTOM_Y - low + PLINTH_SINK_M
+	var concrete := Build.matte(Color(0.62, 0.62, 0.6), 0.9)
+	Build.add_solid_box(stop, Vector3(APRON_HALF.x * 2.0 - 0.1, depth, APRON_HALF.y * 2.0 - 0.1), Vector3(0.0, APRON_BOTTOM_Y - depth * 0.5, 0.0), concrete)
+
+
+static func _build_stop_driveway(parent: Node3D, stop_pos: Vector3, road_pts: Array, world: BaseIslandWorld = null) -> void:
 	if road_pts.is_empty():
 		return
 	var ends := _drive_ends(stop_pos, road_pts)
@@ -337,15 +357,24 @@ static func _build_stop_driveway(parent: Node3D, stop_pos: Vector3, road_pts: Ar
 	m1.y = _road_y_at(Vector2(m1.x, m1.z), road_pts) - DRIVE_MOUTH_SINK_M
 	var l0 := b - side
 	var l1 := b + side
-	# Top: m0 m1 l1 l0. Sides and ends drop DRIVE_THICK_M; the faces point outwards.
-	var down := Vector3.DOWN * DRIVE_THICK_M
+	# Top: m0 m1 l1 l0. Sides and ends drop DRIVE_THICK_M, or down past the ground where it
+	# falls away (no thin floating strip on a slope); the faces point outwards.
+	var dn := func(v: Vector3) -> Vector3:
+		var depth := DRIVE_THICK_M
+		if world != null:
+			depth = maxf(depth, v.y - world._sample_y(v.x, v.z) + PLINTH_SINK_M)
+		return v + Vector3.DOWN * depth
+	var m0d: Vector3 = dn.call(m0)
+	var m1d: Vector3 = dn.call(m1)
+	var l0d: Vector3 = dn.call(l0)
+	var l1d: Vector3 = dn.call(l1)
 	var faces := PackedVector3Array()
 	var quads := [
 		[m0, l0, l1, m1],                                  # top
-		[m0, m1, m1 + down, m0 + down],                    # road end
-		[l1, l0, l0 + down, l1 + down],                    # lot end
-		[m1, l1, l1 + down, m1 + down],                    # side
-		[l0, m0, m0 + down, l0 + down],                    # side
+		[m0, m1, m1d, m0d],                                # road end
+		[l1, l0, l0d, l1d],                                # lot end
+		[m1, l1, l1d, m1d],                                # side
+		[l0, m0, m0d, l0d],                                # side
 	]
 	for q: Array in quads:
 		var p0: Vector3 = q[0]

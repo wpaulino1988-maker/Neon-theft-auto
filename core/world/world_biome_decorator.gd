@@ -138,6 +138,23 @@ func _is_clear_of_roads(x: float, z: float, margin: float = 5.0) -> bool:
 			return false
 	return true
 
+## Roadside stop forecourts (24 x 18 m, plus `margin`): no tree, boulder or plant lands on one.
+var _lots: Array[Transform3D] = []
+var _lots_read := false
+func _on_roadside_lot(x: float, z: float, margin: float) -> bool:
+	if not _lots_read:
+		_lots_read = true
+		var stops := get_parent().get_node_or_null("_RoadsideStops") if get_parent() != null else null
+		if stops != null:
+			for st in stops.get_children():
+				if st is HeroRoadsideStop:
+					_lots.append((st as Node3D).transform)
+	for t: Transform3D in _lots:
+		var local := t.affine_inverse() * Vector3(x, t.origin.y, z)
+		if absf(local.x) < 12.0 + margin and absf(local.z) < 9.0 + margin:
+			return true
+	return false
+
 func _in_urban_core(x: float, z: float, pad_scale: float = 0.92) -> bool:
 	var radii: Array[float] = [210.0, 185.0, 185.0, 185.0, 200.0, 175.0, 185.0, 185.0, 240.0]
 	for i in DISTRICT_CENTERS.size():
@@ -182,6 +199,9 @@ func _get_boulder_mat() -> StandardMaterial3D:
 	return m
 
 func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, tint := Color.WHITE, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
+	# Dropped here, not where spots are picked, so every other plant keeps its place.
+	if _on_roadside_lot(world_tf.origin.x, world_tf.origin.z, 2.0):
+		return
 	var eff_cull := cull_dist
 	if _low_quality:
 		if LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name):

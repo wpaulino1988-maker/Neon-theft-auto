@@ -261,9 +261,12 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 	var cx := int(floor(x / ROAD_GRID_CELL))
 	var cz := int(floor(z / ROAD_GRID_CELL))
 	var carved := base_h
+	var lot_carved := base_h # a forecourt carve never cuts under a road's own trench
+	var road_gap := INF # metres beyond the nearest road trench's flat edge
 	# Segments are registered in every cell within their carve reach, so one cell is enough.
 	var segs: Array = _road_grid.get(Vector2i(cx, cz), [])
 	for seg: Dictionary in segs:
+		var is_lot: bool = seg.get("lot", false)
 		var ax: float = seg["ax"]
 		var az: float = seg["az"]
 		var ay: float = seg["ay"]
@@ -286,6 +289,8 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 		var dist := sqrt((x - px) * (x - px) + (z - pz) * (z - pz))
 		var flat_w := hw + CARVE_TRENCH_PAD
 		var outer_w := flat_w + CARVE_BLEND_WIDTH
+		if not is_lot:
+			road_gap = minf(road_gap, dist - flat_w)
 		if dist >= outer_w:
 			continue
 		var target_y := py - CARVE_DEPTH
@@ -298,14 +303,14 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 		if base_h > 0.45:
 			# Keep dry coastal land above ocean surface (0.0m) + wave/foam crest (~0.13m) + swim trigger (0.35m)
 			target_y = maxf(target_y, 0.70)
-		if target_y >= carved:
-			continue
-		if dist <= flat_w:
-			carved = minf(carved, target_y)
+		var cut := target_y if dist <= flat_w else lerpf(base_h, target_y, 1.0 - smoothstep(flat_w, outer_w, dist))
+		if is_lot:
+			lot_carved = minf(lot_carved, cut)
 		else:
-			var w := 1.0 - smoothstep(flat_w, outer_w, dist)
-			carved = minf(carved, lerpf(base_h, target_y, w))
-	return carved
+			carved = minf(carved, cut)
+	# The forecourt cut fades in over LOT_ROAD_CLEAR_M beyond a road's trench, so it never
+	# undercuts the road's shoulder and leaves no step where it starts.
+	return lerpf(carved, minf(carved, lot_carved), smoothstep(0.0, LOT_ROAD_CLEAR_M, road_gap))
 
 func _carve_from_sibling_roads() -> void:
 	var parent := get_parent()
@@ -319,11 +324,35 @@ func _carve_from_sibling_roads() -> void:
 		if ch is RoadSpline3D:
 			splines.append(ch)
 	if not splines.is_empty():
-		carve_road_corridors(splines)
+		carve_road_corridors(splines, _roadside_lot_pads(parent))
+
+## Each roadside stop's forecourt as a flat carve [a, b, half_width]: a segment along the
+## apron's long axis whose trench covers its 24 x 18 m, set so the ground sits just under the
+## slab. Keeps a stop on a hillside from having the hill inside its shop.
+const LOT_CARVE_HW := 9.0
+const LOT_CARVE_HALF_LEN := 12.0 # the whole apron length, so no part of it counts as past the end
+const LOT_CARVE_UNDER_M := 0.15 # ground this far under the apron's top surface level
+const LOT_ROAD_CLEAR_M := 2.0 # and fades in over this beyond a road's trench, where its shoulder stands
+func _roadside_lot_pads(world: Node) -> Array:
+	var pads: Array = []
+	var stops := world.get_node_or_null("_RoadsideStops")
+	if stops == null:
+		return pads
+	for st in stops.get_children():
+		if not (st is HeroRoadsideStop):
+			continue
+		var n := st as Node3D
+		var ax := n.global_transform.basis.x
+		ax.y = 0.0
+		ax = ax.normalized() * LOT_CARVE_HALF_LEN
+		var c := n.global_position + Vector3.UP * (CARVE_DEPTH - LOT_CARVE_UNDER_M)
+		pads.append([c - ax, c + ax, LOT_CARVE_HW])
+	return pads
 
 ## Builds a spatial hash of all road segments and re-bakes affected terrain chunks
-## so zero terrain triangles poke through asphalt ribbons.
-func carve_road_corridors(splines: Array) -> void:
+## so zero terrain triangles poke through asphalt ribbons. `pads` adds flat carves
+## [a, b, half_width] (roadside stop forecourts).
+func carve_road_corridors(splines: Array, pads: Array = []) -> void:
 	_road_grid.clear()
 	var dirty_chunks: Dictionary = {}
 	var step_m := 4.5
@@ -353,6 +382,9 @@ func carve_road_corridors(splines: Array) -> void:
 			if rs.closed_loop and prev.distance_to(first_pt) > 0.25:
 				_register_road_segment(prev, first_pt, hw, dirty_chunks)
 
+	for pad: Array in pads:
+		_register_road_segment(pad[0] as Vector3, pad[1] as Vector3, float(pad[2]), dirty_chunks, true)
+
 	_road_carving_active = not _road_grid.is_empty()
 	if not _road_carving_active or dirty_chunks.is_empty():
 		return
@@ -377,7 +409,7 @@ func carve_road_corridors(splines: Array) -> void:
 		var subdiv := _get_chunk_subdiv(cx, cz)
 		_build_chunk(cx, cz, x0, z0, subdiv, terrain_mat)
 
-func _register_road_segment(a: Vector3, b: Vector3, hw: float, dirty_chunks: Dictionary) -> void:
+func _register_road_segment(a: Vector3, b: Vector3, hw: float, dirty_chunks: Dictionary, lot := false) -> void:
 	var pad := hw + CARVE_TRENCH_PAD + CARVE_BLEND_WIDTH
 	var min_x := minf(a.x, b.x) - pad
 	var max_x := maxf(a.x, b.x) + pad
@@ -386,7 +418,7 @@ func _register_road_segment(a: Vector3, b: Vector3, hw: float, dirty_chunks: Dic
 	var seg := {
 		"ax": a.x, "az": a.z, "ay": a.y,
 		"bx": b.x, "bz": b.z, "by": b.y,
-		"hw": hw,
+		"hw": hw, "lot": lot,
 	}
 	var gx0 := int(floor(min_x / ROAD_GRID_CELL))
 	var gx1 := int(floor(max_x / ROAD_GRID_CELL))
