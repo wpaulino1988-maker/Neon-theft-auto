@@ -49,15 +49,15 @@ def crate():
             r=rot('Z',j*pi/2)
             group('Timber')
             for i in range(0 if far else 9):
-                box(r@V((-.996+i*.249,s*1.131,1.131)),(.244,.042,2.012),oak if i%3 else wood)
+                box(r@V((-.996+i*.249,s*1.131,1.131)),(.244,.042,2.012),oak if i%3 else wood,0,r)
             group('Slat | battens')
             for t in [-1,1]:
-                if not far: box(r@V((t*1.08,s*1.174,1.131)),(.148,.069,2.115),wood)
-                box(r@V((0,s*1.174,1.131+t*.981)),(2.184,.069,.147),wood)
+                if not far: box(r@V((t*1.08,s*1.174,1.131)),(.148,.069,2.115),wood,0,r)
+                box(r@V((0,s*1.174,1.131+t*.981)),(2.184,.069,.147),wood,0,r)
             box(r@V((0,s*1.174,1.131)),(2.532,.067,.132),wood,0,r@rot('Y',s*.733))
             if far: continue
             for t in [-1,1]:
-                box(r@V((t*.797,s*1.216,1.131)),(.073,.017,2.145),steel)
+                box(r@V((t*.797,s*1.216,1.131)),(.073,.017,2.145),steel,0,r)
         box((s*.797,0,2.159),(.073,2.431,.035),steel)
 
 def cabinet():
