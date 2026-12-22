@@ -64,9 +64,8 @@ func _ready() -> void:
 	var drives := world.get_node_or_null("_RoadsideDriveways")
 	if drives != null:
 		for d in drives.get_children():
-			var xf := (d as Node3D).global_transform
-			var box := (d.get_child(0) as CollisionShape3D).shape as BoxShape3D
-			var mouth := xf.origin - xf.basis.z.normalized() * box.size.z * 0.5
+			var corners: PackedVector3Array = d.get_meta(&"drive_mouth", PackedVector3Array([(d as Node3D).global_position, (d as Node3D).global_position]))
+			var mouth := (corners[0] + corners[1]) * 0.5
 			for rs: RoadSpline3D in roads:
 				for run: Dictionary in rs.drop_rail_runs:
 					for e: Vector3 in (run["edge"] as PackedVector3Array):

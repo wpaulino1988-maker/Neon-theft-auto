@@ -24,7 +24,7 @@ func build_roadside_stops(world: BaseIslandWorld) -> void:
 	drive_root.name = "_RoadsideDriveways"
 	world.add_child(drive_root)
 	for spec: Array in BaseIslandWorld.ROADSIDE_STOPS:
-		var spot := _roadside_lot(Vector2(float(spec[3]), float(spec[4])), road_pts)
+		var spot := _roadside_lot(Vector2(float(spec[3]), float(spec[4])), road_pts, world)
 		var sx: float = spot.x
 		var sz: float = spot.y
 		var stop := HeroRoadsideStop.new()
@@ -187,27 +187,123 @@ static func dense_road_points(world: BaseIslandWorld) -> Array:
 
 
 ## Roadside stops were authored at road waypoints, which left some in the
-## carriageway and others out in open grass. Every stop is now set back a fixed
+## carriageway and others out in open grass. Every stop is set back a fixed
 ## distance from its nearest road, on a lot clear of all roads, so a short
 ## driveway can join it to the road (well inside the 60 m reachability gate).
-func _roadside_lot(pos: Vector2, road_pts: Array) -> Vector2:
+## Road plan 2026-12-22, Task 2: the lot must also sit close to the road's height,
+## so its driveway climbs at most DRIVE_MAX_SLOPE. The authored spot is tried first;
+## then lots up to LOT_SEARCH_ALONG_M along the road, nearest first. The Lookout gas
+## station stood 8 m below a highway climbing 24%, under a 41-degree driveway.
+const DRIVE_MAX_SLOPE := 0.12
+const LOT_SEARCH_ALONG_M := 40.0
+const DRIVE_LOT_INSET_M := 4.0   # the driveway ends this far short of the stop, at its forecourt
+const DRIVE_EDGE_INSET_M := 0.3  # and starts this far inside the asphalt edge
+const DRIVE_WIDTH_M := 8.0
+const DRIVE_THICK_M := 0.4
+const DRIVE_MOUTH_SINK_M := 0.1  # the road end starts just under the asphalt, so no lip shows
+const LOT_DRY_Y := 0.75
+
+func _roadside_lot(pos: Vector2, road_pts: Array, world: BaseIslandWorld) -> Vector2:
 	if road_pts.is_empty():
 		return pos
 	var best_i := _nearest_road_index(pos, road_pts)
 	var rp: Vector2 = road_pts[best_i][0]
-	var hw: float = road_pts[best_i][1]
 	var away := pos - rp
 	if away.length_squared() < 1.0:
-		var t: Vector2 = road_pts[best_i][2]
-		away = Vector2(t.y, -t.x)
+		var t0: Vector2 = road_pts[best_i][2]
+		away = Vector2(t0.y, -t0.x)
 	away = away.normalized()
-	var start := int(ceil(hw + BaseIslandWorld.STOP_SETBACK_M))
-	for dist in range(start, start + 24, 2):
-		for side: float in [1.0, -1.0]:
-			var cand := rp + away * side * float(dist)
-			if _lot_is_clear(cand, road_pts, BaseIslandWorld.STOP_SETBACK_M - 0.5):
-				return cand
-	return pos
+	# Base points: the nearest road point first, then others along the road, nearest first.
+	var bases: Array[int] = [best_i]
+	var others: Array = []
+	for j in road_pts.size():
+		var d := (road_pts[j][0] as Vector2).distance_to(rp)
+		if j != best_i and d <= LOT_SEARCH_ALONG_M:
+			others.append([d, j])
+	others.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for o: Array in others:
+		bases.append(int(o[1]))
+	var first_clear := Vector2.INF
+	var best_slope := INF
+	var best_lot := Vector2.INF
+	for bi in bases:
+		var bp: Vector2 = road_pts[bi][0]
+		var hw: float = road_pts[bi][1]
+		var bt: Vector2 = road_pts[bi][2]
+		var normal := Vector2(bt.y, -bt.x)
+		if normal.dot(away) < 0.0:
+			normal = -normal
+		var dir := away if bi == best_i else normal
+		var start := int(ceil(hw + BaseIslandWorld.STOP_SETBACK_M))
+		for dist in range(start, start + 24, 2):
+			for side: float in [1.0, -1.0]:
+				var cand := bp + dir * side * float(dist)
+				if not _lot_is_clear(cand, road_pts, BaseIslandWorld.STOP_SETBACK_M - 0.5):
+					continue
+				if first_clear == Vector2.INF:
+					first_clear = cand
+				var slope := _lot_drive_slope(cand, road_pts, world)
+				if slope <= DRIVE_MAX_SLOPE:
+					return cand
+				if slope < best_slope:
+					best_slope = slope
+					best_lot = cand
+	if best_lot != Vector2.INF:
+		push_warning("RoadsideStopBuilder: no lot near %s is level enough; best driveway climbs %.0f%%" % [str(pos), best_slope * 100.0])
+		return best_lot
+	return first_clear if first_clear != Vector2.INF else pos
+
+
+## Climb along the driveway's centre line from the road to a stop at `lot`; INF when the lot
+## is wet or the driveway would be too short to build.
+func _lot_drive_slope(lot: Vector2, road_pts: Array, world: BaseIslandWorld) -> float:
+	var terrain := world.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	if terrain != null and terrain.sample_height(lot.x, lot.y) < LOT_DRY_Y:
+		return INF
+	var ends := _drive_ends(Vector3(lot.x, world._sample_y(lot.x, lot.y), lot.y), road_pts)
+	if ends.is_empty():
+		return INF
+	var a: Vector3 = ends[0]
+	var b: Vector3 = ends[1]
+	var run := Vector2(b.x - a.x, b.z - a.z).length()
+	return absf(b.y - a.y) / run if run > 1.0 else INF
+
+
+## [road end, lot end] of the driveway centre line for a stop at `stop_pos`, or [] when none fits.
+static func _drive_ends(stop_pos: Vector3, road_pts: Array) -> Array:
+	var spot := Vector2(stop_pos.x, stop_pos.z)
+	var rp: Array = road_pts[_nearest_road_index(spot, road_pts)]
+	var dir2 := spot - (rp[0] as Vector2)
+	if dir2.length_squared() < 1.0:
+		return []
+	dir2 = dir2.normalized()
+	var edge2 := (rp[0] as Vector2) + dir2 * (float(rp[1]) - DRIVE_EDGE_INSET_M)
+	var front2 := spot - dir2 * DRIVE_LOT_INSET_M
+	if edge2.distance_to(front2) < 1.0:
+		return []
+	return [Vector3(edge2.x, _road_y_at(edge2, road_pts) - DRIVE_MOUTH_SINK_M, edge2.y), Vector3(front2.x, stop_pos.y + 0.05, front2.y)]
+
+
+## Deck height of the road nearest to `p`, interpolated between neighbouring samples of the
+## same road, so a driveway corner follows the road's slope.
+static func _road_y_at(p: Vector2, road_pts: Array) -> float:
+	var i := _nearest_road_index(p, road_pts)
+	var best_y: float = float(road_pts[i][3])
+	var best_d := INF
+	for j: int in [i - 1, i + 1]:
+		if j < 0 or j >= road_pts.size():
+			continue
+		var a: Vector2 = road_pts[i][0]
+		var b: Vector2 = road_pts[j][0]
+		var ab := b - a
+		if ab.length() > 8.0 or ab.length_squared() < 0.0001:
+			continue # not the same road
+		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var d := p.distance_to(a + ab * t)
+		if d < best_d:
+			best_d = d
+			best_y = lerpf(float(road_pts[i][3]), float(road_pts[j][3]), t)
+	return best_y
 
 
 static func _nearest_road_index(pos: Vector2, road_pts: Array) -> int:
@@ -221,45 +317,66 @@ static func _nearest_road_index(pos: Vector2, road_pts: Array) -> int:
 	return best_i
 
 
-## Sloped concrete driveway from the nearest road edge to the stop's forecourt.
+## Sloped concrete driveway from the nearest road edge to the stop's forecourt. Built from
+## four corners (not a box), so its road end follows the road's own slope at each corner;
+## a DRIVE_THICK_M skirt hides the underside. The corners are kept as metadata
+## (`drive_mouth`: road end, `drive_lot`: lot end) for the guard rails and the audits.
 static func _build_stop_driveway(parent: Node3D, stop_pos: Vector3, road_pts: Array) -> void:
 	if road_pts.is_empty():
 		return
-	var spot := Vector2(stop_pos.x, stop_pos.z)
-	var rp: Array = road_pts[_nearest_road_index(spot, road_pts)]
-	var road_xz: Vector2 = rp[0]
-	var dir2 := spot - road_xz
-	if dir2.length_squared() < 1.0:
+	var ends := _drive_ends(stop_pos, road_pts)
+	if ends.is_empty():
 		return
-	dir2 = dir2.normalized()
-	var edge2 := road_xz + dir2 * (float(rp[1]) - 0.3)
-	var front2 := spot - dir2 * 4.0
-	var a := Vector3(edge2.x, float(rp[3]), edge2.y)
-	var b := Vector3(front2.x, stop_pos.y + 0.05, front2.y)
-	var v := b - a
-	var length := v.length()
-	if length < 1.0:
-		return
-	var z_axis := v / length
-	var x_axis := Vector3.UP.cross(z_axis).normalized()
-	var y_axis := z_axis.cross(x_axis).normalized()
-	var size := Vector3(8.0, 0.4, length + 0.6)
-	var xf := Transform3D(Basis(x_axis, y_axis, z_axis), (a + b) * 0.5 - y_axis * (size.y * 0.5))
+	var a: Vector3 = ends[0]
+	var b: Vector3 = ends[1]
+	var fwd := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+	var side := Vector3.UP.cross(fwd).normalized() * (DRIVE_WIDTH_M * 0.5)
+	var m0 := a - side
+	var m1 := a + side
+	m0.y = _road_y_at(Vector2(m0.x, m0.z), road_pts) - DRIVE_MOUTH_SINK_M
+	m1.y = _road_y_at(Vector2(m1.x, m1.z), road_pts) - DRIVE_MOUTH_SINK_M
+	var l0 := b - side
+	var l1 := b + side
+	# Top: m0 m1 l1 l0. Sides and ends drop DRIVE_THICK_M; the faces point outwards.
+	var down := Vector3.DOWN * DRIVE_THICK_M
+	var faces := PackedVector3Array()
+	var quads := [
+		[m0, l0, l1, m1],                                  # top
+		[m0, m1, m1 + down, m0 + down],                    # road end
+		[l1, l0, l0 + down, l1 + down],                    # lot end
+		[m1, l1, l1 + down, m1 + down],                    # side
+		[l0, m0, m0 + down, l0 + down],                    # side
+	]
+	for q: Array in quads:
+		var p0: Vector3 = q[0]
+		var p1: Vector3 = q[1]
+		var p2: Vector3 = q[2]
+		var p3: Vector3 = q[3]
+		faces.append_array([p0, p1, p2, p0, p2, p3])
+	var centre := (m0 + m1 + l0 + l1) * 0.25
+	for i in faces.size():
+		faces[i] -= centre
 	var body := StaticBody3D.new()
 	body.name = "Driveway"
 	body.collision_layer = PhysicsLayers.STATIC
 	body.collision_mask = 0
 	body.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
-	body.transform = xf
+	body.set_meta(&"drive_mouth", PackedVector3Array([m0, m1]))
+	body.set_meta(&"drive_lot", PackedVector3Array([l0, l1]))
+	body.position = centre
 	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	cs.shape = box
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	cs.shape = shape
 	body.add_child(cs)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in faces:
+		st.add_vertex(v)
+	st.generate_normals()
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = st.commit()
 	mi.material_override = Build.matte(Color(0.46, 0.47, 0.49), 0.85)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = 260.0

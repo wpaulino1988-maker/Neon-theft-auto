@@ -51,26 +51,13 @@
 
 **Result:** Shipwreck Cove's spur is 96 m (was 194) and ends on dry ground at (131, 1.6, 762), 22 m from the cove's beach; Black Sand ends 6 m sooner, on dry ground. `coastal_spur_audit` PASS (36 checks); `road_graph_audit`, `road_clearance_audit`, `road_drop_rail_audit`, `sidewalk_level_audit` PASS; opening gaps 84 -> 80 (`OPENINGS_KNOWN` lowered).
 
-### Task 2: Roadside lots level with their road, and driveways that follow it
+### Task 2: Roadside lots level with their road, and driveways that follow it (done 2026-12-22)
 
-**Files:**
-- Modify: `core/world/roadside_stop_builder.gd` (`_roadside_lot`, `_build_stop_driveway`), `core/world/base_island_world.gd:62-64` and `tests/road_drop_rail_audit.gd:68` (both read the driveway's `BoxShape3D` size to find its road end; they read the new driveway's stored mouth corners instead).
-- Test: create `tests/roadside_drive_audit.gd` + `.tscn`.
+**Built:** `core/world/roadside_stop_builder.gd`: `_roadside_lot(pos, road_pts, world)` tries the authored spot first, then lots up to 40 m along the road, and takes the first clear, dry lot whose driveway climbs at most `DRIVE_MAX_SLOPE := 0.12`; `_build_stop_driveway` builds the driveway from four corners (mesh plus `ConcavePolygonShape3D`) whose road end follows the road's height at each corner, sunk `DRIVE_MOUTH_SINK_M := 0.1` under the asphalt so no lip shows, and stores `drive_mouth` / `drive_lot` corners as metadata. `base_island_world.gd` (rail openings) and `road_drop_rail_audit.gd` read the mouth metadata instead of the old box size. Test `tests/roadside_drive_audit.gd` (129 checks).
 
-**Interfaces:**
-- Produces: `RoadsideStopBuilder._roadside_lot(pos: Vector2, road_pts: Array, world: BaseIslandWorld) -> Vector2` gains the world so it can read ground height (`world._sample_y`) and scores candidates: among lots clear of roads (today's search, widened to `LOT_SEARCH_ALONG_M := 40.0` along the road), pick the nearest whose ground is within `DRIVE_MAX_RISE_M := 1.5` m of the road deck at the driveway's road end (a 12 m setback at 12%). If none qualifies, keep the nearest lot and level its forecourt to the road (a pad that slopes back to the ground at the shoulder's 0.45 slope).
-- Produces: `RoadsideStopBuilder._build_stop_driveway(parent: Node3D, stop_pos: Vector3, road_pts: Array) -> void` builds a mesh and a matching `ConcavePolygonShape3D` from four corners instead of a box: the two road-end corners take the road surface height from the road's own `baked_surface_pts` at those spots (no physics rays at build time: the colliders are made in the same `_ready` and rays there are unreliable), the two lot-end corners the forecourt height; 0.4 m skirt underneath; same material and `visibility_range_end`. The body stores its mouth as metadata `drive_mouth: PackedVector3Array` (the two road-end corners) for the rail code and the audits.
+**Moved stops** (headless measure, plan position -> new): Lookout gas 44 m, now level with the highway (16.7 -> 25.5 m high); Canyon Dust car wash 60 m (6.2 -> 12.5 m); Northgate gas 40 m; Afterhours Neon Liquor 42 m; Westgate Liquor 14 m; Summit Foothill pit stop 10 m; Runway Approach pit stop 8 m; Salt-Spray car wash 6 m (it stood on wet ground). The other 8 stayed. Staff posts move with their stop (`staff_npc_audit` PASS).
 
-- [ ] **Step 1: Write the failing test** `roadside_drive_audit`:
-  - `drive_meets_road`: for every driveway, both road-end corners are within 0.08 m of the road surface measured by ray.
-  - `drive_not_above_road`: no ray over the road's own footprint hits a driveway more than 0.05 m above the road surface.
-  - `drive_slope`: rise over run along each driveway's centre line is at most 0.12 (the cross-fall at the mouth follows the road and is not counted; on the 24% Lookout road it is about 1.9 m across 8 m).
-  - `lookout_fixed`: no driveway surface within 15 m of (-593, 20, -290) stands above the ring highway.
-  - `lots_reachable_and_dry`: every stop is within 60 m of a road, on dry ground (>= 0.70 m), not on asphalt, and not inside a building footprint.
-- [ ] **Step 2: Run.** Expected: FAIL on `drive_meets_road`, `drive_not_above_road`, `drive_slope` and `lookout_fixed` at the Lookout gas station (and wherever else the audit finds it).
-- [ ] **Step 3: Implement.** Opening for rails: the driveway's road-end segment is reported to `_build_drop_rails` as its two corners, not a 4 m circle (used by Task 3).
-- [ ] **Step 4: Run** `roadside_drive_audit`, `staff_npc_audit` (gas staff follow their stop), `sidewalk_level_audit -- --list`, `road_drop_rail_audit`. Expected: PASS; the four Lookout driveway rows are gone. Lower `OPENINGS_KNOWN`.
-- [ ] **Step 5: Commit** `Roads: gas station lots level with the road; driveways follow the road's slope`.
+**Result:** every driveway meets its road with no lip and climbs at most 12%; the Lookout driveway that stood 1.22 m above the road is gone. `roadside_drive_audit`, `road_graph_audit` (16/16 stops reachable), `staff_npc_audit`, `road_drop_rail_audit`, `sidewalk_level_audit`, `road_clearance_audit`, `coastal_spur_audit` PASS. Opening gaps 80 -> 73, edge gaps 48 -> 47 (caps lowered).
 
 ### Task 3: Guard rails open only where a road or driveway really continues; rails on junction pads (decision 1)
 

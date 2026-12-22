@@ -57,12 +57,10 @@ func _build_drop_rails() -> void:
 	var drives := get_node_or_null("_RoadsideDriveways")
 	if drives != null:
 		for d in drives.get_children():
-			if d is StaticBody3D:
-				# The driveway box is 8 m wide; its road end is half its length back along -Z.
-				var xf := (d as StaticBody3D).global_transform
-				var shape := (d.get_child(0) as CollisionShape3D).shape as BoxShape3D if d.get_child_count() > 0 else null
-				var half_len := shape.size.z * 0.5 if shape != null else 0.0
-				openings.append({"pos": xf.origin - xf.basis.z.normalized() * half_len, "radius": 4.0})
+			if d is StaticBody3D and d.has_meta(&"drive_mouth"):
+				# The driveway is 8 m wide; `drive_mouth` holds the corners of its road end.
+				var mouth: PackedVector3Array = d.get_meta(&"drive_mouth")
+				openings.append({"pos": (mouth[0] + mouth[1]) * 0.5, "radius": 4.0})
 	for ch in _roads_root.get_children():
 		if ch is RoadSpline3D:
 			(ch as RoadSpline3D).build_drop_rails(openings)
