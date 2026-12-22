@@ -45,6 +45,8 @@ const ACROSS_KNOWN := 2 # the lane edge by the Runway Approach Pit Stop and on w
 const OBSTACLE_KNOWN := 0
 const OFFROAD_KNOWN := 0
 const PATHEND_KNOWN := 0
+const UNDER_KNOWN := 208 # roads standing high over low ground: see HANDOFF section 8, a look change (walls or fill under the road) for lead dev and Will
+const UNDER_GAP_M := 1.2 # a car fits under a road edge this high over the ground (a cruiser wedged under central_west_stops_link, 2026-12-22)
 const GRADE_KNOWN := 3 # crests and dips where a climb meets a flat junction or a bridge end, both directions (32 on 2026-12-22; RoadSpline3D eases dips and approaches)
 
 var _failures := 0
@@ -54,7 +56,7 @@ var _space: PhysicsDirectSpaceState3D
 var _graph: RoadGraph
 var _box := BoxShape3D.new()
 var _class_cache := {}
-var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": [], "GRADE": [], "OFFROAD": [], "PATHEND": []}
+var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": [], "GRADE": [], "OFFROAD": [], "PATHEND": [], "UNDER": []}
 var _samples := 0
 
 
@@ -91,7 +93,8 @@ func _ready() -> void:
 				_path_end(fp[0], fp[1])
 				_path_end(fp[1], fp[0])
 	print("[SURFACE] %d footpaths checked at both ends" % paths)
-	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN, "GRADE": GRADE_KNOWN, "OFFROAD": OFFROAD_KNOWN, "PATHEND": PATHEND_KNOWN}
+	_under_edges(world)
+	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN, "GRADE": GRADE_KNOWN, "OFFROAD": OFFROAD_KNOWN, "PATHEND": PATHEND_KNOWN, "UNDER": UNDER_KNOWN}
 	print("[SURFACE] %d lane samples on %d roads and %d junctions" % [_samples, _graph.edges.size(), _graph.nodes.size()])
 	for g: String in _found:
 		_report(g, _found[g], int(known[g]))
@@ -216,6 +219,41 @@ func _path_end(e: Vector3, from: Vector3) -> void:
 		prev = y
 	if worst > PATHEND_M:
 		_found["PATHEND"].append([-worst, at, "footpath"])
+
+
+## Under each asphalt edge, 0.5 m in: the gap between the ground and the road collider above it.
+## Over a car's height, a car on the grass can drive in under the road. Bridges and water are
+## left out: boats and rivers pass under them.
+func _under_edges(world: Node) -> void:
+	var terr := world.find_child("IslandTerrain3D", true, false) as IslandTerrain3D
+	if terr == null:
+		return
+	for r: Node in world.find_children("Road_*", "RoadSpline3D", true, false):
+		var rs := r as RoadSpline3D
+		if "bridge" in String(rs.name):
+			continue
+		var pts: PackedVector3Array = rs.baked_surface_pts
+		var hw := rs.road_width * 0.5 - 0.5
+		for i in range(pts.size() - 1):
+			var a := rs.to_global(pts[i])
+			var b := rs.to_global(pts[i + 1])
+			var f := (b - a) * Vector3(1, 0, 1)
+			if f.length_squared() < 0.01:
+				continue
+			var right := f.normalized().cross(Vector3.UP)
+			for t: float in [0.0, 0.5]:
+				var c := a.lerp(b, t)
+				for side: float in [-1.0, 1.0]:
+					var p := c + right * side * hw
+					var g := terr.sample_height(p.x, p.z)
+					if g < 0.5 or c.y - g < UNDER_GAP_M:
+						continue
+					var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, g + 0.05, p.z), Vector3(p.x, c.y + 0.5, p.z), PhysicsLayers.WORLD_SOLID))
+					if hit.is_empty():
+						continue
+					var gap := (hit["position"] as Vector3).y - g
+					if gap > UNDER_GAP_M:
+						_found["UNDER"].append([gap, Vector3(p.x, g, p.z), String(rs.name).trim_prefix("Road_")])
 
 
 ## Turn paths through a junction: each lane arriving at the node to each lane leaving it on
