@@ -2,16 +2,16 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
-## Resume here: NPC agent, road surface (2026-12-22, 17:20Z)
+## Resume here: NPC agent, road surface (2026-12-22, 17:55Z)
 
-- **Last commit:** 6d7bddd (road sweep lanes over bare ground), then the parked-cars check with this note.
-- **Done:** demo chase tests (10465c7); road sweep `road_surface_audit` (c277e3d, bbd1d54, 6d7bddd); bent two-road joints filled (c277e3d); grade breaks 32 to 26 by raising only (b982044); parked cars: traffic already keeps to the inner lane, `traffic_parked_audit` proves it (Will's pick, nothing else to change).
-- **Pavement ends (Will said yes), done:** the footpaths outside Downtown (painted tiles on a raised bed, 0.3 to 0.4 m over the grass) ended and backed onto the verge with a 1-in-2 bank, which a car hops; `DistrictStreetBuilder.FOOTPATH_BANK_SLOPE` 0.2 makes every footpath end and back bank a 1-in-5 slope. Probed at (-9, 289) and (-5, 349): the 0.33 m lip is now a slope of about 0.2 m a metre. `road_surface_audit` PATHEND walks out past both ends of all 32 such footpaths (31 lips on the old 1-in-2 slope, 0 now).
+- **Last commit:** bed31d5 (grade break on a junction point eased; 24 to 22).
+- **Done:** demo chase tests (10465c7); road sweep `road_surface_audit` (c277e3d, bbd1d54, 6d7bddd); bent two-road joints filled (c277e3d); grade breaks 32 to 26 by raising only (b982044), 26 to 24 with a 1 m raise limit (441fda4), 24 to 22 by also easing a bend that sits on a pinned junction sample, which fixed Southside by the pawn shop (-159, 6, 200) on the demo route (bed31d5); parked cars: traffic keeps to the inner lane, `traffic_parked_audit` (fdd7173); pavement ends rollable, `FOOTPATH_BANK_SLOPE` 0.2 (39ba441, d9736c1).
 - **In the middle of:** nothing half done; no uncommitted code (no patch needed).
 - **Next, in order:**
-  1. Two lane-edge ridges: south_haul_west by the Runway Approach Pit Stop (-410, 2.2, 365) is a 0.4 m terrain gap between the south_haul_west ribbon and the river_bridge_2 ribbon 16 m west of node_0020 (a slight bend, 27 degrees, so neither the fillet nor the outer fan covers it); west_canyon_rd by the hangar (-528, 2.1, 360) is the lane's side reaching the road's rounded edge on a bend (minor).
-  2. The 26 grade breaks: lowering crests needs the bank beside the road to follow (lowering 0.2 to 0.5 m in a cutting grew a 1.2 to 1.5 m bank wall on highlands_scenic_road at (-273, 17, -496)). One place at a time, `sidewalk_level_audit` and `road_surface_audit` as the guards. Skip the old jump crest.
+  1. The 22 grade breaks left (`godot --headless --path . res://tests/road_surface_audit.tscn -- --list` lists them): coast highway dip (-269, -674) +0.24, Glowworm stretch (186 to 233, -678 to -698) -0.19 to -0.22, spur_thunder_arch (-389, 609), Emerald Highlands Overlook (-392, -614), river_bridge_0 ends (-418, -362) and (-275, -360), Northgate Fuel (41, -714), smuggler_cave (-789, 417), Highlands Overlook Gas (-570, -362), northgate_ring_link (-212, -478), basalt (-684, -115), twin_falls (537, -425). Raising only, 1 m at most; lowering needs the bank beside the road to follow (lowering 0.2 to 0.5 m in a cutting grew a 1.2 to 1.5 m bank wall on highlands_scenic_road at (-273, 17, -496)). One place at a time, `sidewalk_level_audit` and `road_surface_audit` as the guards. Road ends: leave their easing as is (their pad is sloped by the junction builder; easing them made a new break on east_bluffs_link). Skip the old jump crest.
+  2. Two lane-edge ridges: south_haul_west by the Runway Approach Pit Stop (-410, 2.2, 365), a 0.4 m terrain gap between two ribbons 16 m west of node_0020; west_canyon_rd by the hangar (-528, 2.1, 360), the lane's side on the road's rounded edge on a bend (minor).
   3. Lookout steps: 0.4 and 0.5 m bank walls beside the coast highway at (-603, 29, -316) and (-604, 29, -313), just off the asphalt.
+- **For lead dev:** downtown_ave_e85 (88, 2, 91) and marina_beach_ew_2 (455 to 475, 1, 517 to 523) are not grade breaks by the sweep's measure (over 0.12 change in 2 m); worth a look at what the drive flags there.
 
 ## Resume here (lead dev, 2026-12-22 ~12:30 PM, before the usage cut)
 
