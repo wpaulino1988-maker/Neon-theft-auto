@@ -13,10 +13,6 @@ const SHAKE_RAD_S := 1.2
 const LAUNCH_VY := 1.0
 const PULL_DEG := 6.0
 
-## Found 2026-12-22 once the reverse cap let every car start the kerb run from rest (before, the
-## sports car was still rolling back at speed and reached the kerb slower): the sports car hops
-## 2.6 m/s off the 15 cm kerb at 40 km/h but stays upright. Kept visible until it's fixed.
-const KERB_KNOWN: Array[String] = ["porsche_911_carrera_4s"]
 var _failures := 0
 var _checks := 0
 var _cmd := PawnInput.new()
@@ -159,20 +155,21 @@ func _drive_one(key: String) -> void:
 	var lost := 0.0
 	var kvy := 0.0
 	var hist: Array[float] = []
-	for i in 150:
-		var m: Vector3 = await _tick(v, 0.35, 0.0)
+	for i in 300: # 5 s at 40 km/h is 55 m, well past the kerb 35 m ahead
+		# Hold 40 km/h onto the kerb; a fixed 0.35 throttle let the sports car reach it at 56 km/h.
+		var hold := clampf((40.0 / KMH - v.linear_velocity.length()) * 0.5, 0.0, 1.0)
+		var m: Vector3 = await _tick(v, hold, 0.0)
 		hist.append(v.linear_velocity.length())
 		if hist.size() > 15:
 			hist.pop_front()
 		lost = maxf(lost, hist[0] - hist[-1])
-		kvy = maxf(kvy, m.z)
+		if m.z > kvy:
+			kvy = m.z
+			r["kerb_kmh"] = v.linear_velocity.length() * KMH
 	r["kerb_speed_lost_mps"] = lost
 	r["kerb_vy"] = kvy
 	_check(spd_before > 9.0 and lost < 4.0, "%s snags on a 30 degree kerb at 40 km/h (lost %.1f m/s)" % [key, lost])
-	if key in KERB_KNOWN and kvy < 3.0 and v.global_basis.y.y > 0.8:
-		print("[KNOWN] %s hops %.1f m/s off a 30 degree kerb (lead dev to fix, HANDOFF section 8)" % [key, kvy])
-	else:
-		_check(kvy < 2.0 and v.global_basis.y.y > 0.8, "%s is thrown by a 30 degree kerb (up %.1f m/s, upright %.2f)" % [key, kvy, v.global_basis.y.y])
+	_check(kvy < 2.0 and v.global_basis.y.y > 0.8, "%s is thrown by a 30 degree kerb (up %.1f m/s, upright %.2f)" % [key, kvy, v.global_basis.y.y])
 	kerb.queue_free()
 	# 4) Full lock at 50 km/h for 1.5 s: no flip; time to reach most of the turn rate is printed.
 	var st := 0
