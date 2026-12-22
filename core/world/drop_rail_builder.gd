@@ -30,6 +30,8 @@ static func build(world: BaseIslandWorld, roads_root: Node3D) -> void:
 			for v: Dictionary in ring:
 				outline.append(v["pos"] as Vector3)
 			(areas["pads"] as Array).append(outline)
+		for tri: PackedVector3Array in jb.fillet_outlines:
+			(areas["pads"] as Array).append(tri)
 	var drives := world.get_node_or_null("_RoadsideDriveways")
 	if drives != null:
 		for d in drives.get_children():
@@ -60,6 +62,8 @@ static func _build_pad_rails(world: BaseIslandWorld, roads_root: Node3D, jb: Roa
 	root.name = "_JunctionRails"
 	roads_root.add_child(root)
 	var runs: Array[Dictionary] = []
+	# Corner edges: each pad's edges between two roads' mouths, and each fillet's outer edge.
+	var corners: Array[Array] = []
 	for nid: Variant in jb.pad_rings.keys():
 		var ring: Array = jb.pad_rings[nid]
 		var n := ring.size()
@@ -72,33 +76,38 @@ static func _build_pad_rails(world: BaseIslandWorld, roads_root: Node3D, jb: Roa
 		for i in n:
 			var va: Dictionary = ring[i]
 			var vb: Dictionary = ring[(i + 1) % n]
-			if va["eid"] == vb["eid"]:
-				continue # a road's mouth
-			var a: Vector3 = va["pos"]
-			var b: Vector3 = vb["pos"]
-			var along := Vector3(b.x - a.x, 0.0, b.z - a.z)
-			var length := along.length()
-			if length < 0.5:
-				continue
-			var out := along.cross(Vector3.UP).normalized()
-			if out.dot((a + b) * 0.5 - centre) < 0.0:
-				out = -out
-			var steps := maxi(1, ceili(length / PAD_RAIL_STEP_M))
-			var run: Array[Vector3] = []
-			for k in steps + 1:
-				var p := a.lerp(b, float(k) / float(steps))
-				var foot := p + out * PAD_DROP_PROBE_M
-				var drop := p.y - terrain.sample_height(foot.x, foot.z)
-				var rail := drop > RoadSpline3D.MAX_SHOULDER_DROP and not RailOpenings.is_open(p, out, areas, null, false)
-				if rail:
-					run.append(RailOpenings.push_off_roads(p, out, areas))
-				if (not rail or k == steps) and run.size() >= 2:
-					runs.append({"pts": run.duplicate(), "rights": _filled(out, run.size()), "side": 1.0})
-					var edge := PackedVector3Array(run)
-					world.pad_rail_runs.append({"node_id": nid, "from": run[0], "to": run[-1],
-						"length": run[0].distance_to(run[-1]), "edge": edge})
-				if not rail:
-					run.clear()
+			if va["eid"] != vb["eid"]: # same eid is a road's mouth
+				corners.append([nid, va["pos"], vb["pos"], centre])
+	for tri: PackedVector3Array in jb.fillet_outlines:
+		corners.append([&"fillet", tri[1], tri[2], tri[0]])
+	for corner: Array in corners:
+		var nid: Variant = corner[0]
+		var a: Vector3 = corner[1]
+		var b: Vector3 = corner[2]
+		var centre: Vector3 = corner[3]
+		var along := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		var length := along.length()
+		if length < 0.5:
+			continue
+		var out := along.cross(Vector3.UP).normalized()
+		if out.dot((a + b) * 0.5 - centre) < 0.0:
+			out = -out
+		var steps := maxi(1, ceili(length / PAD_RAIL_STEP_M))
+		var run: Array[Vector3] = []
+		for k in steps + 1:
+			var p := a.lerp(b, float(k) / float(steps))
+			var foot := p + out * PAD_DROP_PROBE_M
+			var drop := p.y - terrain.sample_height(foot.x, foot.z)
+			var rail := drop > RoadSpline3D.MAX_SHOULDER_DROP and not RailOpenings.is_open(p, out, areas, null, false)
+			if rail:
+				run.append(RailOpenings.push_off_roads(p, out, areas))
+			if (not rail or k == steps) and run.size() >= 2:
+				runs.append({"pts": run.duplicate(), "rights": _filled(out, run.size()), "side": 1.0})
+				var edge := PackedVector3Array(run)
+				world.pad_rail_runs.append({"node_id": nid, "from": run[0], "to": run[-1],
+					"length": run[0].distance_to(run[-1]), "edge": edge})
+			if not rail:
+				run.clear()
 	if not runs.is_empty():
 		RoadSpline3D.emit_rail_runs(root, runs, 0.0, "PadRail")
 

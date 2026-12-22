@@ -20,6 +20,10 @@ var _stop_line_mat: StandardMaterial3D = null
 ## eid: StringName}, sorted around the node. Two neighbours with the same eid are that road's
 ## mouth; any other neighbour pair is a corner edge of the pad, which can need a drop rail.
 var pad_rings: Dictionary = {}
+## Inner-corner asphalt at sharp two-road joints (world-space triangles), so a turning car's
+## path stays on asphalt. DropRailBuilder treats them as pad area.
+var fillet_outlines: Array[PackedVector3Array] = []
+const FILLET_MAX_TURN_DEG := 150.0 # joints that bend more than 30 degrees get a fillet
 
 
 func rebuild_junctions(
@@ -30,6 +34,7 @@ func rebuild_junctions(
 	for child: Node in get_children():
 		child.queue_free()
 	pad_rings.clear()
+	fillet_outlines.clear()
 	if graph == null:
 		return
 	if _stop_line_mat == null:
@@ -47,6 +52,9 @@ func rebuild_junctions(
 
 	for node_var: Variant in graph.nodes.values():
 		var node: RoadGraph.RoadNode = node_var as RoadGraph.RoadNode
+		if node.connected_edge_ids.size() == 2:
+			_emit_corner_fillet(graph, node, pad_st, collider_faces)
+			continue
 		if node.connected_edge_ids.size() < 3:
 			continue
 		_emit_node_apron(graph, node, trimmed_edge_boundaries, pad_st, line_st, collider_faces)
@@ -230,6 +238,43 @@ func _emit_node_apron(
 		collider_faces.append(v0 + col_drop)
 		collider_faces.append(v1 + col_drop)
 		collider_faces.append(v2 + col_drop)
+
+
+func _emit_corner_fillet(graph: RoadGraph, node: RoadGraph.RoadNode, pad_st: SurfaceTool, collider_faces: PackedVector3Array) -> void:
+	var dirs: Array[Vector3] = []
+	var edges: Array[RoadGraph.RoadEdge] = []
+	for eid_str: String in node.connected_edge_ids:
+		var eid := StringName(eid_str)
+		var e := graph.edges.get(eid, null) as RoadGraph.RoadEdge
+		if e == null or e.centerline.size() < 2 or not node.incoming_dirs.has(eid):
+			return
+		dirs.append(-(node.incoming_dirs[eid] as Vector3))
+		edges.append(e)
+	if dirs.size() != 2 or rad_to_deg(dirs[0].angle_to(dirs[1])) >= FILLET_MAX_TURN_DEG:
+		return
+	var center := node.position
+	center.y = minf(_nearest_centerline_y(edges[0].centerline, center), _nearest_centerline_y(edges[1].centerline, center))
+	var tri := PackedVector3Array([center])
+	for k in 2:
+		var d := dirs[k]
+		var other := dirs[1 - k]
+		var side := d.cross(Vector3.UP).normalized()
+		if side.dot(other) < 0.0:
+			side = -side
+		var setback := float(node.stop_line_offsets.get(StringName(node.connected_edge_ids[k]), node.radius))
+		var v := center + d * setback + side * edges[k].total_width * 0.5
+		v.y = _nearest_centerline_y(edges[k].centerline, v)
+		tri.append(v)
+	# Same winding as the pad fans (ascending atan2(z, x) around the centre).
+	if (tri[1] - tri[0]).cross(tri[2] - tri[0]).y > 0.0:
+		tri = PackedVector3Array([tri[0], tri[2], tri[1]])
+	if absf((tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized().y) < MIN_APRON_NORMAL_Y:
+		return
+	var lift := Vector3(0.0, PAD_Y_BIAS, 0.0)
+	_push_tri_world_uv(pad_st, tri[0] + lift, tri[1] + lift, tri[2] + lift)
+	for v in tri:
+		collider_faces.append(v + lift + Vector3(0.0, COLLIDER_Y_OFFSET, 0.0))
+	fillet_outlines.append(tri)
 
 
 static func _nearest_centerline_y(cl: PackedVector3Array, target: Vector3) -> float:
