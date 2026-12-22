@@ -68,9 +68,10 @@ var _lean_lat_g := 0.0 # sideways grip multiplier of this car's handling class (
 var _brake_mult := 1.0
 var _boost_mult := 1.45
 var _underglow_light: OmniLight3D = null
-var _smoke_node: MeshInstance3D = null
-var _smoke_t := 0.0
+var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
 var _prev_speed: float = 0.0
+var _hit_vel := Vector3.ZERO # last step's velocities, to tell where a hard hit landed
+var _hit_spin := Vector3.ZERO
 var _handbrake: bool = false
 var _handbrake_bias_comp := 1.0
 var _boost_active: bool = false
@@ -426,9 +427,7 @@ func _sync_underglow() -> void:
 func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
-	if _smoke_node != null and is_instance_valid(_smoke_node):
-		_smoke_node.queue_free()
-		_smoke_node = null
+	_damage = VehicleDamageVisuals.repaired(_damage)
 	if _visual != null:
 		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
 			(ch as MeshInstance3D).material_override = null
@@ -442,18 +441,7 @@ func take_damage(amount: float) -> void:
 	sleeping = false
 	_set_npc_sensor_active(true)
 	hp = maxf(0.0, hp - amount)
-	if hp <= max_hp * 0.35 and _smoke_node == null:
-		_smoke_node = MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.42
-		sm.height = 0.84
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.18, 0.18, 0.20, 0.72)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sm.material = mat
-		_smoke_node.mesh = sm
-		_smoke_node.position = Vector3(0.0, _size_m.y * 0.85, -_size_m.z * 0.35)
-		add_child(_smoke_node)
+	_damage = VehicleDamageVisuals.after_damage(self, _damage)
 	if hp <= 0.0:
 		wrecked = true
 		VehicleSpawner.eject_and_scorch(driver, _visual, 35.0)
@@ -467,6 +455,13 @@ func sync_physics_origin() -> void:
 			w.previous_global_position = w.global_position
 			w.local_velocity = Vector3.ZERO
 			w.spin = 0.0
+	_forget_last_speed()
+
+## A teleport, or a driver getting in later, is not a hit: compare the next step with now.
+func _forget_last_speed() -> void:
+	_prev_speed = linear_velocity.length()
+	_hit_vel = linear_velocity
+	_hit_spin = angular_velocity
 
 func enter_seat(actor: Node3D) -> void:
 	if wrecked:
@@ -482,6 +477,7 @@ func enter_seat(actor: Node3D) -> void:
 	handbrake_force = 0.0
 	_handbrake = false
 	motor_rpm = maxf(motor_rpm, idle_rpm)
+	_forget_last_speed()
 	if current_gear == 0:
 		current_gear = 1
 
@@ -565,10 +561,6 @@ func get_telemetry() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
-	if _smoke_node != null and is_instance_valid(_smoke_node):
-		_smoke_t += delta
-		_smoke_node.position.y = _size_m.y * 0.85 + fmod(_smoke_t * 1.8, 1.4)
-		_smoke_node.scale = Vector3.ONE * (0.8 + fmod(_smoke_t * 1.2, 0.9))
 
 	# Kerb strikes: the suspension soaks up a sudden upward kick instead of launching the car.
 	# A ramp may lift the car as fast as driving up it would (Part 4b).
@@ -768,12 +760,14 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		_boost_active = false
 		if _nitro_exhaust_light != null:
 			_nitro_exhaust_light.visible = false
+		_forget_last_speed()
 		return
 
 	if engine_drowned:
 		throttle_input = 0.0
 		brake_input = 0.0
 		_boost_active = false
+		_forget_last_speed()
 		return
 	var throttle := cmd.throttle
 	var steer_in := cmd.steer
@@ -783,7 +777,10 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		if GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
 			GameSession.camera_rig.call("add_shake", 0.32)
 		AudioManager.play_sfx("crash", -3.0)
+		_damage = VehicleDamageVisuals.after_hit(self, _damage, _hit_vel, _hit_spin)
 	_prev_speed = spd
+	_hit_vel = linear_velocity
+	_hit_spin = angular_velocity
 	var speed_frac: float = spd / maxf(1.0, max_speed_mps)
 	var base_prof: String = get_base_audio_profile()
 	var shop_turbo: bool = is_turbo_tuned()
@@ -878,6 +875,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		throttle_input = 0.0
 		brake_input = 0.08 if spd < 2.0 else 0.0
 	_apply_top_speed_governor(fwd_speed)
+	if _damage != null and throttle_input > 0.0:
+		throttle_input *= _damage.sputter(delta, not is_electric_car())
 
 func _apply_top_speed_governor(fwd_speed: float) -> void:
 	if throttle_input <= 0.0 or current_gear <= 0:

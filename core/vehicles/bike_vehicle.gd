@@ -67,6 +67,7 @@ var _vlean_lat := 0.0
 var _vlean_long := 0.0
 var body_pitch := 0.0 # radians, + nose up: dip under braking, front lift on hard launches
 var _size_m := Vector3(0.75, 1.05, 2.2)
+var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
 var _base_power := 1950.0
 var _base_max_speed := 48.0
 var _base_grip := 3.4
@@ -308,6 +309,7 @@ func _apply_paint_tint(hex_val: int) -> void:
 func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
+	_damage = VehicleDamageVisuals.repaired(_damage)
 	if _visual != null:
 		for ch in _visual.find_children("*", "MeshInstance3D", true, false):
 			(ch as MeshInstance3D).material_override = null
@@ -328,6 +330,7 @@ func take_damage(amount: float) -> void:
 	sleeping = false
 	_set_npc_sensor_active(true)
 	hp = maxf(0.0, hp - amount)
+	_damage = VehicleDamageVisuals.after_damage(self, _damage)
 	if hp <= 0.0:
 		wrecked = true
 		VehicleSpawner.eject_and_scorch(driver, _visual, 25.0)
@@ -581,6 +584,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 			brake = 0.0
 			var launch_mult := 1.0 + 0.28 * clampf(1.0 - spd / 12.0, 0.0, 1.0)
 			engine_force = throttle * engine_power * boost * launch_mult if spd < max_speed_mps * boost else 0.0
+			if _damage != null:
+				engine_force *= _damage.sputter(delta)
 	else:
 		engine_force = 0.0
 		brake = 4.0 * _brake_mult

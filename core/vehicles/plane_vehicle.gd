@@ -16,6 +16,7 @@ var driver: Node3D = null
 var max_hp := 1200.0
 var hp := 1200.0
 var wrecked := false
+var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
 var throttle := 0.0
 var _speed := 0.0
 var _yaw := 0.0
@@ -127,6 +128,7 @@ func _build_plane() -> void:
 func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
+	_damage = VehicleDamageVisuals.repaired(_damage)
 	for ch in find_children("*", "MeshInstance3D", true, false):
 		(ch as MeshInstance3D).material_override = null
 
@@ -135,6 +137,7 @@ func take_damage(amount: float) -> void:
 		return
 	set_physics_process(true)
 	hp = maxf(0.0, hp - amount)
+	_damage = VehicleDamageVisuals.after_damage(self, _damage)
 	if hp <= 0.0:
 		wrecked = true
 		VehicleSpawner.eject_and_scorch(driver, self, 25.0)
@@ -216,7 +219,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		_fly(Vector2(roll_in, pitch_in), -cmd.yaw, delta)
 		return
 
-	_speed = lerpf(_speed, throttle * max_speed, 0.9 * delta)
+	_speed = lerpf(_speed, throttle * _engine_share(delta) * max_speed, 0.9 * delta)
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), throttle, 0.0)
 	var airborne := not is_on_floor() or _speed >= takeoff_speed
 
@@ -244,7 +247,7 @@ func _fly(stick: Vector2, rudder: float, delta: float) -> void:
 	if _flight_profile.is_empty():
 		_flight_profile = FlightModel.profile(model_id)
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), throttle, 0.0)
-	FlightModel.step(flight, stick, rudder, throttle, _flight_profile, is_on_floor(), delta)
+	FlightModel.step(flight, stick, rudder, throttle * _engine_share(delta), _flight_profile, is_on_floor(), delta)
 	global_basis = flight.basis
 	velocity = flight.velocity
 	if flight.on_ground and flight.velocity.y <= 0.0:
@@ -263,6 +266,10 @@ func _fly(stick: Vector2, rudder: float, delta: float) -> void:
 	if is_on_floor() and flight.velocity.y <= 0.0:
 		flight.velocity.y = 0.0 # touched down (the runway takes the sink)
 	_speed = flight.velocity.length()
+
+## Share of the throttle a damaged engine gives (Task 1.14); the lever itself stays put.
+func _engine_share(delta: float) -> float:
+	return _damage.sputter(delta) if _damage != null and throttle > 0.0 else 1.0
 
 ## Task 1.10: touching water. Slow and level is a ditching (floats, then sinks, the player
 ## swims out); fast or steep wrecks the plane and kills the pilot. True when it touched.

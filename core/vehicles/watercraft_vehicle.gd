@@ -16,6 +16,7 @@ var driver: Node3D = null
 var max_hp := 700.0
 var hp := 700.0
 var wrecked := false
+var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
 var _sub_depth := 0.0
 var _size_m := Vector3(2.4, 1.25, 6.2)
 var _last_throttle := 0.0
@@ -114,6 +115,7 @@ func _build_hull() -> void:
 func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
+	_damage = VehicleDamageVisuals.repaired(_damage)
 	for ch in find_children("*", "MeshInstance3D", true, false):
 		(ch as MeshInstance3D).material_override = null
 
@@ -122,6 +124,7 @@ func take_damage(amount: float) -> void:
 		return
 	sleeping = false
 	hp = maxf(0.0, hp - amount)
+	_damage = VehicleDamageVisuals.after_damage(self, _damage)
 	if hp <= 0.0:
 		wrecked = true
 		VehicleSpawner.eject_and_scorch(driver, self, 25.0)
@@ -268,6 +271,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 	if _update_dock(cmd, throttle, steer, delta):
 		return
+	if _damage != null and throttle != 0.0:
+		throttle *= _damage.sputter(delta)
 	var thrust := float(HullForces.drive_profile(model_id, craft_kind)["accel"]) * mass
 	thrust *= HullForces.aground_thrust(throttle, _aground_bow, _aground_stern)
 	apply_central_force(global_transform.basis.z * throttle * thrust)
