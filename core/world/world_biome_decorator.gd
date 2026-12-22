@@ -66,6 +66,9 @@ const DISTRICT_CENTERS := [
 	Vector3(-560.0, 2.0, 460.0),   # airfield
 ]
 
+## Trees planted along Central Boulevard south of Downtown (world positions), for
+## tests/boulevard_trees_audit.
+var boulevard_tree_spots: Array[Vector3] = []
 var _buckets: Dictionary = {} # key -> {cell, mesh, mat, cast_shadow, cull_dist, tintable, transforms, colors}
 var _colliders: Array[Dictionary] = [] # {tf, size}
 var _solids := {} # cell -> [[asset, tf]] trees and boulders (SolidScenery)
@@ -353,6 +356,7 @@ func rebuild() -> void:
 	_populate_vice_beach_and_coast(rng)
 	_populate_highlands_and_wilderness(rng)
 	_populate_riverbanks_and_road_corridors(rng)
+	_plant_boulevard_south()
 	_seed_from = _lamp_positions.size()
 	_collect_urban_lamp_positions()
 	_seed_to = _lamp_positions.size()
@@ -602,6 +606,42 @@ func _populate_riverbanks_and_road_corridors(rng: RandomNumberGenerator) -> void
 				var by := _sample_y(bx, z)
 				if by > 0.7 and _is_clear_of_roads(bx, z, 4.0):
 					_push_asset("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, z)).scaled_local(Vector3.ONE * rng.randf_range(0.95, 1.48)), CULL_BUSH)
+
+## Central Boulevard between Downtown and the Harbor (z 130 to 320) is low, flat ground, so the
+## forest pass (trees from 6.8 m up) leaves it bare: nothing on either side of the demo's drive
+## south (PC look review, 2026-12-22). A row of broadleaf trees and palms each side, with bushes
+## between, set back until clear of the road. Its own RNG, so nothing else on the island moves.
+const BOULEVARD_PLANT_Z := Vector2(130.0, 320.0)
+const BOULEVARD_PLANT_STEP := 22.0
+const BOULEVARD_PLANT_SETBACK := Vector2(14.0, 30.0) # first try, furthest try (m from the centre line)
+func _plant_boulevard_south() -> void:
+	boulevard_tree_spots.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 51322
+	var z := BOULEVARD_PLANT_Z.x
+	var i := 0
+	while z <= BOULEVARD_PLANT_Z.y:
+		var cx := 0.0 if absf(z) < 210.0 else sin((z - 210.0 * signf(z)) * 0.007) * 8.0
+		for side: float in [-1.0, 1.0]:
+			var zz := z + (BOULEVARD_PLANT_STEP * 0.5 if side > 0.0 else 0.0) + rng.randf_range(-2.0, 2.0)
+			var off := BOULEVARD_PLANT_SETBACK.x
+			while off <= BOULEVARD_PLANT_SETBACK.y and not _is_clear_of_roads(cx + side * off, zz, 4.0):
+				off += 2.0
+			var x := cx + side * (off + rng.randf_range(0.0, 1.5))
+			var y := _sample_y(x, zz)
+			if off > BOULEVARD_PLANT_SETBACK.y or y < 0.8 or _on_roadside_lot(x, zz, 3.0) or not _is_clear_of_roads(x, zz, 4.0):
+				continue
+			var asset := "urban_tree_broadleaf" if (i + int(side > 0.0)) % 3 != 0 else "palm_tree_tall"
+			var sc := rng.randf_range(0.95, 1.3)
+			_push_asset(asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(x, y - 0.18, zz)).scaled_local(Vector3.ONE * sc), CULL_TREE)
+			boulevard_tree_spots.append(Vector3(x, y, zz))
+			var bx := x + side * rng.randf_range(2.5, 4.5)
+			var bz := zz + rng.randf_range(-6.0, 6.0)
+			var by := _sample_y(bx, bz)
+			if by > 0.7 and _is_clear_of_roads(bx, bz, 3.0) and not _on_roadside_lot(bx, bz, 2.0):
+				_push_asset("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), CULL_BUSH)
+		z += BOULEVARD_PLANT_STEP
+		i += 1
 
 func _collect_urban_lamp_positions() -> void:
 	# Seed key boulevard night light coordinates across urban centers for the pooled 6-light rig
