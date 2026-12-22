@@ -2,7 +2,7 @@ class_name PedActivity
 extends RefCounted
 ## One routine goal on a PedestrianAgent (NPC plan Task 2): walk to a spot, then stand there
 ## for a while doing something (wait at a stop, lean by a bench, chat, phone, window-shop).
-## Sitting falls back to leaning until the PC sit clip lands.
+## People sit on a bench (PedHold), two at most; a third leans beside it.
 
 const ARRIVE_M := 0.9
 const GIVE_UP_S := 40.0      # could not reach the spot in this long: drop it
@@ -59,7 +59,7 @@ func step(a: PedestrianAgent, dt: float) -> void:
 func _begin_pose(a: PedestrianAgent) -> void:
 	match kind:
 		&"sit_or_lean":
-			a.hold_pose = Human.Gaits.LEAN_LOOP
+			a.hold_pose = Human.Gaits.SIT_BENCH_LOOP if a.hold.take_seat(spot, face, a.get_instance_id()) else Human.Gaits.LEAN_LOOP
 		&"chat":
 			a.hold_pose = Human.Gaits.TALK_LOOP if nearest_civilian(a, CHAT_PARTNER_M) != null else []
 			if a.hold_pose.is_empty():
@@ -75,6 +75,7 @@ func _begin_pose(a: PedestrianAgent) -> void:
 
 func finish(a: PedestrianAgent) -> void:
 	done = true
+	a.hold.leave_seat()
 	a.hold_pose = []
 	if a._spot_timer <= 0.0:
 		a._set_phone_visible(false)

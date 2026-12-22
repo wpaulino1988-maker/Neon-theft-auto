@@ -22,7 +22,6 @@ const STORM_SHELTER := 0.6
 const SHELTER_SEARCH_M := 30.0
 const SHELTER_DWELL_S := 45.0
 const UMBRELLA_SHARE := 0.5 # Will's pick 5: half the walkers in rain
-const UMBRELLA_MODEL := "res://assets/immersion/umbrella.glb"
 const CROSSWALK_CAR_M := 1.6 # a car this close to a crosswalk line blocks it
 
 
@@ -181,13 +180,4 @@ static func shelter_activity(p: PedestrianAgent) -> PedActivity:
 ## Umbrella in the rain for about half the walkers, when the PC has the model.
 static func set_umbrella(p: PedestrianAgent, raining: bool) -> void:
 	var want := raining and fposmod(float(p.get_instance_id()) * 0.618, 1.0) < UMBRELLA_SHARE
-	if want and p._umbrella == null:
-		if not ResourceLoader.exists(UMBRELLA_MODEL):
-			return
-		p._umbrella = VehicleVisuals.instantiate_glb(UMBRELLA_MODEL)
-		if p._umbrella == null:
-			return
-		p._umbrella.position = Vector3(0.22, 1.05, 0.12)
-		p.add_child(p._umbrella)
-	if p._umbrella != null:
-		p._umbrella.visible = want
+	p.hold.show_umbrella(p, want)

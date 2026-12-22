@@ -9,7 +9,7 @@ const META := &"ped_spots"
 const TRACKED := {
 	"city_bench": [&"bench", Vector3(-1.0, 0.0, 0.0), 0.85],
 	"city_bench_concrete": [&"bench", Vector3(-1.0, 0.0, 0.0), 0.85],
-	"street_bench": [&"bench", Vector3(-1.0, 0.0, 0.0), 0.85],
+	"street_bench": [&"bench", Vector3(0.0, 0.0, -1.0), 0.85], # this one runs along X, its back is on +Z
 	"city_bus_stop": [&"bus_shelter", Vector3(0.0, 0.0, 1.0), 0.6],
 	"city_atm": [&"atm", Vector3(0.0, 0.0, 1.0), 0.8],
 }

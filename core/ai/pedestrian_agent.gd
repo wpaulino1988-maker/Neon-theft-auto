@@ -75,7 +75,7 @@ var _crosswalk_wait_t: float = 0.0
 var _spot_timer: float = 0.0
 var _spot_cooldown: float = 0.0
 var _spot_target: Node3D = null
-var _phone_mesh: MeshInstance3D = null
+var hold := PedHold.new() # phone, umbrella and bench seat: looks only
 ## Movement chosen this tick by _decide_motion, applied by PedMotion.
 var _m_dir := Vector3.ZERO
 var _m_spd := 0.0
@@ -111,7 +111,6 @@ var _stuck_from := Vector3.ZERO
 var _stuck_accum := 0.0
 var _dodge_speed := 6.8
 var _kerb_return := false
-var _umbrella: Node3D = null
 var reroutes := 0 # tests read this
 var _flee_check_t := 0.0
 var _flee_dir := Vector3.ZERO
@@ -167,16 +166,12 @@ func _build_visual(kind: String, skin: int, shirt_hex: int, pants_hex: int, hat_
 func use_model(kind: String) -> void:
 	if kind == model_kind or not is_civilian or _visual == null:
 		return
-	var had_phone := _phone_on
-	if _phone_mesh != null and is_instance_valid(_phone_mesh) and _visual.is_ancestor_of(_phone_mesh):
-		_phone_mesh = null
 	remove_child(_visual)
 	_visual.queue_free()
 	var skins := [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524]
 	var shirts := [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0x7c3aed, 0x334155, 0xec4899]
 	_build_visual(kind, skins[rng.randi() % skins.size()], shirts[rng.randi() % shirts.size()], 0x1f2937, -1)
-	if had_phone:
-		_set_phone_visible(true, _phone_ear)
+	hold.new_body(self)
 
 
 func _apply_npc_shadow_hierarchy(root: Node) -> void:
@@ -249,8 +244,7 @@ func reset_pooled_state() -> void:
 	_kerb_return = false
 	reroutes = 0
 	_flee_check_t = 0.0
-	if _umbrella != null:
-		_umbrella.visible = false
+	hold.clear()
 	sense_cooldown_until = 0.0
 	close_stand_t = 0.0
 	crossings_done = 0
@@ -478,41 +472,9 @@ func _end_spotting() -> void:
 	if memory.role != &"call" and memory.role != &"film":
 		_set_phone_visible(false)
 
-const PHONE_IN_HAND := Vector3(0.0, 0.0, 0.04) # on the hand marker, slightly forward of the palm
-var _phone_on := false
-var _phone_ear := false
 
 func _set_phone_visible(show: bool, at_ear := false) -> void:
-	_phone_on = show
-	_phone_ear = show and at_ear
-	if show:
-		# In the right hand, never floating in front of the chest. A model without a hand
-		# bone shows no phone until the PC's phone poses land.
-		var limbs: Dictionary = _visual.get_meta("limbs", {}) as Dictionary if _visual != null else {}
-		var hand := limbs.get("armR", null) as Node3D
-		if hand == null or not (hand.get_parent() is BoneAttachment3D):
-			if _phone_mesh != null and is_instance_valid(_phone_mesh):
-				_phone_mesh.visible = false
-			return
-		if _phone_mesh == null or not is_instance_valid(_phone_mesh):
-			_phone_mesh = MeshInstance3D.new()
-			_phone_mesh.name = "SpotterPhone"
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.075, 0.14, 0.014)
-			var mat := StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = Color(0.75, 0.92, 1.0)
-			mat.emission_enabled = true
-			mat.emission = Color(0.65, 0.88, 1.0)
-			mat.emission_energy_multiplier = 2.6
-			bm.material = mat
-			_phone_mesh.mesh = bm
-			_phone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_phone_mesh.position = PHONE_IN_HAND
-			StaffProps.attach_to_hand(_visual, model_kind, _phone_mesh)
-		_phone_mesh.visible = true
-	elif _phone_mesh != null and is_instance_valid(_phone_mesh):
-		_phone_mesh.visible = false
+	hold.show_phone(self, show, at_ear)
 
 func _check_car_spotter() -> void:
 	if not is_civilian or _state != PedState.PATROL or _flee_timer > 0.0 or _dodge_timer > 0.0:
@@ -566,11 +528,11 @@ func request_bark(event: StringName) -> bool:
 
 ## True while the phone is out (tests read this).
 func phone_visible() -> bool:
-	return _phone_on
+	return hold.phone_on
 
 
 func phone_at_ear() -> bool:
-	return _phone_ear
+	return hold.phone_at_ear
 
 
 func alert_flee(threat_pos: Vector3) -> void:

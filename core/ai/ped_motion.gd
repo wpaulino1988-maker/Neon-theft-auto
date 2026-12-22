@@ -89,6 +89,7 @@ static func _animate(a: PedestrianAgent, delta: float) -> void:
 				Human.animate_clip(a._visual, a.hold_pose, fposmod(a._anim_elapsed_total * HOLD_POSE_RATE, TAU), a._anim_elapsed)
 			else:
 				Human.animate_pedestrian(a._visual, a._phase, actual, a._formal_walk, a._anim_elapsed)
+			a.hold.apply(a, a._anim_elapsed)
 			a._anim_elapsed = 0.0
 			a._rest_settled = false
 	else:
@@ -111,10 +112,12 @@ static func _settle_or_stride(a: PedestrianAgent, moving: bool, dt := 0.0) -> vo
 			a._rest_settled = true
 			var pose: Array = a.hold_pose if not a.hold_pose.is_empty() else Human.Gaits.IDLE_LOOP
 			Human.animate_clip(a._visual, pose, 0.0, REST_SNAP_S)
+			a.hold.apply(a, REST_SNAP_S)
 		return
 	a._rest_settled = false
 	if dt > 0.0:
 		Human.animate_clip(a._visual, Human.Gaits.WALK_LOOP, a._phase, REST_SNAP_S)
+		a.hold.apply(a, REST_SNAP_S)
 
 
 ## Far tier: move by position along dir, following the walk floor. Returns false when the

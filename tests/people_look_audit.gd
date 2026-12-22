@@ -59,7 +59,7 @@ func _static_part() -> void:
 
 	# Phone flags without a hand bone: out in logic, never a floating box.
 	p._set_phone_visible(true, true)
-	var floating := p._phone_mesh != null and p._phone_mesh.visible
+	var floating := p.hold.phone != null and p.hold.phone.visible and HumanArm.of(p._visual, 0) == null
 	_check(p.phone_visible() and p.phone_at_ear() and not floating, "a call shows no floating phone when the model has no hand to hold it")
 	p._set_phone_visible(false)
 	_check(not p.phone_visible() and not p.phone_at_ear(), "putting the phone away clears it")
