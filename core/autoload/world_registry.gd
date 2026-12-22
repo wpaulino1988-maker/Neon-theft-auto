@@ -318,7 +318,9 @@ func get_water_height_at(world_pos: Vector3) -> float:
 	if not is_finite(flat):
 		return flat
 	var depth := flat - get_terrain_height(world_pos.x, world_pos.z)
-	var t := float(Time.get_ticks_msec()) * 0.001
+	# Physics time, not the wall clock: on a slow frame the two drift apart, and a boat then met
+	# waves that jumped ahead of it (and the boat audits changed from run to run).
+	var t := float(Engine.get_physics_frames()) / float(Engine.physics_ticks_per_second)
 	return flat + WaterWaves.height_at(world_pos, t, sea_state, depth)
 
 

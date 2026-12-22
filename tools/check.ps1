@@ -65,18 +65,30 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
     $errTask = $proc.StandardError.ReadToEndAsync()
 
     $peakBytes = [long]0
+    $engine = $null  # *_console.exe is only a launcher: measure the engine it starts
     while (-not $proc.WaitForExit(100)) {
         try {
-            $proc.Refresh()
-            if ($proc.PeakWorkingSet64 -gt $peakBytes) { $peakBytes = $proc.PeakWorkingSet64 }
+            if (-not $engine) {
+                $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($proc.Id) AND Name LIKE 'Godot%'" | Select-Object -First 1
+                if ($child) { $engine = Get-Process -Id $child.ProcessId -ErrorAction SilentlyContinue }
+            }
+            $probe = if ($engine) { $engine } else { $proc }
+            $probe.Refresh()
+            if ($probe.PeakWorkingSet64 -gt $peakBytes) { $peakBytes = $probe.PeakWorkingSet64 }
         } catch {}
         if ($sw.Elapsed.TotalSeconds -ge $limitSec) {
-            try { $proc.Kill() } catch {}
+            try { $proc.Kill(); [void]$proc.WaitForExit(5000) } catch {}
             $sw.Stop()
             $elapsed = [math]::Round($sw.Elapsed.TotalSeconds, 2)
             $peakMb = [math]::Round($peakBytes / 1MB, 1)
             try { $proc.Dispose() } catch {}
             Write-Host "FAIL [$Label]: TIMEOUT after ${limitSec}s (${elapsed}s, peak ${peakMb}MB)"
+            try {
+                if ([System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($outTask, $errTask), 5000)) {
+                    $lines = @(($outTask.Result + "`n" + $errTask.Result) -split "\r?\n" | Where-Object { $_ })
+                    @($lines | Select-String "^FAIL\b|SCRIPT ERROR|Assertion failed|Parse Error" | Select-Object -First 10) + @($lines | Select-Object -Last 10) | ForEach-Object { Write-Host "  $_" }
+                }
+            } catch {}
             return $false
         }
     }
@@ -102,7 +114,9 @@ function Invoke-GodotHeadless([string[]]$ArgsList, [string]$Label) {
         return $false
     }
     if ($markerName -and -not ($allLines -match "^PASS $markerName\b")) {
-        Write-Host "FAIL [$Label] missing the 'PASS $markerName' line (the audit stopped before its end)"
+        Write-Host "FAIL [$Label] no 'PASS $markerName' line (it failed, or stopped before its end)"
+        # Its own FAIL line is on stdout, which the last lines (stderr) would hide.
+        $allLines | Select-String -Pattern "^FAIL\b|Assertion failed" | Select-Object -First 5 | ForEach-Object { Write-Host "  $($_.Line)" }
         $allLines | Select-Object -Last 10 | ForEach-Object { Write-Host "  $_" }
         return $false
     }

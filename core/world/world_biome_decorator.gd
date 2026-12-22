@@ -76,6 +76,17 @@ var _lamp_colors: Array[Color] = []
 var _lamp_energy := PackedFloat32Array()
 var _spot_pool: Array[SpotLight3D] = []
 var _light_accum: float = 0.0
+# Index range of the synthetic boulevard seeds from _collect_urban_lamp_positions().
+var _seed_from: int = 0
+var _seed_to: int = 0
+# Candidates the pool picks from: own lamps + real streetlamp poles (StreetLampRegistry).
+var _cand_pos := PackedVector3Array()
+var _cand_colors: Array[Color] = []
+var _cand_energy := PackedFloat32Array()
+var _cand_rev: int = -1
+var _cand_age: float = 0.0
+const STREET_LAMP_ENERGY := 18.0 # lens ~7.5 m up, spot_range 20
+const SEED_SUPPRESS_RADIUS := 40.0 # drop a synthetic seed when a real pole is this close
 var _terrain: IslandTerrain3D = null
 var _world_ref: Node = null
 var _atmo_ref: Node = null
@@ -307,7 +318,10 @@ func rebuild() -> void:
 	_populate_vice_beach_and_coast(rng)
 	_populate_highlands_and_wilderness(rng)
 	_populate_riverbanks_and_road_corridors(rng)
+	_seed_from = _lamp_positions.size()
 	_collect_urban_lamp_positions()
+	_seed_to = _lamp_positions.size()
+	_cand_rev = -1
 	_commit_batches()
 
 func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
@@ -637,28 +651,69 @@ func _setup_night_light_pool() -> void:
 		add_child(sp)
 		_spot_pool.append(sp)
 
+## Merges own lamps with real streetlamp poles. Synthetic seeds near a real pole are dropped,
+## so the 6 lights land under poles the player can see instead of mid-intersection.
+func _rebuild_candidates() -> void:
+	var street_pos := PackedVector3Array()
+	var street_cols: Array[Color] = []
+	StreetLampRegistry.collect_world(street_pos, street_cols)
+	_cand_pos = PackedVector3Array()
+	_cand_colors.clear()
+	_cand_energy = PackedFloat32Array()
+	var r2 := SEED_SUPPRESS_RADIUS * SEED_SUPPRESS_RADIUS
+	for i in _lamp_positions.size():
+		var p := _lamp_positions[i]
+		if i >= _seed_from and i < _seed_to:
+			var covered := false
+			for s in street_pos:
+				if Vector2(s.x - p.x, s.z - p.z).length_squared() < r2:
+					covered = true
+					break
+			if covered:
+				continue
+		_cand_pos.append(p)
+		_cand_colors.append(_lamp_colors[i])
+		_cand_energy.append(_lamp_energy[i])
+	for i in street_pos.size():
+		_cand_pos.append(street_pos[i] + Vector3(0.0, -0.15, 0.0))
+		_cand_colors.append(street_cols[i])
+		_cand_energy.append(STREET_LAMP_ENERGY)
+	_cand_rev = StreetLampRegistry.revision()
+	_cand_age = 0.0
+
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint() or _spot_pool.is_empty() or _lamp_positions.is_empty():
+	if Engine.is_editor_hint() or _spot_pool.is_empty():
 		return
 	_light_accum += delta
 	if _light_accum < 0.5:
 		return
+	_cand_age += _light_accum
 	_light_accum = 0.0
 	if _atmo_ref == null or not is_instance_valid(_atmo_ref):
 		_atmo_ref = get_tree().get_first_node_in_group(&"world_atmosphere")
 	var night := 0.0
 	if _atmo_ref != null and _atmo_ref.has_method("get_world_night"):
 		night = float(_atmo_ref.call("get_world_night"))
+	var intensity := smoothstep(0.18, 0.55, night)
+	for n in get_tree().get_nodes_in_group(&"service_wall_spot"):
+		var wall_spot := n as SpotLight3D
+		wall_spot.visible = intensity > 0.0
+		wall_spot.light_energy = DistrictServiceDressing.LAMP_ENERGY * intensity
 	if night < 0.18:
 		for sp in _spot_pool:
 			sp.visible = false
+		return
+	# Chunks register before they enter the tree, so also refresh every few seconds.
+	if _cand_rev != StreetLampRegistry.revision() or _cand_age > 4.0:
+		_rebuild_candidates()
+	if _cand_pos.is_empty():
 		return
 	var vp := get_viewport()
 	var cam := vp.get_camera_3d() if vp != null else null
 	if cam == null:
 		return
 	var focus := cam.global_position
-	var n_lamps := _lamp_positions.size()
+	var n_lamps := _cand_pos.size()
 	var best_idx: PackedInt32Array = PackedInt32Array()
 	var best_d2: PackedFloat32Array = PackedFloat32Array()
 	best_idx.resize(NIGHT_LIGHT_POOL_SIZE)
@@ -667,7 +722,7 @@ func _process(delta: float) -> void:
 		best_idx[k] = -1
 		best_d2[k] = 1e12
 	for i in n_lamps:
-		var d2 := focus.distance_squared_to(_lamp_positions[i])
+		var d2 := focus.distance_squared_to(_cand_pos[i])
 		if d2 > 95.0 * 95.0 or d2 >= best_d2[NIGHT_LIGHT_POOL_SIZE - 1]:
 			continue
 		var slot := NIGHT_LIGHT_POOL_SIZE - 1
@@ -677,14 +732,13 @@ func _process(delta: float) -> void:
 			slot -= 1
 		best_d2[slot] = d2
 		best_idx[slot] = i
-	var intensity := smoothstep(0.18, 0.55, night)
 	for k in NIGHT_LIGHT_POOL_SIZE:
 		var sp := _spot_pool[k]
 		var idx := best_idx[k]
 		if idx < 0:
 			sp.visible = false
 		else:
-			sp.global_position = _lamp_positions[idx]
-			sp.light_color = _lamp_colors[idx]
-			sp.light_energy = intensity * _lamp_energy[idx]
+			sp.global_position = _cand_pos[idx]
+			sp.light_color = _cand_colors[idx]
+			sp.light_energy = intensity * _cand_energy[idx]
 			sp.visible = true

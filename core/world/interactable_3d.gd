@@ -25,7 +25,6 @@ const ACT_CAR_WASH: StringName = &"car_wash"
 		trigger_radius = maxf(0.5, v)
 		_sync_shape()
 @export var enabled := true
-@export var cooldown_sec := 0.0
 
 var _shape: CollisionShape3D
 var _cooldown_until_ms := 0

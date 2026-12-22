@@ -160,6 +160,8 @@ func _create_animal(species: String) -> Node:
 				if mat != null:
 					mat.vertex_color_use_as_albedo = true
 					mat.albedo_color = Color.WHITE
+			if mi.mesh != null:
+				_show_plain_colours(mi.mesh)
 			var vol: float = mi.mesh.get_aabb().get_volume() if mi.mesh != null else 0.0
 			if vol > best_vol:
 				best_vol = vol
@@ -174,6 +176,15 @@ func _create_animal(species: String) -> Node:
 	inst.set_meta("_anim_paused", false)
 	return inst
 
+
+## The sheep, cow and pug files give their plain body colours zero opacity, which cut most of the
+## animal away. A colour with no texture is meant to be solid.
+static func _show_plain_colours(mesh: Mesh) -> void:
+	for s in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(s) as StandardMaterial3D
+		if mat != null and mat.albedo_texture == null and mat.albedo_color.a < 0.01:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.albedo_color.a = 1.0
 
 func _set_animal_shadow(a: Node3D, enabled: bool) -> void:
 	if (a.get_meta("_shadow_on", true) == true) == enabled:

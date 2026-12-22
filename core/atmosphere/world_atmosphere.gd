@@ -132,7 +132,7 @@ func _ensure_nodes() -> void:
 	_env.volumetric_fog_enabled = want_volfog
 	_last_volfog_want = want_volfog
 	_volfog_want_initialized = true
-	_env.volumetric_fog_density = lerpf(0.0010, 0.014, storm_intensity)
+	_env.volumetric_fog_density = _storm_fog_density()
 	_env.volumetric_fog_anisotropy = 0.65
 	_env.volumetric_fog_length = 180.0 if is_high else 110.0
 	_env.volumetric_fog_detail_spread = 2.0
@@ -337,7 +337,7 @@ func _apply_blended(hours: float, weather: String) -> void:
 		_env.volumetric_fog_enabled = want_volfog
 		_last_volfog_want = want_volfog
 		_volfog_want_initialized = true
-	_env.volumetric_fog_density = lerpf(0.0010, 0.014, storm_intensity)
+	_env.volumetric_fog_density = _storm_fog_density()
 	_env.volumetric_fog_anisotropy = 0.65
 	_env.ambient_light_energy = lerpf(0.14, 0.38, day_amt) * lerpf(1.0, 0.72, storm_intensity)
 	var cur_quality := _get_quality_preset()
@@ -353,6 +353,11 @@ func set_wetness(value: float) -> void:
 
 func get_wetness() -> float:
 	return wetness
+
+## One formula for every caller: two of them disagreed, so the fog jumped at storm edges.
+## The thinner one (Will, 2026-12-22).
+func _storm_fog_density() -> float:
+	return lerpf(0.0010, 0.014, storm_intensity)
 
 func get_world_night() -> float:
 	return clampf(1.0 - _day_amt, 0.0, 1.0)
@@ -385,7 +390,7 @@ func set_storm_intensity(intensity: float, overcast_blend: float = -1.0) -> void
 			_env.volumetric_fog_enabled = want_volfog
 			_last_volfog_want = want_volfog
 			_volfog_want_initialized = true
-		_env.volumetric_fog_density = lerpf(0.002, 0.018, storm_intensity)
+		_env.volumetric_fog_density = _storm_fog_density()
 		_env.volumetric_fog_anisotropy = 0.65
 	if _sun != null:
 		var storm_moon_dim := 1.0 - clampf((storm_intensity - 0.3) / 0.7, 0.0, 1.0) * 0.45

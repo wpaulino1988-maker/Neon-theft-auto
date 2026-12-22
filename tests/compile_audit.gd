@@ -5,7 +5,7 @@ extends Node
 ## Godot finds. This loads every .gd and every .tscn outside addons/ and .godot/
 ## and fails on any that does not load or cannot be instantiated.
 
-const SKIP_DIRS := ["res://.godot", "res://addons", "res://build", "res://.git", "res://android"]
+const SKIP_DIRS := ["res://.godot", "res://addons", "res://build", "res://.git", "res://.claude", "res://android"]
 
 var _failures: PackedStringArray = PackedStringArray()
 var _scripts := 0

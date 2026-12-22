@@ -196,38 +196,58 @@ func rebuild() -> void:
 			pinned.resize(n_pts)
 			var snap_pad := half_w + 1.5 + trim_start_m
 			var blend_pad := half_w + 14.0
+			# Only the segments near this road can affect it: collect them once, in order.
+			var lo := Vector2(INF, INF)
+			var hi := Vector2(-INF, -INF)
+			for p in pts:
+				var g := to_global(p)
+				lo = lo.min(Vector2(g.x, g.z))
+				hi = hi.max(Vector2(g.x, g.z))
+			var seg_a := PackedVector3Array()
+			var seg_b := PackedVector3Array()
+			var seg_hw := PackedFloat64Array()
+			for ref_var: Variant in ref_splines:
+				var rs := ref_var as RoadSpline3D
+				if rs == null or rs == self or rs.baked_surface_pts.size() < 2:
+					continue
+				var rpts: PackedVector3Array = rs.baked_surface_pts
+				var ref_hw := rs.road_width * 0.5
+				var reach := ref_hw + blend_pad
+				for j in range(rpts.size() - 1):
+					var a := rpts[j]
+					var b := rpts[j + 1]
+					if maxf(a.x, b.x) + reach < lo.x or minf(a.x, b.x) - reach > hi.x or maxf(a.z, b.z) + reach < lo.y or minf(a.z, b.z) - reach > hi.y:
+						continue
+					seg_a.append(a)
+					seg_b.append(b)
+					seg_hw.append(ref_hw)
 			for i in range(n_pts):
 				var gp_i := to_global(pts[i])
 				var best_d := 1e9
 				var best_y := 0.0
-				for ref_var: Variant in ref_splines:
-					var rs := ref_var as RoadSpline3D
-					if rs == null or rs == self or rs.baked_surface_pts.size() < 2:
-						continue
-					var rpts: PackedVector3Array = rs.baked_surface_pts
-					var r_hw := rs.road_width * 0.5
+				for k in seg_a.size():
+					var a := seg_a[k]
+					var b := seg_b[k]
+					var r_hw := seg_hw[k]
 					var eff_blend := r_hw + blend_pad
-					for j in range(rpts.size() - 1):
-						var a := rpts[j]
-						var b := rpts[j + 1]
-						var min_x := minf(a.x, b.x) - eff_blend
-						var max_x := maxf(a.x, b.x) + eff_blend
-						var min_z := minf(a.z, b.z) - eff_blend
-						var max_z := maxf(a.z, b.z) + eff_blend
-						if gp_i.x < min_x or gp_i.x > max_x or gp_i.z < min_z or gp_i.z > max_z:
-							continue
-						var abx := b.x - a.x
-						var abz := b.z - a.z
-						var denom := abx * abx + abz * abz
-						var t := 0.0
-						if denom > 0.0001:
-							t = clampf(((gp_i.x - a.x) * abx + (gp_i.z - a.z) * abz) / denom, 0.0, 1.0)
-						var dx := gp_i.x - (a.x + abx * t)
-						var dz := gp_i.z - (a.z + abz * t)
-						var d := sqrt(dx * dx + dz * dz) - r_hw
-						if d < best_d:
-							best_d = d
-							best_y = lerpf(a.y, b.y, t)
+					var min_x := minf(a.x, b.x) - eff_blend
+					var max_x := maxf(a.x, b.x) + eff_blend
+					var min_z := minf(a.z, b.z) - eff_blend
+					var max_z := maxf(a.z, b.z) + eff_blend
+					if gp_i.x < min_x or gp_i.x > max_x or gp_i.z < min_z or gp_i.z > max_z:
+						continue
+					var abx := b.x - a.x
+					var abz := b.z - a.z
+					var denom := abx * abx + abz * abz
+					var t := 0.0
+					if denom > 0.0001:
+						t = clampf(((gp_i.x - a.x) * abx + (gp_i.z - a.z) * abz) / denom, 0.0, 1.0)
+					var dx := gp_i.x - (a.x + abx * t)
+					var dz := gp_i.z - (a.z + abz * t)
+					var d := sqrt(dx * dx + dz * dz) - r_hw
+					if d < best_d:
+						best_d = d
+						best_y = lerpf(a.y, b.y, t)
 				if best_d <= blend_pad:
 					var local_ref_y := to_local(Vector3(gp_i.x, best_y, gp_i.z)).y
 					if best_d <= snap_pad:

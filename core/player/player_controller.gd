@@ -252,6 +252,9 @@ func bail_out_into_water(v: Node3D) -> bool:
 	return false
 
 func _reset_knockdown_state() -> void:
+	# An interrupted climb must not finish later and pull the player back to the old ledge.
+	is_mantling = false
+	_mantle_helper.is_mantling = false
 	is_knocked_down = false
 	_knockdown_timer = 0.0
 	_knockdown_vel = Vector3.ZERO
@@ -617,7 +620,7 @@ func _scan_vehicle_interactable() -> void:
 			if col is Interactable3D and (col as Interactable3D).enabled:
 				_nearby_interactable = col as Interactable3D
 				var key_lbl: String = InputManager.action_label("interact")
-				new_prompt = "[%s] %s" % [key_lbl, _nearby_interactable.prompt_text]
+				new_prompt = "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
 				break
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt
@@ -653,7 +656,7 @@ func _scan_interactions() -> void:
 			if col is Interactable3D and (col as Interactable3D).enabled:
 				_nearby_interactable = col as Interactable3D
 				var key_lbl: String = InputManager.action_label("interact")
-				var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.prompt_text]
+				var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
 				new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
 				break
 
@@ -796,14 +799,6 @@ func _exit_ground(v: Node3D, cand: Vector3, dry_only: bool) -> Vector3:
 func _exit_spot_grounded(spot: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.3, spot + Vector3.DOWN * (EXIT_MAX_DROP_M + 0.3), PhysicsLayers.WORLD_SOLID)
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
-
-## Deprecated wrapper kept for backwards compatibility; use serialize_state().
-func get_save_state() -> Dictionary:
-	return serialize_state()
-
-## Deprecated wrapper kept for backwards compatibility; use deserialize_state().
-func apply_save_state(d: Dictionary) -> void:
-	deserialize_state(d)
 
 func serialize_state() -> Dictionary:
 	# Vehicles aren't saved, so a save made while seated stores where the player would stand

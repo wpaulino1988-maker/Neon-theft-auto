@@ -23,7 +23,12 @@ func _ready() -> void:
 func ensure_buses_and_effects() -> void:
 	var ambient_idx := _ensure_bus(BUS_AMBIENT)
 	var vehicle_idx := _ensure_bus(BUS_VEHICLE)
-	_ensure_bus(BUS_WORLD_SFX)
+	var world_sfx_idx := _ensure_bus(BUS_WORLD_SFX)
+	# Tyres, splashes and wind follow Vehicle Volume, wildlife follows SFX Volume.
+	if AudioServer.get_bus_index(&"Vehicles") >= 0:
+		AudioServer.set_bus_send(vehicle_idx, &"Vehicles")
+	if AudioServer.get_bus_index(&"SFX") >= 0:
+		AudioServer.set_bus_send(world_sfx_idx, &"SFX")
 
 	_vehicle_reverb = null
 	_vehicle_lowpass = null

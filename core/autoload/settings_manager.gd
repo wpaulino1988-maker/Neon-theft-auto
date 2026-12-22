@@ -50,8 +50,12 @@ func apply_all() -> void:
 	Gamepad.set_haptics(haptics_enabled)
 	changed.emit()
 
+var _adapter_name := "" # never changes while running; pedestrians and police ask every tick
+
 func get_effective_quality() -> String:
-	return GraphicsPresetRules.resolve_quality(graphics_quality, RenderingServer.get_video_adapter_name())
+	if _adapter_name.is_empty():
+		_adapter_name = RenderingServer.get_video_adapter_name()
+	return GraphicsPresetRules.resolve_quality(graphics_quality, _adapter_name)
 
 func _apply_display() -> void:
 	if DisplayServer.get_name() == "headless":

@@ -6,7 +6,11 @@ extends RefCounted
 
 static func kill_sidecar(mod: VoiceNpcModule) -> void:
 	if mod._sidecar_pid > 0:
-		if OS.kill(mod._sidecar_pid) != OK:
+		# /T also ends the llama-server it started: OS.kill never lets the sidecar clean up, which
+		# left the loaded model in memory.
+		var tree_killed: bool = OS.get_name() == "Windows" \
+			and OS.execute("taskkill", ["/PID", str(mod._sidecar_pid), "/T", "/F"]) == 0
+		if not tree_killed and OS.kill(mod._sidecar_pid) != OK:
 			push_warning("VoiceNpcModule: could not stop voice sidecar pid %d" % mod._sidecar_pid)
 		mod._sidecar_pid = -1
 	mod.sidecar_ready = false
@@ -26,6 +30,9 @@ static func on_health_checked(mod: VoiceNpcModule, ok: bool, info: Dictionary) -
 	# Nothing happens on a failed check unless the player turned voice chat on.
 	if not mod.enabled or not mod._voice_activated or mod._confirm_pending:
 		return
+	# A crashed runtime may be started again, at most 3 times.
+	if mod._sidecar_pid > 0 and mod.launch_attempts < 3 and not OS.is_process_running(mod._sidecar_pid):
+		mod._sidecar_pid = -1
 	if not mod.auto_start_sidecar or mod._sidecar_pid > 0 or mod._models.is_downloading():
 		return
 	if mod._models.are_all_models_present():

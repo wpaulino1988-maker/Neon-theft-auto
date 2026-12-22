@@ -11,7 +11,8 @@ static func compute_progress(pos: Vector3, lap: int, next_cp: int, checkpoints: 
 	var idx: int = clampi(next_cp, 0, checkpoints.size() - 1)
 	var d: float = pos.distance_to(checkpoints[idx])
 	var frac: float = clampf(1.0 - d / PROGRESS_NORM_DIST, 0.0, 0.99)
-	return float(lap * checkpoints.size() + idx) + frac
+	# Checkpoint 0 closes the lap, so heading for it is the last sector, not the first.
+	return float(lap * checkpoints.size() + (idx if idx > 0 else checkpoints.size())) + frac
 
 static func compute_position(target_progress: float, other_progresses: Array[float]) -> int:
 	var pos: int = 1

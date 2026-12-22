@@ -76,7 +76,9 @@ function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [in
     $bad = "Could not find type|Failed to load script|Parse Error|Compile Error"
     $keep = @($all | Where-Object { $_ -match "^FPS_GATE|SCRIPT ERROR|resources? still in use|$bad" } | Select-Object -First 40)
     $invalid = @($all | Where-Object { $_ -match $bad }).Count -gt 0
-    return @{ code = $proc.ExitCode; lines = $keep; invalid = $invalid }
+    # The graphics driver refused memory: models lose meshes or materials and every frame logs errors.
+    $gpu = @($all | Where-Object { $_ -match "VkResult error" }).Count
+    return @{ code = $proc.ExitCode; lines = $keep; invalid = $invalid; gpuErrors = $gpu }
 }
 
 # Rescans scripts and imports for the checkout in $Root (headless editor, then quits).

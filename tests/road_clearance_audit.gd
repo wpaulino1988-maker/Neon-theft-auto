@@ -73,9 +73,10 @@ func _ready() -> void:
 	inv.sort()
 	for p in inv:
 		print("INVISIBLE COLLIDER: %s at %s" % [p, str(_invisible[p])])
-	var ok := paths.is_empty() and inv.is_empty()
+	var ok := paths.is_empty() and inv.is_empty() and bodies > 0 and vis_checked > 0
 	print("%s road_clearance_audit: %d solid bodies checked, %d on a road; %d shapes checked, %d invisible, %d under %d MultiMesh batches not verifiable headless" % [
 		"PASS" if ok else "FAIL", bodies, paths.size(), vis_checked, inv.size(), _unverifiable, _unreadable_batches])
+	assert(bodies > 0 and vis_checked > 0, "nothing was checked (%d bodies, %d shapes)" % [bodies, vis_checked])
 	assert(paths.is_empty(), "%d buildings or props stand on a road (see ROAD OVERLAP lines)" % paths.size())
 	assert(inv.is_empty(), "%d solid colliders have nothing visible on them (see INVISIBLE COLLIDER lines)" % inv.size())
 	get_tree().quit(0)

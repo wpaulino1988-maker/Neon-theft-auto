@@ -239,18 +239,19 @@ func _process(delta: float) -> void:
 	var surface: String = str(surface_info["surface"])
 
 	# Position pooled emitters at rear-left & rear-right wheel anchors
-	var left_pos := target.to_global(rear_left_offset)
-	var right_pos := target.to_global(rear_right_offset)
+	# Offsets are for +Z-forward vehicles; cars face -Z, so their rear is at +Z.
+	var fs := -1.0 if target is CarVehicle else 1.0
+	var left_pos := target.to_global(rear_left_offset * Vector3(1.0, 1.0, fs))
+	var right_pos := target.to_global(rear_right_offset * Vector3(1.0, 1.0, fs))
 	_spray_left.global_position = left_pos
 	_spray_right.global_position = right_pos
 	_dust_left.global_position = left_pos
 	_dust_right.global_position = right_pos
 	_smoke_left.global_position = left_pos
 	_smoke_right.global_position = right_pos
-	_nitro_flame.global_position = target.to_global(Vector3(0.0, 0.34, -2.15))
+	_nitro_flame.global_position = target.to_global(Vector3(0.0, 0.34, -2.15 * fs))
 
-	# Project axes (+Z forward in vehicle local space -> -Z backward)
-	var back_dir := -target.global_transform.basis.z
+	var back_dir := -target.global_transform.basis.z * fs
 	back_dir.y = 0.0
 	back_dir = back_dir.normalized() if back_dir.length_squared() > 0.001 else Vector3.BACK
 

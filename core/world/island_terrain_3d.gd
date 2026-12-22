@@ -101,7 +101,6 @@ var _detail_noise: FastNoiseLite
 var _road_grid: Dictionary = {}       # Vector2i -> Array[Dictionary] of {ax, az, ay, bx, bz, by, hw}
 var _road_carving_active := false
 var _chunk_subdivs: PackedInt32Array = PackedInt32Array()
-var _road_chunks: Dictionary = {}
 
 func _ready() -> void:
 	_init_noise()
@@ -261,45 +260,41 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 	var cx := int(floor(x / ROAD_GRID_CELL))
 	var cz := int(floor(z / ROAD_GRID_CELL))
 	var carved := base_h
-	for dz in range(-1, 2):
-		for dx in range(-1, 2):
-			var key := Vector2i(cx + dx, cz + dz)
-			if not _road_grid.has(key):
-				continue
-			var segs: Array = _road_grid[key]
-			for seg: Dictionary in segs:
-				var ax: float = seg["ax"]
-				var az: float = seg["az"]
-				var ay: float = seg["ay"]
-				var bx: float = seg["bx"]
-				var bz: float = seg["bz"]
-				var by: float = seg["by"]
-				var hw: float = seg["hw"]
-				var abx := bx - ax
-				var abz := bz - az
-				var ab_len2 := abx * abx + abz * abz
-				var t := 0.0
-				if ab_len2 > 0.0001:
-					t = clampf(((x - ax) * abx + (z - az) * abz) / ab_len2, 0.0, 1.0)
-				var px := ax + abx * t
-				var pz := az + abz * t
-				var py := lerpf(ay, by, t)
-				var dist := sqrt((x - px) * (x - px) + (z - pz) * (z - pz))
-				var flat_w := hw + CARVE_TRENCH_PAD
-				var outer_w := flat_w + CARVE_BLEND_WIDTH
-				if dist >= outer_w:
-					continue
-				var target_y := py - CARVE_DEPTH
-				if base_h > 0.45:
-					# Keep dry coastal land above ocean surface (0.0m) + wave/foam crest (~0.13m) + swim trigger (0.35m)
-					target_y = maxf(target_y, 0.70)
-				if target_y >= carved:
-					continue
-				if dist <= flat_w:
-					carved = minf(carved, target_y)
-				else:
-					var w := 1.0 - smoothstep(flat_w, outer_w, dist)
-					carved = minf(carved, lerpf(base_h, target_y, w))
+	# Segments are registered in every cell within their carve reach, so one cell is enough.
+	var segs: Array = _road_grid.get(Vector2i(cx, cz), [])
+	for seg: Dictionary in segs:
+		var ax: float = seg["ax"]
+		var az: float = seg["az"]
+		var ay: float = seg["ay"]
+		var bx: float = seg["bx"]
+		var bz: float = seg["bz"]
+		var by: float = seg["by"]
+		var hw: float = seg["hw"]
+		var abx := bx - ax
+		var abz := bz - az
+		var ab_len2 := abx * abx + abz * abz
+		var t := 0.0
+		if ab_len2 > 0.0001:
+			t = clampf(((x - ax) * abx + (z - az) * abz) / ab_len2, 0.0, 1.0)
+		var px := ax + abx * t
+		var pz := az + abz * t
+		var py := lerpf(ay, by, t)
+		var dist := sqrt((x - px) * (x - px) + (z - pz) * (z - pz))
+		var flat_w := hw + CARVE_TRENCH_PAD
+		var outer_w := flat_w + CARVE_BLEND_WIDTH
+		if dist >= outer_w:
+			continue
+		var target_y := py - CARVE_DEPTH
+		if base_h > 0.45:
+			# Keep dry coastal land above ocean surface (0.0m) + wave/foam crest (~0.13m) + swim trigger (0.35m)
+			target_y = maxf(target_y, 0.70)
+		if target_y >= carved:
+			continue
+		if dist <= flat_w:
+			carved = minf(carved, target_y)
+		else:
+			var w := 1.0 - smoothstep(flat_w, outer_w, dist)
+			carved = minf(carved, lerpf(base_h, target_y, w))
 	return carved
 
 func _carve_from_sibling_roads() -> void:
@@ -355,7 +350,6 @@ func carve_road_corridors(splines: Array) -> void:
 	_ensure_chunk_subdivs()
 	for ckey: Vector2i in dirty_chunks.keys():
 		if ckey.x >= 0 and ckey.x < CHUNKS_PER_AXIS and ckey.y >= 0 and ckey.y < CHUNKS_PER_AXIS:
-			_road_chunks[ckey] = true
 			_chunk_subdivs[ckey.y * CHUNKS_PER_AXIS + ckey.x] = _classify_chunk_subdiv(ckey.x, ckey.y, true)
 
 	var terrain_mat := Build.terrain_mat()
@@ -477,7 +471,6 @@ func rebuild() -> void:
 	for ch in get_children():
 		ch.queue_free()
 
-	_road_chunks.clear()
 	_ensure_chunk_subdivs()
 	for cz in CHUNKS_PER_AXIS:
 		for cx in CHUNKS_PER_AXIS:

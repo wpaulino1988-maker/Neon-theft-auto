@@ -241,7 +241,7 @@ func _audit_barks_offline(mod: Node, pawn: Node3D) -> void:
 	mod.set("_bark_cd", 0.0)
 	mod.call("trigger_npc_bark", clerk, "store_browse")
 	mod.set("_bark_cd", 0.0)
-	mod.call("_on_interaction_triggered", &"rob_store", {})
+	mod.call("_on_interaction_triggered", null, null, &"rob_store")
 	_check(_counter(bridge, "bark_request_count") == 0, "staff action barks must not ask the local AI")
 	_check(_barks_played == 3, "staff action barks must play ready-made lines (played %d)" % _barks_played)
 	clerk.queue_free()
@@ -464,28 +464,28 @@ func _audit_shop_rules(mod: Node, pawn: Node3D) -> void:
 	clerk.name = "RuleClerk"
 	add_child(clerk)
 	clerk.global_position = pawn.global_position + Vector3(1.0, 0.0, 0.0)
-	_setup_talk(mod, clerk, "store_clerk", "shop_a")
+	_setup_talk(mod, clerk, "store_clerk", "speed_shop_a")
 	_check(_allowed(mod).has("discount"), "a first discount today should be allowed")
 	mod.call("_apply_gameplay_consequence", "discount")
-	var mult: float = float(mod.call("get_negotiated_discount_mult", "shop_a"))
+	var mult: float = float(mod.call("get_negotiated_discount_mult", "speed_shop_a"))
 	_check(is_equal_approx(mult, 0.85), "first discount should be 15%% (mult %.2f)" % mult)
-	_setup_talk(mod, clerk, "store_clerk", "shop_a")
+	_setup_talk(mod, clerk, "store_clerk", "speed_shop_a")
 	_check(not _allowed(mod).has("discount"), "a second discount at the same shop the same day must not be allowed")
 	var granted_before: int = _counter(mod, "discounts_granted")
 	mod.call("_apply_gameplay_consequence", "discount")
 	_check(granted_before >= 1 and _counter(mod, "discounts_granted") == granted_before, "a second discount the same day must be refused")
 	var by_shop: Variant = mod.get("_discount_mult_by_shop")
 	if by_shop is Dictionary:
-		(by_shop as Dictionary)["shop_a"] = 0.4
-	_check(float(mod.call("get_negotiated_discount_mult", "shop_a")) >= 0.85, "the discount mult must never drop below 0.85")
+		(by_shop as Dictionary)["speed_shop_a"] = 0.4
+	_check(float(mod.call("get_negotiated_discount_mult", "speed_shop_a")) >= 0.85, "the discount mult must never drop below 0.85")
 	mod.set("_game_day", int(mod.get("_game_day")) + 1)
-	_setup_talk(mod, clerk, "store_clerk", "shop_a")
+	_setup_talk(mod, clerk, "store_clerk", "speed_shop_a")
 	_check(_allowed(mod).has("discount"), "a new in-game day should allow one more discount")
-	_check(float(mod.call("get_negotiated_discount_mult", "shop_a")) == 1.0, "yesterday's discount must not carry into a new day")
+	_check(float(mod.call("get_negotiated_discount_mult", "speed_shop_a")) == 1.0, "yesterday's discount must not carry into a new day")
 
 	# An alarm cannot be talked back: it reports, and the clerk will not talk again.
 	_robbery_reports = 0
-	_setup_talk(mod, clerk, "store_clerk", "shop_a")
+	_setup_talk(mod, clerk, "store_clerk", "speed_shop_a")
 	mod.call("_apply_gameplay_consequence", "alarm")
 	_check(_robbery_reports == 1 and mod.get("_active_npc") == null, "an alarm must report the robbery and end the talk")
 	clerk.add_to_group(&"voice_npc")
@@ -502,7 +502,7 @@ func _audit_shop_rules(mod: Node, pawn: Node3D) -> void:
 	staff.setup(&"counter_clerk", {})
 	add_child(staff)
 	staff.place_at(Vector3(4.0, 0.0, 4.0), 0.0)
-	_setup_talk(mod, staff, "store_clerk", "shop_b")
+	_setup_talk(mod, staff, "store_clerk", "hero_gun_store_b")
 	mod.set("_patience", 1)
 	mod.call("_on_converse_completed", {"reply": "That's it.", "intent": "warn", "patience_delta": -2}, null)
 	_check(mod.get("_active_npc") == null and staff.motion == StaffMotions.HANDS_UP,

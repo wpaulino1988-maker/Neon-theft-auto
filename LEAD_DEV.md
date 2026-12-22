@@ -66,7 +66,20 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 
 ## Open requests (Will, 2026-12-21)
 
-- Will approved the [model integration order](PROJECT_PLAN.md#model-integration-plan). Begin with one Downtown street furniture pilot. Vehicle work requires an explicit release from Will.
+- Will approved the [model integration order](PROJECT_PLAN.md#model-integration-plan). Begin with one Downtown street furniture pilot.
+- Will released vehicle code work (2026-12-22). Looks and handling remain Will's call.
+
+## Decisions (Will, 2026-12-22; built, each waiting for Will to play it)
+
+- The game continues from the most recent save at startup. A fresh session never overwrites a save it has not loaded.
+- Robbed registers show "Locked" with a countdown. The quality menu says when a restart is needed. Mute Audio (F10) is gone from the controls.
+- Sandbox and saved rain drive the real rain and wet roads. Storm fog uses the thinner formula. Service wall lamps are off by day.
+- Tyre spray, dust, smoke and nitro come from the back of cars. Volume sliders cover tyres, wind and wildlife.
+- Police see the player only when some unit really has a clear view; any unit counts, not just the nearest. Roadblock cruisers sit on the road.
+- Cars deep in a red-light queue are waiting, not stuck. Nearby traffic keeps its wheel shadows.
+- NPCs comment on robberies and shop visits. "You're busted" keeps ignoring the 12 s gap between police lines.
+- Discounts promised by gun store staff really apply. Staff at places that charge nothing (diners, gas, pit stops) no longer offer one.
+- `perf_audit` limits: 480,000 triangles for the world without vehicles, 1,500,000 with them, 1,000 MB.
 
 - PC art review uses the Desktop raw library. Will to check the corrected head, pedestrian reactions, staff poses, new buildings and shop photos. Check the remaining model inventory before creating assets.
 - Visual review and Ultra High are ready for Will to try. Compare the same street at noon and night, then check the wet crossing. Keep Ultra High manual and preserve Auto, Low, Medium and High preset budgets.

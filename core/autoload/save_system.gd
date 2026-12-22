@@ -13,8 +13,10 @@ var active_slot: int = 1
 ## Overridable only by headless audits (tests/systems_audit.gd) to isolate real saves.
 var save_dir: String = SAVE_DIR
 var _autosave_t: float = 0.0
+## True once this session has loaded or written active_slot. Until then autosave leaves an
+## existing save alone, so a fresh start can never replace it.
+var _slot_bound := false
 var _last_safe_pos: Vector3 = Vector3(0.0, 3.0, 14.0)
-var _has_last_safe_pos: bool = false
 
 func _ready() -> void:
 	var err: Error = DirAccess.make_dir_recursive_absolute(save_dir)
@@ -27,11 +29,26 @@ func _slot_path(slot: int) -> String:
 func has_save(slot: int) -> bool:
 	return FileAccess.file_exists(_slot_path(slot))
 
-func has_any_save() -> bool:
+## The slot saved most recently, or 0 when there is no save.
+func latest_slot() -> int:
+	var best := 0
+	var best_time := -1
 	for s in range(1, MAX_SLOTS + 1):
 		if has_save(s):
-			return true
-	return false
+			var t := int(FileAccess.get_modified_time(_slot_path(s)))
+			if t > best_time:
+				best_time = t
+				best = s
+	return best
+
+func _may_write_active_slot() -> bool:
+	return _slot_bound or not has_save(active_slot)
+
+## Saves before quitting. Both the window's close button and "Quit to Desktop" use it.
+func save_on_exit() -> void:
+	if GameSession.started and _may_write_active_slot():
+		if not save_slot(active_slot):
+			push_warning("SaveSystem: could not save slot %d on exit" % active_slot)
 
 func get_slot_summary(slot: int) -> String:
 	if not has_save(slot):
@@ -83,13 +100,14 @@ func _is_player_safe_for_autosave() -> bool:
 	if not is_instance_valid(GameSession.player):
 		return false
 	var p: Node3D = GameSession.player
+	if p.get("is_in_vehicle") == true:
+		return true # serialize_state stores a dry on-foot spot (SeatedSaveSpot), even from a boat
 	if p.get("is_swimming") == true:
 		return false
 	if p.get("flight_override") == true:
 		return false
-	if p is CharacterBody3D and p.get("is_in_vehicle") != true:
-		if not (p as CharacterBody3D).is_on_floor():
-			return false
+	if p is CharacterBody3D and not (p as CharacterBody3D).is_on_floor():
+		return false
 	if is_finite(WorldRegistry.get_water_level_at(p.global_position)):
 		return false
 	return true
@@ -152,19 +170,23 @@ func save_slot(slot: int = active_slot) -> bool:
 			if rm_err != OK:
 				push_warning("SaveSystem: failed to remove old save %s (err %d)" % [final_path, rm_err])
 		err = DirAccess.rename_absolute(tmp_path, final_path)
+	_slot_bound = _slot_bound or err == OK
 	return err == OK
 
 func load_slot(slot: int = active_slot) -> bool:
-	active_slot = clampi(slot, 1, MAX_SLOTS)
-	if not has_save(active_slot):
+	var from_slot := clampi(slot, 1, MAX_SLOTS)
+	if not has_save(from_slot):
 		return false
-	var f := FileAccess.open(_slot_path(active_slot), FileAccess.READ)
+	var f := FileAccess.open(_slot_path(from_slot), FileAccess.READ)
 	if f == null:
 		return false
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	f.close()
 	if not (parsed is Dictionary):
 		return false
+	# Only now: a failed load must not point autosave at a save it could not read.
+	active_slot = from_slot
+	_slot_bound = true
 
 	var d: Dictionary = _migrate_to_current(parsed as Dictionary)
 
@@ -231,9 +253,8 @@ func _process(delta: float) -> void:
 		return
 	if _is_player_safe_for_autosave():
 		_last_safe_pos = GameSession.player.global_position
-		_has_last_safe_pos = true
 	_autosave_t += delta
-	if _autosave_t >= AUTOSAVE_INTERVAL:
+	if _autosave_t >= AUTOSAVE_INTERVAL and _may_write_active_slot():
 		if _is_player_safe_for_autosave():
 			_autosave_t = 0.0
 			save_slot(active_slot)
@@ -242,6 +263,5 @@ func _process(delta: float) -> void:
 			_autosave_t = AUTOSAVE_INTERVAL - 5.0
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and GameSession.started:
-		if _is_player_safe_for_autosave() or not _has_last_safe_pos:
-			save_slot(active_slot)
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_on_exit()

@@ -33,12 +33,12 @@ var _blend_overcast: float = 0.0
 var _blend_wind: float = 0.2
 var _wind_velocity: Vector3 = Vector3(3.0, 0.0, 1.5)
 var _local_storm_intensity: float = 0.0
-var _spotlight_scan_accum: float = 0.0
 var _last_pushed_wind_vel: Vector3 = Vector3.INF
 var _last_pushed_wind_str: float = -1.0
 var _last_pushed_storm_int: float = -1.0
 var _last_pushed_overcast: float = -1.0
 var _rng := RandomNumberGenerator.new()
+var _syncing := false # this director is the one changing GameSession.weather
 
 func _ready() -> void:
 	add_to_group(&"weather_director")
@@ -50,6 +50,28 @@ func _ready() -> void:
 	_resolve_atmosphere()
 	_ensure_children()
 	_enter_state(WeatherState.CLEAR, false)
+	if GameSession.weather_changed.connect(_on_session_weather_changed) != OK:
+		push_warning("WeatherDirector: failed to connect weather_changed")
+
+## Weather picked in the sandbox menu or loaded from a save drives the real sky, rain and wet
+## roads. Deferred, because load_slot moves the player after it sets the weather.
+func _on_session_weather_changed(w: String) -> void:
+	if not _syncing:
+		_follow_session_weather.call_deferred(w)
+
+func _follow_session_weather(w: String) -> void:
+	match w:
+		"rain":
+			_enter_state(WeatherState.LOCAL_STORM, true)
+		"overcast":
+			_enter_state(WeatherState.OVERCAST, false)
+		"clear":
+			_enter_state(WeatherState.CLEAR, false)
+		"sunset_haze": # no state of its own, and entering CLEAR would replace the haze
+			current_state = WeatherState.CLEAR
+			_state_timer = max_phase_duration
+			storm_cell.lightning_enabled = false
+			storm_cell.begin_despawn()
 
 func _resolve_atmosphere() -> void:
 	if not atmosphere_path.is_empty():
@@ -126,7 +148,9 @@ func _enter_state(state: WeatherState, snap_storm_near_camera: bool) -> void:
 func _sync_session_weather(weather_name: String) -> void:
 	if _gs != null and str(_gs.get("weather")) != weather_name:
 		if _gs.has_method("set_weather"):
+			_syncing = true
 			_gs.call("set_weather", weather_name)
+			_syncing = false
 
 func _spawn_storm_cell(strength: float, near_camera: bool) -> void:
 	var radius := _rng.randf_range(460.0, 590.0)
@@ -252,14 +276,6 @@ func get_wind_velocity() -> Vector3:
 
 func get_wind_strength() -> float:
 	return _blend_wind
-
-func _boost_spotlights_recursive(node: Node) -> void:
-	if node is SpotLight3D:
-		var spot := node as SpotLight3D
-		if spot.light_volumetric_fog_energy < 1.5:
-			spot.light_volumetric_fog_energy = 2.0
-	for child: Node in node.get_children():
-		_boost_spotlights_recursive(child)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not OS.is_debug_build():

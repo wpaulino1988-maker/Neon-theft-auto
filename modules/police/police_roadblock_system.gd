@@ -75,7 +75,7 @@ static func roadblock_spot(mod: PoliceModule, slot: Transform3D) -> Vector3:
 	var p: Vector3 = slot.origin
 	var w3d := mod.get_world_3d()
 	if w3d == null or w3d.direct_space_state == null:
-		return p + Vector3(0.0, 0.4, 0.0)
+		return p
 	var space := w3d.direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 4.0, p - Vector3.UP * 4.0, PhysicsLayers.WORLD_SOLID)
 	q.collide_with_areas = false
@@ -91,7 +91,7 @@ static func roadblock_spot(mod: PoliceModule, slot: Transform3D) -> Vector3:
 	sq.collide_with_areas = false
 	if not space.intersect_shape(sq, 1).is_empty():
 		return Vector3.INF
-	return ground + Vector3(0.0, 0.4, 0.0)
+	return ground # a parked cruiser never settles, so it goes straight onto the road
 
 
 static func clear_roadblock(mod: PoliceModule) -> void:

@@ -22,7 +22,6 @@ var _weather_fading_out: AudioStreamPlayer = null
 var _weather_tween: Tween = null
 var _engine_player: AudioStreamPlayer
 var _turbo_player: AudioStreamPlayer
-var _jet_player: AudioStreamPlayer
 var _engine_profile: String = ""
 var _cabin_muffle_active: bool = false
 var _cabin_lpf_bus_indices: Array[int] = []
@@ -70,12 +69,6 @@ func _ready() -> void:
 	_turbo_player.volume_db = -40.0
 	add_child(_turbo_player)
 
-	_jet_player = AudioStreamPlayer.new()
-	_jet_player.bus = &"Vehicles"
-	_jet_player.stream = ProceduralAudioSynth.jet_loop(1.2, 0.72)
-	_jet_player.volume_db = -16.0
-	add_child(_jet_player)
-
 	_weather_player = AudioStreamPlayer.new()
 	_weather_player.bus = &"Ambient"
 	_weather_player.volume_db = -22.0
@@ -95,7 +88,7 @@ func _exit_tree() -> void:
 	_voice_limiter.stop_all()
 	if _weather_tween != null:
 		_weather_tween.kill()
-	for p: AudioStreamPlayer in [_ambient_player, _weather_player, _weather_fading_out, _engine_player, _turbo_player, _jet_player]:
+	for p: AudioStreamPlayer in [_ambient_player, _weather_player, _weather_fading_out, _engine_player, _turbo_player]:
 		if p != null and is_instance_valid(p):
 			p.stop()
 			p.stream = null
@@ -573,12 +566,6 @@ func play_exhaust_pop(pitch: float = 1.0) -> void:
 	var s: AudioStream = bank[randi() % bank.size()] as AudioStream
 	play_stream_2d(s, -7.0, pitch * randf_range(0.92, 1.10), &"Vehicles")
 
-func set_engine_loop(active: bool, speed_frac := 0.0) -> void:
-	set_vehicle_engine(active, "car_stock", speed_frac, 0.0)
-
-func set_jet_loop(active: bool, throttle := 0.0) -> void:
-	set_vehicle_engine(active, "plane_jet", throttle, 0.0)
-
 func set_muted(m: bool) -> void:
 	_muted = m
 	AudioServer.set_bus_mute(0, _muted)
@@ -590,7 +577,6 @@ func set_muted(m: bool) -> void:
 		_engine_player.stop()
 		if _turbo_player != null:
 			_turbo_player.stop()
-		_jet_player.stop()
 
 func is_muted() -> bool:
 	return _muted

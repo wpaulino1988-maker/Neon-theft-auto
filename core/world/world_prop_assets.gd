@@ -6,15 +6,36 @@ extends Object
 
 const PROPS_DIR := "res://assets/props_world/"
 const FOLIAGE_SHADER_PATH := "res://shaders/foliage_wind.gdshader"
+const CITY_KIT_PATH := "res://assets/props_env/prop_city_collection_vol1.glb"
+## Parts lifted out of the city kit: asset name -> [node prefixes, width in metres, flags].
+## Widths come from the kit's measured X extents, corrected to real-world size where the kit
+## runs large (shelter 0.75x, drain 0.55x, manhole 0.8x). Flags: "glow" keeps the emissive map
+## (every other part's emissive map is black), "closed" turns back-face culling on.
+const KIT_PARTS := {
+	"city_hydrant": [["FireHydrant_"], 0.42, "closed"],
+	"city_bus_stop": [["BusStop_"], 4.70, ""],
+	"city_bench": [["ParkBenchShort_"], 1.10, "closed"],
+	"city_bench_concrete": [["ConcreteBench_"], 1.15, "closed"],
+	"city_bin_large": [["TrashCanLarge_"], 0.89, "closed"],
+	"city_bin_commercial": [["TrashCommercial_"], 0.60, "closed"],
+	"city_parking_meter": [["ParkingMeter_"], 0.21, "closed"],
+	"city_drain": [["Drain_"], 0.72, ""],
+	"city_manhole": [["Manhole_"], 0.80, ""],
+	"city_post_box": [["PostBox_"], 0.73, "closed"],
+	"city_atm": [["ATM_"], 0.76, "glow"],
+	# Street telecom/signal cabinet: 1.5 m wide (about 1.4 m tall, 0.85 m deep), not the
+	# kit's 2.3 m switchgear size. "cabinet" paints the white texture a weathered grey-green.
+	"city_utility_box": [["Utility_"], 1.50, "closed,cabinet"],
+	"city_crossing_sign": [["Crossing_"], 0.53, ""],
+	# Front-loader with both lids; long axis along Z.
+	"city_dumpster": [["Dumpster_", "LidLeft_", "LidRight_"], 1.44, "closed"],
+}
 
 static var _submesh_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
 static var _foliage_shader: Shader = null
 static var _lamp_shader: Shader = null
 static var _billboard_shader: Shader = null
-
-static func clear_cache() -> void:
-	_submesh_cache.clear()
 
 static func _get_foliage_mat(kind: String) -> Material:
 	var key := "fol:" + kind
@@ -190,19 +211,45 @@ static func _resolve_override_mat(mesh_name: String, base_mat: Material, lamp_co
 
 # Kit exports store multiple props in one scene, offset from its origin.
 # Keep shared meshes and their material slots, then center the chosen part at ground level.
-static func extract_kit_part(root: Node3D, prefix: String, width: float) -> Node3D:
+# Kit materials arrive double-sided with an all-black emissive map on most parts.
+# Shared per source material so MultiMesh batches still merge.
+static func _tune_kit_material(src: Material, flags: String) -> Material:
+	if not (src is StandardMaterial3D):
+		return src
+	var key := "kit:%d:%s" % [src.get_instance_id(), flags]
+	if _mat_cache.has(key):
+		return _mat_cache[key] as Material
+	var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+	if not flags.contains("glow"):
+		m.emission_enabled = false
+	if flags.contains("closed") and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+		m.cull_mode = BaseMaterial3D.CULL_BACK
+	if flags.contains("cabinet"):
+		# Pure white albedo read as a glowing block at noon; real cabinets are painted metal.
+		m.albedo_color = Color(0.56, 0.60, 0.56)
+		m.roughness = 0.7
+	_mat_cache[key] = m
+	return m
+
+static func extract_kit_part(root: Node3D, prefix: Variant, width: float, flags := "") -> Node3D:
+	var prefixes: Array = prefix if prefix is Array else [prefix]
 	var result := Node3D.new()
-	result.name = prefix.trim_suffix("_")
+	result.name = str(prefixes[0]).trim_suffix("_")
 	var bounds := AABB()
-	for node in root.find_children(prefix + "*", "MeshInstance3D", true, false):
+	var found: Array[Node] = []
+	for pre in prefixes:
+		found.append_array(root.find_children(str(pre) + "*", "MeshInstance3D", true, false))
+	for node in found:
 		var source := node as MeshInstance3D
 		if source.mesh == null:
 			continue
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = source.mesh
 		mesh.material_override = source.material_override
-		for surface in source.get_surface_override_material_count():
-			mesh.set_surface_override_material(surface, source.get_surface_override_material(surface))
+		for surface in source.mesh.get_surface_count():
+			var mat := source.get_active_material(surface)
+			if mat != null:
+				mesh.set_surface_override_material(surface, _tune_kit_material(mat, flags))
 		var tf := source.transform
 		var parent := source.get_parent()
 		while parent != root:
@@ -233,18 +280,21 @@ static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.4
 		return _submesh_cache[cache_key] as Array[Dictionary]
 	var out: Array[Dictionary] = []
 	var path := PROPS_DIR + asset_name + ".glb"
-	if asset_name == "city_hydrant":
-		path = "res://assets/props_env/prop_city_collection_vol1.glb"
+	var kit_part: Array = KIT_PARTS.get(asset_name, [])
+	if not kit_part.is_empty():
+		path = CITY_KIT_PATH
 	if not ResourceLoader.exists(path):
 		_submesh_cache[cache_key] = out
 		return out
+	# Do not keep the city kit loaded between parts to save time: on an integrated GPU that ran the
+	# driver out of memory slots (VkResult -10), and police and traffic cars lost their models.
 	var packed := load(path) as PackedScene
 	if packed == null:
 		_submesh_cache[cache_key] = out
 		return out
 	var inst := packed.instantiate()
-	if asset_name == "city_hydrant" and inst is Node3D:
-		var part := extract_kit_part(inst as Node3D, "FireHydrant_", 0.42)
+	if not kit_part.is_empty() and inst is Node3D:
+		var part := extract_kit_part(inst as Node3D, kit_part[0], float(kit_part[1]), str(kit_part[2]))
 		inst.free()
 		inst = part
 	if inst != null:
@@ -263,6 +313,9 @@ static func _collect(node: Node, parent_tf: Transform3D, is_root: bool, lamp_col
 			var sc := mi.mesh.get_surface_count()
 			var base_m: Material = mi.get_active_material(0) if sc > 0 else null
 			var ovr := _resolve_override_mat(str(mi.name), base_m, lamp_color, asset_name)
+			# One override would paint every surface; a multi-material mesh keeps its own materials.
+			if sc > 1 and ovr == base_m and base_m == mi.mesh.surface_get_material(0):
+				ovr = null
 			var is_transparent := str(mi.name).to_lower().contains("glass")
 			var is_lens := str(mi.name).to_lower().contains("lamplens") or str(mi.name).to_lower().contains("billboardsign")
 			out.append({

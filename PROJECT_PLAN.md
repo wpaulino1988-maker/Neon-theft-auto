@@ -4,7 +4,7 @@ Adopted 2026-12-19. Updated 2026-12-20 at main **`9751aef`** by the lead dev rev
 
 ## Model integration plan
 
-Will approved this order on December 21. Start with street furniture in a fresh session. **Vehicle work stays on hold until Will explicitly releases it.** Skip held items when working on independent scenery. The earlier gameplay milestones remain open.
+Will approved this order on December 21. Start with street furniture in a fresh session. Will released vehicle code work on December 22; how the vehicles look and handle stays Will's call. The earlier gameplay milestones remain open.
 
 Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local inventory at `C:\Dev\nta-models.tsv`. Check actual runtime use before adding anything. A missing literal reference can still mean a dynamic spawn. Prefer improving an existing model over making a replacement. Keep source files intact and binary assets local.
 

@@ -3,32 +3,32 @@ spawn	player_start	Player Spawn	downtown	0,3,14	yaw=0	default_start	scenes/main.
 district	downtown	Downtown Financial Core	downtown	0,1.5,0	rad=210.0m	style=downtown;blds=34;ground_y=1.5	scenes/world/districts/district_downtown.tscn
 hero_poi	hero_bank_vault	Metro Reserve Bank	downtown	-34,1.5,-28	yaw=0	cat=interior;node=HeroBankVault	prefabs/buildings/hero_bank_vault.tscn
 hero_poi	hero_parking_garage	Central Ramp Garage	downtown	38,1.5,30	yaw=0	cat=garage;node=HeroParkingGarage	prefabs/buildings/hero_parking_garage.tscn
-hero_poi	speed_shop_volt	Voltwerks Underground Speed Shop	downtown	-38,1.5,28	yaw=180	cat=garage;node=Hero_speed_shop_volt	core/world/district_chunk_3d.gd
+hero_poi	speed_shop_volt	APEXi Speed Shop	downtown	-38,1.5,28	yaw=180	cat=garage;node=Hero_speed_shop_volt	core/world/district_chunk_3d.gd
 district	midtown	Midtown Commercial	midtown	0,1.5,-360	rad=185.0m	style=midtown;blds=28;ground_y=1.5	scenes/world/districts/district_midtown.tscn
 hero_poi	hero_corner_market	24/7 Corner Market	midtown	-28,1.5,-334	yaw=0	cat=shop;node=HeroCornerMarket	prefabs/buildings/hero_corner_market.tscn
 hero_poi	hero_city_diner	Starlight City Diner	midtown	30,1.5,-386	yaw=0	cat=shop;node=HeroCityDiner	prefabs/buildings/hero_city_diner.tscn
 district	arts_neon	Arts & Neon Strip	arts_neon	340,1.5,-180	rad=185.0m	style=neon;blds=30;ground_y=1.5	scenes/world/districts/district_arts_neon.tscn
 hero_poi	hero_nightclub_lounge	Pulse Neon Lounge	arts_neon	310,1.5,-208	yaw=0	cat=interior;node=HeroNightclubLounge	prefabs/buildings/hero_nightclub_lounge.tscn
-hero_poi	speed_shop_kurogane	Kurogane Drift Speed Shop	arts_neon	376,1.5,-208	yaw=0	cat=garage;node=Hero_speed_shop_kurogane	core/world/district_chunk_3d.gd
+hero_poi	speed_shop_kurogane	Drift HQ Speed Shop	arts_neon	376,1.5,-208	yaw=0	cat=garage;node=Hero_speed_shop_kurogane	core/world/district_chunk_3d.gd
 district	civic_oldtown	Civic & Old Town	civic_oldtown	340,2,200	rad=185.0m	style=civic;blds=26;ground_y=2.0	scenes/world/districts/district_civic_oldtown.tscn
 hero_poi	hero_police_precinct	Civic Police Precinct	civic_oldtown	308,2,172	yaw=0	cat=police;node=HeroPolicePrecinct	prefabs/buildings/hero_police_precinct.tscn
 hero_poi	hero_gun_store_east	Ironclad Armory — East	civic_oldtown	374,2,230	yaw=180	cat=gun_store;node=Hero_hero_gun_store_east	core/world/district_chunk_3d.gd
 district	harbor_industrial	Harbor & Industrial Docks	harbor_industrial	-50,1,440	rad=200.0m	style=industrial;blds=22;ground_y=1.0	scenes/world/districts/district_harbor_industrial.tscn
 hero_poi	hero_shipping_warehouse	Harbor Freight Warehouse	harbor_industrial	-88,1,410	yaw=0	cat=interior;node=HeroShippingWarehouse	prefabs/buildings/hero_shipping_warehouse.tscn
-hero_poi	speed_shop_apex	Apex Syndicate Speed Shop	harbor_industrial	-16,1,466	yaw=0	cat=garage;node=HeroAutoGarage	prefabs/buildings/hero_auto_garage.tscn
+hero_poi	speed_shop_apex	HKS Power Speed Shop	harbor_industrial	-16,1,466	yaw=0	cat=garage;node=HeroAutoGarage	prefabs/buildings/hero_auto_garage.tscn
 district	marina_beach	Marina & South Beach	marina_beach	440,0.9,520	rad=175.0m	style=marina;blds=18;ground_y=0.9	scenes/world/districts/district_marina_beach.tscn
 hero_poi	marina_boardwalk	MarinaBoardwalkPoi	marina_beach	464,2.9,556	yaw=0	cat=prefab;node=MarinaBoardwalkPoi	scenes/world/districts/district_marina_beach.tscn
 district	suburbs_east	Eastside Suburbs	suburbs_east	640,4,-80	rad=185.0m	style=suburbs;blds=32;ground_y=4.0	scenes/world/districts/district_suburbs_east.tscn
 hero_poi	eastside_park	EastsideParkPoi	suburbs_east	640,6,-80	yaw=0	cat=prefab;node=EastsideParkPoi	scenes/world/districts/district_suburbs_east.tscn
 district	estates_west	Westside Hillside Estates	estates_west	-560,12,-60	rad=185.0m	style=estates;blds=20;ground_y=12.0	scenes/world/districts/district_estates_west.tscn
 hero_poi	hero_safehouse_villa	Hillside Safehouse Villa	estates_west	-528,12,-86	yaw=0	cat=safehouse;node=HeroSafehouseVilla	prefabs/buildings/hero_safehouse_villa.tscn
-hero_poi	speed_shop_veloce	Veloce Corsa Speed Shop	estates_west	-596,12,-88	yaw=0	cat=garage;node=Hero_speed_shop_veloce	core/world/district_chunk_3d.gd
+hero_poi	speed_shop_veloce	Cusco Speed Shop	estates_west	-596,12,-88	yaw=0	cat=garage;node=Hero_speed_shop_veloce	core/world/district_chunk_3d.gd
 hero_poi	hero_gun_store_west	Ironclad Armory — West	estates_west	-526,12,-30	yaw=180	cat=gun_store;node=Hero_hero_gun_store_west	core/world/district_chunk_3d.gd
 district	highlands	Emerald Highlands	highlands	-520,42,-540	rad=240.0m	style=highlands;blds=0;ground_y=42.0	scenes/world/districts/district_highlands.tscn
 hero_poi	highlands_summit	HighlandsSummitPoi	highlands	-520,58,-540	yaw=0	cat=prefab;node=HighlandsSummitPoi	scenes/world/districts/district_highlands.tscn
 district	airfield	Horizon Regional Airfield	airfield	-560,2,460	rad=235.0m	style=airfield;blds=0;ground_y=2.0	scenes/world/districts/district_airfield.tscn
 hero_poi	hero_airport_hangar	Horizon Airfield Hangar	airfield	-560,2,404	yaw=0	cat=airfield;node=HeroAirportHangar	prefabs/buildings/hero_airport_hangar.tscn
-hero_poi	speed_shop_outlaws	Redline Outlaws Speed Shop	airfield	-604,2,420	yaw=0	cat=garage;node=Hero_speed_shop_outlaws	core/world/district_chunk_3d.gd
+hero_poi	speed_shop_outlaws	Tein Speed Shop	airfield	-604,2,420	yaw=0	cat=garage;node=Hero_speed_shop_outlaws	core/world/district_chunk_3d.gd
 landmark	horizon_motorsport_park	Horizon Motorsport Park	airfield	-560,2.15,210	rx=92m,rz=58m	checkpoints=8	modules/racing/racing_module.gd
 landmark	coastal_ring_highway	Coastal Ring Highway	all	0,1.5,0	rx=740m,rz=700m	width=16m;loop=true	core/world/base_island_world.gd
 landmark	river_bridges	Three Arched River Bridges	west_east	-290,8.7,0	z=-360,0,360	width=14m;span=270m	core/world/base_island_world.gd

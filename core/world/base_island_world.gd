@@ -33,7 +33,8 @@ var _road_samples_2d: Array[Vector2] = []
 func _ready() -> void:
 	_build_arterial_roads()
 	var districts_node := get_node_or_null("Districts")
-	if districts_node != null:
+	# In game _trim_district_sidewalks has already rebuilt every district; only the editor needs this.
+	if Engine.is_editor_hint() and districts_node != null:
 		for ch in districts_node.get_children():
 			if ch is DistrictChunk3D and (ch as DistrictChunk3D).architectural_style == "highlands":
 				(ch as DistrictChunk3D).rebuild()
@@ -609,22 +610,29 @@ static func _is_grid_street(id: String) -> bool:
 func _street_cut_params(run: Array[Vector2], half_w: float, others: Array) -> Array[float]:
 	var params: Array[float] = []
 	var total := _polyline_len_2d(run)
+	var lo := run[0]
+	var hi := run[0]
+	for v in run:
+		lo = lo.min(v)
+		hi = hi.max(v)
+	lo -= Vector2.ONE
+	hi += Vector2.ONE
 	for o: Array in others:
 		var opts: PackedVector2Array = o[0]
-		var o_half: float = o[1]
 		if opts.size() < 2:
 			continue
-		# Interior crossings.
-		var acc := 0.0
-		for i in range(run.size() - 1):
-			var a0 := run[i]
-			var a1 := run[i + 1]
-			var seg_len := a0.distance_to(a1)
-			for j in range(opts.size() - 1):
-				var hit: Variant = Geometry2D.segment_intersects_segment(a0, a1, opts[j], opts[j + 1])
+		# Interior crossings (params are sorted below, so the order here does not matter).
+		for j in range(opts.size() - 1):
+			var b0 := opts[j]
+			var b1 := opts[j + 1]
+			if maxf(b0.x, b1.x) < lo.x or minf(b0.x, b1.x) > hi.x or maxf(b0.y, b1.y) < lo.y or minf(b0.y, b1.y) > hi.y:
+				continue
+			var acc := 0.0
+			for i in range(run.size() - 1):
+				var hit: Variant = Geometry2D.segment_intersects_segment(run[i], run[i + 1], b0, b1)
 				if hit != null:
-					params.append(acc + a0.distance_to(hit as Vector2))
-			acc += seg_len
+					params.append(acc + run[i].distance_to(hit as Vector2))
+				acc += run[i].distance_to(run[i + 1])
 		# Ends already cut onto this road's centreline (a crossing found on an earlier pass;
 		# segment tests miss a point lying exactly on the line).
 		if _dist_to_polyline_2d(run[0], opts) <= 0.5:
@@ -823,9 +831,6 @@ func _is_low_quality() -> bool:
 	if sm != null and sm.has_method("get_effective_quality"):
 		return str(sm.call("get_effective_quality")) == "low"
 	return false
-
-func _dense_road_points() -> Array:
-	return RoadsideStopBuilder.dense_road_points(self)
 
 func _yaw_toward_nearest_road(pos2d: Vector2) -> float:
 	var best_d := 1e12

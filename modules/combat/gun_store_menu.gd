@@ -150,7 +150,7 @@ func _on_cat_selected(idx: int) -> void:
 	for w in _cur_weapons:
 		var wid := str(w["id"])
 		var owned: bool = _combat != null and bool(_combat.is_owned(wid))
-		var tag := "[OWNED]" if owned else "$%d" % int(w.get("price", 500))
+		var tag := "[OWNED]" if owned else "$%d" % _price(int(w.get("price", 500)))
 		_gun_list.add_item("%s — %s" % [str(w["name"]), tag])
 	if not _cur_weapons.is_empty():
 		_gun_list.select(0)
@@ -189,10 +189,13 @@ func _update_preview_and_details() -> void:
 	if owned:
 		_buy_btn.text = "Equip Weapon"
 	else:
-		_buy_btn.text = "Buy & Equip ($%d)" % int(_sel_weapon.get("price", 500))
-	var ap := int(_sel_weapon.get("ammo_price", 60))
+		_buy_btn.text = "Buy & Equip ($%d)" % _price(int(_sel_weapon.get("price", 500)))
+	var ap := _price(int(_sel_weapon.get("ammo_price", 60)))
 	_ammo_btn.text = "Buy Ammo Pack ($%d)" % ap
 	_ammo_btn.disabled = not owned
+
+func _price(base: int) -> int:
+	return _combat.store_price(base) if _combat != null else base
 
 func _on_buy_or_equip() -> void:
 	if _combat == null or _sel_weapon.is_empty():

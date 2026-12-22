@@ -39,6 +39,7 @@ var _cp_beacon: MeshInstance3D = null
 var _rivals: Array[RivalRacerAgent] = []
 var _cleanup_timer := -1.0
 var _ui: RacingUI = null
+var _locked_vehicle: Node3D = null
 
 func _ready() -> void:
 	for c in CrewCatalog.CREWS:
@@ -51,6 +52,8 @@ func _ready() -> void:
 		enabled = SettingsManager.module_racing
 		if _track_root != null:
 			_track_root.visible = enabled
+		if not enabled:
+			_set_start_lock(null)
 	) != OK:
 		push_warning("RacingModule: failed to connect SettingsManager.changed")
 	_build_motorsport_park()
@@ -207,10 +210,20 @@ func start_crew_race(tier_key: String) -> void:
 func _place_player_on_grid(local_offset: Vector3) -> void:
 	if is_instance_valid(GameSession.active_pawn):
 		GameSession.active_pawn.global_position = _checkpoints[0] + local_offset
-		GameSession.active_pawn.rotation = Vector3(0.0, 0.0, 0.0)
+		# The track runs +Z here; cars face -Z, bikes +Z.
+		GameSession.active_pawn.rotation = Vector3(0.0, PI if GameSession.active_pawn is CarVehicle else 0.0, 0.0)
 		if GameSession.active_pawn is RigidBody3D:
 			(GameSession.active_pawn as RigidBody3D).linear_velocity = Vector3.ZERO
 			(GameSession.active_pawn as RigidBody3D).angular_velocity = Vector3.ZERO
+
+## Holds one vehicle's controls for the countdown, and always lets go of the previous one:
+## leaving the car during the countdown used to leave it locked for good.
+func _set_start_lock(v: Node3D) -> void:
+	if is_instance_valid(_locked_vehicle) and _locked_vehicle != v:
+		_locked_vehicle.set("controls_locked", false)
+	_locked_vehicle = v if (v is CarVehicle or v is BikeVehicle) else null
+	if _locked_vehicle != null:
+		_locked_vehicle.set("controls_locked", true)
 
 func spawn_rival_grid(laps: int, ai_spd: float) -> void:
 	cleanup_racers()
@@ -264,7 +277,11 @@ func _compute_player_position() -> int:
 
 func _finish_event() -> void:
 	if event_mode == "crew":
-		var pos := _compute_player_position()
+		# Everyone already home is ahead; the player just crossed the line.
+		var pos := 1
+		for r in _rivals:
+			if is_instance_valid(r) and r.finished:
+				pos += 1
 		var t: Dictionary = RACE_TIERS.get(event_tier, RACE_TIERS["street"])
 		var prize := int(t["prize"])
 		var payout := prize if pos == 1 else ((prize >> 1) if pos == 2 else ((prize >> 2) if pos == 3 else 0))
@@ -312,17 +329,11 @@ func _process(delta: float) -> void:
 			AudioManager.play_sfx("ui_click", -2.0)
 		if _ui != null:
 			_ui.set_countdown(true, str(cur_sec) if cur_sec > 0 else "GO!")
-		if GameSession.active_pawn is CarVehicle:
-			(GameSession.active_pawn as CarVehicle).controls_locked = true
-		elif GameSession.active_pawn is BikeVehicle:
-			(GameSession.active_pawn as BikeVehicle).controls_locked = true
-		elif GameSession.active_pawn is RigidBody3D:
+		_set_start_lock(GameSession.active_pawn)
+		if _locked_vehicle == null and GameSession.active_pawn is RigidBody3D:
 			(GameSession.active_pawn as RigidBody3D).linear_velocity = Vector3.ZERO
 		if _countdown <= 0.0:
-			if GameSession.active_pawn is CarVehicle:
-				(GameSession.active_pawn as CarVehicle).controls_locked = false
-			elif GameSession.active_pawn is BikeVehicle:
-				(GameSession.active_pawn as BikeVehicle).controls_locked = false
+			_set_start_lock(null)
 			for r in _rivals:
 				if is_instance_valid(r):
 					r.frozen = false

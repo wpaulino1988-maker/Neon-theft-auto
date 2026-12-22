@@ -21,9 +21,12 @@ const EXCLUSIVE_CONTEXTS := {
 	"Flight": "flight",
 }
 
+var _bindings_loaded := false
+
 func _ready() -> void:
 	_register_core_actions()
 	load_bindings()
+	_bindings_loaded = true
 	_ensure_ui_pad_bindings()
 	_sync_unprefixed_aliases()
 
@@ -34,7 +37,6 @@ func _register_core_actions() -> void:
 		{"name": "world_map", "label": "World Map", "key": KEY_M, "mouse": 0, "pad": JOY_BUTTON_BACK},
 		{"name": "sandbox_menu", "label": "Sandbox Quick Menu", "key": KEY_P, "mouse": 0, "pad": JOY_BUTTON_DPAD_UP},
 		{"name": "camera_view", "label": "Toggle 1st / 3rd Person", "key": KEY_X, "mouse": 0, "pad": JOY_BUTTON_DPAD_DOWN},
-		{"name": "mute", "label": "Mute Audio", "key": KEY_F10, "mouse": 0, "pad": -1},
 	])
 	register_action_group("On Foot", [
 		{"name": "move_forward", "label": "Move Forward", "key": KEY_W, "mouse": 0, "pad": -1},
@@ -86,6 +88,11 @@ func register_action_group(group_name: String, entries: Array) -> void:
 		InputMap.action_erase_events(unprefixed)
 		for ev in InputMap.action_get_events(id):
 			InputMap.action_add_event(unprefixed, ev.duplicate())
+	# Modules register after the saved bindings were read: apply theirs now, or the next rebind
+	# would write these defaults over what the player saved.
+	if _bindings_loaded:
+		load_bindings()
+		_sync_unprefixed_aliases()
 
 func _ensure_ui_pad_bindings() -> void:
 	if not InputMap.has_action(&"ui_accept"):
@@ -213,12 +220,7 @@ func reset_defaults() -> void:
 		var id := action_id(a.name)
 		InputMap.action_erase_events(id)
 		_add_default_events(id, a)
-		var unprefixed := StringName(a.name)
-		if not InputMap.has_action(unprefixed):
-			InputMap.add_action(unprefixed)
-		InputMap.action_erase_events(unprefixed)
-		for ev in InputMap.action_get_events(id):
-			InputMap.action_add_event(unprefixed, ev.duplicate())
+	_sync_unprefixed_aliases() # also the map, camera and suit aliases, and Tab
 	save()
 	changed.emit()
 

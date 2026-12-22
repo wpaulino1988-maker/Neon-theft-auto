@@ -235,6 +235,22 @@ func _audit_save_roundtrip(gs: Node, ss: Node) -> String:
 	var saved_pos := player.global_position
 
 	_check(ss.save_slot(TEST_SLOT), "save_slot(%d) returned false" % TEST_SLOT)
+	# A fresh session must never replace a save it has not loaded (Slot 1 was overwritten 30 s in).
+	ss._slot_bound = false
+	_check(ss.latest_slot() == TEST_SLOT, "latest_slot() did not find the only save")
+	var before_fresh := FileAccess.get_file_as_string(ss._slot_path(TEST_SLOT))
+	gs.cash = 5
+	ss._autosave_t = 999.0
+	ss._process(0.016)
+	ss.save_on_exit()
+	_check(FileAccess.get_file_as_string(ss._slot_path(TEST_SLOT)) == before_fresh, "a fresh session overwrote an existing save")
+	var bad_slot: int = 1 if TEST_SLOT != 1 else 2
+	var bad := FileAccess.open(ss._slot_path(bad_slot), FileAccess.WRITE)
+	bad.store_string("not json")
+	bad.close()
+	_check(not ss.load_slot(bad_slot) and ss.active_slot == TEST_SLOT, "a failed load must not move autosave to the unreadable slot")
+	ss.delete_slot(bad_slot)
+	gs.cash = 123_456
 	_check(FileAccess.file_exists("%s/slot_%d.json" % [TEST_SAVE_DIR, TEST_SLOT]), "Test slot file not written")
 	_check(not FileAccess.file_exists("%s/slot_%d.json.tmp" % [TEST_SAVE_DIR, TEST_SLOT]), "Temp save file left behind after atomic write")
 
@@ -295,6 +311,10 @@ func _audit_race_rules() -> void:
 	var p_mid: float = RaceRules.compute_progress(Vector3(45.0, 0.0, 0.0), 1, 1, cps)
 	var p_back: float = RaceRules.compute_progress(Vector3(0.0, 0.0, 0.0), 0, 1, cps)
 	_check(RaceRules.compute_position(p_mid, [p_lead, p_back]) == 2, "RaceRules position ranking wrong")
+	var p_last_sector: float = RaceRules.compute_progress(cps[cps.size() - 1], 0, 0, cps)
+	var p_sector_before: float = RaceRules.compute_progress(cps[cps.size() - 1], 0, cps.size() - 1, cps)
+	var p_next_lap: float = RaceRules.compute_progress(cps[0], 1, 1, cps)
+	_check(p_last_sector > p_sector_before and p_next_lap > p_last_sector, "race progress must keep rising through the last sector and into the next lap")
 	var ranked: Array[Dictionary] = RaceRules.rank_racers([
 		{"id": "back", "progress": p_back},
 		{"id": "lead", "progress": p_lead},
@@ -407,6 +427,22 @@ func _audit_save_v3_migration_and_clamping(gs: Node, ss: Node) -> void:
 			break
 	_check(alias_has_f8, "InputManager.rebind() did not sync unprefixed action alias")
 	_check(InputManager.action_label("interact") == "F8", "InputManager.action_label() did not reflect rebound key")
+	# A module registers its actions after the saved bindings were read: the saved key must win.
+	var late := InputEventKey.new()
+	late.physical_keycode = KEY_F6
+	InputManager.register_action_group("Audit", [{"name": "audit_late", "label": "Audit", "key": KEY_F5, "mouse": 0, "pad": -1}])
+	InputManager.rebind("audit_late", "kb", late)
+	for a: Dictionary in InputManager.actions.duplicate():
+		if str(a["name"]) == "audit_late":
+			InputManager.actions.erase(a)
+	InputManager._by_name.erase("audit_late")
+	InputManager.register_action_group("Audit", [{"name": "audit_late", "label": "Audit", "key": KEY_F5, "mouse": 0, "pad": -1}])
+	_check(InputManager.action_label("audit_late") == "F6", "a saved binding was lost when its module registered (%s)" % InputManager.action_label("audit_late"))
+	for a: Dictionary in InputManager.actions.duplicate():
+		if str(a["name"]) == "audit_late":
+			InputManager.actions.erase(a)
+	InputManager._by_name.erase("audit_late")
+	InputManager.group_order.erase("Audit")
 	InputManager.reset_defaults()
 	if had_ctrl_file:
 		var cf := FileAccess.open(InputManager.SAVE_PATH, FileAccess.WRITE)

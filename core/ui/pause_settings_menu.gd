@@ -102,10 +102,11 @@ func _ready() -> void:
 	for preset in GraphicsPresetRules.VALID_QUALITIES:
 		quality_button.add_item("Quality: " + preset.capitalize())
 	quality_button.select(GraphicsPresetRules.VALID_QUALITIES.find(SettingsManager.graphics_quality))
-	quality_button.tooltip_text = "Ultra High renders at 150% on each axis with 2× MSAA. For high-end GPUs with ample video memory."
+	quality_button.tooltip_text = "Ultra High renders at 150% on each axis with 2× MSAA. For high-end GPUs with ample video memory. World detail, parked cars and traffic budgets change after a restart."
 	quality_button.item_selected.connect(func(index: int) -> void:
 		SettingsManager.graphics_quality = GraphicsPresetRules.VALID_QUALITIES[index]
 		_commit_settings()
+		_status_lbl.text = "Quality changed. Restart the game for full world detail."
 	)
 	disp_row.add_child(quality_button)
 	_cycle(disp_row, "Pad Icons", ["auto", "xbox", "playstation"], SettingsManager.pad_glyph_style, func(v: String) -> void:
@@ -163,7 +164,9 @@ func _ready() -> void:
 	_keybinds_box.add_theme_constant_override("separation", 5)
 	vb.add_child(_keybinds_box)
 
-	_btn(vb, "Quit to Desktop", func() -> void: get_tree().quit())
+	_btn(vb, "Quit to Desktop", func() -> void:
+		SaveSystem.save_on_exit() # quit() does not send the window close request
+		get_tree().quit())
 	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
 		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
 

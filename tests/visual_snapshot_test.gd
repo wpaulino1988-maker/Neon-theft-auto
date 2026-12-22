@@ -104,6 +104,8 @@ func _ready() -> void:
 		# Let the incremental sky finish filtering the previous daylight reflections.
 		for _i in 16:
 			await RenderingServer.frame_post_draw
+		# The street lamp pool refreshes every 0.5 s: at 60 FPS 16 frames ended before it lit.
+		await get_tree().create_timer(1.2).timeout
 		await _save_shot(out_dir.path_join("02_downtown_night.png"), "02_downtown_night")
 		print("[SNAP] 02_downtown_night saved")
 		if _shot_metrics.has("01_downtown_day") and _shot_metrics.has("02_downtown_night"):
@@ -321,9 +323,10 @@ func _ready() -> void:
 				# Pick a Downtown traffic car (avoid river bridge outskirts at x=-155m)
 				if traffic_target == null and Vector2(tc.global_position.x, tc.global_position.z).length() < 125.0:
 					traffic_target = tc
-				var ty := float(wr.call("get_terrain_height", tc.global_position.x, tc.global_position.z))
-				if tc.global_position.y < ty - 1.0 or tc.global_position.y > ty + 14.0:
-					_warn("Traffic car %s at abnormal height y=%.2f (terrain=%.2f) pos=%s" % [tc.name, tc.global_position.y, ty, str(tc.global_position)])
+				# Real ground (road, bridge deck or terrain mesh) under the car, not the height function.
+				var t_drop := GroundProbe.drop(tc, 1.0)
+				if t_drop < -0.6 or t_drop > 1.5:
+					_warn("Traffic car %s off the ground: %.2f m above the surface below, pos=%s" % [tc.name, t_drop, str(tc.global_position)])
 		if traffic_target == null:
 			for ch in traffic_dir.get_children():
 				if ch is TrafficCar and (ch as Node3D).visible:
@@ -517,9 +520,9 @@ func _ready() -> void:
 	if jd != null:
 		jd.call("start_nearest_job")
 		var bpos: Vector3 = jd.call("get_beacon_position") as Vector3
-		var ground_y: float = float(wr.call("get_terrain_height", bpos.x, bpos.z))
+		var ground_y: float = GroundProbe.ground_y(get_viewport().find_world_3d(), bpos, [], 3.0)
 		_check(bool(jd.call("is_beacon_active")), "Job beacon failed to activate on job start")
-		_check(absf(bpos.y - ground_y) < 3.5, "Job beacon floating/buried (beacon_y=%.2f terrain_y=%.2f)" % [bpos.y, ground_y])
+		_check(not is_nan(ground_y) and absf(bpos.y - ground_y) < 3.5, "Job beacon floating/buried (beacon_y=%.2f real ground_y=%.2f)" % [bpos.y, ground_y])
 
 	if pm != null and pm.enabled:
 		var chase_from: Vector3 = (GameSession.active_pawn as Node3D).global_position if is_instance_valid(GameSession.active_pawn) else player.global_position
@@ -533,9 +536,13 @@ func _ready() -> void:
 		_check(interceptors.size() >= 1, "Police 2 stars spawned 0 cruisers")
 		for ic: PoliceCruiserAgent in interceptors:
 			if is_instance_valid(ic):
-				var ic_ty: float = float(wr.call("get_terrain_height", ic.global_position.x, ic.global_position.z))
-				print("[PURSUIT] interceptor pos=%s terrain_y=%.2f dy=%.2fm" % [str(ic.global_position), ic_ty, ic.global_position.y - ic_ty])
-				_check(absf(ic.global_position.y - ic_ty) < 3.0, "Pursuit interceptor spawned on roof or floating! y=%.2f terrain=%.2f" % [ic.global_position.y, ic_ty])
+				# Two checks, both on the real ground (ray): wheels on the surface below, and that
+				# surface is not a building (bridges and raised decks are fine; roofs are not).
+				var ic_drop := GroundProbe.drop(ic, 1.0)
+				var ic_under := _solid_below(ic)
+				print("[PURSUIT] interceptor pos=%s drop=%.2fm on=%s" % [str(ic.global_position), ic_drop, ic_under])
+				_check(ic_drop > -0.6 and ic_drop < 1.5, "Pursuit interceptor floating or sunk: %.2f m above the real ground" % ic_drop)
+				_check(not ic_under.contains("BuildingColliders"), "Pursuit interceptor spawned on a roof! y=%.2f on %s" % [ic.global_position.y, ic_under])
 
 	await _save_shot(out_dir.path_join("07_job_and_pursuit.png"))
 	print("[SNAP] 07_job_and_pursuit saved")
@@ -843,9 +850,9 @@ func _verify_safe_exit(player: PlayerController, veh_pos: Vector3, wr: Node, tag
 	_check(player.current_vehicle == null, "[%s] Player still bound to vehicle after exit" % tag)
 	_check(player.visible, "[%s] Player invisible after vehicle exit" % tag)
 	_check(player.collision_layer != 0, "[%s] Player collision_layer stayed 0 after exit" % tag)
-	var ty := float(wr.call("get_terrain_height", player.global_position.x, player.global_position.z))
+	var p_drop := GroundProbe.drop(player, 1.0)
 	var dist_from_veh := player.global_position.distance_to(veh_pos)
-	_check(absf(player.global_position.y - ty) < 3.5, "[%s] Player fell/flung vertically on exit (y=%.2f terrain=%.2f)" % [tag, player.global_position.y, ty])
+	_check(p_drop > -0.6 and p_drop < 3.5, "[%s] Player fell/flung vertically on exit (%.2f m above the real ground)" % [tag, p_drop])
 	_check(dist_from_veh < 10.0, "[%s] Player flung away on exit (dist=%.2fm)" % [tag, dist_from_veh])
 
 func _find_hero_speed_shop(root: Node, target_shop_id: String) -> Node3D:
@@ -1161,3 +1168,15 @@ func _finish(out_dir: String) -> void:
 	else:
 		print("PASS visual_snapshot_test: %d shots + contact sheet + qa_summary.json verified (%d warnings) in %s" % [_shot_order.size(), _warnings.size(), out_dir])
 		get_tree().quit(0)
+
+
+## Path of the first solid collider below `node` (its own collider excluded), or "" if none.
+func _solid_below(node: Node3D) -> String:
+	var exclude: Array[RID] = []
+	if node is CollisionObject3D:
+		exclude.append((node as CollisionObject3D).get_rid())
+	var q := PhysicsRayQueryParameters3D.create(node.global_position + Vector3.UP, node.global_position + Vector3.DOWN * 40.0, PhysicsLayers.WORLD_SOLID, exclude)
+	var hit := node.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or hit["collider"] == null:
+		return ""
+	return str((hit["collider"] as Node).get_path())

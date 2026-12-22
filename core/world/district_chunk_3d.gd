@@ -29,6 +29,8 @@ const LOW_QUALITY_BATCH_CELL_SIZE := 384.0
 var _gen_root: Node3D
 var _sidewalks_root: Node3D
 var footpaths: Array[PackedVector3Array] = []
+## XZ footprints of the procedural buildings placed by the last build (chunk-local).
+var building_rects: Array[Rect2] = []
 ## Harbor quay walk pieces (world space): {"pos": centre of the walk, "edge": the spot by the
 ## water, "face": direction toward the water}. StaffManager posts dock workers and fishermen here.
 var quay_spots: Array[Dictionary] = []
@@ -143,6 +145,7 @@ func rebuild() -> void:
 	_props_knockables.clear()
 	_stream_accum = 1.5
 	_batch.reset()
+	StreetLampRegistry.clear(self)  # even if _batch was swapped, old lenses must not pile up
 	_gen_root = Node3D.new()
 	_gen_root.name = "_GeneratedDistrict"
 	add_child(_gen_root)
@@ -183,6 +186,8 @@ func rebuild() -> void:
 
 	if not Engine.is_editor_hint():
 		_spawn_static_kits(exclusions)
+		DistrictServiceDressing.build(self)
+		DowntownBlockDresser.build(self)
 
 	_commit_static_batches()
 
@@ -258,17 +263,11 @@ func _update_prop_streaming() -> void:
 		_props_loaded = false
 		_set_streamed_props_active(false)
 
-func _apply_road_culling(body: Node3D) -> void:
-	DistrictStreetBuilder.apply_road_culling(body)
-
 func _get_batch_cell_size() -> float:
 	return LOW_QUALITY_BATCH_CELL_SIZE if _low_quality else BATCH_CELL_SIZE
 
 func _apply_sidewalk_culling(body: Node3D) -> void:
 	DistrictStreetBuilder.apply_sidewalk_culling(self, body)
-
-func _build_footpaths(half_span: float, mat: Material) -> void:
-	DistrictStreetBuilder.build_footpaths(self, half_span, mat)
 
 ## Footpaths are kept as world segments; true when none passes within `margin` of local_pos.
 func _is_clear_of_footpaths(local_pos: Vector3, margin: float) -> bool:
@@ -278,9 +277,6 @@ func _is_clear_of_footpaths(local_pos: Vector3, margin: float) -> bool:
 		if Vector2(c.x - p.x, c.z - p.z).length() < margin:
 			return false
 	return true
-
-func _build_harbor_walks(half_span: float, mat: Material) -> void:
-	HarborQuayBuilder.build_harbor_walks(self, half_span, mat)
 
 func _build_district_streets() -> void:
 	DistrictStreetBuilder.build_district_streets(self)
@@ -401,17 +397,10 @@ func trim_sidewalks_for_arterials(arterial_splines: Array) -> void:
 	_deferred_rebuild_queued = false
 	rebuild()
 
-func _emit_trimmed_sidewalk_arm(is_ew: bool, dir_s: float, side: float, inter_edge: float, arm_len: float,
-		walk_w: float, walk_center: float, step: float, segs: Array[Dictionary], walk_mat: Material) -> void:
-	DistrictStreetBuilder.emit_trimmed_sidewalk_arm(self, is_ew, dir_s, side, inter_edge, arm_len,
-			walk_w, walk_center, step, segs, walk_mat)
-
-static func _point_hits_arterials(p: Vector2, segs: Array[Dictionary], extra_r: float) -> bool:
-	return DistrictRoadClearance.point_hits_arterials(p, segs, extra_r)
-
 func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3]) -> void:
 	var placed: Array[Dictionary] = []
 	var placed_positions: Array[Vector3] = []
+	building_rects.clear()
 	var min_dry_y := 0.85 if architectural_style in ["marina", "industrial"] else 1.2
 	var attempts := building_count * 10
 	for _i in attempts:
@@ -522,6 +511,7 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 		pos.y = _sample_local_terrain_y(lx, lz)
 		placed.append({"pos": pos, "r": half_extent})
 		placed_positions.append(pos)
+		building_rects.append(Rect2(pos.x - w * 0.5, pos.z - d * 0.5, w, d))
 		arch.add_building(pos, w, d, h, style, tint, 0.0, add_neon)
 	if architectural_style == "marina":
 		DistrictLandscaping.build_marina_landscaping(self, rng, exclusions, placed_positions)

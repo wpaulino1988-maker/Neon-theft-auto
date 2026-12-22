@@ -19,7 +19,7 @@ if (Test-Path -LiteralPath $projFile) {
     }
 }
 
-$skipDirs = @('.git', '.godot', '.staging_raw_vehicles', 'build', 'android', '__pycache__', 'archive', '_gemini_bridge')
+$skipDirs = @('.git', '.godot', '.staging_raw_vehicles', 'build', 'android', '__pycache__', 'archive', '_gemini_bridge', '.claude')
 $gdFiles = Get-ChildItem -LiteralPath $script:RepoRoot -Recurse -Filter '*.gd' -File | Where-Object {
     $rel = $_.FullName.Substring($script:RepoRoot.Length + 1)
     $parts = $rel -split '[\\/]'

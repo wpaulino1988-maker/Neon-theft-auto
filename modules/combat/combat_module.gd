@@ -66,13 +66,36 @@ func _ready() -> void:
 	_hitscan_query = PhysicsRayQueryParameters3D.new()
 	_hitscan_query.collision_mask = PhysicsLayers.HITSCAN_MASK
 
-func _on_interaction_triggered(actor: Node3D, _interactable: Node3D, action_id: StringName) -> void:
+func _on_interaction_triggered(actor: Node3D, interactable: Node3D, action_id: StringName) -> void:
 	if action_id == &"gun_store" and enabled:
+		_store_id = _store_id_near(interactable.global_position if interactable != null else Vector3.INF)
 		open_gun_store(actor)
 
 func open_gun_store(_actor: Node3D = null) -> void:
 	if _store_menu != null:
 		_store_menu.open_store(self)
+
+## The gun store the player is shopping in, for a discount agreed with its clerk.
+var _store_id := ""
+
+func _store_id_near(pos: Vector3) -> String:
+	var best := ""
+	var best_d := 40.0
+	for poi: Dictionary in WorldRegistry.pois:
+		var id := str(poi.get("id", ""))
+		if id.begins_with("hero_gun_store_"):
+			var d := StaffManager._poi_pos(poi).distance_to(pos)
+			if d < best_d:
+				best_d = d
+				best = id
+	return best
+
+## Price after any discount agreed with this store's clerk today (15% at most).
+func store_price(base: int) -> int:
+	var voice_mod := GameSession.get_module("voice_npc")
+	if _store_id == "" or voice_mod == null or not voice_mod.has_method("get_negotiated_discount_mult"):
+		return base
+	return int(round(float(base) * float(voice_mod.call("get_negotiated_discount_mult", _store_id))))
 
 func is_owned(wid: String) -> bool:
 	return wid in owned_weapons
@@ -102,7 +125,7 @@ func buy_weapon(wid: String) -> bool:
 	var w := WeaponDB.get_weapon(wid)
 	if w.is_empty():
 		return false
-	var price := int(w.get("price", 500))
+	var price := store_price(int(w.get("price", 500)))
 	if not GameSession.spend_cash(price):
 		GameSession.notify("Need %s to buy %s!" % [GameSession.format_money(price), w["name"]], 2.5, "warn")
 		return false
@@ -120,7 +143,7 @@ func buy_ammo(wid: String) -> bool:
 	var w := WeaponDB.get_weapon(wid)
 	if w.is_empty():
 		return false
-	var ap := int(w.get("ammo_price", 60))
+	var ap := store_price(int(w.get("ammo_price", 60)))
 	if not GameSession.spend_cash(ap):
 		GameSession.notify("Need %s for ammo!" % GameSession.format_money(ap), 2.2, "warn")
 		return false

@@ -6,7 +6,7 @@ extends Node3D
 ## honking) behind the player, and waits while oncoming traffic is in the other lane. Failures print "Assertion failed: ...".
 
 const TrafficAgentScript := preload("res://modules/traffic/traffic_agent_3d.gd")
-const EXPECTED_CHECKS := 9
+const EXPECTED_CHECKS := 14
 const TIME_SCALE := 4.0
 
 var _failures := 0
@@ -146,6 +146,9 @@ func _ready() -> void:
 	await _run(26.0)
 	_check(car3._dir == 1, "behind the player the car waits instead of turning back (dir %d)" % car3._dir)
 	car3.free()
+	GameSession.active_pawn = prev_pawn
+	pawn.global_position = Vector3(500.0, 0.0, 500.0)
+	await _audit_red_queue()
 
 	Engine.time_scale = 1.0
 	GameSession.active_pawn = prev_pawn
@@ -154,3 +157,30 @@ func _ready() -> void:
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS traffic_blocked_audit: %d checks" % _checks if _failures == 0 else "FAIL traffic_blocked_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## Cars far back in a red-light queue are waiting, not stuck (they used to be recycled after
+## 6.5 s out of sight), and a ring of blocked cars cannot keep each other "waiting" for ever.
+func _audit_red_queue() -> void:
+	var lead := _car(30.0)
+	lead.set_physics_process(false)
+	lead.red_queue_rank = 1
+	lead.waiting_at_red_light = true
+	var second := _car(15.0)
+	var third := _car(-5.0)
+	await _run(14.0)
+	_check(second._blocked and third._blocked and third._speed < 0.5, "the queue behind a red light did not form")
+	_check(second.red_queue_rank == 2 and third.red_queue_rank == 3, "queue places are %d and %d, not 2 and 3" % [second.red_queue_rank, third.red_queue_rank])
+	_check(third._blocked_t < 0.5, "the third car at a red light counts as stuck (%.1f s)" % third._blocked_t)
+	lead.red_queue_rank = 0
+	lead.waiting_at_red_light = false
+	await _run(1.5)
+	_check(second.red_queue_rank == 0 and third.red_queue_rank == 0, "the queue still counts as waiting after the light changed")
+	third.free()
+	second.free()
+	lead.free()
+	var ring: Array[int] = [1, 2, 3, 4, 5]
+	for _round in 40:
+		for i in ring.size():
+			ring[i] = TrafficAgent3D.queued_behind(ring[(i + 1) % ring.size()])
+	_check(ring.max() == 0, "a closed ring keeps itself waiting: %s" % str(ring))

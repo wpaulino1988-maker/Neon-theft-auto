@@ -10,6 +10,9 @@ const NO_SHADOW_PROPS := {
 	"pier_bollard_lamp": true,
 	"street_bench": true,
 	"streetlamp_modern": true,
+	"city_drain": true,
+	"city_manhole": true,
+	"street_litter_small": true,
 }
 const LOW_QUAL_NO_SHADOW_PROPS := {
 	"palm_tree_curved": true,
@@ -25,8 +28,13 @@ const TREE_PROPS := {
 	"urban_tree_broadleaf": true,
 }
 
+## Set while a block is dressed, so its props get batches of their own (and their own cull
+## centre) instead of joining the whole cell's.
+var block_tag := ""
+
 var _batch_buckets: Dictionary = {}
 var _batch_colliders: Dictionary = {}
+var _lamp_chunk: WeakRef = null # chunk whose streetlamp lenses are in StreetLampRegistry
 
 static var _unit_box_mesh: BoxMesh = null
 
@@ -39,8 +47,14 @@ static func get_unit_box_mesh() -> BoxMesh:
 
 
 func reset() -> void:
+	block_tag = ""
 	_batch_buckets.clear()
 	_batch_colliders.clear()
+	if _lamp_chunk != null:
+		var old := _lamp_chunk.get_ref() as Node3D
+		if old != null:
+			StreetLampRegistry.clear(old)
+		_lamp_chunk = null
 
 
 func push_world_prop(chunk: DistrictChunk3D, asset_name: String, local_tf: Transform3D, cull_dist: float, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
@@ -59,9 +73,20 @@ func push_world_prop(chunk: DistrictChunk3D, asset_name: String, local_tf: Trans
 	var force_no_shadow := NO_SHADOW_PROPS.has(asset_name) or (chunk._low_quality and LOW_QUAL_NO_SHADOW_PROPS.has(asset_name))
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
 	var empty_mats: Array[Material] = []
+	var lens_mat: Material = WorldPropAssets.get_lamp_lens_mat(lamp_color) if asset_name == "streetlamp_modern" else null
 	for sm: Dictionary in submeshes:
 		var mesh: Mesh = sm["mesh"] as Mesh
 		var mat: Material = sm["material"] as Material
+		if lens_mat != null and mat == lens_mat:
+			# Real pole: let the night SpotLight pool pick it (chunk-local lens centre).
+			# Cyan-lensed poles are a style accent; the light they cast is cool-white LED, as a
+			# real one would be. A saturated cyan pool flooded whole corners at night.
+			var cast_col := lamp_color
+			if lamp_color.b > lamp_color.r:
+				cast_col = Color(0.80, 0.90, 1.0)
+			StreetLampRegistry.register(chunk, (local_tf * (sm["local_tf"] as Transform3D)) * mesh.get_aabb().get_center(), cast_col)
+			_lamp_chunk = weakref(chunk)
+			lens_mat = null
 		var allow_shadow := (not force_no_shadow) and bool(sm["cast_shadow"])
 		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		push_batch_mesh(chunk, mesh, local_tf * (sm["local_tf"] as Transform3D), empty_mats, mat, eff_cull, cs)
@@ -91,9 +116,12 @@ func push_batch_mesh(chunk: DistrictChunk3D, mesh: Mesh, local_tf: Transform3D, 
 			parts.append(str(m.get_instance_id()) if m != null else "0")
 		mat_sig = ",".join(parts)
 	var key := "%d_%d_%d_%s_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mat_sig, int(round(cull_dist)), cast_shadow]
+	if block_tag != "":
+		key = block_tag + "_" + key
 	if not _batch_buckets.has(key):
 		_batch_buckets[key] = {
 			"cell": cell,
+			"block": block_tag,
 			"mesh": mesh,
 			"surface_mats": surface_mats,
 			"mat_override": mat_override,
@@ -143,6 +171,7 @@ func commit_static_batches(chunk: DistrictChunk3D) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Batch_" + str(key)
 		mmi.multimesh = mm
+		mmi.set_meta(&"block", b["block"])
 		mmi.position = cell_origin
 		mmi.visibility_range_end = float(b["cull_dist"])
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
@@ -174,4 +203,7 @@ func commit_static_batches(chunk: DistrictChunk3D) -> void:
 			cs.transform = s["transform"] as Transform3D
 			sb.add_child(cs)
 
-	reset()
+	# Only the build buffers: the lamp registry must outlive the commit (reset() at the next
+	# rebuild clears it).
+	_batch_buckets.clear()
+	_batch_colliders.clear()

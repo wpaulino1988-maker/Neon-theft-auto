@@ -102,7 +102,8 @@ func _ready() -> void:
 	_apply_npc_shadow_hierarchy(_visual)
 
 	_home = global_position
-	_pick_next_target()
+	if not _pooled:
+		_pick_next_target() # pooled agents pick in reset_for_spawn, at their real spot
 
 
 func _apply_npc_shadow_hierarchy(root: Node) -> void:
@@ -145,6 +146,8 @@ func set_ai_lod(tier: int) -> void:
 	if _state == PedState.LETHAL_TUMBLE and tier >= 1:
 		_finish_lethal_tumble()
 		return
+	if _state == PedState.KNOCKDOWN_RECOVER and tier >= 1:
+		return # still falling: without its collider it would drop through the ground. The next sweep retries.
 	_ai_lod = tier
 	if tier != 0:
 		_end_spotting() # far tiers never count the spot timer down
@@ -278,11 +281,11 @@ func _pick_next_target() -> void:
 		cand.y = global_position.y
 		if not _is_walkable_target(cand):
 			continue
-		if not _clear_patrol_path(cand):
-			continue
 		if WorldRegistry.is_point_on_road(cand, 1.5):
 			continue
 		if WorldRegistry.is_segment_crossing_road(global_position, cand, 1.5, 4):
+			continue
+		if not _clear_patrol_path(cand): # physics queries, so last
 			continue
 		_target = cand
 		return

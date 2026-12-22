@@ -26,7 +26,6 @@ var tactical_target: Vector3 = Vector3.ZERO
 var _speed := 0.0
 var _strobe_t := 0.0
 var _siren_t := 0.0
-var _deploy_cd := 0.0
 var _deployed := false
 var _red_light: OmniLight3D = null
 var _blue_light: OmniLight3D = null
@@ -183,7 +182,6 @@ func reset_for_pursuit(spawn_pos: Vector3, spd: float, module_ref: Node, face_po
 	_speed = 0.0
 	_strobe_t = randf() * 0.44
 	_siren_t = 0.0
-	_deploy_cd = 0.0
 	_deployed = false
 	_avoid_steer = 0.0
 	_blocked = false
@@ -303,11 +301,8 @@ func _physics_process(delta: float) -> void:
 				var pitch := 1.0 if fmod(_strobe_t, 1.8) < 0.9 else 1.22
 				AudioManager.play_vehicle_call(self, "siren", pitch)
 
-	if _deploy_cd > 0.0:
-		_deploy_cd -= dt
 	if not _deployed and player_dist < 18.0 and pl_on_foot:
 		_deployed = true
-		_deploy_cd = 10.0
 		officer_requested.emit(global_position + global_transform.basis.x * 2.4)
 
 	_update_avoidance(dt, dist)

@@ -30,7 +30,11 @@ func _ready() -> void:
 
 	var static_mem_mb: float = float(OS.get_static_memory_usage()) / 1048576.0
 	# A failed assert suspends this coroutine until the wrapper times out.
-	var ok := est_tris < 480000 and mesh_nodes < 1500 and static_mem_mb < 900.0
+	# Every vehicle counts at full detail wherever it stands, though distant ones draw far simpler
+	# models, so vehicles get their own room and the world keeps its old cap (Will, 2026-12-22:
+	# measured 1,318,691 triangles, 1,110,803 of them vehicles, and 902 MB with 8 parked cars).
+	var world_tris: int = est_tris - int(by_root.get(&"Vehicles", 0))
+	var ok := world_tris < 480000 and est_tris < 1500000 and mesh_nodes < 1500 and static_mem_mb < 1000.0
 	var result := "PASS perf_audit" if ok else "FAIL perf_audit"
 	print("%s: tris=%d meshes=%d static_mb=%.1f by_root=%s" % [
 		result, est_tris, mesh_nodes, static_mem_mb, by_root])

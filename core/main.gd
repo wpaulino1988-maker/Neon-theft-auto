@@ -126,6 +126,21 @@ func _ready() -> void:
 
 	if not is_headless:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	# Only a real launch: tests load this scene inside their own.
+	if get_tree().current_scene == self:
+		_continue_last_save()
+
+## Picks up the most recent save (Will, 2026-12-22), once the ground has colliders to stand on.
+func _continue_last_save() -> void:
+	var slot := SaveSystem.latest_slot()
+	if slot == 0:
+		return
+	for _i in 2:
+		await get_tree().physics_frame
+	if SaveSystem.load_slot(slot):
+		GameSession.notify("Continuing from Slot %d." % slot, 4.0, "info")
+	else:
+		GameSession.notify("Slot %d could not be read. Autosave is off until you save or load." % slot, 6.0, "warn")
 
 func _ensure_module(parent_node: Node, mod_name: String, script_res: GDScript) -> Node:
 	var existing := parent_node.get_node_or_null(mod_name)
@@ -142,6 +157,10 @@ func _spawn_starter_fleet() -> void:
 	# +/-3.6 m) and a southbound car drove into the McLaren (camera test, 2026-12-20).
 	VehicleSpawner.spawn(vehicles_root, "mclaren_f1_1993", Vector3(6.2, 1.75, 16.0), PI)
 	VehicleSpawner.spawn(vehicles_root, "motorcycle_street", Vector3(-6.4, 1.75, 16.0), PI)
+	# 1b. Everyday cars parked in Downtown's metered bays, free to steal.
+	var downtown := world.get_node_or_null("Districts/DistrictDowntown") as Node3D if world != null else null
+	for car: Array in DistrictStreetBuilder.pilot_parked_cars(downtown) + DowntownBlockDresser.parked_cars(downtown as DistrictChunk3D):
+		VehicleSpawner.spawn(vehicles_root, str(car[0]), car[1] as Vector3, float(car[2]))
 	# 2. Watercraft moored at the South Beach jetty (Will's decision 9, 2026-12-20). They first sat
 	# on the dry beach, then in open water with no dock (getting out put you in the sea); now
 	# they lie along the floating dock, starboard side in, so getting out lands on the dock.

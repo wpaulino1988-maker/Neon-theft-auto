@@ -278,11 +278,20 @@ func find_nearest_edge(world_pos: Vector3, max_search_m: float = 32.0) -> Dictio
 		for i: int in range(pts.size() - 1):
 			var p0: Vector3 = pts[i]
 			var p1: Vector3 = pts[i + 1]
-			var proj: Dictionary = _closest_point_on_segment_xz(world_pos, p0, p1)
-			var cp: Vector3 = proj["point"] as Vector3
+			# _closest_point_on_segment_xz inlined: this runs for every nearby segment of every
+			# pedestrian road check, and the helper allocates a Dictionary per call.
+			var abx: float = p1.x - p0.x
+			var abz: float = p1.z - p0.z
+			var len_sq: float = abx * abx + abz * abz
+			var t: float = 0.0
+			if len_sq > 0.00001:
+				t = clampf(((world_pos.x - p0.x) * abx + (world_pos.z - p0.z) * abz) / len_sq, 0.0, 1.0)
+			var cp: Vector3 = p0.lerp(p1, t)
 			if absf(world_pos.y - cp.y) > VERTICAL_TOLERANCE_M:
 				continue
-			var d_xz: float = float(proj["dist_xz"])
+			var dx: float = world_pos.x - cp.x
+			var dz: float = world_pos.z - cp.z
+			var d_xz: float = sqrt(dx * dx + dz * dz)
 			if d_xz < best_dist_xz:
 				best_dist_xz = d_xz
 				best_edge = edge
@@ -796,9 +805,17 @@ func _find_interior_crossings(
 	for ia: int in range(pts_a.size() - 1):
 		var a0: Vector3 = pts_a[ia]
 		var a1: Vector3 = pts_a[ia + 1]
+		var lo_x: float = minf(a0.x, a1.x) - 1.0
+		var hi_x: float = maxf(a0.x, a1.x) + 1.0
+		var lo_z: float = minf(a0.z, a1.z) - 1.0
+		var hi_z: float = maxf(a0.z, a1.z) + 1.0
+		if hi_x < min_b.x or lo_x > max_b.x or hi_z < min_b.z or lo_z > max_b.z:
+			continue
 		for ib: int in range(pts_b.size() - 1):
 			var b0: Vector3 = pts_b[ib]
 			var b1: Vector3 = pts_b[ib + 1]
+			if maxf(b0.x, b1.x) < lo_x or minf(b0.x, b1.x) > hi_x or maxf(b0.z, b1.z) < lo_z or minf(b0.z, b1.z) > hi_z:
+				continue
 			var hit: Dictionary = _segment_intersection_2d_params(
 				Vector2(a0.x, a0.z), Vector2(a1.x, a1.z),
 				Vector2(b0.x, b0.z), Vector2(b1.x, b1.z)

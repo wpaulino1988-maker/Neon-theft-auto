@@ -149,23 +149,8 @@ func _on_job_started(job: Resource) -> void:
 func _on_crime_committed(crime_type: StringName, world_pos: Vector3, severity: int) -> void:
 	PoliceWitnessSystem.on_crime_committed(self, crime_type, world_pos, severity)
 
-func _queue_report(severity: int, pos: Vector3, delay: float) -> void:
-	PoliceWitnessSystem.queue_report(self, severity, pos, delay)
-
 func _step_pending_reports(delta: float) -> void:
 	PoliceWitnessSystem.step_pending_reports(self, delta)
-
-func _has_clear_view(from: Vector3, to: Vector3) -> bool:
-	return PoliceWitnessSystem.has_clear_view(self, from, to)
-
-func _police_can_see(pos: Vector3) -> bool:
-	return PoliceWitnessSystem.police_can_see(self, pos)
-
-## True when a civilian (not the victim, not someone knocked down) saw the crime from
-## within CIVILIAN_WITNESS_RANGE, or for a loud crime heard it from within HEARD_RANGE.
-func _civilian_witness(pos: Vector3, heard: bool) -> bool:
-	return PoliceWitnessSystem.civilian_witness(self, pos, heard)
-
 
 ## After the stars cool off, send home the units beyond the new budget, farthest
 ## first, leaving any within STAND_DOWN_MIN_DIST of the player where they are.
@@ -528,7 +513,7 @@ func _process(delta: float) -> void:
 	if _engage_timer > 1.6 and has_los and GameSession.player != null and not GameSession.godmode and not _bust_paused_for_dialogue:
 		_engage_timer = 0.0
 		for o in _officers:
-			if is_instance_valid(o) and o.global_position.distance_squared_to(pawn_pos) < 32.0 * 32.0:
+			if _officer_alive(o) and o.global_position.distance_squared_to(pawn_pos) < 32.0 * 32.0:
 				if randf() < 0.35:
 					var cv: Node3D = GameSession.player.get("current_vehicle") as Node3D
 					if in_vehicle and is_instance_valid(cv) and cv.has_method("take_damage"):
@@ -549,7 +534,7 @@ func _pick_arresting_officer(pawn: Node3D, pawn_pos: Vector3) -> void:
 	var best := INF
 	if still:
 		for o in _officers:
-			if is_instance_valid(o):
+			if _officer_alive(o):
 				var d2 := o.global_position.distance_squared_to(pawn_pos)
 				if d2 < best:
 					best = d2
@@ -583,7 +568,7 @@ func _step_bust_check(delta: float, pawn: Node3D) -> bool:
 				break
 	if not near_unit and not _is_player_in_vehicle():
 		for o in _officers:
-			if is_instance_valid(o) and o.global_position.distance_squared_to(pos) <= BUST_OFFICER_DIST * BUST_OFFICER_DIST:
+			if _officer_alive(o) and o.global_position.distance_squared_to(pos) <= BUST_OFFICER_DIST * BUST_OFFICER_DIST:
 				near_unit = true
 				break
 	if near_unit and spd < BUST_SPEED_MPS:
@@ -645,55 +630,43 @@ func _step_roadblock(delta: float, pawn: Node3D) -> void:
 func try_set_roadblock(from: Vector3, fwd: Vector3) -> bool:
 	return PoliceRoadblockSystem.try_set_roadblock(self, from, fwd)
 
-## A parking spot on the road surface at `p` with room for a cruiser, or Vector3.INF.
-func _roadblock_spot(slot: Transform3D) -> Vector3:
-	return PoliceRoadblockSystem.roadblock_spot(self, slot)
-
 func _clear_roadblock() -> void:
 	PoliceRoadblockSystem.clear_roadblock(self)
 
 func get_roadblock() -> Dictionary:
 	return _roadblock
 
-## True when the point is in front of the camera within view range (so a car placed or
-## removed there would visibly pop). With no camera (headless), nothing is on screen.
-func _is_on_screen(p: Vector3) -> bool:
-	return PoliceRoadblockSystem.is_on_screen(self, p)
+## A killed officer stays in the list until the body is cleared, but no longer acts.
+func _officer_alive(o: PedestrianAgent) -> bool:
+	return is_instance_valid(o) and o._state != PedestrianAgent.PedState.LETHAL_TUMBLE
 
+## The police see the player only when some unit within 65 m really has a clear view. Any unit
+## counts, not just the nearest (Will, 2026-12-22): one behind a wall used to blind the rest.
 func _update_pursuit_blackboard(target_pos: Vector3) -> void:
 	has_los = false
-	var nearest: Node3D = null
-	var best_d2 := 65.0 * 65.0
 	for c in _cruisers:
-		if is_instance_valid(c):
-			var d2 := c.global_position.distance_squared_to(target_pos)
-			if d2 < best_d2:
-				best_d2 = d2
-				nearest = c
-	for c_var: Variant in _roadblock.get("cruisers", []) as Array:
-		if is_instance_valid(c_var):
-			var rc := c_var as Node3D
-			var d2 := rc.global_position.distance_squared_to(target_pos)
-			if d2 < best_d2:
-				best_d2 = d2
-				nearest = rc
+		if is_instance_valid(c) and _unit_sees(c, target_pos):
+			return
 	for o in _officers:
-		if is_instance_valid(o):
-			var d2 := o.global_position.distance_squared_to(target_pos)
-			if d2 < best_d2:
-				best_d2 = d2
-				nearest = o
-	if nearest == null:
-		return
-	var space := get_world_3d().direct_space_state
+		if _officer_alive(o) and _unit_sees(o, target_pos):
+			return
+	for c_var: Variant in _roadblock.get("cruisers", []) as Array:
+		if is_instance_valid(c_var) and _unit_sees(c_var as Node3D, target_pos):
+			return
+
+func _unit_sees(unit: Node3D, target_pos: Vector3) -> bool:
+	if unit.global_position.distance_squared_to(target_pos) >= 65.0 * 65.0:
+		return false
 	var q := PhysicsRayQueryParameters3D.create(
-		nearest.global_position + Vector3(0.0, 1.6, 0.0),
+		unit.global_position + Vector3(0.0, 1.6, 0.0),
 		target_pos + Vector3(0.0, 1.2, 0.0),
 		PhysicsLayers.WORLD_SOLID
 	)
-	if space.intersect_ray(q).is_empty():
-		has_los = true
-		last_known_pos = target_pos
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		return false
+	has_los = true
+	last_known_pos = target_pos
+	return true
 
 ## Only the cruiser nearest the player runs real OmniLights and the siren; the rest
 ## flash their emissive light bars only. Keeps light count and audio voices low.
@@ -704,9 +677,6 @@ func _pick_lead_cruiser(focus_pos: Vector3) -> void:
 ## routes BLOCKER to seal the forward exit edge and FLANKER onto the best perpendicular cross-street.
 func _plan_roadgraph_intercepts(focus_pos: Vector3, fwd: Vector3) -> Dictionary:
 	return PoliceTacticsPlanner.plan_roadgraph_intercepts(focus_pos, fwd)
-
-func _point_along_edge_from_node(edge: RoadGraph.RoadEdge, node_id: StringName, dist_m: float) -> Vector3:
-	return PoliceTacticsPlanner.point_along_edge_from_node(edge, node_id, dist_m)
 
 func _travel_forward() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null

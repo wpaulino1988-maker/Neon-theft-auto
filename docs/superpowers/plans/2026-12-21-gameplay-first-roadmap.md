@@ -1,6 +1,6 @@
 # Gameplay-First Roadmap (Will, 2026-12-21) Implementation Plan
 
-**Current priority** — Follow the [ten-step model integration order](../../../PROJECT_PLAN.md#model-integration-plan), starting with the Downtown street furniture pilot. Vehicle work remains on hold until Will explicitly releases it.
+**Current priority** — Follow the [ten-step model integration order](../../../PROJECT_PLAN.md#model-integration-plan), starting with the Downtown street furniture pilot. Will released vehicle code work on December 22.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

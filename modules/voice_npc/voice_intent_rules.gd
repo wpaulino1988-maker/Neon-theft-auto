@@ -24,8 +24,16 @@ static func compute_allowed_intents(mod: VoiceNpcModule) -> PackedStringArray:
 	return out
 
 
+## Shops that charge money. Clerks elsewhere (diners, gas, pit stops) have nothing to discount,
+## so they never promise one.
+const PRICED_SHOPS: Array[String] = ["speed_shop_", "hero_gun_store_"]
+
+static func sells_goods(shop_id: String) -> bool:
+	return PRICED_SHOPS.any(func(p: String) -> bool: return shop_id.begins_with(p))
+
+
 static func discount_available(mod: VoiceNpcModule, shop_id: String) -> bool:
-	return shop_id != "" and int(mod._discount_day_by_shop.get(shop_id, -1)) != mod._game_day
+	return sells_goods(shop_id) and int(mod._discount_day_by_shop.get(shop_id, -1)) != mod._game_day
 
 
 static func sanitize_intent(mod: VoiceNpcModule, intent: String) -> String:

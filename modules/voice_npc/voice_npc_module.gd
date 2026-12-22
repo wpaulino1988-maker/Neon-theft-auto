@@ -366,7 +366,7 @@ func _on_crime_reported(_severity: int, pos: Vector3) -> void:
 			_pending_deeds.remove_at(i)
 			record_street_deed(str(d["deed"]))
 
-func _on_interaction_triggered(kind: StringName, _meta: Dictionary) -> void:
+func _on_interaction_triggered(_actor: Node3D, _interactable: Node3D, kind: StringName) -> void:
 	if not enabled or _is_headless():
 		return
 	var k: String = String(kind).to_lower()

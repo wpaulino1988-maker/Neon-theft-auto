@@ -27,6 +27,14 @@ const RECYCLE_HIDDEN_DIST_SQ := 70.0 * 70.0
 var ray_phase_offset: float = 0.0
 var junctions_crossed: int = 0
 var waiting_at_red_light: bool = false
+## Place in a red-light queue: 1 at the light, then one more than the car ahead. 0 = not queued.
+## Capped, so a closed ring of blocked cars cannot keep each other "waiting" for ever.
+var red_queue_rank: int = 0
+const RED_QUEUE_MAX := 12
+
+static func queued_behind(rank_ahead: int) -> int:
+	return rank_ahead + 1 if rank_ahead > 0 and rank_ahead < RED_QUEUE_MAX else 0
+
 
 var _ray_accum: float = 0.0
 var _hazard_pause_t: float = 0.0
@@ -212,6 +220,7 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 		_flash_timer = 0.0
 		_apply_headlight_level(false) # recycled mid-flash: back to the normal level
 	waiting_at_red_light = false
+	red_queue_rank = 0
 	_ray_accum = ray_phase_offset
 	_hazard_pause_t = 0.0
 	_blocked = false
@@ -315,7 +324,10 @@ func _physics_process(delta: float) -> void:
 
 	var dt := maxf(delta, 0.001)
 	var prev_speed := _speed
-	waiting_at_red_light = false
+	# A queued car looks ahead only at 10 Hz, so it keeps its place between looks.
+	if red_queue_rank <= 1 or not _blocked:
+		red_queue_rank = 0
+	waiting_at_red_light = red_queue_rank > 0
 
 	# Brief 3s hazard yield pause after impact with player
 	if _hazard_pause_t > 0.0:
@@ -380,6 +392,7 @@ func _physics_process(delta: float) -> void:
 								if sig_st == 2 or sig_st == 3 or (sig_st == 1 and dist_to_stop > 4.0):
 									can_enter = false
 									waiting_at_red_light = true
+									red_queue_rank = 1
 									signal_brake = true
 									desired_spd = 0.0 if dist_to_stop <= 4.0 else minf(desired_spd, clampf(dist_to_stop * 0.75, 0.0, speed_limit))
 						elif target_node.control_type == RoadGraph.ControlType.STOP_ALL:
@@ -417,8 +430,10 @@ func _physics_process(delta: float) -> void:
 				_blocked = false
 			if _blocked:
 				var hit_obj := _ray.get_collider()
-				if hit_obj is TrafficAgent3D and (hit_obj as TrafficAgent3D).waiting_at_red_light:
-					waiting_at_red_light = true
+				if red_queue_rank != 1: # not itself at the light
+					var ahead := (hit_obj as TrafficAgent3D).red_queue_rank if hit_obj is TrafficAgent3D else 0
+					red_queue_rank = queued_behind(ahead)
+					waiting_at_red_light = red_queue_rank > 0
 		else:
 			_blocked = false
 

@@ -34,4 +34,12 @@ Pop-Location
 Write-Host "FPS_GATE commit=$commit ref=$branch quality=$Quality res=$Res police=$Police seed=$Seed"
 $r = Invoke-FpsGate $GodotExe $script:RepoRoot $Quality $Res $TimeoutSec $Police $Seed
 $r.lines | ForEach-Object { Write-Host $_ }
+if ($r.invalid) {
+    Write-Host "FPS_GATE FAIL: a script failed to load, so this run did not measure the real game"
+    exit 1
+}
+if ($r.gpuErrors -gt 0) {
+    Write-Host "FPS_GATE FAIL: $($r.gpuErrors) graphics memory errors (VkResult), so models are missing and the numbers are not real"
+    exit 1
+}
 exit $r.code
