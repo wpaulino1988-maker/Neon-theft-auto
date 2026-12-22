@@ -11,6 +11,9 @@ const GROUP := &"demo_director"
 const START_HOUR := 17.25          # golden hour; the sun sets at 18:00 (world_atmosphere.gd)
 const DAY_SPEED_HOURS_PER_MIN := 0.08 # 15 real minutes = 1.2 game hours, so the chase ends at dusk
 const PEOPLE_DENSITY := 0.6
+## Steady traffic for carjacking at the lights: about 8 of the 24 pooled cars by day and 6 at dusk
+## (TrafficDirector.target_count). Will's own setting can be as low as 5%, which is one car.
+const TRAFFIC_DENSITY := 0.35
 const WEATHER := "clear"
 const CAR_KEY := "sports"           # a model that looks right (the Hilux and E30 are off)
 const CAR_SPOT := Vector3(6.2, 1.75, 16.0) # the avenue kerb outside the plaza (main.gd's starter car)
@@ -36,6 +39,7 @@ var card_text := ""
 var _was_wanted := false
 var _saved_speed := 0.0
 var _saved_density := 0.0
+var _saved_traffic := 0.0
 var _card_t := 0.0
 var _layer: CanvasLayer = null
 var _goals_label: Label = null
@@ -55,6 +59,7 @@ func start() -> bool:
 	if not active:
 		_saved_speed = GameSession.day_speed_hours_per_min
 		_saved_density = SettingsManager.pedestrian_density
+		_saved_traffic = SettingsManager.traffic_density
 	active = true
 	done = [false, false, false]
 	escaped_by = ""
@@ -68,6 +73,9 @@ func start() -> bool:
 	GameSession.set_weather(WEATHER)
 	SettingsManager.demo_saved_density = _saved_density # the settings file keeps the player's own
 	SettingsManager.pedestrian_density = PEOPLE_DENSITY
+	SettingsManager.demo_saved_traffic = _saved_traffic
+	SettingsManager.traffic_density = TRAFFIC_DENSITY
+	_ensure_traffic_models()
 	var pl := GameSession.player as PlayerController
 	if pl != null:
 		if pl.is_in_vehicle:
@@ -92,9 +100,18 @@ func stop() -> void:
 	GameSession.day_speed_hours_per_min = _saved_speed
 	SettingsManager.pedestrian_density = _saved_density
 	SettingsManager.demo_saved_density = -1.0
+	SettingsManager.traffic_density = _saved_traffic
+	SettingsManager.demo_saved_traffic = -1.0
 	if _layer != null:
 		_layer.queue_free()
 		_layer = null
+
+
+## With traffic off at boot the director never loaded its car models; load them now.
+func _ensure_traffic_models() -> void:
+	for td in get_tree().root.find_children("*", "TrafficDirector", true, false):
+		if (td.get("_traffic_scenes") as Array).is_empty() and td.has_method("_load_traffic_scenes"):
+			td.call("_load_traffic_scenes")
 
 
 ## Parked cars whose model looks wrong become a sedan in the same spot, so the demo shows none.

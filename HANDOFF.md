@@ -176,10 +176,11 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Police on shore drive to the nearest road and watch; out past about 115 m they lose you and the stars clear. A card then shows your time and how you got away, and you keep playing.
    - Load a slot afterwards: the clock and your own people density come back.
    - **Pictures of the route:** `tools\look_review.cmd -Quality medium -Set demo` saves eight views along the route at 17:15, 17:54 and 18:18 (and sunset haze at 17:54) plus `overview.png`. Look for bare spots at the plaza and the avenue, the cars, and the Harbor and beach light. No Hilux or E30 should be parked in the demo.
-   - **FPS with 60% people:** one `tools\fps_gate.cmd -Police chase` on Medium and Low during the demo. If it misses 60, the demo's density comes down.
+   - **FPS with 60% people and 35% traffic:** one `tools\fps_gate.cmd -Police chase` on Medium and Low during the demo. If it misses 60, the demo's density comes down.
 
 ## 7. Decisions waiting for Will
 
+- Demo traffic: the demo runs its own 35% traffic (about 8 cars by day, 6 at dusk) so there is a car to carjack at the lights; your own setting (5% in your settings file) comes back when you load a slot or start a new game and is never overwritten. If the FPS gate misses 60 in the demo, lower `TRAFFIC_DENSITY` in `core/demo/demo_director.gd` first.
 - Demo light: the demo runs in clear weather (Will's pick: dusk and dry). Sunset haze is also dry and is what the standard look review uses for dusk. `tools\look_review.cmd -Set demo` shows both at 17:54; lead dev's pick is to keep clear unless the haze pictures look better to Will.
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.

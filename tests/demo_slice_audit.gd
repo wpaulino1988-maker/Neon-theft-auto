@@ -24,6 +24,8 @@ func _ready() -> void:
 	ss.save_dir = TEST_SAVE_DIR
 	_purge()
 	var density0: float = SettingsManager.pedestrian_density
+	var traffic_real: float = SettingsManager.traffic_density
+	SettingsManager.traffic_density = 0.05 # Will's own profile has 5% traffic
 	var speed0: float = GameSession.day_speed_hours_per_min
 
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -38,6 +40,7 @@ func _ready() -> void:
 		police.enabled = true
 	var pl := GameSession.player as PlayerController
 
+	SaveSystem.save_slot(1) # a game to load afterwards
 	_check(demo.start(), "the demo starts")
 	await get_tree().physics_frame
 	_check(SaveSystem.demo_active and not SaveSystem._may_write_active_slot(), "the demo session is never saved")
@@ -45,6 +48,7 @@ func _ready() -> void:
 	_check(GameSession.weather == "clear", "the demo is dry")
 	_check(SettingsManager.pedestrian_density == DemoDirector.PEOPLE_DENSITY, "60%% people in the demo")
 	_check(float(SettingsManager.to_dict()["pedestrian_density"]) == density0, "the settings file keeps the player's own density")
+	_check(SettingsManager.traffic_density == DemoDirector.TRAFFIC_DENSITY and float(SettingsManager.to_dict()["traffic_density"]) == 0.05, "the demo runs %d%% traffic while the settings file keeps 5%%" % int(SettingsManager.traffic_density * 100.0))
 	var start := WorldRegistry.find_player_start()
 	_check(Vector2(pl.global_position.x - start.x, pl.global_position.z - start.z).length() < 1.5, "the player starts on the plaza sidewalk")
 	var car: Node3D = null
@@ -79,9 +83,12 @@ func _ready() -> void:
 	_check(demo.card_text.contains("DEMO COMPLETE") and demo.card_text.contains("water"), "the ending card shows: %s" % demo.card_text)
 	_check(GameSession.day_speed_hours_per_min == speed0, "after the card the clock runs normally")
 
-	SaveSystem.demo_active = false # what loading a slot or New Game does
+	pl.exit_current_vehicle()
+	_check(SaveSystem.load_slot(1) and not SaveSystem.demo_active, "loading a slot ends the demo session")
 	demo._process(0.016)
 	_check(not demo.active and SettingsManager.pedestrian_density == density0 and SettingsManager.demo_saved_density < 0.0, "leaving the demo puts the people density back")
+	_check(SettingsManager.traffic_density == 0.05 and float(SettingsManager.to_dict()["traffic_density"]) == 0.05 and SettingsManager.demo_saved_traffic < 0.0, "leaving the demo puts 5%% traffic back (%.2f)" % SettingsManager.traffic_density)
+	SettingsManager.traffic_density = traffic_real
 
 	pl.exit_current_vehicle()
 	GameSession.started = false
