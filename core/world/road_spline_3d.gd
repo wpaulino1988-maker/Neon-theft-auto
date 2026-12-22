@@ -96,6 +96,8 @@ func rebuild() -> void:
 		p_iter = p_iter.get_parent()
 
 	var half_w := road_width * 0.5
+	# The ground under each sample and its banks (highest, as a road height), or -INF.
+	var ground := PackedFloat32Array()
 	for i in range(steps + 1):
 		var d := minf(d_start + float(i) * (active_len / float(steps)), d_end)
 		var raw_p := curve.sample_baked(d, true)
@@ -113,6 +115,7 @@ func rebuild() -> void:
 			if up_n.y < 0.0:
 				up_n = -up_n
 		var p := raw_p + Vector3(0.0, surface_y_offset, 0.0)
+		var ty_seen := -999.0
 		if conform_to_terrain:
 			var gp := to_global(raw_p)
 			var gp_l := to_global(raw_p - right * half_w)
@@ -134,9 +137,20 @@ func rebuild() -> void:
 						float(wr_terrain.call("get_terrain_height", gp_r.x, gp_r.z))
 					)
 				)
+			ty_seen = ty
 			if ty > -900.0:
 				var local_ty := to_local(Vector3(gp.x, ty + surface_y_offset, gp.z)).y
 				p.y = maxf(p.y, local_ty)
+		var ground_y := -INF
+		if conform_to_terrain and ty_seen > -900.0 and island_terrain != null:
+			# The banks too: a cutting just past the shoulder would grow a wall if the road sank.
+			for out_m: float in [2.5, 5.0]:
+				var gb_l := to_global(raw_p - right * (half_w + out_m))
+				var gb_r := to_global(raw_p + right * (half_w + out_m))
+				ty_seen = maxf(ty_seen, maxf(island_terrain.sample_height(gb_l.x, gb_l.z), island_terrain.sample_height(gb_r.x, gb_r.z)))
+		if conform_to_terrain and ty_seen > -900.0:
+			ground_y = to_local(Vector3(0.0, ty_seen + surface_y_offset, 0.0) + to_global(raw_p) * Vector3(1, 0, 1)).y
+		ground.append(ground_y)
 		pts.append(p)
 		rights.append(right)
 		ups.append(up_n)
@@ -286,7 +300,7 @@ func rebuild() -> void:
 				if closed_loop and (i == 0 or i == last):
 					pts[0].y = maxf(pts[0].y, pts[last].y)
 					pts[last].y = pts[0].y
-		_ease_grade_breaks(pts, pinned, closed_loop)
+		_ease_grade_breaks(pts, pinned, closed_loop, ground)
 		# Recompute surface normals after vertical smoothing.
 		for i in range(n_pts):
 			var p_p := pts[(i - 1 + n_pts - 1) % (n_pts - 1)] if closed_loop else pts[maxi(i - 1, 0)]
@@ -502,17 +516,31 @@ func rebuild() -> void:
 const GRADE_EASE_MAX := 0.05
 const GRADE_EASE_PASSES := 60
 const GRADE_EASE_MAX_SHIFT_M := 1.0 # a sample rises at most this far, so road edges stay on their banks
-const GRADE_EASE_MAX_DROP_M := 0.0 # and never sinks: in a cutting the bank wall would grow by as much (sidewalk_level_audit)
+const GRADE_EASE_MAX_DROP_M := 0.0 # and never sinks in a cutting: the bank wall would grow by as much (sidewalk_level_audit)
+const GRADE_EASE_MAX_DROP_FILL_M := 0.8 # but where the road stands on fill above the ground it may sink this far,
+const GRADE_EASE_FILL_CLEAR_M := 1.0 # keeping this much over the ground under its centre and edges (crests by a flat junction)
+const GRADE_EASE_HIGH_SHIFT_M := 2.0 # a road standing this high or more over the ground (over a cove) may rise twice as far:
+const GRADE_EASE_HIGH_OVER_M := 3.0 # there is no bank beside it to outgrow (coast road dip by the cove, -268, -669)
 
-static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, closed_loop: bool) -> void:
+static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, closed_loop: bool, ground := PackedFloat32Array()) -> void:
 	var n := pts.size()
 	if n < 3:
 		return
 	var last := n - 1
 	var orig := PackedFloat32Array()
 	orig.resize(n)
+	var floor_y := PackedFloat32Array()
+	floor_y.resize(n)
+	var ceil_y := PackedFloat32Array()
+	ceil_y.resize(n)
 	for k in n:
 		orig[k] = pts[k].y
+		floor_y[k] = orig[k] - GRADE_EASE_MAX_DROP_M
+		ceil_y[k] = orig[k] + GRADE_EASE_MAX_SHIFT_M
+		if ground.size() == n and ground[k] > -INF and ground[k] < orig[k] - GRADE_EASE_HIGH_OVER_M:
+			ceil_y[k] = orig[k] + GRADE_EASE_HIGH_SHIFT_M
+		if ground.size() == n and ground[k] > -INF:
+			floor_y[k] = minf(floor_y[k], maxf(orig[k] - GRADE_EASE_MAX_DROP_FILL_M, ground[k] + GRADE_EASE_FILL_CLEAR_M))
 	for _pass in GRADE_EASE_PASSES:
 		var moved := false
 		for i in range(0 if closed_loop else 1, last if closed_loop else last):
@@ -546,7 +574,7 @@ static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, clo
 			if _fixed(pinned, inx, n, closed_loop):
 				target += _carry(pts, pinned, inx, i, 1, n, closed_loop)
 				weight += 1.0
-			pts[i].y = clampf(lerpf(pts[i].y, target / weight, 0.5), orig[i] - GRADE_EASE_MAX_DROP_M, orig[i] + GRADE_EASE_MAX_SHIFT_M)
+			pts[i].y = clampf(lerpf(pts[i].y, target / weight, 0.5), floor_y[i], ceil_y[i])
 			moved = true
 		if closed_loop:
 			pts[last].y = pts[0].y
