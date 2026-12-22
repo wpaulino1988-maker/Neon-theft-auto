@@ -20,6 +20,7 @@ const SEABED_CHUNK_SUBDIV := 6    # 6x6 quads on submerged seabed chunks (max_h 
 # Road-corridor carving constants (carves terrain cleanly beneath asphalt ribbons)
 const ROAD_GRID_CELL := 48.0
 const CARVE_DEPTH := 0.45         # meters below road centerline inside flat trench
+const MAX_ROAD_GRADE := 0.24      # RoadSpline3D's limit (its MAX_GRADE), m per m
 const CARVE_TRENCH_PAD := 3.0     # extra meters beyond asphalt half-width at full depth
 const CARVE_BLEND_WIDTH := 10.0   # smooth outer embankment transition width
 
@@ -274,8 +275,11 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 		var abz := bz - az
 		var ab_len2 := abx * abx + abz * abz
 		var t := 0.0
+		var past := 0.0 # metres along the road beyond this segment's end
 		if ab_len2 > 0.0001:
-			t = clampf(((x - ax) * abx + (z - az) * abz) / ab_len2, 0.0, 1.0)
+			var t_raw := ((x - ax) * abx + (z - az) * abz) / ab_len2
+			t = clampf(t_raw, 0.0, 1.0)
+			past = absf(t_raw - t) * sqrt(ab_len2)
 		var px := ax + abx * t
 		var pz := az + abz * t
 		var py := lerpf(ay, by, t)
@@ -285,6 +289,12 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 		if dist >= outer_w:
 			continue
 		var target_y := py - CARVE_DEPTH
+		if past > 0.0:
+			# Beyond its end the next segment carries on, up to MAX_ROAD_GRADE higher per metre.
+			# Without this, the lowest segment within 11 m sank the ground up to 2.6 m under a road
+			# on a hill. A deep cutting keeps the lower trench: its coarse triangles, running up a
+			# tall bank, would otherwise show grass through the asphalt.
+			target_y += past * MAX_ROAD_GRADE * (1.0 - smoothstep(8.0, 11.0, base_h - py))
 		if base_h > 0.45:
 			# Keep dry coastal land above ocean surface (0.0m) + wave/foam crest (~0.13m) + swim trigger (0.35m)
 			target_y = maxf(target_y, 0.70)

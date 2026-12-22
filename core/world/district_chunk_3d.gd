@@ -346,7 +346,8 @@ func _collect_road_clearance_data(arterial_splines: Array = []) -> void:
 			var eff_r := max_dist + seg_len_half
 			if mid.distance_squared_to(district_xz) > eff_r * eff_r:
 				continue
-			_road_segments.append({"a": a2, "b": b2, "half_w": half_w, "y": (world_pts[i].y + world_pts[i + 1].y) * 0.5})
+			_road_segments.append({"a": a2, "b": b2, "half_w": half_w, "y": (world_pts[i].y + world_pts[i + 1].y) * 0.5,
+				"ya": world_pts[i].y, "yb": world_pts[i + 1].y})
 
 	if not Engine.is_editor_hint():
 		var wr: Node = get_node_or_null("/root/WorldRegistry")
@@ -360,12 +361,6 @@ func _collect_road_clearance_data(arterial_splines: Array = []) -> void:
 					var j2 := Vector2(rn.position.x, rn.position.z)
 					if j2.distance_squared_to(district_xz) <= max_dist_sq:
 						_junction_positions.append(j2)
-
-func _build_sidewalk_trim_segs(pad: float) -> Array[Dictionary]:
-	var segs: Array[Dictionary] = []
-	for s: Dictionary in _road_segments:
-		segs.append({"a": s["a"], "b": s["b"], "r": float(s["half_w"]) + pad})
-	return segs
 
 func _dist_to_road_edge(local_pos: Vector3) -> float:
 	return DistrictRoadClearance.dist_to_road_edge(self, local_pos)
@@ -568,7 +563,8 @@ func _spawn_street_props(rng: RandomNumberGenerator, exclusions: Array[Vector3])
 			continue
 		var lx := float(i) * (span * 0.22)
 		var lz := 10.2 if i % 2 == 0 else -10.2
-		var pos := Vector3(lx, _sample_local_terrain_y(lx, lz) + 0.16, lz)
+		var pos := Vector3(lx, 0.0, lz)
+		pos.y = DistrictStreetBuilder.walk_top(self, pos)
 		if not _is_prop_spot_valid(pos, 2.5, 0.85, exclusions, 14.0):
 			continue
 		var prop := KnockableProp3D.new()

@@ -15,17 +15,6 @@ static func apply_road_culling(body: Node3D) -> void:
 
 static func apply_sidewalk_culling(chunk: DistrictChunk3D, body: Node3D) -> void:
 	body.set_meta(&"sidewalk", true)
-	# Downtown has real raised slabs. Register their continuous walkable runs,
-	# excluding the gaps at junctions and driveways.
-	if chunk.district_id == "downtown":
-		var shape := body.get_child(0) as CollisionShape3D
-		if shape != null and shape.shape is BoxShape3D:
-			var size := (shape.shape as BoxShape3D).size
-			var axis := Vector3.RIGHT if size.x > size.z else Vector3.BACK
-			var half := maxf(size.x, size.z) * 0.5 - 0.55
-			if half > 2.0:
-				var centre := body.global_position + Vector3.UP * size.y * 0.5
-				chunk.footpaths.append(PackedVector3Array([centre - axis * half, centre + axis * half]))
 	var cull := 220.0 if chunk._low_quality else 420.0
 	for ch: Node in body.get_children():
 		if ch is GeometryInstance3D:
@@ -70,38 +59,315 @@ static func build_footpaths(chunk: DistrictChunk3D, half_span: float, mat: Mater
 					start = Vector3.INF
 
 
-static func emit_trimmed_sidewalk_arm(chunk: DistrictChunk3D, is_ew: bool, dir_s: float, side: float, inter_edge: float, arm_len: float,
-		walk_w: float, walk_center: float, step: float, segs: Array[Dictionary], walk_mat: Material) -> void:
-	var n_steps := maxi(1, int(ceil(arm_len / step)))
-	var dt := arm_len / float(n_steps)
-	var run_start := -1.0
-	for i: int in range(n_steps):
-		var a := inter_edge + float(i) * dt
-		var b := a + dt
-		var mid := (a + b) * 0.5
-		var p_local := Vector3(dir_s * mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * mid)
-		var p_world := chunk.to_global(p_local)
-		var blocked := DistrictRoadClearance.point_hits_arterials(Vector2(p_world.x, p_world.z), segs, 0.0)
-		if not blocked:
-			if run_start < 0.0:
-				run_start = a
+## Downtown sidewalk profile, metres out from the street centreline.
+const KERB_IN := 7.46
+const KERB_OUT := 7.70
+const WALK_BACK_EDGE := 11.1
+const GUTTER_IN := 6.9           # under the asphalt, so a street that wanders leaves no groove
+const GUTTER_BELOW_ROAD := 0.03
+const VERGE_SLOPE := 0.5         # bank from a pavement's back edge down to the ground
+const RAMP_M := 1.5              # dropped kerb where a walk meets a crossing street
+const PED_MAX_RISE := 0.48       # WorldRegistry.walk_floor accepts walks up to 0.5 m above the district
+
+
+## Height of the asphalt (chunk-local) of the street running along `axis`, nearest to local `p`.
+## `streets` narrows the search to a preselected few; empty searches the whole district.
+static func _street_top(chunk: DistrictChunk3D, axis: Vector3, p: Vector3, streets: Array[Dictionary] = []) -> float:
+	var q := Vector2(chunk.global_position.x + p.x, chunk.global_position.z + p.z)
+	var best := INF
+	var y := 0.145
+	for s: Dictionary in (chunk._road_segments if streets.is_empty() else streets):
+		var a: Vector2 = s["a"]
+		var ab: Vector2 = (s["b"] as Vector2) - a
+		var l2 := ab.length_squared()
+		if l2 < 0.0001 or (axis != Vector3.ZERO and absf(ab.x * axis.x + ab.y * axis.z) < 0.9 * sqrt(l2)):
+			continue
+		var f := clampf((q - a).dot(ab) / l2, 0.0, 1.0)
+		var d := q.distance_to(a + ab * f) - float(s["half_w"])
+		if d < best:
+			best = d
+			y = lerpf(float(s.get("ya", s["y"])), float(s.get("yb", s["y"])), f) - chunk.global_position.y
+	return y
+
+
+## Top of the Downtown sidewalk (chunk-local) beside a street whose asphalt is at `road_y`. The
+## slab stays at PAVED_TOP where the street is flat, and climbs with it (outer west arm).
+static func _kerbed_top(road_y: float) -> float:
+	if road_y <= PAVED_TOP - 0.05:
+		return PAVED_TOP
+	return road_y + lerpf(0.05, 0.10, clampf((road_y - PAVED_TOP + 0.05) / 0.16, 0.0, 1.0))
+
+
+## Top of the Downtown sidewalk at local `p` on one of the two boulevards.
+static func walk_top(chunk: DistrictChunk3D, p: Vector3) -> float:
+	var axis := Vector3.RIGHT if absf(p.x) >= absf(p.z) else Vector3.BACK
+	return _kerbed_top(_street_top(chunk, axis, p))
+
+
+## The road segments that cross `axis` (not those running along it) near its sidewalk on the
+## `out` side. Picked once per arm: scanning the whole district for every kerb point took seconds.
+static func _crossing_streets(chunk: DistrictChunk3D, axis: Vector3, out: Vector3) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var o := Vector2(out.x, out.z)
+	var c := Vector2(chunk.global_position.x, chunk.global_position.z)
+	for s: Dictionary in chunk._road_segments:
+		var a: Vector2 = s["a"]
+		var b: Vector2 = s["b"]
+		var ab := b - a
+		if absf(ab.x * axis.x + ab.y * axis.z) >= 0.9 * ab.length():
+			continue
+		var r := float(s["half_w"])
+		var la := (a - c).dot(o)
+		var lb := (b - c).dot(o)
+		if maxf(la, lb) + r > 0.0 and minf(la, lb) - r < WALK_BACK_EDGE + 2.0:
+			found.append(s)
+	return found
+
+
+## True when one of `streets` covers local `p`.
+static func _on_street(chunk: DistrictChunk3D, streets: Array[Dictionary], p: Vector3) -> bool:
+	var q := Vector2(chunk.global_position.x + p.x, chunk.global_position.z + p.z)
+	for s in streets:
+		var r := float(s["half_w"])
+		if q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q, s["a"], s["b"])) < r * r:
+			return true
+	return false
+
+
+## One raised Downtown sidewalk per side of an arm: kerb, slab and a bank down to the ground
+## behind it. It follows the street's height, stops at each crossing street with a dropped kerb,
+## and slopes to the ground where the district ends.
+static func _emit_sidewalk_arm(chunk: DistrictChunk3D, strip: SidewalkStrip, u: Vector3, out: Vector3, from: float, to: float) -> void:
+	const STEP := 0.25
+	var lats: Array[float] = [KERB_IN, 9.3, WALK_BACK_EDGE]
+	var crossing := _crossing_streets(chunk, u, out)
+	var n := int((to - from) / STEP)
+	var i := 0
+	while i <= n:
+		var free := false
+		var start := i
+		while i <= n:
+			free = true
+			for lat in lats:
+				free = free and not _on_street(chunk, crossing, u * (from + i * STEP) + out * lat)
+			if not free:
+				break
+			i += 1
+		if i - start >= int(4.0 / STEP):
+			_emit_sidewalk_run(chunk, strip, crossing, u, out, from + start * STEP, from + (i - 1) * STEP, start > 0, i <= n)
+		i += 1
+
+
+static func _emit_sidewalk_run(chunk: DistrictChunk3D, strip: SidewalkStrip, crossing: Array[Dictionary],
+		u: Vector3, out: Vector3, t0: float, t1: float, start_at_street: bool, end_at_street: bool) -> void:
+	var along := _streets_along(chunk, u, u * t0 + out * KERB_IN, u * t1 + out * KERB_IN)
+	var rows: Array[PackedVector3Array] = []
+	var line := PackedVector3Array()  # walking line for the pedestrians
+	if start_at_street:
+		rows.append(_street_end_row(chunk, crossing, u, out, t0, -1.0))
+		t0 += RAMP_M
+	var stop := t1 - (RAMP_M if end_at_street else 0.0)
+	var n := maxi(1, int(ceil((stop - t0) / 4.0)))
+	for k in n + 1:
+		var row := _sidewalk_row(chunk, u, out, lerpf(t0, stop, float(k) / n), along)
+		line.append(Vector3(0.0, row[4].y, 0.0) + u * lerpf(t0, stop, float(k) / n) + out * 9.3)
+		rows.append(row)
+	if end_at_street:
+		rows.append(_street_end_row(chunk, crossing, u, out, t1, 1.0))
+	strip.add(rows, out)
+	if not end_at_street:
+		var last := rows[rows.size() - 1]
+		var drop := last[4].y - last[5].y
+		var foot := PackedVector3Array()
+		for v in last:
+			foot.append(v * Vector3(1, 0, 1) + u * (drop / VERGE_SLOPE) + Vector3.UP * minf(v.y - drop, last[5].y))
+		strip.add([last, foot], out, true)
+	_register_walk(chunk, line)
+
+
+## Kerb-to-verge points of the slab at `t` along the arm (chunk-local).
+static func _sidewalk_row(chunk: DistrictChunk3D, u: Vector3, out: Vector3, t: float,
+		streets: Array[Dictionary] = []) -> PackedVector3Array:
+	var road_y := _street_top(chunk, u, u * t + out * KERB_IN, streets)
+	var top := _kerbed_top(road_y)
+	var back := u * t + out * (WALK_BACK_EDGE + 1.2)
+	# The street's carve lowers this ground after the build, to CARVE_DEPTH below the asphalt.
+	var ground := minf(chunk._sample_local_terrain_y(back.x, back.z), road_y - IslandTerrain3D.CARVE_DEPTH)
+	var drop := clampf(top - ground + 0.15, 0.6, 2.0)
+	var gutter := road_y - GUTTER_BELOW_ROAD
+	var p := u * t
+	return PackedVector3Array([
+		p + out * GUTTER_IN + Vector3.UP * gutter, p + out * KERB_IN + Vector3.UP * gutter,
+		p + out * KERB_IN + Vector3.UP * top, p + out * KERB_OUT + Vector3.UP * top,
+		p + out * WALK_BACK_EDGE + Vector3.UP * top,
+		p + out * (WALK_BACK_EDGE + drop / VERGE_SLOPE) + Vector3.UP * (top - drop)])
+
+
+## The slab's last row, 0.3 m under the edge of the crossing street and level with it. Each point
+## finds that edge for itself, so a slanting street leaves no wedge.
+static func _street_end_row(chunk: DistrictChunk3D, crossing: Array[Dictionary], u: Vector3, out: Vector3, t: float, dir_s: float) -> PackedVector3Array:
+	var row := _sidewalk_row(chunk, u, out, t - dir_s * RAMP_M)
+	var drop := row[4].y - row[5].y
+	for i in row.size():
+		var lat := minf(row[i].dot(out), WALK_BACK_EDGE + 1.0)
+		var at := t
+		while absf(at - t) < 5.0 and not _on_street(chunk, crossing, u * at + out * lat):
+			at += dir_s * 0.25
+		if absf(at - t) >= 5.0:
+			at = t
+		var p := u * (at + dir_s * 0.3) + out * row[i].dot(out)
+		p.y = _street_top(chunk, Vector3.ZERO, p) - GUTTER_BELOW_ROAD - (drop if i == 5 else 0.0)
+		row[i] = p
+	return row
+
+
+## Registers the stretches of a walking line that pedestrians can use, split wherever it bends or
+## climbs, because a footpath is one straight segment.
+static func _register_walk(chunk: DistrictChunk3D, line: PackedVector3Array, trim_m := 0.55, max_off := 0.04) -> void:
+	var i := 0
+	while i < line.size() - 1:
+		if line[i].y > PED_MAX_RISE:
+			i += 1
+			continue
+		var j := i + 1
+		while j + 1 < line.size() and line[j + 1].y <= PED_MAX_RISE:
+			var fits := true
+			for k in range(i + 1, j + 1):
+				fits = fits and Geometry3D.get_closest_point_to_segment(line[k], line[i], line[j + 1]).distance_to(line[k]) < max_off
+			if not fits:
+				break
+			j += 1
+		if line[j].y <= PED_MAX_RISE and line[i].distance_to(line[j]) > 3.5:
+			var trim := (line[j] - line[i]).normalized() * trim_m
+			chunk.footpaths.append(PackedVector3Array([chunk.to_global(line[i] + trim), chunk.to_global(line[j] - trim)]))
+		i = j
+
+
+## The square slab where two arms meet, with a kerb on both street sides.
+static func _emit_sidewalk_corner(chunk: DistrictChunk3D, strip: SidewalkStrip, u: Vector3, out: Vector3) -> void:
+	var c := u * 9.3 + out * 9.3
+	if _on_street(chunk, _crossing_streets(chunk, u, out), c) or _on_street(chunk, _crossing_streets(chunk, out, u), c):
+		return
+	var kerb := _sidewalk_row(chunk, u, out, WALK_BACK_EDGE)
+	kerb.resize(5)
+	var gutter := kerb.duplicate()
+	for i in gutter.size():
+		gutter[i].y = kerb[0].y
+	var rows: Array[PackedVector3Array] = []
+	for r: Array in [[gutter, GUTTER_IN], [gutter, KERB_IN], [kerb, KERB_IN], [kerb, WALK_BACK_EDGE]]:
+		var row: PackedVector3Array = (r[0] as PackedVector3Array).duplicate()
+		for i in row.size():
+			row[i] += u * (float(r[1]) - WALK_BACK_EDGE)
+		rows.append(row)
+	strip.add(rows, out + u)
+
+
+## Ground for the painted footpaths outside Downtown. They are laid at the height of the land
+## before the road carve lowers it by up to 0.45 m, so they used to float 0.2-0.3 m above the
+## ground people and cars were really on. Each path gets a solid bed at its own height: a level
+## verge from the asphalt to the path, and a bank from the path down to the ground behind it.
+static func _bed_footpaths(chunk: DistrictChunk3D) -> void:
+	var strip := SidewalkStrip.new(chunk, [strip_verge(), null, strip_verge()])
+	var laid: Array[PackedVector3Array] = chunk.footpaths.duplicate()
+	chunk.footpaths.clear()
+	for path: PackedVector3Array in laid:
+		var line := _bed_footpath(chunk, strip, chunk.to_local(path[0]), chunk.to_local(path[1]))
+		if line.is_empty():
+			chunk.footpaths.append(path)
 		else:
-			if run_start >= 0.0:
-				var r_len := a - run_start
-				if r_len >= 1.5:
-					var r_mid := run_start + r_len * 0.5
-					var sz := Vector3(r_len, 0.32, walk_w) if is_ew else Vector3(walk_w, 0.32, r_len)
-					var pos := Vector3(dir_s * r_mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * r_mid)
-					apply_sidewalk_culling(chunk, Build.add_solid_box(chunk._sidewalks_root, sz, pos, walk_mat))
-				run_start = -1.0
-	if run_start >= 0.0:
-		var r_end := inter_edge + arm_len
-		var r_len := r_end - run_start
-		if r_len >= 1.5:
-			var r_mid := run_start + r_len * 0.5
-			var sz := Vector3(r_len, 0.32, walk_w) if is_ew else Vector3(walk_w, 0.32, r_len)
-			var pos := Vector3(dir_s * r_mid, 0.08, side * walk_center) if is_ew else Vector3(side * walk_center, 0.08, dir_s * r_mid)
-			apply_sidewalk_culling(chunk, Build.add_solid_box(chunk._sidewalks_root, sz, pos, walk_mat))
+			_register_walk(chunk, line, 0.0)
+	strip.commit(chunk._gen_root, "FootpathBed")
+
+
+static func strip_verge() -> Material:
+	return Build.terrain_mat()
+
+
+## Beds one footpath and returns its walking line (chunk-local), which follows the painted tiles.
+## Empty for a quay walk, which already is a solid deck.
+static func _bed_footpath(chunk: DistrictChunk3D, strip: SidewalkStrip, a: Vector3, b: Vector3) -> PackedVector3Array:
+	const HALF_W := 1.1
+	const TILE_TOP := 0.035
+	var line := PackedVector3Array()
+	var u := (b - a) * Vector3(1, 0, 1)
+	var length := u.length()
+	if length < 1.0:
+		return line
+	u /= length
+	# The Harbor lays its tiles at a fixed distance from a street that may curve.
+	var fixed_gap := HarborQuayBuilder.HARBOR_WALK_GAP if chunk.free_footpaths else 0.0
+	var rows: Array[PackedVector3Array] = []
+	var out := Vector3.ZERO
+	var streets := _streets_along(chunk, u, a, b)
+	var n := maxi(1, int(ceil(length / 4.0)))
+	for i in n + 1:
+		var p := a + u * (length * i / n)
+		var street := _nearest_street(chunk, streets, u, p)
+		if street.is_empty() or float(street["gap"]) > (8.0 if fixed_gap > 0.0 else 4.2):
+			return PackedVector3Array()
+		if out == Vector3.ZERO:
+			out = street["out"]
+		var gap := float(street["gap"])
+		if fixed_gap > 0.0:
+			p += out * (fixed_gap - gap)
+			gap = fixed_gap
+		var natural := chunk._sample_local_terrain_y(p.x, p.z)
+		var road_y := float(street["y"])
+		var top := natural + TILE_TOP
+		var drop := clampf(top - minf(natural, road_y - IslandTerrain3D.CARVE_DEPTH) + 0.15, 0.5, 2.0)
+		line.append(Vector3(p.x, natural, p.z))
+		if i == 0:
+			p -= u * 0.5  # the painted tiles reach past the walking line
+		elif i == n:
+			p += u * 0.5
+		p.y = 0.0
+		rows.append(PackedVector3Array([
+			p - out * maxf(gap + 1.5, HALF_W + 0.05) + Vector3.UP * (road_y - GUTTER_BELOW_ROAD),
+			p - out * HALF_W + Vector3.UP * top, p + out * HALF_W + Vector3.UP * top,
+			p + out * (HALF_W + drop / VERGE_SLOPE) + Vector3.UP * (top - drop)]))
+	strip.add(rows, out)
+	for e: Array in [[rows[0], -1.0], [rows[rows.size() - 1], 1.0]]:
+		var row: PackedVector3Array = e[0]
+		var foot := row.duplicate()
+		for i in foot.size():
+			foot[i] += u * (float(e[1]) * 0.6 / VERGE_SLOPE) + Vector3.DOWN * 0.6
+		strip.add([foot, row] if float(e[1]) < 0.0 else [row, foot], out, true)
+	return line
+
+
+## The road segments running along `u` within 20 m of the path from local `a` to `b`.
+static func _streets_along(chunk: DistrictChunk3D, u: Vector3, a: Vector3, b: Vector3) -> Array[Dictionary]:
+	var c := Vector2(chunk.global_position.x, chunk.global_position.z)
+	var box := Rect2(c + Vector2(a.x, a.z), Vector2.ZERO).expand(c + Vector2(b.x, b.z)).grow(20.0)
+	var found: Array[Dictionary] = []
+	for s: Dictionary in chunk._road_segments:
+		var sa: Vector2 = s["a"]
+		var sb: Vector2 = s["b"]
+		var ab := sb - sa
+		if ab.length_squared() > 0.0001 and absf(ab.x * u.x + ab.y * u.z) >= 0.9 * ab.length() \
+				and box.intersects(Rect2(sa, Vector2.ZERO).expand(sb), true):
+			found.append(s)
+	return found
+
+
+## Nearest of `streets`: {gap: metres from its edge to local `p`, y: its asphalt height, out: unit
+## vector from the street toward p}. Empty when there is none.
+static func _nearest_street(chunk: DistrictChunk3D, streets: Array[Dictionary], u: Vector3, p: Vector3) -> Dictionary:
+	var q := Vector2(chunk.global_position.x + p.x, chunk.global_position.z + p.z)
+	var best := {}
+	var best_d := INF
+	for s in streets:
+		var a: Vector2 = s["a"]
+		var ab: Vector2 = (s["b"] as Vector2) - a
+		var f := clampf((q - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		var off := q - (a + ab * f)
+		var d := off.length() - float(s["half_w"])
+		if d < best_d:
+			best_d = d
+			var o := u.cross(Vector3.UP)
+			best = {"gap": d, "y": lerpf(float(s.get("ya", s["y"])), float(s.get("yb", s["y"])), f) - chunk.global_position.y,
+				"out": o if off.x * o.x + off.y * o.z > 0.0 else -o}
+	return best
 
 
 static func build_district_streets(chunk: DistrictChunk3D) -> void:
@@ -139,8 +405,6 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 	var walk_center := road_half_w + walk_w * 0.5  # 9.3 downtown, 8.8 others
 	var inter_edge := walk_center + walk_w * 0.5   # 11.1 downtown, 10.6 others
 	var half_span := span * 0.5
-	var arm_len := maxf(4.0, half_span - inter_edge)
-	var arm_mid := inter_edge + arm_len * 0.5
 
 	# (The flat invisible collider slabs that used to sit under the district cross
 	# streets are gone: they were the "invisible boxes". BaseIslandWorld now builds the
@@ -186,37 +450,26 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 		build_footpaths(chunk, half_span, walk_mat)
 	if chunk.district_id == "harbor_industrial" and not Engine.is_editor_hint():
 		HarborQuayBuilder.build_harbor_walks(chunk, half_span, walk_mat)
+	if not is_downtown_spline and not Engine.is_editor_hint():
+		_bed_footpaths(chunk)
 
 	# Downtown retains its raised sidewalks, granite curbs and zebra crossings.
 	if is_downtown_spline:
 		chunk._sidewalks_root = Node3D.new()
 		chunk._sidewalks_root.name = "_Sidewalks"
 		chunk._gen_root.add_child(chunk._sidewalks_root)
-		var trim_segs := chunk._build_sidewalk_trim_segs(0.4)
-		for side: float in [-1.0, 1.0]:
-			for dir_s: float in [-1.0, 1.0]:
-				if trim_segs.is_empty():
-					apply_sidewalk_culling(chunk, Build.add_solid_box(chunk._sidewalks_root, Vector3(arm_len, 0.32, walk_w), Vector3(dir_s * arm_mid, 0.08, side * walk_center), walk_mat))
-					apply_sidewalk_culling(chunk, Build.add_solid_box(chunk._sidewalks_root, Vector3(walk_w, 0.32, arm_len), Vector3(side * walk_center, 0.08, dir_s * arm_mid), walk_mat))
-					apply_sidewalk_culling(chunk, Build.add_solid_box(chunk._sidewalks_root, Vector3(walk_w, 0.32, walk_w), Vector3(dir_s * walk_center, 0.08, side * walk_center), walk_mat))
-				else:
-					emit_trimmed_sidewalk_arm(chunk, true, dir_s, side, inter_edge, arm_len, walk_w, walk_center, 4.0, trim_segs, walk_mat)
-					emit_trimmed_sidewalk_arm(chunk, false, dir_s, side, inter_edge, arm_len, walk_w, walk_center, 4.0, trim_segs, walk_mat)
-					var c_local := Vector3(dir_s * walk_center, 0.08, side * walk_center)
-					var c_world := chunk.to_global(c_local)
-					if not DistrictRoadClearance.point_hits_arterials(Vector2(c_world.x, c_world.z), trim_segs, 0.0):
-						apply_sidewalk_culling(chunk, Build.add_solid_box(chunk._sidewalks_root, Vector3(walk_w, 0.32, walk_w), c_local, walk_mat))
-
-		# Granite curbs & zebra crosswalks along Downtown's real arterial axes
-		var white_mat := Build.matte(Color(0.70, 0.70, 0.68), 0.86)
 		var curb_mat := Build.matte(Color(0.32, 0.34, 0.38), 0.78)
+		var strip := SidewalkStrip.new(chunk, [walk_mat, curb_mat, curb_mat, walk_mat, strip_verge()])
+		for u: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			for side: float in [-1.0, 1.0]:
+				_emit_sidewalk_arm(chunk, strip, u, u.cross(Vector3.UP) * side, inter_edge, half_span)
+			_emit_sidewalk_corner(chunk, strip, u, u.cross(Vector3.UP))
+
+		# Zebra crosswalks at the Downtown junction
+		var white_mat := Build.matte(Color(0.70, 0.70, 0.68), 0.86)
 		var line_y := 0.152
-		var curb_offset := road_half_w + 0.08
 		var curb_cull := 115.0 if chunk._low_quality else 180.0
 		for dir_s: float in [-1.0, 1.0]:
-			for side: float in [-1.0, 1.0]:
-				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * arm_mid, 0.11, side * curb_offset)).scaled_local(Vector3(arm_len, 0.26, 0.24)), empty_mats, curb_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(side * curb_offset, 0.11, dir_s * arm_mid)).scaled_local(Vector3(0.24, 0.26, arm_len)), empty_mats, curb_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			var cw_off := road_half_w + 1.8
 			for stripe_i: int in range(-5, 6):
 				var s_off := float(stripe_i) * 1.15
@@ -260,6 +513,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 								var b_lat := side * (WALK_BACK + 0.55)
 								var b_along := dir_s * t_pos + 2.8
 								var bench_pos := Vector3(b_along, PAVED_TOP, b_lat) if is_ew else Vector3(b_lat, PAVED_TOP, b_along)
+								bench_pos.y = walk_top(chunk, bench_pos)
 								var bench_yaw := (-side * PI * 0.5) if is_ew else (0.0 if side > 0.0 else PI)
 								if chunk._is_prop_spot_valid(bench_pos, 2.6, 1.0, chunk._exclusions):
 									chunk._push_world_prop("city_bench", Transform3D(Basis(Vector3.UP, bench_yaw), bench_pos), 130.0)
@@ -279,18 +533,21 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 							chunk._push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, atan2(-dir_s, -side)), lp_c), 220.0, l_col)
 					else:
 						var lp_ew := Vector3(dir_s * (t_pos - 12.0), 0.24, side * lamp_offset)
+						lp_ew.y = walk_top(chunk, lp_ew)
 						if chunk._is_prop_spot_valid(lp_ew, 2.5, 1.0, chunk._exclusions):
 							var ew_yaw := PI if side > 0.0 else 0.0
 							chunk._push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ew_yaw), lp_ew), 220.0, l_col)
 						var lp_ns := Vector3(side * lamp_offset, 0.24, dir_s * (t_pos - 12.0))
+						lp_ns.y = walk_top(chunk, lp_ns)
 						if chunk._is_prop_spot_valid(lp_ns, 2.5, 1.0, chunk._exclusions):
 							var ns_yaw := -PI * 0.5 if side > 0.0 else PI * 0.5
 							chunk._push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, ns_yaw), lp_ns), 220.0, l_col)
 					if t_idx == 1:
-						build_bus_stop(chunk, dir_s, side, walk_mat)
+						build_bus_stop(chunk, dir_s, side, strip)
 			t_pos += d_step
 			t_idx += 1
 
+		strip.commit(chunk._sidewalks_root, "Sidewalks")
 		build_pilot_block(chunk)
 
 
@@ -328,7 +585,7 @@ static func pilot_parked_cars(chunk: Node3D = null) -> Array[Array]:
 
 # City-kit glass shelter at the back of the walk with its own paved pad, so the 2.35 m in
 # front of it stays a clear walkway. Opening faces the road.
-static func build_bus_stop(chunk: DistrictChunk3D, dir_s: float, side: float, walk_mat: Material) -> void:
+static func build_bus_stop(chunk: DistrictChunk3D, dir_s: float, side: float, strip: SidewalkStrip) -> void:
 	var lateral := WALK_BACK + STOP_DEPTH * 0.5
 	var pos := Vector3(dir_s * STOP_T, PAVED_TOP, side * lateral)
 	if not chunk._is_prop_spot_valid(pos, 2.5, 1.0, chunk._exclusions):
@@ -338,14 +595,20 @@ static func build_bus_stop(chunk: DistrictChunk3D, dir_s: float, side: float, wa
 	chunk._push_world_prop("city_bus_stop", Transform3D(basis, pos), 200.0)
 	# Paved pad from the sidewalk's back edge to just behind the shelter.
 	var pad_depth := (lateral + STOP_DEPTH * 0.5 + 0.35) - 11.1
-	# 0.8 m deep (top 0.24, bottom -0.56) so the later road carve never opens a gap under it.
-	var pad := Build.add_solid_box(chunk._sidewalks_root, Vector3(STOP_LEN + 1.0, 0.8, pad_depth),
-			Vector3(pos.x, -0.16, side * (11.1 + pad_depth * 0.5)), walk_mat)
-	pad.set_meta(&"sidewalk", true)
-	for ch: Node in pad.get_children():
-		if ch is GeometryInstance3D:
-			(ch as GeometryInstance3D).visibility_range_end = 220.0 if chunk._low_quality else 420.0
-			(ch as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Banked down to the verge behind and at both ends, like the walk it belongs to.
+	var out := Vector3.BACK * side
+	var pad := PackedVector3Array()
+	for lat: float in [0.0, 0.0, 0.0, 0.0, pad_depth, pad_depth + 1.4]:
+		pad.append(Vector3(pos.x, PAVED_TOP - (0.7 if lat > pad_depth else 0.0), 0.0) + out * (WALK_BACK_EDGE + lat))
+	var rows: Array[PackedVector3Array] = []
+	for along: float in [-STOP_LEN * 0.5 - 1.9, -STOP_LEN * 0.5 - 0.5, STOP_LEN * 0.5 + 0.5, STOP_LEN * 0.5 + 1.9]:
+		var row := pad.duplicate()
+		for i in row.size():
+			row[i] += Vector3.RIGHT * along + Vector3.DOWN * (0.7 if absf(along) > STOP_LEN * 0.5 + 1.0 else 0.0)
+		rows.append(row)
+	strip.add([rows[0], rows[1]], out, true)
+	strip.add([rows[1], rows[2]], out)
+	strip.add([rows[2], rows[3]], out, true)
 	# Glass back and end walls block walkers; the open front stays free.
 	var back := side * (lateral + STOP_DEPTH * 0.5 - 0.12)
 	chunk._push_batch_box_collider(Transform3D(Basis.IDENTITY, Vector3(pos.x, PAVED_TOP + 1.2, back)), Vector3(STOP_LEN - 0.2, 2.4, 0.12))
@@ -416,3 +679,95 @@ static func build_pilot_block(chunk: DistrictChunk3D) -> void:
 				if ch is GeometryInstance3D:
 					(ch as GeometryInstance3D).visibility_range_end = 160.0
 					(ch as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Collects cross-section rows into one collider and one mesh per district (a surface per
+## material), so a district's sidewalks cost a few draws however many stretches they have.
+class SidewalkStrip extends RefCounted:
+	const SKIRT := 0.8  # solid depth, like the road shells
+
+	var _chunk: DistrictChunk3D
+	var _mats: Array  # material per band between two row points; null = solid but not drawn
+	var _faces := PackedVector3Array()
+	var _tools := {}  # material -> SurfaceTool
+	var _terrain: IslandTerrain3D
+	var _tints := {}  # vertex -> terrain colour; neighbouring triangles share most of them
+
+	func _init(chunk: DistrictChunk3D, mats: Array) -> void:
+		_chunk = chunk
+		_mats = mats
+		_terrain = chunk._resolve_terrain()
+
+	## Joins consecutive rows (same point count, ordered from the street outward). `out` points
+	## away from the street, so kerb faces turn toward it. `all_verge` draws every band as ground.
+	func add(rows: Array, out: Vector3, all_verge := false) -> void:
+		var up := Vector3.UP - out * 0.01
+		var down := Vector3.DOWN * SKIRT
+		var last := (rows[0] as PackedVector3Array).size() - 1
+		for i in rows.size() - 1:
+			var r0: PackedVector3Array = rows[i]
+			var r1: PackedVector3Array = rows[i + 1]
+			for k in last:
+				var mat: Material = DistrictStreetBuilder.strip_verge() if all_verge else (_mats[k] as Material)
+				_quad(r0[k], r1[k], r0[k + 1], r1[k + 1], up, mat)
+			_quad(r0[0], r1[0], r0[0] + down, r1[0] + down, -out, null)
+			_quad(r0[last], r1[last], r0[last] + down, r1[last] + down, out, null)
+			for k in last:
+				_quad(r0[k] + down, r1[k] + down, r0[k + 1] + down, r1[k + 1] + down, Vector3.DOWN, null)
+		for e: Array in [[rows[0], rows[1]], [rows[-1], rows[-2]]]:
+			var r: PackedVector3Array = e[0]
+			var away := (r[0] - (e[1] as PackedVector3Array)[0]) * Vector3(1, 0, 1)
+			for k in last:
+				_quad(r[k], r[k + 1], r[k] + down, r[k + 1] + down, away, null)
+
+	func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3, mat: Material) -> void:
+		var tris := PackedVector3Array()
+		RoadSpline3D._append_oriented_tri(tris, a, b, c, outward)
+		RoadSpline3D._append_oriented_tri(tris, c, b, d, outward)
+		_faces.append_array(tris)
+		if mat == null or tris.is_empty():
+			return
+		var ground := mat == DistrictStreetBuilder.strip_verge()
+		if not _tools.has(mat):
+			var fresh := SurfaceTool.new()
+			fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_tools[mat] = fresh
+		var st: SurfaceTool = _tools[mat]
+		for i in range(0, tris.size(), 3):
+			st.set_normal((tris[i + 2] - tris[i]).cross(tris[i + 1] - tris[i]).normalized())
+			for j in 3:
+				var v := tris[i + j]
+				if ground:
+					if not _tints.has(v):
+						var w := _chunk.to_global(v)
+						_tints[v] = _terrain._vertex_color(w.x, w.y, w.z) if _terrain != null else Color(1.0, 0.0, 0.0, 0.0)
+					st.set_color(_tints[v])
+				st.set_uv(Vector2(v.x, v.z) * 0.1)
+				st.add_vertex(v)
+
+	func commit(parent: Node3D, node_name: String) -> void:
+		if _faces.is_empty():
+			return
+		var body := StaticBody3D.new()
+		body.name = node_name
+		body.collision_layer = PhysicsLayers.STATIC
+		body.collision_mask = 0
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(_faces)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		body.add_child(cs)
+		var mesh := ArrayMesh.new()
+		for mat: Material in _tools:
+			var st: SurfaceTool = _tools[mat]
+			st.index()
+			st.generate_tangents()
+			st.commit(mesh)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		body.add_child(mi)
+		parent.add_child(body)
+		DistrictStreetBuilder.apply_sidewalk_culling(_chunk, body)
+		# The mesh spans the district, and Godot measures culling from its centre.
+		mi.visibility_range_end += mesh.get_aabb().size.length() * 0.5
