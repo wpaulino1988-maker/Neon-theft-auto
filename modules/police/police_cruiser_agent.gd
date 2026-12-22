@@ -348,7 +348,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 		move_and_slide()
 		return
-	elif _blocked and moved_mps < STUCK_SPEED_MPS and not (boxing and dist < 3.0) and not (sees_player and (pl_on_foot or pl_stopped_car) and player_dist < 12.0) and not (tactical_role == TacticalRole.BLOCKER and dist < 8.0):
+	elif (_blocked or _pinned_on_wall()) and moved_mps < STUCK_SPEED_MPS and not (boxing and dist < 3.0) and not (sees_player and (pl_on_foot or pl_stopped_car) and player_dist < 12.0) and not (tactical_role == TacticalRole.BLOCKER and dist < 8.0):
 		_stuck_timer += dt
 		if _stuck_timer >= STUCK_TRIGGER_SEC:
 			_stuck_timer = 0.0
@@ -456,6 +456,13 @@ func _update_avoidance(dt: float, dist: float) -> void:
 	_avoid_steer = clampf(steer, -1.0, 1.0)
 
 ## While backing out, swing the nose the same way the avoidance steers: away from the hit.
+## Nose against something the rays pass over, such as a kerb face (the boulevard kerb by the
+## plaza held a cruiser at full throttle for the rest of a chase, demo_chase_audit 2026-12-22):
+## the last move hit a wall while the cruiser was trying to drive. Also wedged under the edge
+## of a road that stands high over low ground (central_west_stops_link by Southside).
+func _pinned_on_wall() -> bool:
+	return (is_on_wall() or is_on_ceiling()) and _speed > STUCK_SPEED_MPS * 2.0
+
 func _pick_reverse_steer() -> float:
 	return 1.0 if _avoid_steer >= 0.0 else -1.0
 
