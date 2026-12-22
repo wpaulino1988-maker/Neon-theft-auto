@@ -37,6 +37,22 @@ func _ready() -> void:
 	near_civ.reset_pooled_state()
 	_check(near_civ._reaction.is_empty() and near_civ._reaction_left == 0.0, "reused pedestrian clears reaction")
 
+	# A bike on the pavement is stepped aside from as a car is (it was already so; checked here).
+	for v: RigidBody3D in [CarVehicle.new(), BikeVehicle.new()]:
+		v.set("model_id", "")
+		v.position = Vector3(300.0, 0.3, 0.0)
+		add_child(v)
+		v.freeze = true
+		v.linear_velocity = Vector3(0.0, 0.0, 9.0)
+		var kind := "car" if v is CarVehicle else "bike"
+		var in_way := _ped(mgr, Vector3(300.3, 0.0, 8.0), true)
+		in_way._check_oncoming_vehicles()
+		_check(in_way._dodge_timer > 0.0 and in_way._dodge_dir.x > 0.5, "someone in the way of a %s steps aside, away from its path" % kind)
+		var clear := _ped(mgr, Vector3(302.5, 0.0, 8.0), true)
+		clear._check_oncoming_vehicles()
+		_check(clear._dodge_timer <= 0.0, "someone well to the side of a %s walks on" % kind)
+		v.free()
+
 	# Density: inject one district so the lookup has something to find.
 	var saved: Array[Dictionary] = WorldRegistry.districts.duplicate()
 	WorldRegistry.districts.clear()

@@ -35,6 +35,16 @@ var _pooled: bool = false
 var _ai_lod: int = 0
 var _lod_accum: float = 0.0
 
+## Task 1.11, kept up to date by TrafficDirector's shared scan: a bike worth watching, and how much
+## longer the driver goes easy after a plane passed low.
+const BIKE_HALF_LEN_M := 1.0
+const BIKE_SIDE_ROOM_M := 0.4 # extra room to the side of a bike with someone on it
+const FLYOVER_SLOW_S := 2.5
+const FLYOVER_SPEED_SHARE := 0.45
+var bike_ahead: BikeVehicle = null
+var _flyover_t := 0.0
+var _hull_half_w := 1.0
+
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
@@ -53,6 +63,7 @@ func _ready() -> void:
 		box.size = Vector3(2.0, 1.3, 4.3)
 		_col.position = Vector3(0.0, 0.85, 0.0)
 	is_heavy_vehicle = box.size.z > 7.0 or box.size.x > 2.5
+	_hull_half_w = box.size.x * 0.5
 	_col.shape = box
 	add_child(_col)
 
@@ -114,6 +125,8 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	_hp = 400.0
 	_speed = 0.0
 	_blocked = false
+	bike_ahead = null
+	_flyover_t = 0.0
 	velocity = Vector3.ZERO
 	lane_points = pts
 	lane_closed = closed
@@ -126,6 +139,29 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 		if to_wp.length_squared() > 0.01:
 			rotation.y = atan2(to_wp.x, to_wp.z)
 	set_ai_lod(0)
+
+## How far to the side of this car's middle a bike is still in its way.
+func lane_reach(b: BikeVehicle) -> float:
+	return _hull_half_w + (BIKE_SIDE_ROOM_M if b.driver != null else 0.0)
+
+## A bike in this car's way, as far ahead of the bumper as its ray sees a car. The ray runs down the
+## middle of the lane at bonnet height, so a bike to one side or under it slips past.
+func _bike_in_way(bumper_z: float, range_m: float) -> bool:
+	if not is_instance_valid(bike_ahead):
+		return false
+	var rel := to_local(bike_ahead.global_position)
+	return rel.z > bumper_z and rel.z - bumper_z - BIKE_HALF_LEN_M <= range_m \
+		and absf(rel.x) <= lane_reach(bike_ahead) and absf(rel.y) < 2.5
+
+func slow_for_flyover() -> void:
+	_flyover_t = FLYOVER_SLOW_S
+
+## The speed to aim for this step: the given one, or a slower one just after a low plane.
+func _flyover_speed(want: float, delta: float) -> float:
+	if _flyover_t <= 0.0:
+		return want
+	_flyover_t = maxf(0.0, _flyover_t - delta)
+	return minf(want, speed_limit * FLYOVER_SPEED_SHARE)
 
 func _recycle_or_free() -> void:
 	if _pooled:
@@ -197,8 +233,10 @@ func _physics_process(delta: float) -> void:
 	_ray_tick = (_ray_tick + 1) % 3
 	var focus: Vector3 = GameSession.active_pawn.global_position if is_instance_valid(GameSession.active_pawn) else global_position
 	if global_position.distance_squared_to(focus) <= 45.0 * 45.0 or _ray_tick == 0:
-		_blocked = _ray != null and _ray.is_colliding()
-	var desired_spd := 0.0 if _blocked else speed_limit
+		_blocked = (_ray != null and _ray.is_colliding()) or _bike_in_way(2.25, 11.0)
+	var desired_spd := _flyover_speed(speed_limit, delta)
+	if _blocked:
+		desired_spd = 0.0
 	_speed = move_toward(_speed, desired_spd, (18.0 if _blocked else 8.0) * delta)
 
 	if to_target.length_squared() > 0.01:

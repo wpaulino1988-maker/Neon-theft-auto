@@ -29,6 +29,12 @@ const PAINTS: Array[int] = [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0x475569, 0x
 ## Sprint 07 time-based density: share of the traffic setting that drives at full night
 ## (pedestrians use 0.45). Day and dusk blend by WorldAtmosphere.get_world_night().
 const NIGHT_TRAFFIC_DENSITY := 0.55
+## Task 1.11: one scan a quarter second for what drivers notice beyond their own ray: the player's
+## plane passing low, and bikes near them.
+const AWARE_INTERVAL_S := 0.25
+const FLYOVER_SLOW_RADIUS_M := 60.0
+const BIKE_NOTICE_M := 45.0
+const BIKE_NOTICE_SIDE_M := 4.0
 const MIN_HEAVY_LANE_WIDTH := 6.5
 const MIN_HEAVY_ROAD_WIDTH := 13.0
 
@@ -55,6 +61,9 @@ var _atmo_searched: bool = false
 var _factory_idx: int = 0
 var _light_accum: float = 0.0
 var _recycle_accum: float = 0.0
+var _aware_accum: float = 0.0
+var _bikes: Array[BikeVehicle] = [] # scratch for the scan
+var flyover_slows := 0 # tests read this
 var _rng := RandomNumberGenerator.new()
 var _is_low_quality: bool = false
 var _shadow_cull_dist_sq: float = 65.0 * 65.0
@@ -280,6 +289,41 @@ func _process(delta: float) -> void:
 	if _light_accum >= light_lod_interval:
 		_light_accum = 0.0
 		_step_night_light_budget()
+
+	_aware_accum += delta
+	if _aware_accum >= AWARE_INTERVAL_S:
+		_aware_accum = 0.0
+		_step_awareness()
+
+func _step_awareness() -> void:
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	var plane_low := PedestrianManager.low_flyover(pawn)
+	_bikes.clear()
+	for v in WorldRegistry.active_vehicles:
+		if is_instance_valid(v) and v is BikeVehicle:
+			_bikes.append(v as BikeVehicle)
+	for n in _active:
+		if not is_instance_valid(n) or not (n is TrafficCar):
+			continue
+		var car := n as TrafficCar
+		car.bike_ahead = _bike_to_watch(car)
+		if plane_low and car.global_position.distance_squared_to(pawn.global_position) <= FLYOVER_SLOW_RADIUS_M * FLYOVER_SLOW_RADIUS_M:
+			car.slow_for_flyover()
+			flyover_slows += 1
+
+## The nearest bike in front of this car, one in its way before one that is only close by.
+func _bike_to_watch(car: TrafficCar) -> BikeVehicle:
+	var best: BikeVehicle = null
+	var best_score := INF
+	for b in _bikes:
+		var rel := car.to_local(b.global_position)
+		if rel.z <= 0.0 or rel.z > BIKE_NOTICE_M or absf(rel.x) > BIKE_NOTICE_SIDE_M:
+			continue
+		var score := rel.z + (0.0 if absf(rel.x) <= car.lane_reach(b) else BIKE_NOTICE_M)
+		if score < best_score:
+			best_score = score
+			best = b
+	return best
 
 func _get_graph_spawns() -> Array[Dictionary]:
 	var g: RoadGraph = WorldRegistry.road_graph as RoadGraph

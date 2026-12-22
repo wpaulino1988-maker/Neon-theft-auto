@@ -89,6 +89,7 @@ func _ready() -> void:
 		_body_half_wid = 0.72
 		_body_light_y = 0.68
 	is_heavy_vehicle = box.size.z > 7.0 or box.size.x > 2.5
+	_hull_half_w = box.size.x * 0.5
 	_col.shape = _traffic_hull(box.size) if use_glb else box
 	add_child(_col)
 
@@ -436,10 +437,14 @@ func _physics_process(delta: float) -> void:
 					waiting_at_red_light = red_queue_rank > 0
 		else:
 			_blocked = false
+		if not _blocked and _bike_in_way(_body_half_len + 0.15, RAY_RANGE_M):
+			_blocked = not (_turning_back and bike_ahead.get_instance_id() == _turn_back_from)
 
 	if _blocked and not waiting_at_red_light and _speed < 0.5:
 		_blocked_t += dt
 		var blocker: Object = _ray.get_collider() if _ray != null else null
+		if blocker == null and is_instance_valid(bike_ahead):
+			blocker = bike_ahead # held up by a bike the ray doesn't touch
 		var by_player: bool = blocker != null and (blocker == GameSession.active_pawn or blocker == GameSession.player)
 		if by_player and not _honked and _blocked_t > HONK_AFTER_SEC:
 			_honked = true
@@ -460,6 +465,7 @@ func _physics_process(delta: float) -> void:
 		_blocked_t = 0.0
 		_honked = false
 
+	desired_spd = _flyover_speed(desired_spd, dt)
 	if _blocked:
 		desired_spd = 0.0
 	var braking_hard := _blocked or signal_brake
