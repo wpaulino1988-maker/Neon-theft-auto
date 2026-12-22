@@ -20,7 +20,10 @@ const CAR_SPOT := Vector3(6.2, 1.75, 16.0) # the avenue kerb outside the plaza (
 const CAR_SPOT_YAW := PI
 const CAR_REACH_M := 40.0
 const JETTY := Vector3(475.0, 0.5, 720.0)
-const WATER_REACH_M := 80.0          # this close to the South Beach jetty counts as at the water
+## Out on the pier or the floating dock counts as at the water, as does being in a boat or
+## swimming. The ring of 80 m round the pier's middle reached back onto the beach and the road,
+## so the card came up on land before any boat (demo play 2026-12-22).
+const PIER_MARGIN_M := 3.0
 const CAR_WASH_REACH_M := 40.0
 const CARD_SEC := 10.0
 const GOALS: Array[String] = ["Find a ride", "Lose the police", "Reach the water"]
@@ -37,6 +40,7 @@ var elapsed := 0.0
 var card_text := ""
 
 var _was_wanted := false
+var _police: PoliceModule = null
 var _saved_speed := 0.0
 var _saved_density := 0.0
 var _saved_traffic := 0.0
@@ -68,6 +72,7 @@ func start() -> bool:
 	card_text = ""
 	_was_wanted = false
 	_card_t = 0.0
+	_watch_police()
 	GameSession.time_hours = START_HOUR
 	GameSession.day_speed_hours_per_min = DAY_SPEED_HOURS_PER_MIN
 	GameSession.set_weather(WEATHER)
@@ -161,8 +166,28 @@ func _process(delta: float) -> void:
 	step_goals()
 
 
+## A bust clears the stars too, but that isn't losing the police (demo play 2026-12-22: the goal
+## ticked and the card said "You got away"). Every other way the stars run out counts: hiding
+## until they give up, the car wash, a boat.
+func _watch_police() -> void:
+	var police := GameSession.get_module("police") as PoliceModule
+	if police == null or police == _police:
+		return
+	_police = police
+	if not police.player_busted.is_connected(_on_busted):
+		police.player_busted.connect(_on_busted)
+
+
+func _on_busted(_fine: int) -> void:
+	if not active or done[1]:
+		return
+	_was_wanted = false
+	GameSession.notify("Busted. Get the police after you again, then lose them.", 4.0, "warn")
+
+
 ## One look at where the player stands against the three goals.
 func step_goals() -> void:
+	_watch_police()
 	var pl := GameSession.player as PlayerController
 	var police := GameSession.get_module("police") as PoliceModule
 	var stars: int = police.wanted_stars if police != null else 0
@@ -186,7 +211,15 @@ func _at_water() -> bool:
 	if police != null and police.player_on_water():
 		return true
 	var pawn := GameSession.active_pawn
-	return pawn != null and Vector2(pawn.global_position.x - JETTY.x, pawn.global_position.z - JETTY.z).length() < WATER_REACH_M
+	if pawn == null:
+		return false
+	var p := pawn.global_position
+	var m := PIER_MARGIN_M
+	var on_pier := absf(p.x - SouthBeachJetty.PIER_X) <= SouthBeachJetty.PIER_WIDTH * 0.5 + m \
+			and p.z >= SouthBeachJetty.PIER_Z0 and p.z <= SouthBeachJetty.PIER_Z1 + m
+	var on_dock := p.x >= SouthBeachJetty.DOCK_X0 - m and p.x <= SouthBeachJetty.DOCK_X1 + m \
+			and p.z >= SouthBeachJetty.DOCK_Z0 - m and p.z <= SouthBeachJetty.DOCK_Z1 + m
+	return on_pier or on_dock
 
 
 func _escape_kind() -> String:

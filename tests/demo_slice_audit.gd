@@ -41,6 +41,11 @@ func _ready() -> void:
 	var pl := GameSession.player as PlayerController
 
 	SaveSystem.save_slot(1) # a game to load afterwards
+	var econ := get_tree().get_first_node_in_group(&"player_economy") as PlayerEconomy
+	var profile_path := TEST_SAVE_DIR + "/profile.json"
+	econ.save_path = profile_path # the shared money file, isolated
+	GameSession.cash = 1234
+	econ.save_profile()
 	_check(demo.start(), "the demo starts")
 	await get_tree().physics_frame
 	_check(SaveSystem.demo_active and not SaveSystem._may_write_active_slot(), "the demo session is never saved")
@@ -70,6 +75,29 @@ func _ready() -> void:
 	police.report_crime(2, pl.global_position)
 	demo.step_goals()
 	_check(demo.top_stars == 2 and not demo.done[1], "two stars and the police still to lose")
+	GameSession.add_cash(777)
+	for i in 3:
+		await get_tree().process_frame
+	_check(_profile_cash(profile_path) == 1234, "the demo's cash stays out of the shared money file (%d)" % _profile_cash(profile_path))
+
+	# Demo play 2026-12-22: a bust ticked "Lose the police" and the card said "You got away".
+	police._trigger_busted()
+	demo.step_goals()
+	_check(not demo.done[1] and demo.goals_text().contains("[ ] Lose the police"), "a bust doesn't count as losing the police: %s" % demo.goals_text())
+	# Same play: the card came up about 80 m from the jetty, on land, before any boat.
+	var near := WorldRegistry.find_safe_ground_point(Vector2(DemoDirector.JETTY.x, DemoDirector.JETTY.z - 70.0))
+	car.global_position = near + Vector3.UP
+	demo.step_goals()
+	_check(not demo.done[2], "standing on land 70 m from the jetty isn't reaching the water")
+	police.report_crime(2, pl.global_position)
+	demo.step_goals()
+	police.clear_wanted() # out of sight on land
+	demo.step_goals()
+	_check(demo.done[1] and demo.escaped_by == "sight" and demo.card_text == "", "losing them on land ticks goal 2 but brings no card before the water (%s)" % demo.card_text)
+	demo.done[1] = false # the water escape below is checked from scratch
+	demo.escaped_by = ""
+	police.report_crime(2, pl.global_position)
+	demo.step_goals()
 
 	var boat := VehicleSpawner.spawn(main.get_node("Vehicles"), "speedboat", Vector3(475.0, 0.3, 790.0), 0.0)
 	pl.exit_current_vehicle()
@@ -84,13 +112,20 @@ func _ready() -> void:
 	_check(GameSession.day_speed_hours_per_min == speed0, "after the card the clock runs normally")
 
 	pl.exit_current_vehicle()
+	police.report_crime(3, pl.global_position)
 	_check(SaveSystem.load_slot(1) and not SaveSystem.demo_active, "loading a slot ends the demo session")
+	_check(police.wanted_stars == 0, "the demo's stars don't carry into the loaded game (%d)" % police.wanted_stars)
+	await get_tree().process_frame
+	_check(_profile_cash(profile_path) != 1234 + 777, "the demo's cash never reached the shared money file")
+	police.report_crime(2, pl.global_position)
+	_check(SaveSystem.load_slot(1) and police.wanted_stars == 0, "any load starts with no stars (%d)" % police.wanted_stars)
 	demo._process(0.016)
 	_check(not demo.active and SettingsManager.pedestrian_density == density0 and SettingsManager.demo_saved_density < 0.0, "leaving the demo puts the people density back")
 	_check(SettingsManager.traffic_density == 0.05 and float(SettingsManager.to_dict()["traffic_density"]) == 0.05 and SettingsManager.demo_saved_traffic < 0.0, "leaving the demo puts 5%% traffic back (%.2f)" % SettingsManager.traffic_density)
 	SettingsManager.traffic_density = traffic_real
 
 	pl.exit_current_vehicle()
+	econ.save_path = PlayerEconomy.SAVE_PATH
 	GameSession.started = false
 	main.queue_free()
 	await get_tree().process_frame
@@ -100,6 +135,11 @@ func _ready() -> void:
 	print("%s demo_slice_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _profile_cash(path: String) -> int:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return int((d as Dictionary).get("cash", -1)) if d is Dictionary else -1
 
 
 func _purge() -> void:

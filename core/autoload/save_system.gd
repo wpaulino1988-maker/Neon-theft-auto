@@ -245,6 +245,11 @@ func load_slot(slot: int = active_slot) -> bool:
 	_slot_bound = true
 	_cleared = false
 	demo_active = false
+	# Stars aren't saved, so a loaded game starts with none; they used to carry over from the
+	# game (or demo) on screen (demo play 2026-12-22: slot 1 loaded with three stars).
+	var police := GameSession.get_module("police")
+	if police != null:
+		police.call("clear_wanted")
 
 	_apply_payload(_migrate_to_current(parsed as Dictionary))
 	return true

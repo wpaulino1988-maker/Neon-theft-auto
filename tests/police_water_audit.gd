@@ -56,6 +56,7 @@ func _ready() -> void:
 			var target := c._chase_target()
 			if bool(WorldRegistry.get_water_surface_at(target).get("in_water", false)):
 				wet += 1
+	print("[WATER] waited %.1f s, cruisers %d, seen %d" % [t, police._cruisers.size(), seen])
 	_check(seen > 0, "cruisers came for a boat with two stars")
 	_check(wet == 0, "cruisers never aim into the sea at a boat (%d of %d aims were wet)" % [wet, seen])
 	var shore := police.shore_point(boat.global_position)

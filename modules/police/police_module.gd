@@ -776,6 +776,10 @@ func _spawn_officer(near_pos: Vector3, exact_pos := Vector3.INF) -> void:
 ## Where new cruisers arrive: round the player while police know where they are, otherwise round
 ## the place they were last seen, to join the search. INF: that is too far off to keep units loaded.
 func _cruiser_arrival_centre(pawn_pos: Vector3) -> Vector3:
+	# A player out on the water: cruisers arrive on the road nearest them, where they watch from.
+	# Rings round a boat at sea were mostly sea, so in 2 of 3 runs no cruiser came in 20 s.
+	if player_on_water():
+		return shore_point(pawn_pos)
 	if has_los or _response_left > 0.0 or last_known_pos == Vector3.ZERO:
 		return pawn_pos
 	var cull_sq: float = CRUISER_CULL_DIST_LOW_SQ if SettingsManager.get_effective_quality() == "low" else CRUISER_CULL_DIST_SQ

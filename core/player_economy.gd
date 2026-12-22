@@ -91,6 +91,9 @@ func _may_write() -> bool:
 func save_profile() -> void:
 	if not _may_write() or _profile_locked:
 		return
+	# The demo's money is never kept: quitting mid-demo must leave the player's own cash here.
+	if SaveSystem.demo_active:
+		return
 	var payload: Dictionary = {
 		"cash": GameSession.cash,
 		"completed_jobs": completed_jobs,
