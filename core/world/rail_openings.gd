@@ -1,0 +1,139 @@
+class_name RailOpenings
+extends RefCounted
+## Where a drop rail must stay open (road plan 2026-12-22, Task 3): only where something
+## drivable really carries on past the edge, not in a whole circle round each junction.
+## `areas` = {roads: Array[{node: Node, pts: PackedVector3Array, hw: float}], pads:
+## Array[PackedVector3Array], drives: Array[PackedVector3Array]}, all in world space. Pads and
+## driveways are closed outlines (their y is the deck height).
+
+## A rail stops this far short of anything drivable beyond its edge (the mouth's flare).
+const MOUTH_PAD_M := 1.5
+## Probes this far out from the asphalt edge decide whether the edge is a mouth.
+const PROBE_OUT_M: Array[float] = [1.0, 2.5]
+## Another road counts only within this height of the edge (not a bridge overhead or below).
+const SAME_LEVEL_M := 3.0
+## A rail keeps this far from the centre line of any turn through a junction (half a bus plus
+## a margin), so it never pinches turning traffic.
+const LANE_CLEAR_M := 1.6
+## How far inside another road's asphalt a rail spot may lie before it counts as overlapping.
+const OVERLAP_INSET_M := 0.3
+
+
+## True when, seen from asphalt edge point `edge` looking out along `out_dir`, a road other
+## than `skip_road`, a junction pad (when `with_pads`) or a driveway carries on beyond the edge.
+## A road counts only where a probe lands on its asphalt: a road that merely continues this one
+## end to end (same width, same line) never opens the rail beside it. Probes MOUTH_PAD_M either
+## side along the edge give the mouth its flare.
+static func is_open(edge: Vector3, out_dir: Vector3, areas: Dictionary, skip_road: Node = null, with_pads := true) -> bool:
+	if near_turn(edge, areas):
+		return true
+	var along := out_dir.cross(Vector3.UP).normalized()
+	# A rail spot more than OVERLAP_INSET_M inside another road's asphalt (where two roads
+	# overlap at a joint) opens too; DropRailBuilder closes the joint with a short rail outside.
+	if on_other_road(edge, edge.y, areas, skip_road, Vector3.ZERO, OVERLAP_INSET_M):
+		return true
+	for k: float in PROBE_OUT_M:
+		for s: float in [0.0, -MOUTH_PAD_M, MOUTH_PAD_M]:
+			var p := edge + out_dir * k + along * s
+			if on_other_road(p, edge.y, areas, skip_road, along):
+				return true
+		var c := edge + out_dir * k
+		if (with_pads and in_outline(c, edge.y, areas.get("pads", []) as Array)) \
+				or in_outline(c, edge.y, areas.get("drives", []) as Array):
+			return true
+	return false
+
+
+## A road running within this angle of the edge continues it (a bend or a joint), it does not
+## branch off it, so it never opens the rail.
+const CONTINUE_DOT := 0.7 # cos 45 degrees
+
+## True when p is on the asphalt of a road other than `skip_road`, at about `level_y`, and that
+## road crosses the edge direction `along` (when given) rather than running with it.
+static func on_other_road(p: Vector3, level_y: float, areas: Dictionary, skip_road: Node, along := Vector3.ZERO, inset := 0.0) -> bool:
+	for r: Dictionary in areas.get("roads", []) as Array:
+		if r["node"] == skip_road:
+			continue
+		var pts: PackedVector3Array = r["pts"]
+		var reach := float(r["hw"]) - inset
+		var lo: Vector2 = r.get("lo", Vector2(-INF, -INF))
+		var hi: Vector2 = r.get("hi", Vector2(INF, INF))
+		if p.x < lo.x - reach or p.x > hi.x + reach or p.z < lo.y - reach or p.z > hi.y + reach:
+			continue
+		for i in range(pts.size() - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			# Cheap reject on the segment's box before the distance.
+			if p.x < minf(a.x, b.x) - reach or p.x > maxf(a.x, b.x) + reach \
+					or p.z < minf(a.z, b.z) - reach or p.z > maxf(a.z, b.z) + reach:
+				continue
+			var ab := Vector2(b.x - a.x, b.z - a.z)
+			var t := 0.0
+			if ab.length_squared() > 0.0001:
+				t = Vector2(p.x - a.x, p.z - a.z).dot(ab) / ab.length_squared()
+			# Past a road's very ends its rounded cap is not asphalt: a road that continues
+			# this one end to end must not open the rail beside the joint.
+			if (i == 0 and t < 0.0) or (i == pts.size() - 2 and t > 1.0):
+				continue
+			t = clampf(t, 0.0, 1.0)
+			if along != Vector3.ZERO and ab.length_squared() > 0.0001 \
+					and absf(ab.normalized().dot(Vector2(along.x, along.z).normalized())) > CONTINUE_DOT:
+				continue
+			var q := a.lerp(b, t)
+			if Vector2(p.x - q.x, p.z - q.z).length() <= reach and absf(q.y - level_y) <= SAME_LEVEL_M:
+				return true
+	return false
+
+
+## True when p lies inside one of the closed outlines, or within MOUTH_PAD_M of it, at about
+## the same level.
+static func in_outline(p: Vector3, level_y: float, outlines: Array) -> bool:
+	var p2 := Vector2(p.x, p.z)
+	for o: PackedVector3Array in outlines:
+		if o.size() < 3 or absf(o[0].y - level_y) > SAME_LEVEL_M:
+			continue
+		var poly := PackedVector2Array()
+		for v in o:
+			poly.append(Vector2(v.x, v.z))
+		if Geometry2D.is_point_in_polygon(p2, poly):
+			return true
+		for i in poly.size():
+			var c := Geometry2D.get_closest_point_to_segment(p2, poly[i], poly[(i + 1) % poly.size()])
+			if p2.distance_to(c) <= MOUTH_PAD_M:
+				return true
+	return false
+
+
+## True when p is within LANE_CLEAR_M of a turn path through a nearby junction
+## (`areas.turns` = Array[{centre: Vector3, paths: Array[PackedVector3Array]}]).
+static func near_turn(p: Vector3, areas: Dictionary, key := "turns") -> bool:
+	for t: Dictionary in areas.get(key, []) as Array:
+		var c: Vector3 = t["centre"]
+		if Vector2(c.x - p.x, c.z - p.z).length() > 45.0 or absf(c.y - p.y) > 8.0:
+			continue
+		for path: PackedVector3Array in t["paths"] as Array:
+			for k in range(path.size() - 1):
+				var q := Geometry3D.get_closest_point_to_segment(p, path[k], path[k + 1])
+				if Vector2(q.x - p.x, q.z - p.z).length() < LANE_CLEAR_M:
+					return true
+	return false
+
+
+## p moved out along `out_dir` until it is off every road's asphalt (a pad's straight corner edge
+## can cut a little inside a curving road's edge at its ends).
+static func push_off_roads(p: Vector3, out_dir: Vector3, areas: Dictionary) -> Vector3:
+	var q := p
+	for _pass in 3:
+		var moved := false
+		for r: Dictionary in areas.get("roads", []) as Array:
+			var pts: PackedVector3Array = r["pts"]
+			var hw := float(r["hw"])
+			for i in range(pts.size() - 1):
+				var c := Geometry3D.get_closest_point_to_segment(q, pts[i], pts[i + 1])
+				var d := Vector2(c.x - q.x, c.z - q.z).length()
+				if d < hw and absf(c.y - q.y) <= SAME_LEVEL_M:
+					q += out_dir * (hw - d + 0.05)
+					moved = true
+		if not moved:
+			break
+	return q

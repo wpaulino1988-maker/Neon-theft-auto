@@ -59,34 +59,17 @@
 
 **Result:** every driveway meets its road with no lip and climbs at most 12%; the Lookout driveway that stood 1.22 m above the road is gone. `roadside_drive_audit`, `road_graph_audit` (16/16 stops reachable), `staff_npc_audit`, `road_drop_rail_audit`, `sidewalk_level_audit`, `road_clearance_audit`, `coastal_spur_audit` PASS. Opening gaps 80 -> 73, edge gaps 48 -> 47 (caps lowered).
 
-### Task 3: Guard rails open only where a road or driveway really continues; rails on junction pads (decision 1)
+### Task 3: Guard rails open only where a road or driveway really continues; rails on junction pads (done 2026-12-22)
 
-**Files:**
-- Create: `core/world/rail_mesh_builder.gd`.
-- Modify: `core/world/road_spline_3d.gd` (`build_drop_rails`; `_emit_rail_runs` moves out), `core/world/base_island_world.gd` (`_build_drop_rails`), `core/world/road_junction_builder.gd` (ordered outline per pad, mouths, seam heights).
-- Test: extend `tests/road_drop_rail_audit.gd`; lower the caps in `tests/sidewalk_level_audit.gd`.
+**Built:**
+- `core/world/rail_openings.gd` (`RailOpenings`): an edge stays open only where a probe 1.0 m or 2.5 m out (and 1.5 m either side, for the flare) lands on another road's asphalt that crosses the edge (a road running within 45 degrees of it is a continuation, never a mouth; a road's rounded end cap does not count), inside a junction pad or driveway outline (plus 1.5 m), or within 1.6 m of a lane-to-lane turn through any junction (`RoadGraph.build_turn_polyline`, as traffic drives them).
+- `core/world/drop_rail_builder.gd` (`DropRailBuilder`, moved out of `base_island_world.gd`, which is now 896 lines): builds the open areas, calls each road's `build_drop_rails`, rails the corner edges of junction pads (`RoadJunctionBuilder.pad_rings`, new), and joins two rails that stop short of each other at a joint with one straight rail when it stays off every road and pad and clears every turn.
+- `road_spline_3d.gd`: openings decided every 1.5 m instead of at the 7.5-10 m mesh rows; `emit_rail_runs` is static so pads can use it; **rail colliders are now solid from both sides** (before, a ray from above could pass through a rail whose run wound the other way).
+- `tests/road_drop_rail_audit.gd`: the old "no rail end inside a junction radius" check is replaced by: junction pads get rails; the ring highway stop, the Highlands joint and Black Sand each have a rail within 6 m; no rail stands on another road's asphalt (0.3 m tolerance); no rail is closer than 1.6 m to any turn through a junction.
 
-**Interfaces:**
-- Produces: `RoadSpline3D.build_drop_rails(openings: Array[Dictionary]) -> void` where an opening is now `{a: Vector3, b: Vector3}`, the two ends of a mouth across this edge, instead of `{pos, radius}`. A rail sample is skipped only within `MOUTH_PAD_M := 1.5` of a mouth segment.
-- Produces: new per-pad outline code in `road_junction_builder.gd`: `pad_outlines: Dictionary` (node id -> ordered `PackedVector3Array`, world space) and `mouths(node_id: StringName) -> Array[Dictionary]` (`{a, b}` where each road's asphalt edges meet the pad). Today's `edge_map` is one global, unordered set that mixes outer edges with road seams and has no node id (`:93-105`), so it cannot be reused as is.
-- Produces: `core/world/rail_mesh_builder.gd` (`class_name RailMeshBuilder`, static `emit(parent: Node3D, edges: Array[PackedVector3Array], out_dirs: Array[PackedVector3Array], prefix: String) -> void`): today's `_emit_rail_runs` moved out of `RoadSpline3D` (it is an instance method that offsets from a road's centre line, `road_spline_3d.gd:697`) so pads can use it; roads call it with their edge lines.
-- Produces: `BaseIslandWorld._build_pad_rails() -> void`: rails along pad outline stretches whose outer ground drops more than `MAX_SHOULDER_DROP`, skipping mouths (one parapet and one steel mesh for all pads).
+**Result:** opening gaps 73 -> 32 (cap lowered). `road_drop_rail_audit`, `sidewalk_level_audit`, `traffic_blocked_audit`, `traffic_awareness_audit`, `traffic_night_audit`, `police_roadblock_audit`, `police_pursuit_audit`, `perf_audit` (230,508 triangles), `road_clearance_audit`, `world_collision_audit`, `vehicle_exit_audit`, `compile_audit` PASS.
 
-How a mouth is found: from geometry, not rays (rays in the same `_ready` that builds the colliders are unreliable): where a road's trimmed asphalt edges meet a pad (from the pad builder), and the driveway's `drive_mouth` corners (Task 2). A slanted side road's mouth runs between its two asphalt edges where they cross this edge line, flare included.
-
-Pad-road steps: where a pad's deck and its road's deck differ by more than 0.08 m at the seam (the four spots measured above), the pad's edge vertices take the road's height (`_nearest_centerline_y` already exists for this).
-
-- [ ] **Step 1: Write the failing tests** in `road_drop_rail_audit`:
-  - `rail_to_the_mouth`: at the ring highway stop (-596, 16, -282), the Highlands joint (-224, 7, -483) and Black Sand (-113, -3.5, -696), every edge sample that drops more than 3 m is railed unless within 1.5 m of a mouth.
-  - `pad_edges_railed`: every pad outline stretch with a drop over 3 m and no mouth has a rail.
-  - `mouth_fully_open`: no rail lies on any road's or driveway's asphalt within 2 m of a mouth.
-  - `no_rail_near_lane_path`: no rail is within `LANE_CLEAR_M := 1.6` (half a bus plus margin) of any lane path through a junction. RoadGraph keeps no turn curves, so the audit builds every in/out lane pair with the static `RoadGraph.build_turn_polyline` (`road_graph.gd:470`).
-  - Replaces today's `in_junction == 0` check (`road_drop_rail_audit.gd:57-61`, no rail end inside a node's radius), which fails by design once rails reach the mouths; `mouth_fully_open` and `no_rail_near_lane_path` cover what it protected.
-  - `pad_seam_flush`: deck step at every pad-road seam at most 0.08 m.
-- [ ] **Step 2: Run.** Expected: FAIL on `rail_to_the_mouth`, `pad_edges_railed`, `pad_seam_flush`.
-- [ ] **Step 3: Implement** as above.
-- [ ] **Step 4: Run** `road_drop_rail_audit`, `sidewalk_level_audit -- --list`, `traffic_blocked_audit`, `traffic_awareness_audit`, `police_roadblock_audit`, `perf_audit` (rail meshes stay within the draw budget). Expected: PASS and `OPENINGS_KNOWN` down from 84 to the measured count (target under 15, all of them mouths themselves). Lower the cap.
-- [ ] **Step 5: Commit** `Roads: guard rails reach junction mouths; rails on junction pads; flush pad seams`.
+**Left (32):** the inner corner of the Highlands joint (-224...-217, -483): traffic's turn curve passes within 1.6 m of the edge, so a rail there would be hit; the fix is a small asphalt fillet at sharp two-road joints. The rest are 1.5 m mouth flares at Black Sand and the Glowworm turnoff and pad-road seams under 1.1 m (-13.4, 1.3, -704), (52.9, 4.6, -705), (209.7, 19.5, -701), (782.2, 5.5, 181.2), still to do.
 
 ### Task 4: Small edge ditches (under 1 m)
 

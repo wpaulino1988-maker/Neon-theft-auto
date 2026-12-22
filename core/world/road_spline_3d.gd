@@ -37,6 +37,8 @@ var level_turns: Array[Vector3] = []
 ## sits more than MAX_SHOULDER_DROP below the deck, the sloped shoulder cannot reach it,
 ## so build_drop_rails() puts a solid guard rail on that edge. Filled by rebuild().
 const MAX_SHOULDER_DROP := 3.0
+## Drop rails decide their openings this often along the edge (road plan 2026-12-22, Task 3).
+const DROP_RAIL_STEP_M := 1.5
 var _rail_pts: Array[Vector3] = []
 var _rail_rights: Array[Vector3] = []
 var _edge_drop_l := PackedFloat32Array()
@@ -543,7 +545,7 @@ static func _append_oriented_tri(faces: PackedVector3Array, a: Vector3, b: Vecto
 		faces.append(c)
 		faces.append(b)
 
-func _add_extruded_rail(st: SurfaceTool, pts: Array[Vector3], rights: Array[Vector3],
+static func _add_extruded_rail(st: SurfaceTool, pts: Array[Vector3], rights: Array[Vector3],
 		side: float, inner_off: float, outer_off: float, y_bot: float, y_top: float) -> void:
 	# 4-corner closed cross-section along the spline: inner-bot, inner-top, outer-top, outer-bot
 	var off_a := inner_off * side
@@ -573,7 +575,7 @@ func _add_extruded_rail(st: SurfaceTool, pts: Array[Vector3], rights: Array[Vect
 		# Outer face (facing outside)
 		_emit_quad(st, ot0, ob0, ob1, ot1, n_outer, side > 0.0)
 
-func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, flip: bool) -> void:
+static func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, flip: bool) -> void:
 	st.set_normal(normal)
 	if not flip:
 		st.add_vertex(a)
@@ -590,7 +592,7 @@ func _emit_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		st.add_vertex(d)
 		st.add_vertex(c)
 
-func _emit_post_box(st: SurfaceTool, center: Vector3, right: Vector3, fwd: Vector3, half_r: float, half_f: float, y_bot: float, y_top: float) -> void:
+static func _emit_post_box(st: SurfaceTool, center: Vector3, right: Vector3, fwd: Vector3, half_r: float, half_f: float, y_bot: float, y_top: float) -> void:
 	var c00 := center - right * half_r - fwd * half_f
 	var c10 := center + right * half_r - fwd * half_f
 	var c11 := center + right * half_r + fwd * half_f
@@ -633,11 +635,12 @@ func _build_guardrails(pts_in: Array[Vector3], rights_in: Array[Vector3], half_w
 	], half_w, "Guardrail")
 
 
-## Rails on the edges that drop more than MAX_SHOULDER_DROP, kept clear of openings (junction
-## pads, driveways): `openings` = [{pos: Vector3, radius: float}] in world space; a rail stops
-## 2 m outside each. Call once every road, junction and driveway exists (base_island_world
-## does); bridges with add_guardrails already have rails and are skipped.
-func build_drop_rails(openings: Array[Dictionary]) -> void:
+## Rails on the edges that drop more than MAX_SHOULDER_DROP, open only where a road, junction
+## pad or driveway really carries on past the edge (RailOpenings; road plan 2026-12-22, Task 3).
+## Before, every edge inside a circle round each junction stayed open, drops of 6 m included.
+## Call once every road, junction and driveway exists (base_island_world does); bridges with
+## add_guardrails already have rails and are skipped.
+func build_drop_rails(open_areas: Dictionary) -> void:
 	for ch in get_children():
 		if String(ch.name).begins_with("DropRail"):
 			ch.free()
@@ -657,25 +660,41 @@ func build_drop_rails(openings: Array[Dictionary]) -> void:
 			if drops[i] > MAX_SHOULDER_DROP:
 				for j in range(maxi(i - 1, 0), mini(i + 2, n)):
 					mark[j] = true
+		# Openings are decided every DROP_RAIL_STEP_M, not only at the mesh rows (7.5-10 m
+		# apart), so a rail stops right at a mouth instead of up to a row short of it.
+		var pts: Array[Vector3] = []
+		var rights: Array[Vector3] = []
+		var dmark: Array[bool] = []
 		for i in n:
-			if not mark[i]:
+			if i > 0:
+				var seg := mark[i - 1] and mark[i]
+				var m := maxi(1, ceili(_rail_pts[i - 1].distance_to(_rail_pts[i]) / DROP_RAIL_STEP_M))
+				for k in range(1, m):
+					var t := float(k) / float(m)
+					pts.append(_rail_pts[i - 1].lerp(_rail_pts[i], t))
+					rights.append(_rail_rights[i - 1].lerp(_rail_rights[i], t).normalized())
+					dmark.append(seg)
+			pts.append(_rail_pts[i])
+			rights.append(_rail_rights[i])
+			dmark.append(mark[i])
+		var dn := pts.size()
+		for i in dn:
+			if not dmark[i]:
 				continue
-			var g := to_global(_rail_pts[i] + _rail_rights[i] * (half_w * side))
-			for jn: Dictionary in openings:
-				var jp := jn["pos"] as Vector3
-				if absf(jp.y - g.y) < 8.0 and Vector2(jp.x - g.x, jp.z - g.z).length() < float(jn["radius"]) + 2.0:
-					mark[i] = false
-					break
+			var g := to_global(pts[i] + rights[i] * (half_w * side))
+			var out := (global_transform.basis * (rights[i] * side)) * Vector3(1.0, 0.0, 1.0)
+			if RailOpenings.is_open(g, out.normalized(), open_areas, self):
+				dmark[i] = false
 		var i := 0
-		while i < n:
-			if not mark[i]:
+		while i < dn:
+			if not dmark[i]:
 				i += 1
 				continue
 			var run_pts: Array[Vector3] = []
 			var run_rights: Array[Vector3] = []
-			while i < n and mark[i]:
-				run_pts.append(_rail_pts[i])
-				run_rights.append(_rail_rights[i])
+			while i < dn and dmark[i]:
+				run_pts.append(pts[i])
+				run_rights.append(rights[i])
 				i += 1
 			if run_pts.size() < 2:
 				continue
@@ -692,9 +711,14 @@ func build_drop_rails(openings: Array[Dictionary]) -> void:
 		_emit_rail_runs(runs, half_w, "DropRail")
 
 
-## Concrete parapet + steel rail + posts + solid collider for each run
-## ({pts, rights, side}), as one parapet mesh and one steel mesh.
 func _emit_rail_runs(runs: Array, half_w: float, prefix: String) -> void:
+	emit_rail_runs(self, runs, half_w, prefix)
+
+
+## Concrete parapet + steel rail + posts + solid collider for each run
+## ({pts, rights, side}, in `parent`'s space), as one parapet mesh and one steel mesh.
+## Static so junction pads can use it too (BaseIslandWorld._build_pad_rails).
+static func emit_rail_runs(parent: Node3D, runs: Array, half_w: float, prefix: String) -> void:
 	var concrete_mat := Build.matte(Color(0.84, 0.86, 0.89), 0.78).duplicate() as StandardMaterial3D
 	concrete_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var steel_mat := Build.metal(Color(0.24, 0.28, 0.34), 0.72, 0.32).duplicate() as StandardMaterial3D
@@ -737,9 +761,12 @@ func _emit_rail_runs(runs: Array, half_w: float, prefix: String) -> void:
 		rbody.collision_mask = 0
 		rbody.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.METAL)
 		var rcs := CollisionShape3D.new()
-		rcs.shape = col_mesh.create_trimesh_shape()
+		var trimesh := col_mesh.create_trimesh_shape()
+		# Both sides solid: a pad or joint rail's run may wind either way round.
+		trimesh.backface_collision = true
+		rcs.shape = trimesh
 		rbody.add_child(rcs)
-		add_child(rbody)
+		parent.add_child(rbody)
 		run_idx += 1
 
 	var conc_mesh := st_conc.commit()
@@ -750,7 +777,7 @@ func _emit_rail_runs(runs: Array, half_w: float, prefix: String) -> void:
 	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cmi.visibility_range_end = cull_dist + conc_mesh.get_aabb().size.length() * 0.5
 	cmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-	add_child(cmi)
+	parent.add_child(cmi)
 
 	var steel_mesh := st_steel.commit()
 	var smi := MeshInstance3D.new()
@@ -760,4 +787,4 @@ func _emit_rail_runs(runs: Array, half_w: float, prefix: String) -> void:
 	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	smi.visibility_range_end = cull_dist + steel_mesh.get_aabb().size.length() * 0.5
 	smi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-	add_child(smi)
+	parent.add_child(smi)

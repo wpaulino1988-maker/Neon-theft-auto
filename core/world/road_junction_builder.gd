@@ -16,6 +16,10 @@ const STOP_LINE_Y_BIAS: float = 0.018
 const MIN_APRON_NORMAL_Y: float = 0.85
 
 var _stop_line_mat: StandardMaterial3D = null
+## Outline of every pad (road plan 2026-12-22, Task 3): node id -> ring of {pos: Vector3,
+## eid: StringName}, sorted around the node. Two neighbours with the same eid are that road's
+## mouth; any other neighbour pair is a corner edge of the pad, which can need a drop rail.
+var pad_rings: Dictionary = {}
 
 
 func rebuild_junctions(
@@ -25,6 +29,7 @@ func rebuild_junctions(
 ) -> void:
 	for child: Node in get_children():
 		child.queue_free()
+	pad_rings.clear()
 	if graph == null:
 		return
 	if _stop_line_mat == null:
@@ -182,7 +187,7 @@ func _emit_node_apron(
 
 		for v: Vector3 in [v_left, v_right]:
 			var rel: Vector3 = v - center
-			ring_verts.append({"pos": v, "angle": atan2(rel.z, rel.x)})
+			ring_verts.append({"pos": v, "angle": atan2(rel.z, rel.x), "eid": eid})
 
 		# Emit crisp stop-line quad across incoming lane half (or full width if one-way).
 		var sl_start: Vector3 = v_left if edge.one_way else v_left.lerp(v_right, 0.5)
@@ -203,6 +208,10 @@ func _emit_node_apron(
 	ring_verts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["angle"]) < float(b["angle"])
 	)
+	var ring: Array[Dictionary] = []
+	for rv: Dictionary in ring_verts:
+		ring.append({"pos": (rv["pos"] as Vector3) - pad_lift, "eid": rv["eid"]})
+	pad_rings[node.node_id] = ring
 
 	# Fan triangulate around center (world-space XZ UVs align seamlessly with road_nfs.gdshader).
 	# Skip sliver or overly steep triangles (fixes overlapping-edge road.incline artifacts).

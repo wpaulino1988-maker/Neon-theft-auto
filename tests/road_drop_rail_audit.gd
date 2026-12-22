@@ -1,10 +1,14 @@
 extends Node
 ## Headless checks for drop-off guard rails (Will's decision 1, 2026-12-20): every road edge
-## whose ground sits more than 3 m below the deck gets a solid rail, except at junction pads and
-## roadside-stop driveways, which stay open; rails never reach into a traffic lane, and a
+## whose ground sits more than 3 m below the deck gets a solid rail, except where a road, junction
+## pad or driveway carries on past the edge (road plan 2026-12-22, Task 3: rails run up to the
+## mouth, and junction pads' corner edges get rails too); rails never reach into a traffic lane
+## or a turn through a junction, never stand on another road, and a
 ## car-height ray toward the drop at the city_st_s200 west end (the case found on 2026-12-19)
 ## hits the rail.
 ## Prints every run. Failures print "Assertion failed: ...".
+
+const LANE_CLEAR_M := 1.6 # half a bus plus a margin, from a lane's centre line
 
 var _failures := 0
 var _checks := 0
@@ -31,7 +35,9 @@ func _ready() -> void:
 	var total_m := 0.0
 	var railed_roads := 0
 	var missing := 0
-	var in_junction := 0
+	var on_road := 0
+	var pinched := 0
+	var rail_lines: Array[Array] = [] # [edge points, owning road or null for a pad]
 	var lane_hits := 0
 	for rs: RoadSpline3D in roads:
 		if rs.drop_rail_runs.is_empty():
@@ -53,12 +59,75 @@ func _ready() -> void:
 		if rs.road_width * 0.5 - 0.04 <= lane_edge:
 			lane_hits += 1
 		for run: Dictionary in rs.drop_rail_runs:
-			for key: String in ["from", "to"]:
-				var p := run[key] as Vector3
-				for nv: Variant in graph.nodes.values():
-					var node := nv as RoadGraph.RoadNode
-					if absf(node.position.y - p.y) < 8.0 and Vector2(node.position.x - p.x, node.position.z - p.z).length() < node.radius:
-						in_junction += 1
+			rail_lines.append([run["edge"] as PackedVector3Array, rs])
+	var pad_runs: Array = (world as Object).get("pad_rail_runs") as Array
+	for run: Dictionary in pad_runs:
+		rail_lines.append([run["edge"] as PackedVector3Array, null])
+		print("[PAD_RAIL] %s %.0f m  %s -> %s" % [str(run["node_id"]), float(run["length"]),
+			str((run["from"] as Vector3).round()), str((run["to"] as Vector3).round())])
+	_check(pad_runs.size() > 0, "no junction pad got a rail")
+	# Known open drops of 2026-12-22 that must now be railed: ring highway stop, Highlands joint,
+	# Black Sand junction pad.
+	for spot: Vector3 in [Vector3(-596.0, 0.0, -282.0), Vector3(-224.0, 0.0, -483.0), Vector3(-112.0, 0.0, -697.0)]:
+		var near := false
+		for rl: Array in rail_lines:
+			for e: Vector3 in (rl[0] as PackedVector3Array):
+				if Vector2(e.x - spot.x, e.z - spot.z).length() < 6.0:
+					near = true
+		_check(near, "no rail within 6 m of the open drop at %s" % str(spot))
+	# No rail stands on another road's asphalt.
+	for rl: Array in rail_lines:
+		for e: Vector3 in (rl[0] as PackedVector3Array):
+			for rs: RoadSpline3D in roads:
+				if rs == rl[1]:
+					continue
+				var pts := rs.baked_surface_pts
+				for i in range(pts.size() - 1):
+					var ab := pts[i + 1] - pts[i]
+					var t := (e - pts[i]).dot(ab) / maxf(ab.length_squared(), 0.0001)
+					if (i == 0 and t < 0.0) or (i == pts.size() - 2 and t > 1.0):
+						continue # past the road's end
+					var q := Geometry3D.get_closest_point_to_segment(e, pts[i], pts[i + 1])
+					if Vector2(q.x - e.x, q.z - e.z).length() < rs.road_width * 0.5 - RailOpenings.OVERLAP_INSET_M and absf(q.y - e.y) < 3.0:
+						on_road += 1
+						if on_road <= 6:
+							print("[DROP_RAIL] rail at %s stands %.2f m inside %s" % [str(e.round()), rs.road_width * 0.5 - Vector2(q.x - e.x, q.z - e.z).length(), rs.road_id])
+	# No rail pinches a turn: every lane-to-lane turn through a junction keeps LANE_CLEAR_M from
+	# every rail within 40 m of that junction.
+	for nv: Variant in graph.nodes.values():
+		var node := nv as RoadGraph.RoadNode
+		var near_rails: Array[Vector3] = []
+		for rl: Array in rail_lines:
+			for e: Vector3 in (rl[0] as PackedVector3Array):
+				if Vector2(e.x - node.position.x, e.z - node.position.z).length() < 40.0 and absf(e.y - node.position.y) < 8.0:
+					near_rails.append(e)
+		if near_rails.is_empty() or node.connected_edge_ids.size() < 2:
+			continue
+		var ins: Array[Array] = []
+		var outs: Array[Array] = []
+		for eid in node.connected_edge_ids:
+			var edge := graph.edges.get(StringName(eid), null) as RoadGraph.RoadEdge
+			if edge == null:
+				continue
+			var setback := float(node.stop_line_offsets.get(StringName(eid), node.radius))
+			var at_end := edge.end_node_id == node.node_id
+			for ln: PackedVector3Array in edge.fwd_lanes:
+				(ins if at_end else outs).append(DropRailBuilder.lane_end(ln, node.position, setback, at_end))
+			for ln: PackedVector3Array in edge.rev_lanes:
+				(outs if at_end else ins).append(DropRailBuilder.lane_end(ln, node.position, setback, not at_end))
+		for i_end: Array in ins:
+			for o_end: Array in outs:
+				if i_end.is_empty() or o_end.is_empty():
+					continue
+				var path := RoadGraph.build_turn_polyline(i_end[0], i_end[1], o_end[0], o_end[1], 16)
+				for e in near_rails:
+					for k in range(path.size() - 1):
+						var c := Geometry3D.get_closest_point_to_segment(e, path[k], path[k + 1])
+						if Vector2(c.x - e.x, c.z - e.z).length() < LANE_CLEAR_M:
+							pinched += 1
+							if pinched <= 5:
+								print("[DROP_RAIL] rail at %s is %.2f m from a turn at %s" % [str(e.round()), Vector2(c.x - e.x, c.z - e.z).length(), str(node.node_id)])
+							break
 	# Roadside-stop driveways stay open: no rail line within 4 m of a driveway's road end.
 	var blocked_drives := 0
 	var drives := world.get_node_or_null("_RoadsideDriveways")
@@ -78,7 +147,8 @@ func _ready() -> void:
 	_check(total_runs > 0, "no drop-off rails were built")
 	_check(missing == 0, "%d roads have rail runs without a collider each" % missing)
 	_check(lane_hits == 0, "%d roads have rails reaching into a traffic lane" % lane_hits)
-	_check(in_junction == 0, "%d rail ends sit inside a junction" % in_junction)
+	_check(on_road == 0, "%d rail points stand on another road's asphalt" % on_road)
+	_check(pinched == 0, "%d rail points pinch a turn through a junction (closer than %.1f m)" % [pinched, LANE_CLEAR_M])
 
 	# city_st_s200 west end: a ray from the lane toward the drop side hits a rail collider.
 	var s200: RoadSpline3D = null
@@ -114,3 +184,4 @@ func _collect(n: Node, out: Array[RoadSpline3D]) -> void:
 		out.append(n)
 	for c in n.get_children():
 		_collect(c, out)
+
