@@ -11,18 +11,23 @@ const GROUND_MASK := PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE | Physics
 ## Sole points: this far behind the ankle, and past the ball of the foot (the toe tip).
 const HEEL_BACK_M := 0.07
 const TOE_AHEAD_M := 0.09
+## A swinging foot starts to lift its toes over a step this far before they reach it.
+const TOE_LOOK_M := 0.12
 ## A swinging foot rises over a coming step at most this fast, m/s. A planted one is exact.
 const GROUND_RATE := 2.6
+const FALL_RATE := 3.8 # m/s, the fastest a swinging foot comes down
 ## With this much ground left before landing it starts to rise to the landing spot's height,
 ## and is there, with this to spare, at the second.
 const LOOK_FROM_M := 0.50
 const LOOK_TO_M := 0.22
 const LOOK_CLEAR_M := 0.02
+const STEP_M := 0.05 # a rise this big at the landing spot is a step, not a slope
 ## Steeper than this between heel and ball is a step edge, not a slope: the sole stays level.
 const MAX_SLOPE := 0.6
 ## A foot about to land half on a step edge is put down up to this much shorter or longer.
-const PLACE_MAX_M := 0.20
+const PLACE_MAX_M := 0.27
 const PLACE_TRY_M := 0.025
+const PLACE_SPARE_M := 0.05 # past the edge, as the landing is only a forecast
 const PLACE_RATE := 1.4 # m/s, how fast a swinging foot moves to its spot
 ## A planted foot is held on its spot while the clip drifts, up to this far.
 const HOLD_MAX_M := 0.28
@@ -30,7 +35,7 @@ const HIP_DROP_MAX_M := 0.32
 const HIP_RISE_MAX_M := 0.10
 ## The hips follow the ground like a weight on a spring: share of the gap closed per 1/60 s.
 const HIP_FOLLOW := 0.09
-const HIP_EASE := 0.5 # m/s, how fast the hips give to a stretched leg and come back
+const HIP_EASE := 0.3 # m/s, how fast the hips give to a stretched leg and come back
 const EASE_IN_RATE := 10.0
 const LEG_REACH := 0.998 # of the straight leg
 ## A trailing leg out of reach rolls further onto the ball of the foot before the hips drop.
@@ -75,6 +80,7 @@ class FootLeg:
 	var was_ball := Vector3.ZERO
 	var shift := 0.0 # along the foot, chosen for the coming landing
 	var settled := false
+	var fell := 0.0 # how far the clip lowered the sole since the last tick
 
 
 ## `rig` has its soles at y = 0 in the rest pose. False when the leg bones are not all there.
@@ -177,14 +183,25 @@ func _aim_foot(sk: Skeleton3D, world: Transform3D, leg: FootLeg, side: int, plan
 			way = way.normalized()
 			var at := _body.global_position + way * (lands_in[side] + lands_ahead)
 			at += _rig.global_basis.x * (ball - _body.global_position).dot(_rig.global_basis.x)
-			var toward := ball - heel
-			toward.y = 0.0
-			toward = toward.normalized()
+			# Not from heel to ball: in mid swing the foot hangs straight down.
+			var toward := Vector3(_rig.global_basis.z.x, 0.0, _rig.global_basis.z.z).normalized()
 			leg.shift = _landing_shift(at, toward, plane, leg.shift)
 			want = toward * leg.shift
 			landing = _ground(at + want, plane)
-		leg.place = leg.place.move_toward(want, PLACE_RATE * dt)
+		var step := leg.place.move_toward(want, PLACE_RATE * dt) - leg.place
+		if lands_in[side] > LOOK_FROM_M:
+			# Just lifted: it may lag the clip but not travel backward, off the step it stood on.
+			var ahead := Vector3(ball.x - heel.x, 0.0, ball.z - heel.z).normalized()
+			var back := minf((ball - leg.was_ball + step).dot(ahead), 0.0)
+			step -= ahead * maxf(back, minf(step.dot(ahead), 0.0))
+		leg.place += step
 	leg.settled = hold > 0.99
+	# The skeleton can update more than once a tick, the extra times with no time passing.
+	leg.fell += minf(leg.was_heel.y, leg.was_ball.y) - minf(heel.y, ball.y)
+	var falling := 0.0
+	if dt > 0.001:
+		falling = maxf(leg.fell, 0.0) / dt
+		leg.fell = 0.0
 	if leg.settled or _fresh:
 		leg.shift = 0.0
 	leg.was_heel = heel
@@ -220,10 +237,20 @@ func _aim_foot(sk: Skeleton3D, world: Transform3D, leg: FootLeg, side: int, plan
 		# Be up at the height of the landing spot before getting there.
 		var early := smoothstep(LOOK_FROM_M, LOOK_TO_M, lands_in[side]) * (1.0 - hold)
 		goal = maxf(goal, lerpf(goal, landing + LOOK_CLEAR_M - minf(heel.y, ball.y), early))
+		# And stay up there while it settles, even if the last few cm are still to come.
+		if lands_in[side] < LOOK_TO_M and landing - maxf(heel_y, ball_y) > STEP_M:
+			goal = maxf(goal, lerpf(goal, landing - minf(heel.y, ball.y), hold))
+	if hold < 0.01 and not _fresh:
+		# The toe tip, hanging below the ball while the heel is up, has to clear a step too.
+		var toward := Vector3(ball.x - heel.x, 0.0, ball.z - heel.z).normalized()
+		var tip_y := ball.y - maxf(heel.y - ball.y, 0.0) * 0.5
+		goal = maxf(goal, _ground(ball + toward * (TOE_AHEAD_M + TOE_LOOK_M), plane) + LOOK_CLEAR_M - tip_y)
 	if _fresh:
 		leg.raise = goal
 	else:
-		var eased := move_toward(leg.raise, goal, GROUND_RATE * dt)
+		# Off a step the drop adds to the clip's own: together no faster than a foot falls.
+		var rate := GROUND_RATE if goal > leg.raise else clampf(FALL_RATE - falling, 0.5, GROUND_RATE)
+		var eased := move_toward(leg.raise, goal, rate * dt)
 		leg.raise = maxf(lerpf(eased, goal, hold * hold), need)
 	leg.target = foot.origin + Vector3.UP * leg.raise
 	leg.ball = ball + Vector3.UP * leg.raise
@@ -236,36 +263,43 @@ func _aim_foot(sk: Skeleton3D, world: Transform3D, leg: FootLeg, side: int, plan
 func _toes_in_step(heel: Vector3, ball: Vector3, leg: FootLeg, plane: float) -> Vector3:
 	var toward := Vector3(ball.x - heel.x, 0.0, ball.z - heel.z).normalized()
 	var at := ball + leg.place
-	var clear := at.y + leg.raise + GROUND_RATE / 60.0
+	# The toe tip hangs below the ball while the heel is up.
+	var clear := at.y + leg.raise + GROUND_RATE / 60.0 - maxf(heel.y - ball.y, 0.0) * 0.5
 	var back := 0.0
+	var tip := TOE_AHEAD_M + 0.02
+	if _ground(at + toward * tip, plane) <= _ground(at, plane) + MAX_SLOPE * tip:
+		return Vector3.ZERO # the ball is already over the step
 	while back < 0.18:
-		if _ground(at + toward * (TOE_AHEAD_M + 0.02 - back), plane) <= clear + 0.02:
+		if _ground(at + toward * (tip - back), plane) <= clear:
 			break
 		back += 0.015
 	return toward * back
 
 
 ## How far along the foot to move a landing spot so it doesn't come down half on an edge: the
-## ball of the foot goes onto the higher side, forward onto a kerb or short of its far edge.
+## ball of the foot goes onto the higher side, forward onto a kerb or short of its far edge,
+## and the other way when that is too far.
 ## Keeps `was`, the shift it chose earlier in this swing, while that still works.
 func _landing_shift(ball: Vector3, toward: Vector3, plane: float, was: float) -> float:
 	if _spot_ok(ball + toward * was, toward, plane):
 		return was
 	if _spot_ok(ball, toward, plane):
 		return 0.0
-	var way := 1.0 if _ground(ball + toward * (TOE_AHEAD_M + 0.05), plane) > _ground(ball - toward * 0.19, plane) else -1.0
-	var by := PLACE_TRY_M
-	while by <= PLACE_MAX_M:
-		if _spot_ok(ball + toward * by * way, toward, plane):
-			return (by + 0.01) * way
-		by += PLACE_TRY_M
+	var up := _ground(ball + toward * (TOE_AHEAD_M + 0.05), plane) > _ground(ball - toward * 0.19, plane)
+	for way: float in ([1.0, -1.0] if up else [-1.0, 1.0]):
+		var by := PLACE_TRY_M
+		while by <= PLACE_MAX_M:
+			if _spot_ok(ball + toward * by * way, toward, plane):
+				return (by + PLACE_SPARE_M) * way
+			by += PLACE_TRY_M
 	return was
 
 
 func _spot_ok(ball: Vector3, toward: Vector3, plane: float) -> bool:
 	var ball_y := _ground(ball, plane)
+	# With a few cm to spare at both ends, as the landing is only a forecast.
 	return _ground(ball + toward * (TOE_AHEAD_M + 0.05), plane) - ball_y < MAX_SLOPE * 0.14 \
-		and _ground(ball - toward * 0.19, plane) - ball_y < MAX_SLOPE * 0.19
+		and _ground(ball - toward * 0.22, plane) - ball_y < MAX_SLOPE * 0.19
 
 
 ## 2. The hips follow the lower ground smoothly, then drop further only if a planted leg that
