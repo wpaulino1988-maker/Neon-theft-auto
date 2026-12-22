@@ -12,7 +12,8 @@ const SIGN_SCALE := 4.0 # 3 m signs can't be read at 100 mph
 const SIGN_SIDE := 20.0
 const SHACK_SIDE := 25.0
 const PIECES := 36
-const MODEL_LIP_R := 1200.0 # the set was modelled with the lip here
+const MODEL_R := 1200.0 # the pieces were modelled this far out,
+const MODEL_LIP_R := 1206.0 # and their water starts to bend down here
 const RING_NEAR_M := 700.0
 const SIGN_NEAR_M := 250.0
 const SHACK_NEAR_M := 150.0
@@ -89,7 +90,7 @@ func _build_ring() -> void:
 	add_child(_ring)
 	for i in PIECES:
 		var a := TAU * float(i) / float(PIECES)
-		var at := Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0.0, cos(a)) * MODEL_LIP_R)
+		var at := Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0.0, cos(a)) * MODEL_R)
 		for lod in 2:
 			var mi := MeshInstance3D.new()
 			mi.mesh = near if lod == 0 else far

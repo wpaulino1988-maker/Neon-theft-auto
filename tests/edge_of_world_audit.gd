@@ -51,6 +51,8 @@ func _ready() -> void:
 	_test_rules()
 	await _test_current()
 	await _test_scenery()
+	_test_paths()
+	await _test_stage()
 
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
@@ -154,3 +156,74 @@ func _test_scenery() -> void:
 		_check(full.ring_piece_count() == 36, "36 waterfall pieces (%d)" % full.ring_piece_count())
 	full.queue_free()
 	await _frames(2)
+
+
+## Task 3: where the boat is at each moment of each ending.
+func _test_paths() -> void:
+	var start := Transform3D(Basis.IDENTITY, Vector3(466.0, -0.25, EdgeScenery.run_lip_z()))
+	var out := EdgeMath.outward(start.origin)
+	var want := {EdgeMath.Ending.SLOW: 8.0, EdgeMath.Ending.MEDIUM: 10.0, EdgeMath.Ending.FLAT_OUT: 14.0}
+	var speed := {EdgeMath.Ending.SLOW: 5.0, EdgeMath.Ending.MEDIUM: 12.0, EdgeMath.Ending.FLAT_OUT: 44.7}
+	for e: EdgeMath.Ending in want:
+		var label: String = EdgeMath.Ending.keys()[e]
+		var path := EdgeFallPath.new(e, start, out * float(speed[e]), out)
+		_check(absf(path.duration() - float(want[e])) < 0.5, "%s lasts %.0f s (%.1f)" % [label, want[e], path.duration()])
+		_check(path.at(0.0).is_equal_approx(start), "%s starts where the boat is" % label)
+		var step := 0.0
+		var sunk := 0.0
+		var t := 0.0
+		var prev := path.at(0.0).origin
+		while t < path.duration():
+			t += 1.0 / 60.0
+			var p := path.at(t).origin
+			step = maxf(step, p.distance_to(prev))
+			prev = p
+			var off := (p - start.origin).dot(out)
+			sunk = maxf(sunk, EdgeFallPath.face_y(off) - (p.y - start.origin.y))
+		_check(step < 2.5, "%s never jumps (%.2f m in a frame)" % [label, step])
+		_check(sunk < 0.3, "%s never sinks into the waterfall (%.1f m)" % [label, sunk])
+		_check(path.space(0.0) == 0.0, "%s starts under the ordinary sky" % label)
+	var flat := EdgeFallPath.new(EdgeMath.Ending.FLAT_OUT, start, out * 44.7, out)
+	var ft := 0.0
+	while flat.depth(ft) < EdgeMath.SCORE_DROP_M and ft < 14.0:
+		ft += 1.0 / 60.0
+	var leapt := (flat.at(ft).origin - start.origin).dot(out)
+	_check(absf(leapt - EdgeMath.leap_m(44.7, 0.0)) < 2.0, "the leap you see is the leap you're billed (%.1f m)" % leapt)
+	_check(ft > 5.5 and ft < 6.5, "the leap plays in slow motion, about 6 s (%.1f)" % ft)
+	var slow := EdgeFallPath.new(EdgeMath.Ending.SLOW, start, out * 5.0, out)
+	var turns := 0
+	var last_pitch := 0.0
+	var last_dir := 0.0
+	var moved := 0.0
+	for i in 180:
+		var x := slow.at(float(i) / 60.0)
+		moved = maxf(moved, x.origin.distance_to(start.origin))
+		var pitch := x.basis.z.y
+		var dir := signf(pitch - last_pitch) if absf(pitch - last_pitch) > 0.0001 else last_dir
+		if dir != last_dir and last_dir != 0.0:
+			turns += 1
+		last_dir = dir
+		last_pitch = pitch
+	_check(moved < 3.0 and turns >= 2, "a slow boat teeters on the lip for 3 s (moved %.1f m, rocked back %d times)" % [moved, turns])
+	for e: EdgeMath.Ending in [EdgeMath.Ending.MEDIUM, EdgeMath.Ending.FLAT_OUT]:
+		var p := EdgeFallPath.new(e, start, out * float(speed[e]), out)
+		var t := 0.0
+		while p.depth(t) < 100.0 and t < 14.0:
+			t += 1.0 / 60.0
+		_check(p.space(t) == 1.0 and p.depth(p.duration()) > 240.0, "all stars by 100 m down, and on past the turtle's eye (%.0f m)" % p.depth(p.duration()))
+
+
+## Task 3: the stage fits in what Low can draw, and runs with or without the models.
+func _test_stage() -> void:
+	for from: String in [EdgeModels.DIR, "res://assets/props_world/not_here/"]:
+		var stage := EdgeFallStage.new()
+		stage.folder = from
+		add_child(stage)
+		var at := Vector3(466.0, 0.0, EdgeScenery.run_lip_z())
+		stage.place(at, EdgeMath.outward(at))
+		for d: float in [0.0, 60.0, 150.0, 300.0]:
+			stage.update(at + Vector3.DOWN * d, at + Vector3(0.0, 5.0 - d, -12.0), d, smoothstep(20.0, 95.0, d))
+			await _frames(1)
+		_check(EdgeFallStage.DOME_R < CameraChaseMath.FAR_LOW, "the stage fits inside Low's view distance")
+		stage.queue_free()
+		await _frames(2)
