@@ -6,7 +6,9 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 
 - `origin/main` is `304436a`. Later commits are local; ask Will before pushing (the repo is public).
 - **Built overnight, committed here, not played:** crash damage for cars and bikes (free below about 22 km/h of lost speed, numbers at the top of `crash_damage.gd`), New Game in the pause menu, per-slot upgrades, solid trees and boulders, better smoke and spray, repairs that keep colours, fewer hitches, all nine review findings (`docs/reviews/2026-12-22-review.md`).
-- **Three cloud branches, waiting for Will's OK to merge:** police tactics (`claude/tender-johnson-oybo3b`), walking (`claude/quirky-brown-ocih5g`), roads and sidewalks (`claude/trusting-fermi-9r3k3g`). Tested together with the real assets: no conflicts, 59/59 audits, FPS unchanged, pictures good. After merging, `visual_snapshot_test` needs two limits changed: walk distance 0.6 to 0.45 m (starts are no longer instant) and arm angle 32 to 40 degrees (new standing pose). Import once for the new class names.
+- **Merged on Will's word, not played:** police tactics (Task 3.4), real walking (Tasks 2.1, 2.2: walk 1.4, jog 3.2, sprint 6.0 m/s) and road and sidewalk gaps. Reports: `docs/POLICE_TACTICS_REPORT.md`, `docs/superpowers/plans/2026-12-22-milestone-2-walking-report.md` and the road report beside them.
+- Anything laid beside a road must expect the carve to lower the ground by `CARVE_DEPTH` afterwards. 132 known gaps at road edges remain, mostly at open junctions (`sidewalk_level_audit -- --list`).
+- Open for Will: a walk key for the keyboard (keys always jog), grass and bushes on Low, pushing.
 - The driveway at the ring highway stop (-593, 20, -290) sticks up through the road's shoulder; older than all this.
 - **Batches and view distance:** Godot counts a batch's range from its middle, so wide batches hid grass, and solid trees, beside the player. Fixed (`cell_size_for`); grass and bushes on Low wait for Will (vegetation decision 4).
 - The Shipwreck Cove road runs about 85 m past the cove into the sea; not looked into.
@@ -22,11 +24,11 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 
 ## Checks on this PC (Radeon integrated, Godot 4.7.2)
 
-- All 56 headless audits pass. `vehicle_edge_audit` failed once under load: boat waves ran on the wall clock. They now run on physics time and repeat exactly.
+- All 59 headless audits pass. `vehicle_edge_audit` failed once under load: boat waves ran on the wall clock. They now run on physics time and repeat exactly.
 - Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken; pictures of all 30 imported vehicles look right.
 - New prop GPU cost on Medium: 0.35 ms average, 0.87 ms worst view (limits 0.50 and 1.00).
 - FPS Low 1600x900 calm: 60/60/60, but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen (18.6 ms in draw and present, 5 ms of GPU work): pacing of driver or window, not a slow game.
-- FPS Medium 1920x1080 chase: 49/60/54, no graphics errors (42/45/43 the evening before). Will: Medium is not expected to pass on this laptop.
+- FPS Medium 1920x1080 chase: 50/60/55, no graphics errors (42/45/43 the evening before). Will: Medium is not expected to pass on this laptop.
 
 ## Traps
 
@@ -41,7 +43,7 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 - Will to play: auto-continue from the last save, storms from the sandbox menu, police sight, spray and nitro position, sheep, cows and pugs (they were invisible).
 - Voice sidecar shutdown now ends its whole process tree; needs a manual test with the models installed.
 - The dumpster texture carries a real company's logo and phone number, and the shop photos are private: replace before distribution.
-- The outer west arm climbs up to 0.6 m above its sidewalk (no kerb bays there). Sidewalks are about 26% darker than intended; optional tint in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff` needs Will's eye.
+- Sidewalks are about 26% darker than intended; optional tint in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff` needs Will's eye.
 - No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look. Shop paint on code-built cars and bikes stays hidden behind their own material.
 
 ## Preserve
