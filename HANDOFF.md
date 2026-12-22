@@ -172,6 +172,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 ## 7. Decisions waiting for Will
 
+- The demo slice: six choices at the end of [the demo plan](docs/superpowers/plans/2026-12-22-demo-slice.md) (stretch, time and weather, goals on screen, people, police and boats, the ending).
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
 - The look of damage smoke, bent wheels and spray.
