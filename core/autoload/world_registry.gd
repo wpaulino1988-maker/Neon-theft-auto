@@ -9,6 +9,10 @@ signal districts_changed
 const MAP_HALF_SIZE := 1200.0 # 2.4 km x 2.4 km island world (-1200 .. +1200)
 const MAP_SIZE := 2400.0
 const ROAD_VERTICAL_TOLERANCE_M := 2.5
+## Downtown Plaza: where a new game starts and the player respawns.
+const PLAYER_START_XZ := Vector2(0.0, 14.0)
+const PLAYER_START_SEARCH_M: Array[float] = [0.0, 6.0, 12.0, 20.0, 30.0]
+const PLAYER_START_ROAD_MARGIN_M := 1.0
 
 var districts: Array[Dictionary] = [] # {id, name, center: Vector3, radius: float, color: Color, node: Node3D}
 var pois: Array[Dictionary] = [] # {id, name, category, pos: Vector3, color: Color, fast_travel: bool, node: Node3D}
@@ -396,6 +400,32 @@ func find_floor_near(pos: Vector3) -> Vector3:
 	if hit.is_empty() or not _is_safe_ground_candidate(hit["position"] as Vector3):
 		return Vector3.INF
 	return (hit["position"] as Vector3) + Vector3(0.0, 0.1, 0.0)
+
+
+## A dry sidewalk spot near xz, at least 1 m off every carriageway, so the player never starts
+## or respawns in traffic (Will's demo play, 2026-12-22). Graph data only, so it works before the
+## ground has colliders. Vector3.INF when no sidewalk is within about 60 m.
+func find_player_start(xz: Vector2 = PLAYER_START_XZ) -> Vector3:
+	var best := Vector3.INF
+	var best_d := INF
+	for r: float in PLAYER_START_SEARCH_M:
+		var steps := 1 if r <= 0.0 else 8
+		for step in steps:
+			var ang := TAU / 8.0 * float(step)
+			var probe := Vector3(xz.x + cos(ang) * r, 0.0, xz.y + sin(ang) * r)
+			var hit := nearest_sidewalk(probe, 30.0)
+			if hit.is_empty():
+				continue
+			var pt: Vector3 = hit["point"]
+			if not _is_safe_ground_candidate(pt) or is_point_on_road(pt, PLAYER_START_ROAD_MARGIN_M):
+				continue
+			var d := Vector2(pt.x, pt.z).distance_to(xz)
+			if d < best_d:
+				best_d = d
+				best = pt
+		if best.is_finite():
+			return best
+	return best
 
 
 ## Resolve a safe, non-underwater ground placement point near the requested (x, z).

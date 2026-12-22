@@ -176,7 +176,27 @@ func _audit_modules_off_boot(gs: Node, sm: Node) -> Node:
 			await get_tree().process_frame
 		_check(hud.is_debug_overlay_visible(), "F3 overlay failed to show")
 		hud.set_debug_overlay(false)
+	_audit_player_start(gs)
 	return main
+
+## Will's demo play (2026-12-22): the player started and respawned in the middle of the
+## Downtown avenue, where traffic hit them. The start must be on a sidewalk, off every road.
+func _audit_player_start(gs: Node) -> void:
+	var wr := get_node("/root/WorldRegistry")
+	var start: Vector3 = wr.find_player_start()
+	_check(start.is_finite(), "find_player_start found no sidewalk near Downtown Plaza")
+	if not start.is_finite():
+		return
+	_check(not wr.is_point_on_road(start, 1.0), "Player start %s is on a road" % start)
+	_check(Vector2(start.x, start.z).distance_to(WorldRegistry.PLAYER_START_XZ) <= 30.0, "Player start %s is over 30 m from Downtown Plaza" % start)
+	if is_instance_valid(gs.player):
+		var p: Vector3 = (gs.player as Node3D).global_position
+		_check(Vector2(p.x, p.z).distance_to(Vector2(start.x, start.z)) <= 0.5, "Player boots at %s, not at the sidewalk start %s" % [p, start])
+		_check(not wr.is_point_on_road(Vector3(p.x, start.y, p.z), 1.0), "Player boots on a road at %s" % p)
+		gs.player.call("_respawn")
+		var r: Vector3 = (gs.player as Node3D).global_position
+		_check(Vector2(r.x, r.z).distance_to(Vector2(start.x, start.z)) <= 0.5 and not wr.is_point_on_road(Vector3(r.x, start.y, r.z), 1.0), "Respawn at %s is not the sidewalk start %s" % [r, start])
+		print("  player start: %s (road at the old spot: %s)" % [start, wr.is_point_on_road(wr.find_safe_ground_point(WorldRegistry.PLAYER_START_XZ), 1.0)])
 
 # ------------------------------------------------- (b2) one copy of each system
 ## Two copies of a system running at once (two HUDs, two police systems, two

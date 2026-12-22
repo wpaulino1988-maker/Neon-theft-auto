@@ -346,7 +346,10 @@ func _respawn() -> void:
 		exit_current_vehicle()
 	_reset_knockdown_state()
 	heal_full()
-	global_position = WorldRegistry.find_safe_ground_point(Vector2(0.0, 14.0))
+	var start := WorldRegistry.find_player_start()
+	if not start.is_finite():
+		start = WorldRegistry.find_safe_ground_point(WorldRegistry.PLAYER_START_XZ)
+	global_position = start + Vector3(0.0, 0.5, 0.0)
 	velocity = Vector3.ZERO
 	GameSession.notify("Respawned at Downtown Plaza.", 3.0, "info")
 

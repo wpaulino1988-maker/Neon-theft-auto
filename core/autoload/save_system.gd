@@ -278,7 +278,10 @@ func _apply_payload(d: Dictionary) -> void:
 	if is_instance_valid(GameSession.player):
 		var p_data: Dictionary = (d.get("player", {}) as Dictionary).duplicate(true)
 		var pa: Variant = p_data.get("pos", [0.0, 3.0, 14.0])
-		var target_xz := Vector2(0.0, 14.0)
+		var target_xz := WorldRegistry.PLAYER_START_XZ
+		var start := WorldRegistry.find_player_start()
+		if start.is_finite():
+			target_xz = Vector2(start.x, start.z)
 		if pa is Array and (pa as Array).size() >= 3:
 			var parr: Array = pa as Array
 			var raw_x: float = float(parr[0])

@@ -126,10 +126,19 @@ func _ready() -> void:
 
 	if not is_headless:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	_place_player_at_start()
 	SaveSystem.remember_fresh_start()
 	# Only a real launch: tests load this scene inside their own.
 	if get_tree().current_scene == self:
 		_continue_last_save()
+
+## Starts the player on the Downtown Plaza sidewalk, not in the avenue's traffic. Runs before
+## remember_fresh_start so New Game starts there too.
+func _place_player_at_start() -> void:
+	var start := WorldRegistry.find_player_start()
+	if start.is_finite() and is_instance_valid(player):
+		player.global_position = start + Vector3.UP
+		player.velocity = Vector3.ZERO
 
 ## Picks up the most recent save (Will, 2026-12-22), once the ground has colliders to stand on.
 func _continue_last_save() -> void:
