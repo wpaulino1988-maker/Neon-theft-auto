@@ -13,7 +13,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
   3. Lookout steps: 0.4 and 0.5 m bank walls beside the coast highway at (-603, 29, -316) and (-604, 29, -313), just off the asphalt.
 - **For lead dev:** downtown_ave_e85 (88, 2, 91) and marina_beach_ew_2 (455 to 475, 1, 517 to 523) are not grade breaks by the sweep's measure (over 0.12 change in 2 m); worth a look at what the drive flags there.
 
-## Resume here (lead dev, 2026-12-22 ~12:30 PM, before the usage cut)
+## Resume here (lead dev, 2026-12-22, 20:40Z)
 
 **Last lead dev commit:** 0986612 (beach wet band; c17d3c5 pit stop and car wash look; 6a4119e boulevard trees; 5592946 street trees; 80b2d2c plaza green seam; e155d4b kerb test, e42e8e8 car reverse cap). Before it: 358033c notes, 0c899a4 demo fixes, c4040cb bike reverse.
 **Done today:** demo bugs (bust isn't an escape, card waits for the water, loads start with no stars, demo cash not saved, police arrive on shore for a boat); bikes and cars back up slowly (cars 30 km/h, Will's yes); `tests/drive_feel_audit` (65 checks).
@@ -22,8 +22,8 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 **Order of work from 3 PM (for the coordinator to hand out):**
 1. Lead dev: rerun the three road drives once the NPC agent lowers the crests; tighten the drive script's steering at road ends and fast wet bends; then whatever the PC's look recheck turns up. (The sports car kerb hop was the test: it reached the kerb at 56 km/h; fixed, every car now crosses at 40 km/h and passes.)
-2. NPC agent: finish the 32 grade breaks (demo route first), then parked cars in the lane on downtown_st_n90 (7, 2, -87) and (5, 2, -92), then the Lookout forecourt bank steps.
-3. PC session: replay the demo with commit 0c899a4 or later (bust once, end card only on the jetty or water, load slot 1 after with no stars), the FPS gate with 35% traffic, then the art jobs.
+2. NPC agent: as its own Resume here says (14 grade breaks left, two lane-edge ridges, the Lookout steps). Its question on downtown_ave_e85 (88, 2, 91) and marina_beach_ew_2: those were only the drive's per-road feel lines (all values tiny), not failures; nothing to fix there.
+3. PC session: demo replay passed (59.7 FPS on Low in a chase). Next: the look recheck in item 4 at 0822272 or later, losing the police by hiding on land (untested), then the art jobs (boats at the jetty, walker art).
 4. Look half from the PC picture notes, lead dev, done in the cloud 2026-12-22; the PC rechecks with `tools\look_review.cmd -Quality medium -Set demo`:
    - Plaza corner seam (13, 15): city grass strips took pure grass because they couldn't find the terrain; now the terrain's mix (80b2d2c, `verge_colour_audit`).
    - Avenue east side (x 14+, z 45 to 85): street trees kept 36 m from hero buildings, now 20 m; Downtown has 23 street trees, not 13, two by the parking garage (5592946, `street_tree_audit`). The lot behind stays open.
