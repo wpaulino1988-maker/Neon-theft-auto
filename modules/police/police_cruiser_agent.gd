@@ -23,6 +23,12 @@ var hp := 550.0
 var is_lead := false
 var tactical_role: int = TacticalRole.CHASER
 var tactical_target: Vector3 = Vector3.ZERO
+## Orders from PoliceManeuvers: this unit's place round a stopped car (INF = none), the side
+## left open there, and whether it may spin the car now.
+var box_slot: Vector3 = Vector3.INF
+var box_free_side := 1.0
+var pit_ok := false
+var _box_held := false
 var _speed := 0.0
 var _strobe_t := 0.0
 var _siren_t := 0.0
@@ -190,6 +196,8 @@ func reset_for_pursuit(spawn_pos: Vector3, spd: float, module_ref: Node, face_po
 	_reverse_steer = 1.0
 	tactical_role = TacticalRole.CHASER
 	tactical_target = Vector3.ZERO
+	box_slot = Vector3.INF
+	pit_ok = false
 	velocity = Vector3.ZERO
 	parked = false
 	pursuit_speed = spd
@@ -224,7 +232,7 @@ func enter_seat(actor: Node3D) -> void:
 func _chase_target() -> Vector3:
 	var pawn: Node3D = GameSession.active_pawn
 	if is_instance_valid(pursuit_module) and not pursuit_module.has_los and pursuit_module.last_known_pos != Vector3.ZERO:
-		return pursuit_module.get_search_target(true)
+		return pursuit_module.get_search_target(true, self)
 	if tactical_role != TacticalRole.CHASER and tactical_target != Vector3.ZERO:
 		return tactical_target
 	return pawn.global_position
@@ -269,17 +277,23 @@ func _physics_process(delta: float) -> void:
 	var pl_on_foot := pl != null and not pl.is_in_vehicle
 	var pl_stopped_car := not pl_on_foot and _pawn_velocity(pawn).length() < 3.0
 
-	if sees_player and tactical_role == TacticalRole.CHASER:
+	# Speed set by a close manoeuvre (box, follow, PIT) or the search; below 0 = none.
+	var order_spd := -1.0
+	var boxing := sees_player and pl_stopped_car and box_slot != Vector3.INF
+	if boxing:
+		var car_fwd := pawn.global_transform.basis.z * (-1.0 if pawn is CarVehicle else 1.0)
+		target = PoliceManeuvers.box_aim(global_position, box_slot, pawn.global_position, car_fwd, box_free_side)
+	elif sees_player and tactical_role == TacticalRole.CHASER:
 		var lead_t := PREDICT_SEC
 		target = base_target + target_vel * lead_t
-		# PIT / box-in flank offset when closing in on a moving player vehicle
 		var to_p := pawn.global_position - global_position
 		to_p.y = 0.0
-		if not pl_on_foot and to_p.length() < 16.0 and target_vel.length() > 8.0:
-			var vel_dir := Vector3(target_vel.x, 0.0, target_vel.z).normalized()
-			var right_dir := Vector3(-vel_dir.z, 0.0, vel_dir.x)
-			var side := 1.0 if right_dir.dot(global_position - pawn.global_position) >= 0.0 else -1.0
-			target = pawn.global_position - vel_dir * 2.2 + right_dir * (side * 2.8)
+		var close: Array = PoliceManeuvers.chase_close(self, pawn.global_position, target_vel, pit_ok) if not pl_on_foot else []
+		if not close.is_empty():
+			target = close[0]
+			order_spd = close[1]
+			if pit_ok:
+				pursuit_module.maneuvers.try_pit(self, pawn as RigidBody3D)
 		elif pl_stopped_car and to_p.length() < 16.0:
 			# Pull up alongside the stopped car (driver's side nearest us) so the bust can start.
 			var side_dir := pawn.global_transform.basis.x
@@ -287,10 +301,18 @@ func _physics_process(delta: float) -> void:
 			side_dir = side_dir.normalized() if side_dir.length_squared() > 0.01 else Vector3.RIGHT
 			var s_side := 1.0 if side_dir.dot(global_position - pawn.global_position) >= 0.0 else -1.0
 			target = pawn.global_position + side_dir * (s_side * 3.4)
+			order_spd = PoliceManeuvers.box_speed(global_position.distance_to(target), pursuit_speed) # no ramming it
 
 	var to_t := target - global_position
 	to_t.y = 0.0
 	var dist := to_t.length()
+	if boxing:
+		order_spd = PoliceManeuvers.box_speed(dist, pursuit_speed)
+		if dist < 3.0 and _speed < 3.0 and (_box_held or _last_pos.distance_to(global_position) < 0.3 * dt):
+			order_spd = 0.0 # against the car or another cruiser: close enough, stay there
+			_box_held = true
+	else:
+		_box_held = false
 	var player_dist := Vector2(pawn.global_position.x - global_position.x, pawn.global_position.z - global_position.z).length()
 
 	if is_lead:
@@ -320,7 +342,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 		move_and_slide()
 		return
-	elif _blocked and moved_mps < STUCK_SPEED_MPS and not ((pl_on_foot or pl_stopped_car) and player_dist < 12.0) and not (tactical_role == TacticalRole.BLOCKER and dist < 8.0):
+	elif _blocked and moved_mps < STUCK_SPEED_MPS and not (boxing and dist < 3.0) and not (sees_player and (pl_on_foot or pl_stopped_car) and player_dist < 12.0) and not (tactical_role == TacticalRole.BLOCKER and dist < 8.0):
 		_stuck_timer += dt
 		if _stuck_timer >= STUCK_TRIGGER_SEC:
 			_stuck_timer = 0.0
@@ -330,7 +352,7 @@ func _physics_process(delta: float) -> void:
 		_stuck_timer = maxf(0.0, _stuck_timer - dt * 1.5)
 
 	# Blocker role: park sideways across the lane once on station ahead of the player
-	if tactical_role == TacticalRole.BLOCKER and dist < 7.5 and player_dist > 16.0:
+	if not boxing and sees_player and tactical_role == TacticalRole.BLOCKER and dist < 7.5 and player_dist > 16.0:
 		_speed = move_toward(_speed, 0.0, 26.0 * dt)
 		var to_pl := pawn.global_position - global_position
 		to_pl.y = 0.0
@@ -345,15 +367,21 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var desired_spd: float = _base_desired_speed(pawn, player_dist, pl_on_foot, target_vel)
+	if order_spd >= 0.0:
+		desired_spd = order_spd
+	elif not sees_player:
+		# Unseen, the player's real position must not matter: go by the search point alone.
+		desired_spd = PoliceManeuvers.search_speed(_base_desired_speed(pawn, 20.0, pl_on_foot, target_vel), dist, pursuit_module._lost_t)
 
 	# Corner-speed braking so cruisers take 90-degree city-grid turns cleanly
-	if dist > 2.0:
+	if dist > (0.8 if boxing else 2.0) and not _box_held:
 		var raw_yaw := atan2(to_t.x, to_t.z)
 		var angle_err := absf(angle_difference(rotation.y, raw_yaw))
 		if angle_err > 0.55:
 			var corner_factor := clampf(1.0 - (angle_err - 0.55) * 0.55, 0.35, 1.0)
 			desired_spd = minf(desired_spd, maxf(12.0, desired_spd * corner_factor))
-		var yaw_target := raw_yaw + _avoid_steer * 0.92
+		# Lining up on a box slot, the other cruisers are neighbours, not obstacles.
+		var yaw_target := raw_yaw + _avoid_steer * (0.2 if boxing and dist < 10.0 else 0.92)
 		var turn_rate := 5.6 if _speed < 18.0 else 4.6
 		rotation.y = lerp_angle(rotation.y, yaw_target, minf(1.0, turn_rate * dt))
 
