@@ -12,6 +12,7 @@ uniform float wave_amp = 0.13;
 uniform float wave_speed = 1.0;
 uniform float absorption_density = 0.34;
 uniform float foam_depth = 1.45;
+uniform float edge_radius = 0.0; // a round sea: the waterfall pieces take over 60 m inside it
 
 varying vec3 water_world;
 varying float wave_crest;
@@ -85,6 +86,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (edge_radius > 0.0 && dot(water_world.xz, water_world.xz) > (edge_radius - 60.0) * (edge_radius - 60.0)) {
+		discard;
+	}
 	float t = TIME * wave_speed;
 	vec2 p = water_world.xz;
 

@@ -20,6 +20,12 @@ extends Area3D
 		water_color = v
 		_rebuild()
 
+## Radius of a round sea that ends at a waterfall (EdgeMath.LIP_R), or 0 for a plain box of water.
+@export var edge_radius := 0.0:
+	set(v):
+		edge_radius = v
+		_rebuild()
+
 @export var render_surface := true:
 	set(v):
 		render_surface = v
@@ -73,7 +79,11 @@ func _rebuild() -> void:
 		plane.subdivide_width = subdiv
 		plane.subdivide_depth = subdiv
 		_mesh_inst.mesh = plane
-		_mesh_inst.material_override = Build.water_mat(water_color)
+		var mat := Build.water_mat(water_color)
+		if edge_radius > 0.0 and mat is ShaderMaterial:
+			mat = mat.duplicate() # its own copy: other water has no edge
+			(mat as ShaderMaterial).set_shader_parameter("edge_radius", edge_radius)
+		_mesh_inst.material_override = mat
 		_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_mesh_inst.position = Vector3(0.0, surface_y - global_position.y, 0.0)
 
@@ -82,6 +92,8 @@ func contains_point(world_pos: Vector3) -> bool:
 	var half_x := volume_size.x * 0.5
 	var half_z := volume_size.z * 0.5
 	if absf(local.x) > half_x or absf(local.z) > half_z:
+		return false
+	if edge_radius > 0.0 and Vector2(local.x, local.z).length_squared() > edge_radius * edge_radius:
 		return false
 	var bottom_y := surface_y - volume_size.y
 	return world_pos.y <= surface_y + 0.35 and world_pos.y >= bottom_y

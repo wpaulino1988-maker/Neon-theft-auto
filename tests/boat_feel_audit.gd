@@ -128,19 +128,19 @@ func _ready() -> void:
 	_check(back > 2.0 and back < 7.0, "reverse is slow, as on a real boat (%.1f m/s)" % back)
 	b.queue_free()
 
-	# Flat out at the end of the sea (100 mph gets there from the jetty in 45 s): held back, not over it.
-	var far := _boat("speedboat", Vector3(1000.0, -0.25, 4180.0))
+	# Flat out at the end of a round sea: nothing holds it back, and past the lip there is no water
+	# (what happens next is edge_of_world_audit's).
+	sea.edge_radius = 4300.0
+	var far := _boat("speedboat", Vector3(0.0, -0.25, 3980.0))
 	far.linear_velocity = Vector3(0.0, 0.0, 44.0)
-	var furthest := 0.0
 	for i in 900:
 		cmd.throttle = 1.0
 		cmd.steer = 0.0
 		far.apply_pawn_input(cmd, 1.0 / 60.0)
 		await get_tree().physics_frame
-		furthest = maxf(furthest, far.global_position.z)
-	_r["edge_gap_m"] = 4500.0 - furthest
-	_check(furthest < 4490.0 and far.global_position.y > -2.0, "a boat can't leave the end of the sea (came within %.0f m)" % (4500.0 - furthest))
+	_check(far.global_position.z > 4300.0 and far.global_position.y < -10.0, "a boat goes over the edge of the sea and falls (at %s)" % str(far.global_position.round()))
 	far.queue_free()
+	sea.edge_radius = 0.0
 
 	# Jetski banks into its turns.
 	var j := _boat("jetski", Vector3(200.0, 0.0, 0.0))

@@ -115,24 +115,6 @@ static func trim_torque(b: Basis, angvel: Vector3, hump: float, mass: float, siz
 	return -b.x * ((want - pitch) * TRIM_W * TRIM_W - pitch_rate * 2.0 * TRIM_ZETA * TRIM_W) * inertia * hump
 
 
-## The sea ends a few hundred metres past where a boat has any business, and at 100 mph it gets
-## there in under a minute. A current that grows over the last EDGE_M holds boats off the end.
-const EDGE_M := 240.0
-const EDGE_PULL := 0.09 # 1/s^2 per metre into the band
-const EDGE_DRAG := 0.5 # 1/s on speed still heading out
-
-
-## Push back (m/s^2) for a boat at `rel` from the middle of a sea `half` wide, moving at `vel`.
-static func edge_current(rel: Vector3, half: Vector3, vel: Vector3) -> Vector3:
-	var out := Vector3.ZERO
-	for i in [0, 2]:
-		var over := absf(rel[i]) - (half[i] - EDGE_M)
-		if over > 0.0:
-			var side := signf(rel[i])
-			out[i] = -side * (over * EDGE_PULL + maxf(0.0, vel[i] * side) * EDGE_DRAG)
-	return out
-
-
 ## Task 1.10 aground and hits.
 const AGROUND_DRAG := 3.0 # 1/s at all four points on the bottom
 const AGROUND_PROBE_M := 0.06 # the keel resting on the bottom, not just close to it
