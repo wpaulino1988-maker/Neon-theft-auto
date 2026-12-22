@@ -34,6 +34,22 @@ func _pose(a: PedestrianAgent, clip: Array, secs := 1.2) -> void:
 		a.hold.apply(a, 1.0 / 60.0)
 
 
+## Standing, both feet are down and level, whatever leg the model itself rests on (the man in
+## the white T-shirt is modelled with his left knee bent, so he stood on one leg).
+func _check_stance(a: PedestrianAgent, who: String) -> void:
+	_pose(a, Human.Gaits.IDLE_LOOP)
+	var fast := Human._get_anim_fast(a._visual)
+	var sk := fast["sk"] as Skeleton3D
+	var idxs: PackedInt32Array = fast["idxs"]
+	var to_body := a.global_transform.affine_inverse() * sk.global_transform
+	var foot_r := (to_body * sk.get_bone_global_pose(idxs[8])).origin
+	var foot_l := (to_body * sk.get_bone_global_pose(idxs[9])).origin
+	var knee_r := (to_body * sk.get_bone_global_pose(idxs[0])).origin
+	var knee_l := (to_body * sk.get_bone_global_pose(idxs[1])).origin
+	_check(absf(foot_l.y - foot_r.y) < 0.04 and maxf(foot_l.y, foot_r.y) < 0.16, "%s: standing, both feet are on the ground (right %.2f, left %.2f)" % [who, foot_r.y, foot_l.y])
+	_check(absf(knee_l.z - knee_r.z) < 0.32, "%s: standing, neither knee is raised (right %.2f, left %.2f)" % [who, knee_r.z, knee_l.z])
+
+
 func _person(kind: String, gender: int) -> void:
 	var a := PedestrianAgent.new()
 	a.model_kind_override = kind
@@ -46,6 +62,7 @@ func _person(kind: String, gender: int) -> void:
 	_check(arm != null and HumanArm.of(a._visual, 1) != null, who + " has two usable arms")
 	if arm == null:
 		return
+	_check_stance(a, who)
 	a._set_phone_visible(true, true)
 	_pose(a, Human.Gaits.WALK_LOOP)
 	var p := a.hold.phone.position

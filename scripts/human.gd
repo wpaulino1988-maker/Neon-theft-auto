@@ -238,7 +238,38 @@ static func prepare_pedestrian(node: Node3D) -> void:
 		inv.append(parent.inverse())
 		rest.append(parent * sk.get_bone_rest(foot).basis.get_rotation_quaternion() if foot >= 0 else Quaternion.IDENTITY)
 	fast["idxs"] = idxs
+	_level_left_leg(sk, idxs, inv, rest, fast["sk_x"])
 	reset_gait(node)
+
+
+## A model that rests on one leg (nathan: left knee bent, foot 10 cm up) keeps that leg raised
+## in every clip, because clips turn each bone from its rest. The left leg's rest becomes the
+## right leg's mirror image; a body already standing on both legs is left alone.
+static func _level_left_leg(sk: Skeleton3D, idxs: PackedInt32Array, inv: Array[Quaternion], rest: Array[Quaternion], side: Vector3) -> void:
+	var legs: Array[PackedInt32Array] = [] # right, then left: thigh, knee, foot, toes
+	for i in 2:
+		if idxs[4 + i] < 0 or idxs[i] < 0 or idxs[8 + i] < 0:
+			return
+		var toes := sk.get_bone_children(idxs[8 + i])
+		legs.append(PackedInt32Array([idxs[4 + i], idxs[i], idxs[8 + i], toes[0] if not toes.is_empty() else -1]))
+	var turns: Array[Quaternion] = []
+	var bent := false
+	for j in 3:
+		if legs[0][j + 1] < 0 or legs[1][j + 1] < 0:
+			turns.append(Quaternion.IDENTITY)
+			continue
+		var want := (sk.get_bone_global_rest(legs[0][j + 1]).origin - sk.get_bone_global_rest(legs[0][j]).origin).normalized()
+		want -= 2.0 * want.dot(side) * side
+		var has := (sk.get_bone_global_rest(legs[1][j + 1]).origin - sk.get_bone_global_rest(legs[1][j]).origin).normalized()
+		turns.append(Quaternion(has, want))
+		bent = bent or (j < 2 and has.angle_to(want) > 0.25)
+	if not bent:
+		return
+	var slots: Array[int] = [5, 1, 9] # left thigh, knee, foot
+	for j in 3:
+		rest[slots[j]] = turns[j] * rest[slots[j]]
+		if j > 0:
+			inv[slots[j]] = rest[slots[j - 1]].inverse()
 
 
 static func reset_gait(node: Node3D) -> void:
