@@ -6,9 +6,10 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 - **Last commit:** 6d7bddd (road sweep lanes over bare ground), then the parked-cars check with this note.
 - **Done:** demo chase tests (10465c7); road sweep `road_surface_audit` (c277e3d, bbd1d54, 6d7bddd); bent two-road joints filled (c277e3d); grade breaks 32 to 26 by raising only (b982044); parked cars: traffic already keeps to the inner lane, `traffic_parked_audit` proves it (Will's pick, nothing else to change).
+- **Pavement ends (Will said yes), done:** the footpaths outside Downtown (painted tiles on a raised bed, 0.3 to 0.4 m over the grass) ended and backed onto the verge with a 1-in-2 bank, which a car hops; `DistrictStreetBuilder.FOOTPATH_BANK_SLOPE` 0.2 makes every footpath end and back bank a 1-in-5 slope. Probed at (-9, 289) and (-5, 349): the 0.33 m lip is now a slope of about 0.2 m a metre. Still to add: a check that measures footpath ends (the sweep only covers lanes).
 - **In the middle of:** nothing half done; no uncommitted code (no patch needed).
 - **Next, in order:**
-  1. Pavement ends a car can roll over: the PC session hit ~0.4 m sidewalk ends above the west verge at (-9, 289) and (-5, 349) by the lights, and a smaller hop at (16, 369). Probe them, find the builder (probably `DistrictStreetBuilder` footpath or sidewalk arm ends), slope the end, and check every repeat. Will said yes.
+  1. A footpath-end check in `road_surface_audit` or `sidewalk_level_audit`.
   2. Two lane-edge ridges: south_haul_west by the Runway Approach Pit Stop (-410, 2.2, 365) is a 0.4 m terrain gap between the south_haul_west ribbon and the river_bridge_2 ribbon 16 m west of node_0020 (a slight bend, 27 degrees, so neither the fillet nor the outer fan covers it); west_canyon_rd by the hangar (-528, 2.1, 360) is the lane's side reaching the road's rounded edge on a bend (minor).
   3. The 26 grade breaks: lowering crests needs the bank beside the road to follow (lowering 0.2 to 0.5 m in a cutting grew a 1.2 to 1.5 m bank wall on highlands_scenic_road at (-273, 17, -496)). One place at a time, `sidewalk_level_audit` and `road_surface_audit` as the guards. Skip the old jump crest.
   4. Lookout steps: 0.4 and 0.5 m bank walls beside the coast highway at (-603, 29, -316) and (-604, 29, -313), just off the asphalt.

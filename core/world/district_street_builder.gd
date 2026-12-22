@@ -66,6 +66,10 @@ const WALK_BACK_EDGE := 11.1
 const GUTTER_IN := 6.9           # under the asphalt, so a street that wanders leaves no groove
 const GUTTER_BELOW_ROAD := 0.03
 const VERGE_SLOPE := 0.5         # bank from a pavement's back edge down to the ground
+## The footpaths outside Downtown stand up to 0.4 m over the grass; their ends and back banks
+## slope this gently (rise per metre), so a car running onto or off one rolls instead of hopping
+## (PC demo play, 2026-12-22: 0.4 m pavement ends by the lights at (-9, 289) and (-5, 349)).
+const FOOTPATH_BANK_SLOPE := 0.2
 const RAMP_M := 1.5              # dropped kerb where a walk meets a crossing street
 const PED_MAX_RISE := 0.48       # WorldRegistry.walk_floor accepts walks up to 0.5 m above the district
 
@@ -324,13 +328,13 @@ static func _bed_footpath(chunk: DistrictChunk3D, strip: SidewalkStrip, a: Vecto
 		rows.append(PackedVector3Array([
 			p - out * maxf(gap + 1.5, HALF_W + 0.05) + Vector3.UP * (road_y - GUTTER_BELOW_ROAD),
 			p - out * HALF_W + Vector3.UP * top, p + out * HALF_W + Vector3.UP * top,
-			p + out * (HALF_W + drop / VERGE_SLOPE) + Vector3.UP * (top - drop)]))
+			p + out * (HALF_W + drop / FOOTPATH_BANK_SLOPE) + Vector3.UP * (top - drop)]))
 	strip.add(rows, out)
 	for e: Array in [[rows[0], -1.0], [rows[rows.size() - 1], 1.0]]:
 		var row: PackedVector3Array = e[0]
 		var foot := row.duplicate()
 		for i in foot.size():
-			foot[i] += u * (float(e[1]) * 0.6 / VERGE_SLOPE) + Vector3.DOWN * 0.6
+			foot[i] += u * (float(e[1]) * 0.6 / FOOTPATH_BANK_SLOPE) + Vector3.DOWN * 0.6
 		strip.add([foot, row] if float(e[1]) < 0.0 else [row, foot], out, true)
 	return line
 
