@@ -1,0 +1,238 @@
+extends Node
+## Headless audit: sidewalks and road edges meet the ground the player really walks on. Every
+## height comes from a physics ray (GroundProbe), never the terrain height function.
+##
+##  1 ARMS    each Downtown sidewalk stands 0.00-0.25 m above the asphalt beside it.
+##  2 LEVEL   each painted footpath lies on solid ground (within 8 cm), so nobody wades in it.
+##  3 WALKS   no wall over 0.25 m and no ditch over 0.25 m deep across or along any footpath,
+##            from the asphalt over the walk to the ground behind it.
+##  4 ROADS   the same scan along both edges of every road on the island.
+##
+## A "wall" is a rise of more than 0.25 m within 0.1 m, which no slope the player or a car can
+## climb reaches. Walls that must stay (guard rails, kerbs of a building) are filtered by collider.
+## Run with "-- --list" to print every finding instead of the first few per group.
+
+const MAX_STEP := 0.25
+const LAT_STEP := 0.1
+const GAP_REACH := 1.5       # a dip wider than this from rim to rim is a slope, not a gap
+const LEVEL_TOL := 0.08      # 0.15 where a path's end runs under a junction's asphalt
+
+var _checks := 0
+var _failures := 0
+var _space: PhysicsDirectSpaceState3D
+var _hit_name := ""
+var _list := OS.get_cmdline_user_args().has("--list")
+var _districts: Array[DistrictChunk3D] = []
+
+
+func _ready() -> void:
+	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
+	add_child(world)
+	for i in 12:
+		await get_tree().physics_frame
+	_space = world.get_world_3d().direct_space_state
+	for d in world.get_node("Districts").get_children():
+		if d is DistrictChunk3D:
+			_districts.append(d as DistrictChunk3D)
+	_check(_districts.size() == 10, "expected 10 districts, found %d" % _districts.size())
+	for dc in _districts:
+		if dc.district_id == "downtown":
+			_check_arms(dc)
+		if not dc.footpaths.is_empty():
+			_check_level(dc)
+			_check_walks(dc)
+	_check_roads(world)
+	print("%s sidewalk_level_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
+			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, msg: String) -> void:
+	_checks += 1
+	if not ok:
+		_failures += 1
+		push_error("Assertion failed: sidewalk_level_audit: " + msg)
+
+
+## One check per group: every finding is a [value, position, note] row.
+func _report(group: String, found: Array[Array], samples: int) -> void:
+	found.sort_custom(func(a: Array, b: Array) -> bool: return absf(float(a[0])) > absf(float(b[0])))
+	print("[LEVEL] %s: %d of %d samples" % [group, found.size(), samples])
+	for i in found.size() if _list else mini(found.size(), 4):
+		print("[LEVEL]   %+.2f m at %s %s" % [found[i][0], str((found[i][1] as Vector3).snapped(Vector3.ONE * 0.1)), found[i][2]])
+	_check(samples > 0, group + ": nothing was sampled")
+	_check(found.is_empty(), "%s: %d of %d samples are bad" % [group, found.size(), samples])
+
+
+# --- 1 ARMS ---------------------------------------------------------------------------
+
+func _check_arms(dc: DistrictChunk3D) -> void:
+	var found: Array[Array] = []
+	var n := 0
+	for arm: Array in [["west", Vector3.LEFT], ["east", Vector3.RIGHT], ["north", Vector3.FORWARD], ["south", Vector3.BACK]]:
+		var u: Vector3 = arm[1]
+		for side: float in [-1.0, 1.0]:
+			var out := u.cross(Vector3.UP) * side
+			for t in range(12, 156):
+				var walk := _probe(dc.to_global(u * t + out * 9.3))
+				if not _hit_name.begins_with("walk:"):
+					continue
+				n += 1
+				var road := _probe(dc.to_global(u * t + out * 6.8))
+				var d := walk - road
+				if d < -0.005 or d > MAX_STEP:
+					found.append([d, dc.to_global(u * t + out * 9.3) * Vector3(1, 0, 1) + Vector3.UP * walk, "%s arm: walk %.2f, road %.2f" % [arm[0], walk, road]])
+	_report("ARMS downtown", found, n)
+
+
+# --- 2 LEVEL --------------------------------------------------------------------------
+
+func _check_level(dc: DistrictChunk3D) -> void:
+	var found: Array[Array] = []
+	var n := 0
+	for path: PackedVector3Array in dc.footpaths:
+		var length := path[0].distance_to(path[1])
+		for i in range(int(length) + 1):
+			var p := path[0].lerp(path[1], i / maxf(length, 0.01))
+			var y := _probe(p, 1.0)
+			n += 1
+			if is_nan(y) or absf(p.y - y) > (LEVEL_TOL if not _hit_name.begins_with("road:") else 0.15):
+				found.append([p.y - y, p, "path %.2f, ground %.2f (%s)" % [p.y, y, _hit_name]])
+	_report("LEVEL " + dc.district_id, found, n)
+
+
+# --- 3 WALKS and 4 ROADS --------------------------------------------------------------
+
+func _check_walks(dc: DistrictChunk3D) -> void:
+	var found: Array[Array] = []
+	var n := 0
+	for path: PackedVector3Array in dc.footpaths:
+		var u := (path[1] - path[0]) * Vector3(1, 0, 1)
+		var length := u.length()
+		u /= length
+		var out := u.cross(Vector3.UP)
+		var s := 0.0
+		while s <= length:
+			n += 1
+			_scan(path[0].lerp(path[1], s / length), out, 5.0, "across", found)
+			s += 2.0
+		# Along the walk, past both ends to the far side of a crossing.
+		for e: Array in [[path[0], -u], [path[1], u]]:
+			n += 1
+			_scan((e[0] as Vector3) + (e[1] as Vector3) * 5.0, e[1] as Vector3, 6.0, "along the walk's end", found)
+	_report("WALKS " + dc.district_id, found, n)
+
+
+func _near(p: Vector3, spots: Array[Vector3]) -> String:
+	var best := INF
+	for q in spots:
+		best = minf(best, Vector2(q.x - p.x, q.z - p.z).length())
+	return "%.0f" % best
+
+
+func _check_roads(world: Node3D) -> void:
+	var found: Array[Array] = []
+	var poke: Array[Array] = []
+	var n := 0
+	for ch in world.get_node("_ArterialRoads").get_children():
+		var rs := ch as RoadSpline3D
+		if rs == null:
+			continue
+		var pts := rs.baked_surface_pts
+		for i in range(pts.size() - 1):
+			var u := ((pts[i + 1] - pts[i]) * Vector3(1, 0, 1)).normalized()
+			var out := u.cross(Vector3.UP)
+			for f: float in [0.1, 0.6]:  # off the joints, where a ray can slip between two triangles
+				var c := pts[i].lerp(pts[i + 1], f)
+				for lat: float in [-0.95, -0.5, 0.0, 0.5, 0.95]:
+					var on := c + out * lat * rs.road_width * 0.5
+					var y := _probe(on, 2.0)
+					if _hit_name == "terrain" and y > on.y - 0.05:
+						poke.append([y - on.y, Vector3(on.x, y, on.z), rs.road_id])
+				for side: float in [-1.0, 1.0]:
+					n += 1
+					_scan(c + out * side * (rs.road_width * 0.5 + 2.0), out * side, 3.0, rs.road_id, found)
+	var nodes: Array[Vector3] = []
+	for nd: RoadGraph.RoadNode in (WorldRegistry.road_graph as RoadGraph).nodes.values():
+		nodes.append(nd.position)
+	var dr: Array[Vector3] = []
+	for d in world.get_node("_RoadsideDriveways").get_children():
+		dr.append((d as Node3D).global_position)
+	for f in found:
+		f[2] = str(f[2]) + " | node %s drive %s" % [_near(f[1], nodes), _near(f[1], dr)]
+	_report("ROADS", found, n)
+	_report("GRASS through the asphalt", poke, n)
+
+
+## Rays every 10 cm from -reach to +reach along `dir` through `c`; appends the worst wall and
+## the worst ditch of the line.
+func _scan(c: Vector3, dir: Vector3, reach: float, note: String, found: Array[Array]) -> void:
+	var n := int(reach * 2.0 / LAT_STEP) + 1
+	var ys := PackedFloat32Array()
+	var solid := PackedByteArray()
+	var names := PackedStringArray()
+	for i in n:
+		var y := _probe(c + dir * (i * LAT_STEP - reach), 1.6)
+		ys.append(y)
+		solid.append(0 if is_nan(y) or _hit_name.begins_with("prop:") else 1)
+		names.append(_hit_name)
+		if _hit_name.containsn("rail"):
+			return  # a guard rail closes this edge: the drop behind it is the reason it is there
+	var worst := 0.0
+	var at := 0
+	for i in range(1, n):
+		if solid[i] == 1 and solid[i - 1] == 1 and absf(ys[i] - ys[i - 1]) > maxf(MAX_STEP, absf(worst)):
+			worst = ys[i] - ys[i - 1]
+			at = i
+	if worst != 0.0:
+		var w := c + dir * (at * LAT_STEP - reach)
+		found.append([absf(worst), Vector3(w.x, ys[at], w.z), "wall, %s: %s -> %s" % [note, names[at - 1], names[at]]])
+	worst = 0.0
+	# A ditch counts when both rims lie within GAP_REACH of each other.
+	var k := int(GAP_REACH / LAT_STEP)
+	for i in range(1, n - 1):
+		if solid[i] == 0:
+			continue
+		var r_max := PackedFloat32Array()  # r_max[m] = highest ground in the m+1 samples after i
+		var hi := -INF
+		for j in range(i + 1, mini(n, i + k)):
+			hi = maxf(hi, ys[j] if solid[j] == 1 else -INF)
+			r_max.append(hi)
+		hi = -INF
+		for m in range(1, k):
+			if i - m < 0:
+				break
+			hi = maxf(hi, ys[i - m] if solid[i - m] == 1 else -INF)
+			var depth := minf(hi, r_max[mini(k - m, r_max.size()) - 1]) - ys[i]
+			if depth > maxf(MAX_STEP, worst):
+				worst = depth
+				at = i
+	if worst > 0.0:
+		var w := c + dir * (at * LAT_STEP - reach)
+		found.append([worst, Vector3(w.x, ys[at], w.z), "ditch, %s: %s" % [note, names[at]]])
+
+
+## Real ground under `p` (searching from `up` above it) and, in _hit_name, what it is.
+func _probe(p: Vector3, up := 3.0) -> float:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * up, p + Vector3.DOWN * 12.0, PhysicsLayers.WORLD_SOLID)
+	var hit := _space.intersect_ray(q)
+	if hit.is_empty():
+		_hit_name = "nothing"
+		return NAN
+	var body := hit["collider"] as CollisionObject3D
+	_hit_name = _name_of(body)
+	return (hit["position"] as Vector3).y
+
+
+func _name_of(body: CollisionObject3D) -> String:
+	if body.has_meta(&"sidewalk"):
+		return "walk:" + str(body.name)
+	if body.collision_layer & PhysicsLayers.TERRAIN:
+		return "terrain"
+	var nm := str(body.name)
+	var parent := str(body.get_parent().name) if body.get_parent() != null else ""
+	if nm == "RoadCollider" or nm.begins_with("RoadJunction"):
+		return "road:" + parent
+	if parent == "_RoadsideDriveways":
+		return "driveway"
+	return "prop:" + parent + "/" + nm

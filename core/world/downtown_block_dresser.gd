@@ -94,25 +94,14 @@ static func _road_yaw(f: Dictionary) -> float:
 ## Chunk-local asphalt height, from the nearest road segment. The arms rise a little away from
 ## the junction, so a fixed height would bury the paint.
 static func _road_top(chunk: DistrictChunk3D, p: Vector3) -> float:
-	var w := chunk.to_global(p)
-	var q := Vector2(w.x, w.z)
-	var best := INF
-	var y := chunk.global_position.y + 0.145
-	for s: Dictionary in chunk._road_segments:
-		var a: Vector2 = s["a"]
-		var b: Vector2 = s["b"]
-		var d := q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) - float(s["half_w"])
-		if d < best:
-			best = d
-			y = float(s["y"])
-	return y - chunk.global_position.y
+	return DistrictStreetBuilder._street_top(chunk, Vector3.ZERO, p)
 
 
 static func _build_prop(chunk: DistrictChunk3D, f: Dictionary, prop: Array) -> void:
 	var asset := str(prop[0])
 	var p := _at(f, float(prop[1]), float(prop[2]))
 	var on_road := ON_ROAD.has(asset)
-	p.y = _road_top(chunk, p) + 0.005 if on_road else DistrictStreetBuilder.PAVED_TOP
+	p.y = _road_top(chunk, p) + 0.005 if on_road else DistrictStreetBuilder.walk_top(chunk, p)
 	if not chunk._is_prop_spot_valid(p, -9.0 if on_road else 0.3, 1.0, chunk._exclusions, HERO_CLEAR):
 		return
 	var yaw := _road_yaw(f) + float(FRONT_YAW.get(asset, 0.0)) + float(prop[3])
@@ -129,7 +118,7 @@ static func _build_prop(chunk: DistrictChunk3D, f: Dictionary, prop: Array) -> v
 static func _build_plinth(chunk: DistrictChunk3D, f: Dictionary, t: float, lateral: float) -> void:
 	var depth := lateral + 0.6 - 11.1
 	var pos := _at(f, t, 11.1 + depth * 0.5)
-	pos.y = DistrictStreetBuilder.PAVED_TOP - 0.4
+	pos.y = DistrictStreetBuilder.walk_top(chunk, pos) - 0.4
 	var size := Vector3(1.9, 0.8, depth) if str(f["axis"]) == "x" else Vector3(depth, 0.8, 1.9)
 	var body := Build.add_solid_box(chunk._sidewalks_root, size, pos, Build.facade(Color(0.46, 0.48, 0.52), "concrete"))
 	for ch: Node in body.get_children():

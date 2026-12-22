@@ -316,8 +316,8 @@ func rebuild() -> void:
 	for i in pts.size():
 		_edge_drop_l[i] = _edge_below(pts[i], -rights[i], half_w, island_terrain, wr_terrain)
 		_edge_drop_r[i] = _edge_below(pts[i], rights[i], half_w, island_terrain, wr_terrain)
-		shoulder_l.append(_shoulder_point(pts[i], -rights[i], half_w, _edge_drop_l[i]))
-		shoulder_r.append(_shoulder_point(pts[i], rights[i], half_w, _edge_drop_r[i]))
+		shoulder_l.append(_shoulder_point(pts[i], -rights[i], half_w, _edge_drop_l[i], island_terrain))
+		shoulder_r.append(_shoulder_point(pts[i], rights[i], half_w, _edge_drop_r[i], island_terrain))
 
 	# Build indexed asphalt mesh with sloped side embankments (4 verts per row)
 	var st := SurfaceTool.new()
@@ -508,14 +508,26 @@ func _edge_below(p: Vector3, out_dir: Vector3, half_w: float, island_terrain: Is
 ## original 1.6m-wide, 0.65m-drop embankment; where the grass sits lower it
 ## reaches down to the grass (capped at 3m, keeping the slope <= ~0.45).
 ## Past 3 m it keeps the default shoulder and build_drop_rails() adds a rail.
-func _shoulder_point(p: Vector3, out_dir: Vector3, half_w: float, below: float) -> Vector3:
+func _shoulder_point(p: Vector3, out_dir: Vector3, half_w: float, below: float, island_terrain: IslandTerrain3D = null) -> Vector3:
 	const BASE_W := 1.6
 	const BASE_DROP := 0.65
 	const MAX_SLOPE := 0.45
+	const TERRAIN_SLACK := 0.25
 	var drop := BASE_DROP
 	if below > BASE_DROP and below <= MAX_SHOULDER_DROP:
 		drop = below
 	var width := maxf(BASE_W, drop / MAX_SLOPE)
+	if island_terrain != null and below > BASE_DROP and below <= MAX_SHOULDER_DROP:
+		# `below` was measured 1.6 m out, but this shoulder ends up to 6.7 m out, where a hillside
+		# is lower still: follow the ground down to where the slope really meets it, plus
+		# TERRAIN_SLACK for the coarse terrain mesh.
+		for _step in 4:
+			var foot := to_global(p + out_dir * (half_w + width))
+			var need := minf(to_global(p).y - island_terrain.sample_height(foot.x, foot.z) + TERRAIN_SLACK, MAX_SHOULDER_DROP)
+			if need <= drop + 0.02:
+				break
+			drop = need
+			width = maxf(BASE_W, drop / MAX_SLOPE)
 	return p + out_dir * (half_w + width) + Vector3(0.0, -drop, 0.0)
 
 static func _append_oriented_tri(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, outward_dir: Vector3) -> void:
