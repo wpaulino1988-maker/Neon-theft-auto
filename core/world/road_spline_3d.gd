@@ -516,7 +516,8 @@ func rebuild() -> void:
 const GRADE_EASE_MAX := 0.05
 const GRADE_EASE_PASSES := 60
 const GRADE_EASE_MAX_SHIFT_M := 1.0 # a sample rises at most this far, so road edges stay on their banks
-const GRADE_EASE_MAX_DROP_M := 0.0 # and never sinks in a cutting: the bank wall would grow by as much (sidewalk_level_audit)
+const GRADE_EASE_MAX_DROP_M := 0.4 # in a cutting a sample sinks at most this far,
+const GRADE_EASE_CUT_BANK_M := 0.9 # and only while the ground beside stands no higher than this over it: a deep cutting's bank wall would grow (sidewalk_level_audit, highlands_scenic_road at -273, -496)
 const GRADE_EASE_MAX_DROP_FILL_M := 0.8 # but where the road stands on fill above the ground it may sink this far,
 const GRADE_EASE_FILL_CLEAR_M := 1.0 # keeping this much over the ground under its centre and edges (crests by a flat junction)
 const GRADE_EASE_HIGH_SHIFT_M := 2.0 # a road standing this high or more over the ground (over a cove) may rise twice as far:
@@ -535,7 +536,9 @@ static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, clo
 	ceil_y.resize(n)
 	for k in n:
 		orig[k] = pts[k].y
-		floor_y[k] = orig[k] - GRADE_EASE_MAX_DROP_M
+		floor_y[k] = orig[k]
+		if ground.size() == n and ground[k] > orig[k]:
+			floor_y[k] = orig[k] - clampf(GRADE_EASE_CUT_BANK_M - (ground[k] - orig[k]), 0.0, GRADE_EASE_MAX_DROP_M)
 		ceil_y[k] = orig[k] + GRADE_EASE_MAX_SHIFT_M
 		if ground.size() == n and ground[k] > -INF and ground[k] < orig[k] - GRADE_EASE_HIGH_OVER_M:
 			ceil_y[k] = orig[k] + GRADE_EASE_HIGH_SHIFT_M
