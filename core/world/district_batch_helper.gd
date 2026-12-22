@@ -34,6 +34,7 @@ var block_tag := ""
 
 var _batch_buckets: Dictionary = {}
 var _batch_colliders: Dictionary = {}
+var _solids := {} # cell -> [[asset, tf]] trees and boulders (SolidScenery)
 var _lamp_chunk: WeakRef = null # chunk whose streetlamp lenses are in StreetLampRegistry
 
 static var _unit_box_mesh: BoxMesh = null
@@ -50,6 +51,7 @@ func reset() -> void:
 	block_tag = ""
 	_batch_buckets.clear()
 	_batch_colliders.clear()
+	_solids.clear()
 	if _lamp_chunk != null:
 		var old := _lamp_chunk.get_ref() as Node3D
 		if old != null:
@@ -70,6 +72,11 @@ func push_world_prop(chunk: DistrictChunk3D, asset_name: String, local_tf: Trans
 			eff_cull = 120.0
 		else:
 			eff_cull = cull_dist * 0.85
+	if SolidScenery.is_solid(asset_name):
+		var cell := _get_batch_cell(chunk._low_quality, local_tf.origin, chunk._get_batch_cell_size())
+		if not _solids.has(cell):
+			_solids[cell] = []
+		(_solids[cell] as Array).append([asset_name, local_tf])
 	var force_no_shadow := NO_SHADOW_PROPS.has(asset_name) or (chunk._low_quality and LOW_QUAL_NO_SHADOW_PROPS.has(asset_name))
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
 	var empty_mats: Array[Material] = []
@@ -186,6 +193,8 @@ func commit_static_batches(chunk: DistrictChunk3D) -> void:
 					mmi.call("set_surface_override_material", i, surf_mats[i])
 		batch_root.add_child(mmi)
 
+	for cell: Vector2i in _solids:
+		SolidScenery.add(batch_root, _solids[cell])
 	for cell: Vector2i in _batch_colliders.keys():
 		var shapes: Array[Dictionary] = _batch_colliders[cell]
 		if shapes.is_empty():
@@ -207,3 +216,4 @@ func commit_static_batches(chunk: DistrictChunk3D) -> void:
 	# rebuild clears it).
 	_batch_buckets.clear()
 	_batch_colliders.clear()
+	_solids.clear()

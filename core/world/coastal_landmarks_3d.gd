@@ -628,6 +628,11 @@ func _add_mesh_batch(root: Node3D, mesh: Mesh, material: Material, transforms: A
 func _add_prop_batch(root: Node3D, asset_name: String, transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
+	if SolidScenery.is_solid(asset_name):
+		var solids: Array = []
+		for tf in transforms:
+			solids.append([asset_name, tf])
+		SolidScenery.add(root, solids)
 	var cull_dist := _prop_cull_dist(asset_name)
 	var force_no_shadow := NO_SHADOW_PROPS.has(asset_name)
 	var submeshes := WorldPropAssets.get_submeshes(asset_name)
@@ -715,10 +720,11 @@ func _build_mystery_pier(root: Node3D) -> void:
 	root.add_child(inter)
 
 func _build_shipwreck_cove(root: Node3D) -> void:
-	# Sheltered sandy cove with low flanking layered cliffs
+	# Sheltered sandy cove with low flanking layered cliffs. The cove road runs through at local
+	# x 14-21 (up the beach), so nothing solid stands there.
 	_add_cove_beach(root, 64.0, 26.0, Vector3(0.0, 0.1, 2.0), _mat_sand, 2.3)
 	_add_sculpted_cliff(root, Vector3(22.0, 14.0, 18.0), Vector3(-28.0, 4.0, -4.0), _mat_cliff, 4.1, true, 0.35)
-	_add_sculpted_cliff(root, Vector3(24.0, 16.0, 20.0), Vector3(29.0, 5.0, -2.0), _mat_cliff_dark, 6.7, true, -0.28)
+	_add_sculpted_cliff(root, Vector3(24.0, 16.0, 20.0), Vector3(41.0, 5.0, -2.0), _mat_cliff_dark, 6.7, true, -0.28)
 	var hull_pivot := Node3D.new()
 	hull_pivot.position = Vector3(0.0, 1.2, 8.0)
 	hull_pivot.rotation = Vector3(0.14, 0.35, 0.32)
@@ -727,14 +733,14 @@ func _build_shipwreck_cove(root: Node3D) -> void:
 	_set_node_cull(Build.add_solid_box(hull_pivot, Vector3(6.2, 4.5, 7.5), Vector3(0.0, 4.4, -8.0), _mat_rust), 700.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_add_prop_batch(root, "coastal_boulder_b", [
 		_prop_tf(Vector3(-18.0, -0.4, 4.0), 0.5, 1.8),
-		_prop_tf(Vector3(19.0, -0.4, 6.0), 1.9, 1.9),
+		_prop_tf(Vector3(31.0, -0.4, 7.0), 1.9, 1.9),
 		_prop_tf(Vector3(-12.0, -0.2, -9.0), 2.7, 1.35),
 	])
 	_add_prop_batch(root, "coastal_boulder_a", [
-		_prop_tf(Vector3(13.0, -0.3, -8.0), 1.1, 1.4),
+		_prop_tf(Vector3(9.0, -0.3, -10.0), 1.1, 1.4),
 		_prop_tf(Vector3(-22.0, -0.5, 14.0), 0.2, 1.6),
 	])
-	_add_prop_batch(root, "palm_tree_curved", [_prop_tf(Vector3(-11.5, 0.0, -9.0), 0.6, 1.05), _prop_tf(Vector3(12.5, 0.0, -10.5), -0.8, 0.95)])
+	_add_prop_batch(root, "palm_tree_curved", [_prop_tf(Vector3(-11.5, 0.0, -9.0), 0.6, 1.05), _prop_tf(Vector3(6.0, 0.0, -13.0), -0.8, 0.95)])
 	_add_prop_batch(root, "beach_grass_tuft", [_prop_tf(Vector3(-8.5, 0.0, -7.5), 0.2, 1.4), _prop_tf(Vector3(8.0, 0.0, -8.0), 1.4, 1.5)])
 
 func _build_thunder_arch(root: Node3D) -> void:
@@ -896,9 +902,10 @@ func _build_twin_falls(root: Node3D, base_y: float) -> void:
 func _build_cliff_skywalk(root: Node3D) -> void:
 	var steel := Build.metal(Color(0.32, 0.36, 0.42), 0.7, 0.35)
 	var glass := Build.glass(Color(0.75, 0.92, 1.0), 0.38)
+	# East Bluffs Link ends behind the left cliff (local -20, -13), so that one stands seaward.
 	# Dramatic sheer layered sea cliff headland under the cantilevered skywalk
 	_add_sculpted_cliff(root, Vector3(32.0, 26.0, 22.0), Vector3(0.0, -11.5, -6.0), _mat_cliff, 81.5, true, 0.05, 0.18)
-	_add_sculpted_cliff(root, Vector3(22.0, 22.0, 18.0), Vector3(-22.0, -10.5, -4.0), _mat_cliff_dark, 84.1, true, 0.32, 0.14)
+	_add_sculpted_cliff(root, Vector3(22.0, 22.0, 18.0), Vector3(-22.0, -10.5, 9.0), _mat_cliff_dark, 84.1, true, 0.32, 0.14)
 	_add_sculpted_cliff(root, Vector3(22.0, 22.0, 18.0), Vector3(22.0, -10.5, -4.0), _mat_cliff, 86.7, true, -0.32, 0.14)
 	# Cantilevered glass-and-steel deck jutting out over the coastal drop
 	_set_node_cull(Build.add_solid_box(root, Vector3(10.0, 0.35, 16.0), Vector3(0.0, 1.2, 8.0), glass), 520.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)

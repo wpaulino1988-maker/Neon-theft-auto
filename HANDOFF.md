@@ -2,6 +2,15 @@
 
 Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [model plan](PROJECT_PLAN.md#model-integration-plan), the [roadmap](docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md) and the [tool guide](tools/TOOLKIT.md). Older notes: `git show 84301c1:HANDOFF.md` (graphics pass, PC checks) and `git show fc8bbf0:HANDOFF.md` (vehicles).
 
+## In progress (2026-12-22, new chat starts here)
+
+- `origin/main` is `304436a`. Later commits are local; ask Will before pushing (the repo is public).
+- **Four agents edit this checkout** and are not committed. Reports: `reports\*.md` in the scratchpad named in the new chat's brief. Review each diff before committing: smoke and spray look; repair colours plus crash damage for cars and bikes (0.035 of max health per m/s lost above 6); script speed; money save, test gaps and unused code.
+- **Three cloud sessions** push branches named `claude/*`: walking (Tasks 2.1, 2.2), police tactics (3.4), road and sidewalk gaps. Merge only after testing here with the real assets.
+- **Review findings to fix:** `docs/reviews/2026-12-22-review.md`, 1 to 4 first (loading indoors puts the player on the roof; a menu at speed counts as a crash, worse now that crashes cost health; closing during loading; gun store discount never allowed).
+- Trees and boulders are solid (`solid_scenery.gd`, `solid_scenery_audit`). Two roads were blocked by cliffs and are open again. Not seen on screen yet. The Shipwreck Cove road still runs about 85 m past the cove; not looked into.
+- **Next model step:** `docs/superpowers/plans/2026-12-22-vegetation.md`. Will has only decided on solid trees; decisions 2 to 6 there are open.
+
 ## Where things stand
 
 - **Downtown street furniture (model plan step 1) is built** on every Downtown block: shelters, benches, bins, meters, bollards, dumpsters, worksites and 8 parked cars. Low has no parked cars or service groups.

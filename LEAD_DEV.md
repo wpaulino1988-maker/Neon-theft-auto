@@ -79,6 +79,8 @@ Everyone stops at **$400 of the $500 weekly Duet credit** and warns Will at 80% 
 - Cars deep in a red-light queue are waiting, not stuck. Nearby traffic keeps its wheel shadows.
 - NPCs comment on robberies and shop visits. "You're busted" keeps ignoring the 12 s gap between police lines.
 - Discounts promised by gun store staff really apply. Staff at places that charge nothing (diners, gas, pit stops) no longer offer one.
+- Trees and boulders are solid. The chase camera passes tree trunks.
+- Crashes damage cars and bikes, as they already did boats and planes (being built).
 - `perf_audit` limits: 480,000 triangles for the world without vehicles, 1,500,000 with them, 1,000 MB.
 
 - PC art review uses the Desktop raw library. Will to check the corrected head, pedestrian reactions, staff poses, new buildings and shop photos. Check the remaining model inventory before creating assets.

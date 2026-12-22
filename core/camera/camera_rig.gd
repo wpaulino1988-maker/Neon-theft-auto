@@ -68,6 +68,12 @@ func _ready() -> void:
 		push_warning("CameraRig: failed to connect GameSession.pawn_changed")
 	if GameSession.active_pawn != null:
 		target_pawn = GameSession.active_pawn
+	_ignore_trunks.call_deferred() # once the world is built
+
+## Tree trunks are solid, but the camera passes them: pulling in for each one would make it jump.
+func _ignore_trunks() -> void:
+	for body in get_tree().get_nodes_in_group(&"tree_trunks"):
+		_spring_arm.add_excluded_object((body as StaticBody3D).get_rid())
 
 func _apply_graphics_quality() -> void:
 	if _camera == null:
@@ -75,6 +81,7 @@ func _apply_graphics_quality() -> void:
 	_camera.far = CameraChaseMath.compute_far_clip(SettingsManager.get_effective_quality())
 
 func _on_pawn_changed(new_pawn: Node3D) -> void:
+	_ignore_trunks()
 	if _last_fp_player != null and is_instance_valid(_last_fp_player) and _last_fp_player != new_pawn:
 		_last_fp_player.set_first_person_hidden(false)
 		_last_fp_player = null

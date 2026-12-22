@@ -68,6 +68,7 @@ const DISTRICT_CENTERS := [
 
 var _buckets: Dictionary = {} # key -> {cell, mesh, mat, cast_shadow, cull_dist, tintable, transforms, colors}
 var _colliders: Array[Dictionary] = [] # {tf, size}
+var _solids := {} # cell -> [[asset, tf]] trees and boulders (SolidScenery)
 var _driftwood_mesh: Mesh = null
 var _driftwood_mat: Material = null
 var _boulder_mat: StandardMaterial3D = null
@@ -193,6 +194,10 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 			eff_cull = 295.0
 	var cell_sz := _get_cell_size()
 	var cell := Vector2i(int(floor(world_tf.origin.x / cell_sz)), int(floor(world_tf.origin.z / cell_sz)))
+	if SolidScenery.is_solid(asset_name):
+		if not _solids.has(cell):
+			_solids[cell] = []
+		(_solids[cell] as Array).append([asset_name, world_tf])
 	var is_boulder := (asset_name == "coastal_boulder_a" or asset_name == "coastal_boulder_b")
 	var force_no_shadow := NO_SHADOW_ASSETS.has(asset_name) or (_low_quality and LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name))
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
@@ -305,6 +310,7 @@ func rebuild() -> void:
 			ch.queue_free()
 	_buckets.clear()
 	_colliders.clear()
+	_solids.clear()
 	_lamp_positions.clear()
 	_lamp_colors.clear()
 	_lamp_energy.clear()
@@ -619,6 +625,8 @@ func _commit_batches() -> void:
 		mmi.cast_shadow = int(b["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
 		root.add_child(mmi)
 
+	for cell: Vector2i in _solids:
+		SolidScenery.add(root, _solids[cell])
 	if not _colliders.is_empty():
 		var sb := StaticBody3D.new()
 		sb.name = "BiomeColliders"
@@ -635,6 +643,7 @@ func _commit_batches() -> void:
 
 	_buckets.clear()
 	_colliders.clear()
+	_solids.clear()
 
 func _setup_night_light_pool() -> void:
 	for i in NIGHT_LIGHT_POOL_SIZE:
