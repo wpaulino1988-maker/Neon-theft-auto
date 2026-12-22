@@ -41,6 +41,10 @@ const RIDING_COM := Vector3(0.0, -0.35, 0.0)
 const BIKE_DOWN_UP_Y := 0.9 # leaning past ~25 deg while nearly stopped counts as fallen for the flip key
 const MAX_CORNER_ACCEL := 7.0 # m/s^2 steering cap; measured about 1.0 g on a sport bike (was 9.0, which cornered at 1.28 g, 2026-12-21)
 const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
+## Backing up is a slow roll (2026-12-22): before this a bike reversed at full engine power up to
+## its top speed, 89 km/h on the street bike.
+const REVERSE_MAX_MPS := 4.0
+const REVERSE_POWER := 0.6
 
 @export var display_name := "Apex Street Bike"
 @export var model_id := ""
@@ -596,6 +600,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 			brake = 0.0
 			var launch_mult := 1.0 + 0.28 * clampf(1.0 - spd / 12.0, 0.0, 1.0)
 			engine_force = throttle * engine_power * boost * launch_mult if spd < max_speed_mps * boost else 0.0
+			if throttle < 0.0: # backing up: gentle, and no faster than a slow roll
+				engine_force = throttle * engine_power * REVERSE_POWER if -fwd_speed < REVERSE_MAX_MPS else 0.0
 			if _damage != null:
 				engine_force *= _damage.sputter(delta)
 	else:
