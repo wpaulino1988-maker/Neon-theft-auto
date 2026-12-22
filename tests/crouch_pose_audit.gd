@@ -4,7 +4,8 @@ extends Node
 ## maths PlayerGait applies: standing crouched, knees bend at least 80 degrees and the body
 ## drops at least 0.2 m with the feet under the hips; crouch-walking adds the bend on top of
 ## the stride, so the legs still swing; at weight 0 nothing changes; and the player hands its
-## crouch to the gait. Failures print "Assertion failed: ...".
+## crouch to the gait. Aiming raises both arms, following the camera's pitch, and leaves the
+## legs alone. Failures print "Assertion failed: ...".
 
 const Clips := preload("res://scripts/pedestrian_clips.gd")
 
@@ -45,5 +46,22 @@ func _ready() -> void:
 	_check(same == idle, "at crouch weight 0 the pose is untouched")
 	var src := FileAccess.get_file_as_string("res://core/player/player_controller.gd")
 	_check("_gait.crouching = is_crouching" in src, "the player hands its crouch to the gait every tick")
+	# Aiming (PC demo note: the arms stay down when aiming).
+	var aimed := idle.duplicate()
+	PlayerGait.apply_aim(aimed, 1.0, PlayerGait.CAMERA_LEVEL_PITCH)
+	_check(aimed[6] <= -1.4 and aimed[7] <= -1.1, "aiming level, both arms come up forward (%.2f, %.2f rad)" % [aimed[6], aimed[7]])
+	_check(absf(aimed[2]) < 0.3, "aiming, the gun arm is nearly straight (%.2f rad)" % aimed[2])
+	_check(aimed[0] == idle[0] and aimed[10] == idle[10], "aiming leaves the legs and the height alone")
+	var up := idle.duplicate()
+	PlayerGait.apply_aim(up, 1.0, PlayerGait.CAMERA_LEVEL_PITCH + 0.4)
+	var down := idle.duplicate()
+	PlayerGait.apply_aim(down, 1.0, PlayerGait.CAMERA_LEVEL_PITCH - 0.4)
+	_check(up[6] < aimed[6] and down[6] > aimed[6], "the arms follow the camera up and down")
+	var unaimed := idle.duplicate()
+	PlayerGait.apply_aim(unaimed, 0.0, 0.0)
+	_check(unaimed == idle, "at aim weight 0 the pose is untouched")
+	_check("_gait.aiming = rig != null and rig.aim_fov_override > 0.0" in src, "the player hands its aim to the gait every tick")
+	var combat := FileAccess.get_file_as_string("res://modules/combat/combat_module.gd")
+	_check("_orient_mount_for_aim()" in combat, "the gun points along the aim while the arm is up")
 	print("PASS crouch_pose_audit: %d checks" % _checks if _failures == 0 else "FAIL crouch_pose_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)

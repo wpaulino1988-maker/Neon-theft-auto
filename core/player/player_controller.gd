@@ -633,6 +633,10 @@ func _animate_walk(dt: float) -> void:
 		return
 	var back := flat.dot(_visual_root.global_basis.z) < -0.3 * flat.length()
 	_gait.crouching = is_crouching
+	var rig := GameSession.camera_rig as CameraRig
+	_gait.aiming = rig != null and rig.aim_fov_override > 0.0
+	if rig != null:
+		_gait.aim_pitch = rig.pitch
 	_gait.step(-flat.length() if back else flat.length(), dt)
 	if _foot_ik == null:
 		return

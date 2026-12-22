@@ -16,6 +16,7 @@ const STEP_ASIDE_S := 0.7
 const STUCK_CHECK_S := 5.0
 const STUCK_MOVE_M := 0.3
 const KERB_SEARCH_M := 12.0
+const KERB_FAR_SEARCH_M := 30.0
 const DRY_CLAMP_Y := 0.70
 const STORM_SHELTER := 0.6
 const SHELTER_SEARCH_M := 30.0
@@ -109,6 +110,12 @@ static func nearest_kerb(from: Vector3) -> Vector3:
 			var f := WorldRegistry.walk_floor(q + Vector3.UP * 0.4)
 			if f.is_finite() and not WorldRegistry.is_point_on_road(f, 0.2):
 				return f
+	# In the middle of a big junction the pavement can be further: its corner sidewalk.
+	sw = WorldRegistry.nearest_sidewalk(from, KERB_FAR_SEARCH_M)
+	if not sw.is_empty():
+		var p := WorldRegistry.walk_floor((sw["point"] as Vector3) + Vector3.UP * 0.4)
+		if p.is_finite() and not WorldRegistry.is_point_on_road(p, 0.2):
+			return p
 	return Vector3.INF
 
 

@@ -206,6 +206,21 @@ func _sync_weapon_visual(w: Dictionary) -> void:
 				_muzzle_socket = mesh.find_child("Socket_Muzzle", true, false) as Node3D
 	_weapon_mount.visible = enabled and not p.is_in_vehicle and glb_path != ""
 
+## While aiming the player's arm comes up (PlayerGait.apply_aim) and would tip the gun
+## skyward with the hand, so the gun points where the camera looks; otherwise it sits in
+## the hand as mounted.
+func _orient_mount_for_aim() -> void:
+	var rig := GameSession.camera_rig as CameraRig
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if rig != null and rig.aim_fov_override > 0.0 and cam != null and _weapon_mount.is_inside_tree():
+		var sc := _weapon_mount.global_basis.get_scale()
+		var look := -cam.global_basis.z
+		if look.length_squared() > 0.0001 and absf(look.normalized().dot(Vector3.UP)) < 0.99:
+			_weapon_mount.global_basis = Basis.looking_at(look, Vector3.UP).scaled_local(sc)
+	else:
+		_weapon_mount.transform.basis = Basis(Vector3.UP, PI)
+
+
 func _ensure_muzzle_flash() -> void:
 	if _muzzle_flash != null and is_instance_valid(_muzzle_flash):
 		return
@@ -408,6 +423,7 @@ func _process(delta: float) -> void:
 	_recoil_z = move_toward(_recoil_z, 0.0, 1.8 * delta)
 	if _weapon_mount != null and is_instance_valid(_weapon_mount):
 		_weapon_mount.position.z = _recoil_z
+		_orient_mount_for_aim()
 
 	_fire_cd = maxf(0.0, _fire_cd - delta)
 	if _flash_timer > 0.0:

@@ -23,6 +23,7 @@ var hp := CIVILIAN_DEFAULT_HP
 var is_civilian := true
 var gender_override: int = -1
 var model_kind_override: String = ""
+var model_kind := "" # the body model in use (pooled walkers keep it until use_model swaps it)
 var pursuit_target: Vector3 = Vector3.ZERO
 var has_pursuit_target: bool = false
 ## Police on foot hold PURSUIT_STANDOFF_M off the player; PoliceModule sets close_in on the
@@ -51,6 +52,8 @@ var _primary_shadow_mesh: MeshInstance3D = null
 var _shadow_enabled: bool = true
 var _col: CollisionShape3D = null
 var _anim_tick := 0
+var _female := false
+var _rest_settled := false # standing pose already applied where the walker is not animated
 var _pooled: bool = false
 var _ai_lod: int = 0
 var _lod_accum: float = 0.0
@@ -139,15 +142,41 @@ func _ready() -> void:
 	var chosen_kind: String = model_kind_override
 	if chosen_kind == "":
 		chosen_kind = Human.GUARD_KIND if not is_civilian else Human.CIVILIAN_KINDS[randi() % Human.CIVILIAN_KINDS.size()]
-	_visual = Human.build_model(chosen_kind, skins[randi() % skins.size()], shirt_hex, pants_hex, 0x2a1a08, hat_hex, female)
-	Human.prepare_pedestrian(_visual)
-	_formal_walk = chosen_kind == "vip_suit"
-	add_child(_visual)
-	_apply_npc_shadow_hierarchy(_visual)
+	_female = female
+	_build_visual(chosen_kind, skins[randi() % skins.size()], shirt_hex, pants_hex, hat_hex)
 
 	_home = global_position
 	if not _pooled:
 		_pick_next_target() # pooled agents pick in reset_for_spawn, at their real spot
+
+
+func _build_visual(kind: String, skin: int, shirt_hex: int, pants_hex: int, hat_hex: int) -> void:
+	model_kind = kind
+	_visual = Human.build_model(kind, skin, shirt_hex, pants_hex, 0x2a1a08, hat_hex, _female)
+	if _visual == null:
+		return # the model files are missing (the cloud copy has no art)
+	Human.prepare_pedestrian(_visual)
+	_formal_walk = kind == "vip_suit"
+	add_child(_visual)
+	_apply_npc_shadow_hierarchy(_visual)
+	_rest_settled = false
+
+
+## Swaps the body model for one that suits the district (a pooled walker keeps its body
+## between spawns, so the beach look would otherwise follow it downtown).
+func use_model(kind: String) -> void:
+	if kind == model_kind or not is_civilian or _visual == null:
+		return
+	var had_phone := _phone_on
+	if _phone_mesh != null and is_instance_valid(_phone_mesh) and _visual.is_ancestor_of(_phone_mesh):
+		_phone_mesh = null
+	remove_child(_visual)
+	_visual.queue_free()
+	var skins := [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524]
+	var shirts := [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0x7c3aed, 0x334155, 0xec4899]
+	_build_visual(kind, skins[rng.randi() % skins.size()], shirts[rng.randi() % shirts.size()], 0x1f2937, -1)
+	if had_phone:
+		_set_phone_visible(true, _phone_ear)
 
 
 func _apply_npc_shadow_hierarchy(root: Node) -> void:
@@ -276,6 +305,7 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	global_position = spawn_pos
 	_home = spawn_pos
 	_phase = fposmod(spawn_pos.x + spawn_pos.z, TAU)
+	_rest_settled = false
 	_anim_elapsed = 0.3
 	reset_physics_interpolation()
 	_walk_speed = (1.55 if _formal_walk else 1.8) + 0.22 * sin(_phase)
@@ -293,7 +323,7 @@ var _retarget_wait := 0.0
 ## pedestrian spawned (sidewalk walks used to chain across the map).
 ## True while walking over the road on a planned crossing.
 func on_crossing() -> bool:
-	return _cross_phase == PedCrossing.Phase.CROSS or _kerb_return
+	return _cross_phase == PedCrossing.Phase.CROSS or _kerb_return or memory.kerb.is_finite()
 
 
 func _memory_active() -> bool:
@@ -448,12 +478,23 @@ func _end_spotting() -> void:
 	if memory.role != &"call" and memory.role != &"film":
 		_set_phone_visible(false)
 
-const PHONE_HAND := Vector3(0.16, 1.38, 0.34)
-const PHONE_EAR := Vector3(0.13, 1.62, 0.06)
+const PHONE_IN_HAND := Vector3(0.0, 0.0, 0.04) # on the hand marker, slightly forward of the palm
+var _phone_on := false
+var _phone_ear := false
 
 func _set_phone_visible(show: bool, at_ear := false) -> void:
+	_phone_on = show
+	_phone_ear = show and at_ear
 	if show:
-		if _phone_mesh == null:
+		# In the right hand, never floating in front of the chest. A model without a hand
+		# bone shows no phone until the PC's phone poses land.
+		var limbs: Dictionary = _visual.get_meta("limbs", {}) as Dictionary if _visual != null else {}
+		var hand := limbs.get("armR", null) as Node3D
+		if hand == null or not (hand.get_parent() is BoneAttachment3D):
+			if _phone_mesh != null and is_instance_valid(_phone_mesh):
+				_phone_mesh.visible = false
+			return
+		if _phone_mesh == null or not is_instance_valid(_phone_mesh):
 			_phone_mesh = MeshInstance3D.new()
 			_phone_mesh.name = "SpotterPhone"
 			var bm := BoxMesh.new()
@@ -467,10 +508,10 @@ func _set_phone_visible(show: bool, at_ear := false) -> void:
 			bm.material = mat
 			_phone_mesh.mesh = bm
 			_phone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(_phone_mesh)
-		_phone_mesh.position = PHONE_EAR if at_ear else PHONE_HAND
+			_phone_mesh.position = PHONE_IN_HAND
+			StaffProps.attach_to_hand(_visual, model_kind, _phone_mesh)
 		_phone_mesh.visible = true
-	elif _phone_mesh != null:
+	elif _phone_mesh != null and is_instance_valid(_phone_mesh):
 		_phone_mesh.visible = false
 
 func _check_car_spotter() -> void:
@@ -525,11 +566,11 @@ func request_bark(event: StringName) -> bool:
 
 ## True while the phone is out (tests read this).
 func phone_visible() -> bool:
-	return _phone_mesh != null and _phone_mesh.visible
+	return _phone_on
 
 
 func phone_at_ear() -> bool:
-	return phone_visible() and _phone_mesh.position.is_equal_approx(PHONE_EAR)
+	return _phone_ear
 
 
 func alert_flee(threat_pos: Vector3) -> void:
@@ -837,8 +878,11 @@ func _physics_process(delta: float) -> void:
 			return
 		var dt: float = _lod_accum
 		_lod_accum = 0.0
+		var moved := false
 		if _decide_motion(dt, false):
+			moved = _m_dir.length_squared() > 0.01 and _m_spd > 0.15
 			PedMotion.step_far(self, _m_dir, _m_spd, dt)
+		PedMotion.animate_far(self, moved, dt)
 		return
 
 	# Throttled ~5 Hz oncoming vehicle check at LOD 0

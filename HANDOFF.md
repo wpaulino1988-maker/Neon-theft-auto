@@ -49,7 +49,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 
 **How much to test:** Will wants code, not long test runs. After a change run `tools\check.cmd` and the one audit for what you touched. Run the full suite, visual suite, FPS gate or GPU probes only when he asks. One Godot at a time; close the editor first.
 
-- NPC plan (2026-12-22, cloud, no art): new audits `pedestrian_crossing` (15 checks), `routine` (13), `witness_memory` (14), `traffic_temperament` (6), `pedestrian_bark` (7), `pedestrian_edge` (8), `npc_perf` (3) pass, with `pedestrian_reactions`, `traffic_blocked`, `traffic_awareness`, `traffic_night`, `harbor_life`, `staff_npc`, `police_reactions`, `police_pursuit`, `police_tactics`, `voice_npc`, `damage_visuals` and `compile_audit`.
+- NPC plan (2026-12-22, cloud, no art): new audits `pedestrian_crossing` (15 checks), `routine` (13), `witness_memory` (14), `traffic_temperament` (6), `pedestrian_bark` (7), `pedestrian_edge` (8), `npc_perf` (3; pass a district after `--`, e.g. `midtown`), `people_look` (10), `crouch_pose` (13), `hud_layout` (16) pass, with `pedestrian_reactions`, `traffic_blocked`, `traffic_awareness`, `traffic_night`, `harbor_life`, `staff_npc`, `police_reactions`, `police_pursuit`, `police_tactics`, `voice_npc`, `damage_visuals` and `compile_audit`.
 
 ## 4. What is next, in order
 
@@ -156,6 +156,15 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Start a delivery (J), get in a car with the radio on and get a message at the top: the radio tuner, the delivery card with its arrow and the message now sit one under the other. At the bottom, the walker and staff lines, the DJ subtitle and the prompts stack too. `hud_layout_audit` checks it at 16:9, 16:10, 4:3 and ultrawide.
    - Crouch (Ctrl or pad B), standing and walking: the knees bend and the body drops about 0.23 m; crouch speed is unchanged (3.1 m/s). The pose is built from the clips' own leg channels, as the cower is. For a real crouch idle and crouch walk, bake them from Quaternius UAL part 1 on the PC: `node tools/bake_ual_clips.js <path>/UAL1.glb CROUCH_IDLE_LOOP=Crouch_Idle_Loop CROUCH_FWD_LOOP=Crouch_Fwd_Loop`, add the two clips to `scripts/pedestrian_clips.gd`, and blend them in `PlayerGait.step` in place of `apply_crouch`.
 
+12. **People and aiming, from the PC session's look (new 2026-12-22):** `people_look_audit` and `crouch_pose_audit` cover these.
+   - **Why the streets felt empty:** the Pedestrian Density slider in Settings starts at 30%, so Medium shows about 10 people and Low 6 (3 at night), not 32. Nothing was lost to routines or shop hours. Walkers now also spawn closer to a player on foot (up to 60 m, 50 m on Low), and calm walkers out of sight behind the camera and over 45 m away are recycled ahead. Try raising the slider tonight and watch the FPS; the default stays 30% until you choose (section 7).
+   - People who stop now settle into the standing pose; far walkers were never posed and froze mid-step. Far walkers on Low keep a coarse stride.
+   - Witnesses who start watching, filming or calling while in the road walk to the pavement first.
+   - The bare body that looked like swim trunks only appears at Marina Beach; elsewhere it is the suit and the casual model. More civilian models are PC art: the city has only two looks.
+   - Phones are in the right hand (or hidden on a model without a hand bone) until the PC's phone poses land.
+   - Aiming (right mouse or L2 with a gun) raises both arms, following the camera up and down, and points the gun where the camera looks. No aim clip exists; the pose is built from the shoulder and elbow channels. A baked UAL pistol aim would replace `PlayerGait.apply_aim`.
+   - **Clip names the code expects** (in `scripts/pedestrian_clips.gd`, 13 channels a sample, 32 samples a loop): `CROUCH_IDLE_LOOP`, `CROUCH_FWD_LOOP` (player crouch, blend in `PlayerGait.step` in place of `apply_crouch`); `PHONE_EAR_LOOP` (callers, `PedReactions` role `call`, today `phone_at_ear()` true); `PHONE_FILM_LOOP` (filmers, role `film`, phone held up in front); `PHONE_TEXT_LOOP` (activity `phone`); `SIT_BENCH_LOOP` (bench activity, none yet); `UMBRELLA_WALK_LOOP` (rain walkers with `res://assets/immersion/umbrella.glb`); `AIM_PISTOL_LOOP` (optional, in place of `apply_aim`). The phone prop is the box `SpotterPhone` on the hand marker `limbs.armR` (`PedestrianAgent._set_phone_visible`).
+
 ## 7. Decisions waiting for Will
 
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
@@ -166,7 +175,8 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Bigger storm waves on screen (needs a denser water mesh and an FPS number; today the physics waves are larger than the picture).
 - Local streets for Harbor and Estates, which have none now.
 - NPC feel numbers (all named constants): crossing chance 35% of new targets (`PedCrossing.CROSS_CHANCE`), routine goal 45% (`PedestrianAgent.GOAL_CHANCE`), temperament mix 30/40/20/10 and the reaction shares (`PedReactions`), drivers 25/55/20 patient/average/hothead (`TrafficDriverMood`), walker line gap 8 s (`PedBarks`). The island has only one bus shelter, so most waiting happens at the kerb; more shelters would be a world change.
-- Crowd size on Medium: still 32 (Will's pick 7); try 40 once the PC FPS figures are in (`PedestrianManager.MAX_PEDS`).
+- Crowd size on Medium: still 32 (Will's pick 7); try 40 once the PC FPS figures are in (`PedestrianManager.MAX_PEDS`). The Pedestrian Density slider defaults to 30% (`SettingsManager.pedestrian_density`), so players see about 10 on Medium unless they raise it: raise the default once the FPS figure at 100% is known. A saved setting keeps its own value.
+- Aim pose numbers: arms level at -1.55 and -1.3 rad, following 80% of the camera's pitch (`PlayerGait.AIM_*`).
 
 ## 8. Known faults
 

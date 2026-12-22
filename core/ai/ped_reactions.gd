@@ -48,6 +48,8 @@ const CALL_WALK_MPS := 1.0
 const MAX_CALLERS := 2
 const CONFRONT_REACH_M := 1.3
 const SHOVE_MPS := 3.0
+const KERB_CHECK_S := 0.5          # how often a standing witness checks it is off the road
+const KERB_REACHED_M := 0.6
 ## reaction -> [min, max] seconds
 const ROLE_SECS := {
 	&"film": [8.0, 14.0], &"watch": [6.0, 10.0], &"call": [12.0, 18.0],
@@ -166,19 +168,22 @@ static func step(a: PedestrianAgent, dt: float) -> bool:
 			return m.remembers(now_s())
 	a._m_spd = 0.0
 	a._m_dir = Vector3.ZERO
+	# Watchers, filmers and callers get off the carriageway before they stop to look.
+	if m.role in [&"film", &"watch", &"call"] and _to_kerb(a, dt):
+		return true
 	match m.role:
 		&"film":
 			if dist < FILM_MIN_M:
-				a._m_dir = away
+				a._m_dir = _clear_way(a, away)
 				a._m_spd = a._walk_speed
 			_face(a, -away, dt)
 		&"watch":
 			if dist < WATCH_MIN_M:
-				a._m_dir = away
+				a._m_dir = _clear_way(a, away)
 				a._m_spd = a._walk_speed
 			_face(a, -away, dt)
 		&"call":
-			a._m_dir = away
+			a._m_dir = _clear_way(a, away)
 			a._m_spd = CALL_WALK_MPS
 		&"hands_up", &"cower":
 			_face(a, -away, dt)
@@ -199,6 +204,29 @@ static func step(a: PedestrianAgent, dt: float) -> bool:
 			else:
 				return false
 	return true
+
+
+## True while a standing witness is walking off the road to the pavement (writes the move).
+static func _to_kerb(a: PedestrianAgent, dt: float) -> bool:
+	var m := a.memory
+	if m.kerb.is_finite():
+		var to := m.kerb - a.global_position
+		to.y = 0.0
+		if to.length() > KERB_REACHED_M:
+			a._m_dir = to
+			a._m_spd = a._walk_speed * 1.2
+			return true
+		m.kerb = Vector3.INF
+		m.kerb_check = KERB_CHECK_S
+		return false
+	m.kerb_check -= dt
+	if m.kerb_check > 0.0:
+		return false
+	m.kerb_check = KERB_CHECK_S
+	if not WorldRegistry.is_point_on_road(a.global_position, 0.3):
+		return false
+	m.kerb = PedUpkeep.nearest_kerb(a.global_position)
+	return m.kerb.is_finite()
 
 
 static func _end_role(a: PedestrianAgent) -> void:

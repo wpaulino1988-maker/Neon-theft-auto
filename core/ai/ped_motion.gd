@@ -11,6 +11,7 @@ const GRAVITY := 18.0
 const FAR_FLOOR_MIN_Y := 0.7
 const HOLD_POSE_RATE := 2.4 # radians a second through a standing loop (lean, talk)
 const GLIDE_STEP_M := 0.45 # highest kerb a walker steps up on a crossing
+const REST_SNAP_S := 1.0 # blend time handed to the pose step: 1 s snaps straight to the pose
 
 
 static func step_near(a: PedestrianAgent, dir_in: Vector3, spd: float, delta: float) -> void:
@@ -54,9 +55,11 @@ static func _glide(a: PedestrianAgent, dir: Vector3, spd: float, delta: float) -
 	var ground := a.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 		next + Vector3.UP * GLIDE_STEP_M, next - Vector3.UP * 1.2, PhysicsLayers.WORLD_SOLID))
 	if ground.is_empty():
+		a.velocity = Vector3.ZERO
 		return
 	var y := (ground.position as Vector3).y
 	if y - a.global_position.y > GLIDE_STEP_M:
+		a.velocity = Vector3.ZERO
 		return # a wall, not a kerb
 	a.velocity = Vector3(dir.x, 0.0, dir.z) * spd
 	a.global_position = Vector3(next.x, y + 0.02, next.z)
@@ -65,8 +68,9 @@ static func _glide(a: PedestrianAgent, dir: Vector3, spd: float, delta: float) -
 static func _animate(a: PedestrianAgent, delta: float) -> void:
 	if a._visual == null:
 		return
-	# Drive cadence from actual horizontal travel so blocked walkers idle.
-	var travel := a.get_position_delta()
+	# Drive cadence from actual horizontal travel so blocked walkers idle. A glide on a
+	# crossing moves by position, so its travel is its velocity for the step.
+	var travel := a.velocity * delta if a.on_crossing() else a.get_position_delta()
 	var distance := Vector2(travel.x, travel.z).length()
 	var actual := distance / maxf(delta, 0.001)
 	var stride := 3.1 if actual > 4.6 else (2.65 if actual > 2.4 else 1.78)
@@ -86,6 +90,31 @@ static func _animate(a: PedestrianAgent, delta: float) -> void:
 			else:
 				Human.animate_pedestrian(a._visual, a._phase, actual, a._formal_walk, a._anim_elapsed)
 			a._anim_elapsed = 0.0
+			a._rest_settled = false
+	else:
+		_settle_or_stride(a, actual > 0.15)
+
+
+## Far tier pose, at its own tick: a walker that stops settles into a standing pose once
+## (never frozen mid-step), and one that walks keeps a coarse stride in view.
+static func animate_far(a: PedestrianAgent, moving: bool, dt: float) -> void:
+	if a._visual == null:
+		return
+	if moving:
+		a._phase = fposmod(a._phase + TAU * a._m_spd * dt / 1.78, TAU)
+	_settle_or_stride(a, moving, dt)
+
+
+static func _settle_or_stride(a: PedestrianAgent, moving: bool, dt := 0.0) -> void:
+	if not moving:
+		if not a._rest_settled:
+			a._rest_settled = true
+			var pose: Array = a.hold_pose if not a.hold_pose.is_empty() else Human.Gaits.IDLE_LOOP
+			Human.animate_clip(a._visual, pose, 0.0, REST_SNAP_S)
+		return
+	a._rest_settled = false
+	if dt > 0.0:
+		Human.animate_clip(a._visual, Human.Gaits.WALK_LOOP, a._phase, REST_SNAP_S)
 
 
 ## Far tier: move by position along dir, following the walk floor. Returns false when the

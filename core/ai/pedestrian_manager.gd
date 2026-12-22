@@ -11,6 +11,13 @@ const LOD0_DIST_LOW_SQ := 52.0 * 52.0
 const CULL_DIST_SQ := 175.0 * 175.0
 const CULL_DIST_LOW_SQ := 115.0 * 115.0
 const SHADOW_DIST_SQ := 28.0 * 28.0
+# Keep the crowd where the player looks: calm walkers behind the camera and past this
+# distance are recycled so the next sync puts them ahead. On foot, spawns stay closer.
+const RECYCLE_BEHIND_M := 45.0
+const RECYCLE_BEHIND_DOT := -0.2
+const ON_FOOT_MAX_SPAWN_M := 60.0
+const ON_FOOT_MAX_SPAWN_LOW_M := 50.0
+var recycled_behind := 0 # tests read this
 # Share of the density setting each district fills by day (Sprint 07: district/time density).
 const DISTRICT_DENSITY := {
 	"downtown": 1.0, "midtown": 1.0, "arts_neon": 0.95, "civic_oldtown": 0.9,
@@ -18,6 +25,10 @@ const DISTRICT_DENSITY := {
 	"highlands": 0.25, "airfield": 0.3,
 }
 const OPEN_COUNTRY_DENSITY := 0.4
+# Body models by district. The bare "ubc" body reads as beachwear, so it stays at the beach.
+const CITY_MODELS := {"vip_suit": 0.45, "nathan": 0.55}
+const BEACH_MODELS := {"ubc": 0.6, "nathan": 0.25, "vip_suit": 0.15}
+const BEACH_DISTRICTS: Array[String] = ["marina_beach"]
 const NIGHT_DENSITY := 0.45      # at full night; the neon strip keeps its crowd
 const NIGHTLIFE_DENSITY := 0.9
 const RAIN_DENSITY := 0.65
@@ -357,10 +368,36 @@ func _create_ped() -> PedestrianAgent:
 	if _factory_idx < PREWARM_COUNT:
 		ped.gender_override = 0
 		ped.model_kind_override = Human.DEFAULT_KIND
+	else:
+		var pawn := GameSession.active_pawn as Node3D
+		var at := pawn.global_position if is_instance_valid(pawn) else Vector3.ZERO
+		ped.model_kind_override = pick_model(district_id_at(at), ped.rng)
 	_factory_idx += 1
 	if ped.pool_return_requested.connect(_on_ped_return_requested) != OK:
 		push_warning("PedestrianManager: failed to connect pool_return_requested")
 	return ped
+
+
+## A body model for a walker in this district.
+static func pick_model(district_id: String, rng: RandomNumberGenerator) -> String:
+	var mix: Dictionary = BEACH_MODELS if district_id in BEACH_DISTRICTS else CITY_MODELS
+	var roll := rng.randf()
+	for kind: String in mix:
+		roll -= float(mix[kind])
+		if roll <= 0.0:
+			return kind
+	return mix.keys()[0]
+
+
+## The model this walker should wear here, or "" to keep its own: beachwear never leaves
+## the beach, and the beach turns most of its walkers into beachgoers.
+static func model_for_district(current_kind: String, district_id: String, rng: RandomNumberGenerator) -> String:
+	var beach := district_id in BEACH_DISTRICTS
+	if not beach and not CITY_MODELS.has(current_kind):
+		return pick_model(district_id, rng)
+	if beach and current_kind != "ubc" and rng.randf() < float(BEACH_MODELS["ubc"]):
+		return "ubc"
+	return ""
 
 
 func _on_ped_release(n: Node) -> void:
@@ -411,19 +448,38 @@ func _update_lod() -> void:
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
 	var lod0_sq: float = LOD0_DIST_LOW_SQ if is_low else LOD0_DIST_SQ
 	var cull_sq: float = CULL_DIST_LOW_SQ if is_low else CULL_DIST_SQ
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var look := Vector3.ZERO
+	if cam != null:
+		look = -cam.global_transform.basis.z
+		look.y = 0.0
+		look = look.normalized() if look.length_squared() > 0.0001 else Vector3.ZERO
 	for i in range(_peds.size() - 1, -1, -1):
 		var p: PedestrianAgent = _peds[i]
 		if not is_instance_valid(p):
 			_peds.remove_at(i)
 			continue
 		var d2: float = p.global_position.distance_squared_to(focus)
-		if d2 > cull_sq:
+		if d2 > cull_sq or (look != Vector3.ZERO and _behind_and_calm(p, focus, look, d2)):
+			if d2 <= cull_sq:
+				recycled_behind += 1
 			_peds.remove_at(i)
 			if _pool != null:
 				_pool.release(p)
 		else:
 			p.set_ai_lod(1 if d2 >= lod0_sq else 0)
 			p.set_primary_shadow_enabled(not is_low or d2 <= SHADOW_DIST_SQ)
+
+
+## A walker out of sight behind the camera, far enough not to be missed, with nothing on.
+static func _behind_and_calm(p: PedestrianAgent, focus: Vector3, look: Vector3, d2: float) -> bool:
+	if d2 < RECYCLE_BEHIND_M * RECYCLE_BEHIND_M or not p.is_civilian:
+		return false
+	var to := p.global_position - focus
+	to.y = 0.0
+	if to.normalized().dot(look) > RECYCLE_BEHIND_DOT:
+		return false
+	return p.memory.role == &"" and not p.memory.remembers(PedReactions.now_s()) and not p.on_crossing()
 
 
 func _sync_population() -> void:
@@ -434,6 +490,8 @@ func _sync_population() -> void:
 	var min_spawn: float = 22.0 if is_low else 28.0
 	var max_spawn: float = 78.0 if is_low else 110.0
 	var lod0_dist: float = 52.0 if is_low else 90.0
+	if pawn is PlayerController:
+		max_spawn = ON_FOOT_MAX_SPAWN_LOW_M if is_low else ON_FOOT_MAX_SPAWN_M
 
 	var density: float = SettingsManager.pedestrian_density
 	var target_count: int = int(round(float(max_peds) * clampf(density, 0.0, 1.0) * density_scale(focus)))
@@ -510,7 +568,11 @@ func _sync_population() -> void:
 		if ped == null:
 			break
 		ped.reset_for_spawn(spawn_pt)
-		PedActivity.apply_role(ped, RoutinePlanner.pick_role(district_id_at(spawn_pt), GameSession.time_hours, ped.rng))
+		var spawn_district := district_id_at(spawn_pt)
+		var want := model_for_district(ped.model_kind, spawn_district, ped.rng)
+		if want != "":
+			ped.use_model(want)
+		PedActivity.apply_role(ped, RoutinePlanner.pick_role(spawn_district, GameSession.time_hours, ped.rng))
 		ped.hurry = _hurry
 		if dist >= lod0_dist:
 			ped.set_ai_lod(1)

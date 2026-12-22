@@ -38,6 +38,20 @@ const CROUCH_RATE := 5.0          # crouch weight per second, down and up
 const LEG_REACH_M := 0.87         # thigh plus shin, for how far the body drops
 var crouching := false
 var _crouch := 0.0
+## Aiming a gun: the right arm comes up level with the aim and the left hand supports it.
+## No aim clip is baked yet (the UAL pistol/rifle aim poses are a PC bake), so this sets the
+## shoulder and elbow channels. Look numbers: Will's call.
+const AIM_SHOULDER_R := -1.55     # right arm forward, level (radians; the point clip uses -1.6)
+const AIM_SHOULDER_L := -1.3      # left arm forward and a little lower, to the grip
+const AIM_ELBOW_R := -0.12        # gun arm nearly straight
+const AIM_ELBOW_L := -0.6         # support arm bent in towards the grip
+const AIM_RATE := 9.0             # aim weight per second, up and down
+const AIM_PITCH_FOLLOW := 0.8     # share of the camera's pitch the arms follow
+const AIM_PITCH_LIMIT := 0.6      # radians up or down the arms follow at most
+const CAMERA_LEVEL_PITCH := -0.26 # the camera's resting pitch, where the arms are level
+var aiming := false
+var aim_pitch := CAMERA_LEVEL_PITCH
+var _aim := 0.0
 
 var ready := false
 ## 1 = planted, 0 = swinging; right, left (the clips' order).
@@ -120,8 +134,21 @@ func step(travel: float, dt: float) -> void:
 	_crouch = move_toward(_crouch, 1.0 if crouching else 0.0, CROUCH_RATE * dt)
 	if _crouch > 0.0:
 		apply_crouch(_pose, _walk, _crouch)
+	_aim = move_toward(_aim, 1.0 if aiming else 0.0, AIM_RATE * dt)
+	if _aim > 0.0:
+		apply_aim(_pose, _aim, aim_pitch)
 	Human.animate_clip(_rig, [_pose], 0.0, 10.0) # one ready-mixed sample, no extra smoothing
 	_playing = true
+
+
+## Raises the arms into a two-handed aim over whatever the legs are doing. `weight` 0..1,
+## `pitch` the camera's pitch (radians, up positive): the arms follow it from level.
+static func apply_aim(pose: Array[float], weight: float, pitch: float) -> void:
+	var lift := clampf(pitch - CAMERA_LEVEL_PITCH, -AIM_PITCH_LIMIT, AIM_PITCH_LIMIT) * AIM_PITCH_FOLLOW
+	pose[6] = lerpf(pose[6], AIM_SHOULDER_R - lift, weight)
+	pose[7] = lerpf(pose[7], AIM_SHOULDER_L - lift, weight)
+	pose[2] = lerpf(pose[2], AIM_ELBOW_R, weight)
+	pose[3] = lerpf(pose[3], AIM_ELBOW_L, weight)
 
 
 ## Bends a mixed pose into a crouch. Standing, the legs take the brace stance (both feet under

@@ -34,8 +34,14 @@ func _ready() -> void:
 	var graph := WorldRegistry.road_graph as RoadGraph
 	var node: RoadGraph.RoadNode = null
 	var best := INF
+	# Pass a district after "--" (for example midtown) to time that district's lights.
+	var want := ""
+	for arg: String in OS.get_cmdline_user_args():
+		want = arg
 	for n: Variant in graph.nodes.values():
 		var rn := n as RoadGraph.RoadNode
+		if want != "" and PedestrianManager.district_id_at(rn.position) != want:
+			continue
 		if rn.control_type == RoadGraph.ControlType.TRAFFIC_LIGHT and rn.position.length() < best:
 			best = rn.position.length()
 			node = rn
@@ -69,7 +75,7 @@ func _ready() -> void:
 	var avg_off := _avg(off)
 	var p99_on := _pct(on, 0.99)
 	var p99_off := _pct(off, 0.99)
-	print("npc perf: %d walkers, on avg %.3f ms p99 %.3f ms, off avg %.3f ms p99 %.3f ms, added avg %.3f p99 %.3f" % [mgr._peds.size(), avg_on, p99_on, avg_off, p99_off, avg_on - avg_off, p99_on - p99_off])
+	print("npc perf at %s: %d walkers, on avg %.3f ms p99 %.3f ms, off avg %.3f ms p99 %.3f ms, added avg %.3f p99 %.3f" % [PedestrianManager.district_id_at(node.position), mgr._peds.size(), avg_on, p99_on, avg_off, p99_off, avg_on - avg_off, p99_on - p99_off])
 	_check(mgr._peds.size() >= 24, "the crowd was there (%d walkers)" % mgr._peds.size())
 	_check(avg_on - avg_off <= MAX_ADDED_AVG_MS, "the new behaviour adds at most %.2f ms a frame on average (%.3f)" % [MAX_ADDED_AVG_MS, avg_on - avg_off])
 	_check(p99_on - p99_off <= MAX_ADDED_P99_MS, "and at most %.1f ms on the 99th-percentile frame (%.3f)" % [MAX_ADDED_P99_MS, p99_on - p99_off])
