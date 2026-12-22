@@ -62,6 +62,9 @@ func _ready() -> void:
 	var yaw_rate := absf(b.angular_velocity.y)
 	_r["stopped_yaw_rate"] = yaw_rate
 	_check(yaw_rate < 0.15, "a stopped boat barely turns on full rudder (%.2f rad/s)" % yaw_rate)
+	# Will, 2026-12-22: "Yes, add it at 10 m" (the new speedboat; was 6.2 m).
+	var sz: Vector3 = b.get("_size_m")
+	_check(absf(sz.z - 10.0) < 0.6 and absf(sz.x - 2.4) < 0.4, "the speedboat is 10 m long and 2.4 m wide (%s)" % str(sz.snapped(Vector3.ONE * 0.1)))
 
 	# Up to speed: the bow lifts while accelerating, then levels.
 	var peak_pitch := 0.0

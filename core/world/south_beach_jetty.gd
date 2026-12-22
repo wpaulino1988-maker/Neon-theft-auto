@@ -28,7 +28,7 @@ const BERTH_GAP := 0.5
 ## open water. Moored in a row bow to stern, the speedboat drove into the jetski ahead of it (demo
 ## play 2026-12-22). Getting out steps back onto the dock behind the stern.
 const BERTHS := [
-	["speedboat", 466.0, 2.6, 1.2],
+	["speedboat", 466.0, 5.0, 1.2], # the 10 m speedboat (WatercraftVehicle.SPEEDBOAT_SIZE)
 	["jetski", 477.0, 1.6, 0.575],
 	["submarine", 486.0, 2.6, 1.1],
 ]

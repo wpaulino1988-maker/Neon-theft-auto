@@ -19,6 +19,13 @@ var wrecked := false
 var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
 var _sub_depth := 0.0
 var _size_m := Vector3(2.4, 1.25, 6.2)
+## The speedboat: a 10 m race boat modelled on Will's PC (2026-12-22, Will: "Yes, add it at 10 m";
+## was a 6.2 m block). Bow at +Z. Like every model, the file isn't in Git; without it the block
+## hull is built at the same size, so the cloud and a fresh clone play the same boat.
+const SPEEDBOAT_GLB := "res://assets/vehicles/boats/speedboat/body.glb"
+const SPEEDBOAT_SIZE := Vector3(2.4, 1.25, 10.0)
+## The old hull, whose inertia the new one keeps so it turns and pitches as before.
+const SPEEDBOAT_FEEL_BOX := Vector3(2.4, 1.25, 6.2)
 var _last_throttle := 0.0
 ## Hold-to-dock (Will, 2026-12-21): the berth on offer, the run under way, and moored.
 var moored := false
@@ -103,14 +110,33 @@ func _build_hull() -> void:
 		Build.put_cyl(self, 0.65, 1.2, Vector3(0, 1.55, 0.3), Build.matte(Color(0.22, 0.25, 0.30), 0.5))
 		Build.put_box(self, Vector3(1.3, 0.7, 0.9), Vector3(0, 0.7, 2.7), glass_mat)
 	else:
-		box.size = Vector3(2.4, 1.25, 6.2)
-		Build.put_box(self, Vector3(2.3, 0.72, 5.8), Vector3(0, 0.35, 0), hull_mat)
-		Build.put_box(self, Vector3(2.36, 0.22, 5.9), Vector3(0, 0.68, 0), acc_mat)
-		Build.put_box(self, Vector3(1.9, 0.52, 0.18), Vector3(0, 1.02, 0.9), glass_mat)
+		box.size = SPEEDBOAT_SIZE
+		var model := VehicleVisuals.instantiate_glb(SPEEDBOAT_GLB) if ResourceLoader.exists(SPEEDBOAT_GLB) else null
+		if model != null:
+			model.name = "HullVisual"
+			VehicleVisuals.apply_lod_culling(model, VehicleVisuals.body_lod_dist(320.0, 200.0), true)
+			add_child(model)
+			var fitted := VehicleVisuals.fit_body_to_origin(model)
+			# The collision box follows the model, within reason: a stray part must not make a
+			# 20 m box (and a 10 m model is what Will approved).
+			if AABB(Vector3.ZERO, fitted).has_volume() and absf(fitted.z - SPEEDBOAT_SIZE.z) < 1.5:
+				box.size = Vector3(clampf(fitted.x, 1.8, 3.0), clampf(fitted.y, 0.9, 2.2), fitted.z)
+		else:
+			var l := SPEEDBOAT_SIZE.z
+			Build.put_box(self, Vector3(2.3, 0.72, l - 0.4), Vector3(0, 0.35, 0), hull_mat)
+			Build.put_box(self, Vector3(2.36, 0.22, l - 0.3), Vector3(0, 0.68, 0), acc_mat)
+			Build.put_box(self, Vector3(1.9, 0.52, 0.18), Vector3(0, 1.02, l * 0.12), glass_mat)
 	_size_m = box.size
+	if craft_kind == "speedboat":
+		# Turn and pitch like the 6.2 m boat it replaced (Will: keep how it drives): a 10 m box
+		# gave 2.6 times the yaw inertia, so full rudder at speed turned 18 degrees in 2 s, not 42.
+		inertia = _box_inertia(mass, SPEEDBOAT_FEEL_BOX)
 	col.shape = box
 	col.position = Vector3(0.0, box.size.y * 0.5, 0.0)
 	add_child(col)
+
+static func _box_inertia(m: float, size: Vector3) -> Vector3:
+	return Vector3(size.y * size.y + size.z * size.z, size.x * size.x + size.z * size.z, size.x * size.x + size.y * size.y) * (m / 12.0)
 
 func repair_full() -> void:
 	wrecked = false
@@ -225,6 +251,19 @@ func _apply_hull_forces(draft: float) -> void:
 		# hull 0.6 m low while driven, a jetski almost under); a point out of the water pushes nothing.
 		var lift := maxf(0.0, (d * HullForces.BUOY_K + 9.81) * per) - pv.y * per * HullForces.BUOY_DAMP
 		apply_force(Vector3(0.0, lift, 0.0), wp - global_position)
+	# A long hull noses into a beach well ahead of its float points (3.8 m out on the 10 m
+	# speedboat, the bow at 5 m), so its box stopped on the sand without ever reading aground
+	# and kept grinding forward (2026-12-22). Probe under the bow and stern too.
+	if _size_m.z > 7.0:
+		for ez: float in [_size_m.z * 0.46, -_size_m.z * 0.46]:
+			var ep := global_transform * Vector3(0.0, 0.0, ez)
+			var eq := PhysicsRayQueryParameters3D.create(ep + Vector3.UP * 0.4, ep + Vector3.DOWN * HullForces.AGROUND_PROBE_M, PhysicsLayers.WORLD_SOLID)
+			eq.exclude = [get_rid()]
+			if not space.intersect_ray(eq).is_empty():
+				if ez > 0.0:
+					_aground_bow += 1
+				else:
+					_aground_stern += 1
 	var v_local := b.inverse() * linear_velocity
 	if not _dock_plan.is_empty():
 		v_local = Vector3.ZERO # the docking autopilot sets the speed itself
@@ -312,7 +351,7 @@ func _update_dock(cmd: PawnInput, throttle: float, steer: float, delta: float) -
 	if _dock_scan_t <= 0.0 and _dock_plan.is_empty():
 		_dock_scan_t = 0.25
 		var had := not _dock_offer.is_empty()
-		_dock_offer = {} if linear_velocity.length() > BoatAutodock.MAX_START_MPS else BoatAutodock.find(self, _size_m.x * 0.5)
+		_dock_offer = {} if linear_velocity.length() > BoatAutodock.MAX_START_MPS else BoatAutodock.find(self, _size_m.x * 0.5, _size_m.z * 0.5)
 		if not had and not _dock_offer.is_empty() and driver == GameSession.player:
 			GameSession.notify("Hold %s to dock" % InputManager.prompt_badge("interact"), 3.0, "info")
 	if _dock_plan.is_empty():

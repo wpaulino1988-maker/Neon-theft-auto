@@ -25,7 +25,7 @@ const CANCEL_THROTTLE := 0.1
 ## The best berth for this boat now, or {} if none: {berth, target, heading, approach}.
 ## target: where the hull centre stops; heading: the bow direction there (along the face, the
 ## way the boat is already pointing); approach: the lead-in point.
-static func find(boat: Node3D, half_beam: float) -> Dictionary:
+static func find(boat: Node3D, half_beam: float, half_len := 3.1) -> Dictionary:
 	var tree := boat.get_tree()
 	if tree == null:
 		return {}
@@ -43,7 +43,7 @@ static func find(boat: Node3D, half_beam: float) -> Dictionary:
 		var d := rel.length()
 		if d > best_d:
 			continue
-		var plan := plan_for(berth, boat.global_basis.z, half_beam)
+		var plan := plan_for(berth, boat.global_basis.z, half_beam, half_len)
 		if occupied(boat, plan["target"] as Vector3):
 			continue
 		best = plan
@@ -52,7 +52,7 @@ static func find(boat: Node3D, half_beam: float) -> Dictionary:
 
 
 ## Target pose and lead-in point at a berth for a boat facing `fwd` (bow along +Z).
-static func plan_for(berth: BoatBerth, fwd: Vector3, half_beam: float) -> Dictionary:
+static func plan_for(berth: BoatBerth, fwd: Vector3, half_beam: float, half_len := 3.1) -> Dictionary:
 	var out := berth.out_dir()
 	var along := berth.along_dir()
 	var heading := along if fwd.dot(along) >= 0.0 else -along
@@ -60,7 +60,7 @@ static func plan_for(berth: BoatBerth, fwd: Vector3, half_beam: float) -> Dictio
 	var target := face + out * (GAP_M + half_beam)
 	target.y = face.y
 	var approach := target + out * LEAD_OUT_M - heading * LEAD_BACK_M
-	return {"berth": berth, "target": target, "heading": heading, "approach": approach}
+	return {"berth": berth, "target": target, "heading": heading, "approach": approach, "out": out, "half_len": half_len}
 
 
 ## Another vehicle already sits at this spot.
@@ -93,6 +93,13 @@ static func steer(pos: Vector3, fwd: Vector3, plan: Dictionary, phase: String) -
 	if phase == "approach" and (to_app.length() < 3.0 or to_target.length() < LEAD_OUT_M):
 		next_phase = "come_in"
 	var carrot := approach if next_phase == "approach" else target
+	# Coming in, a hull still angled to the dock would put its bow or stern into the face before it
+	# is parallel: hold the stop point out by that end's reach until it swings round. The 10 m
+	# speedboat (2026-12-22) ran its bow into the face 3.8 m short and never moored.
+	var flat_fwd0 := Vector3(fwd.x, 0.0, fwd.z).normalized()
+	var skew := absf(sin(flat_fwd0.signed_angle_to(heading, Vector3.UP)))
+	if next_phase == "come_in" and plan.has("out"):
+		carrot = target + (plan["out"] as Vector3) * (float(plan.get("half_len", 3.1)) * skew)
 	var to_carrot := Vector3(carrot.x, 0.0, carrot.z) - flat_pos
 	var dist := to_target.length()
 	var speed := clampf(dist * 0.45, CREEP_MPS, CRUISE_MPS)
