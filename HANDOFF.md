@@ -4,7 +4,7 @@ Read [LEAD_DEV.md](LEAD_DEV.md) first (rules and Will's decisions), then the [mo
 
 ## In progress (2026-12-22)
 
-- `origin/main` is `304436a`. Later commits are local; ask Will before pushing (the repo is public).
+- Everything up to the merge of the three cloud branches is pushed; ask Will before pushing (the repo is public).
 - **Built overnight, committed here, not played:** crash damage for cars and bikes (free below about 22 km/h of lost speed, numbers at the top of `crash_damage.gd`), New Game in the pause menu, per-slot upgrades, solid trees and boulders, better smoke and spray, repairs that keep colours, fewer hitches, all nine review findings (`docs/reviews/2026-12-22-review.md`).
 - **Merged on Will's word, not played:** police tactics (Task 3.4), real walking (Tasks 2.1, 2.2: walk 1.4, jog 3.2, sprint 6.0 m/s) and road and sidewalk gaps. Reports: `docs/POLICE_TACTICS_REPORT.md`, `docs/superpowers/plans/2026-12-22-milestone-2-walking-report.md` and the road report beside them.
 - Anything laid beside a road must expect the carve to lower the ground by `CARVE_DEPTH` afterwards. 132 known gaps at road edges remain, mostly at open junctions (`sidewalk_level_audit -- --list`).
