@@ -205,5 +205,80 @@ static func _kerb_spot(end: Vector3, outward: Vector3, y: float) -> Vector3:
 	return Vector3.INF
 
 
+## May this walker step off the kerb now? Light: walk signal with enough time left.
+## All-way stop: no car moving in the junction box.
+static func may_start(a: PedestrianAgent) -> bool:
+	var graph := WorldRegistry.road_graph as RoadGraph
+	if graph == null:
+		return true
+	var nid: StringName = a._cross["node_id"]
+	var node := graph.nodes.get(nid, null) as RoadGraph.RoadNode
+	if node == null:
+		return false
+	if node.control_type == RoadGraph.ControlType.STOP_ALL:
+		return all_way_clear(graph, nid)
+	return clearance_left(nid, int(a._cross["cw_idx"])) >= MIN_START_CLEARANCE_S
+
+
+## Crossing sub-state of the patrol branch: walk to the kerb, wait for the light, cross.
+## Writes a._m_dir/a._m_spd; false when the walker stands still this tick.
+static func step(a: PedestrianAgent, dt: float, near: bool) -> bool:
+	match a._cross_phase:
+		Phase.TO_KERB, Phase.WAIT:
+			if not near: # far walkers never start a crossing
+				a._end_crossing()
+				a._pick_next_target()
+				return false
+			var kerb: Vector3 = a._cross["kerb_a"]
+			if a._cross_phase == Phase.TO_KERB:
+				a._m_dir = Vector3(kerb.x - a.global_position.x, 0.0, kerb.z - a.global_position.z)
+				if a._m_dir.length() < KERB_REACH_M:
+					a._cross_phase = Phase.WAIT
+					a._cross_wait_t = 0.0
+					a._cross_check_t = MIN_START_CLEARANCE_S # check at once
+				return true
+			a._m_dir = Vector3.ZERO
+			a._m_spd = 0.0
+			var across: Vector3 = (a._cross["kerb_b"] as Vector3) - a.global_position
+			if Vector2(across.x, across.z).length_squared() > 0.04:
+				a.rotation.y = lerp_angle(a.rotation.y, atan2(across.x, across.z), minf(1.0, 6.0 * dt))
+			a._cross_wait_t += dt
+			a._cross_check_t += dt
+			if a._cross_check_t >= 0.25:
+				a._cross_check_t = 0.0
+				if may_start(a):
+					claim(a, a._cross["node_id"] as StringName, int(a._cross["cw_idx"]))
+					a._cross_claimed = true
+					a._cross_phase = Phase.CROSS
+					a._cross_check_t = 0.0
+			if a._cross_wait_t > WAIT_GIVE_UP_S:
+				a._end_crossing()
+				a._pick_next_target()
+			return true
+		Phase.CROSS:
+			var leg_to: Vector3 = a._cross["kerb_b"]
+			if a._cross_leg == 0:
+				leg_to = a._cross["a"]
+			elif a._cross_leg == 1:
+				leg_to = a._cross["b"]
+			a._m_dir = Vector3(leg_to.x - a.global_position.x, 0.0, leg_to.z - a.global_position.z)
+			if a._cross_leg < 2 and a._m_dir.length() < 0.6:
+				a._cross_leg += 1
+			elif a._m_dir.length() < 0.8:
+				a._end_crossing()
+				a.crossings_done += 1
+				a._home = a.global_position
+				a._pick_next_target()
+				return true
+			a._cross_check_t += dt
+			if a._cross_claimed and not a._cross_hurry and a._cross_check_t >= 0.25:
+				a._cross_check_t = 0.0
+				var left := clearance_left(a._cross["node_id"] as StringName, int(a._cross["cw_idx"]))
+				a._cross_hurry = left < HURRY_CLEARANCE_S
+			a._m_spd = a._walk_speed * a.hurry * (CROSS_HURRY_PACE if a._cross_hurry else CROSS_PACE)
+			return true
+	return true
+
+
 static func _xz(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()

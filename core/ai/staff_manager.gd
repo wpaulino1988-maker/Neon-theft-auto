@@ -82,7 +82,21 @@ var _capsule_q: PhysicsShapeQueryParameters3D = null
 func _ready() -> void:
 	name = "StaffManager"
 	add_to_group(&"staff_manager")
+	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
+		push_warning("StaffManager: failed to connect weapon_fired")
 	_build_posts_when_ready()
+
+
+## Shots near a post: shop staff duck and cower where they stand (NPC_LIST.md); officers
+## hold their ground.
+const DUCK_RANGE_M := 15.0
+func _on_weapon_fired(_shooter: Node3D, _weapon_id: StringName, origin: Vector3) -> void:
+	for p: Dictionary in posts:
+		var npc := p["npc"] as StaffNPC
+		if npc == null or npc.is_in_group(&"police_staff"):
+			continue
+		if npc.global_position.distance_squared_to(origin) <= DUCK_RANGE_M * DUCK_RANGE_M and npc.motion != StaffMotions.COWER:
+			npc.play_motion(StaffMotions.COWER)
 
 
 ## POI markers register "pos"; coastal landmarks register "position".

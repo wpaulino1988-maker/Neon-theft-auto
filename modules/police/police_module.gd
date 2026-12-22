@@ -89,6 +89,8 @@ const RESPONSE_SEC := 12.0
 ## Only for a report made this close to the player; a late call about an old scene gives nothing away.
 const RESPONSE_REPORT_DIST := 150.0
 var _pending_reports: Array[Dictionary] = []
+## Witness calls ended because every caller was frightened off or knocked down (tests read this).
+var reports_stopped := 0
 var _ped_mgr: PedestrianManager = null
 var _lost_t := 0.0
 var _response_left := 0.0

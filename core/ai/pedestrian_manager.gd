@@ -30,6 +30,21 @@ const PANIC_RADIUS := {
 }
 
 var _peds: Array[PedestrianAgent] = []
+## Crimes everyone within range runs from (no filming a gunfight).
+const PANIC_ALWAYS: Array[StringName] = [&"weapon_fired", &"gunshot", &"explosion", &"repulsor", &"vehicular_manslaughter"]
+## Task 3 senses: one scan a few times a second for everything walkers notice about the
+## player (an aimed gun, a bump, a chase going past), never a loop per walker.
+const SENSES_SCAN_S := 0.25
+const AIM_RANGE_M := 25.0
+const AIM_CONE_DOT := 0.96
+const BUMP_RANGE_M := 0.95
+const BUMP_MIN_MPS := 2.0
+const CHASE_RANGE_M := 30.0
+const CLOSE_STAND_M := 1.2
+const CLOSE_STAND_S := 3.0
+const EVENT_COOLDOWN_S := 20.0
+var _senses_timer := 0.0
+var senses_scans := 0 # tests read this
 ## The manager in play, for walkers that need the crowd or routine spots.
 static var current: PedestrianManager = null
 ## Routine goal spots are searched within the walker's wander range of home.
@@ -64,6 +79,70 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+
+
+func _physics_process(delta: float) -> void:
+	if current == self and not GameSession.paused:
+		PedReactions.clock += delta
+
+
+## The shared senses scan: one pass over the walkers per tick.
+func _senses(dt: float) -> void:
+	senses_scans += 1
+	var pawn := GameSession.active_pawn as Node3D
+	if pawn == null or not is_instance_valid(pawn):
+		return
+	var player := GameSession.player as Node3D
+	var on_foot := player != null and pawn == player
+	var aiming := false
+	var aim_dir := Vector3.ZERO
+	var rig := GameSession.camera_rig as CameraRig
+	if on_foot and rig != null and rig.aim_fov_override > 0.0:
+		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+		if cam != null:
+			aiming = true
+			aim_dir = -cam.global_basis.z
+	sense_player(pawn, on_foot, aiming, aim_dir, dt)
+
+
+## Walkers notice the player: an aimed gun (hands up or cower), a bump (a few shove back),
+## a chase going past (onlookers), someone standing in their face (step aside, Task 6).
+## Split out so tests can drive it with a chosen aim.
+func sense_player(pawn: Node3D, on_foot: bool, aiming: bool, aim_dir: Vector3, dt: float) -> void:
+	var ppos := pawn.global_position
+	var pvel := PedestrianAgent._read_vehicle_velocity(pawn) if not (pawn is CharacterBody3D) else (pawn as CharacterBody3D).velocity
+	pvel.y = 0.0
+	var police := GameSession.modules.get("police", null) as Node
+	var wanted: int = int(police.get("wanted_stars")) if police != null else 0
+	var now := PedReactions.now_s()
+	var aim_target: PedestrianAgent = null
+	var aim_best := AIM_RANGE_M * AIM_RANGE_M
+	for p in _peds:
+		if not is_instance_valid(p) or not p.is_civilian or p._state != PedestrianAgent.PedState.PATROL:
+			continue
+		var to := p.global_position - ppos
+		to.y = 0.0
+		var d2 := to.length_squared()
+		if aiming and d2 < aim_best and d2 > 0.01 and (to / sqrt(d2)).dot(Vector3(aim_dir.x, 0.0, aim_dir.z).normalized()) > AIM_CONE_DOT:
+			aim_best = d2
+			aim_target = p
+		if on_foot and d2 < BUMP_RANGE_M * BUMP_RANGE_M and pvel.length() > BUMP_MIN_MPS and now > p.sense_cooldown_until:
+			p.sense_cooldown_until = now + EVENT_COOLDOWN_S
+			PedReactions.start(p, PedReactions.choose(&"bump", p.temperament, sqrt(d2), p.rng), pawn, ppos, &"bump")
+			p.request_bark(&"bumped")
+		elif wanted > 0 and d2 < CHASE_RANGE_M * CHASE_RANGE_M and now > p.sense_cooldown_until and p.memory.role == &"":
+			p.sense_cooldown_until = now + EVENT_COOLDOWN_S
+			PedReactions.start(p, PedReactions.choose(&"chase_passing", p.temperament, sqrt(d2), p.rng), pawn, ppos, &"chase_passing")
+		if on_foot and d2 < CLOSE_STAND_M * CLOSE_STAND_M and pvel.length() < 0.5:
+			p.close_stand_t += dt
+			if p.close_stand_t > CLOSE_STAND_S:
+				p.close_stand_t = 0.0
+				p.step_aside_from(ppos)
+		else:
+			p.close_stand_t = 0.0
+	if aim_target != null and not (aim_target.memory.role in [&"hands_up", &"cower"]):
+		PedReactions.start(aim_target, PedReactions.choose(&"gun_aimed", aim_target.temperament, sqrt(aim_best), aim_target.rng), pawn, ppos, &"gun_aimed")
+		aim_target.request_bark(&"gun_aimed")
 
 
 ## A routine goal for this walker now (RoutinePlanner), resolved to a reachable spot near
@@ -141,7 +220,27 @@ func _on_weapon_fired(_shooter: Node3D, _weapon_id: StringName, origin: Vector3)
 
 func _on_crime_committed(crime_type: StringName, world_pos: Vector3, _severity: int) -> void:
 	if PANIC_RADIUS.has(crime_type):
-		panic_at(world_pos, PANIC_RADIUS[crime_type])
+		witness_event(crime_type, world_pos, GameSession.active_pawn as Node3D)
+
+
+## Task 3: civilians within the crime's radius react by temperament and remember it for a
+## minute. Shots and explosions send everyone running; a robbery or a carjack is filmed,
+## watched or run from. Returns how many reacted. Cops stand their ground.
+func witness_event(kind: StringName, pos: Vector3, source: Node3D) -> int:
+	var radius: float = PANIC_RADIUS.get(kind, 18.0)
+	var r2 := radius * radius
+	var everyone_runs := kind in PANIC_ALWAYS
+	var count := 0
+	for p in _peds:
+		if not is_instance_valid(p) or not p.is_civilian:
+			continue
+		var d2 := p.global_position.distance_squared_to(pos)
+		if d2 > r2:
+			continue
+		var reaction: StringName = &"flee" if everyone_runs else PedReactions.choose(&"crime", p.temperament, sqrt(d2), p.rng)
+		PedReactions.start(p, reaction, source, pos, kind)
+		count += 1
+	return count
 
 
 ## Civilians within radius run from the spot; cops stand their ground.
@@ -243,6 +342,10 @@ func _process(delta: float) -> void:
 		var pawn := GameSession.active_pawn as Node3D
 		if low_flyover(pawn):
 			flyover_scares += panic_at(pawn.global_position, FLYOVER_RADIUS_M, true)
+	_senses_timer += delta
+	if _senses_timer >= SENSES_SCAN_S:
+		_senses(_senses_timer)
+		_senses_timer = 0.0
 	_lod_timer += delta
 	_timer += delta
 	if _timer >= 1.5:

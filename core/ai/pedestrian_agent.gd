@@ -96,6 +96,12 @@ var crossings_done := 0 # tests read this
 var role: StringName = &"commuter"
 var _activity: PedActivity = null
 var _dog: PedDog = null
+## Task 3: what this walker remembers of a threat, and how they tend to react.
+var memory := PedMemory.new()
+var temperament: StringName = &"average"
+var shoves := 0 # tests read this
+var sense_cooldown_until := 0.0
+var close_stand_t := 0.0
 
 
 func _init() -> void:
@@ -193,6 +199,12 @@ func set_ai_lod(tier: int) -> void:
 func reset_pooled_state() -> void:
 	_end_crossing()
 	_end_activity()
+	# Recycled while calling: the call still goes through (driving off must not cancel it).
+	PoliceWitnessSystem.caller_recycled(self, memory.report_id)
+	memory.clear()
+	shoves = 0
+	sense_cooldown_until = 0.0
+	close_stand_t = 0.0
 	crossings_done = 0
 	role = &"commuter"
 	if _dog != null:
@@ -248,6 +260,7 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	_anim_elapsed = 0.3
 	reset_physics_interpolation()
 	_walk_speed = (1.55 if _formal_walk else 1.8) + 0.22 * sin(_phase)
+	temperament = PedReactions.pick_temperament(rng)
 	_pick_next_target()
 	_ai_lod = -1
 	set_ai_lod(0)
@@ -262,6 +275,21 @@ var _retarget_wait := 0.0
 ## True while walking over the road on a planned crossing.
 func on_crossing() -> bool:
 	return _cross_phase == PedCrossing.Phase.CROSS
+
+
+func _memory_active() -> bool:
+	return memory.role != &"" or memory.until_s > 0.0 and memory.remembers(PedReactions.now_s())
+
+
+## A walker on the phone to the police is frightened off or knocked down: that call ends
+## (Will's pick 4). Talking never ends a call.
+func stop_call() -> void:
+	if memory.role != &"call":
+		return
+	PoliceWitnessSystem.caller_stopped(self, memory.report_id)
+	memory.role = &""
+	memory.report_id = -1
+	_set_phone_visible(false)
 
 
 func _end_activity() -> void:
@@ -325,81 +353,6 @@ func _end_crossing() -> void:
 	_cross = {}
 	_cross_phase = PedCrossing.Phase.NONE
 	_cross_hurry = false
-
-
-## May this walker step off the kerb now? Light: walk signal with enough time left.
-## All-way stop: no car moving in the junction box.
-func _crossing_may_start() -> bool:
-	var graph := WorldRegistry.road_graph as RoadGraph
-	if graph == null:
-		return true
-	var nid: StringName = _cross["node_id"]
-	var node := graph.nodes.get(nid, null) as RoadGraph.RoadNode
-	if node == null:
-		return false
-	if node.control_type == RoadGraph.ControlType.STOP_ALL:
-		return PedCrossing.all_way_clear(graph, nid)
-	return PedCrossing.clearance_left(nid, int(_cross["cw_idx"])) >= PedCrossing.MIN_START_CLEARANCE_S
-
-
-## Crossing sub-state of the patrol branch: walk to the kerb, wait for the light, cross.
-## Writes _m_dir/_m_spd; false when the walker stands still this tick.
-func _step_crossing(dt: float, near: bool) -> bool:
-	match _cross_phase:
-		PedCrossing.Phase.TO_KERB, PedCrossing.Phase.WAIT:
-			if not near: # far walkers never start a crossing
-				_end_crossing()
-				_pick_next_target()
-				return false
-			var kerb: Vector3 = _cross["kerb_a"]
-			if _cross_phase == PedCrossing.Phase.TO_KERB:
-				_m_dir = Vector3(kerb.x - global_position.x, 0.0, kerb.z - global_position.z)
-				if _m_dir.length() < PedCrossing.KERB_REACH_M:
-					_cross_phase = PedCrossing.Phase.WAIT
-					_cross_wait_t = 0.0
-					_cross_check_t = PedCrossing.MIN_START_CLEARANCE_S # check at once
-				return true
-			_m_dir = Vector3.ZERO
-			_m_spd = 0.0
-			var across: Vector3 = (_cross["kerb_b"] as Vector3) - global_position
-			if Vector2(across.x, across.z).length_squared() > 0.04:
-				rotation.y = lerp_angle(rotation.y, atan2(across.x, across.z), minf(1.0, 6.0 * dt))
-			_cross_wait_t += dt
-			_cross_check_t += dt
-			if _cross_check_t >= 0.25:
-				_cross_check_t = 0.0
-				if _crossing_may_start():
-					PedCrossing.claim(self, _cross["node_id"] as StringName, int(_cross["cw_idx"]))
-					_cross_claimed = true
-					_cross_phase = PedCrossing.Phase.CROSS
-					_cross_check_t = 0.0
-			if _cross_wait_t > PedCrossing.WAIT_GIVE_UP_S:
-				_end_crossing()
-				_pick_next_target()
-			return true
-		PedCrossing.Phase.CROSS:
-			var leg_to: Vector3 = _cross["kerb_b"]
-			if _cross_leg == 0:
-				leg_to = _cross["a"]
-			elif _cross_leg == 1:
-				leg_to = _cross["b"]
-			_m_dir = Vector3(leg_to.x - global_position.x, 0.0, leg_to.z - global_position.z)
-			if _cross_leg < 2 and _m_dir.length() < 0.6:
-				_cross_leg += 1
-			elif _m_dir.length() < 0.8:
-				_end_crossing()
-				crossings_done += 1
-				_home = global_position
-				_pick_next_target()
-				return true
-			_cross_check_t += dt
-			if _cross_claimed and not _cross_hurry and _cross_check_t >= 0.25:
-				_cross_check_t = 0.0
-				var left := PedCrossing.clearance_left(_cross["node_id"] as StringName, int(_cross["cw_idx"]))
-				_cross_hurry = left < PedCrossing.HURRY_CLEARANCE_S
-			_m_spd = _walk_speed * hurry * (PedCrossing.CROSS_HURRY_PACE if _cross_hurry else PedCrossing.CROSS_PACE)
-			return true
-	return true
 
 
 func _is_walkable_target(p: Vector3) -> bool:
@@ -504,9 +457,13 @@ func _pick_next_target() -> void:
 func _end_spotting() -> void:
 	_spot_timer = 0.0
 	_spot_target = null
-	_set_phone_visible(false)
+	if memory.role != &"call" and memory.role != &"film":
+		_set_phone_visible(false)
 
-func _set_phone_visible(show: bool) -> void:
+const PHONE_HAND := Vector3(0.16, 1.38, 0.34)
+const PHONE_EAR := Vector3(0.13, 1.62, 0.06)
+
+func _set_phone_visible(show: bool, at_ear := false) -> void:
 	if show:
 		if _phone_mesh == null:
 			_phone_mesh = MeshInstance3D.new()
@@ -522,8 +479,8 @@ func _set_phone_visible(show: bool) -> void:
 			bm.material = mat
 			_phone_mesh.mesh = bm
 			_phone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_phone_mesh.position = Vector3(0.16, 1.38, 0.34)
 			add_child(_phone_mesh)
+		_phone_mesh.position = PHONE_EAR if at_ear else PHONE_HAND
 		_phone_mesh.visible = true
 	elif _phone_mesh != null:
 		_phone_mesh.visible = false
@@ -556,9 +513,34 @@ func duck_for_flyover() -> void:
 		_reaction_left = REACTION_SECONDS
 
 
+## Someone stands in this walker's face for a while: step to the side and carry on.
+func step_aside_from(pos: Vector3) -> void:
+	var away := global_position - pos
+	away.y = 0.0
+	var side := away.cross(Vector3.UP).normalized() if away.length_squared() > 0.01 else Vector3.RIGHT
+	_dodge_dir = (side + away.normalized() * 0.3).normalized()
+	_dodge_timer = 0.5
+	request_bark(&"greeting")
+
+
+## Task 5 speaks through PedBarks; until then a no-op hook the senses call.
+func request_bark(_event: StringName) -> bool:
+	return false
+
+
+## True while the phone is out (tests read this).
+func phone_visible() -> bool:
+	return _phone_mesh != null and _phone_mesh.visible
+
+
+func phone_at_ear() -> bool:
+	return phone_visible() and _phone_mesh.position.is_equal_approx(PHONE_EAR)
+
+
 func alert_flee(threat_pos: Vector3) -> void:
 	_end_crossing()
 	_end_activity()
+	stop_call()
 	_spot_timer = 0.0
 	_spot_target = null
 	_set_phone_visible(false)
@@ -575,6 +557,7 @@ func take_damage(amount: float) -> void:
 	if is_civilian:
 		_end_crossing()
 		_end_activity()
+		stop_call()
 		_flee_timer = 10.0
 		if _state == PedState.PATROL:
 			_state = PedState.FLEE
@@ -630,6 +613,7 @@ func apply_vehicle_impact(
 		_end_spotting()
 		_end_crossing()
 		_end_activity()
+		stop_call()
 		_state = PedState.KNOCKDOWN_RECOVER
 		_tumble_vel = veh_vel * 0.95 + away_kick + Vector3(0.0, 3.2, 0.0)
 		_tumble_timer = KNOCKDOWN_RECOVER_SEC
@@ -655,6 +639,7 @@ func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
 	_end_spotting()
 	_end_crossing()
 	_end_activity()
+	stop_call()
 	_state = PedState.LETHAL_TUMBLE
 	_tumble_vel = launch_vel
 	_tumble_timer = LETHAL_TUMBLE_SEC
@@ -885,6 +870,8 @@ func _decide_motion(dt: float, near: bool) -> bool:
 		_m_dir = global_position - _flee_from
 		_m_dir.y = 0.0
 		_m_spd = 4.9
+	elif is_civilian and _memory_active() and PedReactions.step(self, dt):
+		_state = PedState.PATROL
 	elif near and _spot_timer > 0.0:
 		_spot_timer = maxf(0.0, _spot_timer - dt)
 		_m_spd = 0.0
@@ -898,7 +885,7 @@ func _decide_motion(dt: float, near: bool) -> bool:
 			_set_phone_visible(false)
 	elif _cross_phase != PedCrossing.Phase.NONE:
 		_state = PedState.PATROL
-		return _step_crossing(dt, near)
+		return PedCrossing.step(self, dt, near)
 	elif _activity != null:
 		_state = PedState.PATROL
 		_activity.step(self, dt)
