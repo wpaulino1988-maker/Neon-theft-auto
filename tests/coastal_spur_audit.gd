@@ -75,6 +75,16 @@ func _ready() -> void:
 		_check(wet == 0.0 or rs.road_id in CAUSEWAYS, "%s runs %.0f m over water" % [rs.road_id, wet])
 		_check(not is_nan(g_end) and g_end >= DRY_Y and end.y - g_end <= END_FILL_MAX,
 				"%s ends off dry ground (ground %.2f, deck %.2f)" % [rs.road_id, g_end, end.y])
+		# Will's PC replay (2026-12-22): Shipwreck Cove's road ended in a bare edge above the sand.
+		# A spur that ends above a drop has a barrier across its end.
+		var fwd := (pts[-1] - pts[-3]) * Vector3(1, 0, 1)
+		fwd = fwd.normalized()
+		var g_past := _ground(end + fwd * 3.0)
+		if rs.road_id != "spur_mystery_pier" and (is_nan(g_past) or end.y - g_past > 0.5):
+			var q := PhysicsRayQueryParameters3D.create(end - fwd * 3.0 + Vector3.UP * 0.6, end + fwd * 3.0 + Vector3.UP * 0.6, PhysicsLayers.WORLD_SOLID)
+			var hit := _space.intersect_ray(q)
+			_check(not hit.is_empty() and str((hit["collider"] as Node).name).contains("SpurEnd"),
+					"%s ends above a %.1f m drop with no barrier (hit %s)" % [rs.road_id, end.y - g_past, str(hit.get("collider"))])
 		var end2 := Vector2(end.x, end.z)
 		if REACH.has(rs.road_id):
 			var r: Array = REACH[rs.road_id]

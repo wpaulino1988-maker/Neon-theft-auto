@@ -50,6 +50,38 @@ var pad_rail_runs: Array[Dictionary] = [] # {node_id, from, to, length, edge}; t
 
 func _build_drop_rails() -> void:
 	DropRailBuilder.build(self, _roads_root)
+	_cap_coast_spur_ends()
+
+## A barrier across the end of a coast spur that stops above a drop (Shipwreck Cove, Black Sand:
+## about 0.9 m over the sand), so the road doesn't just end in a bare edge. Not the Mystery
+## Pier spur, which ends at the pier.
+func _cap_coast_spur_ends() -> void:
+	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	var old := _roads_root.get_node_or_null("_SpurEndBarriers")
+	if old != null:
+		old.free()
+	if terrain == null:
+		return
+	var runs: Array[Dictionary] = []
+	for ch in _roads_root.get_children():
+		var rs := ch as RoadSpline3D
+		if rs == null or not rs.road_id.begins_with("spur_") or rs.road_id == "spur_mystery_pier" or rs.baked_surface_pts.size() < 3:
+			continue
+		var pts := rs.baked_surface_pts
+		var end := pts[-1]
+		var fwd := ((pts[-1] - pts[-3]) * Vector3(1, 0, 1)).normalized()
+		var past := end + fwd * 3.0
+		if end.y - terrain.sample_height(past.x, past.z) <= 0.5:
+			continue
+		var right := fwd.cross(Vector3.UP).normalized() * (rs.road_width * 0.5 + 0.3)
+		var c := end - fwd * 0.6
+		runs.append({"pts": [c - right, c + right] as Array[Vector3], "rights": [fwd, fwd] as Array[Vector3], "side": 1.0})
+	if runs.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = "_SpurEndBarriers"
+	_roads_root.add_child(root)
+	RoadSpline3D.emit_rail_runs(root, runs, 0.0, "SpurEnd")
 
 func _sample_y(x: float, z: float) -> float:
 	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D

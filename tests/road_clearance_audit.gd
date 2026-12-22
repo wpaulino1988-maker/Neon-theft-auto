@@ -262,7 +262,8 @@ func _skip(body: StaticBody3D) -> bool:
 		if a is RoadSpline3D or a is RoadJunctionBuilder:
 			return true
 		var nm := String(a.name)
-		if nm.begins_with("Road") or nm.begins_with("_RoadsideDriveways") or nm.begins_with("IslandTerrain"):
+		# _SpurEndBarriers: the barrier across a coast road's dead end stands on that end on purpose.
+		if nm.begins_with("Road") or nm.begins_with("_RoadsideDriveways") or nm.begins_with("IslandTerrain") or nm == "_SpurEndBarriers":
 			return true
 		a = a.get_parent()
 	return false
