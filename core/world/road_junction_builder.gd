@@ -29,6 +29,8 @@ var pad_rings: Dictionary = {}
 ## path stays on asphalt. DropRailBuilder treats them as pad area.
 var fillet_outlines: Array[PackedVector3Array] = []
 const FILLET_MAX_TURN_DEG := 150.0 # joints that bend more than 30 degrees get a fillet
+const OUTER_CORNER_MARGIN_M := 0.5 # the outer corner fan reaches this far past the road edge
+const OUTER_CORNER_STEPS := 6
 
 
 func rebuild_junctions(
@@ -334,6 +336,37 @@ func _emit_corner_fillet(graph: RoadGraph, node: RoadGraph.RoadNode, pad_st: Sur
 	for v in tri:
 		collider_faces.append(v + lift + Vector3(0.0, COLLIDER_Y_OFFSET, 0.0))
 	fillet_outlines.append(tri)
+	_emit_outer_corner(edges, dirs, center, pad_st, collider_faces)
+
+
+## The outside of a bent two-road joint: both roads end square at the node, which leaves a
+## wedge of open ground between their ends on the outer side of the bend. Turning cars drove
+## over its 0.3-0.45 m lip (road_surface_audit, 2026-12-22). A fan of asphalt round the node
+## closes it, as wide as the wider road.
+func _emit_outer_corner(edges: Array[RoadGraph.RoadEdge], dirs: Array[Vector3], center: Vector3, pad_st: SurfaceTool, collider_faces: PackedVector3Array) -> void:
+	var outs: Array[Vector3] = []
+	for k in 2:
+		var side := dirs[k].cross(Vector3.UP).normalized()
+		if side.dot(dirs[1 - k]) > 0.0:
+			side = -side
+		outs.append(side)
+	var reach := maxf(edges[0].total_width, edges[1].total_width) * 0.5 + OUTER_CORNER_MARGIN_M
+	var a0 := atan2(outs[0].z, outs[0].x)
+	var sweep := wrapf(atan2(outs[1].z, outs[1].x) - a0, -PI, PI)
+	var lift := Vector3(0.0, PAD_Y_BIAS, 0.0)
+	var ring := PackedVector3Array()
+	for i in OUTER_CORNER_STEPS + 1:
+		var ang := a0 + sweep * float(i) / float(OUTER_CORNER_STEPS)
+		var v := center + Vector3(cos(ang), 0.0, sin(ang)) * reach
+		v.y = minf(_nearest_centerline_y(edges[0].centerline, v), _nearest_centerline_y(edges[1].centerline, v))
+		ring.append(v)
+	for i in OUTER_CORNER_STEPS:
+		var tri := PackedVector3Array([center, ring[i], ring[i + 1]])
+		if (tri[1] - tri[0]).cross(tri[2] - tri[0]).y > 0.0:
+			tri = PackedVector3Array([tri[0], tri[2], tri[1]])
+		_push_tri_world_uv(pad_st, tri[0] + lift, tri[1] + lift, tri[2] + lift)
+		for v in tri:
+			collider_faces.append(v + lift + Vector3(0.0, COLLIDER_Y_OFFSET, 0.0))
 
 
 static func _nearest_centerline_y(cl: PackedVector3Array, target: Vector3) -> float:
