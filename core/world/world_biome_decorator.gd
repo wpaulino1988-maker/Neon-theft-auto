@@ -110,8 +110,14 @@ func _check_low_quality() -> bool:
 		return str(sm.call("get_effective_quality")) == "low"
 	return false
 
-func _get_cell_size() -> float:
-	return LOW_QUALITY_CELL_SIZE if _low_quality else CELL_SIZE
+## How wide the batches of something drawn to this distance may be. The distance counts from the
+## middle of the batch, so a wide batch with a short range vanished while you stood in it.
+## On Low, grass and bushes keep the old wide batches until Will decides (more of them would show).
+static func cell_size_for(cull: float, low: bool, solid: bool) -> float:
+	var widest := LOW_QUALITY_CELL_SIZE if low else CELL_SIZE
+	if cull >= widest or (low and not solid):
+		return widest
+	return cull * 0.7
 
 func _sample_y(x: float, z: float) -> float:
 	if _terrain != null:
@@ -192,12 +198,13 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 			eff_cull = minf(cull_dist * 0.78, 125.0)
 		else:
 			eff_cull = 295.0
-	var cell_sz := _get_cell_size()
+	var cell_sz := cell_size_for(eff_cull, _low_quality, SolidScenery.is_solid(asset_name))
 	var cell := Vector2i(int(floor(world_tf.origin.x / cell_sz)), int(floor(world_tf.origin.z / cell_sz)))
 	if SolidScenery.is_solid(asset_name):
-		if not _solids.has(cell):
-			_solids[cell] = []
-		(_solids[cell] as Array).append([asset_name, world_tf])
+		var group := Vector3(cell.x, cell.y, cell_sz) # the same batches as the drawn ones
+		if not _solids.has(group):
+			_solids[group] = []
+		(_solids[group] as Array).append([asset_name, world_tf])
 	var is_boulder := (asset_name == "coastal_boulder_a" or asset_name == "coastal_boulder_b")
 	var force_no_shadow := NO_SHADOW_ASSETS.has(asset_name) or (_low_quality and LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name))
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
@@ -212,6 +219,7 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 		if not _buckets.has(key):
 			_buckets[key] = {
 				"cell": cell,
+			"cell_sz": cell_sz,
 				"mesh": mesh,
 				"mat": mat,
 				"cull_dist": eff_cull,
@@ -271,7 +279,7 @@ func _ensure_driftwood_asset() -> void:
 
 func _push_raw_mesh(mesh: Mesh, mat: Material, world_tf: Transform3D, cull_dist: float, cast_shadow := true) -> void:
 	var eff_cull := minf(cull_dist * 0.78, 80.0) if _low_quality else cull_dist
-	var cell_sz := _get_cell_size()
+	var cell_sz := cell_size_for(eff_cull, _low_quality, false)
 	var cell := Vector2i(int(floor(world_tf.origin.x / cell_sz)), int(floor(world_tf.origin.z / cell_sz)))
 	var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast_shadow and not _low_quality) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mid := mat.get_instance_id() if mat != null else 0
@@ -279,6 +287,7 @@ func _push_raw_mesh(mesh: Mesh, mat: Material, world_tf: Transform3D, cull_dist:
 	if not _buckets.has(key):
 		_buckets[key] = {
 			"cell": cell,
+			"cell_sz": cell_sz,
 			"mesh": mesh,
 			"mat": mat,
 			"cull_dist": eff_cull,
@@ -595,7 +604,6 @@ func _commit_batches() -> void:
 	root.name = "_BiomeMeshes"
 	add_child(root)
 
-	var cell_sz := _get_cell_size()
 	for key: String in _buckets.keys():
 		var b: Dictionary = _buckets[key]
 		var tfs: Array[Transform3D] = b["transforms"]
@@ -603,6 +611,7 @@ func _commit_batches() -> void:
 			continue
 		var cols: Array[Color] = b["colors"]
 		var cell: Vector2i = b["cell"]
+		var cell_sz: float = b["cell_sz"]
 		var origin := Vector3((float(cell.x) + 0.5) * cell_sz, 0.0, (float(cell.y) + 0.5) * cell_sz)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -625,8 +634,8 @@ func _commit_batches() -> void:
 		mmi.cast_shadow = int(b["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
 		root.add_child(mmi)
 
-	for cell: Vector2i in _solids:
-		SolidScenery.add(root, _solids[cell])
+	for group: Vector3 in _solids:
+		SolidScenery.add(root, _solids[group])
 	if not _colliders.is_empty():
 		var sb := StaticBody3D.new()
 		sb.name = "BiomeColliders"

@@ -6,6 +6,7 @@ extends Node
 const TREES: Array[String] = ["palm_tree_curved", "palm_tree_tall", "alpine_pine_tree", "urban_tree_broadleaf"]
 const ROCKS: Array[String] = ["coastal_boulder_a", "coastal_boulder_b"]
 const TRACK_HALF_W := 9.0
+const MIN_SIGHT_M := 45.0
 
 var _checks := 0
 var _failures := 0
@@ -19,7 +20,17 @@ func _check(cond: bool, msg: String) -> void:
 		push_error("Assertion failed: " + msg)
 
 
+## The Low copy of this audit sets the preset here.
+func _prepare() -> void:
+	pass
+
+
+func _audit_name() -> String:
+	return "solid_scenery_audit"
+
+
 func _ready() -> void:
+	_prepare()
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(_main)
 	for i in 6:
@@ -32,10 +43,11 @@ func _ready() -> void:
 	_check(trees.size() == drawn_trees, "%d trees are drawn but %d are solid" % [drawn_trees, trees.size()])
 	_check(rocks.size() == drawn_rocks, "%d boulders are drawn but %d are solid" % [drawn_rocks, rocks.size()])
 	_audit_solid(trees, rocks)
+	_audit_in_sight()
 	_audit_clear(trees + rocks)
 	_audit_roads_open()
 	await _audit_camera(trees)
-	print("%s solid_scenery_audit: %d checks, %d trees, %d boulders" % ["PASS" if _failures == 0 else "FAIL", _checks, trees.size(), rocks.size()])
+	print("%s %s: %d checks, %d trees, %d boulders" % ["PASS" if _failures == 0 else "FAIL", _audit_name(), _checks, trees.size(), rocks.size()])
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
@@ -113,6 +125,43 @@ func _touches_road(p: Dictionary) -> bool:
 		if WorldRegistry.is_point_on_road(at, 0.0) and _is_scenery(_ray(at + Vector3.UP * 6.0, at + Vector3.DOWN * 3.0)):
 			return true
 	return false
+
+
+## Godot measures how far a batch is drawn from the middle of the batch, so a wide batch with a
+## short range is hidden while you stand in it. Solid things must show from MIN_SIGHT_M away.
+func _audit_in_sight() -> void:
+	var late: Array[String] = []
+	var tried := 0
+	var nearest := INF
+	for body: Node in get_tree().get_nodes_in_group(&"solid_scenery"):
+		var groups := {} # asset -> positions
+		for it: Array in body.get_meta(&"items"):
+			if not groups.has(it[0]):
+				groups[it[0]] = PackedVector3Array()
+			groups[it[0]].append((it[1] as Transform3D).origin)
+		for asset: String in groups:
+			var draw_range := INF
+			for sm: Dictionary in WorldPropAssets.get_submeshes(asset):
+				for sib in body.get_parent().get_children():
+					var mmi := sib as MultiMeshInstance3D
+					if mmi != null and mmi.multimesh != null and mmi.multimesh.mesh == sm["mesh"] and mmi.visibility_range_end > 0.0:
+						draw_range = minf(draw_range, mmi.visibility_range_end)
+			var pts: PackedVector3Array = groups[asset]
+			var box := AABB(pts[0], Vector3.ZERO)
+			for p in pts:
+				box = box.expand(p)
+			for p in pts:
+				tried += 1
+				var sight := draw_range - p.distance_to(box.get_center())
+				nearest = minf(nearest, sight)
+				if sight < MIN_SIGHT_M:
+					late.append("%s at %s from %.0f m" % [asset, str((body.get_parent() as Node3D).to_global(p).snapped(Vector3.ONE)), sight])
+	print("[SIGHT] nearest a solid thing appears: %.0f m" % nearest)
+	_check(tried > 500 and is_finite(nearest), "only %d solid things were tried" % tried)
+	_check(late.is_empty(), "%d of %d solid things appear too late: %s" % [late.size(), tried, "; ".join(late.slice(0, 5))])
+	for cull: float in [WorldBiomeDecorator.CULL_GRASS, WorldBiomeDecorator.CULL_BUSH, WorldBiomeDecorator.CULL_DRIFTWOOD, WorldBiomeDecorator.CULL_PROP_SMALL]:
+		var cell := WorldBiomeDecorator.cell_size_for(cull, false, false)
+		_check(cell * sqrt(0.5) < cull * 0.6, "plants drawn to %.0f m vanish in the corners of a %.0f m cell" % [cull, cell])
 
 
 func _audit_clear(all: Array[Dictionary]) -> void:
