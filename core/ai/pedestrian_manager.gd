@@ -46,6 +46,7 @@ var _lod_timer: float = 0.0
 
 
 func _ready() -> void:
+	PedCrossing.clear_all()
 	_pool = NodePool.new(self, _create_ped, Callable(), _on_ped_release)
 	_pool.prewarm(PREWARM_COUNT)
 	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
@@ -76,17 +77,36 @@ func panic_at(origin: Vector3, radius: float, flyover := false) -> int:
 	return count
 
 
-## 0..1 share of the density setting for this spot, district, hour and weather.
-func density_scale(focus: Vector3) -> float:
+## Id of the district whose circle holds pos (nearest centre wins), "" in open country.
+static func district_id_at(pos: Vector3) -> String:
 	var district_id := ""
 	var best_d2 := INF
 	for d: Dictionary in WorldRegistry.districts:
 		var c: Vector3 = d.get("center", Vector3.ZERO)
 		var r: float = float(d.get("radius", 260.0))
-		var d2 := Vector2(focus.x - c.x, focus.z - c.z).length_squared()
+		var d2 := Vector2(pos.x - c.x, pos.z - c.z).length_squared()
 		if d2 <= r * r and d2 < best_d2:
 			best_d2 = d2
 			district_id = str(d.get("id", ""))
+	return district_id
+
+
+## Crosswalk claims (PedCrossing keeps them so traffic can read them without a manager).
+func crosswalk_occupied(node_id: StringName, cw_idx: int) -> bool:
+	return PedCrossing.is_claimed(node_id, cw_idx)
+
+
+func claim_crosswalk(ped: PedestrianAgent, node_id: StringName, cw_idx: int) -> void:
+	PedCrossing.claim(ped, node_id, cw_idx)
+
+
+func release_crosswalk(ped: PedestrianAgent) -> void:
+	ped._end_crossing()
+
+
+## 0..1 share of the density setting for this spot, district, hour and weather.
+func density_scale(focus: Vector3) -> float:
+	var district_id := district_id_at(focus)
 	var scale: float = DISTRICT_DENSITY.get(district_id, OPEN_COUNTRY_DENSITY)
 	var night := 0.0
 	var storm := 0.0

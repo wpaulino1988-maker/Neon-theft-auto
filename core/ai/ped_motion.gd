@@ -9,6 +9,7 @@ const AVOID_INTERVAL_S := 0.1
 const TURN_RATE := 8.0
 const GRAVITY := 18.0
 const FAR_FLOOR_MIN_Y := 0.7
+const GLIDE_STEP_M := 0.45 # highest kerb a walker steps up on a crossing
 
 
 static func step_near(a: PedestrianAgent, dir_in: Vector3, spd: float, delta: float) -> void:
@@ -33,11 +34,29 @@ static func step_near(a: PedestrianAgent, dir_in: Vector3, spd: float, delta: fl
 				dir = steered
 		a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_RATE * delta))
 
-	a.velocity.x = dir.x * spd
-	a.velocity.z = dir.z * spd
-	a.velocity.y = 0.0 if a.is_on_floor() else a.velocity.y - GRAVITY * delta
-	a.move_and_slide()
+	if a.on_crossing():
+		_glide(a, dir, spd, delta)
+	else:
+		a.velocity.x = dir.x * spd
+		a.velocity.z = dir.z * spd
+		a.velocity.y = 0.0 if a.is_on_floor() else a.velocity.y - GRAVITY * delta
+		a.move_and_slide()
 	_animate(a, delta)
+
+
+## On a crossing the walker follows the ground by ray, so kerbs up and down do not stop it
+## (a CharacterBody3D cannot step up a kerb). Cars give way to people on the crosswalk.
+static func _glide(a: PedestrianAgent, dir: Vector3, spd: float, delta: float) -> void:
+	var next := a.global_position + Vector3(dir.x, 0.0, dir.z) * spd * delta
+	var ground := a.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+		next + Vector3.UP * GLIDE_STEP_M, next - Vector3.UP * 1.2, PhysicsLayers.WORLD_SOLID))
+	if ground.is_empty():
+		return
+	var y := (ground.position as Vector3).y
+	if y - a.global_position.y > GLIDE_STEP_M:
+		return # a wall, not a kerb
+	a.velocity = Vector3(dir.x, 0.0, dir.z) * spd
+	a.global_position = Vector3(next.x, y + 0.02, next.z)
 
 
 static func _animate(a: PedestrianAgent, delta: float) -> void:

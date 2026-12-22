@@ -81,6 +81,21 @@ var _anim_elapsed_total := 0.0
 var separation_push := Vector3.ZERO
 ## Clip played while standing (lean, talk, phone...); empty = idle.
 var hold_pose: Array = []
+## Per-agent random numbers (tests seed it so runs repeat).
+var rng := RandomNumberGenerator.new()
+## Street crossing in progress (PedCrossing): plan, phase and timers.
+var _cross: Dictionary = {}
+var _cross_phase: int = PedCrossing.Phase.NONE
+var _cross_claimed := false
+var _cross_wait_t := 0.0
+var _cross_check_t := 0.0
+var _cross_hurry := false
+var _cross_leg := 0 # on the road: 0 to the near end, 1 to the far end, 2 to the far kerb
+var crossings_done := 0 # tests read this
+
+
+func _init() -> void:
+	rng.randomize()
 
 
 func _ready() -> void:
@@ -159,6 +174,8 @@ func set_ai_lod(tier: int) -> void:
 	_ai_lod = tier
 	if tier != 0:
 		_end_spotting() # far tiers never count the spot timer down
+		if _cross_phase == PedCrossing.Phase.TO_KERB or _cross_phase == PedCrossing.Phase.WAIT:
+			_end_crossing() # far walkers never start a crossing; one under way is finished
 	if tier == 0:
 		if _col != null:
 			_col.set_deferred("disabled", false)
@@ -170,6 +187,8 @@ func set_ai_lod(tier: int) -> void:
 
 
 func reset_pooled_state() -> void:
+	_end_crossing()
+	crossings_done = 0
 	_reaction = []
 	_reaction_left = 0.0
 	if _visual != null:
@@ -231,9 +250,109 @@ var _retarget_wait := 0.0
 
 ## Dry, inside a town district's built-up area, and not far from where this
 ## pedestrian spawned (sidewalk walks used to chain across the map).
-## True while walking a planned crossing (set by later tasks).
+## True while walking over the road on a planned crossing.
 func on_crossing() -> bool:
-	return false
+	return _cross_phase == PedCrossing.Phase.CROSS
+
+
+func _begin_crossing(pl: Dictionary) -> void:
+	_end_crossing()
+	_cross = pl
+	_cross_wait_t = 0.0
+	_cross_check_t = 0.0
+	_cross_hurry = false
+	_cross_leg = 0
+	if bool(pl.get("midblock", false)):
+		_cross_phase = PedCrossing.Phase.CROSS
+		_cross_leg = 2
+	else:
+		_cross_phase = PedCrossing.Phase.TO_KERB
+	_target = pl["kerb_b"] as Vector3
+
+
+## Drop the crossing plan and free its crosswalk (recycled, fleeing, knocked down, done).
+func _end_crossing() -> void:
+	if _cross_claimed and not _cross.is_empty():
+		PedCrossing.release(self, _cross["node_id"] as StringName, int(_cross["cw_idx"]))
+	_cross_claimed = false
+	_cross = {}
+	_cross_phase = PedCrossing.Phase.NONE
+	_cross_hurry = false
+
+
+## May this walker step off the kerb now? Light: walk signal with enough time left.
+## All-way stop: no car moving in the junction box.
+func _crossing_may_start() -> bool:
+	var graph := WorldRegistry.road_graph as RoadGraph
+	if graph == null:
+		return true
+	var nid: StringName = _cross["node_id"]
+	var node := graph.nodes.get(nid, null) as RoadGraph.RoadNode
+	if node == null:
+		return false
+	if node.control_type == RoadGraph.ControlType.STOP_ALL:
+		return PedCrossing.all_way_clear(graph, nid)
+	return PedCrossing.clearance_left(nid, int(_cross["cw_idx"])) >= PedCrossing.MIN_START_CLEARANCE_S
+
+
+## Crossing sub-state of the patrol branch: walk to the kerb, wait for the light, cross.
+## Writes _m_dir/_m_spd; false when the walker stands still this tick.
+func _step_crossing(dt: float, near: bool) -> bool:
+	match _cross_phase:
+		PedCrossing.Phase.TO_KERB, PedCrossing.Phase.WAIT:
+			if not near: # far walkers never start a crossing
+				_end_crossing()
+				_pick_next_target()
+				return false
+			var kerb: Vector3 = _cross["kerb_a"]
+			if _cross_phase == PedCrossing.Phase.TO_KERB:
+				_m_dir = Vector3(kerb.x - global_position.x, 0.0, kerb.z - global_position.z)
+				if _m_dir.length() < PedCrossing.KERB_REACH_M:
+					_cross_phase = PedCrossing.Phase.WAIT
+					_cross_wait_t = 0.0
+					_cross_check_t = PedCrossing.MIN_START_CLEARANCE_S # check at once
+				return true
+			_m_dir = Vector3.ZERO
+			_m_spd = 0.0
+			var across: Vector3 = (_cross["kerb_b"] as Vector3) - global_position
+			if Vector2(across.x, across.z).length_squared() > 0.04:
+				rotation.y = lerp_angle(rotation.y, atan2(across.x, across.z), minf(1.0, 6.0 * dt))
+			_cross_wait_t += dt
+			_cross_check_t += dt
+			if _cross_check_t >= 0.25:
+				_cross_check_t = 0.0
+				if _crossing_may_start():
+					PedCrossing.claim(self, _cross["node_id"] as StringName, int(_cross["cw_idx"]))
+					_cross_claimed = true
+					_cross_phase = PedCrossing.Phase.CROSS
+					_cross_check_t = 0.0
+			if _cross_wait_t > PedCrossing.WAIT_GIVE_UP_S:
+				_end_crossing()
+				_pick_next_target()
+			return true
+		PedCrossing.Phase.CROSS:
+			var leg_to: Vector3 = _cross["kerb_b"]
+			if _cross_leg == 0:
+				leg_to = _cross["a"]
+			elif _cross_leg == 1:
+				leg_to = _cross["b"]
+			_m_dir = Vector3(leg_to.x - global_position.x, 0.0, leg_to.z - global_position.z)
+			if _cross_leg < 2 and _m_dir.length() < 0.6:
+				_cross_leg += 1
+			elif _m_dir.length() < 0.8:
+				_end_crossing()
+				crossings_done += 1
+				_home = global_position
+				_pick_next_target()
+				return true
+			_cross_check_t += dt
+			if _cross_claimed and not _cross_hurry and _cross_check_t >= 0.25:
+				_cross_check_t = 0.0
+				var left := PedCrossing.clearance_left(_cross["node_id"] as StringName, int(_cross["cw_idx"]))
+				_cross_hurry = left < PedCrossing.HURRY_CLEARANCE_S
+			_m_spd = _walk_speed * hurry * (PedCrossing.CROSS_HURRY_PACE if _cross_hurry else PedCrossing.CROSS_PACE)
+			return true
+	return true
 
 
 func _is_walkable_target(p: Vector3) -> bool:
@@ -272,9 +391,18 @@ func _clear_patrol_path(dest: Vector3) -> bool:
 
 
 func _pick_next_target() -> void:
+	_end_crossing()
+	# Sometimes cross the street, at a light or all-way-stop crosswalk (near walkers only).
+	var may_cross := is_civilian and _ai_lod == 0 and WorldRegistry.road_graph != null
+	if may_cross and rng.randf() < PedCrossing.CROSS_CHANCE:
+		var pl := PedCrossing.plan(global_position, WorldRegistry.road_graph as RoadGraph, rng)
+		if not pl.is_empty():
+			if _clear_patrol_path(pl["kerb_a"] as Vector3):
+				_begin_crossing(pl)
+				return
 	# Near a road, walk along its sidewalk; elsewhere (parks, plazas) wander.
 	for _sw_try: int in range(3):
-		var along: float = randf_range(12.0, 38.0) * (1.0 if randf() < 0.5 else -1.0)
+		var along: float = rng.randf_range(12.0, 38.0) * (1.0 if rng.randf() < 0.5 else -1.0)
 		var sw: Dictionary = WorldRegistry.sidewalk_walk_target(global_position, along, 40.0)
 		if sw.is_empty():
 			break
@@ -285,15 +413,23 @@ func _pick_next_target() -> void:
 		if absf(sp.y - global_position.y) > 1.5 or not _is_walkable_target(sp):
 			continue
 		sp.y = global_position.y
-		if WorldRegistry.is_point_on_road(sp, 0.6) or WorldRegistry.is_segment_crossing_road(global_position, sp, 0.6, 4):
+		if WorldRegistry.is_point_on_road(sp, 0.6):
+			continue
+		if WorldRegistry.is_segment_crossing_road(global_position, sp, 0.6, 4):
+			# Across the street: only on a quiet street outside the city, now and then.
+			if may_cross:
+				var mb := PedCrossing.plan_midblock(global_position, sp, PedestrianManager.district_id_at(global_position), rng)
+				if not mb.is_empty():
+					_begin_crossing(mb)
+					return
 			continue
 		if not _clear_patrol_path(sp):
 			continue
 		_target = sp
 		return
 	for _attempt: int in range(10):
-		var ang: float = randf_range(0.0, TAU)
-		var dist: float = randf_range(12.0, 38.0)
+		var ang: float = rng.randf_range(0.0, TAU)
+		var dist: float = rng.randf_range(12.0, 38.0)
 		var cand: Vector3 = _home + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
 		cand.y = global_position.y
 		if not _is_walkable_target(cand):
@@ -366,6 +502,7 @@ func duck_for_flyover() -> void:
 
 
 func alert_flee(threat_pos: Vector3) -> void:
+	_end_crossing()
 	_spot_timer = 0.0
 	_spot_target = null
 	_set_phone_visible(false)
@@ -380,6 +517,7 @@ func take_damage(amount: float) -> void:
 		return
 	hp -= amount
 	if is_civilian:
+		_end_crossing()
 		_flee_timer = 10.0
 		if _state == PedState.PATROL:
 			_state = PedState.FLEE
@@ -433,6 +571,7 @@ func apply_vehicle_impact(
 			_enter_lethal_tumble(veh, veh_vel * 1.1 + away_kick + Vector3(0.0, 4.2, 0.0))
 			return 3
 		_end_spotting()
+		_end_crossing()
 		_state = PedState.KNOCKDOWN_RECOVER
 		_tumble_vel = veh_vel * 0.95 + away_kick + Vector3(0.0, 3.2, 0.0)
 		_tumble_timer = KNOCKDOWN_RECOVER_SEC
@@ -456,6 +595,7 @@ func apply_vehicle_impact(
 
 func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
 	_end_spotting()
+	_end_crossing()
 	_state = PedState.LETHAL_TUMBLE
 	_tumble_vel = launch_vel
 	_tumble_timer = LETHAL_TUMBLE_SEC
@@ -697,6 +837,9 @@ func _decide_motion(dt: float, near: bool) -> bool:
 		if _spot_timer <= 0.0:
 			_spot_target = null
 			_set_phone_visible(false)
+	elif _cross_phase != PedCrossing.Phase.NONE:
+		_state = PedState.PATROL
+		return _step_crossing(dt, near)
 	else:
 		_state = PedState.PATROL
 		_m_dir = _target - global_position

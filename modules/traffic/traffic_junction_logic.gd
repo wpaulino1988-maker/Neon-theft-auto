@@ -5,6 +5,45 @@ extends RefCounted
 
 const APPROACH_WINDOW_M := 20.0
 const ENTER_AT_M := 1.4
+## Car centre this far before the stop line when it gives way to people on the crosswalk
+## (the crosswalk is 1.2 m past the line; the car's nose then sits about 3 m short of it).
+const YIELD_STOP_M := 4.0
+## Inside the junction, the nose holds this far short of a claimed exit crosswalk.
+const EXIT_HOLD_M := 1.5
+const EXIT_LOOK_M := 12.0
+
+
+static func _crosswalk_claimed_on_path(node: RoadGraph.RoadNode, in_edge: StringName, out_edge: StringName) -> bool:
+	var i_in := PedCrossing.crosswalk_index_for_edge(node, in_edge)
+	if i_in >= 0 and PedCrossing.is_claimed(node.node_id, i_in):
+		return true
+	if out_edge == &"":
+		return false
+	var i_out := PedCrossing.crosswalk_index_for_edge(node, out_edge)
+	return i_out >= 0 and PedCrossing.is_claimed(node.node_id, i_out)
+
+
+## Speed cap for a car inside a junction whose exit crosswalk has people on it, or -1.
+static func exit_crosswalk_hold(a: TrafficAgent3D) -> float:
+	if PedCrossing._claims.is_empty() or a._turning_back or a._graph == null:
+		return -1.0
+	var node := a._graph.nodes.get(a._junction_node_id, null) as RoadGraph.RoadNode
+	if node == null:
+		return -1.0
+	var idx := PedCrossing.crosswalk_index_for_edge(node, a._next_edge_id)
+	if idx < 0 or not PedCrossing.is_claimed(node.node_id, idx):
+		return -1.0
+	var cw: Dictionary = node.crosswalk_segments[idx]
+	var fwd := Vector3(sin(a.rotation.y), 0.0, cos(a.rotation.y))
+	var nose := a.global_position + fwd * a._body_half_len
+	var p := Geometry3D.get_closest_point_to_segment(Vector3(nose.x, (cw["a"] as Vector3).y, nose.z), cw["a"] as Vector3, cw["b"] as Vector3)
+	var to_cw := Vector3(p.x - nose.x, 0.0, p.z - nose.z)
+	if to_cw.dot(fwd) < -0.5:
+		return -1.0 # already past it
+	var gap := to_cw.length()
+	if gap > EXIT_LOOK_M:
+		return -1.0
+	return clampf((gap - EXIT_HOLD_M) * 1.2, 0.0, a.speed_limit)
 
 
 ## Returns {desired_spd, signal_brake}, plus "entered" (bool) when the car reached the stop
@@ -28,6 +67,17 @@ static func evaluate_approach(a: TrafficAgent3D, dt: float, desired_in: float) -
 		return out
 	var desired_spd := desired_in
 	var can_enter := true
+	# Choose the turn on approach, so the car knows which exit crosswalk it will cross.
+	if StringName(a._planned_turn.get("node_id", &"")) != target_node.node_id:
+		var pt := pick_turn(a, target_node)
+		pt["node_id"] = target_node.node_id
+		a._planned_turn = pt
+	if not PedCrossing._claims.is_empty() and _crosswalk_claimed_on_path(target_node, a._edge_id, a._planned_turn.get("edge_id", &"") as StringName):
+		can_enter = false
+		a.waiting_at_red_light = true
+		a.red_queue_rank = 1
+		out["signal_brake"] = true
+		desired_spd = 0.0 if dist_to_stop <= YIELD_STOP_M else minf(desired_spd, clampf((dist_to_stop - YIELD_STOP_M) * 0.9, 0.0, a.speed_limit))
 	if target_node.control_type == RoadGraph.ControlType.TRAFFIC_LIGHT:
 		var ctrl: Node = WorldRegistry.intersection_controller
 		if ctrl != null and ctrl.has_method(&"get_signal_state"):

@@ -123,6 +123,32 @@ func is_crosswalk_walkable(node_id: StringName, crosswalk_idx: int) -> bool:
 	return st == SignalState.RED or st == SignalState.ALL_RED
 
 
+## Seconds of walk signal left on a crosswalk: walkers cross an edge while its own traffic
+## is held, so this is the time until that edge's phase group turns green. 0 when not
+## walkable; INF for a node with no signals (an all-way stop decides by watching cars).
+func ped_clearance_left(node_id: StringName, crosswalk_idx: int) -> float:
+	var ctrl: Variant = _controllers.get(node_id, null)
+	if not (ctrl is Dictionary):
+		return INF
+	if not is_crosswalk_walkable(node_id, crosswalk_idx):
+		return 0.0
+	var d: Dictionary = ctrl as Dictionary
+	var node: RoadGraph.RoadNode = d["node"] as RoadGraph.RoadNode
+	var edge_id := String(node.crosswalk_segments[crosswalk_idx].get("edge_id", &""))
+	var group := -1
+	for g in node.phase_groups.size():
+		if node.phase_groups[g].has(edge_id):
+			group = g
+			break
+	if group < 0:
+		return INF
+	var cycle_len: float = float(d["cycle_len"])
+	var left := fposmod(float(group) * PHASE_LEN_SEC - float(d["cycle_time"]), cycle_len)
+	if left <= 0.001:
+		left = cycle_len
+	return left
+
+
 func _evaluate_node(d: Dictionary, delta: float, force_visual: bool) -> void:
 	var group_count: int = int(d["group_count"])
 	if group_count <= 0:

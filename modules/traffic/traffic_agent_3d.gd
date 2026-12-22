@@ -368,6 +368,12 @@ func _physics_process(delta: float) -> void:
 	# and swinging wide (the heading lags the waypoint at speed).
 	if _in_junction:
 		desired_spd = minf(desired_spd, JUNCTION_TURN_MPS)
+		var hold := TrafficJunctionLogic.exit_crosswalk_hold(self)
+		if hold >= 0.0:
+			desired_spd = minf(desired_spd, hold)
+			signal_brake = true
+			waiting_at_red_light = true
+			red_queue_rank = 1
 	elif _wp_idx + 1 < lane_points.size():
 		var nxt := lane_points[_wp_idx + 1] - target
 		nxt.y = 0.0
@@ -514,7 +520,7 @@ func _advance_end_of_polyline() -> bool:
 func take_planned_turn(node: RoadGraph.RoadNode) -> Dictionary:
 	var t := _planned_turn
 	_planned_turn = {}
-	if t.is_empty() or StringName(t.get("node_id", &"")) != node.node_id:
+	if not t.has("edge") or StringName(t.get("node_id", &"")) != node.node_id:
 		return {}
 	return t
 
