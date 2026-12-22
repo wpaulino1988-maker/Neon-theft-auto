@@ -99,7 +99,6 @@ Look up IDs or patterns before reading targeted source ranges. Other domains are
 | `install_weather_audio.py` and `install_world_audio.py` | Intentional audio setup |
 | `sync_lib.cmd` | Separate model-library intake that can change tracked metadata |
 | `sync_assets.cmd` | Missing binary files between this checkout and Drive |
-| `sync_to_gdrive.cmd` | Retired. Keep out of the workflow |
 
 ## Asset and repository recovery
 

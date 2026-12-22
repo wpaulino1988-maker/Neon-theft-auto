@@ -10,7 +10,7 @@
 
 **Tech Stack:** Godot 4.7.2, strictly typed GDScript, Jolt, headless audits (`tests/*_audit.tscn`, each prints `PASS <name>:` and quits).
 
-**Spec:** [gameplay-first roadmap, Milestone 3](2026-12-21-gameplay-first-roadmap.md#milestone-3-npcs-that-behave-like-people-sprints-07-and-08) (Tasks 3.1 to 3.3; 3.4 police is built), [LEAD_DEV.md](../../../LEAD_DEV.md) (voice rules, FPS target), [HANDOFF.md](../../../HANDOFF.md) section 4, [docs/IMMERSION_LIST.md](../../IMMERSION_LIST.md) items 4, 5 and street life, [docs/NPC_LIST.md](../../NPC_LIST.md) "Reactions with the new police code". Will's test from the roadmap: stand on a Downtown corner for 5 minutes by day and at night, then cause trouble.
+**Spec:** the old gameplay-first roadmap, Milestone 3 (`git show ddcee7f:docs/superpowers/plans/2026-12-21-gameplay-first-roadmap.md`) (Tasks 3.1 to 3.3; 3.4 police is built), [LEAD_DEV.md](../../../LEAD_DEV.md) (voice rules, FPS target), [HANDOFF.md](../../../HANDOFF.md) section 4, [docs/IMMERSION_LIST.md](../../IMMERSION_LIST.md) items 4, 5 and street life, [docs/NPC_LIST.md](../../NPC_LIST.md) "Reactions with the new police code". Will's test from the roadmap: stand on a Downtown corner for 5 minutes by day and at night, then cause trouble.
 
 ## What exists today (read before building)
 

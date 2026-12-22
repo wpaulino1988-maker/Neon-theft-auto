@@ -48,6 +48,8 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 3. **Rest of the model order**, steps 3 to 10 in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
 4. **Gameplay milestones** still to build. Write the failing test first, bring Will a short plan before each:
 
+   Plans written and waiting for Will's OK: [NPC behavior](docs/superpowers/plans/2026-12-22-npc-behavior.md) (Tasks 3.1 to 3.3) and [road fixes](docs/superpowers/plans/2026-12-22-road-fixes.md) (faults in section 8).
+
 | Task | Build | Test must show |
 | --- | --- | --- |
 | 1 gate | Milestone 1 sign-off | Audits pass, `fps_gate -Police chase` on Medium meets the stand-in rule, Will has driven every vehicle type |
