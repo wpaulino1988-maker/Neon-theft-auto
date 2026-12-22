@@ -29,13 +29,15 @@ const SETTLE_RATE := 6.0
 const PACE_RATE := 14.0
 const BREATH_SEC := 2.5
 
-## Crouch (Ctrl / pad B): the legs bend and the body lowers, standing or walking. Built from the
-## same knee, hip, ankle and lift channels the clips use (the brace in tools/bake_reactions.js),
-## since no crouch idle or crouch walk clip is baked yet. Look numbers: Will's call.
-const CROUCH_BEND_STILL := 1.5    # knee bend standing crouched (radians)
-const CROUCH_BEND_MOVING := 1.15  # knee bend added to the walk while crouch-walking
+## Crouch (Ctrl / pad B): the crouch idle and crouch walk clips, blended over the rest.
+const CROUCH_CYCLE_M := 1.4       # ground one cycle covers, from the clip's planted foot
+const CROUCH_CADENCE := 1.6       # most cycles a second: at 3.1 m/s the steps get longer, not faster
+const CROUCH_PLANT := Vector2(-1.0, 17.0)
+const CROUCH_LANDS_AHEAD_M := 0.55
 const CROUCH_RATE := 5.0          # crouch weight per second, down and up
-const LEG_REACH_M := 0.87         # thigh plus shin, for how far the body drops
+## The source leans the trunk forward and these clips carry no trunk: the upper arms make up for it.
+const CROUCH_ARMS_RAD := -0.85
+const CROUCH_STANCE_S := 0.35     # the feet are free to find the new stance for this long
 var crouching := false
 var _crouch := 0.0
 ## Aiming a gun: the right arm comes up level with the aim and the left hand supports it.
@@ -52,6 +54,7 @@ const CAMERA_LEVEL_PITCH := -0.26 # the camera's resting pitch, where the arms a
 var aiming := false
 var aim_pitch := CAMERA_LEVEL_PITCH
 var _aim := 0.0
+var _stance_left := 0.0
 
 var ready := false
 ## 1 = planted, 0 = swinging; right, left (the clips' order).
@@ -111,6 +114,10 @@ func step(travel: float, dt: float) -> void:
 	var sprint := smoothstep(LocomotionModel.JOG_MPS, LocomotionModel.SPRINT_MPS, _pace)
 	# Short steps at a slow walk: the legs swing less, so each cycle covers less ground.
 	var cycle_m := lerpf(lerpf(WALK_CYCLE_M, JOG_CYCLE_M, jog), SPRINT_CYCLE_M, sprint) * maxf(_walk, 0.3)
+	var crouch_goal := 1.0 if crouching else 0.0
+	_stance_left = CROUCH_STANCE_S if _crouch != crouch_goal else maxf(_stance_left - dt, 0.0)
+	_crouch = move_toward(_crouch, crouch_goal, CROUCH_RATE * dt)
+	cycle_m = lerpf(cycle_m, maxf(CROUCH_CYCLE_M * maxf(_walk, 0.3), speed / CROUCH_CADENCE), _crouch)
 	_cycle = fposmod(_cycle + travel / cycle_m, 1.0)
 
 	var jog_share := JOG_PLANT_M / JOG_CYCLE_M
@@ -127,13 +134,16 @@ func step(travel: float, dt: float) -> void:
 		var other := 16.0 if side == 0 else 0.0
 		var p := lerpf(lerpf(plant(walk_at[side] - other, WALK_PLANT), plant(jog_at[side] - other, JOG_PLANT), jog),
 			plant(sprint_at[side] - other, SPRINT_PLANT), sprint)
+		p = lerpf(p, plant(walk_at[side] - other, CROUCH_PLANT), _crouch)
 		planted[side] = lerpf(1.0, p, _walk)
+		if _stance_left > 0.0:
+			planted[side] = minf(planted[side], 0.9) # FootIK would hold the old footprints
 		var left := fposmod((0.5 if side == 0 else 1.0) - _cycle, 1.0)
 		lands_in[side] = left * cycle_m if travel > 0.0 and planted[side] < 0.99 and left < 0.6 else INF
 	lands_ahead = lerpf(lerpf(LANDS_AHEAD_M.x, LANDS_AHEAD_M.y, jog), LANDS_AHEAD_M.z, sprint) * _walk
-	_crouch = move_toward(_crouch, 1.0 if crouching else 0.0, CROUCH_RATE * dt)
 	if _crouch > 0.0:
-		apply_crouch(_pose, _walk, _crouch)
+		lands_ahead = lerpf(lands_ahead, CROUCH_LANDS_AHEAD_M * _walk, _crouch)
+		apply_crouch(_pose, _breath, _cycle, _walk, _crouch)
 	_aim = move_toward(_aim, 1.0 if aiming else 0.0, AIM_RATE * dt)
 	if _aim > 0.0:
 		apply_aim(_pose, _aim, aim_pitch)
@@ -151,18 +161,14 @@ static func apply_aim(pose: Array[float], weight: float, pitch: float) -> void:
 	pose[3] = lerpf(pose[3], AIM_ELBOW_L, weight)
 
 
-## Bends a mixed pose into a crouch. Standing, the legs take the brace stance (both feet under
-## the hips); walking, the bend is added on top of the stride so the legs still swing.
-## `walk` is 0 standing to 1 walking, `weight` how far into the crouch (0..1).
-static func apply_crouch(pose: Array[float], walk: float, weight: float) -> void:
-	var still := [CROUCH_BEND_STILL, CROUCH_BEND_STILL, -CROUCH_BEND_STILL * 0.5, -CROUCH_BEND_STILL * 0.5, -CROUCH_BEND_STILL * 0.5, -CROUCH_BEND_STILL * 0.5]
-	var chans := [0, 1, 4, 5, 8, 9]
-	for k in 6:
-		var c: int = chans[k]
-		var moving: float = pose[c] + (CROUCH_BEND_MOVING if k < 2 else -CROUCH_BEND_MOVING * 0.5)
-		pose[c] = lerpf(pose[c], lerpf(float(still[k]), moving, walk), weight)
-	var bend := lerpf(CROUCH_BEND_STILL, CROUCH_BEND_MOVING, walk)
-	pose[10] = lerpf(pose[10], pose[10] - LEG_REACH_M * (1.0 - cos(bend * 0.5)), weight)
+## Blends a mixed pose into the crouch clips. `walk` is 0 standing to 1 walking, `weight` how far
+## into the crouch (0..1).
+static func apply_crouch(pose: Array[float], breath: float, cycle: float, walk: float, weight: float) -> void:
+	for i in 13:
+		var low := lerpf(_at(Clips.CROUCH_IDLE_LOOP, breath * 32.0, i), _at(Clips.CROUCH_FWD_LOOP, cycle * 32.0, i), walk)
+		if i == 6 or i == 7:
+			low += CROUCH_ARMS_RAD
+		pose[i] = lerpf(pose[i], low, weight)
 
 
 ## Distance through one leg's stride (0..1, landing at 0) to a clip sample. The clip runs at
