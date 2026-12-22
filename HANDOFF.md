@@ -23,6 +23,7 @@ Everything from every branch is on `main`, including the independent review. The
 | Roads and sidewalks | Sidewalks level with roads, solid ground behind them, road shoulders that meet the ground | No |
 | Downtown street furniture (model step 1) | Every Downtown block: shelters, benches, bins, meters, bollards, ATMs, post boxes, drains, dumpsters, worksites, 8 parked cars. Low has no parked cars or service groups | No |
 | Solid trees and boulders | Trunks and boulders stop cars; the chase camera passes trunks | No |
+| Road fixes (2026-12-22, [plan](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3) | Coast roads end on dry land (Shipwreck Cove 194 m to 96 m); gas station and shop lots level with their road, driveways at most 12% (Lookout gas moved 44 m, 7 more stops 6-60 m); guard rails run up to junction mouths, junction pads railed, rail colliders solid from both sides. Gaps at openings 84 to 32 | No |
 | Saves | Continues from the newest save, New Game in the pause menu, upgrades and job count per slot | No |
 | Review of `84301c1..304436a` | All nine findings fixed (`5e65a59`, `ed78e96`); `save_load_audit` covers the save ones | n/a |
 | Speed | Island build 7.5 s to 5.0 s headless with an identical world | n/a |
@@ -48,7 +49,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 3. **Rest of the model order**, steps 3 to 10 in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
 4. **Gameplay milestones** still to build. Write the failing test first, bring Will a short plan before each:
 
-   Plans written and waiting for Will's OK: [NPC behavior](docs/superpowers/plans/2026-12-22-npc-behavior.md) (Tasks 3.1 to 3.3) and [road fixes](docs/superpowers/plans/2026-12-22-road-fixes.md) (faults in section 8).
+   Will approved both plans on 2026-12-22 with all the recommended picks: [road fixes](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3 are built (Task 4, the small ditches, left as real drainage ditches); [NPC behavior](docs/superpowers/plans/2026-12-22-npc-behavior.md) (Tasks 3.1 to 3.3) is being built.
 
 | Task | Build | Test must show |
 | --- | --- | --- |
@@ -105,6 +106,12 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 5. **Game:** press J for a job (a Hot Cargo job brings police), lose them, get busted once, buy a garage upgrade, reload and check it is kept; messages at the top never overlap. Also continue from the last save, New Game, storms from the sandbox menu, spray and nitro position, sheep, cows and pugs (they were invisible).
 6. **Voice:** quit after a voice chat and check nothing keeps running (the shutdown now ends the whole process tree, untested with the models installed).
 7. Send the laptop's exact graphics chip name for the FPS rule.
+8. **Road fixes (new 2026-12-22):** pull, then open the project in the editor once (or run `tools\check.cmd`) so Godot picks up the new scripts (`RailOpenings`, `DropRailBuilder`). Then:
+   - Drive the coast highway past the Lookout gas station (west side, near -610, -294): it now sits level with the road; drive in and out both ways.
+   - Shipwreck Cove: the road now stops at the top of the beach by the wreck instead of running into the sea. Black Sand Spit and Glowworm still cross their shallow water.
+   - New guard rails at the ring highway stop by the Lookout, the Highlands joint (-220, -475) and the Black Sand junction (-108, -707); turn through each in a car, a truck and the bus and check nothing scrapes a rail.
+   - Check the other moved stops look right: Canyon Dust car wash (moved 60 m), Northgate gas (40 m), Afterhours Neon Liquor (42 m), Westgate Liquor, Summit Foothill and Runway Approach pit stops, Salt-Spray car wash.
+   - Crash into any guard rail from the road side and from the field side: both now stop the car.
 
 ## 7. Decisions waiting for Will
 
@@ -113,7 +120,6 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
 - The look of damage smoke, bent wheels and spray.
 - While the player hides, new cruisers still appear 65 to 95 m from where they really are, not from where they were last seen (`_spawn_cruiser(pawn_pos)` in `police_module.gd`).
-- Shorter guard-rail openings at junctions (would close most of the road-edge gaps below).
 - Boats pull away more slowly so the bow can rise; raise `accel` in `HullForces.drive_profile` if it feels slow.
 - Sidewalks are about 26% darker than intended; an optional tint is in `C:\Dev\nta-lighting-trials\proposal\footpath_tint_optional.diff`.
 - Bigger storm waves on screen (needs a denser water mesh and an FPS number; today the physics waves are larger than the picture).
@@ -121,9 +127,8 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 ## 8. Known faults
 
-- 132 known gaps at road edges, 84 of them at junction and driveway openings, plus 7 Harbor quay ends that drop to the shore. The audit caps them, so a new one fails.
-- The driveway at the ring highway stop (-593, 20, -290) sticks up through the road's shoulder.
-- The Shipwreck Cove road runs about 85 m past the cove into the sea; not looked into.
+- 79 known gaps at road edges (was 132): 32 at junction and driveway openings, 47 small ditches under 1 m along cuttings and between paired roads (real drainage ditches; left), plus 7 Harbor quay ends that drop to the shore. The audit caps them, so a new one fails. Left at openings: the inner corner of the Highlands joint (-224...-217, -483), where traffic's turn curve passes within 1.6 m of the edge so a rail would be hit (needs a small asphalt fillet at sharp two-road joints); short mouth flares at Black Sand and the Glowworm turnoff; and junction apron corners that end above the next road's falling shoulder by up to 1 m at (-13.4, 1.3, -704), (52.9, 4.6, -705), (209.7, 19.5, -701), (782.2, 5.5, 181.2) (needs a visible sloped apron edge; the apron's collider flange is invisible today).
+- Black Sand Spit and Glowworm Cave reach their land over shallow water on a low causeway (90 m and 50 m). Proper low bridges with rails would look better.
 - Pedestrians skip the outer 35 m of Downtown's west arm: `world_registry.gd` accepts walks only within 0.5 m of the district height. About 1.1 would let them in.
 - No current model has a separate bumper, bonnet or door, so loose parts never show. Helicopters have no damage look. Shop paint on code-built cars and bikes stays hidden behind their own material.
 - 109 ammo and attachment models named in `weapon_catalog.json` have no file under that name (other encodings are installed).

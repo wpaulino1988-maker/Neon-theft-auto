@@ -71,6 +71,8 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 
 ## Decisions (Will, 2026-12-22; built, each waiting for Will to play it)
 
+- Road fixes (his picks, 13:05Z): guard rails run right up to where a side road joins; coast roads stop where the land does; the Lookout gas station moves to a lot level with the highway. Built as road plan Tasks 1-3.
+
 - The game continues from the most recent save at startup. A fresh session never overwrites a save it has not loaded.
 - Robbed registers show "Locked" with a countdown. The quality menu says when a restart is needed. Mute Audio (F10) is gone from the controls.
 - Sandbox and saved rain drive the real rain and wet roads. Storm fog uses the thinner formula. Service wall lamps are off by day.
@@ -92,14 +94,14 @@ All of these are on main. Each stays here until Will confirms that it works.
 
 | Request | State |
 | --- | --- |
-| Roads: ledges, floating cars, invisible boxes, can't drive back on | Real roads, sloped shoulders, city grid, gaps fixed 2026-12-22. Awaiting his drive |
+| Roads: ledges, floating cars, invisible boxes, can't drive back on | Real roads, sloped shoulders, city grid, gaps fixed 2026-12-22; then rails up to junction mouths, level gas station lots and coast roads that end on dry land (road plan Tasks 1-3, 2026-12-22). Awaiting his drive |
 | "Too buggy, not fun, not real life" | One money, police, HUD and garage system; Milestone 1 vehicles; real walking. Awaiting his test |
 | 27 FPS on the PC run | Low 60 average, Medium 50 to 60 in a chase. See HANDOFF.md section 3 |
 | Handling: fix all, real-life speeds | Milestone 1. Awaiting his drive |
 | Red and blue motorcycle wheels misaligned, spins; starter motorcycle wobble | Wheels centred. If one is still broken, get the bike's name |
 | BMW E36 backwards | Fixed, awaiting test |
 | Pickup rear polygons mashed | LOD change. If still mashed on High, the model file is damaged |
-| Car wash in the junction at Open Coast; gas stations out in the grass | Set back with driveways, awaiting test |
+| Car wash in the junction at Open Coast; gas stations out in the grass | Set back with driveways; on 2026-12-22 8 stops moved 6-60 m to lots level with their road (driveways at most 12%). Awaiting test |
 | Pedestrians off sidewalks or underground Downtown | Fixed, awaiting test |
 | Dated graphics | Lighting, asphalt, Ultra High and street furniture are in. Continues with the model order and Milestone 5 |
 | Corrected player head, pedestrian reactions, staff poses, new buildings, shop photos | Awaiting his look |

@@ -71,16 +71,9 @@
 
 **Left (32):** the inner corner of the Highlands joint (-224...-217, -483): traffic's turn curve passes within 1.6 m of the edge, so a rail there would be hit; the fix is a small asphalt fillet at sharp two-road joints. The rest are 1.5 m mouth flares at Black Sand and the Glowworm turnoff and pad-road seams under 1.1 m (-13.4, 1.3, -704), (52.9, 4.6, -705), (209.7, 19.5, -701), (782.2, 5.5, 181.2), still to do.
 
-### Task 4: Small edge ditches (under 1 m)
+### Task 4: Small edge ditches (under 1 m) (not built, 2026-12-22)
 
-Lowest value; do last. Use `superpowers:systematic-debugging`: the causes below are what the coordinates suggest, not yet proven.
-
-**Files:** Modify `core/world/road_spline_3d.gd` (`_shoulder_point`) and, for the paired roads, `core/world/base_island_world.gd`. Test: `sidewalk_level_audit` caps.
-
-- [ ] **Step 1: Confirm the causes** with a probe like Task 1's: (a) cutting ditches on the ring highway and the Highlands road: the 7.5 m terrain grid on steep road chunks cannot follow the shoulder foot, leaving a dip between the shoulder and the bank (`CHUNK_SUBDIV := 40` in `island_terrain_3d.gd`); (b) paired shoulders: the ring highway and West Canyon Road run side by side, each with its own falling shoulder, making a V between them.
-- [ ] **Step 2: Fix** (a) by letting a shoulder in a cutting rise to meet the bank (mirror of today's falling shoulder, capped at 3 m) and (b) by filling the strip between two parallel shoulders closer than 8 m with one flat verge at the lower shoulder's height.
-- [ ] **Step 3: Run** `sidewalk_level_audit -- --list`. Expected: `EDGES_KNOWN` from 48 to 10 or fewer; lower the cap. `road_clearance_audit` and `perf_audit` PASS.
-- [ ] **Step 4: Commit** `Roads: shoulders meet cutting banks; one verge between paired roads`.
+Looked at and left: the 47 are dips of 0.25 to 0.92 m beside the road in cuttings (ring highway at (-352...-372, -632...-645), Highlands road at (-273, -497)) and between the ring highway and West Canyon Road where their shoulders meet. Real roads have drainage ditches in exactly these places, cars cross them, and changing the shoulders and the terrain mesh near every cutting risks new faults the night Will plays. `EDGES_KNOWN` stays at 47 so a new one fails. Build it only if Will says the ditches bother him.
 
 **Left as is:** the 7 Harbor quay ends. A quay wall dropping to the shore is how real harbours look, and people and cars cannot walk off them by accident today (the quay walks stop at the edge). If Will wants them closed, bollards and a chain along those ends is a small follow-up in `harbor_quay_builder.gd`.
 
