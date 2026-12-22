@@ -92,6 +92,10 @@ var _cross_check_t := 0.0
 var _cross_hurry := false
 var _cross_leg := 0 # on the road: 0 to the near end, 1 to the far end, 2 to the far kerb
 var crossings_done := 0 # tests read this
+## Who this walker is today (RoutinePlanner role) and what they are doing.
+var role: StringName = &"commuter"
+var _activity: PedActivity = null
+var _dog: PedDog = null
 
 
 func _init() -> void:
@@ -188,7 +192,11 @@ func set_ai_lod(tier: int) -> void:
 
 func reset_pooled_state() -> void:
 	_end_crossing()
+	_end_activity()
 	crossings_done = 0
+	role = &"commuter"
+	if _dog != null:
+		_dog.visible = false
 	_reaction = []
 	_reaction_left = 0.0
 	if _visual != null:
@@ -246,6 +254,7 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 
 
 const MAX_WANDER_FROM_HOME_M := 70.0
+const GOAL_CHANCE := 0.45 # share of new targets that are a routine goal rather than a stroll
 var _retarget_wait := 0.0
 
 ## Dry, inside a town district's built-up area, and not far from where this
@@ -253,6 +262,44 @@ var _retarget_wait := 0.0
 ## True while walking over the road on a planned crossing.
 func on_crossing() -> bool:
 	return _cross_phase == PedCrossing.Phase.CROSS
+
+
+func _end_activity() -> void:
+	if _activity != null:
+		_activity.finish(self)
+	_activity = null
+
+
+func set_role(r: StringName) -> void:
+	role = r
+	var spd: float = float(RoutinePlanner.ROLE_SPEED.get(r, 0.0))
+	if spd > 0.0:
+		_walk_speed = spd + 0.1 * sin(_phase)
+	if r == &"dog_walker" and PedDog.available():
+		if _dog == null:
+			_dog = PedDog.new()
+			add_child(_dog)
+		_dog.visible = true
+		_dog.snap_to(self)
+	elif _dog != null:
+		_dog.visible = false
+
+
+## Nearest other civilian within radius (chat partners), or null.
+func nearest_civilian(radius: float) -> PedestrianAgent:
+	var mgr := PedestrianManager.current
+	if mgr == null:
+		return null
+	var best: PedestrianAgent = null
+	var best_d2 := radius * radius
+	for p in mgr._peds:
+		if p == self or not is_instance_valid(p) or not p.is_civilian:
+			continue
+		var d2 := p.global_position.distance_squared_to(global_position)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = p
+	return best
 
 
 func _begin_crossing(pl: Dictionary) -> void:
@@ -392,6 +439,7 @@ func _clear_patrol_path(dest: Vector3) -> bool:
 
 func _pick_next_target() -> void:
 	_end_crossing()
+	_end_activity()
 	# Sometimes cross the street, at a light or all-way-stop crosswalk (near walkers only).
 	var may_cross := is_civilian and _ai_lod == 0 and WorldRegistry.road_graph != null
 	if may_cross and rng.randf() < PedCrossing.CROSS_CHANCE:
@@ -400,6 +448,13 @@ func _pick_next_target() -> void:
 			if _clear_patrol_path(pl["kerb_a"] as Vector3):
 				_begin_crossing(pl)
 				return
+	# A routine goal: wait at a stop, lean by a bench, chat, look in a shop window...
+	if is_civilian and PedestrianManager.current != null and rng.randf() < GOAL_CHANCE:
+		var act := PedestrianManager.current.make_activity(self)
+		if act != null:
+			_activity = act
+			_target = act.spot
+			return
 	# Near a road, walk along its sidewalk; elsewhere (parks, plazas) wander.
 	for _sw_try: int in range(3):
 		var along: float = rng.randf_range(12.0, 38.0) * (1.0 if rng.randf() < 0.5 else -1.0)
@@ -503,6 +558,7 @@ func duck_for_flyover() -> void:
 
 func alert_flee(threat_pos: Vector3) -> void:
 	_end_crossing()
+	_end_activity()
 	_spot_timer = 0.0
 	_spot_target = null
 	_set_phone_visible(false)
@@ -518,6 +574,7 @@ func take_damage(amount: float) -> void:
 	hp -= amount
 	if is_civilian:
 		_end_crossing()
+		_end_activity()
 		_flee_timer = 10.0
 		if _state == PedState.PATROL:
 			_state = PedState.FLEE
@@ -572,6 +629,7 @@ func apply_vehicle_impact(
 			return 3
 		_end_spotting()
 		_end_crossing()
+		_end_activity()
 		_state = PedState.KNOCKDOWN_RECOVER
 		_tumble_vel = veh_vel * 0.95 + away_kick + Vector3(0.0, 3.2, 0.0)
 		_tumble_timer = KNOCKDOWN_RECOVER_SEC
@@ -596,6 +654,7 @@ func apply_vehicle_impact(
 func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
 	_end_spotting()
 	_end_crossing()
+	_end_activity()
 	_state = PedState.LETHAL_TUMBLE
 	_tumble_vel = launch_vel
 	_tumble_timer = LETHAL_TUMBLE_SEC
@@ -840,6 +899,13 @@ func _decide_motion(dt: float, near: bool) -> bool:
 	elif _cross_phase != PedCrossing.Phase.NONE:
 		_state = PedState.PATROL
 		return _step_crossing(dt, near)
+	elif _activity != null:
+		_state = PedState.PATROL
+		_activity.step(self, dt)
+		if _activity.done:
+			_activity = null
+			_pick_next_target()
+		return _m_dir.length_squared() > 0.01 or near
 	else:
 		_state = PedState.PATROL
 		_m_dir = _target - global_position

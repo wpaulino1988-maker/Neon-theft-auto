@@ -30,6 +30,11 @@ const PANIC_RADIUS := {
 }
 
 var _peds: Array[PedestrianAgent] = []
+## The manager in play, for walkers that need the crowd or routine spots.
+static var current: PedestrianManager = null
+## Routine goal spots are searched within the walker's wander range of home.
+const GOAL_SEARCH_M := 60.0
+const GOAL_SPOT_PICK := 4 # choose among this many nearest spots
 ## Task 1.11: a plane passing low makes people near it scatter. One scan a quarter second
 ## around the player's aircraft, not a check per pedestrian.
 const FLYOVER_SCAN_S := 0.25
@@ -46,6 +51,7 @@ var _lod_timer: float = 0.0
 
 
 func _ready() -> void:
+	current = self
 	PedCrossing.clear_all()
 	_pool = NodePool.new(self, _create_ped, Callable(), _on_ped_release)
 	_pool.prewarm(PREWARM_COUNT)
@@ -53,6 +59,80 @@ func _ready() -> void:
 		push_warning("PedestrianManager: failed to connect weapon_fired")
 	if GameSession.crime_committed.connect(_on_crime_committed) != OK:
 		push_warning("PedestrianManager: failed to connect crime_committed")
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+## A routine goal for this walker now (RoutinePlanner), resolved to a reachable spot near
+## home, or null when the goal is a plain stroll or no spot fits.
+func make_activity(ped: PedestrianAgent) -> PedActivity:
+	var district := district_id_at(ped._home)
+	var goal := RoutinePlanner.next_goal(ped.role, GameSession.time_hours, district, ped.rng.randi())
+	var kind: StringName = goal["kind"]
+	if kind == &"walk" or kind == &"go_home":
+		return null
+	var poi: StringName = goal["poi"]
+	if poi == &"none":
+		var face := Vector3(sin(ped.rotation.y), 0.0, cos(ped.rotation.y))
+		return PedActivity.make(kind, ped.global_position, face, float(goal["dwell_s"]))
+	var spot := resolve_spot(poi, ped.global_position, ped._home, ped.rng)
+	if spot.is_empty():
+		return null
+	return PedActivity.make(kind, spot[0] as Vector3, spot[1] as Vector3, float(goal["dwell_s"]))
+
+
+## [pos, face] of a spot of this type near from, on paved ground off the road, reachable
+## without crossing a road, within GOAL_SEARCH_M of home. [] when none.
+func resolve_spot(poi: StringName, from: Vector3, home: Vector3, rng: RandomNumberGenerator) -> Array:
+	var cands := PedPoi.spots_near(poi, home, GOAL_SEARCH_M)
+	if cands.is_empty() and poi == &"bus_shelter":
+		return _kerb_wait_spot(from, home, rng) # most stops are a sign at the kerb, not a shelter
+	if cands.is_empty():
+		return []
+	cands.sort_custom(func(x: Array, y: Array) -> bool:
+		return (x[0] as Vector3).distance_squared_to(from) < (y[0] as Vector3).distance_squared_to(from))
+	var n := mini(GOAL_SPOT_PICK, cands.size())
+	var start := rng.randi() % n
+	for k in n:
+		var c: Array = cands[(start + k) % n]
+		var p := c[0] as Vector3
+		var floor_pt := WorldRegistry.walk_floor(Vector3(p.x, from.y, p.z))
+		if not floor_pt.is_finite():
+			floor_pt = WorldRegistry.walk_floor(p + Vector3.UP * 0.3)
+		if not floor_pt.is_finite() or WorldRegistry.is_point_on_road(floor_pt, 0.3):
+			continue
+		if _crosses_road(from, floor_pt):
+			continue
+		return [floor_pt, c[1]]
+	return []
+
+
+## A straight walk from a to b touches a road (sampled every 1.5 m, corners included).
+static func _crosses_road(a: Vector3, b: Vector3) -> bool:
+	return WorldRegistry.is_segment_crossing_road(a, b, 0.4, maxi(6, ceili(a.distance_to(b) / 1.5)))
+
+
+## A spot at the road side of a nearby sidewalk, facing the road (waiting for a bus or a ride).
+func _kerb_wait_spot(from: Vector3, home: Vector3, rng: RandomNumberGenerator) -> Array:
+	for _try in 3:
+		var ang := rng.randf_range(0.0, TAU)
+		var probe := from + Vector3(cos(ang), 0.0, sin(ang)) * rng.randf_range(8.0, 30.0)
+		var sw := WorldRegistry.nearest_sidewalk(probe, 20.0)
+		if sw.is_empty():
+			continue
+		var p := WorldRegistry.walk_floor((sw["point"] as Vector3) + Vector3.UP * 0.3)
+		if not p.is_finite() or Vector2(p.x - home.x, p.z - home.z).length() > GOAL_SEARCH_M:
+			continue
+		if _crosses_road(from, p):
+			continue
+		for k in 8:
+			var d := Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0))
+			if WorldRegistry.is_point_on_road(p + d * 3.5, 0.0):
+				return [p, d]
+	return []
 
 
 func _on_weapon_fired(_shooter: Node3D, _weapon_id: StringName, origin: Vector3) -> void:
@@ -276,6 +356,7 @@ func _sync_population() -> void:
 		if ped == null:
 			break
 		ped.reset_for_spawn(spawn_pt)
+		ped.set_role(RoutinePlanner.pick_role(district_id_at(spawn_pt), GameSession.time_hours, ped.rng))
 		ped.hurry = _hurry
 		if dist >= lod0_dist:
 			ped.set_ai_lod(1)

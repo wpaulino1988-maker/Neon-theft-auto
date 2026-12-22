@@ -9,6 +9,7 @@ const AVOID_INTERVAL_S := 0.1
 const TURN_RATE := 8.0
 const GRAVITY := 18.0
 const FAR_FLOOR_MIN_Y := 0.7
+const HOLD_POSE_RATE := 2.4 # radians a second through a standing loop (lean, talk)
 const GLIDE_STEP_M := 0.45 # highest kerb a walker steps up on a crossing
 
 
@@ -42,6 +43,8 @@ static func step_near(a: PedestrianAgent, dir_in: Vector3, spd: float, delta: fl
 		a.velocity.y = 0.0 if a.is_on_floor() else a.velocity.y - GRAVITY * delta
 		a.move_and_slide()
 	_animate(a, delta)
+	if a._dog != null and a._dog.visible:
+		a._dog.follow(a, a.velocity.length() > 0.3, delta)
 
 
 ## On a crossing the walker follows the ground by ray, so kerbs up and down do not stop it
@@ -79,7 +82,7 @@ static func _animate(a: PedestrianAgent, delta: float) -> void:
 			if a._reaction_left > 0.0:
 				Human.animate_once(a._visual, a._reaction, 1.0 - a._reaction_left / PedestrianAgent.REACTION_SECONDS, a._anim_elapsed)
 			elif not a.hold_pose.is_empty() and actual < 0.3:
-				Human.animate_once(a._visual, a.hold_pose, fposmod(a._anim_elapsed_total * 0.5, 1.0), a._anim_elapsed)
+				Human.animate_clip(a._visual, a.hold_pose, fposmod(a._anim_elapsed_total * HOLD_POSE_RATE, TAU), a._anim_elapsed)
 			else:
 				Human.animate_pedestrian(a._visual, a._phase, actual, a._formal_walk, a._anim_elapsed)
 			a._anim_elapsed = 0.0
@@ -111,4 +114,6 @@ static func step_far(a: PedestrianAgent, dir_in: Vector3, spd: float, dt: float)
 			return false
 		ny = (ground.position as Vector3).y + 0.03
 	a.global_position = Vector3(nx, ny, nz)
+	if a._dog != null and a._dog.visible:
+		a._dog.follow(a, true, dt)
 	return true

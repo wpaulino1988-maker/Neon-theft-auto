@@ -73,6 +73,8 @@ func push_world_prop(chunk: DistrictChunk3D, asset_name: String, local_tf: Trans
 		else:
 			eff_cull = cull_dist * 0.85
 	var cell_sz := chunk._get_batch_cell_size()
+	if PedPoi.is_tracked(asset_name):
+		PedPoi.record(chunk, asset_name, local_tf) # benches, shelters, ATMs people go to
 	if SolidScenery.is_solid(asset_name):
 		if chunk._low_quality:
 			# Low's wide batches hid solid trees and rocks right beside the player: the distance

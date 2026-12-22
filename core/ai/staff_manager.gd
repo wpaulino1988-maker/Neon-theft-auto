@@ -199,9 +199,27 @@ func _add_harbor_posts() -> void:
 					dock += 1
 
 
-## True when this post has someone at it at this hour: day-only harbor posts empty at night.
+## True when this post has someone at it at this hour: day-only harbor posts empty at night,
+## and shops have nobody at the counter outside their opening hours (ShopHours).
 func post_live_at_hour(p: Dictionary, night: bool) -> bool:
-	return not (night and bool(p.get("day_only", false)))
+	if night and bool(p.get("day_only", false)):
+		return false
+	return post_open_at(post_kind(p), GameSession.time_hours)
+
+
+## Kind of place a post serves (ShopHours kind): the counter clerk at the diner and at the
+## market keep different hours.
+static func post_kind(p: Dictionary) -> StringName:
+	var role: StringName = p.get("role", &"")
+	if role == ROLE_MECHANIC:
+		return ShopHours.SPEED_SHOP
+	if role == ROLE_CLERK:
+		return ShopHours.kind_for(str(p.get("shop_id", "")), "shop")
+	return ShopHours.ALWAYS
+
+
+func post_open_at(kind: StringName, hour: float) -> bool:
+	return ShopHours.open_at(kind, hour)
 
 
 ## Two officers between the precinct and its nearest road, a few metres apart.

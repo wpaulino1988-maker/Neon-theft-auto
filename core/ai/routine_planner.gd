@@ -1,0 +1,178 @@
+class_name RoutinePlanner
+extends RefCounted
+## Who is on the street and what they are doing there, by district and hour (NPC plan
+## Task 2). Pure tables and functions, no scene access, so it is testable alone.
+## Shares and dwell times are look-and-feel numbers: Will's call.
+
+const ROLES: Array[StringName] = [&"commuter", &"shopper", &"office_worker", &"jogger", &"tourist", &"night_out", &"dock_worker", &"dog_walker"]
+const KINDS: Array[StringName] = [&"walk", &"wait_transit", &"sit_or_lean", &"chat", &"phone", &"window_shop", &"go_home"]
+
+## Hour bands: 0 morning 05-09, 1 day 09-16, 2 evening 16-20, 3 night 20-01, 4 late 01-05.
+static func band(hour: float) -> int:
+	var h := fposmod(hour, 24.0)
+	if h >= 5.0 and h < 9.0:
+		return 0
+	if h >= 9.0 and h < 16.0:
+		return 1
+	if h >= 16.0 and h < 20.0:
+		return 2
+	if h >= 20.0 or h < 1.0:
+		return 3
+	return 4
+
+## District kinds share a mix: city, nightlife, harbor, beach, suburb, country.
+const DISTRICT_KIND := {
+	"downtown": "city", "midtown": "city", "civic_oldtown": "city", "arts_neon": "nightlife",
+	"harbor_industrial": "harbor", "marina_beach": "beach", "suburbs_east": "suburb",
+	"estates_west": "suburb", "highlands": "country", "airfield": "country",
+}
+
+## [district kind][band] -> {role: weight}. Normalised by role_mix.
+const ROLE_MIX := {
+	"city": [
+		{&"commuter": 0.55, &"office_worker": 0.25, &"jogger": 0.1, &"shopper": 0.1},
+		{&"shopper": 0.35, &"office_worker": 0.25, &"tourist": 0.2, &"commuter": 0.15, &"jogger": 0.05},
+		{&"commuter": 0.5, &"office_worker": 0.2, &"shopper": 0.2, &"jogger": 0.1},
+		{&"night_out": 0.35, &"commuter": 0.3, &"shopper": 0.2, &"tourist": 0.15},
+		{&"night_out": 0.5, &"commuter": 0.5},
+	],
+	"nightlife": [
+		{&"commuter": 0.5, &"shopper": 0.3, &"jogger": 0.2},
+		{&"shopper": 0.4, &"tourist": 0.35, &"commuter": 0.25},
+		{&"shopper": 0.35, &"tourist": 0.3, &"commuter": 0.25, &"night_out": 0.1},
+		{&"night_out": 0.6, &"tourist": 0.2, &"shopper": 0.2},
+		{&"night_out": 0.7, &"commuter": 0.3},
+	],
+	"harbor": [
+		{&"dock_worker": 0.6, &"commuter": 0.4},
+		{&"dock_worker": 0.55, &"tourist": 0.25, &"commuter": 0.2},
+		{&"dock_worker": 0.4, &"commuter": 0.4, &"tourist": 0.2},
+		{&"commuter": 0.6, &"night_out": 0.4},
+		{&"commuter": 0.7, &"night_out": 0.3},
+	],
+	"beach": [
+		{&"jogger": 0.45, &"commuter": 0.3, &"tourist": 0.25},
+		{&"tourist": 0.5, &"shopper": 0.2, &"jogger": 0.2, &"dog_walker": 0.1},
+		{&"tourist": 0.4, &"jogger": 0.3, &"shopper": 0.3},
+		{&"night_out": 0.5, &"tourist": 0.5},
+		{&"night_out": 0.4, &"commuter": 0.6},
+	],
+	"suburb": [
+		{&"commuter": 0.45, &"jogger": 0.3, &"dog_walker": 0.25},
+		{&"shopper": 0.35, &"dog_walker": 0.3, &"jogger": 0.2, &"commuter": 0.15},
+		{&"commuter": 0.4, &"dog_walker": 0.3, &"jogger": 0.2, &"shopper": 0.1},
+		{&"commuter": 0.7, &"shopper": 0.3},
+		{&"commuter": 1.0},
+	],
+	"country": [
+		{&"jogger": 0.5, &"commuter": 0.5},
+		{&"tourist": 0.5, &"jogger": 0.3, &"commuter": 0.2},
+		{&"tourist": 0.4, &"jogger": 0.3, &"commuter": 0.3},
+		{&"commuter": 1.0},
+		{&"commuter": 1.0},
+	],
+}
+
+## [role][band] -> {kind: weight}.
+const GOAL_WEIGHTS := {
+	&"commuter": [
+		{&"wait_transit": 0.8, &"walk": 0.15, &"phone": 0.05},
+		{&"walk": 0.4, &"window_shop": 0.15, &"phone": 0.2, &"sit_or_lean": 0.15, &"chat": 0.05, &"wait_transit": 0.05},
+		{&"wait_transit": 0.8, &"walk": 0.15, &"phone": 0.05},
+		{&"walk": 0.45, &"wait_transit": 0.3, &"phone": 0.25},
+		{&"go_home": 0.6, &"walk": 0.4},
+	],
+	&"shopper": [
+		{&"walk": 0.5, &"window_shop": 0.5},
+		{&"window_shop": 0.5, &"walk": 0.25, &"chat": 0.1, &"sit_or_lean": 0.1, &"phone": 0.05},
+		{&"window_shop": 0.45, &"walk": 0.3, &"chat": 0.15, &"phone": 0.1},
+		{&"walk": 0.5, &"window_shop": 0.3, &"go_home": 0.2},
+		{&"go_home": 1.0},
+	],
+	&"office_worker": [
+		{&"walk": 0.6, &"phone": 0.4},
+		{&"walk": 0.4, &"phone": 0.3, &"chat": 0.2, &"sit_or_lean": 0.1},
+		{&"walk": 0.5, &"wait_transit": 0.3, &"phone": 0.2},
+		{&"go_home": 0.7, &"walk": 0.3},
+		{&"go_home": 1.0},
+	],
+	&"jogger": [{&"walk": 1.0}, {&"walk": 1.0}, {&"walk": 1.0}, {&"walk": 1.0}, {&"go_home": 1.0}],
+	&"tourist": [
+		{&"walk": 0.7, &"phone": 0.3},
+		{&"walk": 0.35, &"phone": 0.25, &"window_shop": 0.2, &"sit_or_lean": 0.1, &"chat": 0.1},
+		{&"walk": 0.4, &"phone": 0.25, &"window_shop": 0.2, &"sit_or_lean": 0.15},
+		{&"walk": 0.5, &"chat": 0.3, &"go_home": 0.2},
+		{&"go_home": 1.0},
+	],
+	&"night_out": [
+		{&"go_home": 1.0},
+		{&"walk": 0.6, &"chat": 0.4},
+		{&"walk": 0.5, &"chat": 0.5},
+		{&"chat": 0.45, &"walk": 0.3, &"sit_or_lean": 0.15, &"phone": 0.1},
+		{&"chat": 0.4, &"walk": 0.3, &"go_home": 0.3},
+	],
+	&"dock_worker": [
+		{&"walk": 0.5, &"sit_or_lean": 0.3, &"chat": 0.2},
+		{&"walk": 0.5, &"sit_or_lean": 0.25, &"chat": 0.25},
+		{&"walk": 0.4, &"chat": 0.3, &"go_home": 0.3},
+		{&"go_home": 1.0},
+		{&"go_home": 1.0},
+	],
+	&"dog_walker": [{&"walk": 1.0}, {&"walk": 0.85, &"chat": 0.15}, {&"walk": 0.85, &"chat": 0.15}, {&"walk": 1.0}, {&"go_home": 1.0}],
+}
+
+const POI_FOR_KIND := {
+	&"wait_transit": &"bus_shelter", &"sit_or_lean": &"bench", &"window_shop": &"shop_front",
+	&"chat": &"none", &"phone": &"none", &"walk": &"none", &"go_home": &"none",
+}
+## kind -> [min, max] seconds spent there.
+const DWELL := {
+	&"wait_transit": [20.0, 45.0], &"sit_or_lean": [15.0, 40.0], &"chat": [12.0, 30.0],
+	&"phone": [6.0, 15.0], &"window_shop": [6.0, 14.0], &"walk": [0.0, 0.0], &"go_home": [0.0, 0.0],
+}
+## Walk speed by role (m/s, before rain hurry); a role not listed keeps the walker's own.
+const ROLE_SPEED := {&"jogger": 3.0, &"tourist": 1.45, &"dog_walker": 1.4}
+
+
+## role -> share (sums to 1) for a district id and hour.
+static func role_mix(district: String, hour: float) -> Dictionary:
+	var kind: String = DISTRICT_KIND.get(district, "country")
+	var table: Dictionary = (ROLE_MIX[kind] as Array)[band(hour)]
+	var total := 0.0
+	for r: StringName in table:
+		total += float(table[r])
+	var out := {}
+	for r: StringName in ROLES:
+		out[r] = float(table.get(r, 0.0)) / total if total > 0.0 else 0.0
+	return out
+
+
+static func pick_role(district: String, hour: float, rng: RandomNumberGenerator) -> StringName:
+	return _weighted(role_mix(district, hour), rng, &"commuter")
+
+
+## Next goal for a walker: {kind, poi, dwell_s}. Deterministic for the same arguments.
+static func next_goal(role: StringName, hour: float, district: String, rng_seed: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var bands: Array = GOAL_WEIGHTS.get(role, GOAL_WEIGHTS[&"commuter"])
+	var kind := _weighted(bands[band(hour)] as Dictionary, rng, &"walk")
+	var dw: Array = DWELL[kind]
+	return {"kind": kind, "poi": POI_FOR_KIND[kind], "dwell_s": rng.randf_range(float(dw[0]), float(dw[1]))}
+
+
+static func _weighted(table: Dictionary, rng: RandomNumberGenerator, fallback: StringName) -> StringName:
+	var total := 0.0
+	for k: StringName in table:
+		total += float(table[k])
+	if total <= 0.0:
+		return fallback
+	var r := rng.randf() * total
+	var acc := 0.0
+	var last := fallback
+	for k: StringName in table:
+		acc += float(table[k])
+		last = k
+		if r <= acc:
+			return k
+	return last

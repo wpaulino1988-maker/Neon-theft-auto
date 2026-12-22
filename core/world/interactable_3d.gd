@@ -52,7 +52,21 @@ func _sync_shape() -> void:
 func can_interact(_actor: Node3D) -> bool:
 	return enabled
 
+## Actions that need someone at the counter: nothing happens while the place is closed.
+const STAFFED_ACTIONS: Array[StringName] = [ACT_ROB_REGISTER, ACT_SHOP_BROWSE, ACT_DINER_EAT, ACT_PIT_SERVICE]
+var _shop_kind: StringName = &""
+
+func _closed_now() -> bool:
+	if Engine.is_editor_hint() or not (StringName(action_id) in STAFFED_ACTIONS):
+		return false
+	if _shop_kind == &"":
+		_shop_kind = ShopHours.kind_near(global_position)
+	var gs: Node = get_node_or_null("/root/GameSession")
+	return gs != null and not ShopHours.open_at(_shop_kind, float(gs.get("time_hours")))
+
 func get_prompt(_actor: Node3D) -> String:
+	if _closed_now():
+		return "%s (Closed until %s)" % [prompt_text, ShopHours.hour_label(ShopHours.opens_at(_shop_kind))]
 	var rem_ms := _cooldown_until_ms - Time.get_ticks_msec()
 	if rem_ms > 0:
 		return "%s (Locked %ds)" % [prompt_text, int(ceil(float(rem_ms) / 1000.0))]
@@ -60,6 +74,11 @@ func get_prompt(_actor: Node3D) -> String:
 
 func trigger(actor: Node3D) -> void:
 	if not can_interact(actor):
+		return
+	if _closed_now():
+		var gsc: Node = get_node_or_null("/root/GameSession")
+		if gsc != null:
+			gsc.call("notify", "Closed. Opens at %s." % ShopHours.hour_label(ShopHours.opens_at(_shop_kind)), 2.6, "info")
 		return
 	interacted.emit(actor)
 	var gs: Node = get_node_or_null("/root/GameSession")
