@@ -23,14 +23,16 @@ const DOCK_Z1 := 745.0
 const DOCK_TOP := 0.5
 ## Gap between the dock edge and a moored hull.
 const BERTH_GAP := 0.5
-## Berths along the dock's south face: [vehicle key, x, half beam]. Bows east (yaw PI/2), so the
-## boat's +X (starboard) side faces north onto the dock.
+## Berths along the dock's south face: [vehicle key, x, half length, half beam]. Moored stern to
+## the dock with the bow out to sea (yaw 0, +Z south), so holding forward pulls straight out into
+## open water. Moored in a row bow to stern, the speedboat drove into the jetski ahead of it (demo
+## play 2026-12-22). Getting out steps back onto the dock behind the stern.
 const BERTHS := [
-	["speedboat", 466.0, 1.2],
-	["jetski", 477.0, 0.575],
-	["submarine", 486.0, 1.1],
+	["speedboat", 466.0, 2.6, 1.2],
+	["jetski", 477.0, 1.6, 0.575],
+	["submarine", 486.0, 2.6, 1.1],
 ]
-const BERTH_YAW := PI * 0.5
+const BERTH_YAW := 0.0
 const GROUP := &"south_beach_jetty"
 const CULL_M := 480.0
 
@@ -43,7 +45,7 @@ var _metal: Material
 ## World position of berth i (spawn height 0.5 m; the hull settles onto the water).
 static func berth_position(i: int) -> Vector3:
 	var b: Array = BERTHS[i]
-	return Vector3(float(b[1]), 0.5, DOCK_Z1 + BERTH_GAP + float(b[2]))
+	return Vector3(float(b[1]), 0.5, DOCK_Z1 + BERTH_GAP + float(b[2]))  # b[2]: half length
 
 
 func _ready() -> void:
@@ -165,8 +167,8 @@ func _build_dock() -> void:
 		for pz: float in [DOCK_Z0 + 0.3, DOCK_Z1 - 0.3]:
 			_piling(px, pz, DOCK_TOP + 1.1)
 	for b: Array in BERTHS:
-		var half_len := 1.6 if str(b[0]) == "jetski" else 2.6
-		for dx: float in [-half_len, half_len]:
+		var half_beam := float(b[3])
+		for dx: float in [-half_beam, half_beam]:
 			var cleat := Build.put_box(self, Vector3(0.34, 0.1, 0.12), Vector3(float(b[1]) + dx, DOCK_TOP + 0.06, DOCK_Z1 - 0.25), _metal)
 			cleat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

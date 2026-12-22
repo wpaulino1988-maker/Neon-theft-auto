@@ -129,6 +129,17 @@ func _ready() -> void:
 				near = b
 		_check(near != null, "a %s lies at jetty berth %d %s" % [SouthBeachJetty.BERTHS[i][0], i, str(berth)])
 
+	# Demo play 2026-12-22: each moored boat has open water straight ahead, so holding forward
+	# pulls away without ramming the boat moored next to it or the jetty.
+	var space := get_world_3d().direct_space_state
+	for b in boats:
+		var fwd := b.global_basis.z * Vector3(1, 0, 1)
+		var from := b.global_position + Vector3.UP * 0.6 + fwd.normalized() * 3.0
+		var rq := PhysicsRayQueryParameters3D.create(from, from + fwd.normalized() * 30.0, PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE)
+		rq.exclude = [(b as CollisionObject3D).get_rid()]
+		var ahead := space.intersect_ray(rq)
+		_check(ahead.is_empty(), "the moored %s has 30 m of open water ahead (hit %s)" % [b.display_name if b.get("display_name") else "boat", str(ahead.get("collider", ""))])
+
 	# With the game running the moored boats stay at their berths and off the dock.
 	var start_pos := {}
 	for b in boats:
