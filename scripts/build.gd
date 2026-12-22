@@ -406,15 +406,28 @@ static func facade(color: Color, style := "stucco") -> Material:
 		"industrial", "metal":
 			return arch_pbr("architecture/metal_corrugated", color, 0.38, 0.52, 0.55, 0.90)
 		"industrial_painted":
-			# Painted sheeting: bare metal shows a dim dusk sky instead of its colour, so a wall in
-			# shade went near black (Crossroads Service Bay, PC look review 2026-12-22).
-			return arch_pbr("architecture/metal_corrugated", color, 0.38, 0.62, 0.12, 0.90)
+			# Painted sheeting: the ridges of the corrugated metal (normal and roughness maps) in a
+			# flat paint colour. The metal photo is dark green on average (sRGB 41, 82, 37, measured
+			# on the PC), so any paint colour times it stayed near black-green (Crossroads Service
+			# Bay, PC look reviews 2026-12-22), and bare metal reflected a dim dusk sky.
+			return painted_sheet(color)
 		"stucco":
 			return arch_pbr("architecture/stucco_plaster", color, 0.36, 0.84, 0.0, 0.70)
 		"sidewalk", "tile":
 			return arch_pbr("roads/concrete_sidewalk", color, 0.42, 0.72, 0.0, 0.70)
 		_:
 			return pbr("Concrete034", color, 0.38, 0.86)
+
+## The corrugated metal's normal and roughness maps with no albedo photo: a painted sheet wall.
+static func painted_sheet(color: Color) -> StandardMaterial3D:
+	var key := "painted_sheet:%d" % color.to_rgba32()
+	if _surface_cache.has(key):
+		return _surface_cache[key] as StandardMaterial3D
+	var m := (arch_pbr("architecture/metal_corrugated", color, 0.38, 0.62, 0.12, 0.90).duplicate() as StandardMaterial3D)
+	m.albedo_texture = null
+	m.albedo_color = color
+	_surface_cache[key] = m
+	return m
 
 static func roof_tiles(color: Color) -> Material:
 	return pbr("RoofingTiles010", Color.WHITE.lerp(color, 0.30), 0.45, 0.90)

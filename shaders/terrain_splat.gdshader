@@ -27,6 +27,11 @@ uniform sampler2D cliff_normal : hint_normal, filter_linear_mipmap_anisotropic, 
 uniform sampler2D cliff_roughness : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform float wetness : hint_range(0.0, 1.0) = 0.25;
+// The sand_coastal photo is dark brown on average (sRGB 96, 86, 72, measured on the PC,
+// 2026-12-22), and the tan tint multiplied it darker still, so South Beach read as orange-brown
+// soil. The photo now gives only its grain: divided by its own average, then coloured by the tint.
+uniform vec4 sand_tex_mean : source_color = vec4(0.376, 0.337, 0.282, 1.0);
+uniform float sand_brightness = 0.70;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -144,7 +149,7 @@ void fragment() {
 			vec3 sand_cool = vec3(0.76, 0.65, 0.46);
 			vec3 sand_tint = mix(sand_warm, sand_cool, n_macro * 0.55 + 0.125);
 			vec3 a = has_sand
-				? textureGrad(sand_albedo, uv_macro, macro_dx, macro_dy).rgb * sand_tint * 1.12
+				? textureGrad(sand_albedo, uv_macro, macro_dx, macro_dy).rgb / max(sand_tex_mean.rgb, vec3(0.02)) * sand_tint * sand_brightness
 				: mix(vec3(0.66, 0.54, 0.36), vec3(0.88, 0.76, 0.54), 0.36 + n_macro * 0.28);
 			col += a * w.g;
 			rough += 0.88 * w.g;
@@ -229,7 +234,7 @@ void fragment() {
 			vec3 sand_tint = mix(sand_warm, sand_cool, n_macro * 0.55 + n_patch * 0.25);
 			sand_tint *= mix(0.90, 1.10, n_micro);
 			vec3 a = has_sand
-				? mix(textureGrad(sand_albedo, uv_micro, micro_dx, micro_dy).rgb, textureGrad(sand_albedo, uv_macro, macro_dx, macro_dy).rgb, 0.48) * sand_tint * 1.12
+				? mix(textureGrad(sand_albedo, uv_micro, micro_dx, micro_dy).rgb, textureGrad(sand_albedo, uv_macro, macro_dx, macro_dy).rgb, 0.48) / max(sand_tex_mean.rgb, vec3(0.02)) * sand_tint * sand_brightness
 				: mix(vec3(0.66, 0.54, 0.36), vec3(0.88, 0.76, 0.54), n_micro * 0.38 + n_patch * 0.34 + n_macro * 0.28);
 			float r = has_sand ? textureGrad(sand_roughness, uv_micro, micro_dx, micro_dy).r : (0.86 + n_micro * 0.08);
 			float ripple = cos(world_pos.x * 2.4 + world_pos.z * 1.3 + n_macro * 4.2) * 0.065 * detail_fade;

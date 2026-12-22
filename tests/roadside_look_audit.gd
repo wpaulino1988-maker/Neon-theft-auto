@@ -42,6 +42,20 @@ func _ready() -> void:
 				worst_metal = maxf(worst_metal, m.metallic)
 	_check(walls >= 3, "the pit stop has its walls (%d)" % walls)
 	_check(worst_metal <= 0.2, "pit stop walls are painted, not bare metal (metallic %.2f)" % worst_metal)
+	# The metal photo is dark green on average, so a paint colour on top of it stayed near black.
+	var photo := 0
+	var darkest := 1.0
+	for n in pit.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or mi.get_aabb().size.y < 4.0:
+			continue
+		var m := mi.get_active_material(0) as BaseMaterial3D
+		if m != null:
+			if m.albedo_texture != null and m.albedo_texture.resource_path.contains("metal_corrugated"):
+				photo += 1
+			darkest = minf(darkest, m.albedo_color.get_luminance())
+	_check(photo == 0, "pit stop walls don't carry the dark green metal photo (%d do)" % photo)
+	_check(darkest > 0.5, "pit stop walls are a light paint colour (luminance %.2f)" % darkest)
 
 	var front := 0
 	var back := 0
