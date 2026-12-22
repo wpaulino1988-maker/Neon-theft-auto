@@ -166,10 +166,10 @@ def text(s,c,height,m,side=0):
 
 def studio(name,view):
     scene.render.engine='CYCLES'
-    scene.cycles.samples=6
+    scene.cycles.samples=3 if far else 6
     scene.cycles.max_bounces=4
     scene.cycles.use_denoising=True
-    scene.render.resolution_percentage=100
+    scene.render.resolution_percentage=53 if far else 100
     scene.render.resolution_x=1100
     scene.render.resolution_y=850
     scene.world=bpy.data.worlds.new('Soft daylight')
@@ -206,6 +206,11 @@ def studio(name,view):
         scene.collection.objects.link(ob)
     bpy.ops.mesh.primitive_plane_add(size=scale*500,location=(0,0,lo.z-.002))
     bpy.context.object.data.materials.append(mat('Backdrop','97abb7',.81))
+    if module=='cosmos':
+        bpy.context.object.hide_render=True
+        bg.inputs[0].default_value=(.004,.012,.048,1)
+        for obj in scene.objects:
+            if obj.type=='LIGHT': obj.data.energy*=.48
     scene.render.filepath=str(dest/'Renders'/(name+'.png'))
     bpy.ops.render.render(write_still=True)
 
@@ -217,6 +222,12 @@ def build(name,fn,view=(.85,-1,.47)):
     fn()
     flush()
     bpy.context.view_layer.update()
+    if far and name not in street_names:
+        simplify(name)
+    if module in {'edge','cosmos'} or name in street_names or name in repeat_names or name in {'Bank-front','Mini-sub','Jet-ski'}:
+        pack_prop(name)
+        labels=[o for o in scene.objects if o.type=='FONT']
+        for o in labels: o.data.materials[0]=labels[0].data.materials[0]
     if name=='Traffic-light':
         for o in scene.objects:
             if o.name.endswith(' lens'):
@@ -238,6 +249,7 @@ def build(name,fn,view=(.85,-1,.47)):
         if area.type=='VIEW_3D':
             area.spaces.active.shading.color_type='MATERIAL'
             area.spaces.active.region_3d.view_distance=max(max(o.dimensions) for o in scene.objects)*1.8
+    if far: name+='-far'
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(dest/'Blender'/(name+'.blend')),compress=True)
     bpy.ops.export_scene.gltf(filepath=str(dest/'GLB'/(name+'.glb')),export_format='GLB',export_yup=True,export_apply=True)
@@ -246,5 +258,9 @@ def build(name,fn,view=(.85,-1,.47)):
     print('RENDER',name,flush=True)
 
 module = args.pop(1)
+far=module.endswith('-far')
+module=module.removesuffix('-far')
+finish=Path(__file__).with_name('finish.py')
+exec(compile(finish.read_text(encoding='utf8'),str(finish),'exec'))
 source = Path(__file__).with_name(module+'.py')
 exec(compile(source.read_text(encoding='utf8'),str(source),'exec'))
