@@ -10,6 +10,9 @@ extends Node3D
 ##  BUMP      the slope changes more than BUMP_D2 within 1 m: a sharp ridge or dip a car hops on.
 ##  ACROSS    the surface 1.2 m to either side of the lane centre differs more than ACROSS_M:
 ##            a seam, ridge or rut across the lane.
+##  GRADE     the road's own grade changes more than GRADE_CHANGE within GRADE_SPAN_M, as where a
+##            climb runs straight into a flat junction or a bridge end: a crest that throws a
+##            car or a dip that shakes it (lead dev's drive stage found these, 2026-12-22).
 ##  OBSTACLE  something solid that is not road or ground (rail, tree, rock, prop, wall) stands in
 ##            a car-sized box over the lane, 0.35 to 1.4 m above the surface.
 ##
@@ -27,6 +30,8 @@ const SAMPLE_M := 0.5
 const BOX_EVERY_M := 2.0
 const HOLE_M := 1.0
 const POKE_M := 0.06
+const GRADE_CHANGE := 0.12 # rise per metre: 0.12 is about 7 degrees
+const GRADE_SPAN_M := 2.0
 
 const HOLE_KNOWN := 0
 const POKE_KNOWN := 0
@@ -34,6 +39,7 @@ const STEP_KNOWN := 0
 const BUMP_KNOWN := 0
 const ACROSS_KNOWN := 2 # the lane edge by the Runway Approach Pit Stop and on west_canyon_rd by the hangar (2026-12-22)
 const OBSTACLE_KNOWN := 0
+const GRADE_KNOWN := 32 # crests and dips where a climb meets a flat junction or a bridge end, both directions (2026-12-22): to be eased
 
 var _failures := 0
 var _checks := 0
@@ -42,7 +48,7 @@ var _space: PhysicsDirectSpaceState3D
 var _graph: RoadGraph
 var _box := BoxShape3D.new()
 var _class_cache := {}
-var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": []}
+var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": [], "GRADE": []}
 var _samples := 0
 
 
@@ -71,7 +77,7 @@ func _ready() -> void:
 			_sweep(lane, String(e.source_road_id))
 	for nid: Variant in _graph.nodes:
 		_sweep_turns(_graph.nodes[nid] as RoadGraph.RoadNode)
-	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN}
+	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN, "GRADE": GRADE_KNOWN}
 	print("[SURFACE] %d lane samples on %d roads and %d junctions" % [_samples, _graph.edges.size(), _graph.nodes.size()])
 	for g: String in _found:
 		_report(g, _found[g], int(known[g]))
@@ -109,7 +115,8 @@ static func place_name(p: Vector3) -> String:
 			bd = d
 			best = "near %s" % str(poi.get("name", "?"))
 	if best == "":
-		best = "in %s" % PedestrianManager.district_id_at(p)
+		var d := PedestrianManager.district_id_at(p)
+		best = "in %s" % (d if d != "" else "open country")
 	return best
 
 
@@ -146,6 +153,17 @@ func _sweep(lane: PackedVector3Array, road: String) -> void:
 			var hit := _obstacle(Vector3(p.x, y, p.z), dir)
 			if hit != "":
 				_found["OBSTACLE"].append([1.0, p, "%s (%s)" % [road, hit]])
+	# Grade over 1 m, compared with the grade GRADE_SPAN_M further on.
+	var n1 := int(round(1.0 / SAMPLE_M))
+	var n2 := int(round(GRADE_SPAN_M / SAMPLE_M))
+	for i in range(0, pts.size() - n1 - n2):
+		var j := i + n2
+		if is_nan(ys[i]) or is_nan(ys[i + n1]) or is_nan(ys[j]) or is_nan(ys[j + n1]):
+			continue
+		var g0 := (ys[i + n1] - ys[i]) / 1.0
+		var g1 := (ys[j + n1] - ys[j]) / 1.0
+		if absf(g1 - g0) > GRADE_CHANGE:
+			_found["GRADE"].append([g1 - g0, pts[i + n1], road])
 	for i in range(1, pts.size()):
 		if is_nan(ys[i]) or is_nan(ys[i - 1]):
 			continue
