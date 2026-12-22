@@ -520,7 +520,7 @@ const GRADE_EASE_MAX_DROP_M := 0.0 # and never sinks in a cutting: the bank wall
 const GRADE_EASE_MAX_DROP_FILL_M := 0.8 # but where the road stands on fill above the ground it may sink this far,
 const GRADE_EASE_FILL_CLEAR_M := 1.0 # keeping this much over the ground under its centre and edges (crests by a flat junction)
 const GRADE_EASE_HIGH_SHIFT_M := 2.0 # a road standing this high or more over the ground (over a cove) may rise twice as far:
-const GRADE_EASE_HIGH_OVER_M := 3.0 # there is no bank beside it to outgrow (coast road dip by the cove, -268, -669)
+const GRADE_EASE_HIGH_OVER_M := 1.0 # there is no bank beside it to outgrow (coast road dip by the cove, -268, -669)
 
 static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, closed_loop: bool, ground := PackedFloat32Array()) -> void:
 	var n := pts.size()
@@ -576,6 +576,57 @@ static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, clo
 				weight += 1.0
 			pts[i].y = clampf(lerpf(pts[i].y, target / weight, 0.5), floor_y[i], ceil_y[i])
 			moved = true
+		if closed_loop:
+			pts[last].y = pts[0].y
+		if not moved:
+			break
+	_limit_bends(pts, pinned, closed_loop, floor_y, ceil_y)
+
+
+## The halfway moves above even a profile out into straight runs, which leaves the whole
+## bend on a pinned sample and the one beside it. This pass caps each bend at GRADE_BEND_MAX
+## by moving the free sample, which pushes the excess on to its neighbours, so a crest off a
+## flat junction becomes a rounded curve over several samples (Northgate link, -203, -481).
+const GRADE_BEND_MAX := 0.09
+const GRADE_BEND_PASSES := 80
+
+static func _limit_bends(pts: Array[Vector3], pinned: PackedByteArray, closed_loop: bool, floor_y: PackedFloat32Array, ceil_y: PackedFloat32Array) -> void:
+	var n := pts.size()
+	var last := n - 1
+	for _pass in GRADE_BEND_PASSES:
+		var moved := false
+		for i in range(0 if closed_loop else 1, last):
+			if pinned.size() == n and pinned[i] == 1:
+				continue
+			var ip := (i - 1 + last) % last if closed_loop else i - 1
+			var inx := (i + 1) % last if closed_loop else i + 1
+			var d0 := Vector2(pts[i].x - pts[ip].x, pts[i].z - pts[ip].z).length()
+			var d1 := Vector2(pts[inx].x - pts[i].x, pts[inx].z - pts[i].z).length()
+			if d0 < 0.05 or d1 < 0.05:
+				continue
+			var g0 := (pts[i].y - pts[ip].y) / d0
+			var g1 := (pts[inx].y - pts[i].y) / d1
+			var bend := g1 - g0
+			var delta := 0.0
+			if absf(bend) > GRADE_BEND_MAX:
+				delta = (bend - signf(bend) * GRADE_BEND_MAX) / (1.0 / d0 + 1.0 / d1)
+			# A pinned neighbour can't move: its bend is eased from this side.
+			for side: int in [-1, 1]:
+				var j := ip if side < 0 else inx
+				if delta != 0.0 or not (pinned.size() == n and pinned[j] == 1):
+					continue
+				var dj := d0 if side < 0 else d1
+				var g_in := g0 if side < 0 else g1
+				var g_out := (_carry(pts, pinned, j, i, side, n, closed_loop) - pts[j].y) / dj * float(-side)
+				var bj := (g_in - g_out) * float(-side)
+				if absf(bj) > GRADE_BEND_MAX:
+					delta = -(bj - signf(bj) * GRADE_BEND_MAX) * dj
+			if absf(delta) < 0.002:
+				continue
+			var y := clampf(pts[i].y + delta * 0.5, floor_y[i], ceil_y[i])
+			if absf(y - pts[i].y) > 0.001:
+				pts[i].y = y
+				moved = true
 		if closed_loop:
 			pts[last].y = pts[0].y
 		if not moved:
