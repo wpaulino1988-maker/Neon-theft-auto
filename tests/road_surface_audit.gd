@@ -14,6 +14,8 @@ extends Node3D
 ##  GRADE     the road's own grade changes more than GRADE_CHANGE within GRADE_SPAN_M, as where a
 ##            climb runs straight into a flat junction or a bridge end: a crest that throws a
 ##            car or a dip that shakes it (lead dev's drive stage found these, 2026-12-22).
+##  PATHEND   past the end of a footpath outside Downtown (raised over the grass), the ground falls
+##            more than PATHEND_M in 0.5 m: a lip a car hops (PC demo play, 2026-12-22).
 ##  OBSTACLE  something solid that is not road or ground (rail, tree, rock, prop, wall) stands in
 ##            a car-sized box over the lane, 0.35 to 1.4 m above the surface.
 ##
@@ -31,6 +33,7 @@ const SAMPLE_M := 0.5
 const BOX_EVERY_M := 2.0
 const HOLE_M := 1.0
 const POKE_M := 0.06
+const PATHEND_M := 0.15
 const GRADE_CHANGE := 0.12 # rise per metre: 0.12 is about 7 degrees
 const GRADE_SPAN_M := 2.0
 
@@ -41,6 +44,7 @@ const BUMP_KNOWN := 0
 const ACROSS_KNOWN := 2 # the lane edge by the Runway Approach Pit Stop and on west_canyon_rd by the hangar (2026-12-22)
 const OBSTACLE_KNOWN := 0
 const OFFROAD_KNOWN := 0
+const PATHEND_KNOWN := 0
 const GRADE_KNOWN := 26 # crests and dips where a climb meets a flat junction or a bridge end, both directions (32 on 2026-12-22; RoadSpline3D eases dips and approaches)
 
 var _failures := 0
@@ -50,7 +54,7 @@ var _space: PhysicsDirectSpaceState3D
 var _graph: RoadGraph
 var _box := BoxShape3D.new()
 var _class_cache := {}
-var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": [], "GRADE": [], "OFFROAD": []}
+var _found := {"HOLE": [], "POKE": [], "STEP": [], "BUMP": [], "ACROSS": [], "OBSTACLE": [], "GRADE": [], "OFFROAD": [], "PATHEND": []}
 var _samples := 0
 
 
@@ -79,7 +83,15 @@ func _ready() -> void:
 			_sweep(lane, String(e.source_road_id))
 	for nid: Variant in _graph.nodes:
 		_sweep_turns(_graph.nodes[nid] as RoadGraph.RoadNode)
-	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN, "GRADE": GRADE_KNOWN, "OFFROAD": OFFROAD_KNOWN}
+	var paths := 0
+	for d in world.get_node("Districts").get_children():
+		if d is DistrictChunk3D and (d as DistrictChunk3D).district_id != "downtown" and not (d as DistrictChunk3D).free_footpaths:
+			for fp: PackedVector3Array in (d as DistrictChunk3D).footpaths:
+				paths += 1
+				_path_end(fp[0], fp[1])
+				_path_end(fp[1], fp[0])
+	print("[SURFACE] %d footpaths checked at both ends" % paths)
+	var known := {"HOLE": HOLE_KNOWN, "POKE": POKE_KNOWN, "STEP": STEP_KNOWN, "BUMP": BUMP_KNOWN, "ACROSS": ACROSS_KNOWN, "OBSTACLE": OBSTACLE_KNOWN, "GRADE": GRADE_KNOWN, "OFFROAD": OFFROAD_KNOWN, "PATHEND": PATHEND_KNOWN}
 	print("[SURFACE] %d lane samples on %d roads and %d junctions" % [_samples, _graph.edges.size(), _graph.nodes.size()])
 	for g: String in _found:
 		_report(g, _found[g], int(known[g]))
@@ -180,6 +192,30 @@ func _sweep(lane: PackedVector3Array, road: String) -> void:
 			var d2 := (ys[i] - 2.0 * ys[i - 1] + ys[i - 2]) - (pts[i].y - 2.0 * pts[i - 1].y + pts[i - 2].y)
 			if absf(d2) > BUMP_D2:
 				_found["BUMP"].append([d2, pts[i - 1], road])
+
+
+## Walks out past the footpath end `e` (coming from `from`) and reports the worst fall in 0.5 m.
+func _path_end(e: Vector3, from: Vector3) -> void:
+	var u := (e - from) * Vector3(1, 0, 1)
+	if u.length_squared() < 0.01:
+		return
+	u = u.normalized()
+	var prev := NAN
+	var worst := 0.0
+	var at := e
+	for k in 10:
+		var p := e + u * (float(k) * 0.5 - 0.5)
+		var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 2.0, p + Vector3.DOWN * 3.0, PhysicsLayers.WORLD_SOLID))
+		if hit.is_empty():
+			prev = NAN
+			continue
+		var y := (hit["position"] as Vector3).y
+		if not is_nan(prev) and prev - y > worst and _classify(hit["collider"] as Object) != "road":
+			worst = prev - y
+			at = p
+		prev = y
+	if worst > PATHEND_M:
+		_found["PATHEND"].append([-worst, at, "footpath"])
 
 
 ## Turn paths through a junction: each lane arriving at the node to each lane leaving it on
