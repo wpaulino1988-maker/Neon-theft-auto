@@ -351,7 +351,10 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 		var k := maxi(idx - 2, 0)
 		var dist := 0.0
 		var max_turn := 0.0
-		while k + 1 < end_i and dist < 50.0:
+		# Look as far ahead as it takes to brake for it: 50 m was too short at 120 km/h in the
+		# wet, so the fast sports car reached city_ave_490's last bend at 80 km/h (2026-12-22).
+		var brake_look := maxf(50.0, spd * spd / (2.0 * (4.0 if _wet > 0.5 else 6.0)) + 15.0)
+		while k + 1 < end_i and dist < brake_look:
 			var d0 := (pts[k + 1] - pts[k]).slide(Vector3.UP)
 			var d1 := (pts[k + 2] - pts[k + 1]).slide(Vector3.UP) if k + 2 <= end_i else d0
 			var seg := d0.length()
@@ -363,6 +366,11 @@ func _drive(model: String, lane: Dictionary, case: String) -> void:
 		if max_turn > 0.0001:
 			target = minf(target, sqrt(lat_a / max_turn))
 		target = maxf(target, 5.0)
+		# Off the lane line (a start on a bend leaves the car up to 5 m off it): rejoin slowly.
+		# At full throttle the aim-ahead steering crossed the lane and ran 4 m off the far side
+		# (harbor_bayfront_rd, wet bike and sports car, 2026-12-22).
+		if absf(lat) > 1.5:
+			target = minf(target, 8.0)
 		braking = 20 if spd > target + 2.5 else maxi(braking - 1, 0) # the brake's effect lingers a little
 		_throttle(spd, target)
 	_release_all()
