@@ -14,6 +14,11 @@ const FLANGE_DROP_M: float = 0.65
 const STOP_LINE_WIDTH_M: float = 0.45
 const STOP_LINE_Y_BIAS: float = 0.018
 const MIN_APRON_NORMAL_Y: float = 0.85
+## A corner edge whose ground lies further below than the flange reaches gets a wider, visible
+## slope down to the ground instead (junction aprons above the next road's falling shoulder).
+const DEEP_FLANGE_SLOPE: float = 0.5 # metres down per metre out
+const DEEP_FLANGE_MAX_W: float = 4.0
+const DEEP_FLANGE_SINK_M: float = 0.05 # the foot tucks just under the ground
 
 var _stop_line_mat: StandardMaterial3D = null
 ## Outline of every pad (road plan 2026-12-22, Task 3): node id -> ring of {pos: Vector3,
@@ -29,7 +34,8 @@ const FILLET_MAX_TURN_DEG := 150.0 # joints that bend more than 30 degrees get a
 func rebuild_junctions(
 	graph: RoadGraph,
 	junction_material: Material,
-	trimmed_edge_boundaries: Dictionary = {}
+	trimmed_edge_boundaries: Dictionary = {},
+	terrain: IslandTerrain3D = null
 ) -> void:
 	for child: Node in get_children():
 		child.queue_free()
@@ -111,8 +117,12 @@ func rebuild_junctions(
 		_register_edge(edge_map, a, b, tri_center)
 		_register_edge(edge_map, b, c, tri_center)
 		_register_edge(edge_map, c, a, tri_center)
-	for edge_var: Variant in edge_map.values():
-		var ed: Dictionary = edge_var as Dictionary
+	var corners := _corner_edge_keys()
+	var slope_st := SurfaceTool.new()
+	slope_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var slopes := 0
+	for key_var: Variant in edge_map.keys():
+		var ed: Dictionary = edge_map[key_var] as Dictionary
 		if int(ed["count"]) != 1:
 			continue
 		var ea: Vector3 = ed["a"] as Vector3
@@ -126,12 +136,30 @@ func rebuild_junctions(
 		var out_n: Vector3 = out_dir.normalized()
 		var fa: Vector3 = ea + out_n * FLANGE_WIDTH_M + Vector3(0.0, -FLANGE_DROP_M, 0.0)
 		var fb: Vector3 = eb + out_n * FLANGE_WIDTH_M + Vector3(0.0, -FLANGE_DROP_M, 0.0)
+		if terrain != null and corners.has(key_var):
+			var da := _deep_flange_foot(ea, out_n, terrain)
+			var db := _deep_flange_foot(eb, out_n, terrain)
+			if da.is_finite() or db.is_finite():
+				fa = da if da.is_finite() else fa
+				fb = db if db.is_finite() else fb
+				_push_tri_world_uv(slope_st, ea, fa, eb)
+				_push_tri_world_uv(slope_st, eb, fa, fb)
+				slopes += 1
 		_append_oriented_tri(shell_faces, ea, eb, fa, Vector3.UP + out_n)
 		_append_oriented_tri(shell_faces, fa, eb, fb, Vector3.UP + out_n)
 		_append_oriented_tri(shell_faces, fa, fb, fa + deck_drop, out_n)
 		_append_oriented_tri(shell_faces, fb, fb + deck_drop, fa + deck_drop, out_n)
 		_append_oriented_tri(shell_faces, ea + deck_drop, eb + deck_drop, fa + deck_drop, Vector3.DOWN)
 		_append_oriented_tri(shell_faces, fa + deck_drop, eb + deck_drop, fb + deck_drop, Vector3.DOWN)
+	if slopes > 0:
+		slope_st.generate_normals()
+		var slope_mi := MeshInstance3D.new()
+		slope_mi.name = &"RoadJunctionSlopes"
+		slope_mi.mesh = slope_st.commit()
+		slope_mi.material_override = junction_material
+		slope_mi.visibility_range_end = cull_dist
+		slope_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(slope_mi)
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
 	shape.backface_collision = false
 	shape.set_faces(shell_faces)
@@ -238,6 +266,37 @@ func _emit_node_apron(
 		collider_faces.append(v0 + col_drop)
 		collider_faces.append(v1 + col_drop)
 		collider_faces.append(v2 + col_drop)
+
+
+## Edge keys (as _register_edge makes them) of every pad edge between two roads' mouths and
+## every fillet's outer edge: the edges that face open ground rather than a road.
+func _corner_edge_keys() -> Dictionary:
+	var keys := {}
+	var probe := {}
+	for ring: Array in pad_rings.values():
+		for i in ring.size():
+			var va: Dictionary = ring[i]
+			var vb: Dictionary = ring[(i + 1) % ring.size()]
+			if va["eid"] != vb["eid"]:
+				_register_edge(probe, va["pos"] as Vector3, vb["pos"] as Vector3, Vector3.ZERO)
+	for tri: PackedVector3Array in fillet_outlines:
+		_register_edge(probe, tri[1], tri[2], Vector3.ZERO)
+	for k: Variant in probe.keys():
+		keys[k] = true
+	return keys
+
+
+## Where a corner edge's slope should end when the ground lies deeper than the flange reaches:
+## out at DEEP_FLANGE_SLOPE, just under the ground. Vector3.INF when the plain flange will do.
+static func _deep_flange_foot(e: Vector3, out_n: Vector3, terrain: IslandTerrain3D) -> Vector3:
+	var near := e + out_n * FLANGE_WIDTH_M
+	var drop := e.y - terrain.sample_height(near.x, near.z)
+	if drop <= FLANGE_DROP_M + 0.1:
+		return Vector3.INF
+	var w := clampf(drop / DEEP_FLANGE_SLOPE, FLANGE_WIDTH_M, DEEP_FLANGE_MAX_W)
+	var foot := e + out_n * w
+	foot.y = minf(terrain.sample_height(foot.x, foot.z) - DEEP_FLANGE_SINK_M, e.y - FLANGE_DROP_M)
+	return foot
 
 
 func _emit_corner_fillet(graph: RoadGraph, node: RoadGraph.RoadNode, pad_st: SurfaceTool, collider_faces: PackedVector3Array) -> void:

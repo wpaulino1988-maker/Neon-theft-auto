@@ -806,7 +806,7 @@ func _build_road_graph() -> void:
 		jb = RoadJunctionBuilder.new()
 		jb.name = "RoadJunctions"
 		_roads_root.add_child(jb)
-	jb.rebuild_junctions(graph, Build.junction_road_mat())
+	jb.rebuild_junctions(graph, Build.junction_road_mat(), {}, get_node_or_null("IslandTerrain3D") as IslandTerrain3D)
 
 func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 		closed: bool, guardrails: bool, interval := 7.5, conform := true, trim_start := 0.0) -> void:
