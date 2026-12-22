@@ -70,7 +70,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 | 4.3 Talk animations | Needs 2.3 | |
 | 5.0 Medium for real target cards | Medium's 75% resolution with FSR 1 was sized for Will's laptop; raise it for RTX 3050 / RX 6600 | Measured as in the 1 gate |
 | 5.1, 5.2 The look | FSR 2, sun and sky retune, half-res SSAO/SSIL, reflection probes; one material standard, clear-coat paint, puddles | Each is a decision for Will with before and after pictures |
-| 6.1 More jobs | Taxi, tow, street race, heist prep on `JobDirector` | A `-Stage Playtest` leg each |
+| 6.1 More jobs | Taxi, tow, street race, heist prep on `JobDirector`. [Plan](docs/superpowers/plans/2026-12-22-more-jobs.md) written 2026-12-22, waits for Will's go and his six choices | A headless test each, then a `-Stage Playtest` leg each |
 | 6.2 Full playtest | Will plays 20 minutes, day and night | His notes become the next round |
 
 ## 5. How the recent systems work
@@ -180,6 +180,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 ## 7. Decisions waiting for Will
 
+- More jobs (milestone 6.1): six choices at the end of [the plan](docs/superpowers/plans/2026-12-22-more-jobs.md) (which jobs first, taxi fares, street race risk, tow hitch, heist and police, pay). Lead dev's picks: taxi and street race first, distance plus a smooth-driving tip, a star only for a crash in sight, a short stiff hitch, the lock-up refuses a car with stars, pay in today's band with the heist at about 1,500.
 - Demo traffic: the demo runs its own 35% traffic (about 8 cars by day, 6 at dusk) so there is a car to carjack at the lights; your own setting (5% in your settings file) comes back when you load a slot or start a new game and is never overwritten. If the FPS gate misses 60 in the demo, lower `TRAFFIC_DENSITY` in `core/demo/demo_director.gd` first.
 - Demo light: the demo runs in clear weather (Will's pick: dusk and dry). Sunset haze is also dry and is what the standard look review uses for dusk. `tools\look_review.cmd -Set demo` shows both at 17:54; lead dev's pick is to keep clear unless the haze pictures look better to Will.
 - Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
