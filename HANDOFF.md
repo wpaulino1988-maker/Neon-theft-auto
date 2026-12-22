@@ -2,6 +2,14 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
+## 0. Who's working on what (2026-12-22)
+
+- **Lead dev (cloud):** speedboat at the South Beach jetty, player start point; then the road leftovers (Highlands corner, junction apron edges) after the Wednesday 2 AM credit reset.
+- **NPC agent (cloud):** walkers, traffic drivers, witnesses, pedestrian lines (NPC plan Tasks 3 to 7).
+- **PC session (Will's PC):** police pursuit and sight (combined fix `6139ccf`), and playing landed fixes in the real window.
+
+Rules: one owner for each job. Pull and read this list before starting anything. A bug found in someone else's area goes to its owner, not fixed by you. New jobs are given out by the coordinating chat, which updates the owners here. Each session removes its own line when done.
+
 ## 1. Orientation
 
 - **Game:** open-world driving and crime game for Windows. Godot 4.7.2, Forward+, Jolt, strictly typed GDScript, one 2.4 km island. Owner and tester: **Will**, with a PS4 controller.
