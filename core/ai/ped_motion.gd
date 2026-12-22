@@ -1,0 +1,95 @@
+class_name PedMotion
+extends RefCounted
+## One movement step for a PedestrianAgent, shared by both AI LOD tiers so a new
+## behaviour state is written once (the agent decides direction and speed, this moves it).
+## Near (LOD 0): parked-car avoidance, CharacterBody3D physics, gait animation.
+## Far (LOD 1): ticked at 5-10 Hz, moved by position with a floor probe, no collider.
+
+const AVOID_INTERVAL_S := 0.1
+const TURN_RATE := 8.0
+const GRAVITY := 18.0
+const FAR_FLOOR_MIN_Y := 0.7
+
+
+static func step_near(a: PedestrianAgent, dir_in: Vector3, spd: float, delta: float) -> void:
+	var dir := dir_in
+	if dir.length_squared() > 0.01:
+		dir = dir.normalized()
+		a._avoid_accum += delta
+		if a._avoid_accum >= AVOID_INTERVAL_S:
+			a._avoid_accum = 0.0
+			a._cached_avoid_vec = a._compute_parked_vehicle_avoidance(dir) + a.separation_push
+			a._avoid_steer_ok = true
+			if a.is_civilian and a._cached_avoid_vec.length_squared() > 0.001:
+				# Calm civilians keep to the pavement: a dodge may not step off it,
+				# but one already off the pavement may still walk round the car,
+				# as long as the dodge doesn't put them on the road.
+				var probe := a.global_position + (dir + a._cached_avoid_vec).normalized() * 0.65
+				a._avoid_steer_ok = a.on_crossing() or WorldRegistry.is_paved_walk_spot(probe) or (
+						not WorldRegistry.is_paved_walk_spot(a.global_position) and not WorldRegistry.is_point_on_road(probe, 0.0))
+		if a._cached_avoid_vec.length_squared() > 0.001:
+			var steered := (dir + a._cached_avoid_vec).normalized()
+			if not a.is_civilian or a._flee_timer > 0.0 or a._dodge_timer > 0.0 or a._avoid_steer_ok:
+				dir = steered
+		a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_RATE * delta))
+
+	a.velocity.x = dir.x * spd
+	a.velocity.z = dir.z * spd
+	a.velocity.y = 0.0 if a.is_on_floor() else a.velocity.y - GRAVITY * delta
+	a.move_and_slide()
+	_animate(a, delta)
+
+
+static func _animate(a: PedestrianAgent, delta: float) -> void:
+	if a._visual == null:
+		return
+	# Drive cadence from actual horizontal travel so blocked walkers idle.
+	var travel := a.get_position_delta()
+	var distance := Vector2(travel.x, travel.z).length()
+	var actual := distance / maxf(delta, 0.001)
+	var stride := 3.1 if actual > 4.6 else (2.65 if actual > 2.4 else 1.78)
+	a._phase = fposmod(a._phase + TAU * (distance / stride if actual > 0.15 else delta * 0.4), TAU)
+	a._anim_elapsed += delta
+	var d2 := (a.global_position.distance_squared_to(GameSession.active_pawn.global_position) if is_instance_valid(GameSession.active_pawn) else 0.0)
+	var is_low := SettingsManager.get_effective_quality() == "low"
+	var max_anim_sq := (45.0 * 45.0) if is_low else (75.0 * 75.0)
+	var full_anim_sq := (28.0 * 28.0) if is_low else (45.0 * 45.0)
+	if d2 <= max_anim_sq:
+		a._anim_tick = (a._anim_tick + 1) % 2
+		if d2 <= full_anim_sq or a._anim_tick == 0:
+			if a._reaction_left > 0.0:
+				Human.animate_once(a._visual, a._reaction, 1.0 - a._reaction_left / PedestrianAgent.REACTION_SECONDS, a._anim_elapsed)
+			elif not a.hold_pose.is_empty() and actual < 0.3:
+				Human.animate_once(a._visual, a.hold_pose, fposmod(a._anim_elapsed_total * 0.5, 1.0), a._anim_elapsed)
+			else:
+				Human.animate_pedestrian(a._visual, a._phase, actual, a._formal_walk, a._anim_elapsed)
+			a._anim_elapsed = 0.0
+
+
+## Far tier: move by position along dir, following the walk floor. Returns false when the
+## walker could not move (no floor ahead).
+static func step_far(a: PedestrianAgent, dir_in: Vector3, spd: float, dt: float) -> bool:
+	if dir_in.length_squared() <= 0.01:
+		return true
+	var dir := dir_in.normalized()
+	a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_RATE * dt))
+	var nx: float = a.global_position.x + dir.x * spd * dt
+	var nz: float = a.global_position.z + dir.z * spd * dt
+	var ny: float = a.global_position.y
+	if a.is_civilian and a._state == PedestrianAgent.PedState.PATROL and a._flee_timer <= 0.0 and not a.on_crossing():
+		var floor_point := WorldRegistry.walk_floor(Vector3(nx, a.global_position.y, nz))
+		if not floor_point.is_finite():
+			a._target = a.global_position
+			return false
+		ny = floor_point.y + 0.03
+	else:
+		# Fleeing pedestrians, people on a crossing and officers also need a solid floor.
+		# Terrain height alone is below sidewalks and bridge decks.
+		var origin := Vector3(nx, ny, nz)
+		var ground := a.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			origin + Vector3.UP * 0.55, origin - Vector3.UP * 1.25, PhysicsLayers.WORLD_SOLID))
+		if ground.is_empty() or (ground.position as Vector3).y < FAR_FLOOR_MIN_Y:
+			return false
+		ny = (ground.position as Vector3).y + 0.03
+	a.global_position = Vector3(nx, ny, nz)
+	return true

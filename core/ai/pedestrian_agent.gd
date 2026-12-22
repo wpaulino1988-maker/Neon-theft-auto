@@ -73,6 +73,14 @@ var _spot_timer: float = 0.0
 var _spot_cooldown: float = 0.0
 var _spot_target: Node3D = null
 var _phone_mesh: MeshInstance3D = null
+## Movement chosen this tick by _decide_motion, applied by PedMotion.
+var _m_dir := Vector3.ZERO
+var _m_spd := 0.0
+var _anim_elapsed_total := 0.0
+## Neighbour push from PedestrianManager's shared scan (personal space).
+var separation_push := Vector3.ZERO
+## Clip played while standing (lean, talk, phone...); empty = idle.
+var hold_pose: Array = []
 
 
 func _ready() -> void:
@@ -187,6 +195,10 @@ func reset_pooled_state() -> void:
 	_cw_blocked = false
 	_flee_timer = 0.0
 	_flee_from = Vector3.ZERO
+	_m_dir = Vector3.ZERO
+	_m_spd = 0.0
+	separation_push = Vector3.ZERO
+	hold_pose = []
 	hurry = 1.0
 	has_pursuit_target = false
 	pursuit_target = Vector3.ZERO
@@ -219,6 +231,11 @@ var _retarget_wait := 0.0
 
 ## Dry, inside a town district's built-up area, and not far from where this
 ## pedestrian spawned (sidewalk walks used to chain across the map).
+## True while walking a planned crossing (set by later tasks).
+func on_crossing() -> bool:
+	return false
+
+
 func _is_walkable_target(p: Vector3) -> bool:
 	if Vector2(p.x - _home.x, p.z - _home.z).length() > MAX_WANDER_FROM_HOME_M:
 		return false
@@ -619,6 +636,7 @@ func _physics_process(delta: float) -> void:
 	# gravity for a walker before that shape has actually been enabled.
 	if _ai_lod == 0 and _col != null and _col.disabled:
 		return
+	_anim_elapsed_total += delta
 
 	if _ai_lod == 1:
 		_lod_accum += delta
@@ -627,55 +645,8 @@ func _physics_process(delta: float) -> void:
 			return
 		var dt: float = _lod_accum
 		_lod_accum = 0.0
-		var dir1: Vector3 = Vector3.ZERO
-		var spd1: float = _walk_speed * hurry
-		if not is_civilian and has_pursuit_target:
-			var to_p1 := pursuit_target - global_position
-			to_p1.y = 0.0
-			if to_p1.length_squared() > standoff_distance() * standoff_distance():
-				dir1 = to_p1
-				spd1 = 4.2
-			else:
-				spd1 = 0.0
-				if to_p1.length_squared() > 0.01:
-					rotation.y = lerp_angle(rotation.y, atan2(to_p1.x, to_p1.z), minf(1.0, 8.0 * dt))
-		elif _flee_timer > 0.0:
-			_flee_timer -= dt
-			dir1 = global_position - _flee_from
-			dir1.y = 0.0
-			spd1 = 4.9
-		else:
-			_state = PedState.PATROL
-			dir1 = _target - global_position
-			dir1.y = 0.0
-			if dir1.length_squared() < 4.0:
-				_retarget_wait -= dt
-				if _retarget_wait <= 0.0:
-					_pick_next_target()
-					_retarget_wait = 1.5 if _target == global_position else 0.0
-				return
-		if dir1.length_squared() > 0.01:
-			dir1 = dir1.normalized()
-			rotation.y = lerp_angle(rotation.y, atan2(dir1.x, dir1.z), minf(1.0, 8.0 * dt))
-			var nx: float = global_position.x + dir1.x * spd1 * dt
-			var nz: float = global_position.z + dir1.z * spd1 * dt
-			var ny: float = global_position.y
-			if is_civilian and _state == PedState.PATROL and _flee_timer <= 0.0:
-				var floor_point := WorldRegistry.walk_floor(Vector3(nx, global_position.y, nz))
-				if not floor_point.is_finite():
-					_target = global_position
-					return
-				ny = floor_point.y + 0.03
-			else:
-				# Fleeing pedestrians and officers also need a solid floor.
-				# Terrain height alone is below sidewalks and bridge decks.
-				var origin := Vector3(nx, ny, nz)
-				var ground := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-					origin + Vector3.UP * 0.55, origin - Vector3.UP * 1.25, PhysicsLayers.WORLD_SOLID))
-				if ground.is_empty() or (ground.position as Vector3).y < 0.7:
-					return
-				ny = (ground.position as Vector3).y + 0.03
-			global_position = Vector3(nx, ny, nz)
+		if _decide_motion(dt, false):
+			PedMotion.step_far(self, _m_dir, _m_spd, dt)
 		return
 
 	# Throttled ~5 Hz oncoming vehicle check at LOD 0
@@ -686,116 +657,84 @@ func _physics_process(delta: float) -> void:
 		_threat_accum = 0.0
 		_check_oncoming_vehicles()
 		_check_car_spotter()
+	_decide_motion(delta, true)
+	PedMotion.step_near(self, _m_dir, _m_spd, delta)
 
-	var dir := Vector3.ZERO
-	var spd := _walk_speed * hurry
-	if _dodge_timer > 0.0:
-		_dodge_timer = maxf(0.0, _dodge_timer - delta)
-		dir = _dodge_dir
-		spd = 6.8
+
+## Direction and speed for this tick, written to _m_dir and _m_spd (no allocation).
+## Both LOD tiers call it; near-only states (dodging, filming, crosswalk waits) are
+## skipped at the far tier. Returns false when the walker should not move this tick.
+func _decide_motion(dt: float, near: bool) -> bool:
+	_m_dir = Vector3.ZERO
+	_m_spd = _walk_speed * hurry
+	if near and _dodge_timer > 0.0:
+		_dodge_timer = maxf(0.0, _dodge_timer - dt)
+		_m_dir = _dodge_dir
+		_m_spd = 6.8
 	elif not is_civilian and has_pursuit_target:
 		var to_p := pursuit_target - global_position
 		to_p.y = 0.0
 		if to_p.length_squared() > standoff_distance() * standoff_distance():
-			dir = to_p
-			spd = 4.2
+			_m_dir = to_p
+			_m_spd = 4.2
 		else:
-			spd = 0.0
+			_m_spd = 0.0
 			if to_p.length_squared() > 0.01:
-				rotation.y = lerp_angle(rotation.y, atan2(to_p.x, to_p.z), minf(1.0, 8.0 * delta))
+				rotation.y = lerp_angle(rotation.y, atan2(to_p.x, to_p.z), minf(1.0, 8.0 * dt))
 	elif _flee_timer > 0.0:
-		_flee_timer -= delta
-		dir = global_position - _flee_from
-		dir.y = 0.0
-		spd = 4.9
-	elif _spot_timer > 0.0:
-		_spot_timer = maxf(0.0, _spot_timer - delta)
-		spd = 0.0
-		dir = Vector3.ZERO
+		_flee_timer -= dt
+		_m_dir = global_position - _flee_from
+		_m_dir.y = 0.0
+		_m_spd = 4.9
+	elif near and _spot_timer > 0.0:
+		_spot_timer = maxf(0.0, _spot_timer - dt)
+		_m_spd = 0.0
 		if _spot_target != null and is_instance_valid(_spot_target):
 			var to_car: Vector3 = _spot_target.global_position - global_position
 			to_car.y = 0.0
 			if to_car.length_squared() > 0.04:
-				rotation.y = lerp_angle(rotation.y, atan2(to_car.x, to_car.z), minf(1.0, 9.0 * delta))
+				rotation.y = lerp_angle(rotation.y, atan2(to_car.x, to_car.z), minf(1.0, 9.0 * dt))
 		if _spot_timer <= 0.0:
 			_spot_target = null
 			_set_phone_visible(false)
 	else:
 		_state = PedState.PATROL
-		dir = _target - global_position
-		dir.y = 0.0
-		if dir.length() < 2.0:
-			dir = Vector3.ZERO
+		_m_dir = _target - global_position
+		_m_dir.y = 0.0
+		if _m_dir.length() < 2.0:
+			_m_dir = Vector3.ZERO
 			_crosswalk_wait_t = 0.0
 			_cw_blocked = false
-			_retarget_wait -= delta
+			_retarget_wait -= dt
 			if _retarget_wait <= 0.0:
 				_pick_next_target()
 				# Nothing walkable nearby: idle a moment instead of searching every frame.
 				_retarget_wait = 1.5 if _target.distance_squared_to(global_position) < 4.0 else 0.0
-		elif WorldRegistry.intersection_controller != null and WorldRegistry.road_graph != null:
-			_cw_accum += delta
-			if _cw_accum >= 0.15:
-				_cw_accum = 0.0
-				_cw_blocked = false
-				var step_ahead := global_position + dir.normalized() * 1.4
-				if WorldRegistry.is_point_on_road(step_ahead, 0.4) and not WorldRegistry.is_point_on_road(global_position, 0.2):
-					var cw: Dictionary = WorldRegistry.road_graph.call("find_nearest_crosswalk", global_position, 14.0) as Dictionary
-					if not cw.is_empty():
-						var walkable: bool = bool(WorldRegistry.intersection_controller.call("is_crosswalk_walkable", cw["node_id"], int(cw["crosswalk_idx"])))
-						_cw_blocked = not walkable
-			if _cw_blocked:
-				spd = 0.0
-				_crosswalk_wait_t += delta
-				if _crosswalk_wait_t > 3.5:
-					_crosswalk_wait_t = 0.0
-					_cw_blocked = false
-					_pick_next_target()
-			else:
-				_crosswalk_wait_t = 0.0
+			return near
+		elif near:
+			_check_crosswalk_ahead(dt)
+	return true
 
-	if dir.length_squared() > 0.01:
-		dir = dir.normalized()
-		_avoid_accum += delta
-		if _avoid_accum >= 0.1:
-			_avoid_accum = 0.0
-			_cached_avoid_vec = _compute_parked_vehicle_avoidance(dir)
-			_avoid_steer_ok = true
-			if is_civilian and _cached_avoid_vec.length_squared() > 0.001:
-				# Calm civilians keep to the pavement: a dodge may not step off it,
-				# but one already off the pavement may still walk round the car,
-				# as long as the dodge doesn't put them on the road.
-				var probe := global_position + (dir + _cached_avoid_vec).normalized() * 0.65
-				_avoid_steer_ok = WorldRegistry.is_paved_walk_spot(probe) or (
-						not WorldRegistry.is_paved_walk_spot(global_position) and not WorldRegistry.is_point_on_road(probe, 0.0))
-		if _cached_avoid_vec.length_squared() > 0.001:
-			var steered := (dir + _cached_avoid_vec).normalized()
-			if not is_civilian or _flee_timer > 0.0 or _dodge_timer > 0.0 or _avoid_steer_ok:
-				dir = steered
-		rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, 8.0 * delta))
 
-	velocity.x = dir.x * spd
-	velocity.z = dir.z * spd
-	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * delta
-	move_and_slide()
-
-	if _visual != null:
-		# Drive cadence from actual horizontal travel so blocked walkers idle.
-		var travel := get_position_delta()
-		var distance := Vector2(travel.x, travel.z).length()
-		var actual := distance / maxf(delta, 0.001)
-		var stride := 3.1 if actual > 4.6 else (2.65 if actual > 2.4 else 1.78)
-		_phase = fposmod(_phase + TAU * (distance / stride if actual > 0.15 else delta * 0.4), TAU)
-		_anim_elapsed += delta
-		var d2 := (global_position.distance_squared_to(GameSession.active_pawn.global_position) if is_instance_valid(GameSession.active_pawn) else 0.0)
-		var is_low := SettingsManager.get_effective_quality() == "low"
-		var max_anim_sq := (45.0 * 45.0) if is_low else (75.0 * 75.0)
-		var full_anim_sq := (28.0 * 28.0) if is_low else (45.0 * 45.0)
-		if d2 <= max_anim_sq:
-			_anim_tick = (_anim_tick + 1) % 2
-			if d2 <= full_anim_sq or _anim_tick == 0:
-				if _reaction_left > 0.0:
-					Human.animate_once(_visual, _reaction, 1.0 - _reaction_left / REACTION_SECONDS, _anim_elapsed)
-				else:
-					Human.animate_pedestrian(_visual, _phase, actual, _formal_walk, _anim_elapsed)
-				_anim_elapsed = 0.0
+func _check_crosswalk_ahead(dt: float) -> void:
+	if WorldRegistry.intersection_controller == null or WorldRegistry.road_graph == null:
+		return
+	_cw_accum += dt
+	if _cw_accum >= 0.15:
+		_cw_accum = 0.0
+		_cw_blocked = false
+		var step_ahead := global_position + _m_dir.normalized() * 1.4
+		if WorldRegistry.is_point_on_road(step_ahead, 0.4) and not WorldRegistry.is_point_on_road(global_position, 0.2):
+			var cw: Dictionary = WorldRegistry.road_graph.call("find_nearest_crosswalk", global_position, 14.0) as Dictionary
+			if not cw.is_empty():
+				var walkable: bool = bool(WorldRegistry.intersection_controller.call("is_crosswalk_walkable", cw["node_id"], int(cw["crosswalk_idx"])))
+				_cw_blocked = not walkable
+	if _cw_blocked:
+		_m_spd = 0.0
+		_crosswalk_wait_t += dt
+		if _crosswalk_wait_t > 3.5:
+			_crosswalk_wait_t = 0.0
+			_cw_blocked = false
+			_pick_next_target()
+	else:
+		_crosswalk_wait_t = 0.0

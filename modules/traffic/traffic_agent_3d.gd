@@ -49,6 +49,10 @@ var _in_junction: bool = false
 var _next_edge_id: StringName = &""
 var _next_dir: int = 1
 var _next_resume_wp: int = 0
+## Node of the junction being crossed (for exit crosswalk checks).
+var _junction_node_id: StringName = &""
+## Turn chosen on approach to the next junction ({} = choose on entry).
+var _planned_turn: Dictionary = {}
 var _stop_wait_t: float = 0.0
 var _blocked_t: float = 0.0
 var _honked: bool = false
@@ -214,6 +218,8 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	_next_edge_id = &""
 	_next_dir = 1
 	_next_resume_wp = 0
+	_junction_node_id = &""
+	_planned_turn = {}
 	_stop_wait_t = 0.0
 	_blocked_t = 0.0
 	_honked = false
@@ -370,54 +376,19 @@ func _physics_process(delta: float) -> void:
 			if bend > 0.25:
 				desired_spd = minf(desired_spd, lerpf(speed_limit, CURVE_SLOW_MPS, clampf((bend - 0.25) / 0.65, 0.0, 1.0)))
 
-	# Signal / Stop-Line approach evaluation on RoadGraph edges
+	# Signal / stop-line approach and the turn into the junction (TrafficJunctionLogic).
 	if _graph != null and not _in_junction:
-		var edge: RoadGraph.RoadEdge = _graph.edges.get(_edge_id, null) as RoadGraph.RoadEdge
-		if edge != null:
-			var target_node_id: StringName = edge.end_node_id if _dir >= 0 else edge.start_node_id
-			var target_node: RoadGraph.RoadNode = _graph.nodes.get(target_node_id, null) as RoadGraph.RoadNode
-			if target_node != null:
-				var in_dir: Vector3 = target_node.incoming_dirs.get(_edge_id, Vector3.FORWARD) as Vector3
-				var to_center := Vector3(target_node.position.x - global_position.x, 0.0, target_node.position.z - global_position.z)
-				var stop_offset: float = float(target_node.stop_line_offsets.get(_edge_id, target_node.radius))
-				if to_center.length_squared() <= (stop_offset + 24.0) * (stop_offset + 24.0):
-					var dist_to_stop := to_center.dot(in_dir) - stop_offset
-					if dist_to_stop > -1.5 and dist_to_stop < 20.0:
-						var can_enter := true
-						if target_node.control_type == RoadGraph.ControlType.TRAFFIC_LIGHT:
-							var ctrl: Node = WorldRegistry.intersection_controller
-							if ctrl != null and ctrl.has_method(&"get_signal_state"):
-								var sig: Dictionary = ctrl.call(&"get_signal_state", target_node_id, _edge_id) as Dictionary
-								var sig_st: int = int(sig.get("state", 0))
-								# RED=2, ALL_RED=3, YELLOW=1
-								if sig_st == 2 or sig_st == 3 or (sig_st == 1 and dist_to_stop > 4.0):
-									can_enter = false
-									waiting_at_red_light = true
-									red_queue_rank = 1
-									signal_brake = true
-									desired_spd = 0.0 if dist_to_stop <= 4.0 else minf(desired_spd, clampf(dist_to_stop * 0.75, 0.0, speed_limit))
-						elif target_node.control_type == RoadGraph.ControlType.STOP_ALL:
-							if _stop_wait_t < 1.0 and dist_to_stop < 8.0:
-								can_enter = false
-								signal_brake = true
-								if dist_to_stop <= 3.2:
-									desired_spd = 0.0
-									if _speed < 0.8:
-										_stop_wait_t += dt
-								else:
-									desired_spd = minf(desired_spd, clampf(dist_to_stop * 0.85, 1.5, speed_limit))
-						elif target_node.control_type == RoadGraph.ControlType.YIELD:
-							if dist_to_stop > 0.0 and dist_to_stop < 10.0:
-								desired_spd = minf(desired_spd, 6.5)
-
-						if can_enter and dist_to_stop <= 1.4:
-							if _begin_junction_turn(target_node):
-								target = lane_points[_wp_idx]
-								to_target = target - global_position
-								to_target.y = 0.0
-							else:
-								_recycle_or_free()
-								return
+		var ap := TrafficJunctionLogic.evaluate_approach(self, dt, desired_spd)
+		desired_spd = float(ap["desired_spd"])
+		signal_brake = bool(ap["signal_brake"])
+		if ap.has("entered"):
+			if bool(ap["entered"]):
+				target = lane_points[_wp_idx]
+				to_target = target - global_position
+				to_target.y = 0.0
+			else:
+				_recycle_or_free()
+				return
 
 	# Staggered 10 Hz single forward raycast (18m ahead)
 	_ray_accum += dt
@@ -539,97 +510,17 @@ func _advance_end_of_polyline() -> bool:
 	return false
 
 
+## The turn planned on approach to node, cleared once used ({} when none).
+func take_planned_turn(node: RoadGraph.RoadNode) -> Dictionary:
+	var t := _planned_turn
+	_planned_turn = {}
+	if t.is_empty() or StringName(t.get("node_id", &"")) != node.node_id:
+		return {}
+	return t
+
+
 func _begin_junction_turn(node: RoadGraph.RoadNode) -> bool:
-	if _graph == null or node == null:
-		return false
-	var in_dir: Vector3 = (node.incoming_dirs.get(_edge_id, global_transform.basis.z) as Vector3).normalized()
-	var choices: Array[Dictionary] = []
-	var total_weight := 0.0
-
-	for eid_str: String in node.connected_edge_ids:
-		var cand_id: StringName = StringName(eid_str)
-		if cand_id == _edge_id:
-			continue
-		var cand_edge: RoadGraph.RoadEdge = _graph.edges.get(cand_id, null) as RoadGraph.RoadEdge
-		if cand_edge == null:
-			continue
-		var cand_dir: int = 1 if cand_edge.start_node_id == node.node_id else -1
-		if cand_edge.one_way and cand_dir < 0:
-			continue
-		var cand_pts: PackedVector3Array = TrafficDirector.get_edge_lane(cand_edge, cand_dir)
-		if cand_pts.size() < 2:
-			continue
-		var out_dir: Vector3 = -((node.incoming_dirs.get(cand_id, -in_dir)) as Vector3).normalized()
-		var align: float = in_dir.dot(out_dir)
-		var w: float = 3.0 if align > 0.7 else 1.0
-		if is_heavy_vehicle and cand_edge.total_width < TrafficDirector.MIN_HEAVY_ROAD_WIDTH:
-			w *= 0.15
-		choices.append({"edge": cand_edge, "edge_id": cand_id, "dir": cand_dir, "pts": cand_pts, "weight": w})
-		total_weight += w
-
-	# Dead-end U-turn fallback if bidirectional
-	if choices.is_empty():
-		var cur_edge: RoadGraph.RoadEdge = _graph.edges.get(_edge_id, null) as RoadGraph.RoadEdge
-		if cur_edge == null or cur_edge.one_way:
-			return false
-		var uturn_dir: int = -_dir
-		var uturn_pts: PackedVector3Array = TrafficDirector.get_edge_lane(cur_edge, uturn_dir)
-		if uturn_pts.size() < 2:
-			return false
-		choices.append({"edge": cur_edge, "edge_id": _edge_id, "dir": uturn_dir, "pts": uturn_pts, "weight": 1.0})
-		total_weight = 1.0
-
-	var pick_r: float = _rng.randf() * total_weight
-	var picked: Dictionary = choices[choices.size() - 1]
-	var acc := 0.0
-	for c: Dictionary in choices:
-		acc += float(c["weight"])
-		if pick_r <= acc:
-			picked = c
-			break
-
-	var next_edge: RoadGraph.RoadEdge = picked["edge"] as RoadGraph.RoadEdge
-	var next_pts: PackedVector3Array = picked["pts"] as PackedVector3Array
-	_next_edge_id = picked["edge_id"] as StringName
-	_next_dir = int(picked["dir"])
-
-	var out_setback: float = float(node.stop_line_offsets.get(_next_edge_id, node.radius))
-	var resume_idx: int = next_pts.size() - 1
-	for k: int in range(next_pts.size()):
-		var d_xz: float = Vector2(next_pts[k].x - node.position.x, next_pts[k].z - node.position.z).length()
-		if d_xz >= out_setback:
-			resume_idx = k
-			break
-	if next_pts.size() >= 3 and resume_idx == next_pts.size() - 1:
-		resume_idx = maxi(1, next_pts.size() / 2)
-
-	var end_pos: Vector3 = next_pts[resume_idx]
-	var prev_k: int = maxi(0, resume_idx - 1)
-	var next_k: int = mini(next_pts.size() - 1, resume_idx + 1)
-	var end_tan := Vector3(next_pts[next_k].x - next_pts[prev_k].x, 0.0, next_pts[next_k].z - next_pts[prev_k].z)
-	var end_dir: Vector3 = end_tan.normalized() if end_tan.length_squared() > 0.001 else -((node.incoming_dirs.get(_next_edge_id, in_dir)) as Vector3).normalized()
-
-	var turn_pts: PackedVector3Array = RoadGraph.build_turn_polyline(global_position, in_dir, end_pos, end_dir, 8)
-	_next_resume_wp = mini(resume_idx + 1, next_pts.size() - 1)
-	if turn_pts.size() >= 2:
-		lane_points = turn_pts
-		lane_closed = false
-		_wp_idx = 1
-		_in_junction = true
-		_stop_wait_t = 0.0
-		return true
-
-	# Fallback direct edge switch
-	lane_points = next_pts
-	lane_closed = false
-	_wp_idx = _next_resume_wp
-	_edge_id = _next_edge_id
-	_dir = _next_dir
-	_in_junction = false
-	_stop_wait_t = 0.0
-	speed_limit = clampf(next_edge.get_speed_limit_mps(), MIN_CRUISE_MPS, MAX_CRUISE_MPS)
-	junctions_crossed += 1
-	return true
+	return TrafficJunctionLogic.begin_turn(self, node)
 
 
 ## Something blocking the lane that will not clear by itself: not another traffic car (a queue),

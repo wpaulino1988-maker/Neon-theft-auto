@@ -1,0 +1,162 @@
+class_name TrafficJunctionLogic
+extends RefCounted
+## Junction approach for TrafficAgent3D: signal and stop-line handling, the turn choice
+## and the Bezier turn into the next edge. Static so the agent file stays small.
+
+const APPROACH_WINDOW_M := 20.0
+const ENTER_AT_M := 1.4
+
+
+## Returns {desired_spd, signal_brake}, plus "entered" (bool) when the car reached the stop
+## line and tried to start its turn this tick (false = no way on: recycle the car).
+static func evaluate_approach(a: TrafficAgent3D, dt: float, desired_in: float) -> Dictionary:
+	var out := {"desired_spd": desired_in, "signal_brake": false}
+	var edge: RoadGraph.RoadEdge = a._graph.edges.get(a._edge_id, null) as RoadGraph.RoadEdge
+	if edge == null:
+		return out
+	var target_node_id: StringName = edge.end_node_id if a._dir >= 0 else edge.start_node_id
+	var target_node: RoadGraph.RoadNode = a._graph.nodes.get(target_node_id, null) as RoadGraph.RoadNode
+	if target_node == null:
+		return out
+	var in_dir: Vector3 = target_node.incoming_dirs.get(a._edge_id, Vector3.FORWARD) as Vector3
+	var to_center := Vector3(target_node.position.x - a.global_position.x, 0.0, target_node.position.z - a.global_position.z)
+	var stop_offset: float = float(target_node.stop_line_offsets.get(a._edge_id, target_node.radius))
+	if to_center.length_squared() > (stop_offset + 24.0) * (stop_offset + 24.0):
+		return out
+	var dist_to_stop := to_center.dot(in_dir) - stop_offset
+	if dist_to_stop <= -1.5 or dist_to_stop >= APPROACH_WINDOW_M:
+		return out
+	var desired_spd := desired_in
+	var can_enter := true
+	if target_node.control_type == RoadGraph.ControlType.TRAFFIC_LIGHT:
+		var ctrl: Node = WorldRegistry.intersection_controller
+		if ctrl != null and ctrl.has_method(&"get_signal_state"):
+			var sig: Dictionary = ctrl.call(&"get_signal_state", target_node_id, a._edge_id) as Dictionary
+			var sig_st: int = int(sig.get("state", 0))
+			# RED=2, ALL_RED=3, YELLOW=1
+			if sig_st == 2 or sig_st == 3 or (sig_st == 1 and dist_to_stop > 4.0):
+				can_enter = false
+				a.waiting_at_red_light = true
+				a.red_queue_rank = 1
+				out["signal_brake"] = true
+				desired_spd = 0.0 if dist_to_stop <= 4.0 else minf(desired_spd, clampf(dist_to_stop * 0.75, 0.0, a.speed_limit))
+	elif target_node.control_type == RoadGraph.ControlType.STOP_ALL:
+		if a._stop_wait_t < 1.0 and dist_to_stop < 8.0:
+			can_enter = false
+			out["signal_brake"] = true
+			if dist_to_stop <= 3.2:
+				desired_spd = 0.0
+				if a._speed < 0.8:
+					a._stop_wait_t += dt
+			else:
+				desired_spd = minf(desired_spd, clampf(dist_to_stop * 0.85, 1.5, a.speed_limit))
+	elif target_node.control_type == RoadGraph.ControlType.YIELD:
+		if dist_to_stop > 0.0 and dist_to_stop < 10.0:
+			desired_spd = minf(desired_spd, 6.5)
+	out["desired_spd"] = desired_spd
+	if can_enter and dist_to_stop <= ENTER_AT_M:
+		out["entered"] = begin_turn(a, target_node)
+	return out
+
+
+## Weighted pick of the next edge out of node (straight on favoured, narrow roads avoided
+## by heavy vehicles, U-turn only at a dead end). {} when there is no way on.
+static func pick_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> Dictionary:
+	var in_dir: Vector3 = (node.incoming_dirs.get(a._edge_id, a.global_transform.basis.z) as Vector3).normalized()
+	var choices: Array[Dictionary] = []
+	var total_weight := 0.0
+	for eid_str: String in node.connected_edge_ids:
+		var cand_id: StringName = StringName(eid_str)
+		if cand_id == a._edge_id:
+			continue
+		var cand_edge: RoadGraph.RoadEdge = a._graph.edges.get(cand_id, null) as RoadGraph.RoadEdge
+		if cand_edge == null:
+			continue
+		var cand_dir: int = 1 if cand_edge.start_node_id == node.node_id else -1
+		if cand_edge.one_way and cand_dir < 0:
+			continue
+		var cand_pts: PackedVector3Array = TrafficDirector.get_edge_lane(cand_edge, cand_dir)
+		if cand_pts.size() < 2:
+			continue
+		var out_dir: Vector3 = -((node.incoming_dirs.get(cand_id, -in_dir)) as Vector3).normalized()
+		var align: float = in_dir.dot(out_dir)
+		var w: float = 3.0 if align > 0.7 else 1.0
+		if a.is_heavy_vehicle and cand_edge.total_width < TrafficDirector.MIN_HEAVY_ROAD_WIDTH:
+			w *= 0.15
+		choices.append({"edge": cand_edge, "edge_id": cand_id, "dir": cand_dir, "pts": cand_pts, "weight": w})
+		total_weight += w
+
+	# Dead-end U-turn fallback if bidirectional
+	if choices.is_empty():
+		var cur_edge: RoadGraph.RoadEdge = a._graph.edges.get(a._edge_id, null) as RoadGraph.RoadEdge
+		if cur_edge == null or cur_edge.one_way:
+			return {}
+		var uturn_dir: int = -a._dir
+		var uturn_pts: PackedVector3Array = TrafficDirector.get_edge_lane(cur_edge, uturn_dir)
+		if uturn_pts.size() < 2:
+			return {}
+		return {"edge": cur_edge, "edge_id": a._edge_id, "dir": uturn_dir, "pts": uturn_pts, "weight": 1.0}
+
+	var pick_r: float = a._rng.randf() * total_weight
+	var picked: Dictionary = choices[choices.size() - 1]
+	var acc := 0.0
+	for c: Dictionary in choices:
+		acc += float(c["weight"])
+		if pick_r <= acc:
+			picked = c
+			break
+	return picked
+
+
+static func begin_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> bool:
+	if a._graph == null or node == null:
+		return false
+	var picked := a.take_planned_turn(node)
+	if picked.is_empty():
+		picked = pick_turn(a, node)
+	if picked.is_empty():
+		return false
+	var in_dir: Vector3 = (node.incoming_dirs.get(a._edge_id, a.global_transform.basis.z) as Vector3).normalized()
+	var next_edge: RoadGraph.RoadEdge = picked["edge"] as RoadGraph.RoadEdge
+	var next_pts: PackedVector3Array = picked["pts"] as PackedVector3Array
+	a._next_edge_id = picked["edge_id"] as StringName
+	a._next_dir = int(picked["dir"])
+
+	var out_setback: float = float(node.stop_line_offsets.get(a._next_edge_id, node.radius))
+	var resume_idx: int = next_pts.size() - 1
+	for k: int in range(next_pts.size()):
+		var d_xz: float = Vector2(next_pts[k].x - node.position.x, next_pts[k].z - node.position.z).length()
+		if d_xz >= out_setback:
+			resume_idx = k
+			break
+	if next_pts.size() >= 3 and resume_idx == next_pts.size() - 1:
+		resume_idx = maxi(1, next_pts.size() / 2)
+
+	var end_pos: Vector3 = next_pts[resume_idx]
+	var prev_k: int = maxi(0, resume_idx - 1)
+	var next_k: int = mini(next_pts.size() - 1, resume_idx + 1)
+	var end_tan := Vector3(next_pts[next_k].x - next_pts[prev_k].x, 0.0, next_pts[next_k].z - next_pts[prev_k].z)
+	var end_dir: Vector3 = end_tan.normalized() if end_tan.length_squared() > 0.001 else -((node.incoming_dirs.get(a._next_edge_id, in_dir)) as Vector3).normalized()
+
+	var turn_pts: PackedVector3Array = RoadGraph.build_turn_polyline(a.global_position, in_dir, end_pos, end_dir, 8)
+	a._next_resume_wp = mini(resume_idx + 1, next_pts.size() - 1)
+	a._junction_node_id = node.node_id
+	if turn_pts.size() >= 2:
+		a.lane_points = turn_pts
+		a.lane_closed = false
+		a._wp_idx = 1
+		a._in_junction = true
+		a._stop_wait_t = 0.0
+		return true
+
+	# Fallback direct edge switch
+	a.lane_points = next_pts
+	a.lane_closed = false
+	a._wp_idx = a._next_resume_wp
+	a._edge_id = a._next_edge_id
+	a._dir = a._next_dir
+	a._in_junction = false
+	a._stop_wait_t = 0.0
+	a.speed_limit = clampf(next_edge.get_speed_limit_mps(), TrafficAgent3D.MIN_CRUISE_MPS, TrafficAgent3D.MAX_CRUISE_MPS)
+	a.junctions_crossed += 1
+	return true
