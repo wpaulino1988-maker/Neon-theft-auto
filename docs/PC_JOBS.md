@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 5, 2026-12-23 07:55Z (tonight's jobs added, Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 6, 2026-12-23 08:25Z (D3 and D4 added, two more wall pictures, one manhole changed; Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -34,11 +34,13 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 |---|---|---|---|---|
 | D1 | DX12 session | What each of the 17 cars costs, the 12 kept out of traffic first | about 5 min, timed | no |
 | D2 | DX12 session | Two quick tests: walkers, and what freezes the chase | timed | no |
+| D4 | DX12 session | What the walls' and ground's three-way picture reading costs | about 10 min, timed | no |
+| D3 | DX12 session | The light traffic cars: speed with and without, and pictures side by side | about 20 min, timed, after A1 | no |
 | A1 | PC agent | Light traffic versions of Will's own cars, made with Blender into a separate folder | about 8 min, not timed | no |
 | A2 | PC agent | Free ground pictures from ambientCG and Poly Haven | download only | no |
 | A3 | PC agent | Free wall pictures from the same two sites | download only | no |
 
-Order: the DX12 session finishes its own list first (chase comparison, P3, its six files without the asphalt colour, before and after pictures), then D1, D2, then what slows Downtown. The PC agent does P1, P2, P4, P5, then A1, A2, A3.
+Order: the DX12 session first times sky reflections, glow, sharpening and edge smoothing one at a time, then D4, D3 (once A1 is done), D1, D2. The PC agent does P5, the backup of Will's 38 models, then A1, A2, A3.
 
 ### D1. What each car costs (DX12 session)
 
@@ -59,6 +61,25 @@ In the throwaway copy, chase on Medium (`tools\fps_gate.cmd -Quality medium -Pol
 3. **Freezes:** read `pipeline compiles` on each `FPS_GATE spike` line. If draw or specialization goes up in that frame, a material is being compiled and belongs in `shader_prewarmer.gd`. If not, it is the police car being built and belongs in the pool that fills while loading.
 
 Proof: every `FPS_GATE` line saved in `C:\Dev\nta-look\D2\`. Put the throwaway copy back as it was afterwards.
+
+### D4. Walls and ground: what reading each picture three times costs (DX12 session)
+
+Most world materials read every picture three times (`uv1_triplanar`, "triplanar"), nine reads per pixel. Task 1.3 of the look plan replaces that with three. Before anyone builds on it, we need to know what there is to win.
+
+1. In the throwaway copy only: find them with `grep -rn "uv1_triplanar = true" scripts core modules`, note the files, and set those lines to `false`. The picture will look wrong. That's fine, only the time counts.
+2. Same view and settings as your four timings (Downtown, Medium, 1080p, calm), graphics card ms, twice with and twice without, in turn.
+3. Put the files back.
+
+Proof: graphics ms with and without, both runs. This is the most Task 1.3 could ever save, not what it will save.
+
+### D3. Light traffic cars: speed and looks (DX12 session, after A1)
+
+1. In the throwaway copy: `cmd /c "git show origin/main:docs/superpowers/patches/T1-light-traffic.patch > C:\Dev\nta-look\T1.patch"`, then `git apply --3way C:\Dev\nta-look\T1.patch`.
+2. Without the light files the game looks as before, so take the "without" runs first: Medium, traffic at 100% (`traffic_density` 1.0 in `settings_manager.gd` line 30), calm and chase, Downtown and Midtown, twice each.
+3. Copy everything from `C:\Dev\nta-look\A1\traffic\` except `.log` files into the throwaway copy's `assets\vehicles\traffic\`, import once (`& $env:GODOT --headless --path C:\Dev\nta-before-1cc1280 --import`), and take the same runs again, in turn with the files moved out and in if there's time.
+4. `$env:LC_OUT='C:\Dev\nta-look\D3'; & $env:GODOT --windowed --path C:\Dev\nta-before-1cc1280 res://tests/light_car_picture.tscn`, then once more with `$env:LC_NIGHT='1'` and another folder.
+
+Proof: the `FPS_GATE` lines with and without, the `LIGHT_CAR_PICTURE` lines, and the pictures copied to `Neon-theft-auto-reviews\D3\`. The copies' looks are still being improved, so judge only speed.
 
 ### A1. Light versions of Will's own cars (PC agent)
 
@@ -83,7 +104,7 @@ All CC0 (public domain), no account needed. Only from these pages, with the page
 | T04 | https://ambientcg.com/view?id=Grass005 | 2K-JPG zip |
 | T10 | https://polyhaven.com/a/shell_floor_01 | JPG 1K: Diffuse, nor_gl, Rough |
 | T11 | https://ambientcg.com/view?id=AsphaltDamageSet001 | 2K-JPG zip |
-| T12 | https://ambientcg.com/view?id=ManholeCover006 | 1K-JPG zip |
+| T12 | https://ambientcg.com/view?id=ManholeCover009 | 1K-JPG zip |
 
 Save each in `C:\Dev\nta-look\downloads\<ID>\`, unzip it there, and add `source.txt` with the page address, the licence words and today's date. Then copy only the colour, OpenGL normal (`NormalGL` or `nor_gl`), roughness, opacity and AO pictures to `G:\My Drive\Neon-theft-auto-reviews\A2\<ID>\`.
 
@@ -105,6 +126,8 @@ Same rules and folders as A2, copies to `...\A3\<ID>\`.
 | T13 | https://ambientcg.com/view?id=Leaking003 | 1K-JPG zip |
 | T14 | https://polyhaven.com/a/clay_roof_tiles_02 | JPG 1K: Diffuse, nor_gl, Rough |
 | T15 | https://ambientcg.com/view?id=Gravel023 | 1K-JPG zip |
+| T16 | https://polyhaven.com/a/wood_planks_grey | JPG 1K: Diffuse, nor_gl, Rough |
+| T17 | https://ambientcg.com/view?id=Terrazzo019L | 1K-JPG zip |
 
 Proof: as A2.
 

@@ -1,0 +1,1755 @@
+diff --git a/assets/vehicles/traffic/audi_r8_v10_albedo.png.import b/assets/vehicles/traffic/audi_r8_v10_albedo.png.import
+new file mode 100644
+index 0000000..1c45b89
+--- /dev/null
++++ b/assets/vehicles/traffic/audi_r8_v10_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bkwh8qdq50axt"
++path.s3tc="res://.godot/imported/audi_r8_v10_albedo.png-8b731e880b62fa745fa51dac8e2b35a7.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/audi_r8_v10_albedo.png"
++dest_files=["res://.godot/imported/audi_r8_v10_albedo.png-8b731e880b62fa745fa51dac8e2b35a7.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/audi_r8_v10_orm.png.import b/assets/vehicles/traffic/audi_r8_v10_orm.png.import
+new file mode 100644
+index 0000000..dec4bf1
+--- /dev/null
++++ b/assets/vehicles/traffic/audi_r8_v10_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dff5jrir11bdi"
++path.s3tc="res://.godot/imported/audi_r8_v10_orm.png-f2af48e6bb1098c6b706b397eb6f41ec.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/audi_r8_v10_orm.png"
++dest_files=["res://.godot/imported/audi_r8_v10_orm.png-f2af48e6bb1098c6b706b397eb6f41ec.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e34_albedo.png.import b/assets/vehicles/traffic/bmw_e34_albedo.png.import
+new file mode 100644
+index 0000000..0abbe80
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e34_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cfud0rb2lfk6k"
++path.s3tc="res://.godot/imported/bmw_e34_albedo.png-f4785c75ec5d409d3964d7760b30e828.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e34_albedo.png"
++dest_files=["res://.godot/imported/bmw_e34_albedo.png-f4785c75ec5d409d3964d7760b30e828.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e34_orm.png.import b/assets/vehicles/traffic/bmw_e34_orm.png.import
+new file mode 100644
+index 0000000..e7eaac7
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e34_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://upj463d1eug3"
++path.s3tc="res://.godot/imported/bmw_e34_orm.png-0deee70f2ec71ae8fddef616567f62cd.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e34_orm.png"
++dest_files=["res://.godot/imported/bmw_e34_orm.png-0deee70f2ec71ae8fddef616567f62cd.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e36_m3_albedo.png.import b/assets/vehicles/traffic/bmw_e36_m3_albedo.png.import
+new file mode 100644
+index 0000000..d52d46a
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e36_m3_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ceoxl7y2i17l5"
++path.s3tc="res://.godot/imported/bmw_e36_m3_albedo.png-61591e97ba216cd048dbb64d53883cc6.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e36_m3_albedo.png"
++dest_files=["res://.godot/imported/bmw_e36_m3_albedo.png-61591e97ba216cd048dbb64d53883cc6.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e36_m3_orm.png.import b/assets/vehicles/traffic/bmw_e36_m3_orm.png.import
+new file mode 100644
+index 0000000..314e1ac
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e36_m3_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cftegea1vhwhk"
++path.s3tc="res://.godot/imported/bmw_e36_m3_orm.png-0eb75810d0509385bc1393d35182affa.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e36_m3_orm.png"
++dest_files=["res://.godot/imported/bmw_e36_m3_orm.png-0eb75810d0509385bc1393d35182affa.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/gmc_motorhome_albedo.png.import b/assets/vehicles/traffic/gmc_motorhome_albedo.png.import
+new file mode 100644
+index 0000000..1231e22
+--- /dev/null
++++ b/assets/vehicles/traffic/gmc_motorhome_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cfgps0it8q5tt"
++path.s3tc="res://.godot/imported/gmc_motorhome_albedo.png-b01eca353fc7a6850ecc801a6cf9c19a.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/gmc_motorhome_albedo.png"
++dest_files=["res://.godot/imported/gmc_motorhome_albedo.png-b01eca353fc7a6850ecc801a6cf9c19a.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/gmc_motorhome_orm.png.import b/assets/vehicles/traffic/gmc_motorhome_orm.png.import
+new file mode 100644
+index 0000000..f291393
+--- /dev/null
++++ b/assets/vehicles/traffic/gmc_motorhome_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://babfp0rc47bw1"
++path.s3tc="res://.godot/imported/gmc_motorhome_orm.png-d2de63cb31e04273b748db8dabd6250d.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/gmc_motorhome_orm.png"
++dest_files=["res://.godot/imported/gmc_motorhome_orm.png-d2de63cb31e04273b748db8dabd6250d.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/lamborghini_countach_albedo.png.import b/assets/vehicles/traffic/lamborghini_countach_albedo.png.import
+new file mode 100644
+index 0000000..d483381
+--- /dev/null
++++ b/assets/vehicles/traffic/lamborghini_countach_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bsb4agdbksep3"
++path.s3tc="res://.godot/imported/lamborghini_countach_albedo.png-d5a9dcad643eb981fb5fea45040fe61b.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/lamborghini_countach_albedo.png"
++dest_files=["res://.godot/imported/lamborghini_countach_albedo.png-d5a9dcad643eb981fb5fea45040fe61b.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/lamborghini_countach_orm.png.import b/assets/vehicles/traffic/lamborghini_countach_orm.png.import
+new file mode 100644
+index 0000000..8772b42
+--- /dev/null
++++ b/assets/vehicles/traffic/lamborghini_countach_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://3eq2ncpedvhd"
++path.s3tc="res://.godot/imported/lamborghini_countach_orm.png-488044b17e8267bd9e46f37fe0fd6cee.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/lamborghini_countach_orm.png"
++dest_files=["res://.godot/imported/lamborghini_countach_orm.png-488044b17e8267bd9e46f37fe0fd6cee.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/mclaren_f1_1993_albedo.png.import b/assets/vehicles/traffic/mclaren_f1_1993_albedo.png.import
+new file mode 100644
+index 0000000..bf9110e
+--- /dev/null
++++ b/assets/vehicles/traffic/mclaren_f1_1993_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dpcjwjpk65num"
++path.s3tc="res://.godot/imported/mclaren_f1_1993_albedo.png-97558562f92895682fc1d9192e8680e6.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mclaren_f1_1993_albedo.png"
++dest_files=["res://.godot/imported/mclaren_f1_1993_albedo.png-97558562f92895682fc1d9192e8680e6.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/mclaren_f1_1993_orm.png.import b/assets/vehicles/traffic/mclaren_f1_1993_orm.png.import
+new file mode 100644
+index 0000000..2eb933a
+--- /dev/null
++++ b/assets/vehicles/traffic/mclaren_f1_1993_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dxb5slhkd5uhf"
++path.s3tc="res://.godot/imported/mclaren_f1_1993_orm.png-308d7f252dc77f0c2a6ac361050fb7c2.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mclaren_f1_1993_orm.png"
++dest_files=["res://.godot/imported/mclaren_f1_1993_orm.png-308d7f252dc77f0c2a6ac361050fb7c2.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/mercedes_maybach_2022_albedo.png.import b/assets/vehicles/traffic/mercedes_maybach_2022_albedo.png.import
+new file mode 100644
+index 0000000..25ece4d
+--- /dev/null
++++ b/assets/vehicles/traffic/mercedes_maybach_2022_albedo.png.import
+@@ -0,0 +1,16 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mercedes_maybach_2022_albedo.png"
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++mipmaps/generate=true
++process/fix_alpha_border=false
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/mercedes_maybach_2022_orm.png.import b/assets/vehicles/traffic/mercedes_maybach_2022_orm.png.import
+new file mode 100644
+index 0000000..e833eaa
+--- /dev/null
++++ b/assets/vehicles/traffic/mercedes_maybach_2022_orm.png.import
+@@ -0,0 +1,16 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mercedes_maybach_2022_orm.png"
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++mipmaps/generate=true
++process/fix_alpha_border=false
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71_albedo.png.import b/assets/vehicles/traffic/oldsmobile_cutlass_71_albedo.png.import
+new file mode 100644
+index 0000000..3d60d32
+--- /dev/null
++++ b/assets/vehicles/traffic/oldsmobile_cutlass_71_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bur23ke1rf5fo"
++path.s3tc="res://.godot/imported/oldsmobile_cutlass_71_albedo.png-283fcbe990565128c2be101afa5261f2.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/oldsmobile_cutlass_71_albedo.png"
++dest_files=["res://.godot/imported/oldsmobile_cutlass_71_albedo.png-283fcbe990565128c2be101afa5261f2.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71_orm.png.import b/assets/vehicles/traffic/oldsmobile_cutlass_71_orm.png.import
+new file mode 100644
+index 0000000..e3a557b
+--- /dev/null
++++ b/assets/vehicles/traffic/oldsmobile_cutlass_71_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://t126et1xdwt6"
++path.s3tc="res://.godot/imported/oldsmobile_cutlass_71_orm.png-0c28bf3c1c62b14b97129352fb005a3a.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/oldsmobile_cutlass_71_orm.png"
++dest_files=["res://.godot/imported/oldsmobile_cutlass_71_orm.png-0c28bf3c1c62b14b97129352fb005a3a.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/porsche_911_930_albedo.png.import b/assets/vehicles/traffic/porsche_911_930_albedo.png.import
+new file mode 100644
+index 0000000..9349ea7
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_930_albedo.png.import
+@@ -0,0 +1,16 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_930_albedo.png"
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++mipmaps/generate=true
++process/fix_alpha_border=false
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/porsche_911_930_orm.png.import b/assets/vehicles/traffic/porsche_911_930_orm.png.import
+new file mode 100644
+index 0000000..53c4ce5
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_930_orm.png.import
+@@ -0,0 +1,16 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_930_orm.png"
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++mipmaps/generate=true
++process/fix_alpha_border=false
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s_albedo.png.import b/assets/vehicles/traffic/porsche_911_carrera_4s_albedo.png.import
+new file mode 100644
+index 0000000..314f1c3
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_carrera_4s_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bwxtsbwulwuom"
++path.s3tc="res://.godot/imported/porsche_911_carrera_4s_albedo.png-fb98d5e959cabee7a34c830f1b7fdacf.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_carrera_4s_albedo.png"
++dest_files=["res://.godot/imported/porsche_911_carrera_4s_albedo.png-fb98d5e959cabee7a34c830f1b7fdacf.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s_orm.png.import b/assets/vehicles/traffic/porsche_911_carrera_4s_orm.png.import
+new file mode 100644
+index 0000000..32ec34a
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_carrera_4s_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ba0jgrf1ou5en"
++path.s3tc="res://.godot/imported/porsche_911_carrera_4s_orm.png-0fe67b19419d42724712dc597f2700b7.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_carrera_4s_orm.png"
++dest_files=["res://.godot/imported/porsche_911_carrera_4s_orm.png-0fe67b19419d42724712dc597f2700b7.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/town_bus_albedo.png.import b/assets/vehicles/traffic/town_bus_albedo.png.import
+new file mode 100644
+index 0000000..0f6765e
+--- /dev/null
++++ b/assets/vehicles/traffic/town_bus_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://or4ukofegxki"
++path.s3tc="res://.godot/imported/town_bus_albedo.png-4608f45e401656b26bd2e10c52eb6742.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/town_bus_albedo.png"
++dest_files=["res://.godot/imported/town_bus_albedo.png-4608f45e401656b26bd2e10c52eb6742.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/town_bus_orm.png.import b/assets/vehicles/traffic/town_bus_orm.png.import
+new file mode 100644
+index 0000000..d48e2d5
+--- /dev/null
++++ b/assets/vehicles/traffic/town_bus_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://b2gu17bg7iumk"
++path.s3tc="res://.godot/imported/town_bus_orm.png-c0a93922da60533494d777294633909f.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/town_bus_orm.png"
++dest_files=["res://.godot/imported/town_bus_orm.png-c0a93922da60533494d777294633909f.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/toyota_ae86_albedo.png.import b/assets/vehicles/traffic/toyota_ae86_albedo.png.import
+new file mode 100644
+index 0000000..db41370
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_ae86_albedo.png.import
+@@ -0,0 +1,16 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_ae86_albedo.png"
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++mipmaps/generate=true
++process/fix_alpha_border=false
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/toyota_ae86_orm.png.import b/assets/vehicles/traffic/toyota_ae86_orm.png.import
+new file mode 100644
+index 0000000..164f260
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_ae86_orm.png.import
+@@ -0,0 +1,16 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_ae86_orm.png"
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++mipmaps/generate=true
++process/fix_alpha_border=false
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/toyota_celica_albedo.png.import b/assets/vehicles/traffic/toyota_celica_albedo.png.import
+new file mode 100644
+index 0000000..ab15ae1
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_celica_albedo.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://docl8slja3ypv"
++path.s3tc="res://.godot/imported/toyota_celica_albedo.png-230c0a5d7fad1d238c7451ca6f106745.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_celica_albedo.png"
++dest_files=["res://.godot/imported/toyota_celica_albedo.png-230c0a5d7fad1d238c7451ca6f106745.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/toyota_celica_orm.png.import b/assets/vehicles/traffic/toyota_celica_orm.png.import
+new file mode 100644
+index 0000000..cf67807
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_celica_orm.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://curm7sn6m7o65"
++path.s3tc="res://.godot/imported/toyota_celica_orm.png-82541408a35a78159f1dbe864cbb89e6.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_celica_orm.png"
++dest_files=["res://.godot/imported/toyota_celica_orm.png-82541408a35a78159f1dbe864cbb89e6.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/core/vehicles/traffic_car_library.gd b/core/vehicles/traffic_car_library.gd
+new file mode 100644
+index 0000000..d04e5c8
+--- /dev/null
++++ b/core/vehicles/traffic_car_library.gd
+@@ -0,0 +1,233 @@
++class_name TrafficCarLibrary
++extends Object
++## Light copies of the game's own cars for traffic and parked cars: outside only, dark windows,
++## one mesh, one material, any paint. tools/blender/make_traffic_cars.py makes them from the full
++## models. A car without its files keeps the full model, so a copy without art looks as before.
++
++const DIR := "res://assets/vehicles/traffic/"
++const NEAR_M := 35.0
++const FAR_M := 380.0
++const FAR_LOW_M := 200.0
++const WHEEL_FAR_M := 120.0
++const WHEEL_FAR_LOW_M := 60.0
++## The full model is read in the background once the player on foot is this close, so getting in
++## doesn't freeze the picture while it loads.
++const WARM_M := 10.0
++const WARM_KEEP := 2
++## Models with known faults: they stay out of traffic even with a light copy (Will decides).
++const KEEP_OUT: Array[String] = ["toyota_hilux", "bmw_m3_e30", "tesla_model_3"]
++## These keep the colours in their picture.
++const OWN_COLOURS: Array[String] = ["town_bus", "gmc_motorhome"]
++## The paint each full model comes with, for pictures side by side.
++const FACTORY_PAINT := {"bmw_e34": 0x0a0a0c, "toyota_celica": 0xb01818, "lamborghini_countach": 0xc8102e}
++
++static var enabled := true
++static var _parts: Dictionary = {}   # id -> {body, body_far, wheel, wheel_far: Mesh, mat: ShaderMaterial}
++static var _missing: Dictionary = {} # id -> true
++static var _warm: Dictionary = {}    # id -> paths of its full model, being read or kept
++static var _warm_kept: Dictionary = {} # path -> PackedScene
++
++
++static func has(model_id: String) -> bool:
++	return enabled and not _load_parts(model_id).is_empty()
++
++
++## True when the car may drive in traffic because its light copy exists.
++static func may_drive(model_id: String) -> bool:
++	return not (model_id in KEEP_OUT) and has(model_id)
++
++
++## Node "BodyVisual": child 0 is the body, then one node per wheel, in the catalog's order. The nose
++## points to +Z like VehicleVisuals.attach_static_visuals, or to -Z for a car the player can drive.
++static func build(model_id: String, paint_hex: int, faces_minus_z := false) -> Node3D:
++	if not has(model_id):
++		return null
++	var p: Dictionary = _parts[model_id]
++	var root := Node3D.new()
++	root.name = "BodyVisual"
++	var body := Node3D.new()
++	body.name = "Body"
++	body.rotation.y = PI if _turned(model_id) else 0.0
++	root.add_child(body)
++	_add_mesh(body, p["body"], p["mat"], 0.0, NEAR_M, true)
++	_add_mesh(body, p["body_far"], p["mat"], NEAR_M, FAR_LOW_M if VehicleVisuals.is_low_quality() else FAR_M, true)
++	if p["wheel"] != null:
++		var turn := -1.0 if _turned(model_id) else 1.0
++		var sockets := _sockets(model_id)
++		for slot: Variant in sockets:
++			var g: Array = (sockets[slot] as Dictionary).get("godot_pos", [0.0, 0.35, 0.0])
++			var hub := build_wheel(model_id, slot, turn * float(g[0]) > 0.0)
++			hub.name = "Wheel_" + str(slot)
++			hub.position = Vector3(turn * float(g[0]), float(g[1]), turn * float(g[2]))
++			root.add_child(hub)
++	root.rotation.y = PI if faces_minus_z else 0.0
++	set_paint(root, model_id, paint_hex)
++	return root
++
++
++## One wheel for this catalog slot: a hub that spins about X, with the rim's face towards +X or -X.
++static func build_wheel(model_id: String, slot: Variant, face_plus_x: bool) -> Node3D:
++	var hub := Node3D.new()
++	var p: Dictionary = _parts[model_id]
++	var sockets := _sockets(model_id)
++	# The picture and shape come from the first slot's own wheel: its face points away from the car.
++	var first: Dictionary = sockets.values()[0]
++	var own: Dictionary = sockets.get(slot, first)
++	var made_plus_x := float((first.get("godot_pos", [1.0]) as Array)[0]) > 0.0
++	var tall := (p["wheel"] as Mesh).get_aabb().size.y
++	var base := 2.0 * float(first.get("radius_m", 0.35)) / maxf(tall, 0.1)
++	var size := base * float(own.get("radius_m", 0.35)) / float(first.get("radius_m", 0.35))
++	var wide := base * float(own.get("width_m", 0.25)) / float(first.get("width_m", 0.25))
++	var seat := Basis(Vector3.UP, 0.0 if made_plus_x == face_plus_x else PI) * Basis.from_scale(Vector3(wide, size, size))
++	var low := VehicleVisuals.is_low_quality()
++	_add_mesh(hub, p["wheel"], p["mat"], 0.0, NEAR_M, false, seat)
++	_add_mesh(hub, p["wheel_far"], p["mat"], NEAR_M, WHEEL_FAR_LOW_M if low else WHEEL_FAR_M, false, seat)
++	return hub
++
++
++static func set_paint(visual: Node3D, model_id: String, paint_hex: int) -> void:
++	var col := Build.hex(paint_hex)
++	for m in _meshes(visual):
++		m.set_instance_shader_parameter(&"paint", Vector3(col.r, col.g, col.b))
++		m.set_instance_shader_parameter(&"has_paint", 0.0 if model_id in OWN_COLOURS else 1.0)
++
++
++static func set_lights(visual: Node3D, front: float, rear: float) -> void:
++	if visual == null or visual.get_child_count() == 0:
++		return
++	for m in _meshes(visual.get_child(0)):
++		m.set_instance_shader_parameter(&"lamps", Vector2(front, rear))
++
++
++## Turns the wheels for this many metres of forward travel.
++static func spin_wheels(visual: Node3D, metres: float) -> void:
++	for i in range(1, visual.get_child_count()):
++		var hub := visual.get_child(i) as Node3D
++		if hub != null:
++			hub.rotation.x = fposmod(hub.rotation.x + metres / maxf(hub.position.y, 0.2), TAU)
++
++
++## Starts reading a car's full model in the background and keeps the last WARM_KEEP of them.
++static func warm_full_model(model_id: String) -> void:
++	if _warm.has(model_id):
++		_keep_warm(model_id)
++		return
++	var paths: Array[String] = [str(VehicleVisuals.load_vehicle_entry(model_id).get("body_glb", ""))]
++	for s: Variant in _sockets(model_id).values():
++		var w := str((s as Dictionary).get("stock_glb", ""))
++		if not w in paths:
++			paths.append(w)
++	paths = paths.filter(func(x: String) -> bool: return x != "" and ResourceLoader.exists(x))
++	_warm[model_id] = paths
++	for path in paths:
++		ResourceLoader.load_threaded_request(path)
++	while _warm.size() > WARM_KEEP:
++		var oldest: String = _warm.keys()[0]
++		for path: String in _warm[oldest]:
++			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
++				ResourceLoader.load_threaded_get(path)
++			_warm_kept.erase(path)
++		_warm.erase(oldest)
++
++
++## Holds on to what the background read has finished, so it isn't thrown away again.
++static func _keep_warm(model_id: String) -> void:
++	for path: String in _warm[model_id]:
++		if not _warm_kept.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
++			_warm_kept[path] = ResourceLoader.load_threaded_get(path)
++
++
++## Loads every light car's files now, so none loads while driving. Call it behind a loading screen.
++static func preload_all() -> int:
++	var n := 0
++	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
++		if str(entry.get("vehicle_class", "")) == "car" and has(str(entry.get("id", ""))):
++			n += 1
++	return n
++
++
++static func register_for_test(id: String, body: Mesh, wheel: Mesh, albedo: Texture2D, orm: Texture2D) -> void:
++	_missing.erase(id)
++	_parts[id] = {"body": body, "body_far": body, "wheel": wheel, "wheel_far": wheel, "mat": _material(id, albedo, orm)}
++
++
++static func forget_for_test(id: String) -> void:
++	_parts.erase(id)
++	_missing.erase(id)
++
++
++static func _sockets(model_id: String) -> Dictionary:
++	var sockets: Variant = VehicleVisuals.load_vehicle_entry(model_id).get("wheel_sockets", {})
++	return sockets if sockets is Dictionary else {}
++
++
++static func _turned(model_id: String) -> bool:
++	return model_id in VehicleVisuals.BACKWARDS_MODELS
++
++
++static func _load_parts(id: String) -> Dictionary:
++	if _parts.has(id):
++		return _parts[id]
++	if id == "" or _missing.has(id):
++		return {}
++	var base := DIR + id
++	for tail: String in [".glb", "_far.glb", "_albedo.png", "_orm.png"]:
++		if not ResourceLoader.exists(base + tail):
++			_missing[id] = true
++			return {}
++	var body := _mesh_of(base + ".glb")
++	var far := _mesh_of(base + "_far.glb")
++	if body == null or far == null:
++		_missing[id] = true
++		return {}
++	_parts[id] = {
++		"body": body, "body_far": far,
++		"wheel": _mesh_of(base + "_wheel.glb"), "wheel_far": _mesh_of(base + "_wheel_far.glb"),
++		"mat": _material(id, load(base + "_albedo.png") as Texture2D, load(base + "_orm.png") as Texture2D),
++	}
++	return _parts[id]
++
++
++static func _material(id: String, albedo: Texture2D, orm: Texture2D) -> ShaderMaterial:
++	var m := ShaderMaterial.new()
++	m.shader = load("res://shaders/traffic_car.gdshader") as Shader
++	m.set_shader_parameter(&"albedo_tex", albedo)
++	m.set_shader_parameter(&"orm_tex", orm)
++	m.set_shader_parameter(&"nose_sign", -1.0 if _turned(id) else 1.0)
++	return m
++
++
++static func _mesh_of(path: String) -> Mesh:
++	if not ResourceLoader.exists(path):
++		return null
++	var scene := load(path) as PackedScene
++	if scene == null:
++		return null
++	var root := scene.instantiate()
++	var found: Mesh = null
++	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
++		found = (n as MeshInstance3D).mesh
++		break
++	root.free()
++	return found
++
++
++static func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, from_m: float, to_m: float, shadow: bool, seat := Basis.IDENTITY) -> void:
++	if mesh == null:
++		return
++	var m := MeshInstance3D.new()
++	m.mesh = mesh
++	m.basis = seat
++	m.material_override = mat
++	m.visibility_range_begin = from_m
++	m.visibility_range_end = to_m
++	m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
++	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	parent.add_child(m)
++
++
++static func _meshes(root: Node) -> Array[MeshInstance3D]:
++	var out: Array[MeshInstance3D] = []
++	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
++		out.append(n as MeshInstance3D)
++	return out
+diff --git a/core/vehicles/traffic_car_library.gd.uid b/core/vehicles/traffic_car_library.gd.uid
+new file mode 100644
+index 0000000..09644a7
+--- /dev/null
++++ b/core/vehicles/traffic_car_library.gd.uid
+@@ -0,0 +1 @@
++uid://pnbbpe6cn4i4
+diff --git a/modules/traffic/traffic_agent_3d.gd b/modules/traffic/traffic_agent_3d.gd
+index cdb5490..3d539d2 100644
+--- a/modules/traffic/traffic_agent_3d.gd
++++ b/modules/traffic/traffic_agent_3d.gd
+@@ -72,6 +72,7 @@ var _body_half_len: float = 2.15
+ var _body_half_wid: float = 0.92
+ var _body_light_y: float = 0.68
+ var _want_glb_visual: bool = false
++var _light_copy: bool = false # wears a TrafficCarLibrary copy: paint, lamps and turning wheels
+ 
+ var _has_lane_contact := false
+ 
+@@ -143,8 +144,15 @@ func _traffic_hull(size: Vector3) -> ConvexPolygonShape3D:
+ func ensure_visual_attached() -> void:
+ 	if _visual != null and is_instance_valid(_visual):
+ 		return
++	_light_copy = false
+ 	if _want_glb_visual:
+-		_visual = VehicleVisuals.attach_static_visuals(self, model_id)
++		_visual = TrafficCarLibrary.build(model_id, paint_hex)
++		_light_copy = _visual != null
++		if _light_copy:
++			add_child(_visual)
++			_sync_lamps(false)
++		else:
++			_visual = VehicleVisuals.attach_static_visuals(self, model_id)
+ 		_used_glb = _visual != null
+ 	if _visual == null:
+ 		_visual = CarMesh.build(paint_hex, style)
+@@ -275,11 +283,20 @@ func reset_for_graph_edge(
+ ## Headlights at the high-beam flash level, or at the normal level for day or night. The
+ ## beam's energy is set even while it is hidden so it never comes back at flash level.
+ func _apply_headlight_level(flash_on: bool) -> void:
++	_sync_lamps(flash_on)
+ 	if _headlight_mat != null:
+ 		_headlight_mat.emission_energy_multiplier = 7.5 if flash_on else (3.2 if _night_lights_on else 0.0)
+ 	if _spot_light != null:
+ 		_spot_light.light_energy = 5.2 if (flash_on and _spotlight_on) else 2.6
+ 
++## A light copy's lamps are part of its one material: front and rear glow, 0 is off.
++func _sync_lamps(flash_on: bool) -> void:
++	if not _light_copy:
++		return
++	var front := 5.0 if flash_on else (2.4 if _night_lights_on else 0.0)
++	var rear := 3.2 if _braking_lights_on else (0.9 if _night_lights_on else 0.0)
++	TrafficCarLibrary.set_lights(_visual, front, rear)
++
+ func set_night_lights(on: bool) -> void:
+ 	if _night_lights_on == on:
+ 		return
+@@ -303,6 +320,7 @@ func _set_brake_lights(on: bool) -> void:
+ 	_sync_taillight_emission()
+ 
+ func _sync_taillight_emission() -> void:
++	_sync_lamps(_flash_timer > 0.0)
+ 	if _taillight_mat == null:
+ 		return
+ 	if _braking_lights_on:
+@@ -486,6 +504,8 @@ func _physics_process(delta: float) -> void:
+ 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
+ 	move_and_slide()
+ 	_has_lane_contact = true
++	if _light_copy and _speed > 0.1 and _ai_lod == 0:
++		TrafficCarLibrary.spin_wheels(_visual, _speed * dt)
+ 
+ 	# Graceful yield/freeze on collision impact with player or active player vehicle
+ 	var active_pawn: Node = GameSession.active_pawn
+diff --git a/modules/traffic/traffic_director.gd b/modules/traffic/traffic_director.gd
+index 6caa245..69893d4 100644
+--- a/modules/traffic/traffic_director.gd
++++ b/modules/traffic/traffic_director.gd
+@@ -90,7 +90,10 @@ static func classify_traffic_entry(entry: Dictionary) -> String:
+ 	var mid := str(entry.get("id", ""))
+ 	if mid == "" or str(entry.get("vehicle_class", "")) != "car":
+ 		return ""
+-	if mid in EMERGENCY_IDS or mid in TEXTURE_HEAVY_IDS:
++	if mid in EMERGENCY_IDS:
++		return ""
++	# A heavy car may drive once it has its light copy (TrafficCarLibrary).
++	if mid in TEXTURE_HEAVY_IDS and not TrafficCarLibrary.may_drive(mid):
+ 		return ""
+ 	if int(entry.get("tri_count", 999999)) > TrafficCar.MAX_TRAFFIC_TRIS:
+ 		return ""
+@@ -213,7 +216,7 @@ func _ready() -> void:
+ # the director's lifetime without instantiating a hidden car.
+ func _load_traffic_scenes() -> void:
+ 	var entry := VehicleVisuals.load_vehicle_entry("bmw_e34")
+-	if classify_traffic_entry(entry).is_empty():
++	if classify_traffic_entry(entry).is_empty() or TrafficCarLibrary.has("bmw_e34"):
+ 		return
+ 	var paths: Array[String] = [entry.get("body_glb", "")]
+ 	for socket: Dictionary in entry.get("wheel_sockets", {}).values():
+@@ -259,7 +262,7 @@ func _on_agent_acquire(n: Node) -> void:
+ 	var geos: Array[GeometryInstance3D] = []
+ 	for ch: Node in n.find_children("*", "GeometryInstance3D", true, false):
+ 		var g := ch as GeometryInstance3D
+-		if g != null:
++		if g != null and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: # wheels and lamps never cast one
+ 			geos.append(g)
+ 			if _is_low_quality:
+ 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+@@ -360,6 +363,7 @@ func _step_awareness() -> void:
+ 	if PedestrianManager.behaviour_on:
+ 		swerve_check(pawn, _active)
+ 	var plane_low := PedestrianManager.low_flyover(pawn)
++	var walker := pawn if pawn is PlayerController else null
+ 	_bikes.clear()
+ 	for v in WorldRegistry.active_vehicles:
+ 		if is_instance_valid(v) and v is BikeVehicle:
+@@ -369,6 +373,9 @@ func _step_awareness() -> void:
+ 			continue
+ 		var car := n as TrafficCar
+ 		car.bike_ahead = _bike_to_watch(car)
++		if walker != null and car.get("_light_copy") == true \
++				and car.global_position.distance_squared_to(walker.global_position) <= TrafficCarLibrary.WARM_M * TrafficCarLibrary.WARM_M:
++			TrafficCarLibrary.warm_full_model(car.model_id)
+ 		if plane_low and car.global_position.distance_squared_to(pawn.global_position) <= FLYOVER_SLOW_RADIUS_M * FLYOVER_SLOW_RADIUS_M:
+ 			car.slow_for_flyover()
+ 			flyover_slows += 1
+diff --git a/shaders/traffic_car.gdshader b/shaders/traffic_car.gdshader
+new file mode 100644
+index 0000000..eb0ed6a
+--- /dev/null
++++ b/shaders/traffic_car.gdshader
+@@ -0,0 +1,31 @@
++shader_type spatial;
++render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
++// One material for a whole light traffic or parked car (TrafficCarLibrary).
++// albedo_tex.a: 1 is ordinary, 0.5 marks a lamp. orm_tex: r paint, g roughness, b metal.
++
++uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
++uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
++uniform float nose_sign = 1.0; // +1 when the model's nose points to +Z
++instance uniform vec3 paint : source_color = vec3(0.55, 0.57, 0.60);
++instance uniform float has_paint = 1.0; // 0 keeps the colour in the picture (bus, motorhome)
++instance uniform vec2 lamps = vec2(0.0); // x front, y rear
++varying float v_front;
++
++void vertex() {
++	v_front = step(0.0, VERTEX.z * nose_sign);
++}
++
++void fragment() {
++	vec4 a = texture(albedo_tex, UV);
++	vec3 orm = texture(orm_tex, UV).rgb;
++	float painted = orm.r * has_paint;
++	float lamp = clamp((1.0 - a.a) * 2.0, 0.0, 1.0);
++	ALBEDO = mix(a.rgb, paint, painted);
++	ROUGHNESS = orm.g;
++	METALLIC = orm.b;
++	SPECULAR = 0.5;
++	CLEARCOAT = painted;
++	CLEARCOAT_ROUGHNESS = 0.06;
++	vec3 glow = mix(vec3(1.0, 0.08, 0.05) * lamps.y, vec3(1.0, 0.94, 0.82) * lamps.x, v_front);
++	EMISSION = glow * lamp;
++}
+diff --git a/shaders/traffic_car.gdshader.uid b/shaders/traffic_car.gdshader.uid
+new file mode 100644
+index 0000000..98dac53
+--- /dev/null
++++ b/shaders/traffic_car.gdshader.uid
+@@ -0,0 +1 @@
++uid://c0jlb53kbhpsv
+diff --git a/tests/light_car_picture.gd b/tests/light_car_picture.gd
+new file mode 100644
+index 0000000..9753fc0
+--- /dev/null
++++ b/tests/light_car_picture.gd
+@@ -0,0 +1,119 @@
++extends Node3D
++## Picture tool, not a check: today's car on the left, its light copy (TrafficCarLibrary) on the
++## right, from three distances, by day and by night, saved as PNG files. Run it in a window:
++##   godot --path . res://tests/light_car_picture.tscn
++## Settings from the environment: LC_CARS (comma list, default every car with a light copy),
++## LC_OUT (folder, default user://light_cars), LC_NIGHT=1. Prints the draw calls of each side.
++
++const DISTANCES := [3.6, 8.0, 25.0]
++
++var _cam: Camera3D
++var _sun: DirectionalLight3D
++var _env: Environment
++
++
++func _ready() -> void:
++	get_window().size = Vector2i(1600, 700)
++	_stage(OS.get_environment("LC_NIGHT") == "1")
++	var out := OS.get_environment("LC_OUT")
++	if out == "":
++		out = "user://light_cars"
++	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
++	var ids: Array[String] = []
++	for s in OS.get_environment("LC_CARS").split(",", false):
++		ids.append(s)
++	if ids.is_empty():
++		for entry: Dictionary in VehicleVisuals.list_all_vehicles():
++			if TrafficCarLibrary.has(str(entry.get("id", ""))):
++				ids.append(str(entry["id"]))
++	for id in ids:
++		await _shoot(id, out)
++	print("LIGHT_CAR_PICTURE: %d cars, files in %s" % [ids.size(), ProjectSettings.globalize_path(out)])
++	get_tree().quit()
++
++
++func _shoot(id: String, out: String) -> void:
++	var base := await _draws()
++	var left := Node3D.new()
++	add_child(left)
++	VehicleVisuals.attach_static_visuals(left, id)
++	left.rotation.y = 0.7
++	var after_left := await _draws()
++	var right := Node3D.new()
++	add_child(right)
++	right.rotation.y = 0.7
++	var light := TrafficCarLibrary.build(id, _own_paint(id))
++	if light == null:
++		print("LIGHT_CAR_PICTURE: %s has no light copy" % id)
++		left.queue_free()
++		return
++	right.add_child(light)
++	if OS.get_environment("LC_NIGHT") == "1":
++		TrafficCarLibrary.set_lights(light, 2.4, 0.9)
++	var long := float((VehicleVisuals.load_vehicle_entry(id).get("godot_size_m", [2.0, 1.3, 4.5]) as Array)[2])
++	left.position.x = -long * 0.5
++	right.position.x = long * 0.5
++	for d: float in DISTANCES:
++		var back := d + long * 0.35
++		_cam.position = Vector3(0.0, 1.5 + d * 0.03, back)
++		_cam.fov = clampf(rad_to_deg(2.0 * atan(long * 0.52 / back)), 12.0, 50.0)
++		_cam.look_at(Vector3(0.0, 0.6, 0.0))
++		await _draws()
++		get_viewport().get_texture().get_image().save_png("%s/%s_%dm.png" % [out, id, roundi(d)])
++	left.visible = false
++	var only_right := await _draws()
++	print("LIGHT_CAR_PICTURE: %s today %d draws, light copy %d (with their shadows)" % [id, after_left - base, only_right - base])
++	left.queue_free()
++	right.queue_free()
++
++
++## The colour the full model has now, so both sides wear the same paint.
++func _own_paint(id: String) -> int:
++	var given := OS.get_environment("LC_PAINT")
++	return given.hex_to_int() if given != "" else int(TrafficCarLibrary.FACTORY_PAINT.get(id, 0xb8bcc2))
++
++
++func _draws() -> int:
++	for i in 5:
++		await RenderingServer.frame_post_draw
++	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
++
++
++func _stage(night: bool) -> void:
++	_sun = DirectionalLight3D.new()
++	_sun.rotation_degrees = Vector3(-38.0, 40.0, 0.0)
++	_sun.shadow_enabled = true
++	_sun.light_energy = 0.08 if night else 1.6
++	_sun.light_color = Color(0.6, 0.7, 1.0) if night else Color(1.0, 0.9, 0.76)
++	add_child(_sun)
++	_env = Environment.new()
++	_env.background_mode = Environment.BG_SKY
++	var sky := Sky.new()
++	var mat := ProceduralSkyMaterial.new()
++	mat.sky_horizon_color = Color(0.75, 0.75, 0.75)
++	mat.ground_horizon_color = Color(0.6, 0.56, 0.5)
++	mat.ground_bottom_color = Color(0.25, 0.23, 0.2)
++	sky.sky_material = mat
++	_env.sky = sky
++	_env.background_energy_multiplier = 0.06 if night else 1.0
++	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
++	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
++	_env.tonemap_exposure = 1.25
++	_env.glow_enabled = night
++	var we := WorldEnvironment.new()
++	we.environment = _env
++	add_child(we)
++	var ground := MeshInstance3D.new()
++	var plane := PlaneMesh.new()
++	plane.size = Vector2(200.0, 200.0)
++	ground.mesh = plane
++	var gm := StandardMaterial3D.new()
++	gm.albedo_color = Color(0.3, 0.3, 0.3)
++	gm.roughness = 0.85
++	ground.material_override = gm
++	add_child(ground)
++	_cam = Camera3D.new()
++	add_child(_cam)
++	_cam.position = Vector3(0.0, 1.6, 9.0)
++	_cam.look_at(Vector3(0.0, 0.6, 0.0))
++	_cam.make_current()
+diff --git a/tests/light_car_picture.tscn b/tests/light_car_picture.tscn
+new file mode 100644
+index 0000000..a989a41
+--- /dev/null
++++ b/tests/light_car_picture.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/light_car_picture.gd" id="1"]
++
++[node name="LightCarPicture" type="Node3D"]
++script = ExtResource("1")
+diff --git a/tests/traffic_light_car_audit.gd b/tests/traffic_light_car_audit.gd
+new file mode 100644
+index 0000000..d850f9c
+--- /dev/null
++++ b/tests/traffic_light_car_audit.gd
+@@ -0,0 +1,112 @@
++extends Node3D
++## Headless checks for the light copies of the cars (TrafficCarLibrary, Task 2.1 of the look plan):
++## a car without its files looks as before; with them it gets one body, four wheels in the right
++## places, its nose the right way, its own paint, and front and rear lamps that answer apart.
++## Runs without art: two cars get a box made here. Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 21
++const FRONT_PLUS := "bmw_e36_m3"   # its model's nose points to +Z
++const FRONT_MINUS := "bmw_e34"     # on BACKWARDS_MODELS: its model's nose points to -Z
++
++var _failures := 0
++var _checks := 0
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	for id: String in ["no_such_car", ""]:
++		_check(not TrafficCarLibrary.has(id) and TrafficCarLibrary.build(id, 0xffffff) == null, "no files, no light copy (%s)" % id)
++	var heavy := VehicleVisuals.load_vehicle_entry("toyota_celica")
++	var faulty := VehicleVisuals.load_vehicle_entry("toyota_hilux")
++	if not TrafficCarLibrary.has("toyota_celica"):
++		_check(TrafficDirector.classify_traffic_entry(heavy) == "", "a heavy car without a light copy stays out of traffic")
++	else:
++		_check(true, "the Celica has its files here")
++
++	var pic := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
++	var body := BoxMesh.new()
++	body.size = Vector3(1.8, 1.2, 4.4)
++	for id: String in [FRONT_PLUS, FRONT_MINUS, "toyota_celica", "toyota_hilux"]:
++		TrafficCarLibrary.register_for_test(id, body, _wheel_mesh(), pic, pic)
++	_check(TrafficDirector.classify_traffic_entry(heavy) == "passenger", "with its light copy the Celica may drive")
++	_check(TrafficDirector.classify_traffic_entry(faulty) == "", "the Hilux stays out even with one")
++	TrafficCarLibrary.enabled = false
++	_check(not TrafficCarLibrary.has(FRONT_PLUS) and TrafficDirector.classify_traffic_entry(heavy) == "", "switched off: as before")
++	TrafficCarLibrary.enabled = true
++
++	for id: String in [FRONT_PLUS, FRONT_MINUS]:
++		_check_car(id)
++
++	var agent := TrafficAgent3D.new()
++	agent.model_id = FRONT_MINUS
++	agent.paint_hex = 0xdc2626
++	add_child(agent)
++	agent.set_physics_process(false)
++	_check(agent._light_copy and agent._used_glb and agent._visual.get_parent() == agent, "a traffic car wears its light copy")
++	var skin := agent._visual.get_child(0).get_child(0) as MeshInstance3D
++	_check(_lamps(skin) == Vector2.ZERO, "lamps are off by day")
++	agent._set_brake_lights(true)
++	_check(_lamps(skin).x == 0.0 and _lamps(skin).y > 1.0, "braking lights the rear only")
++	agent._set_brake_lights(false)
++	agent.set_night_lights(true)
++	_check(_lamps(skin).x > 1.0 and _lamps(skin).y > 0.0 and _lamps(skin).y < 2.0, "at night both glow, the rear softly")
++	var paint: Vector3 = skin.get_instance_shader_parameter(&"paint")
++	_check(paint.x > 0.6 and paint.y < 0.3, "the car has its own red paint")
++	agent.detach_visual()
++	await get_tree().process_frame
++	agent.ensure_visual_attached()
++	_check(_lamps(agent._visual.get_child(0).get_child(0) as MeshInstance3D).x > 1.0, "a car dressed again at night has its lamps on")
++	agent.queue_free()
++
++	for id: String in [FRONT_PLUS, FRONT_MINUS, "toyota_celica", "toyota_hilux"]:
++		TrafficCarLibrary.forget_for_test(id)
++	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
++	print("TRAFFIC_LIGHT_CAR_AUDIT: %d checks, %d failures" % [_checks, _failures])
++	await get_tree().process_frame
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _check_car(id: String) -> void:
++	var visual := TrafficCarLibrary.build(id, 0x2563eb)
++	add_child(visual)
++	var sockets: Dictionary = VehicleVisuals.load_vehicle_entry(id)["wheel_sockets"]
++	_check(visual.get_child_count() == 1 + sockets.size(), "%s: a body, then its wheels" % id)
++	var turned := id in VehicleVisuals.BACKWARDS_MODELS
++	var nose: Vector3 = (visual.get_child(0) as Node3D).global_basis.z * (-1.0 if turned else 1.0)
++	_check(nose.dot(Vector3.BACK) > 0.99, "%s: the nose points along the direction of travel" % id)
++	var ok := true
++	for i in range(1, visual.get_child_count()):
++		var hub := visual.get_child(i) as Node3D
++		var tyre := (hub.get_child(0) as MeshInstance3D)
++		var box := tyre.transform * tyre.mesh.get_aabb()
++		var slot := str(hub.name).trim_prefix("Wheel_")
++		var r := float(sockets[slot]["radius_m"])
++		ok = ok and absf(box.size.y - 2.0 * r) < 0.01 and absf(hub.position.y - float(sockets[slot]["godot_pos"][1])) < 0.001
++		# The rim's face (marked by the longer half of the test wheel) points away from the car.
++		ok = ok and signf(box.get_center().x) == signf(hub.position.x)
++	_check(ok, "%s: every wheel has its own size and place, rim outwards" % id)
++	var before: Vector3 = (visual.get_child(1) as Node3D).global_basis * Vector3.UP
++	TrafficCarLibrary.spin_wheels(visual, 0.05)
++	var after: Vector3 = (visual.get_child(1) as Node3D).global_basis * Vector3.UP
++	_check((after - before).z > 0.0, "%s: driving forward turns the top of the wheel forward" % id)
++	visual.queue_free()
++
++
++## A wheel whose rim side sticks out further, on the side the car's first wheel slot has it.
++func _wheel_mesh() -> Mesh:
++	var st := SurfaceTool.new()
++	var box := BoxMesh.new()
++	box.size = Vector3(0.3, 0.66, 0.66)
++	st.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(-0.05, 0.0, 0.0)))
++	return st.commit()
++
++
++func _lamps(m: MeshInstance3D) -> Vector2:
++	var v: Variant = m.get_instance_shader_parameter(&"lamps")
++	return v if v is Vector2 else Vector2.ZERO
+diff --git a/tests/traffic_light_car_audit.gd.uid b/tests/traffic_light_car_audit.gd.uid
+new file mode 100644
+index 0000000..4c5188a
+--- /dev/null
++++ b/tests/traffic_light_car_audit.gd.uid
+@@ -0,0 +1 @@
++uid://cjdaqu5ccaq7q
+diff --git a/tests/traffic_light_car_audit.tscn b/tests/traffic_light_car_audit.tscn
+new file mode 100644
+index 0000000..29e8e0c
+--- /dev/null
++++ b/tests/traffic_light_car_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/traffic_light_car_audit.gd" id="1"]
++
++[node name="TrafficLightCarAudit" type="Node3D"]
++script = ExtResource("1")
