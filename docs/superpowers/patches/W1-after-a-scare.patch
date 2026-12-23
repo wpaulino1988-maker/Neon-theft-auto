@@ -1,0 +1,115 @@
+diff --git a/core/ai/pedestrian_agent.gd b/core/ai/pedestrian_agent.gd
+index 1c77a7b..a9eaf53 100644
+--- a/core/ai/pedestrian_agent.gd
++++ b/core/ai/pedestrian_agent.gd
+@@ -697,14 +697,9 @@ func _step_tumble(delta: float, is_lethal: bool) -> void:
+ 			_state = PedState.FLEE
+ 			_flee_timer = 8.0
+ 			_tumble_vel = Vector3.ZERO
+-			# Knocked onto the road: walk straight back to the nearest kerb first.
+-			if is_civilian and WorldRegistry.is_point_on_road(global_position, 0.0):
+-				var kerb := PedUpkeep.nearest_kerb(global_position)
+-				if kerb.is_finite():
+-					_state = PedState.PATROL
+-					_flee_timer = 0.0
+-					_kerb_return = true
+-					_target = kerb
++			if _back_to_kerb(): # knocked onto the road
++				_state = PedState.PATROL
++				_flee_timer = 0.0
+ 			if _visual != null:
+ 				_visual.rotation = Vector3.ZERO
+ 				_visual.position = Vector3.ZERO
+@@ -865,6 +860,18 @@ func _physics_process(delta: float) -> void:
+ 		_stuck_accum = 0.0
+ 
+ 
++## A walker left standing on the road goes straight to the nearest kerb, then picks a new goal.
++func _back_to_kerb() -> bool:
++	if not is_civilian or not WorldRegistry.is_point_on_road(global_position, 0.0):
++		return false
++	var kerb := PedUpkeep.nearest_kerb(global_position)
++	if not kerb.is_finite():
++		return false
++	_kerb_return = true
++	_target = kerb
++	return true
++
++
+ ## Direction and speed for this tick, written to _m_dir and _m_spd (no allocation).
+ ## Both LOD tiers call it; near-only states (dodging, filming, crosswalk waits) are
+ ## skipped at the far tier. Returns false when the walker should not move this tick.
+@@ -899,6 +906,8 @@ func _decide_motion(dt: float, near: bool) -> bool:
+ 				_flee_check_t = 0.2
+ 				_flee_dir = PedUpkeep.dry_flee_dir(self, _m_dir)
+ 			_m_dir = _flee_dir
++		if _flee_timer <= 0.0:
++			_back_to_kerb() # the old goal may lie across the street
+ 	elif is_civilian and _memory_active() and PedReactions.step(self, dt):
+ 		_state = PedState.PATROL
+ 	elif near and _spot_timer > 0.0:
+diff --git a/tests/pedestrian_crossing_audit.gd b/tests/pedestrian_crossing_audit.gd
+index ef75364..aff5379 100644
+--- a/tests/pedestrian_crossing_audit.gd
++++ b/tests/pedestrian_crossing_audit.gd
+@@ -8,7 +8,7 @@ extends Node3D
+ 
+ const TrafficAgentScript := preload("res://modules/traffic/traffic_agent_3d.gd")
+ const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
+-const EXPECTED_CHECKS := 14
++const EXPECTED_CHECKS := 16
+ const TIME_SCALE := 4.0
+ const WATCH_S := 120.0
+ const WALKERS := 10
+@@ -287,6 +287,8 @@ func _walker_part() -> void:
+ 		mgr._release_ped(mid)
+ 	_check(reached_s <= PedCrossing.CROSS_CLEAR_S, "a walker caught mid-crossing by a light change reaches the far kerb within %.0f s (%.1f s)" % [PedCrossing.CROSS_CLEAR_S, reached_s])
+ 
++	await _check_after_a_scare(mgr, node)
++
+ 	# Ten walkers around the junction for two simulated minutes.
+ 	var walkers: Array[PedestrianAgent] = []
+ 	for i in WALKERS:
+@@ -357,6 +359,42 @@ func _walker_part() -> void:
+ 	_check(PedCrossing.claim_count() == 0, "recycled walkers free their crosswalks (%d left)" % PedCrossing.claim_count())
+ 
+ 
++
++## Someone who ran from a car can end up across the street from where he was going. He may not walk
++## straight back through the traffic to that old goal (seen Downtown with fuller streets, 2026-12-23).
++func _check_after_a_scare(mgr: PedestrianManager, node: RoadGraph.RoadNode) -> void:
++	var cw: Dictionary = node.crosswalk_segments[0]
++	var a: Vector3 = cw["a"]
++	var b: Vector3 = cw["b"]
++	var across := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
++	var along := across.cross(Vector3.UP)
++	if along.dot(a.lerp(b, 0.5) - node.position) < 0.0:
++		along = -along
++	var goal := a - across * 2.5 + along * 22.0
++	for case: Array in [["on the far pavement", b + across * 2.5 + along * 22.0, 0.0], ["on the asphalt", a.lerp(b, 0.75) + along * 22.0, 6.0]]:
++		var p := _spawn_near(mgr, node, 3, 77)
++		if p == null:
++			_check(false, "a walker for the scare %s" % case[0])
++			continue
++		var at := WorldRegistry.walk_floor((case[1] as Vector3) + Vector3.UP * 2.0)
++		p.global_position = at if at.is_finite() else case[1] as Vector3
++		p._target = goal
++		p.alert_flee(p.global_position - along * 4.0)
++		p._flee_timer = 0.05
++		var t := 0.0
++		var on_road_s := 0.0
++		var late := 0.0
++		while t < 12.0:
++			await get_tree().physics_frame
++			var step := get_physics_process_delta_time()
++			t += step
++			if WorldRegistry.is_point_on_road(p.global_position, 0.0) and PedCrossing.distance_to_crosswalk(WorldRegistry.road_graph as RoadGraph, p.global_position) > 2.0:
++				on_road_s += step
++				late = t
++		_check(late <= float(case[2]), "after a scare that ends %s he is off the street within %.0f s and stays off (last on it after %.1f s, %.1f s in all)" % [case[0], case[2], late, on_road_s])
++		mgr._release_ped(p)
++
++
+ ## A walker on a sidewalk spot around node, seeded so runs repeat.
+ func _spawn_near(mgr: PedestrianManager, node: RoadGraph.RoadNode, i: int, seed: int) -> PedestrianAgent:
+ 	for attempt in 24:

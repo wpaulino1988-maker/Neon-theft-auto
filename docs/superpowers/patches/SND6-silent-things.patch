@@ -136,7 +136,7 @@ index 4304655..794fa6c 100644
  @export var min_interval: float = 6.0
 diff --git a/modules/audio/foley_audio.gd b/modules/audio/foley_audio.gd
 new file mode 100644
-index 0000000..fc14e16
+index 0000000..93fc43c
 --- /dev/null
 +++ b/modules/audio/foley_audio.gd
 @@ -0,0 +1,313 @@
@@ -311,7 +311,7 @@ index 0000000..fc14e16
 +	if not stepped or speed < MOVING or _hush > 0.0:
 +		return
 +	var pace := clampf((speed - 1.0) / 5.0, 0.0, 1.0)
-+	var db := lerpf(-19.0, -9.0, pow(pace, 0.8))
++	var db := lerpf(-21.0, -14.0, pow(pace, 0.8)) # a sprint stays under a car pulling away
 +	if player.is_crouching:
 +		db = -27.0
 +	_play("step_" + _under(player), db + randf_range(-0.7, 0.7))
@@ -344,7 +344,7 @@ index 0000000..fc14e16
 +			var p := _theirs[i]
 +			p.stream = stream
 +			p.global_position = at
-+			p.volume_db = -14.0 if speed < 2.6 else -9.0
++			p.volume_db = -16.0 if speed < 2.6 else -12.0
 +			p.pitch_scale = randf_range(0.92, 1.08)
 +			p.play()
 +
@@ -405,7 +405,7 @@ index 0000000..fc14e16
 +	var car := vehicle as CarVehicle
 +	if car.wrecked or car.linear_velocity.length() > ROLLING_MPS:
 +		return
-+	_play("car_door_open", -9.0, car)
++	_play("car_door_open", -12.0, car)
 +	_doors.append({"left": DOOR_SHUT_SEC, "car": car})
 +
 +
@@ -416,7 +416,7 @@ index 0000000..fc14e16
 +			var car: Variant = _doors[i]["car"]
 +			_doors.remove_at(i)
 +			if is_instance_valid(car):
-+				_play("car_door_close", -7.0, car as Node3D)
++				_play("car_door_close", -10.0, car as Node3D)
 +
 +
 +## The lever is heard going into reverse and back; a change at speed is only a click under the engine.
@@ -525,10 +525,10 @@ index 6b83464..2599b3e 100644
  voice_npc_audit	area	voice	Voice chat is off until you turn it on
 diff --git a/tests/foley_audit.gd b/tests/foley_audit.gd
 new file mode 100644
-index 0000000..840836e
+index 0000000..433a850
 --- /dev/null
 +++ b/tests/foley_audit.gd
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,361 @@
 +extends Node3D
 +## Footsteps, landing, swimming, car doors and gear changes (patch SND6): the right sound at the right
 +## moment, heard through the real player and a real car. Recordings are stood in for by short test
@@ -558,6 +558,8 @@ index 0000000..840836e
 +	GameSession.godmode = true
 +	var was_muted: bool = AudioManager.is_muted()
 +	AudioManager.set_muted(false)
++	for id: String in SfxFiles.FOLEY: # the same start with and without the recordings on this machine
++		AudioManager.set_sfx_bank(id, [])
 +	_audit_ground_names()
 +	var helper: Node3D = (load("res://tests/locomotion_audit.gd") as GDScript).new()
 +	var bones: PackedScene = helper.call("_player_bones")
@@ -908,7 +910,7 @@ index 0000000..25aa87f
 +[node name="FoleyAudit" type="Node3D"]
 +script = ExtResource("1_audit")
 diff --git a/tools/sounds/build_sounds.py b/tools/sounds/build_sounds.py
-index 1efaa3f..5b50bc4 100644
+index 1efaa3f..796c0a3 100644
 --- a/tools/sounds/build_sounds.py
 +++ b/tools/sounds/build_sounds.py
 @@ -6,7 +6,8 @@ Blender's own Python does it.
@@ -917,11 +919,35 @@ index 1efaa3f..5b50bc4 100644
  sound_cuts.tsv says what to cut from which recording. An empty start or length is found here:
 -a loop takes the steadiest stretch, a shot takes the loudest event. Building never touches the
 +a loop takes the steadiest stretch, a shot takes the loudest event, and the same recording again
-+takes the next loudest. `low` takes out wind and rumble below that many Hz. Building never touches the
++takes the next loudest. An `even` loop has its swell levelled out first. `low` takes out wind and rumble below that many Hz. Building never touches the
  game. Installing keeps every file it replaces in the backup folder, and undo puts them back."""
  import argparse, csv, glob, json, os, shutil, sys
  
-@@ -87,26 +88,41 @@ def steadiest(data, length):
+@@ -32,10 +33,11 @@ def read_sound(folder):
+     names = sorted(n for n in os.listdir(folder) if n.lower().endswith((".ogg", ".mp3", ".wav", ".flac")))
+     names.sort(key=lambda n: "-lq." in n)  # the better copy first
+     snd = aud.Sound(os.path.join(folder, names[0]))
+-    rate = snd.specs[0]
+     data = np.array(snd.data(), dtype=np.float64)
+-    if data.ndim == 1:
+-        data = data[:, None]
++    return data[:, None] if data.ndim == 1 else data[:, :2], snd.specs[0]
++
++
++def at_our_rate(data, rate):
+     if int(rate) != RATE:
+         n = int(len(data) * RATE / rate)
+         at = np.arange(n) * rate / RATE
+@@ -44,7 +46,7 @@ def read_sound(folder):
+             spec[int(len(spec) * RATE / rate * 0.98):] = 0
+             data = np.fft.irfft(spec, len(data), axis=0)
+         data = np.stack([np.interp(at, np.arange(len(data)), c) for c in data.T], axis=1)
+-    return data[:, :2]
++    return data
+ 
+ 
+ def write_sound(path, data):
+@@ -87,26 +89,41 @@ def steadiest(data, length):
      return best * step
  
  
@@ -981,12 +1007,21 @@ index 1efaa3f..5b50bc4 100644
  
  
  def cut_loop(data, start, length):
-@@ -134,18 +150,28 @@ def cut_loop(data, start, length):
+@@ -134,32 +151,67 @@ def cut_loop(data, start, length):
      return out
  
  
 -def cut_shot(data, start, length):
 -    start, length = event(data, start, length)
++def level_out(data):
++    """Takes the swell out of a sound that passes by, so a stretch of it can loop."""
++    n = int(0.15 * RATE)
++    power = np.concatenate([[0.0], np.cumsum(np.mean(data ** 2, axis=1))])
++    at = np.arange(len(data))
++    a, b = np.maximum(0, at - n // 2), np.minimum(len(data), at + n // 2)
++    return data / np.sqrt((power[b] - power[a]) / (b - a) + 1e-10)[:, None] * 0.1
++
++
 +def cut_shot(data, start, length, take=0):
 +    given = length is not None
 +    start, length = event(data, start, length, take)
@@ -1009,31 +1044,53 @@ index 1efaa3f..5b50bc4 100644
 +    return np.fft.irfft(np.fft.rfft(data, axis=0) * keep[:, None], len(data), axis=0)
 +
 +
++LAST = {}  # the recording read last: several sounds often come from one
++
++
 +def build_one(row, src, out, take=0):
      folder = os.path.join(src, row["source"])
      if not os.path.isdir(folder):
          raise ValueError("recording %s is not here" % row["source"])
-@@ -156,10 +182,12 @@ def build_one(row, src, out):
+-    data = read_sound(folder)
++    if folder not in LAST:
++        LAST.clear()
++        LAST[folder] = read_sound(folder)
++    data, rate = LAST[folder]
++    num = lambda k: int(float(row[k]) * RATE) if (row.get(k) or "").strip() else None
++    start, length = num("start"), num("length")
++    if start is not None and length:  # the rest of a long recording isn't needed
++        first = max(0, start - RATE)
++        data = data[int(first * rate / RATE):int((start + length + 2 * RATE) * rate / RATE)]
++        start -= first
++    data = at_our_rate(data, rate)
+     if len(data) < 400 or np.max(np.abs(data)) < 1e-3:
+         raise ValueError("the recording is silent")
+     if int(row["channels"] or 1) == 1:
          data = data.mean(axis=1, keepdims=True)
      data = data - data.mean(axis=0)
-     num = lambda k: int(float(row[k]) * RATE) if (row.get(k) or "").strip() else None
+-    num = lambda k: int(float(row[k]) * RATE) if (row.get(k) or "").strip() else None
+-    if row["kind"] == "loop":
+-        cut = cut_loop(data, num("start"), num("length") or 6 * RATE)
 +    if num("low"):
 +        data = without_rumble(data, float(row["low"]))
-     if row["kind"] == "loop":
-         cut = cut_loop(data, num("start"), num("length") or 6 * RATE)
++    if row["kind"] == "even":
++        data = level_out(data)
++    if row["kind"] in ("loop", "even"):
++        cut = cut_loop(data, start, length or 6 * RATE)
      else:
 -        cut = cut_shot(data, num("start"), num("length"))
-+        cut = cut_shot(data, num("start"), num("length"), take)
++        cut = cut_shot(data, start, length, take)
      gain = 10 ** ((float(row["level"] or -20) - loudness(cut)) / 20)
      top = np.max(np.abs(cut)) * gain
      if top > 0.84:  # round off the few tallest peaks, never clip
-@@ -178,12 +206,14 @@ def build(a):
+@@ -178,12 +230,14 @@ def build(a):
      sources = {r["id"]: r for path in lists for r in table(path)}
      if a.only:
          rows = [r for r in rows if any(o in r["file"] for o in a.only.split(","))]
 -    done = {}
+-    for row in rows:
 +    done, takes = {}, {}
-     for row in rows:
++    for row in sorted(rows, key=lambda r: r["source"]):
          if row["file"].split("/")[0] not in FOLDERS or ".." in row["file"]:
              raise SystemExit("not a sound folder: " + row["file"])
          try:
@@ -1045,7 +1102,7 @@ index 1efaa3f..5b50bc4 100644
          except Exception as e:
              print("MISSING %-34s %s" % (row["file"], e))
 diff --git a/tools/sounds/sound_cuts.tsv b/tools/sounds/sound_cuts.tsv
-index cf69ac3..c9788ea 100644
+index cf69ac3..c7ff11b 100644
 --- a/tools/sounds/sound_cuts.tsv
 +++ b/tools/sounds/sound_cuts.tsv
 @@ -1,135 +1,213 @@
@@ -1185,53 +1242,53 @@ index cf69ac3..c9788ea 100644
 -sfx/fish_slap_03	S246			shot	1	-17
 -sfx/metal_on_wood_01	S248			shot	1	-17
 +file	source	start	length	kind	channels	level	low
-+world/gravel_tire_loop	S001		6	loop	1	-21	
-+world/wind_rush_loop	S002		8	loop	1	-22	
-+world/siren_01	S003			shot	1	-17	
-+world/siren_02	S004			shot	1	-17	
-+world/horn_01	S005			shot	1	-17	
-+world/horn_02	S006			shot	1	-17	
++world/gravel_tire_loop	S001	53.8	6.0	loop	1	-21	
++world/wind_rush_loop	S002	1.1	8.0	loop	1	-22	
++world/siren_01	S003	4.95	10.1	shot	1	-17	
++world/siren_02	S004	5	6	shot	1	-17	
++world/horn_01	S005	0.02	1.6	shot	1	-17	
++world/horn_02	S006	2.58	1.3	shot	1	-17	
 +world/splash_01	S007	105.0	2.4	shot	1	-18	
 +world/splash_02	S007	107.6	2.4	shot	1	-18	
 +world/splash_03	S007	91.7	2.4	shot	1	-18	
 +world/seagull_01	S008	1.3	5.6	shot	1	-19	450
 +world/seagull_02	S009	8.3	4.4	shot	1	-19	450
 +world/seagull_03	S010	12.75	0.85	shot	1	-19	450
-+world/bird_01	S011			shot	1	-21	
-+world/bird_02	S012			shot	1	-21	
-+world/bird_03	S013			shot	1	-21	
-+world/bird_04	S014			shot	1	-21	
-+world/owl_01	S015			shot	1	-20	
-+world/owl_02	S016			shot	1	-20	
-+world/frog_01	S017			shot	1	-21	
-+world/frog_02	S018			shot	1	-21	
-+world/crow_01	S019			shot	1	-19	
-+world/crow_02	S020			shot	1	-19	
-+world/cat_01	S021			shot	1	-20	
-+world/cat_02	S022			shot	1	-20	
-+world/chicken_01	S023			shot	1	-20	
-+world/chicken_02	S024			shot	1	-20	
-+world/dog_01	S025			shot	1	-18	
-+world/cow_01	S026			shot	1	-18	
-+world/cow_02	S027			shot	1	-18	
-+world/sheep_01	S028			shot	1	-19	
-+world/bee_01	S029			shot	1	-24	
-+vehicles/car_ev_loop	S030		5	loop	1	-17	
-+vehicles/plane_hover_loop	S031		5	loop	1	-17	
-+vehicles/plane_jet_loop	S032		6	loop	1	-15	
-+vehicles/exhaust_pop_03	S033			shot	1	-14	
-+weather/rain_loop	S034		20	loop	2	-23	
-+weather/rain_light_loop	S035		20	loop	2	-25	
-+weather/rain_inside_loop	S036		20	loop	2	-24	
-+weather/wind_loop	S037		20	loop	2	-22	
-+weather/wind_light_loop	S038		20	loop	2	-26	
-+weather/thunder_01	S040			shot	1	-18	
-+weather/thunder_02	S041			shot	1	-18	
-+weather/thunder_03	S042			shot	1	-18	
-+weather/thunder_04	S043			shot	1	-18	
-+weather/thunder_05	S044			shot	1	-18	
-+weather/thunder_06	S045			shot	1	-18	
-+weather/thunder_07	S046			shot	1	-18	
++world/bird_01	S011	22.7	4.2	shot	1	-21	900
++world/bird_02	S012	0	5	shot	1	-21	900
++world/bird_03	S013	0.25	2.8	shot	1	-21	700
++world/bird_04	S014	70.15	1.6	shot	1	-21	700
++world/owl_01	S015	27.85	3.2	shot	1	-20	120
++world/owl_02	S016	35.5	3.4	shot	1	-20	150
++world/frog_01	S017	6.7	1.6	shot	1	-21	150
++world/frog_02	S018	0	4	shot	1	-21	200
++world/crow_01	S019	0.08	1.5	shot	1	-19	250
++world/crow_02	S020	0	1.95	shot	1	-19	250
++world/cat_01	S021	0.15	1.05	shot	1	-20	200
++world/cat_02	S022	0.8	0.85	shot	1	-20	200
++world/chicken_01	S023	6.2	1.75	shot	1	-20	200
++world/chicken_02	S023	2.6	2.7	shot	1	-20	200
++world/dog_01	S025	0.66	1.15	shot	1	-18	120
++world/cow_01	S026	0.05	2.25	shot	1	-18	
++world/cow_02	S027	0	1.75	shot	1	-18	
++world/sheep_01	S028	1.2	1.15	shot	1	-19	150
++world/bee_01	S029	10.9	2.2	shot	1	-24	100
++vehicles/car_ev_loop	S030	166.2	5.0	loop	1	-17	
++vehicles/plane_hover_loop	S031	77.3	5.0	loop	1	-17	
++vehicles/plane_jet_loop	S032	40.3	6.0	loop	1	-15	
++vehicles/exhaust_pop_03	S033	63.15	0.9	shot	1	-14	
++weather/rain_loop	S034	57.2	20.0	loop	2	-23	
++weather/rain_light_loop	S035	9.3	20.0	loop	2	-25	
++weather/rain_inside_loop	S036	117.0	20.0	loop	2	-24	
++weather/wind_loop	S037	149.3	20.0	loop	2	-22	
++weather/wind_light_loop	S038	7.4	20.0	loop	2	-26	
++weather/thunder_01	S040	0.7	9	shot	1	-18	
++weather/thunder_02	S041	0.85	7	shot	1	-18	
++weather/thunder_03	S042	1.7	6.5	shot	1	-18	
++weather/thunder_04	S043	0.4	7.5	shot	1	-18	
++weather/thunder_05	S044	7.35	6.8	shot	1	-18	
++weather/thunder_06	S045	0	13	shot	1	-18	
++weather/thunder_07	S046	0.15	7.8	shot	1	-18	
 +sfx/player_horn_01	S047	0.0	0.5	shot	1	-15	
 +sfx/crash_01	S048	0.0	2.2	shot	1	-15	
 +sfx/crash_02	S049	0.0	2.6	shot	1	-15	
@@ -1245,19 +1302,19 @@ index cf69ac3..c9788ea 100644
 +sfx/explode_02	S053	0.0	2.6	shot	1	-14	
 +sfx/explode_03	S054	0.0	1.0	shot	1	-14	
 +sfx/explode_low_01	S055			shot	1	-15	
-+sfx/jump_01	S056			shot	1	-22	
-+sfx/jump_02	S057			shot	1	-22	
-+sfx/coin_01	S058			shot	1	-19	
-+sfx/ui_click_01	S059			shot	1	-22	
-+sfx/radio_squelch_01	S060			shot	1	-20	
-+sfx/radio_squelch_02	S061			shot	1	-20	
-+sfx/fm_static_01	S062			shot	1	-22	
-+sfx/fm_static_02	S063			shot	1	-22	
-+sfx/radio_cut_click_01	S064			shot	1	-20	
-+sfx/nitro_01	S065			shot	1	-16	
-+sfx/boat_splashdown_01	S066			shot	1	-15	
-+sfx/drift_loop_01	S089	5.4	7.2	loop	1	-20	250
-+sfx/drift_loop_02	S090	7.2	3.7	loop	1	-18	280
++sfx/jump_01	S056	1.5	0.42	shot	1	-22	80
++sfx/jump_02	S057	44.93	0.4	shot	1	-22	80
++sfx/coin_01	S058	26.42	1.4	shot	1	-19	300
++sfx/ui_click_01	S059	0.585	0.14	shot	1	-22	200
++sfx/radio_squelch_01	S060	0	0.3	shot	1	-20	
++sfx/radio_squelch_02	S061	0.165	0.19	shot	1	-20	
++sfx/fm_static_01	S062	14	1.6	shot	1	-22	
++sfx/fm_static_02	S063	2.2	1.6	shot	1	-22	
++sfx/radio_cut_click_01	S064	0.845	0.22	shot	1	-20	
++sfx/nitro_01	S065	0.13	0.95	shot	1	-16	
++sfx/boat_splashdown_01	S066	0.05	2.3	shot	1	-15	
++sfx/drift_loop_01	S089	3.1	5.0	loop	1	-20	250
++sfx/drift_loop_02	S090	7.6	2.8	loop	1	-18	280
 +sfx/drift_start_01	S092	5.78	0.75	shot	1	-19	200
 +sfx/drift_start_02	S093	6.02	1.35	shot	1	-19	200
 +sfx/drift_end_01	S091	57.0	2.4	shot	1	-20	250
@@ -1266,12 +1323,12 @@ index cf69ac3..c9788ea 100644
 +sfx/handbrake_02	S095	7.5	2.2	shot	1	-18	150
 +sfx/handbrake_03	S097	6.05	1.35	shot	1	-18	150
 +sfx/handbrake_04	S096	7.14	1.95	shot	1	-18	150
-+sfx/burnout_loop_01	S098	3.55	1.75	loop	1	-17	180
-+sfx/burnout_loop_02	S099	5.7	3.0	loop	1	-17	250
++sfx/burnout_loop_01	S098	3.3	1.6	loop	1	-17	180
++sfx/burnout_loop_02	S099	5.5	2.6	loop	1	-17	250
 +sfx/burnout_start_01	S100	0.0	2.2	shot	1	-18	120
 +sfx/burnout_start_02	S098	2.35	1.3	shot	1	-18	150
-+sfx/drift_wet_loop_01	S101		2	loop	1	-20	
-+sfx/drift_gravel_loop_01	S102		3	loop	1	-19	
++sfx/drift_wet_loop_01	S101	30.72	0.8	even	1	-20	250
++sfx/drift_gravel_loop_01	S102	0.95	1.0	even	1	-19	
 +sfx/brake_skid_01	S103	0.04	1.6	shot	1	-20	150
 +sfx/brake_skid_02	S104	4.5	1.9	shot	1	-20	250
 +vehicles/speedboat_loop	S105	40.0	9.0	loop	1	-14	
@@ -1279,112 +1336,112 @@ index cf69ac3..c9788ea 100644
 +sfx/speedboat_start_01	S107	5.85	4.6	shot	1	-16	
 +vehicles/jetski_loop	S108	5.0	3.6	loop	1	-15	
 +vehicles/jetski_idle_loop	S108	1.0	2.3	loop	1	-18	
-+vehicles/skiff_loop	S109		6	loop	1	-15	
-+vehicles/skiff_idle_loop	S110		5	loop	1	-18	
-+vehicles/trawler_loop	S111		7	loop	1	-16	
-+vehicles/rowboat_loop	S112		12	loop	1	-20	
-+vehicles/minisub_loop	S113		8	loop	1	-19	
-+sfx/boat_wash_loop_01	S114		8	loop	1	-19	
++vehicles/skiff_loop	S109	120.1	6.0	loop	1	-15	
++vehicles/skiff_idle_loop	S110	9.0	5.0	loop	1	-18	
++vehicles/trawler_loop	S111	6.2	7.0	loop	1	-16	
++vehicles/rowboat_loop	S112	43.2	12.0	loop	1	-20	
++vehicles/minisub_loop	S113	84.4	8.0	loop	1	-19	
++sfx/boat_wash_loop_01	S114	14.9	8.0	loop	1	-19	
 +sfx/hull_slap_01	S115	8.4	0.42	shot	1	-18	
 +sfx/hull_slap_02	S115	7.4	0.4	shot	1	-18	
-+sfx/step_asphalt_01	S068			shot	1	-20	
-+sfx/step_asphalt_02	S068			shot	1	-20	
-+sfx/step_asphalt_03	S068			shot	1	-20	
-+sfx/step_asphalt_04	S068			shot	1	-20	
-+sfx/step_asphalt_05	S068			shot	1	-20	
-+sfx/step_asphalt_06	S068			shot	1	-20	
-+sfx/step_grass_01	S057			shot	1	-22	
-+sfx/step_grass_02	S057			shot	1	-22	
-+sfx/step_grass_03	S057			shot	1	-22	
-+sfx/step_grass_04	S057			shot	1	-22	
-+sfx/step_grass_05	S057			shot	1	-22	
-+sfx/step_grass_06	S057			shot	1	-22	
-+sfx/step_sand_01	S069			shot	1	-22	
-+sfx/step_sand_02	S069			shot	1	-22	
-+sfx/step_sand_03	S069			shot	1	-22	
-+sfx/step_sand_04	S069			shot	1	-22	
-+sfx/step_sand_05	S069			shot	1	-22	
-+sfx/step_sand_06	S069			shot	1	-22	
-+sfx/step_dirt_01	S070			shot	1	-21	
-+sfx/step_dirt_02	S070			shot	1	-21	
-+sfx/step_dirt_03	S070			shot	1	-21	
-+sfx/step_dirt_04	S070			shot	1	-21	
-+sfx/step_dirt_05	S070			shot	1	-21	
-+sfx/step_dirt_06	S070			shot	1	-21	
-+sfx/step_wood_01	S071			shot	1	-20	
-+sfx/step_wood_02	S071			shot	1	-20	
-+sfx/step_wood_03	S071			shot	1	-20	
-+sfx/step_wood_04	S071			shot	1	-20	
-+sfx/step_wood_05	S071			shot	1	-20	
-+sfx/step_wood_06	S071			shot	1	-20	
-+sfx/step_metal_01	S072			shot	1	-20	
-+sfx/step_metal_02	S072			shot	1	-20	
-+sfx/step_metal_03	S072			shot	1	-20	
-+sfx/step_metal_04	S072			shot	1	-20	
-+sfx/step_metal_05	S072			shot	1	-20	
-+sfx/step_metal_06	S072			shot	1	-20	
-+sfx/step_water_01	S073			shot	1	-20	
-+sfx/step_water_02	S073			shot	1	-20	
-+sfx/step_water_03	S073			shot	1	-20	
-+sfx/step_water_04	S073			shot	1	-20	
-+sfx/step_water_05	S073			shot	1	-20	
-+sfx/step_water_06	S073			shot	1	-20	
-+sfx/land_01	S056			shot	1	-17	
-+sfx/land_02	S056			shot	1	-17	
-+sfx/land_03	S056			shot	1	-17	
-+sfx/swim_01	S074			shot	1	-19	
-+sfx/swim_02	S074			shot	1	-19	
-+sfx/swim_03	S074			shot	1	-19	
-+sfx/swim_04	S074			shot	1	-19	
-+sfx/swim_05	S074			shot	1	-19	
-+sfx/car_door_open_01	S075			shot	1	-18	
-+sfx/car_door_open_02	S076			shot	1	-18	
-+sfx/car_door_close_01	S075			shot	1	-17	
-+sfx/car_door_close_02	S076			shot	1	-17	
-+sfx/gear_shift_01	S077			shot	1	-19	
-+sfx/gear_shift_02	S078			shot	1	-19	
-+sfx/gear_shift_03	S078			shot	1	-19	
-+world/duck_01	S081			shot	1	-19	
-+world/duck_02	S082			shot	1	-19	
-+world/elk_01	S083			shot	1	-18	
-+world/bear_01	S084			shot	1	-17	
-+world/bear_02	S085			shot	1	-17	
-+world/fox_01	S086			shot	1	-19	
-+world/fox_02	S087			shot	1	-19	
-+world/rat_01	S088			shot	1	-24	
-+sfx/screen_door_01	S221			shot	1	-17	
-+sfx/screen_door_02	S222			shot	1	-17	
-+sfx/shop_door_01	S079			shot	1	-20	
-+sfx/shop_door_02	S079			shot	1	-20	
++sfx/step_asphalt_01	S068	23.488	0.49	shot	1	-20	60
++sfx/step_asphalt_02	S068	28.408	0.42	shot	1	-20	60
++sfx/step_asphalt_03	S068	29.808	0.5	shot	1	-20	60
++sfx/step_asphalt_04	S068	31.268	0.32	shot	1	-20	60
++sfx/step_asphalt_05	S068	40.168	0.44	shot	1	-20	60
++sfx/step_asphalt_06	S068	46.318	0.32	shot	1	-20	60
++sfx/step_grass_01	S057	1.088	0.5	shot	1	-22	60
++sfx/step_grass_02	S057	8.548	0.5	shot	1	-22	60
++sfx/step_grass_03	S057	9.608	0.5	shot	1	-22	60
++sfx/step_grass_04	S057	11.508	0.5	shot	1	-22	60
++sfx/step_grass_05	S057	15.648	0.5	shot	1	-22	60
++sfx/step_grass_06	S057	16.838	0.5	shot	1	-22	60
++sfx/step_sand_01	S069	4.098	0.5	shot	1	-22	80
++sfx/step_sand_02	S069	5.668	0.5	shot	1	-22	80
++sfx/step_sand_03	S069	18.918	0.5	shot	1	-22	80
++sfx/step_sand_04	S069	22.348	0.5	shot	1	-22	80
++sfx/step_sand_05	S069	23.818	0.5	shot	1	-22	80
++sfx/step_sand_06	S069	25.808	0.5	shot	1	-22	80
++sfx/step_dirt_01	S070	0.308	0.5	shot	1	-21	80
++sfx/step_dirt_02	S070	4.198	0.5	shot	1	-21	80
++sfx/step_dirt_03	S070	8.248	0.28	shot	1	-21	80
++sfx/step_dirt_04	S070	13.748	0.5	shot	1	-21	80
++sfx/step_dirt_05	S070	19.388	0.5	shot	1	-21	80
++sfx/step_dirt_06	S070	30.558	0.39	shot	1	-21	80
++sfx/step_wood_01	S071	1.878	0.5	shot	1	-20	
++sfx/step_wood_02	S071	4.258	0.5	shot	1	-20	
++sfx/step_wood_03	S071	6.838	0.5	shot	1	-20	
++sfx/step_wood_04	S071	7.838	0.5	shot	1	-20	
++sfx/step_wood_05	S071	8.868	0.45	shot	1	-20	
++sfx/step_wood_06	S071	10.368	0.48	shot	1	-20	
++sfx/step_metal_01	S072	15.478	0.45	shot	1	-20	60
++sfx/step_metal_02	S072	37.938	0.5	shot	1	-20	60
++sfx/step_metal_03	S072	42.768	0.45	shot	1	-20	60
++sfx/step_metal_04	S072	49.358	0.5	shot	1	-20	60
++sfx/step_metal_05	S072	67.698	0.36	shot	1	-20	60
++sfx/step_metal_06	S072	87.528	0.4	shot	1	-20	60
++sfx/step_water_01	S073	3.978	0.5	shot	1	-20	60
++sfx/step_water_02	S073	7.638	0.5	shot	1	-20	60
++sfx/step_water_03	S073	8.788	0.47	shot	1	-20	60
++sfx/step_water_04	S073	11.488	0.5	shot	1	-20	60
++sfx/step_water_05	S073	14.148	0.5	shot	1	-20	60
++sfx/step_water_06	S073	15.338	0.5	shot	1	-20	60
++sfx/land_01	S056	1.95	0.5	shot	1	-17	
++sfx/land_02	S056	0.42	0.5	shot	1	-17	
++sfx/land_03	S056	4.92	0.5	shot	1	-17	
++sfx/swim_01	S074	3.238	0.99	shot	1	-19	60
++sfx/swim_02	S074	4.038	1.09	shot	1	-19	60
++sfx/swim_03	S074	10.328	1.25	shot	1	-19	60
++sfx/swim_04	S074	11.358	1.25	shot	1	-19	60
++sfx/swim_05	S074	12.058	1.25	shot	1	-19	60
++sfx/car_door_open_01	S075	4.45	1.0	shot	1	-18	60
++sfx/car_door_open_02	S076	0.03	0.95	shot	1	-18	60
++sfx/car_door_close_01	S075	6.77	0.9	shot	1	-17	
++sfx/car_door_close_02	S076	3.22	0.55	shot	1	-17	
++sfx/gear_shift_01	S077	0.07	0.3	shot	1	-19	80
++sfx/gear_shift_02	S078	15.8	0.55	shot	1	-19	80
++sfx/gear_shift_03	S078	28.1	0.55	shot	1	-19	80
++world/duck_01	S081	0	1.3	shot	1	-19	250
++world/duck_02	S082	0	0.36	shot	1	-19	250
++world/elk_01	S083	2.2	5.4	shot	1	-18	200
++world/bear_01	S084	1.6	3.0	shot	1	-17	60
++world/bear_02	S085	32.9	2.6	shot	1	-17	60
++world/fox_01	S086	24.0	1.6	shot	1	-19	250
++world/fox_02	S087	0.55	0.75	shot	1	-19	250
++world/rat_01	S088	1.1	1.6	shot	1	-24	1200
++sfx/screen_door_01	S221	2.2	5.6	shot	1	-17	60
++sfx/screen_door_02	S222	1.63	0.7	shot	1	-17	
++sfx/shop_door_01	S079	3.12	1.7	shot	1	-20	300
++sfx/shop_door_02	S079	13.88	1.7	shot	1	-20	300
 +sfx/till_drawer_01	S169			shot	1	-18	
-+sfx/bait_tank_loop_01	S224		8	loop	1	-24	
-+sfx/neon_buzz_loop_01	S226		4	loop	1	-26	
-+sfx/ice_chest_01	S228			shot	1	-19	
-+sfx/ice_chest_02	S228			shot	1	-19	
-+sfx/ice_chest_03	S229			shot	1	-19	
-+sfx/ratchet_01	S231			shot	1	-19	
-+sfx/ratchet_02	S231			shot	1	-19	
-+sfx/ratchet_03	S231			shot	1	-19	
-+sfx/hull_bump_01	S233			shot	1	-18	
-+sfx/hull_bump_02	S233			shot	1	-18	
-+sfx/fishing_cast_01	S235			shot	1	-18	
-+sfx/fishing_reel_free_loop_01	S237		3	loop	1	-20	
-+sfx/fishing_plop_01	S238			shot	1	-20	
-+sfx/fishing_plop_02	S239			shot	1	-20	
-+sfx/fishing_creak_01	S240			shot	1	-24	
-+sfx/fishing_creak_02	S240			shot	1	-24	
-+sfx/fishing_creak_03	S240			shot	1	-24	
-+sfx/fishing_reel_slow_loop_01	S241		5	loop	1	-21	
-+sfx/fishing_reel_fast_loop_01	S242		5	loop	1	-19	
-+sfx/fishing_drag_loop_01	S243		4	loop	1	-17	
-+sfx/fishing_line_snap_01	S245			shot	1	-16	
-+sfx/fishing_line_snap_02	S245			shot	1	-16	
-+sfx/fishing_line_snap_03	S245			shot	1	-16	
-+sfx/fish_flap_01	S246		2.5	shot	1	-18	
-+sfx/fish_slap_01	S246			shot	1	-17	
-+sfx/fish_slap_02	S246			shot	1	-17	
-+sfx/fish_slap_03	S246			shot	1	-17	
-+sfx/metal_on_wood_01	S248			shot	1	-17	
++sfx/bait_tank_loop_01	S224	10.6	8.0	loop	1	-24	
++sfx/neon_buzz_loop_01	S226	11.9	4.0	loop	1	-26	
++sfx/ice_chest_01	S228	0.22	0.4	shot	1	-19	60
++sfx/ice_chest_02	S228	1.6	0.5	shot	1	-19	60
++sfx/ice_chest_03	S229	13.5	1.7	shot	1	-19	60
++sfx/ratchet_01	S231	3.15	0.55	shot	1	-19	
++sfx/ratchet_02	S231	12.95	0.55	shot	1	-19	
++sfx/ratchet_03	S231	6.9	1.3	shot	1	-19	
++sfx/hull_bump_01	S233	41.85	0.9	shot	1	-18	
++sfx/hull_bump_02	S233	45.85	0.9	shot	1	-18	
++sfx/fishing_cast_01	S235	0	0.4	shot	1	-18	300
++sfx/fishing_reel_free_loop_01	S237	2.75	2.9	loop	1	-20	500
++sfx/fishing_plop_01	S238	0.1	0.6	shot	1	-20	80
++sfx/fishing_plop_02	S239	0.15	1.1	shot	1	-20	80
++sfx/fishing_creak_01	S240	86.1	1.3	shot	1	-24	300
++sfx/fishing_creak_02	S240	149.1	1.5	shot	1	-24	300
++sfx/fishing_creak_03	S240	17.5	1.3	shot	1	-24	300
++sfx/fishing_reel_slow_loop_01	S241	6.56	3.44	loop	1	-21	200
++sfx/fishing_reel_fast_loop_01	S242	5	5	loop	1	-19	200
++sfx/fishing_drag_loop_01	S243	2	4	loop	1	-17	200
++sfx/fishing_line_snap_01	S245	15.6	1.0	shot	1	-16	
++sfx/fishing_line_snap_02	S245	11.5	0.8	shot	1	-16	
++sfx/fishing_line_snap_03	S245	24.25	0.9	shot	1	-16	
++sfx/fish_flap_01	S246	3.22	1.35	shot	1	-18	
++sfx/fish_slap_01	S246	1.12	0.36	shot	1	-17	
++sfx/fish_slap_02	S246	4.96	0.4	shot	1	-17	
++sfx/fish_slap_03	S246	0.01	0.36	shot	1	-17	
++sfx/metal_on_wood_01	S248	0.02	2.0	shot	1	-17	
 +sfx/ball_bounce_01	S250			shot	1	-17	
 +sfx/ball_bounce_02	S250			shot	1	-17	
 +sfx/ball_bounce_03	S250			shot	1	-17	

@@ -1,0 +1,476 @@
+diff --git a/core/ui/sandbox_quick_menu.gd b/core/ui/sandbox_quick_menu.gd
+index 79c0336..66de5d7 100644
+--- a/core/ui/sandbox_quick_menu.gd
++++ b/core/ui/sandbox_quick_menu.gd
+@@ -22,12 +22,11 @@ func _ready() -> void:
+ 	# 1) Spawn Any of the 5 Vehicle Classes
+ 	var rides := _screen.page("rides", "Something to drive", "Lands right in front of you.")
+ 	var v_grid := NeonUi.grid(rides, 3)
+-	for spec: Array in [
+-		["Sedan", "sedan"], ["Sports Car", "sports"], ["Pickup", "suv"], ["Hypercar", "hyper"],
+-		["McLaren F1", "f1"], ["Street Bike", "bike"], ["Speedboat", "speedboat"], ["Water Scooter", "jetski"],
+-		["Mini-Sub", "submarine"], ["Helicopter", "helicopter"], ["787 Airliner", "airliner_787"], ["F-22 Raptor", "plane"],
++	for ride: Array in [
++		["sedan", "Sedan"], ["sports", "Sports car"], ["suv", "Pickup"], ["hyper", "Hypercar"], ["f1", "Even faster"], ["bike", "Bike"],
++		["speedboat", "Speedboat"], ["jetski", "Water scooter"], ["submarine", "Mini-sub"], ["helicopter", "Helicopter"], ["airliner_787", "Airliner"], ["plane", "Fighter jet"],
+ 	]:
+-		NeonUi.tile(v_grid, str(spec[0]), _spawn_vehicle_near_player.bind(str(spec[1])), 78.0)
++		NeonUi.tile(v_grid, "%s\n%s" % [VehicleSpawner.name_of(str(ride[0])), ride[1]], _spawn_vehicle_near_player.bind(str(ride[0])), 78.0)
+ 
+ 	# 1b) Full playable fleet
+ 	var all_vehs := VehicleVisuals.list_all_vehicles()
+diff --git a/core/vehicles/bike_vehicle.gd b/core/vehicles/bike_vehicle.gd
+index 6cea110..ce4943c 100644
+--- a/core/vehicles/bike_vehicle.gd
++++ b/core/vehicles/bike_vehicle.gd
+@@ -46,7 +46,7 @@ const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
+ const REVERSE_MAX_MPS := 4.0
+ const REVERSE_POWER := 0.6
+ 
+-@export var display_name := "Apex Street Bike"
++@export var display_name := "Street Bike"
+ @export var model_id := ""
+ @export var paint_hex := 0x16a34a
+ @export var engine_power := 1950.0
+diff --git a/core/vehicles/helicopter_vehicle.gd b/core/vehicles/helicopter_vehicle.gd
+index 92c8be1..79bf543 100644
+--- a/core/vehicles/helicopter_vehicle.gd
++++ b/core/vehicles/helicopter_vehicle.gd
+@@ -3,7 +3,7 @@ extends CharacterBody3D
+ ## Jolt 3D Helicopter controller: vertical takeoff, hover, tilt-to-accelerate,
+ ## spinning main & tail rotors, and universal rooftop/helipad/hill landing.
+ 
+-@export var display_name := "UH-60 Utility Helicopter"
++@export var display_name := "Helicopter"
+ @export var max_horiz_speed := 42.0
+ @export var max_climb_speed := 16.0
+ 
+diff --git a/core/vehicles/plane_vehicle.gd b/core/vehicles/plane_vehicle.gd
+index 3ae147f..656a271 100644
+--- a/core/vehicles/plane_vehicle.gd
++++ b/core/vehicles/plane_vehicle.gd
+@@ -3,7 +3,7 @@ extends CharacterBody3D
+ ## Jolt 3D Fixed-Wing Aircraft controller: smooth throttle lever, aerodynamic lift,
+ ## banking roll, pitch climb/dive, runway takeoff & landing, and mid-air bailout.
+ 
+-@export var display_name := "Horizon 787 Airliner"
++@export var display_name := "Airliner"
+ @export var model_id := ""
+ @export var max_speed := 92.0
+ @export var takeoff_speed := 24.0
+diff --git a/core/vehicles/vehicle_names.gd b/core/vehicles/vehicle_names.gd
+new file mode 100644
+index 0000000..e251c61
+--- /dev/null
++++ b/core/vehicles/vehicle_names.gd
+@@ -0,0 +1,51 @@
++class_name VehicleNames
++## The one list of what every car, bike, boat and plane is called in the game: menus, the speed shop,
++## "Enter ...", the driving display, radio and mission lines all read it here. The ids, the files and
++## the saves keep the old names, so nothing else has to change when a name does.
++## Parodies only: no real maker's name and no model number (tests/vehicle_names_audit).
++
++const OF := { # id: [name, the line under it]
++	"audi_r8_v10": ["Outtie Overdraft", "Four rings. All of them the bank."],
++	"lamborghini_countach": ["Lamborrowini Can't Touch", "Doors go up. So does the rent."],
++	"toyota_hilux": ["Toyoughta Haul-It", "Survived a flood, a fire and two owners."],
++	"bmw_e34": ["B.M. Trouble-U Lowlife", "Scrapes on paint, lines and small coins."],
++	"bmw_e36_m3": ["B.M. Trouble-U No Signal", "Turn signals sold separately."],
++	"bmw_m3_e30": ["B.M. Trouble-U Boxtop", "Your uncle had one. He still talks about it."],
++	"toyota_celica": ["Toyoughta Celery", "Mostly water. Good for you."],
++	"porsche_911_930": ["Poorsche Widowbaker", "Lift off in a corner and find out."],
++	"porsche_911_carrera_4s": ["Poorsche Carrotera", "You'll be poor in a very nice seat."],
++	"mclaren_f1_1993": ["McLoaner Center Seat", "Two friends. No armrests."],
++	"mercedes_maybach_2022": ["Merciless Maybe-Back", "The driver might come back for you."],
++	"oldsmobile_cutlass_71": ["Oldsmoldy Gutless Supreme", "Big engine. Bigger ashtray."],
++	"police_crown_vic": ["Crown Victim", "Now with working handles in the back."],
++	"tesla_model_3": ["Testla Model Beta", "Drives itself. Mostly into things."],
++	"toyota_ae86": ["Toyoughta Tofu Express", "Don't spill the water."],
++	"gmc_motorhome": ["GeeZzz Rest-In-Place", "Sleeps six. Turns for none."],
++	"town_bus": ["Metro Eventually", "The next one is right behind it."],
++	"motorcycle_sport": ["Kawasorry Ninjury", "Zero to sorry in three seconds."],
++	"spy_hypersport": ["Dukaputti Hyperspill", "Handmade. Hand-repaired."],
++	"jawa_custom_bike": ["Java Decaf Custom", "Looks fast. Sleeps fine."],
++	"motorcycle_street": ["Yamahaha Street", "It laughs at every pothole."],
++	"scooter": ["Vexpa Buzzkill", "Top speed: embarrassing."],
++	"merc_hovercar": ["Merciless Overhead", "No roads, no potholes, no brakes."],
++	"global_6000_jet": ["Bombed-Ear Global Warmer", "Skips traffic. Skips winter too."],
++	"prop_plane": ["Cessnope Tax Write-Off", "It's for the business."],
++	"f22_raptor": ["Lockjaw Rapture", "Invisible until the bill comes."],
++	"supermarine_spitfire": ["Supermarinate Spitwad", "Older than the airport."],
++	"boat_fishing": ["Boston Failer", "Floats on most days."],
++	"boat_fishing_ship": ["The Codfather", "Makes you an offer. It's cod."],
++	"boat_old_rowboat": ["Unsinkable II", "Don't ask about the first one."],
++	"speedboat": ["Bayliability", "Fast enough to regret it at sea."],
++	"jetski": ["Sea-Don't", "The rental waiver is nine pages."],
++	"submarine": ["Subpar Mini-Sub", "Goes down easily."],
++	"helicopter": ["Sickorsky Slack Hawk", "Chops the air. And hats."],
++	"airliner_787": ["Boing Screamliner", "Lands with a boing."],
++}
++
++
++static func of(id: String, otherwise := "") -> String:
++	return str(OF[id][0]) if OF.has(id) else otherwise
++
++
++static func line(id: String) -> String:
++	return str(OF[id][1]) if OF.has(id) else ""
+diff --git a/core/vehicles/vehicle_names.gd.uid b/core/vehicles/vehicle_names.gd.uid
+new file mode 100644
+index 0000000..1c3aefc
+--- /dev/null
++++ b/core/vehicles/vehicle_names.gd.uid
+@@ -0,0 +1 @@
++uid://bhsemqq4kmk0x
+diff --git a/core/vehicles/vehicle_spawner.gd b/core/vehicles/vehicle_spawner.gd
+index 8bf40bb..b02cb60 100644
+--- a/core/vehicles/vehicle_spawner.gd
++++ b/core/vehicles/vehicle_spawner.gd
+@@ -4,87 +4,86 @@ extends Object
+ 
+ const MAX_CARJACKED_VEHICLES := 4
+ const CAR_PRESETS := {
+-	"sedan": ["Metro Sedan", "bmw_e34", "sedan", 0x3b82f6, 3400.0, 0.0],
+-	"sports": ["Veloce Sports", "porsche_911_carrera_4s", "sports", 0xe11d48, 4600.0, 50.0],
+-	"suv": ["Highland Pickup", "toyota_hilux", "suv", 0x1e293b, 4800.0, 0.0],
+-	"hyper": ["Apex Hypercar", "audi_r8_v10", "hyper", 0xf59e0b, 5800.0, 58.0],
+-	"f1": ["1993 McLaren F1", "mclaren_f1_1993", "hyper", 0xff8000, 6800.0, 66.0],
++	"sedan": ["bmw_e34", "sedan", 0x3b82f6, 3400.0, 0.0],
++	"sports": ["porsche_911_carrera_4s", "sports", 0xe11d48, 4600.0, 50.0],
++	"suv": ["toyota_hilux", "suv", 0x1e293b, 4800.0, 0.0],
++	"hyper": ["audi_r8_v10", "hyper", 0xf59e0b, 5800.0, 58.0],
++	"f1": ["mclaren_f1_1993", "hyper", 0xff8000, 6800.0, 66.0],
+ }
+ 
++const KEY_MODELS := {"bike": "motorcycle_street", "plane": "f22_raptor"}
++
+ const PRE_SCORCH_META := &"pre_scorch_material"
+ 
+ static var _scorched_mat: StandardMaterial3D = null
+ 
++## What the ride behind a key is called, before there is one.
++static func name_of(vehicle_key: String) -> String:
++	var id: String = str((CAR_PRESETS[vehicle_key] as Array)[0]) if CAR_PRESETS.has(vehicle_key) else str(KEY_MODELS.get(vehicle_key, vehicle_key))
++	return VehicleNames.of(id, vehicle_key.capitalize())
++
++
+ static func spawn(parent: Node, vehicle_key: String, world_pos: Vector3, yaw := 0.0) -> Node3D:
+ 	var v: Node3D = null
+ 	if CAR_PRESETS.has(vehicle_key):
+ 		var p: Array = CAR_PRESETS[vehicle_key] as Array
+ 		var c := CarVehicle.new()
+-		c.display_name = str(p[0])
+-		c.model_id = str(p[1])
+-		c.style = str(p[2])
+-		c.paint_hex = int(p[3])
+-		c.engine_power = float(p[4])
+-		if float(p[5]) > 0.0:
+-			c.max_speed_mps = float(p[5])
++		c.model_id = str(p[0])
++		c.style = str(p[1])
++		c.paint_hex = int(p[2])
++		c.engine_power = float(p[3])
++		if float(p[4]) > 0.0:
++			c.max_speed_mps = float(p[4])
+ 		v = c
+ 	else:
+ 		match vehicle_key:
+ 			"bike":
+ 				var b := BikeVehicle.new()
+-				b.display_name = "Street Bike"
+-				b.model_id = "motorcycle_street"
++				b.model_id = KEY_MODELS[vehicle_key]
+ 				b.paint_hex = 0x16a34a
+ 				v = b
+ 			"speedboat", "jetski", "submarine":
+ 				var w := WatercraftVehicle.new()
+ 				w.craft_kind = vehicle_key
+-				w.display_name = VehicleVisuals.BUILTIN_FLEET[vehicle_key].display_name
+ 				if vehicle_key == "jetski":
+ 					w.accent_color = Color(0.96, 0.42, 0.14)
+ 				v = w
+ 			"helicopter":
+ 				var h := HelicopterVehicle.new()
+-				h.display_name = VehicleVisuals.BUILTIN_FLEET[vehicle_key].display_name
+ 				v = h
+ 			"plane":
+ 				var p := PlaneVehicle.new()
+-				p.display_name = "F-22 Raptor"
+-				p.model_id = "f22_raptor"
++				p.model_id = KEY_MODELS[vehicle_key]
+ 				v = p
+ 			_:
+ 				if VehicleVisuals.has_vehicle(vehicle_key):
+ 					var entry := VehicleVisuals.load_vehicle_entry(vehicle_key)
+ 					var vclass := str(entry.get("vehicle_class", "car"))
+-					var dname := str(entry.get("display_name", vehicle_key))
+ 					match vclass:
+ 						"bike":
+ 							var b := BikeVehicle.new()
+-							b.display_name = dname
+ 							b.model_id = vehicle_key
+ 							v = b
+ 						"watercraft":
+ 							var w := WatercraftVehicle.new()
+-							w.display_name = dname
+ 							w.model_id = vehicle_key
+ 							w.craft_kind = "speedboat"
+ 							v = w
+ 						"plane":
+ 							var p := PlaneVehicle.new()
+-							p.display_name = dname
+ 							p.model_id = vehicle_key
+ 							v = p
+ 						_:
+ 							var c := CarVehicle.new()
+-							c.display_name = dname
+ 							c.model_id = vehicle_key
+ 							c.style = str(entry.get("category", "sedan"))
+ 							v = c
+ 				else:
+ 					var c := CarVehicle.new()
+-					c.display_name = "Metro Sedan"
+ 					c.style = "sedan"
+ 					v = c
++	var model := str(v.get("model_id")) if v.get("model_id") else vehicle_key
++	v.set(&"display_name", VehicleNames.of(model, str(v.get("display_name"))))
+ 	# Aircraft capture heading in _ready, so set it before entering the tree.
+ 	v.rotation.y = (yaw + PI) if (v is CarVehicle) else yaw
+ 	parent.add_child(v)
+@@ -161,7 +160,7 @@ static func convert_agent_to_car(src: Node3D, actor: Node3D, dname: String, mid:
+ 	_trim_carjacked_vehicles(target_parent, actor.global_position if actor != null else src.global_position)
+ 	var tf := src.global_transform
+ 	var car := CarVehicle.new()
+-	car.display_name = dname
++	car.display_name = VehicleNames.of(mid, dname)
+ 	car.model_id = mid
+ 	car.style = style_s
+ 	if paint >= 0:
+diff --git a/core/vehicles/vehicle_visuals.gd b/core/vehicles/vehicle_visuals.gd
+index c488ac0..f5fdbc9 100644
+--- a/core/vehicles/vehicle_visuals.gd
++++ b/core/vehicles/vehicle_visuals.gd
+@@ -31,11 +31,11 @@ static var _scene_lru: Array[String] = []
+ # Dedicated controllers and procedural hulls are playable but have no body.glb.
+ # Keep each distinct vehicle here once. Preset aliases stay in VehicleSpawner.
+ const BUILTIN_FLEET := {
+-	"airliner_787": {"display_name": "Horizon 787 Airliner", "vehicle_class": "plane", "godot_size_m": [27.3, 7.8, 31.2]},
+-	"helicopter": {"display_name": "UH-60 Utility Helicopter", "vehicle_class": "helicopter"},
+-	"speedboat": {"display_name": "Bayrunner Speedboat", "vehicle_class": "watercraft"},
+-	"jetski": {"display_name": "AquaJet Water Scooter", "vehicle_class": "watercraft"},
+-	"submarine": {"display_name": "DeepSea Mini-Sub", "vehicle_class": "watercraft"},
++	"airliner_787": {"display_name": "Airliner", "vehicle_class": "plane", "godot_size_m": [27.3, 7.8, 31.2]},
++	"helicopter": {"display_name": "Helicopter", "vehicle_class": "helicopter"},
++	"speedboat": {"display_name": "Speedboat", "vehicle_class": "watercraft"},
++	"jetski": {"display_name": "Water Scooter", "vehicle_class": "watercraft"},
++	"submarine": {"display_name": "Mini-Sub", "vehicle_class": "watercraft"},
+ }
+ 
+ static var _catalog_by_id: Dictionary = {}
+@@ -51,6 +51,7 @@ static func _ensure_catalog() -> void:
+ 	for id: String in BUILTIN_FLEET:
+ 		var entry: Dictionary = BUILTIN_FLEET[id].duplicate(true)
+ 		entry["id"] = id
++		_name(entry, id)
+ 		_catalog_by_id[id] = entry
+ 	if not FileAccess.file_exists(CATALOG_PATH):
+ 		return
+@@ -71,9 +72,16 @@ static func _ensure_catalog() -> void:
+ 							if model_id.is_empty() or _catalog_by_id.has(model_id):
+ 								push_error("Empty or duplicate vehicle ID: " + model_id)
+ 								continue
++							_name(vd, model_id)
+ 							_catalog_by_id[model_id] = vd
+ 
+ 
++## The player reads our own name; the file's real one stays beside it, for us.
++static func _name(entry: Dictionary, id: String) -> void:
++	entry["model_name"] = entry.get("display_name", id)
++	entry["display_name"] = VehicleNames.of(id, str(entry["model_name"]))
++
++
+ static func has_vehicle(model_id: String) -> bool:
+ 	_ensure_catalog()
+ 	return _catalog_by_id.has(model_id)
+diff --git a/core/vehicles/watercraft_vehicle.gd b/core/vehicles/watercraft_vehicle.gd
+index a843626..c499dbd 100644
+--- a/core/vehicles/watercraft_vehicle.gd
++++ b/core/vehicles/watercraft_vehicle.gd
+@@ -4,7 +4,7 @@ extends RigidBody3D
+ ## Works across the entire 2.4km Ocean & River WaterVolume3D and allows the player
+ ## to beach or exit ANYWHERE into swimmable water or onto shore.
+ 
+-@export var display_name := "Bayrunner Speedboat"
++@export var display_name := "Speedboat"
+ @export var model_id := ""
+ @export_enum("speedboat", "jetski", "submarine") var craft_kind := "speedboat"
+ @export var paint_color := Color(0.95, 0.96, 0.98)
+diff --git a/modules/garage/speed_shop_menu.gd b/modules/garage/speed_shop_menu.gd
+index 9b4dde3..2a36824 100644
+--- a/modules/garage/speed_shop_menu.gd
++++ b/modules/garage/speed_shop_menu.gd
+@@ -164,7 +164,7 @@ func _refresh() -> void:
+ 	if is_instance_valid(_vehicle):
+ 		var hp_val := float(_vehicle.get("hp")) if _vehicle.get("hp") != null else 1000.0
+ 		var max_hp := float(_vehicle.get("max_hp")) if _vehicle.get("max_hp") != null else 1000.0
+-		_screen.set_page_text("car", str(_vehicle.get("display_name")), "On the lift.")
++		_screen.set_page_text("car", str(_vehicle.get("display_name")), VehicleNames.line(str(_vehicle.get("model_id"))) if VehicleNames.OF.has(str(_vehicle.get("model_id"))) else "On the lift.")
+ 		(_facts["Body"] as Label).text = "%d%%" % int(round(100.0 * hp_val / maxf(1.0, max_hp)))
+ 		(_facts["Your cash"] as Label).text = GameSession.format_money(GameSession.cash)
+ 
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index eaa5172..b60eb29 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -9,6 +9,7 @@ water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far o
+ edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill
+ vehicle_edge_audit	area	cars boats planes sea	Cars in water, sinking, boats and mines, boxed in
+ drive_feel_audit	area	cars	How each class drives: 0 to 100, braking, steering, reverse
++vehicle_names_audit	area	cars menus	Every vehicle has its own funny name everywhere, no real maker or model shows
+ car_specs_and_mods_audit	area	cars menus	Real specs and speed shop upgrades add up
+ crash_audit	area	cars	Kerbs, walls and drops don't launch or spin a car
+ crash_damage_audit	area	cars	Crashes cost the right amount of health
+diff --git a/tests/vehicle_names_audit.gd b/tests/vehicle_names_audit.gd
+new file mode 100644
+index 0000000..8675d3a
+--- /dev/null
++++ b/tests/vehicle_names_audit.gd
+@@ -0,0 +1,108 @@
++extends Node3D
++## Every car, bike, boat and plane goes by its own funny name wherever the player reads one, and no
++## real maker or model name is left. Run: godot --headless --path . res://tests/vehicle_names_audit.tscn
++
++## Makers, models and numbers that may not show. Whole words, any case.
++const REAL := ["audi", "r8", "lamborghini", "countach", "lpi", "toyota", "hilux", "celica", "ae86", "trueno", "sprinter", "bmw", "m3", "e30", "e34", "e36",
++	"porsche", "carrera", "911", "930", "mclaren", "f1", "mercedes", "merc", "maybach", "oldsmobile", "cutlass", "crown victoria", "crown vic", "ford", "tesla", "model 3",
++	"jawa", "yamaha", "kawasaki", "ducati", "vespa", "honda", "harley", "suzuki", "global 6000", "bombardier", "cessna", "lockheed", "raptor", "f-22", "supermarine", "spitfire",
++	"gmc", "boeing", "787", "dreamliner", "uh-60", "black hawk", "blackhawk", "sikorsky", "bayliner", "sea-doo", "aquajet", "boston whaler"]
++
++var _fails := 0
++var _checks := 0
++
++
++func _ready() -> void:
++	_test_table()
++	_test_everything_you_can_drive()
++	_test_taken_from_somebody()
++	_test_cheat_menu()
++	print("%s vehicle_names_audit: %d checks" % ["PASS" if _fails == 0 else "FAIL", _checks])
++	get_tree().quit(1 if _fails > 0 else 0)
++
++
++func _check(ok: bool, what: String) -> void:
++	_checks += 1
++	if not ok:
++		_fails += 1
++		push_error("Assertion failed: " + what)
++
++
++func _real_word(text: String) -> String:
++	var words := " " + text.to_lower() + " "
++	for mark: String in [",", ".", "!", "?", "'", "\"", "(", ")", "\n", ":"]:
++		words = words.replace(mark, " ")
++	for r: String in REAL:
++		if words.contains(" " + r + " "):
++			return r
++	return ""
++
++
++func _test_table() -> void:
++	var seen := {}
++	for id: String in VehicleNames.OF:
++		var name := VehicleNames.of(id)
++		_check(VehicleVisuals.has_vehicle(id), "%s is a vehicle in the game" % id)
++		_check(name.length() >= 5 and name.length() <= 28, "%s fits on a button (%d letters)" % [name, name.length()])
++		_check(not seen.has(name), "%s is one vehicle's name only" % name)
++		seen[name] = true
++		_check(_real_word(name).is_empty(), "%s has no real name in it (%s)" % [name, _real_word(name)])
++		_check(RegEx.create_from_string("[0-9]").search(name) == null, "%s has no model number" % name)
++		var line := VehicleNames.line(id)
++		_check(line.length() >= 8 and line.length() <= 52 and _real_word(line).is_empty(), "%s has a line to go with it: %s" % [name, line])
++	for entry in VehicleVisuals.list_all_vehicles():
++		var id := str(entry.get("id"))
++		_check(VehicleNames.OF.has(id), "%s has a name of its own" % id)
++		_check(str(entry.get("display_name")) == VehicleNames.of(id), "%s is called %s in the lists" % [id, VehicleNames.of(id)])
++	_check(VehicleNames.of("no_such_car", "Borrowed Car") == "Borrowed Car", "a car without a name keeps the one it was given")
++
++
++func _test_everything_you_can_drive() -> void:
++	var keys: Array[String] = ["bike", "speedboat", "jetski", "submarine", "helicopter", "plane", "airliner_787", "no_such_car"]
++	for k: String in VehicleSpawner.CAR_PRESETS:
++		keys.append(k)
++	for entry in VehicleVisuals.list_all_vehicles():
++		keys.append(str(entry.get("id")))
++	for key in keys:
++		var v := VehicleSpawner.spawn(self, key, Vector3(0.0, 150.0, 0.0), 0.0)
++		var shown := str(v.get("display_name"))
++		_check(_real_word(shown).is_empty(), "%s shows no real name: %s" % [key, shown])
++		var id := str(v.get("model_id")) if v.get("model_id") != null else ""
++		if VehicleNames.OF.has(id):
++			_check(shown == VehicleNames.of(id), "%s is the same car by any way in: %s, not %s" % [key, VehicleNames.of(id), shown])
++		v.free()
++	for fresh: Node in [CarVehicle.new(), BikeVehicle.new(), WatercraftVehicle.new(), HelicopterVehicle.new(), PlaneVehicle.new()]:
++		_check(_real_word(str(fresh.get("display_name"))).is_empty(), "a new one shows no real name: %s" % fresh.get("display_name"))
++		fresh.free()
++
++
++## You pull a driver out, or take a police car: the car keeps its name.
++func _test_taken_from_somebody() -> void:
++	for pair: Array in [["bmw_e36_m3", "Traffic bmw_e36_m3"], ["police_crown_vic", "Police Cruiser"], ["town_bus", "City Traffic Car"]]:
++		var src := Node3D.new()
++		add_child(src)
++		var had := find_children("*", "CarVehicle", true, false).size()
++		VehicleSpawner.convert_agent_to_car(src, null, str(pair[1]), str(pair[0]), "sedan", -1, 0)
++		var cars := find_children("*", "CarVehicle", true, false)
++		_check(cars.size() == had + 1, "the car is there to drive")
++		var car := cars[-1] as CarVehicle
++		_check(car.display_name == VehicleNames.of(str(pair[0])), "a taken %s is a %s, not %s" % [pair[0], VehicleNames.of(str(pair[0])), car.display_name])
++		car.free()
++		if is_instance_valid(src):
++			src.queue_free()
++
++
++func _test_cheat_menu() -> void:
++	var menu := SandboxQuickMenu.new()
++	add_child(menu)
++	var labels := 0
++	for b: Node in menu.find_children("*", "Button", true, false):
++		var text := (b as Button).text
++		labels += 1 if text != "" else 0
++		_check(_real_word(text).is_empty(), "the cheat menu shows no real name: %s" % text)
++		if b is OptionButton:
++			for i in (b as OptionButton).item_count:
++				labels += 1
++				_check(_real_word((b as OptionButton).get_item_text(i)).is_empty(), "the list of rides shows no real name: %s" % (b as OptionButton).get_item_text(i))
++	_check(labels > 40, "the cheat menu was read (%d buttons)" % labels)
++	menu.queue_free()
+diff --git a/tests/vehicle_names_audit.gd.uid b/tests/vehicle_names_audit.gd.uid
+new file mode 100644
+index 0000000..26cf899
+--- /dev/null
++++ b/tests/vehicle_names_audit.gd.uid
+@@ -0,0 +1 @@
++uid://dksnm0u5forta
+diff --git a/tests/vehicle_names_audit.tscn b/tests/vehicle_names_audit.tscn
+new file mode 100644
+index 0000000..7578a81
+--- /dev/null
++++ b/tests/vehicle_names_audit.tscn
+@@ -0,0 +1,4 @@
++[gd_scene load_steps=2 format=3]
++[ext_resource type="Script" path="res://tests/vehicle_names_audit.gd" id="1"]
++[node name="VehicleNamesAudit" type="Node3D"]
++script = ExtResource("1")
+diff --git a/tests/world_collision_audit.gd b/tests/world_collision_audit.gd
+index 6691551..f7a8fca 100644
+--- a/tests/world_collision_audit.gd
++++ b/tests/world_collision_audit.gd
+@@ -91,7 +91,7 @@ func _audit_fleet() -> void:
+ 		var id := cols[0]
+ 		assert(not expected.has(id) and not paths.has(cols[7]), "Duplicate vehicle or model: " + id)
+ 		var entry := VehicleVisuals.load_vehicle_entry(id)
+-		assert(entry.get("vehicle_class") == cols[3] and entry.get("display_name") == cols[1], "Index mismatch: " + id)
++		assert(entry.get("vehicle_class") == cols[3] and entry.get("model_name") == cols[1], "Index mismatch: " + id)
+ 		assert(entry.get("body_glb") == cols[7] and ResourceLoader.exists(cols[7]), "Missing vehicle body: " + id)
+ 		expected[id] = cols[3]
+ 		paths[cols[7]] = true

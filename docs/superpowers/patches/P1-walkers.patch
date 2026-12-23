@@ -6509,17 +6509,9 @@ index 2fc0537..bd4671d 100644
  			ped.use_model(want)
  		PedActivity.apply_role(ped, RoutinePlanner.pick_role(spawn_district, GameSession.time_hours, ped.rng))
 diff --git a/core/ai/people_cast.gd b/core/ai/people_cast.gd
-index 8c5c0b8..f60d78a 100644
+index adb1433..c046985 100644
 --- a/core/ai/people_cast.gd
 +++ b/core/ai/people_cast.gd
-@@ -1,6 +1,6 @@
- class_name PeopleCast
- extends RefCounted
--## The city's people: who they are and their bodies.
-+## The city's people: who they are, where they belong, and their bodies.
- ## Every body is one .glb in assets/characters/people, built by tools/people/build_people.py from
- ## Microsoft Rocketbox (MIT licence, notice in assets/characters/people/LICENSE.md). They share one
- ## skeleton of 42 bones. Inside each: "Body" (one draw), "Hair" (one draw, some people only) and
 @@ -32,7 +32,48 @@ const WHO := {
  	"street_cop_5": {"woman": false, "age": 60, "skin": "light", "voice": "am_onyx"},
  	"street_cop_6": {"woman": true, "age": 42, "skin": "light", "voice": "af_bella"},
@@ -6569,7 +6561,7 @@ index 8c5c0b8..f60d78a 100644
  
  static var late_loads := 0 # bodies read from disk after load_all(); tests read this
  static var _scenes := {}
-@@ -48,6 +89,10 @@ static func is_woman(kind: String) -> bool:
+@@ -50,6 +91,10 @@ static func is_woman(kind: String) -> bool:
  	return bool((WHO.get(kind, {}) as Dictionary).get("woman", false))
  
  
@@ -6577,10 +6569,10 @@ index 8c5c0b8..f60d78a 100644
 +	return bool((WHO.get(kind, {}) as Dictionary).get("formal", false))
 +
 +
- static func path_of(kind: String) -> String:
- 	return DIR + kind + ".glb"
- 
-@@ -145,3 +190,56 @@ static func staff_kind(npc: Node, look: Dictionary) -> String:
+ ## How far the arms hang out from straight down (radians), so that no hand goes through the hips or the holster.
+ static func arms_out(kind: String) -> float:
+ 	var officer := kind in COPS or kind == SERGEANT
+@@ -204,3 +249,56 @@ static func staff_kind(npc: Node, look: Dictionary) -> String:
  		npc.add_to_group(GROUP_COPS)
  		return cop_for(npc, "")
  	return str(people[randi() % people.size()])
@@ -6638,7 +6630,7 @@ index 8c5c0b8..f60d78a 100644
 +			return pool[i]
 +	return pool[0]
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index ef80274..1b97546 100644
+index f52b316..58ddfb8 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -30,7 +30,7 @@ movement_audit	area	foot cars people	Walking, all five vehicles, cars hitting pe
@@ -6664,7 +6656,7 @@ index e87d9b0..4740e45 100644
  		print("PASS ped_hold_audit: skipped, no character models")
  		get_tree().quit()
 diff --git a/tests/people_cast_audit.gd b/tests/people_cast_audit.gd
-index 8f85900..3bae405 100644
+index 7c4e8c5..b1944a7 100644
 --- a/tests/people_cast_audit.gd
 +++ b/tests/people_cast_audit.gd
 @@ -1,5 +1,5 @@
@@ -6752,7 +6744,7 @@ index 8f85900..3bae405 100644
  
  
  ## Six officers on the street are six people; one that comes back is the same person, unless
-@@ -144,10 +203,19 @@ func _bodies_part() -> void:
+@@ -146,10 +205,19 @@ func _bodies_part() -> void:
  	await get_tree().process_frame
  
  
@@ -6773,7 +6765,7 @@ index 8f85900..3bae405 100644
  	add_child(body)
  	var near := body.find_child("Body", true, false) as MeshInstance3D
  	var far := body.find_child("Far", true, false) as MeshInstance3D
-@@ -161,13 +229,31 @@ func _detail_part() -> void:
+@@ -175,13 +243,31 @@ func _detail_part() -> void:
  	body.free()
  
  

@@ -1354,13 +1354,13 @@ index 0923b07..2fc0537 100644
  	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
 diff --git a/core/ai/people_cast.gd b/core/ai/people_cast.gd
 new file mode 100644
-index 0000000..8c5c0b8
+index 0000000..adb1433
 --- /dev/null
 +++ b/core/ai/people_cast.gd
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,206 @@
 +class_name PeopleCast
 +extends RefCounted
-+## The city's people: who they are and their bodies.
++## The city's people: who they are, where they belong, and their bodies.
 +## Every body is one .glb in assets/characters/people, built by tools/people/build_people.py from
 +## Microsoft Rocketbox (MIT licence, notice in assets/characters/people/LICENSE.md). They share one
 +## skeleton of 42 bones. Inside each: "Body" (one draw), "Hair" (one draw, some people only) and
@@ -1397,6 +1397,8 @@ index 0000000..8c5c0b8
 +static var late_loads := 0 # bodies read from disk after load_all(); tests read this
 +static var _scenes := {}
 +static var _all_loaded := false
++static var _paints := {}
++static var _small := false
 +static var _next_cop := 0
 +
 +
@@ -1406,6 +1408,14 @@ index 0000000..8c5c0b8
 +
 +static func is_woman(kind: String) -> bool:
 +	return bool((WHO.get(kind, {}) as Dictionary).get("woman", false))
++
++
++## How far the arms hang out from straight down (radians), so that no hand goes through the hips or the holster.
++static func arms_out(kind: String) -> float:
++	var officer := kind in COPS or kind == SERGEANT
++	if is_woman(kind):
++		return 0.21 if officer else 0.16
++	return 0.13 if officer else 0.07
 +
 +
 +static func path_of(kind: String) -> String:
@@ -1434,12 +1444,61 @@ index 0000000..8c5c0b8
 +	for kind in waiting:
 +		_scenes[kind] = ResourceLoader.load_threaded_get(path_of(kind)) as PackedScene
 +	_all_loaded = true
++	_fit_pictures()
 +	if not SettingsManager.changed.is_connected(_on_settings_changed) and SettingsManager.changed.connect(_on_settings_changed) != OK:
 +		push_warning("PeopleCast: failed to connect SettingsManager.changed")
 +
 +
++## The materials of somebody's body (shared by everyone who wears it).
++static func paints(kind: String) -> Array[BaseMaterial3D]:
++	if _paints.has(kind):
++		return _paints[kind]
++	var out: Array[BaseMaterial3D] = []
++	var packed := scene(kind)
++	if packed != null:
++		var body := packed.instantiate()
++		for n: Node in body.find_children("*", "MeshInstance3D", true, false):
++			var paint := (n as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
++			if paint != null and not paint in out:
++				out.append(paint)
++		body.free()
++	_paints[kind] = out
++	return out
++
++
++## Low gets every picture at half its size, a quarter of the memory: 29 MB for all 42 people instead
++## of 118. The smaller copies are inside each picture already, so nothing is worked out anew.
++static func _fit_pictures() -> void:
++	var small := SettingsManager.get_effective_quality() == "low"
++	if small == _small:
++		return
++	_small = small
++	for kind: String in WHO:
++		for paint in paints(kind):
++			for slot: String in ["albedo_texture", "normal_texture"]:
++				var tex := paint.get(slot) as Texture2D
++				if tex == null:
++					continue
++				if small and tex is CompressedTexture2D:
++					var half := _half(tex)
++					if half != null:
++						half.set_meta("full", tex.resource_path)
++						paint.set(slot, half)
++				elif not small and tex.has_meta("full"):
++					paint.set(slot, load(str(tex.get_meta("full"))))
++
++
++static func _half(tex: Texture2D) -> ImageTexture:
++	var img := tex.get_image()
++	if img == null or not img.has_mipmaps() or img.get_width() < 512:
++		return null
++	var data := img.get_data().slice(img.get_mipmap_offset(1))
++	return ImageTexture.create_from_image(Image.create_from_data(img.get_width() / 2, img.get_height() / 2, true, img.get_format(), data))
++
++
 +## The graphics setting moved: everyone already out there changes over at the new distance.
 +static func _on_settings_changed() -> void:
++	_fit_pictures()
 +	for body: Node in (Engine.get_main_loop() as SceneTree).get_nodes_in_group(GROUP_BODIES):
 +		set_detail(body as Node3D)
 +
@@ -1588,7 +1647,7 @@ index 54a37d0..0ea2e37 100644
  		_patience = 3
  		_set_police_bust_paused(sidecar_ready)
 diff --git a/scripts/human.gd b/scripts/human.gd
-index 392eef3..348ca50 100644
+index 392eef3..3b5d8c5 100644
 --- a/scripts/human.gd
 +++ b/scripts/human.gd
 @@ -32,6 +32,8 @@ static var _tint_mat_cache: Dictionary = {}
@@ -1609,7 +1668,16 @@ index 392eef3..348ca50 100644
  	var g := Node3D.new()
  	var scene_key := ("ubc_female" if female else "ubc_male") if kind == "ubc" else kind
  	var lazy_scene: PackedScene = _get_lazy_scene(scene_key)
-@@ -136,6 +138,10 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
+@@ -89,6 +91,8 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
+ 			var measured := _measure_arm_down(sk, bonemap, _skel_to_model_basis(sk, g))
+ 			if kind == "peter":
+ 				measured -= 0.14
++			elif PeopleCast.knows(kind):
++				measured -= PeopleCast.arms_out(kind)
+ 			_ARM_DOWN_CACHE[kind] = measured
+ 		g.set_meta("skel", sk)
+ 		g.set_meta("bonemap", bonemap)
+@@ -136,6 +140,10 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
  		"headG": _marker(g, Vector3(0.0, 1.6, 0.0)),
  	})
  	g.set_meta("model_kind", kind)
@@ -1664,7 +1732,7 @@ index 9842c74..f972464 100644
  	var dist := clampf(reach.length(), absf(len_u - len_f) * 1.05, (len_u + len_f) * 0.995)
  	var line := reach.normalized()
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index 6b83464..ef80274 100644
+index eaa5172..f52b316 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -30,6 +30,7 @@ movement_audit	area	foot cars people	Walking, all five vehicles, cars hitting pe
@@ -1729,10 +1797,10 @@ index 317da8e..e87d9b0 100644
  	a._set_phone_visible(false)
 diff --git a/tests/people_cast_audit.gd b/tests/people_cast_audit.gd
 new file mode 100644
-index 0000000..8f85900
+index 0000000..7c4e8c5
 --- /dev/null
 +++ b/tests/people_cast_audit.gd
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,226 @@
 +extends Node3D
 +## The people of the city (core/ai/people_cast.gd): the six street cops
 +## and the desk sergeant, that nobody is doubled, and what a body costs to draw. The parts that need the built
@@ -1874,6 +1942,8 @@ index 0000000..8f85900
 +		_check(low > 0.02 and low < 0.16 and head > 1.3 and head < 1.8, "%s: stands on the ground (foot %.2f, head %.2f)" % [id, low, head])
 +		var hand_l := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_l"))).origin
 +		_check(hand_l.y < head - 0.5 and absf(hand_l.x) < 0.45, "%s: the arms hang down (hand at %s)" % [id, hand_l])
++		var worst := _fingers_in_hips(body, sk)
++		_check(worst > 1.0, "%s: no finger goes through the hips, standing (%.2f)" % [id, worst])
 +		body.free()
 +	_check(PeopleCast.late_loads == late, "nobody is read from disk once the loading screen is gone (%d)" % (PeopleCast.late_loads - late))
 +	await get_tree().process_frame
@@ -1891,6 +1961,18 @@ index 0000000..8f85900
 +		SettingsManager.changed.emit()
 +		await get_tree().process_frame
 +		_check(is_equal_approx(near.visibility_range_end, PeopleCast.NEAR_M[q]) and is_equal_approx(far.visibility_range_begin, PeopleCast.NEAR_M[q]), "on %s the light body takes over at %.0f m (%.0f, %.0f)" % [q, PeopleCast.NEAR_M[q], near.visibility_range_end, far.visibility_range_begin])
++		var widest := 0
++		var mb := 0.0
++		for id: String in PeopleCast.WHO:
++			for paint: BaseMaterial3D in PeopleCast.paints(id):
++				for tex: Texture2D in [paint.albedo_texture, paint.normal_texture]:
++					if tex != null:
++						widest = maxi(widest, tex.get_width())
++						mb += tex.get_image().get_data().size() / 1048576.0
++						_check(tex.get_image().is_compressed() and tex.get_image().has_mipmaps(), "%s: %s stays packed and keeps its smaller copies" % [q, id])
++		_check(widest <= 1024 if q == "low" else widest == 2048, "on %s the widest picture is %d" % [q, widest])
++		if PeopleCast.WHO.size() > 30:
++			_check(mb < 36.0 if q == "low" else mb < 150.0, "on %s all people's pictures take %.0f MB" % [q, mb])
 +	SettingsManager.graphics_quality = was
 +	SettingsManager.changed.emit()
 +	body.free()
@@ -1905,6 +1987,39 @@ index 0000000..8f85900
 +	_check(PeopleCast._all_loaded, "the game reads every body while it loads")
 +	main.queue_free()
 +	await get_tree().process_frame
++
++
++## How far the deepest finger is from the middle of the hips, 1 being the cloth: the hips as an ellipse at the
++## height of that finger.
++func _fingers_in_hips(body: Node3D, sk: Skeleton3D) -> float:
++	var mi := body.find_child("Body", true, false) as MeshInstance3D
++	var arrays := mi.mesh.surface_get_arrays(0)
++	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
++	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
++	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
++	var hips := {}
++	for b in ["pelvis", "thigh_l", "thigh_r", "spine_01"]:
++		for i in mi.skin.get_bind_count():
++			if mi.skin.get_bind_name(i) == b or mi.skin.get_bind_bone(i) == sk.find_bone(b):
++				hips[i] = true
++	var worst := INF
++	for side in ["l", "r"]:
++		for f in ["thumb_02_", "index_02_", "middle_02_", "ring_02_", "pinky_02_"]:
++			var idx := sk.find_bone(f + side)
++			if idx < 0:
++				continue
++			var at := body.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(idx).origin
++			var lo := Vector2(INF, INF)
++			var hi := Vector2(-INF, -INF)
++			for v in points.size():
++				if absf(points[v].y - at.y) < 0.03 and weights[v * 4] > 0.5 and hips.has(bones[v * 4]):
++					lo = lo.min(Vector2(points[v].x, points[v].z))
++					hi = hi.max(Vector2(points[v].x, points[v].z))
++			if lo.x < hi.x:
++				var mid := (lo + hi) * 0.5
++				var half := (hi - lo) * 0.5
++				worst = minf(worst, Vector2((at.x - mid.x) / half.x, (at.z - mid.y) / half.y).length())
++	return worst
 +
 +
 +func _tris(mesh: Mesh) -> int:

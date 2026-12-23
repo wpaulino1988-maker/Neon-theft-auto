@@ -21974,10 +21974,10 @@ HcmV?d00001
 
 diff --git a/core/world/signs/road_signs.gd b/core/world/signs/road_signs.gd
 new file mode 100644
-index 0000000..08bafed
+index 0000000..e6cc585
 --- /dev/null
 +++ b/core/world/signs/road_signs.gd
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,107 @@
 +class_name RoadSigns
 +extends Node3D
 +## The signs that stand at the road: one for every shop, and the billboards. Every place in these
@@ -22043,11 +22043,12 @@ index 0000000..08bafed
 +
 +## The bait shop's sign stands only when the bait shop is in the game (its own patch).
 +const BOAT_SHOP := "res://prefabs/buildings/hero_boat_shop.gd"
-+const BOAT_SIGN := ["road_boat", "hero_boat_shop", 457.0, 694.5, -1.571]
++const BOAT_SIGN := ["road_boat", "hero_boat_shop", 455.0, 698.6, -1.571]
 +
 +
 +static func stores() -> Array:
-+	return STORES + [BOAT_SIGN] if ResourceLoader.exists(BOAT_SHOP) else STORES
++	var open: bool = ResourceLoader.exists(BOAT_SHOP) and SettingsManager.get(&"module_boat_shop") != false
++	return STORES + [BOAT_SIGN] if open else STORES
 +
 +
 +static func build(world: Node3D, ground: Callable) -> RoadSigns:
@@ -22466,7 +22467,7 @@ index 0000000..df70568
 +uid://c7vgo3snaasq5
 diff --git a/core/world/signs/sign_kit.gd b/core/world/signs/sign_kit.gd
 new file mode 100644
-index 0000000..155ead7
+index 0000000..a42dda1
 --- /dev/null
 +++ b/core/world/signs/sign_kit.gd
 @@ -0,0 +1,360 @@
@@ -22507,7 +22508,7 @@ index 0000000..155ead7
 +	"stop_pit_foothill": "road_pit", "stop_pit_tarmac": "road_pit", "stop_pit_junction": "road_pit", "stop_pit_bluffs": "road_pit",
 +	"stop_store_westgate": "road_wine", "stop_store_pawn": "road_pawn", "stop_store_surf": "road_six", "stop_store_neon": "road_liquor",
 +	"hero_gun_store_east": "road_guns", "hero_gun_store_west": "road_guns", "speed_shop_kurogane": "road_drift_hr",
-+	"speed_shop_veloce": "road_cussco", "speed_shop_outlaws": "road_nein", "hero_nightclub_lounge": "road_club",
++	"speed_shop_veloce": "road_cussco", "speed_shop_outlaws": "road_nein", "hero_nightclub_lounge": "road_club", "hero_boat_shop": "road_boat",
 +}
 +const ROAD_Y := 6.4 ## height of the middle of a road sign's name
 +const ROAD_LOW := 4.5 ## under its lowest part
@@ -22839,7 +22840,7 @@ index 0000000..bac8910
 +uid://bavyia6wkl2i
 diff --git a/core/world/signs/sign_spot.gd b/core/world/signs/sign_spot.gd
 new file mode 100644
-index 0000000..65c5557
+index 0000000..3406c20
 --- /dev/null
 +++ b/core/world/signs/sign_spot.gd
 @@ -0,0 +1,122 @@
@@ -22908,7 +22909,7 @@ index 0000000..65c5557
 +		j = nearest_junction(p, true)
 +		if j < LIGHTS_CLEAR_M:
 +			return "%.0f m from a traffic light" % j
-+	if pos.y < 1.2:
++	if pos.y < 0.65: # the dry sand of South Beach is at 0.70
 +		return "wet foot"
 +	# The post, and the face in the air: nothing solid there.
 +	var q := PhysicsShapeQueryParameters3D.new()
@@ -23032,26 +23033,6 @@ index f054271..530cdf7 100644
  	_add_interior_light(root, Vector3(0.0, 6.2, 4.0), Color(1.0, 0.94, 0.82), 1.8, 20.0)
  	_add_interior_light(root, Vector3(5.5, 4.4, -6.5), Color(0.85, 0.94, 1.0), 1.5, 12.0)
  	_add_interactable(root, Vector3(6.2, 1.4, -6.4), "Access Bank Vault Terminal", "bank_vault", 2.8)
-diff --git a/prefabs/buildings/hero_building_base.gd b/prefabs/buildings/hero_building_base.gd
-index 74eaa83..10d9200 100644
---- a/prefabs/buildings/hero_building_base.gd
-+++ b/prefabs/buildings/hero_building_base.gd
-@@ -196,15 +196,3 @@ func _add_interactable(root: Node3D, pos: Vector3, prompt: String, action: Strin
- 	# Subtle glowing floor ring marker so interactables are readable inside interiors
- 	Build.put_cyl(root, 0.55, 0.05, Vector3(pos.x, maxf(0.24, pos.y - 0.9), pos.z),
- 		Build.glow(Color(0.22, 0.88, 0.98), 1.6))
--
--func _add_sign(root: Node3D, text: String, pos: Vector3, rot_y: float, color: Color, pixel_size := 0.025) -> void:
--	var lbl := Label3D.new()
--	lbl.text = text
--	lbl.position = pos
--	lbl.rotation.y = rot_y
--	lbl.pixel_size = pixel_size
--	lbl.font_size = 42
--	lbl.modulate = color
--	lbl.outline_size = 6
--	lbl.outline_modulate = Color(0.05, 0.06, 0.09)
--	root.add_child(lbl)
 diff --git a/prefabs/buildings/hero_city_diner.gd b/prefabs/buildings/hero_city_diner.gd
 index e314251..8e2dccd 100644
 --- a/prefabs/buildings/hero_city_diner.gd

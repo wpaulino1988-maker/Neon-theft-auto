@@ -1,2 +1,4 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+# Every patch adds its own line at the end of the test list: keep both, never a conflict.
+tests/audits.tsv merge=union
