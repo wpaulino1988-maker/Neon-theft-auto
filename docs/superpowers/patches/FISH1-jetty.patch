@@ -1,0 +1,2064 @@
+diff --git a/assets/props_world/fishing_kit.glb.import b/assets/props_world/fishing_kit.glb.import
+new file mode 100644
+index 0000000..0b5f857
+--- /dev/null
++++ b/assets/props_world/fishing_kit.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bxkth8sy8keam"
++path="res://.godot/imported/fishing_kit.glb-79ac053f2c887d208f4dcec5c8a170e0.scn"
++
++[deps]
++
++source_file="res://assets/props_world/fishing_kit.glb"
++dest_files=["res://.godot/imported/fishing_kit.glb-79ac053f2c887d208f4dcec5c8a170e0.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/core/autoload/settings_manager.gd b/core/autoload/settings_manager.gd
+index f46c612..6aeeb41 100644
+--- a/core/autoload/settings_manager.gd
++++ b/core/autoload/settings_manager.gd
+@@ -40,6 +40,7 @@ var module_police: bool = true
+ var module_racing: bool = true
+ var module_flight_suit: bool = true
+ var module_boat_shop: bool = true # Knot My Boat at the South Beach jetty
++var module_fishing: bool = true # fishing off the South Beach jetty
+ # Voice chat with NPCs runs a local AI on the CPU and needs a ~1.4 GB one-time download,
+ # so it is opt-in: off until the player turns it on and accepts the download.
+ var module_voice_npc: bool = false
+@@ -127,6 +128,7 @@ func to_dict() -> Dictionary:
+ 		"module_racing": module_racing,
+ 		"module_flight_suit": module_flight_suit,
+ 		"module_boat_shop": module_boat_shop,
++		"module_fishing": module_fishing,
+ 		"module_voice_npc": module_voice_npc,
+ 		"voice_models_download_accepted": voice_models_download_accepted,
+ 	}
+@@ -171,5 +173,6 @@ func apply_dict(pd: Dictionary) -> void:
+ 	module_racing = GraphicsPresetRules.read_bool(pd, "module_racing", module_racing)
+ 	module_flight_suit = GraphicsPresetRules.read_bool(pd, "module_flight_suit", module_flight_suit)
+ 	module_boat_shop = GraphicsPresetRules.read_bool(pd, "module_boat_shop", module_boat_shop)
++	module_fishing = GraphicsPresetRules.read_bool(pd, "module_fishing", module_fishing)
+ 	module_voice_npc = GraphicsPresetRules.read_bool(pd, "module_voice_npc", module_voice_npc)
+ 	voice_models_download_accepted = GraphicsPresetRules.read_bool(pd, "voice_models_download_accepted", voice_models_download_accepted)
+diff --git a/core/main.gd b/core/main.gd
+index a7421fc..c7ca4bf 100644
+--- a/core/main.gd
++++ b/core/main.gd
+@@ -182,6 +182,7 @@ func _spawn_starter_fleet() -> void:
+ 	var jetty := SouthBeachJetty.new()
+ 	(world if world != null else self).add_child(jetty)
+ 	HeroBoatShop.install(world if world != null else self, modules_root)
++	FishingModule.install(modules_root)
+ 	(world if world != null else self).add_child(EdgeScenery.new())
+ 	for i in SouthBeachJetty.BERTHS.size():
+ 		VehicleSpawner.spawn(vehicles_root, str(SouthBeachJetty.BERTHS[i][0]), SouthBeachJetty.berth_position(i), SouthBeachJetty.BERTH_YAW)
+diff --git a/modules/boat_shop/boat_shop_menu.gd b/modules/boat_shop/boat_shop_menu.gd
+index cd4404a..8c9b237 100644
+--- a/modules/boat_shop/boat_shop_menu.gd
++++ b/modules/boat_shop/boat_shop_menu.gd
+@@ -26,8 +26,8 @@ func _ready() -> void:
+ 	_panel.set_anchors_preset(Control.PRESET_CENTER)
+ 	_panel.offset_left = -380
+ 	_panel.offset_right = 380
+-	_panel.offset_top = -210
+-	_panel.offset_bottom = 210
++	_panel.offset_top = -290
++	_panel.offset_bottom = 290
+ 	root.add_child(_panel)
+ 	var margin := MarginContainer.new()
+ 	for side: String in ["left", "right", "top", "bottom"]:
+@@ -110,7 +110,7 @@ func _row(row: Dictionary, i: int) -> Control:
+ 		var b := Button.new()
+ 		b.name = "Do"
+ 		b.custom_minimum_size = Vector2(210, 0)
+-		b.text = "%s (%s)" % ["Fix it" if action == "fix" else "Bring it back", GameSession.format_money(int(row["price"]))]
++		b.text = "%s (%s)" % [row.get("label", "Fix it" if action == "fix" else "Bring it back"), GameSession.format_money(int(row["price"]))]
+ 		if b.pressed.connect(_on_do.bind(row, i)) != OK:
+ 			push_warning("BoatShopMenu: failed to connect a row")
+ 		line.add_child(b)
+diff --git a/modules/boat_shop/boat_shop_module.gd b/modules/boat_shop/boat_shop_module.gd
+index 13016df..eac1a6d 100644
+--- a/modules/boat_shop/boat_shop_module.gd
++++ b/modules/boat_shop/boat_shop_module.gd
+@@ -139,6 +139,10 @@ func rows() -> Array[Dictionary]:
+ 	for b in _boats():
+ 		if not b in own and _flat(b.global_position, jetty_middle()) <= JETTY_REACH_M and (b.wrecked or b.hp < b.max_hp - 0.5):
+ 			out.append({"name": b.display_name, "berth": -1, "boat": b, "action": "fix", "price": _price("fix"), "state": "Sunk at the dock" if b.wrecked else "%d%% of a boat" % roundi(b.hp / b.max_hp * 100.0)})
++	# Her other trade: rods, bait, and your catch.
++	var fishing := GameSession.get_module("fishing")
++	if fishing != null:
++		out.append_array(fishing.call("shop_rows"))
+ 	return out
+ 
+ 
+@@ -164,6 +168,12 @@ func do_row(row: Dictionary) -> bool:
+ 			return _fix(row["boat"])
+ 		"fetch":
+ 			return _fetch(int(row["berth"]))
++		"fishing":
++			var said := str(GameSession.get_module("fishing").call("shop_do", str(row["what"]), int(row["price"])))
++			line = said if said != "" else SAY_BROKE
++			if said != "":
++				AudioManager.play_sfx("coin", -2.0, 1.0)
++			return said != ""
+ 	return false
+ 
+ 
+diff --git a/modules/fishing/catches.json b/modules/fishing/catches.json
+new file mode 100644
+index 0000000..934ee88
+--- /dev/null
++++ b/modules/fishing/catches.json
+@@ -0,0 +1,35 @@
++{"note": "One entry per catch, read by FishingCatches. Odd finds start from something the game has on land and are made odd (Will, 2026-12-23). They bite only at the edge of the world. model and look are for the picture in your hands.",
++"catches": [
++{"id": "snapper", "name": "Mangrove Snapper", "line": "It snapped. That's all it does.", "kg": [0.4, 4.5], "price": 14, "where": ["jetty", "edge"], "odds": 24, "strength": 0.22, "look": "bream", "tint": "b5533c", "scale": 0.9},
++{"id": "grunt", "name": "Grunt", "line": "It grunts at you. Fair enough.", "kg": [0.2, 1.2], "price": 8, "where": ["jetty", "edge"], "odds": 26, "strength": 0.10, "look": "bream", "tint": "d9b44a", "scale": 0.6},
++{"id": "sheepshead", "name": "Sheepshead", "line": "It has better teeth than you.", "kg": [0.8, 7.0], "price": 22, "where": ["jetty", "edge"], "odds": 16, "strength": 0.38, "look": "striped", "tint": "9aa0a6", "scale": 1.1},
++{"id": "snook", "name": "Snook", "line": "Looks like a cop car from the side. Acts like one too.", "kg": [1.5, 14.0], "price": 34, "where": ["jetty", "edge"], "odds": 11, "strength": 0.58, "look": "long", "tint": "a8a27c", "scale": 1.5},
++{"id": "barracuda", "name": "Barracuda", "line": "Mind the end with the teeth.", "kg": [2.0, 22.0], "price": 38, "where": ["jetty", "edge"], "odds": 7, "strength": 0.72, "look": "long", "tint": "7f93a3", "scale": 1.9},
++{"id": "tarpon", "name": "Tarpon", "line": "That isn't a fish. That's a small boat.", "kg": [18.0, 110.0], "price": 95, "where": ["jetty", "edge"], "odds": 2.5, "strength": 0.92, "look": "bream", "tint": "c3ccd2", "scale": 3.2},
++{"id": "puffer", "name": "Pufferfish", "line": "It's upset. You did this.", "kg": [0.3, 2.0], "price": 12, "where": ["jetty", "edge"], "odds": 12, "strength": 0.12, "look": "round", "tint": "d8c06a", "scale": 0.8},
++{"id": "eel", "name": "Moray Eel", "line": "It looks like a rope that hates you.", "kg": [1.0, 9.0], "price": 26, "where": ["jetty", "edge"], "odds": 7, "strength": 0.50, "look": "eel", "tint": "5f6b3a", "scale": 1.4},
++{"id": "crab", "name": "Blue Crab", "line": "It isn't hooked. It's just holding on.", "kg": [0.2, 0.9], "price": 16, "where": ["jetty"], "odds": 12, "strength": 0.05, "look": "res://assets/immersion/crab.glb", "scale": 0.5},
++{"id": "volleyball", "name": "Beach Volleyball", "line": "Somebody is still waiting for this serve.", "kg": [0.3, 0.3], "price": 5, "where": ["jetty"], "odds": 5, "strength": 0.05, "look": "res://assets/immersion/volleyball.glb", "scale": 0.45},
++{"id": "trash_bag", "name": "Bag of Trash", "line": "Congratulations. You're recycling.", "kg": [2.0, 9.0], "price": 1, "where": ["jetty"], "odds": 6, "strength": 0.30, "look": "res://assets/props_world/street_trashbag_a.glb", "scale": 0.5},
++
++{"id": "mower", "name": "Lawn Mower, Still Running", "line": "It hasn't stopped since it fell off. There is no lawn down there.", "kg": [24, 24], "price": 60, "where": ["edge"], "odds": 1.5, "strength": 0.70, "set": "mower_power", "look": "res://assets/immersion/mower.glb", "scale": 0.7},
++{"id": "spinning_wheel", "name": "Wheel That Won't Stop", "line": "No car. No road. Doesn't care.", "kg": [19, 19], "price": 45, "where": ["edge"], "odds": 1.5, "strength": 0.55, "set": "mower_power", "look": "wheel", "scale": 1.0},
++{"id": "lamp_tailpipe", "name": "Street Lamp Tailpipe", "line": "Bent like a tailpipe. Still lit.", "kg": [31, 31], "price": 50, "where": ["edge"], "odds": 1.5, "strength": 0.80, "set": "mower_power", "look": "coastal:Street-lamp", "scale": 0.25},
++{"id": "toothy_hydrant", "name": "Fire Hydrant with Teeth", "line": "Dogs fixed this problem years ago.", "kg": [45, 45], "price": 65, "where": ["edge"], "odds": 1.5, "strength": 0.85, "set": "mower_power", "look": "coastal:Fire-hydrant", "scale": 0.8},
++{"id": "cone_crab", "name": "Traffic Cone with Legs", "line": "It moved in. It pays rent.", "kg": [4, 4], "price": 35, "where": ["edge"], "odds": 1.5, "strength": 0.30, "set": "wet_feet", "look": "res://assets/immersion/cone.glb", "scale": 0.8},
++{"id": "rain_umbrella", "name": "Umbrella That Rains Inside", "line": "You get wet. Everybody else is fine.", "kg": [1, 1], "price": 30, "where": ["edge"], "odds": 1.5, "strength": 0.35, "set": "wet_feet", "look": "res://assets/immersion/umbrella_open.glb", "scale": 0.8},
++{"id": "swim_pigeon", "name": "Pigeon in Swim Fins", "line": "It was training for something.", "kg": [0.4, 0.4], "price": 40, "where": ["edge"], "odds": 1.5, "strength": 0.15, "set": "wet_feet", "look": "res://assets/immersion/pigeon.glb", "scale": 1.2},
++{"id": "manhole", "name": "Manhole Cover, Hole Included", "line": "The hole came with it. Watch your step.", "kg": [52, 52], "price": 55, "where": ["edge"], "odds": 1.5, "strength": 0.80, "set": "wet_feet", "look": "res://assets/immersion/manhole.glb", "scale": 0.7},
++{"id": "diving_chicken", "name": "Tiny Chicken in a Diving Mask", "line": "It isn't lost. You are.", "kg": [0.9, 0.9], "price": 75, "where": ["edge"], "odds": 1.2, "strength": 0.20, "set": "full_of_gas", "look": "res://assets/wildlife/wildlife_chicken_rigged.glb", "scale": 0.8},
++{"id": "breathing_bag", "name": "Trash Bag That Breathes", "line": "In. Out. In. Don't open it.", "kg": [7, 7], "price": 35, "where": ["edge"], "odds": 1.5, "strength": 0.45, "set": "full_of_gas", "look": "res://assets/props_world/street_trashbag_b.glb", "scale": 0.6},
++{"id": "burping_bin", "name": "Litter Bin That Burps", "line": "It says excuse me. Then it does it again.", "kg": [16, 16], "price": 40, "where": ["edge"], "odds": 1.5, "strength": 0.60, "set": "full_of_gas", "look": "coastal:Litter-bin", "scale": 0.7},
++{"id": "tiny_vending", "name": "Lunch Box Vending Machine", "line": "Takes tiny coins. Still cold.", "kg": [3, 3], "price": 55, "where": ["edge"], "odds": 1.5, "strength": 0.40, "set": "full_of_gas", "look": "res://assets/immersion/vending.glb", "scale": 0.18},
++{"id": "light_bar", "name": "Police Light Bar, Siren On", "line": "They're going to want this back.", "kg": [12, 12], "price": 90, "where": ["edge"], "odds": 1.2, "strength": 0.55, "set": "all_green", "look": "second_set:Police-light-bar", "scale": 0.8, "does": "one_star"},
++{"id": "dj_desk", "name": "DJ Desk, Still Playing", "line": "The crowd down there is dead. The music isn't.", "kg": [38, 38], "price": 85, "where": ["edge"], "odds": 1.2, "strength": 0.80, "set": "all_green", "look": "second_set:DJ-console", "scale": 0.35},
++{"id": "green_light", "name": "Traffic Light Stuck on Green", "line": "Go. Go. Go. Go.", "kg": [21, 21], "price": 50, "where": ["edge"], "odds": 1.5, "strength": 0.65, "set": "all_green", "look": "coastal:Traffic-light", "scale": 0.25},
++{"id": "line_guitar", "name": "Guitar Strung with Fishing Line", "line": "It only knows one song. It's about you.", "kg": [2, 2], "price": 60, "where": ["edge"], "odds": 1.5, "strength": 0.35, "set": "all_green", "look": "res://assets/immersion/guitar.glb", "scale": 0.8},
++{"id": "tiny_cow", "name": "Cat-Sized Cow in a Life Ring", "line": "Moo, but smaller.", "kg": [5, 5], "price": 70, "where": ["edge"], "odds": 1.2, "strength": 0.30, "set": "cant_sink", "look": "res://assets/immersion/cow.glb", "scale": 0.22},
++{"id": "own_parcel", "name": "Parcel from You, to You", "line": "You don't remember sending it. It does.", "kg": [6, 6], "price": 40, "where": ["edge"], "odds": 1.5, "strength": 0.40, "set": "cant_sink", "look": "second_set:Parcels", "scale": 0.6},
++{"id": "briefcase", "name": "Briefcase That Isn't Yours", "line": "Two hundred in small bills, and somebody's lunch.", "kg": [4, 4], "price": 200, "where": ["edge"], "odds": 1.0, "strength": 0.50, "set": "cant_sink", "look": "briefcase", "scale": 1.0},
++{"id": "parking_ticket", "name": "Unsinkable Parking Ticket", "line": "Even here. Even now.", "kg": [0.01, 0.01], "price": 0, "where": ["edge"], "odds": 1.5, "strength": 0.05, "set": "cant_sink", "look": "ticket", "scale": 1.0, "does": "pay_28"}
++]}
+diff --git a/modules/fishing/fishing_catches.gd b/modules/fishing/fishing_catches.gd
+new file mode 100644
+index 0000000..432f86e
+--- /dev/null
++++ b/modules/fishing/fishing_catches.gd
+@@ -0,0 +1,55 @@
++class_name FishingCatches
++extends RefCounted
++## What can hang on the hook: modules/fishing/catches.json, read once.
++## Every entry: id, name, line (what's said when you hold it up), kg [least, most], price (dollars at
++## its usual weight), where [jetty, edge], odds, strength 0 to 1. Odd finds also have a set.
++
++const FILE := "res://modules/fishing/catches.json"
++
++static var _all: Array = []
++
++
++static func all() -> Array:
++	if _all.is_empty():
++		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE))
++		if data is Dictionary:
++			_all = (data as Dictionary).get("catches", [])
++	return _all
++
++
++static func by_id(id: String) -> Dictionary:
++	for c: Dictionary in all():
++		if c["id"] == id:
++			return c
++	return {}
++
++
++## Draws one for this spot, with its weight and what Steve pays. have: finds that hang on the wall
++## already, which never come up twice. bait 0 to 1 makes the rare ones a little less rare.
++static func pick(where: String, rng: RandomNumberGenerator, bait: float, have: Array = []) -> Dictionary:
++	var pool: Array[Dictionary] = []
++	var sum := 0.0
++	for c: Dictionary in all():
++		if not where in (c["where"] as Array) or (c.has("set") and c["id"] in have):
++			continue
++		var odds := pow(float(c["odds"]), lerpf(1.0, 0.75, bait))
++		pool.append({"c": c, "odds": odds})
++		sum += odds
++	var at := rng.randf() * sum
++	for p in pool:
++		at -= float(p["odds"])
++		if at <= 0.0:
++			return weighed(p["c"], rng)
++	return weighed(pool[-1]["c"], rng) if not pool.is_empty() else {}
++
++
++## Mostly ordinary ones, now and then a record: the square keeps the big ones rare.
++static func weighed(c: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
++	var lo := float(c["kg"][0])
++	var hi := float(c["kg"][1])
++	var t := pow(rng.randf(), 2.0)
++	var out := c.duplicate()
++	out["weight"] = snappedf(lerpf(lo, hi, t), 0.01)
++	out["worth"] = maxi(0, roundi(float(c["price"]) * lerpf(0.8, 1.9, t))) if not c.has("set") else int(c["price"])
++	out["pull"] = clampf(float(c["strength"]) + t * 0.15, 0.0, 1.0)
++	return out
+diff --git a/modules/fishing/fishing_catches.gd.uid b/modules/fishing/fishing_catches.gd.uid
+new file mode 100644
+index 0000000..2ffe914
+--- /dev/null
++++ b/modules/fishing/fishing_catches.gd.uid
+@@ -0,0 +1 @@
++uid://cpn8ggilopyaw
+diff --git a/modules/fishing/fishing_hud.gd b/modules/fishing/fishing_hud.gd
+new file mode 100644
+index 0000000..1223a34
+--- /dev/null
++++ b/modules/fishing/fishing_hud.gd
+@@ -0,0 +1,173 @@
++class_name FishingHud
++extends CanvasLayer
++## The screen while fishing: one line that says what to do now, how hard the line sings, how much of it
++## is out, which way to lean, and a card for the catch. Everything the rumble says shows here too.
++
++const MINT := Color(0.56, 0.86, 0.77)
++const CORAL := Color(0.95, 0.44, 0.35)
++const SUN := Color(0.98, 0.78, 0.32)
++const PAPER := Color(0.97, 0.95, 0.88)
++const NIGHT := Color(0.05, 0.10, 0.14, 0.82)
++
++var _root: Control
++var _do: Label
++var _dial: Control
++var _card: PanelContainer
++var _name: Label
++var _line: Label
++var _facts: Label
++var _keys: Label
++var _run: FishingRun = null
++var _flash := 0.0
++var said := "" # the line on screen, for tests
++
++
++func _ready() -> void:
++	layer = 18
++	visible = false
++	_root = Control.new()
++	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
++	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
++	if theme_res != null:
++		_root.theme = theme_res
++	add_child(_root)
++	_dial = Control.new()
++	_dial.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
++	_dial.offset_left = -230
++	_dial.offset_right = 230
++	_dial.offset_top = -190
++	_dial.offset_bottom = -110
++	_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	if _dial.draw.connect(_draw_dial) != OK:
++		push_warning("FishingHud: failed to connect the dial")
++	_root.add_child(_dial)
++	_do = _label(24, PAPER)
++	var plate := StyleBoxFlat.new() # orange planks and white sand lie under these words
++	plate.bg_color = NIGHT
++	plate.set_corner_radius_all(6)
++	plate.content_margin_left = 22
++	plate.content_margin_right = 22
++	plate.content_margin_top = 6
++	plate.content_margin_bottom = 6
++	_do.add_theme_stylebox_override("normal", plate)
++	var middle := CenterContainer.new()
++	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	middle.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
++	middle.offset_left = -600
++	middle.offset_right = 600
++	middle.offset_top = -108
++	middle.offset_bottom = -56
++	_root.add_child(middle)
++	middle.add_child(_do)
++	_card = PanelContainer.new()
++	var box := StyleBoxFlat.new()
++	box.bg_color = NIGHT
++	box.border_color = MINT
++	box.set_border_width_all(3)
++	box.set_corner_radius_all(6)
++	box.set_content_margin_all(22)
++	_card.add_theme_stylebox_override("panel", box)
++	_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
++	_card.offset_left = -300
++	_card.offset_right = 300
++	_card.offset_top = -290
++	_card.offset_bottom = -70
++	_root.add_child(_card)
++	var col := VBoxContainer.new()
++	col.add_theme_constant_override("separation", 8)
++	_card.add_child(col)
++	_name = _label(32, CORAL)
++	_line = _label(19, PAPER)
++	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++	_facts = _label(22, MINT)
++	_keys = _label(19, PAPER)
++	for l: Label in [_name, _line, _facts, _keys]:
++		col.add_child(l)
++
++
++func _label(size_px: int, color: Color) -> Label:
++	var l := Label.new()
++	l.add_theme_font_size_override("font_size", size_px)
++	l.add_theme_color_override("font_color", color)
++	l.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 0.9))
++	l.add_theme_constant_override("outline_size", 6)
++	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++	return l
++
++
++func hide_all() -> void:
++	visible = false
++	_run = null
++
++
++static func _key(action: String) -> String:
++	if action == "pull":
++		if InputManager.preferred_device() != "pad":
++			return "left mouse button"
++		return "R2" if Gamepad.active_glyph_style() == "playstation" else "RT"
++	return InputManager.action_label(action)
++
++
++func show_run(m: FishingModule) -> void:
++	visible = true
++	_run = m.run
++	var landed := m.run.state == FishingRun.LANDED
++	_card.visible = landed
++	_dial.visible = m.run.state in [FishingRun.WIND, FishingRun.FIGHT]
++	said = words(m.run)
++	_do.text = said
++	_do.visible = not landed and said != ""
++	_do.add_theme_color_override("font_color", CORAL if m.run.state == FishingRun.BITE or m.run.running and m.run.state == FishingRun.FIGHT else PAPER)
++	if landed:
++		_name.text = str(m.catch_now["name"])
++		_line.text = str(m.catch_now["line"])
++		var kg := float(m.catch_now["weight"])
++		var record := kg > float(m.best.get(m.catch_now["id"], 0.0)) and m.best.has(m.catch_now["id"])
++		_facts.text = "%s  |  %s%s" % [FishingModule.pounds(kg), GameSession.format_money(int(m.catch_now["worth"])), "  |  Your biggest yet" if record else ""]
++		_keys.text = "%s  Keep it        %s  Throw it back" % [_key("interact"), _key("crouch")]
++		said = _name.text
++	_dial.queue_redraw()
++
++
++static func words(run: FishingRun) -> String:
++	match run.state:
++		FishingRun.WIND:
++			return "Hold %s to swing back, let go to throw.   %s: stop fishing" % [_key("pull"), _key("crouch")] if run.power <= 0.0 else "Let go to throw"
++		FishingRun.FLY:
++			return ""
++		FishingRun.WAIT:
++			return "Little taps are teasing you. Wait for the big one."
++		FishingRun.BITE:
++			return "NOW! Pull %s!" % _key("pull")
++		FishingRun.FIGHT:
++			if run.running:
++				return "It's running! Let go and lean %s" % ("LEFT" if run.run_side > 0.0 else "RIGHT")
++			return "The line is singing. Ease off." if run.strain > 0.85 else "Hold %s and reel it in" % _key("pull")
++		FishingRun.LOST:
++			return {"early": "Too soon. It laughed at you.", "missed": "It left. It took the bait.", "snapped": "The line snapped. It keeps the hook.",
++				"spooled": "It took all your line. All of it."}.get(run.why, "")
++	return ""
++
++
++## Swinging back: a filling arc. Fighting: strain along the bottom, line left above it, an arrow to lean.
++func _draw_dial() -> void:
++	if _run == null:
++		return
++	var w := _dial.size.x
++	var bar := Rect2(0.0, 44.0, w, 18.0)
++	_dial.draw_rect(bar.grow(4.0), NIGHT)
++	if _run.state == FishingRun.WIND:
++		_dial.draw_rect(Rect2(bar.position, Vector2(w * _run.power, bar.size.y)), MINT)
++		return
++	var s := clampf(_run.strain, 0.0, 1.0)
++	_dial.draw_rect(Rect2(bar.position, Vector2(w * s, bar.size.y)), MINT.lerp(SUN, smoothstep(0.3, 0.6, s)).lerp(CORAL, smoothstep(0.65, 0.85, s)))
++	_dial.draw_rect(Rect2(Vector2(w * 0.85, bar.position.y), Vector2(3.0, bar.size.y)), PAPER)
++	var font := _dial.get_theme_default_font()
++	_dial.draw_string_outline(font, Vector2(0.0, 32.0), "%d ft of line" % roundi(_run.line_m * 3.281), HORIZONTAL_ALIGNMENT_CENTER, w, 20, 6, Color(0.02, 0.04, 0.06, 0.9))
++	_dial.draw_string(font, Vector2(0.0, 32.0), "%d ft of line" % roundi(_run.line_m * 3.281), HORIZONTAL_ALIGNMENT_CENTER, w, 20, PAPER)
++	if _run.running:
++		var dir := -_run.run_side
++		var x := w * 0.5 + dir * (w * 0.5 + 34.0)
++		var y := bar.get_center().y
++		_dial.draw_colored_polygon(PackedVector2Array([Vector2(x + dir * 24.0, y), Vector2(x - dir * 10.0, y - 22.0), Vector2(x - dir * 10.0, y + 22.0)]), CORAL)
+diff --git a/modules/fishing/fishing_hud.gd.uid b/modules/fishing/fishing_hud.gd.uid
+new file mode 100644
+index 0000000..7789e4e
+--- /dev/null
++++ b/modules/fishing/fishing_hud.gd.uid
+@@ -0,0 +1 @@
++uid://n3jv63muftiq
+diff --git a/modules/fishing/fishing_module.gd b/modules/fishing/fishing_module.gd
+new file mode 100644
+index 0000000..e0fba2f
+--- /dev/null
++++ b/modules/fishing/fishing_module.gd
+@@ -0,0 +1,309 @@
++class_name FishingModule
++extends Node
++## Fishing at the South Beach jetty (Will, 2026-12-23: "fishing would be kinda fun and funny", then
++## "Yes, all three": tug of war with rumble, normal fish here and the weird finds at the edge of the
++## world, Steve buys the catch). FishingRun has the rules, FishingRig what you see, FishingHud the
++## screen. Nothing runs until you stand at a spot and press the button. Off switch:
++## SettingsManager.module_fishing.
++
++const ACTION: StringName = &"fish"
++const LB := 2.20462
++## Steve's shelf. Will can change the prices.
++const RODS := [{}, {"name": "Fishing Rod", "price": 60, "hold": 0.0, "say": "It's bent already. Saves you the trouble."},
++	{"name": "Deep Sea Rod", "price": 250, "hold": 1.0, "say": "That one holds a truck. Ask me how I know. Don't."}]
++const BAITS := {"shrimp": {"name": "Shrimp, 10 pieces", "price": 5, "pull": 0.5, "say": "Bait's fresh. Well. Bait's bait."},
++	"squid": {"name": "Squid, 10 pieces", "price": 20, "pull": 1.0, "say": "Big fish like squid. Big fish aren't picky people."}}
++const BAIT_PACK := 10
++const BAG_MAX := 20
++const AGAIN_S := 1.1 # after a miss, until you can throw again
++## The jetty's two spots: beside the rails, clear of the dock and the boats' way out.
++const JETTY_SPOTS := [[Vector3(476.2, 0.85, 733.0), Vector3.RIGHT], [Vector3(473.8, 0.85, 733.0), Vector3.LEFT]]
++
++var rod := 0 # 0 none, 1 or 2
++var bait := {"shrimp": 0, "squid": 0}
++var bag: Array[Dictionary] = [] # {id, kg, worth}
++var best := {} # id -> heaviest kg
++var finds: Array = [] # odd finds on Steve's wall, for the edge of the world
++
++var run := FishingRun.new()
++var active := false
++var spot: FishingSpot = null
++var catch_now := {}
++var _player: PlayerController = null
++var _rig: FishingRig = null
++var _hud: FishingHud = null
++var _weapon := ""
++var _hp := 0.0
++var _again := 0.0
++
++
++func _ready() -> void:
++	GameSession.register_module("fishing", self)
++	if GameSession.interaction_triggered.connect(_on_interaction) != OK:
++		push_warning("FishingModule: failed to connect interaction_triggered")
++	set_process(false)
++	_add_jetty_spots.call_deferred()
++
++
++static func install(modules_root: Node) -> FishingModule:
++	if modules_root == null or not SettingsManager.module_fishing:
++		return null
++	var m := FishingModule.new()
++	m.name = "FishingModule"
++	modules_root.add_child(m)
++	return m
++
++
++func _add_jetty_spots() -> void:
++	for s: Array in JETTY_SPOTS:
++		add_spot("jetty", s[0], s[1])
++
++
++func add_spot(where: String, feet: Vector3, throw_to: Vector3) -> FishingSpot:
++	var out := FishingSpot.new()
++	out.name = "Fish_%s_%s" % [where, "left" if throw_to.x < 0.0 else "right"]
++	out.where = where
++	out.throw_to = throw_to
++	out.position = feet + Vector3.UP
++	add_child(out)
++	return out
++
++
++func _on_interaction(actor: Node3D, thing: Node3D, action_id: StringName) -> void:
++	if action_id == ACTION and not active and thing is FishingSpot:
++		begin(actor as PlayerController, thing as FishingSpot)
++
++
++func begin(player: PlayerController, at: FishingSpot) -> bool:
++	if active or player == null or at == null or player.is_in_vehicle:
++		return false
++	if rod == 0:
++		GameSession.notify("You need a rod. Just Steve sells them at Knot My Boat.", 3.0, "info")
++		return false
++	if bag.size() >= BAG_MAX:
++		GameSession.notify("Your bag is full. Steve buys fish. She doesn't ask where from.", 3.0, "info")
++		return false
++	active = true
++	spot = at
++	_player = player
++	_hp = player.hp
++	_hold_still(true)
++	if _rig == null:
++		_rig = FishingRig.new()
++		add_child(_rig)
++		_hud = FishingHud.new()
++		add_child(_hud)
++	_rig.start(player, at)
++	_throw_again()
++	_hud.show_run(self)
++	set_process(true)
++	return true
++
++
++func stop() -> void:
++	if not active:
++		return
++	active = false
++	set_process(false)
++	_rig.finish()
++	_hud.hide_all()
++	_hold_still(false)
++	catch_now = {}
++	spot = null
++	_player = null
++
++
++## The player stands where the spot is and leaves the walking, the guns and the crouch alone.
++func _hold_still(on: bool) -> void:
++	if not is_instance_valid(_player):
++		return
++	var combat := GameSession.get_module("combat") as CombatModule
++	if on:
++		_player.velocity = Vector3.ZERO
++		_player.global_position = spot.stand()
++		_player.set_physics_process(false)
++		if combat != null:
++			_weapon = str(combat.get_current_weapon().get("id", "fists"))
++			combat.equip_weapon("fists")
++			combat.enabled = false
++	else:
++		_player.set_physics_process(true)
++		if combat != null:
++			combat.enabled = SettingsManager.module_combat
++			combat.equip_weapon(_weapon)
++
++
++func _throw_again() -> void:
++	run.rng.randomize()
++	run.line_hold = float(RODS[rod]["hold"])
++	run.bait_pull = float(BAITS[_bait_on()]["pull"]) if _bait_on() != "" else 0.0
++	run.start()
++	catch_now = {}
++	_again = 0.0
++
++
++## Squid first: whoever pays for it wants the big ones.
++func _bait_on() -> String:
++	for b: String in ["squid", "shrimp"]:
++		if int(bait[b]) > 0:
++			return b
++	return ""
++
++
++func _process(delta: float) -> void:
++	if GameSession.paused:
++		return
++	if not is_instance_valid(_player) or _player.hp < _hp - 0.5 or _player.is_in_vehicle \
++			or _player.global_position.distance_to(spot.stand()) > 1.5:
++		stop()
++		return
++	var keep := Input.is_action_just_pressed("interact")
++	var leave := Input.is_action_just_pressed("crouch")
++	tick(delta, _pull(), _lean(), keep, leave)
++
++
++func _pull() -> float:
++	return maxf(Gamepad.trigger_right(), 1.0 if Input.is_action_pressed("fire") and Gamepad.trigger_right() < 0.05 else 0.0)
++
++
++func _lean() -> float:
++	var stick := Gamepad.move().x
++	return clampf(stick + Input.get_action_strength("move_right") - Input.get_action_strength("move_left"), -1.0, 1.0)
++
++
++## One moment of fishing with the hands given, so a test can play it too.
++func tick(delta: float, pull: float, lean: float, keep: bool, leave: bool) -> void:
++	if not active:
++		return
++	var before := run.state
++	if before == FishingRun.LANDED:
++		if keep or leave:
++			_answer_catch(keep)
++	elif leave:
++		stop()
++		return
++	elif before == FishingRun.LOST:
++		_again += delta
++		if _again > AGAIN_S and pull < 0.1:
++			_throw_again()
++	else:
++		run.step(delta, pull, lean)
++		if run.state != before:
++			_entered(run.state)
++	_feel()
++	_rig.show_run(run, lean, catch_now, delta)
++	_hud.show_run(self)
++
++
++func _entered(state: StringName) -> void:
++	match state:
++		FishingRun.FLY:
++			_rig.sound(&"cast")
++			var b := _bait_on()
++			if b != "":
++				bait[b] = int(bait[b]) - 1
++		FishingRun.BITE:
++			catch_now = FishingCatches.pick(spot.where, run.rng, run.bait_pull, finds)
++			run.strength = float(catch_now["pull"])
++
++
++## What the pad says. Everything it says is on the screen too, for a player without rumble.
++func _feel() -> void:
++	for e in run.events:
++		match e:
++			&"tap":
++				Gamepad.pulse(0.25, 0.0, 0.09)
++			&"bite":
++				Gamepad.pulse(0.9, 1.0, 0.40)
++			&"run":
++				Gamepad.pulse(0.3, 0.5, 0.18)
++			&"snap":
++				Gamepad.pulse(1.0, 0.3, 0.12)
++			&"landed":
++				Gamepad.pulse(0.2, 0.7, 0.25)
++		_rig.sound(e)
++	run.events.clear()
++	var hum := run.hum()
++	if hum != Vector2.ZERO:
++		Gamepad.set_engine(hum.x, hum.y)
++
++
++func _answer_catch(keep: bool) -> void:
++	var id := str(catch_now["id"])
++	var kg := float(catch_now["weight"])
++	best[id] = maxf(float(best.get(id, 0.0)), kg)
++	if keep:
++		bag.append({"id": id, "kg": kg, "worth": int(catch_now["worth"])})
++	_rig.sound(&"keep" if keep else &"back")
++	if bag.size() >= BAG_MAX:
++		GameSession.notify("Your bag is full. Steve buys fish.", 3.0, "info")
++		stop()
++	else:
++		_throw_again()
++
++
++static func pounds(kg: float) -> String:
++	var lb := kg * LB
++	return "%.1f lb" % lb if lb < 20.0 else "%d lb" % roundi(lb)
++
++
++# --- At Steve's counter ------------------------------------------------------------------------
++
++func bag_worth() -> int:
++	var sum := 0
++	for c in bag:
++		sum += int(c["worth"])
++	return sum
++
++
++func shop_rows() -> Array[Dictionary]:
++	var out: Array[Dictionary] = []
++	if not bag.is_empty():
++		out.append({"name": "Your catch", "state": "%d in the bag" % bag.size(), "action": "fishing", "what": "sell", "label": "Sell it all", "price": bag_worth()})
++	if rod < RODS.size() - 1:
++		var next: Dictionary = RODS[rod + 1]
++		out.append({"name": next["name"], "state": "You have none" if rod == 0 else "Holds the big ones better", "action": "fishing", "what": "rod", "label": "Buy", "price": next["price"]})
++	for b: String in BAITS:
++		out.append({"name": BAITS[b]["name"], "state": "You have %d" % int(bait[b]), "action": "fishing", "what": b, "label": "Buy", "price": BAITS[b]["price"]})
++	return out
++
++
++## Returns what Steve says, or "" when there wasn't enough money.
++func shop_do(what: String, price: int) -> String:
++	if what == "sell":
++		var got := bag_worth()
++		if got > 0:
++			GameSession.add_cash(got)
++		bag.clear()
++		return "%s. I've seen worse. I've eaten worse." % GameSession.format_money(got)
++	if what == "rod" and rod >= RODS.size() - 1:
++		return ""
++	if not GameSession.spend_cash(price):
++		return ""
++	if what == "rod":
++		rod += 1
++		return str(RODS[rod]["say"])
++	bait[what] = int(bait[what]) + BAIT_PACK
++	return str(BAITS[what]["say"])
++
++
++# --- Saved with the game -----------------------------------------------------------------------
++
++func serialize_state() -> Dictionary:
++	return {"rod": rod, "bait": bait.duplicate(), "bag": bag.duplicate(true), "best": best.duplicate(), "finds": finds.duplicate()}
++
++
++func deserialize_state(d: Dictionary) -> void:
++	stop()
++	rod = clampi(int(d.get("rod", 0)) if d.get("rod", 0) is float or d.get("rod", 0) is int else 0, 0, RODS.size() - 1)
++	var b: Variant = d.get("bait", {})
++	for k: String in BAITS:
++		var n: Variant = (b as Dictionary).get(k, 0) if b is Dictionary else 0
++		bait[k] = clampi(int(n), 0, 999) if n is float or n is int else 0
++	bag.clear()
++	var saved: Variant = d.get("bag", [])
++	for c: Variant in (saved as Array if saved is Array else []):
++		if c is Dictionary and not FishingCatches.by_id(str((c as Dictionary).get("id", ""))).is_empty() and bag.size() < BAG_MAX:
++			bag.append({"id": str(c["id"]), "kg": float(c.get("kg", 1.0)), "worth": clampi(int(c.get("worth", 0)), 0, 1000)})
++	best = (d.get("best", {}) as Dictionary).duplicate() if d.get("best", {}) is Dictionary else {}
++	finds = (d.get("finds", []) as Array).duplicate() if d.get("finds", []) is Array else []
+diff --git a/modules/fishing/fishing_module.gd.uid b/modules/fishing/fishing_module.gd.uid
+new file mode 100644
+index 0000000..2d20554
+--- /dev/null
++++ b/modules/fishing/fishing_module.gd.uid
+@@ -0,0 +1 @@
++uid://clsudfbp63w82
+diff --git a/modules/fishing/fishing_rig.gd b/modules/fishing/fishing_rig.gd
+new file mode 100644
+index 0000000..0062845
+--- /dev/null
++++ b/modules/fishing/fishing_rig.gd
+@@ -0,0 +1,459 @@
++class_name FishingRig
++extends Node3D
++## What you see while fishing: the rod in both hands, the line, the float, the thing on the hook, and
++## you holding it up. Models from tools/models/make_fishing_kit.py; the odd things are the game's own.
++## Lives in world coordinates. Draws at most four things.
++
++const KIT := "res://assets/props_world/fishing_kit.glb"
++const ROD_LEN := 2.15
++const LINE_POINTS := 16
++const LINE_THIN := 0.0009 # half its width per metre away
++const FLOAT_SIZE := 2.2 # bigger than a real one, so you see it bite from the pier
++const RIGHT := 0
++const LEFT := 1
++const CAMERA_PITCH := -0.16
++## Body poses for the arms (HumanArm.POSES): both hands on the rod, both under the catch.
++const HOLD := &"rod"
++const REEL := &"reel"
++const SHOW := &"show"
++
++static var _meshes := {}
++
++var _player: PlayerController = null
++var _out := Vector3.RIGHT # where the line goes
++var _side := Vector3.BACK # to the right of it
++var _water := 0.0
++var _rod: MeshInstance3D
++var _rod_mat: ShaderMaterial
++var _float: MeshInstance3D
++var _line: MeshInstance3D
++var _line_mesh := ImmediateMesh.new()
++var _catch: Node3D = null
++var _catch_id := ""
++var _voice: AudioStreamPlayer3D
++var _reel: AudioStreamPlayer3D
++var _reel_now := ""
++var _banks := {}
++var _lean := 0.0
++var _swing := 0.0 # -1 swung back, 1 thrown forward
++var _bend := Vector3.ZERO
++var _hook := Vector3.ZERO # the end of the line
++var _sway := 0.0
++var _dip := 0.0
++var _t := 0.0
++var _arms: Array = [null, null]
++
++
++func _ready() -> void:
++	top_level = true
++	_rod_mat = _material()
++	_rod = _mesh("Rod", _rod_mat)
++	_float = _mesh("Float", _material())
++	_line = MeshInstance3D.new()
++	_line.mesh = _line_mesh
++	var thread := StandardMaterial3D.new()
++	thread.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
++	thread.albedo_color = Color(0.86, 0.92, 0.95, 0.75)
++	thread.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
++	thread.cull_mode = BaseMaterial3D.CULL_DISABLED
++	_line.material_override = thread
++	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	add_child(_line)
++	_voice = _speaker()
++	_reel = _speaker()
++	visible = false
++
++
++func _speaker() -> AudioStreamPlayer3D:
++	var p := AudioStreamPlayer3D.new()
++	p.max_distance = 40.0
++	p.unit_size = 4.0
++	add_child(p)
++	return p
++
++
++func _material() -> ShaderMaterial:
++	var m := ShaderMaterial.new()
++	m.shader = load("res://shaders/fishing_catch.gdshader")
++	return m
++
++
++## A thing out of the kit, or a plain stand-in of its size where the model isn't on this computer.
++func _mesh(part: String, mat: ShaderMaterial) -> MeshInstance3D:
++	var mi := MeshInstance3D.new()
++	mi.name = part
++	mi.mesh = kit_mesh(part)
++	mi.material_override = mat
++	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	add_child(mi)
++	return mi
++
++
++static func kit_mesh(part: String) -> Mesh:
++	if _meshes.is_empty() and ResourceLoader.exists(KIT):
++		var scene := load(KIT) as PackedScene
++		var root := scene.instantiate() if scene != null else null
++		if root != null:
++			for n in root.find_children("*", "MeshInstance3D", true, false):
++				_meshes[String(n.name)] = (n as MeshInstance3D).mesh
++			root.free()
++	if _meshes.has(part):
++		return _meshes[part]
++	var box := BoxMesh.new()
++	box.size = {"Rod": Vector3(0.02, 0.02, 0.02), "Float": Vector3(0.06, 0.12, 0.06)}.get(part, Vector3(0.15, 0.3, 0.8))
++	return box
++
++
++func start(player: PlayerController, spot: FishingSpot) -> void:
++	_player = player
++	_out = spot.throw_to.normalized()
++	_side = _out.cross(Vector3.UP)
++	var feet := spot.stand()
++	var level: float = WorldRegistry.get_water_level_at(feet + _out * 12.0 - Vector3.UP * 1.5)
++	_water = level if is_finite(level) else 0.0
++	visible = true
++	_swing = 0.0
++	_bend = Vector3.ZERO
++	_face(_out)
++	var body := _body()
++	_arms = [HumanArm.of(body, RIGHT), HumanArm.of(body, LEFT)] if body != null else [null, null]
++	var cam := GameSession.camera_rig as CameraRig
++	if cam != null:
++		cam.yaw = atan2(-_out.x, -_out.z) - 0.35 # a little to the side, so your back isn't in the way
++		cam.pitch = CAMERA_PITCH
++
++
++func finish() -> void:
++	visible = false
++	_drop_catch()
++	_play_reel("", 1.0)
++	for a: Variant in _arms:
++		if a is HumanArm:
++			(a as HumanArm).curl(0.0)
++	_arms = [null, null]
++	_player = null
++
++
++func _body() -> Node3D:
++	return _player.get_human_rig() if is_instance_valid(_player) else null
++
++
++func _face(dir: Vector3) -> void:
++	if not is_instance_valid(_player):
++		return
++	_player._facing_yaw = atan2(dir.x, dir.z)
++	if _player._visual_root != null:
++		_player._visual_root.rotation.y = _player._facing_yaw
++
++
++# --- Every moment ------------------------------------------------------------------------------
++
++func show_run(run: FishingRun, lean: float, catch_now: Dictionary, dt: float) -> void:
++	_t += dt
++	var feet := _player.global_position
++	_lean = lerpf(_lean, lean if run.state == FishingRun.FIGHT else 0.0, minf(1.0, 7.0 * dt))
++	var landed := run.state == FishingRun.LANDED
++	_face((_to_camera(feet) if landed else _out).slerp(_out, 0.0))
++	var want := 0.0
++	var pull_tip := Vector3.ZERO
++	match run.state:
++		FishingRun.WIND:
++			want = -run.power
++		FishingRun.FLY:
++			want = 1.0
++		FishingRun.WAIT:
++			want = 0.25
++		FishingRun.BITE:
++			want = 0.35
++			pull_tip = Vector3.DOWN * 0.35
++		FishingRun.FIGHT:
++			want = -0.25
++			pull_tip = (_hook - feet - Vector3.UP).normalized() * (0.15 + 0.75 * run.strain)
++	_swing = lerpf(_swing, want, minf(1.0, (16.0 if run.state == FishingRun.FLY else 6.0) * dt))
++	_bend = _bend.lerp(pull_tip, minf(1.0, 12.0 * dt))
++	_pose_arms(landed, dt)
++	_place_rod(feet, landed)
++	_place_hook(run, feet, dt)
++	_place_catch(run, catch_now, feet)
++	_draw_line(run)
++	_reel_sound(run)
++
++
++func _to_camera(feet: Vector3) -> Vector3:
++	var cam := get_viewport().get_camera_3d()
++	if cam == null:
++		return -_out
++	var d := cam.global_position - feet
++	d.y = 0.0
++	return d.normalized() if d.length() > 0.2 else -_out
++
++
++func _pose_arms(landed: bool, dt: float) -> void:
++	var body := _body()
++	if body == null:
++		return
++	Human.animate(body, _t, false)
++	for side in 2:
++		var arm := _arms[side] as HumanArm
++		if arm == null:
++			continue
++		var pose := SHOW if landed else (HOLD if side == RIGHT else REEL)
++		arm.show(arm.solved(pose))
++		arm.curl(float(HumanArm.POSES[pose]["curl"]))
++
++
++func _place_rod(feet: Vector3, landed: bool) -> void:
++	_rod.visible = not landed
++	var grip := feet + Vector3.UP * 1.02 + _out * 0.34 + _side * 0.08
++	var arm := _arms[RIGHT] as HumanArm
++	if arm != null and _body() != null:
++		grip = _body().global_transform * arm.hand().origin + _out * 0.05
++	# From straight up: thrown forward leans over the water, swung back leans behind you.
++	var tilt := deg_to_rad(38.0 + _swing * (34.0 if _swing > 0.0 else 72.0))
++	var up := (Vector3.UP * cos(tilt) + _out * sin(tilt) + _side * _lean * 0.55).normalized()
++	var z := (_out - up * _out.dot(up)).normalized() # the reel hangs on the water's side
++	var basis_now := Basis(up.cross(z), up, z)
++	_rod.global_transform = Transform3D(basis_now, grip - up * 0.24)
++	_rod_mat.set_shader_parameter("bend", basis_now.inverse() * _bend)
++
++
++func tip() -> Vector3:
++	return _rod.global_transform * Vector3(0.0, ROD_LEN, 0.012) + _bend
++
++
++func _place_hook(run: FishingRun, feet: Vector3, dt: float) -> void:
++	var from := feet + _out * 0.6
++	match run.state:
++		FishingRun.WIND:
++			_hook = tip() + Vector3.DOWN * 0.45
++			_sway = 0.0
++		FishingRun.FLY:
++			var k := clampf(run.state_t / (0.45 + run.cast_m * 0.03), 0.0, 1.0)
++			var end := from + _out * run.cast_m
++			end.y = _surface(end)
++			_hook = tip().lerp(end, k) + Vector3.UP * sin(k * PI) * run.cast_m * 0.16
++		FishingRun.WAIT, FishingRun.BITE:
++			var at := from + _out * run.cast_m
++			if run.events.has(&"tap"):
++				_dip = 0.13
++			_dip = move_toward(_dip, 0.42 if run.state == FishingRun.BITE else 0.0, (3.5 if run.state == FishingRun.BITE else 0.5) * dt)
++			_hook = Vector3(at.x, _surface(at) - _dip, at.z)
++		FishingRun.FIGHT:
++			var wide := clampf(run.line_m * 0.35, 0.6, 5.0)
++			_sway = lerpf(_sway, (run.run_side if run.running else 0.0) * wide, minf(1.0, 1.6 * dt))
++			var fish := from + _out * run.line_m + _side * _sway
++			_hook = Vector3(fish.x, _surface(fish) - 0.28 + 0.12 * sin(_t * 7.0), fish.z)
++		_:
++			_hook = _hook.lerp(tip() + Vector3.DOWN * 0.5, minf(1.0, 4.0 * dt))
++	_float.visible = run.state in [FishingRun.WIND, FishingRun.FLY, FishingRun.WAIT, FishingRun.BITE]
++	_float.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * FLOAT_SIZE), _hook)
++
++
++func _surface(at: Vector3) -> float:
++	return _water + 0.035 * sin(_t * 1.7 + at.x * 0.6) + 0.02 * sin(_t * 2.9 + at.z)
++
++
++func _draw_line(run: FishingRun) -> void:
++	_line_mesh.clear_surfaces()
++	_line.global_transform = Transform3D.IDENTITY
++	if run.state == FishingRun.LANDED or run.state == FishingRun.LOST:
++		return
++	var a := tip()
++	var b := _hook + Vector3.UP * (0.085 * FLOAT_SIZE if _float.visible else 0.0)
++	# Slack hangs, a fighting fish draws it tight.
++	var slack := {FishingRun.WAIT: 0.9, FishingRun.FLY: 0.6}.get(run.state, 0.0) as float
++	if run.state == FishingRun.FIGHT:
++		slack = 0.25 * (1.0 - clampf(run.strain * 2.0, 0.0, 1.0))
++	var cam := get_viewport().get_camera_3d()
++	var eye := cam.global_position if cam != null else a + Vector3.UP
++	var along := (b - a).normalized()
++	_line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
++	for i in LINE_POINTS + 1:
++		var k := float(i) / LINE_POINTS
++		var p := a.lerp(b, k) + Vector3.DOWN * slack * 4.0 * k * (1.0 - k)
++		if not _float.visible or run.state == FishingRun.WAIT:
++			p.y = maxf(p.y, minf(b.y, _water)) # lies on the water, never hangs through it
++		# A real line is thinner than a pixel at this distance, and breaks up into dots.
++		var wide := along.cross(eye - p).normalized() * maxf(0.0015, eye.distance_to(p) * LINE_THIN)
++		_line_mesh.surface_add_vertex(p - wide)
++		_line_mesh.surface_add_vertex(p + wide)
++	_line_mesh.surface_end()
++
++
++# --- What's on the hook --------------------------------------------------------------------------
++
++func _place_catch(run: FishingRun, catch_now: Dictionary, feet: Vector3) -> void:
++	if catch_now.is_empty() or not run.state in [FishingRun.FIGHT, FishingRun.LANDED]:
++		_drop_catch()
++		return
++	if _catch_id != str(catch_now["id"]) or _catch == null:
++		_drop_catch()
++		_catch = build_catch(catch_now)
++		_catch_id = str(catch_now["id"])
++		add_child(_catch)
++	if run.state == FishingRun.FIGHT:
++		# Under the water until it's close, nose towards you, thrashing when it runs.
++		var to_you := -_out
++		if run.running:
++			to_you = (_side * run.run_side + _out * 0.6).normalized()
++		_catch.visible = run.line_m < 14.0
++		_catch.global_transform = Transform3D(Basis.looking_at(-to_you, Vector3.UP), _hook)
++		_wiggle(0.45 if run.running else 0.2)
++	else:
++		var front := _to_camera(feet)
++		var across := front.cross(Vector3.UP)
++		var size := float(_catch.get_meta("half", 0.4))
++		var mid := feet + Vector3.UP * 1.12 + front * 0.40
++		var l := _arms[LEFT] as HumanArm
++		var r := _arms[RIGHT] as HumanArm
++		if l != null and r != null and _body() != null: # it lies across both hands
++			mid = _body().global_transform * ((l.hand().origin + r.hand().origin) * 0.5) + front * 0.05
++		_catch.visible = true
++		_catch.global_transform = Transform3D(Basis.looking_at(-across, Vector3.UP).rotated(across, 0.06 * sin(_t * 9.0)), mid + Vector3.UP * (0.05 + minf(size, 0.4) * 0.16 - maxf(size - 0.5, 0.0) * 0.22) + front * size * 0.14)
++		_wiggle(0.10)
++
++
++func _wiggle(amount: float) -> void:
++	for m in _catch.find_children("*", "MeshInstance3D", true, false):
++		var mat := (m as MeshInstance3D).material_override as ShaderMaterial
++		if mat != null:
++			mat.set_shader_parameter("flap", amount)
++
++
++func _drop_catch() -> void:
++	if is_instance_valid(_catch):
++		_catch.queue_free()
++	_catch = null
++	_catch_id = ""
++
++
++## The catch as a node: nose or front towards +Z, its middle at the origin. half: half its length.
++static func build_catch(c: Dictionary) -> Node3D:
++	var root := Node3D.new()
++	root.name = "Catch"
++	var look := str(c.get("look", "bream"))
++	var kit: String = {"bream": "Bream", "striped": "Striped", "long": "Long", "round": "Round", "eel": "Eel", "briefcase": "Briefcase", "ticket": "Ticket"}.get(look, "")
++	var length := 0.6
++	if kit != "":
++		var mi := MeshInstance3D.new()
++		mi.mesh = kit_mesh(kit)
++		var mat := ShaderMaterial.new()
++		mat.shader = load("res://shaders/fishing_catch.gdshader")
++		mat.set_shader_parameter("wet", 1.0)
++		if c.has("tint"):
++			mat.set_shader_parameter("tint", Color.html(str(c["tint"])))
++		mi.material_override = mat
++		# Heavier is longer, as real fish are: by the cube root of its weight.
++		length = float(c.get("scale", 1.0)) * 0.42
++		if c.has("weight") and c.has("kg") and float(c["kg"][1]) > float(c["kg"][0]):
++			length *= pow(float(c["weight"]) / float(c["kg"][0]), 1.0 / 3.0)
++		mi.scale = Vector3.ONE * length
++		root.add_child(mi)
++	else:
++		var thing := _game_thing(look)
++		if thing == null:
++			thing = MeshInstance3D.new()
++			(thing as MeshInstance3D).mesh = kit_mesh("?")
++		root.add_child(thing)
++		var box := bounds(thing)
++		var want := float(c.get("scale", 0.6))
++		var big := maxf(box.size.x, maxf(box.size.y, box.size.z))
++		var k := want / maxf(big, 0.01)
++		thing.scale = Vector3.ONE * k
++		thing.position = -box.get_center() * k
++		length = want
++	root.set_meta("half", length * 0.5)
++	return root
++
++
++## A model the game already has: a file, or one of Will's own out of the coastal sets.
++static func _game_thing(look: String) -> Node3D:
++	if look.begins_with("res://"):
++		if not ResourceLoader.exists(look):
++			return null
++		var scene := load(look) as PackedScene
++		return scene.instantiate() as Node3D if scene != null else null
++	if ":" in look:
++		var set_name := look.get_slice(":", 0)
++		var model := look.get_slice(":", 1)
++		if CoastalModelLibrary.has_model(set_name, model):
++			var built := CoastalModelLibrary.build_lod_node(set_name, model, 60.0, 80.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
++			if not built.is_empty():
++				return built["root"] as Node3D
++	return null
++
++
++static func bounds(root: Node3D) -> AABB:
++	var out := AABB()
++	var first := true
++	var stack: Array = [[root, Transform3D.IDENTITY]]
++	while not stack.is_empty():
++		var e: Array = stack.pop_back()
++		var n := e[0] as Node
++		var t := e[1] as Transform3D
++		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
++			var b := t * (n as MeshInstance3D).mesh.get_aabb()
++			out = b if first else out.merge(b)
++			first = false
++		for c in n.get_children():
++			if c is Node3D:
++				stack.append([c, t * (c as Node3D).transform])
++	return out if not first else AABB(Vector3.ONE * -0.3, Vector3.ONE * 0.6)
++
++
++# --- What you hear: real recordings only (audio.md, section H); silent where a file isn't there ---
++
++const SOUNDS := {&"plop": "fishing_plop", &"tap": "fishing_creak", &"snap": "fishing_line_snap", &"landed": "fish_flap", &"keep": "fish_slap", &"back": "fishing_plop"}
++
++func sound(event: StringName) -> void:
++	if SOUNDS.has(event):
++		_say(str(SOUNDS[event]))
++	elif event == &"cast":
++		_say("fishing_cast")
++
++
++func _say(id: String) -> void:
++	var bank := _bank(id, false)
++	if bank.is_empty():
++		return
++	_voice.global_position = _hook if visible else global_position
++	_voice.stream = bank[randi() % bank.size()]
++	_voice.pitch_scale = randf_range(0.95, 1.05)
++	_voice.play()
++
++
++func _reel_sound(run: FishingRun) -> void:
++	match run.state:
++		FishingRun.FLY:
++			_play_reel("fishing_reel_free_loop", 1.0)
++		FishingRun.FIGHT:
++			if run.running:
++				_play_reel("fishing_drag_loop", 0.85 + 0.5 * run.strength)
++			elif run.strain > 0.12:
++				_play_reel("fishing_reel_slow_loop", 1.0)
++			else:
++				_play_reel("", 1.0)
++		_:
++			_play_reel("", 1.0)
++
++
++func _play_reel(id: String, pitch: float) -> void:
++	_reel.pitch_scale = pitch
++	if id == _reel_now:
++		return
++	_reel_now = id
++	var bank := _bank(id, true) if id != "" else []
++	if bank.is_empty():
++		_reel.stop()
++		return
++	_reel.stream = bank[0]
++	_reel.global_position = _rod.global_position
++	_reel.play()
++
++
++## SfxFiles comes with the sound patches; without them there is nothing to play yet.
++func _bank(id: String, looped: bool) -> Array:
++	if not _banks.has(id):
++		var path := "res://core/autoload/sfx_files.gd"
++		_banks[id] = (load(path) as GDScript).call("load_bank", id, looped) if ResourceLoader.exists(path) else []
++	return _banks[id]
+diff --git a/modules/fishing/fishing_rig.gd.uid b/modules/fishing/fishing_rig.gd.uid
+new file mode 100644
+index 0000000..23e2e04
+--- /dev/null
++++ b/modules/fishing/fishing_rig.gd.uid
+@@ -0,0 +1 @@
++uid://bue7few5im4xr
+diff --git a/modules/fishing/fishing_run.gd b/modules/fishing/fishing_run.gd
+new file mode 100644
+index 0000000..af657d6
+--- /dev/null
++++ b/modules/fishing/fishing_run.gd
+@@ -0,0 +1,183 @@
++class_name FishingRun
++extends RefCounted
++## One line in the water, from winding up to the catch in your hands: Will's pick, 2026-12-23, "tug
++## of war with controller rumble". Only the rules: no scene, no pad, so a test can play it.
++## pull is the right trigger (0 to 1), lean the left stick (-1 left, 1 right).
++
++const IDLE := &"idle"
++const WIND := &"wind" # holding the trigger to swing back
++const FLY := &"fly"
++const WAIT := &"wait"
++const BITE := &"bite" # the one hard thump
++const FIGHT := &"fight"
++const LANDED := &"landed"
++const LOST := &"lost"
++
++const WIND_S := 1.1 # to the furthest throw; holding on swings back down again
++const CAST_NEAR := 7.0
++const CAST_FAR := 24.0
++const BITE_SOONEST := 5.0
++const BITE_LATEST := 18.0
++const STRIKE_S := 0.9 # how long the thump can be answered
++const NIBBLE_S := 0.45 # pulling this soon after a tap scares it off
++const SNAP_S := 1.2 # how long the line sings before it goes
++const SPOOL_EXTRA := 16.0 # metres of line behind the cast
++
++var rng := RandomNumberGenerator.new()
++var state: StringName = IDLE
++var state_t := 0.0
++var why := "" # early, missed, snapped, spooled
++var power := 0.0
++var cast_m := 0.0
++var line_m := 0.0 # line still out during the fight
++var strain := 0.0
++var running := false # the fish is taking line
++var run_side := 0.0 # where it runs: -1 left, 1 right
++var phase_t := 0.0
++var nibbles_done := 0
++var strength := 0.4 # 0 a minnow, 1 the biggest fish there is
++var bait_pull := 0.0 # 0 to 1: better bait, shorter wait
++var line_hold := 0.0 # 0 to 1: a better rod, a line that takes more
++## One-tick events for sound and rumble: tap, bite, run, snap, plop, landed.
++var events: Array[StringName] = []
++
++static var test_strength := -1.0 # tests set the fish
++
++var _bite_at := 0.0
++var _taps: Array[float] = []
++var _phase_len := 0.0
++var _over_t := 0.0
++var _held := false
++
++
++func start() -> void:
++	state = WIND
++	state_t = 0.0
++	power = 0.0
++	why = ""
++
++
++func over() -> bool:
++	return state == LANDED or state == LOST or state == IDLE
++
++
++func step(dt: float, pull: float, lean: float) -> void:
++	events.clear()
++	if over():
++		return
++	state_t += dt
++	var pressed := pull > 0.35 and not _held
++	_held = pull > 0.2 if _held else pull > 0.35
++	match state:
++		WIND:
++			if _held:
++				power = pingpong(state_t / WIND_S, 1.0)
++			elif state_t > 0.05 and power > 0.0:
++				cast_m = lerpf(CAST_NEAR, CAST_FAR, power)
++				_go(FLY)
++			else:
++				state_t = 0.0 # not pulled yet
++		FLY:
++			if state_t >= 0.45 + cast_m * 0.03:
++				_settle()
++		WAIT:
++			_wait(pressed)
++		BITE:
++			if pressed:
++				_hook()
++			elif state_t > STRIKE_S:
++				_lose("missed")
++		FIGHT:
++			_fight(dt, clampf(pull, 0.0, 1.0), clampf(lean, -1.0, 1.0))
++
++
++func _go(s: StringName) -> void:
++	state = s
++	state_t = 0.0
++
++
++func _lose(reason: String) -> void:
++	why = reason
++	_go(LOST)
++
++
++func _settle() -> void:
++	events.append(&"plop")
++	_bite_at = rng.randf_range(BITE_SOONEST, BITE_LATEST) * lerpf(1.0, 0.6, bait_pull)
++	_bite_at = maxf(_bite_at, BITE_SOONEST * 0.8)
++	_taps.clear()
++	nibbles_done = 0
++	# None to three teasing taps, never on top of each other or of the bite.
++	var at := rng.randf_range(1.4, 3.2)
++	for i in rng.randi_range(0, 3):
++		if at > _bite_at - 1.0:
++			break
++		_taps.append(at)
++		at += rng.randf_range(1.2, 4.0)
++	_go(WAIT)
++
++
++func _wait(pressed: bool) -> void:
++	if not _taps.is_empty() and state_t >= _taps[0]:
++		_taps.pop_front()
++		nibbles_done += 1
++		events.append(&"tap")
++	if pressed:
++		_lose("early")
++	elif state_t >= _bite_at:
++		events.append(&"bite")
++		_go(BITE)
++
++
++func _hook() -> void:
++	if test_strength >= 0.0:
++		strength = test_strength
++	line_m = cast_m
++	strain = 0.25
++	_over_t = 0.0
++	running = false
++	phase_t = 0.0
++	_phase_len = rng.randf_range(1.2, 2.2)
++	_go(FIGHT)
++
++
++func _fight(dt: float, pull: float, lean: float) -> void:
++	phase_t += dt
++	if phase_t >= _phase_len:
++		running = not running
++		phase_t = 0.0
++		if running:
++			run_side = -1.0 if rng.randf() < 0.5 else 1.0
++			_phase_len = rng.randf_range(0.7, 1.2) + strength * 1.2
++			events.append(&"run")
++		else:
++			_phase_len = rng.randf_range(1.8, 3.6) - strength * 0.5
++	var tough := lerpf(1.0, 0.7, line_hold)
++	if running:
++		# Lean against it: it takes less line and the line sings less. Pulling now is what snaps it.
++		var against := clampf(-lean * run_side, 0.0, 1.0)
++		var with_it := clampf(lean * run_side, 0.0, 1.0)
++		line_m += (0.7 + strength * 1.6) * (1.0 - 0.55 * against) * dt
++		strain += ((0.04 + strength * 1.3) * pull + 0.30 * strength * (1.0 - against) + 0.25 * with_it) * tough * dt
++		strain -= (0.30 + 0.35 * against) * (1.0 - pull) * dt
++	else:
++		line_m -= (2.1 - strength * 0.3) * pull * dt
++		# Steady reeling settles at a steady strain; letting go eases it.
++		strain = move_toward(strain, (0.30 + 0.45 * strength) * pull * tough, (0.30 if pull > 0.3 else 0.60) * dt)
++	strain = clampf(strain, 0.0, 1.15)
++	_over_t = _over_t + dt if strain >= 1.0 else maxf(0.0, _over_t - dt * 2.0)
++	if _over_t >= SNAP_S:
++		events.append(&"snap")
++		_lose("snapped")
++	elif line_m > cast_m + SPOOL_EXTRA:
++		_lose("spooled")
++	elif line_m <= 0.6:
++		events.append(&"landed")
++		_go(LANDED)
++
++
++## What the pad should do right now, [weak, strong]: strain hums, a run drags. Taps and thumps are events.
++func hum() -> Vector2:
++	if state != FIGHT:
++		return Vector2.ZERO
++	return Vector2(clampf(strain * 0.7, 0.0, 0.8) if strain > 0.25 else 0.0, (0.15 + 0.35 * strength) if running else 0.0)
+diff --git a/modules/fishing/fishing_run.gd.uid b/modules/fishing/fishing_run.gd.uid
+new file mode 100644
+index 0000000..7764a08
+--- /dev/null
++++ b/modules/fishing/fishing_run.gd.uid
+@@ -0,0 +1 @@
++uid://qg0uxumsawk2
+diff --git a/modules/fishing/fishing_spot.gd b/modules/fishing/fishing_spot.gd
+new file mode 100644
+index 0000000..818d27e
+--- /dev/null
++++ b/modules/fishing/fishing_spot.gd
+@@ -0,0 +1,24 @@
++class_name FishingSpot
++extends Interactable3D
++## A place to fish from: where you stand, which way you throw, and what bites there.
++
++var where := "jetty"
++var throw_to := Vector3.RIGHT # flat, along the water
++
++
++func _init() -> void:
++	action_id = "fish"
++	prompt_text = "Fish here"
++	trigger_radius = 1.0
++
++
++func get_prompt(_actor: Node3D) -> String:
++	var fishing := GameSession.get_module("fishing") as FishingModule
++	if fishing != null and fishing.rod == 0:
++		return "Fish here (Steve sells rods at Knot My Boat)"
++	return prompt_text
++
++
++## Where the player's feet go.
++func stand() -> Vector3:
++	return Vector3(global_position.x, global_position.y - 1.0, global_position.z)
+diff --git a/modules/fishing/fishing_spot.gd.uid b/modules/fishing/fishing_spot.gd.uid
+new file mode 100644
+index 0000000..c1822ac
+--- /dev/null
++++ b/modules/fishing/fishing_spot.gd.uid
+@@ -0,0 +1 @@
++uid://cnynql510gp7t
+diff --git a/scripts/human_arm.gd b/scripts/human_arm.gd
+index 9842c74..4a13ed3 100644
+--- a/scripts/human_arm.gd
++++ b/scripts/human_arm.gd
+@@ -12,6 +12,10 @@ const POSES := {
+ 	&"film": {"hand": Vector3(0.09, 0.0, 0.38), "palm": Vector3(-0.1, 0.0, -1.0), "face": Vector3(0.0, 0.08, -1.0), "elbow": Vector3(0.35, -1.0, 0.0), "curl": 0.45},
+ 	&"read": {"hand": Vector3(0.10, -0.25, 0.28), "palm": Vector3(-0.15, 0.55, -0.8), "face": Vector3(0.0, 0.7, -0.7), "elbow": Vector3(0.25, -1.0, -0.2), "curl": 0.45},
+ 	&"umbrella": {"hand": Vector3(0.17, -0.26, 0.24), "palm": Vector3(-1.0, 0.0, 0.0), "elbow": Vector3(0.2, -1.0, -0.3), "curl": 1.25},
++	# Fishing (FishingRig): the rod in the right hand, the left on the reel, both under a catch.
++	&"rod": {"hand": Vector3(0.10, -0.38, 0.27), "palm": Vector3(-1.0, 0.0, 0.1), "elbow": Vector3(0.45, -1.0, -0.4), "curl": 1.25},
++	&"reel": {"hand": Vector3(-0.02, -0.32, 0.36), "palm": Vector3(-0.9, -0.2, -0.2), "elbow": Vector3(0.6, -1.0, 0.0), "curl": 1.0},
++	&"show": {"hand": Vector3(0.20, -0.24, 0.36), "palm": Vector3(-0.35, 1.0, 0.0), "elbow": Vector3(0.6, -1.0, -0.1), "curl": 0.5},
+ }
+ const PALM_M := 0.085         # wrist to the middle of the palm
+ const PHONE_M := 0.115
+diff --git a/shaders/fishing_catch.gdshader b/shaders/fishing_catch.gdshader
+new file mode 100644
+index 0000000..1b4a770
+--- /dev/null
++++ b/shaders/fishing_catch.gdshader
+@@ -0,0 +1,39 @@
++shader_type spatial;
++// Rod, float and catches (fishing_kit.glb): COLOR.rgb is the colour (sRGB), UV.x roughness, UV.y metallic.
++// flap bends a fish from side to side round its middle; bend pulls a rod's tip towards bend_to.
++uniform vec3 tint : source_color = vec3(1.0);
++uniform float flap = 0.0;
++uniform float flap_speed = 14.0;
++uniform vec3 bend = vec3(0.0); // metres at the tip, in the model's own axes
++uniform float bend_from = 0.45;
++uniform float bend_to = 2.15;
++uniform float wet = 0.0;
++
++varying vec3 paint;
++varying vec3 at;
++
++void vertex() {
++	paint = pow(COLOR.rgb, vec3(2.2)) * tint;
++	at = VERTEX;
++	float back = clamp(0.3 - VERTEX.z, 0.0, 1.0);
++	VERTEX.x += flap * back * back * sin(TIME * flap_speed + VERTEX.z * 3.0);
++	float up = clamp((VERTEX.y - bend_from) / (bend_to - bend_from), 0.0, 1.0);
++	VERTEX += bend * up * up;
++}
++
++void fragment() {
++	vec3 skin = paint;
++	if (wet > 0.5 && UV.y > 0.2 && UV.y < 0.3) { // a fish's body: scales, and the shine along its edge
++		vec2 q = vec2(at.z * 42.0, at.y * 52.0);
++		q.x += 0.5 * mod(floor(q.y), 2.0);
++		float far = max(fwidth(q.y), fwidth(at.z * 42.0));
++		vec2 f = fract(q) - 0.5;
++		float rim = smoothstep(0.50, 0.78, length(vec2(f.x + 0.32, f.y)));
++		skin *= mix(1.0, mix(1.16, 0.74, rim), 1.0 - smoothstep(0.35, 1.0, far));
++		skin += vec3(0.30, 0.42, 0.46) * paint * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
++	}
++	ALBEDO = skin;
++	ROUGHNESS = mix(UV.x, UV.x * 0.45, wet);
++	METALLIC = UV.y;
++	SPECULAR = mix(0.4, 0.6, wet);
++}
+diff --git a/shaders/fishing_catch.gdshader.uid b/shaders/fishing_catch.gdshader.uid
+new file mode 100644
+index 0000000..892748b
+--- /dev/null
++++ b/shaders/fishing_catch.gdshader.uid
+@@ -0,0 +1 @@
++uid://2s7p43x8dbpq
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 664f4ce..497af0f 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -5,6 +5,8 @@ systems_audit	always	*	The game starts with modules on or off; getting in and ou
+ boat_board_audit	area	boats	You can board a boat from where you really stand on the dock
+ boat_feel_audit	area	boats	Boats turn, lift their bow and ride waves like boats
+ boat_shop_audit	area	boats city	Knot My Boat: you can walk in, Steve is there, fixing and fetching boats costs what the board says
++fishing_rules_audit	area	fishing boats	The tug of war: fair for a good player, hard on a trigger holder
++fishing_audit	area	fishing boats city	Fishing off the jetty from throw to bag, and the player back in one piece
+ dock_audit	area	boats	Holding Square docks the boat without hitting the dock
+ water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far out
+ edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill
+diff --git a/tests/fishing_audit.gd b/tests/fishing_audit.gd
+new file mode 100644
+index 0000000..fc20c08
+--- /dev/null
++++ b/tests/fishing_audit.gd
+@@ -0,0 +1,217 @@
++extends Node3D
++## Fishing in the real world with the real player: both spots stand on the pier over deep enough
++## water with nothing in the way; no rod, no fishing; the player can't walk off or shoot while the
++## line is out and has everything back afterwards; a whole fish from throw to bag; bait goes down, the
++## bag fills, Steve pays what the card said; a punch ends it; the big thump reaches the pad; it's all
++## saved. Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 32
++const DT := 1.0 / 60.0
++
++var _failures := 0
++var _checks := 0
++var _space: PhysicsDirectSpaceState3D
++var _fishing: FishingModule
++var _player: PlayerController
++var _steve: BoatShopModule
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	var prev_started: bool = GameSession.started
++	var prev_cash: int = GameSession.cash
++	GameSession.started = true
++	GameSession.time_hours = 12.0
++	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate()
++	add_child(world)
++	var modules := Node3D.new()
++	add_child(modules)
++	add_child(SouthBeachJetty.new())
++	for i in SouthBeachJetty.BERTHS.size():
++		VehicleSpawner.spawn(self, str(SouthBeachJetty.BERTHS[i][0]), SouthBeachJetty.berth_position(i), SouthBeachJetty.BERTH_YAW)
++	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
++	add_child(_player)
++	var combat := CombatModule.new()
++	modules.add_child(combat)
++	SettingsManager.module_fishing = false
++	_check(FishingModule.install(modules) == null and GameSession.get_module("fishing") == null, "switched off, you can still fish")
++	SettingsManager.module_fishing = true
++	_fishing = FishingModule.install(modules)
++	_check(_fishing != null, "the fishing isn't there")
++	_check(FileAccess.get_file_as_string("res://core/main.gd").contains("FishingModule.install("), "the game never sets the fishing up")
++	HeroBoatShop.install(world, modules)
++	_steve = GameSession.get_module("boat_shop") as BoatShopModule
++	for i in 5:
++		await get_tree().physics_frame
++	_space = get_world_3d().direct_space_state
++	_audit_spots()
++	await _audit_steve_sells(combat)
++	await _audit_a_whole_fish(combat)
++	await _audit_punch()
++	_audit_selling()
++	_audit_saving()
++	_audit_catch_sizes()
++	GameSession.started = prev_started
++	GameSession.cash = prev_cash
++	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
++	print("PASS fishing_audit: %d checks" % _checks if _failures == 0 else "FAIL fishing_audit: %d of %d" % [_failures, _checks])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _spots() -> Array[FishingSpot]:
++	var out: Array[FishingSpot] = []
++	for c in _fishing.get_children():
++		if c is FishingSpot:
++			out.append(c as FishingSpot)
++	return out
++
++
++func _audit_spots() -> void:
++	_check(_spots().size() == 2, "%d spots at the jetty" % _spots().size())
++	for s in _spots():
++		var feet := s.stand()
++		var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(feet + Vector3.UP, feet + Vector3.DOWN, PhysicsLayers.WORLD_SOLID))
++		_check(not hit.is_empty() and absf((hit["position"] as Vector3).y - feet.y) < 0.08 and (hit["collider"] as Node).is_in_group(SouthBeachJetty.GROUP), "%s doesn't stand on the pier" % s.name)
++		var shallow := ""
++		for m: float in [FishingRun.CAST_NEAR, 12.0, FishingRun.CAST_FAR]:
++			var p := feet + s.throw_to * m
++			var level: float = WorldRegistry.get_water_level_at(p - Vector3.UP * 1.0)
++			if not is_finite(level) or level - WorldRegistry.get_terrain_height(p.x, p.z) < 0.6:
++				shallow = "%.0f m out the water is %.1f m deep" % [m, level - WorldRegistry.get_terrain_height(p.x, p.z)]
++		_check(shallow == "", "%s: %s" % [s.name, shallow])
++		var side := s.throw_to.cross(Vector3.UP)
++		var blocked := ""
++		for lean: float in [-5.0, 0.0, 5.0]:
++			var q := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 1.9, feet + s.throw_to * FishingRun.CAST_FAR + side * lean - Vector3.UP * 0.7, PhysicsLayers.STATIC | PhysicsLayers.VEHICLE)
++			var h := _space.intersect_ray(q)
++			if not h.is_empty():
++				blocked = str((h["collider"] as Node).name)
++		_check(blocked == "", "%s: the line would run into %s" % [s.name, blocked])
++
++
++func _audit_steve_sells(combat: CombatModule) -> void:
++	var s := _spots()[0]
++	_check(not _fishing.begin(_player, s) and not _fishing.active, "you can fish without a rod")
++	GameSession.cash = 50
++	_check(not _buy("rod") and _fishing.rod == 0 and GameSession.cash == 50, "a rod went over the counter without the money")
++	GameSession.cash = 500
++	_check(_buy("rod") and _fishing.rod == 1 and GameSession.cash == 440, "buying a rod: rod %d, cash %d" % [_fishing.rod, GameSession.cash])
++	_check(_buy("shrimp") and int(_fishing.bait["shrimp"]) == 10 and GameSession.cash == 435, "buying shrimp: %d, cash %d" % [_fishing.bait["shrimp"], GameSession.cash])
++	combat.enabled = true
++	await get_tree().physics_frame
++
++
++func _buy(what: String) -> bool:
++	for r in _steve.rows():
++		if str(r.get("what", "")) == what:
++			return _steve.do_row(r)
++	return false
++
++
++## Fishes with steady hands until something ends it. Returns the states it went through.
++func _fish(max_s: float) -> Array[StringName]:
++	var seen: Array[StringName] = []
++	var t := 0.0
++	while t < max_s and _fishing.active:
++		var run := _fishing.run
++		if not run.state in seen:
++			seen.append(run.state)
++		if run.state == FishingRun.LANDED or run.state == FishingRun.LOST:
++			break
++		var pull := 0.0
++		var lean := 0.0
++		match run.state:
++			FishingRun.WIND:
++				pull = 1.0 if run.state_t < 0.7 else 0.0
++			FishingRun.BITE:
++				pull = 1.0 if run.state_t > 0.3 else 0.0
++			FishingRun.FIGHT:
++				pull = 0.0 if run.running or run.strain > 0.8 else 1.0
++				lean = -run.run_side if run.running else 0.0
++		_fishing.tick(DT, pull, lean, false, false)
++		t += DT
++	return seen
++
++
++func _audit_a_whole_fish(combat: CombatModule) -> void:
++	var s := _spots()[0]
++	var pad: int = Gamepad.device
++	Gamepad.device = 0
++	combat.enabled = true
++	_check(_fishing.begin(_player, s), "with a rod you still can't fish")
++	_fishing.set_process(false) # the test's hands, not the pad's
++	_check(_player.global_position.distance_to(s.stand()) < 0.1 and not _player.is_physics_processing() and not combat.enabled, "the player can walk or shoot with the line out")
++	_check(_fishing._hud.visible and _fishing._hud.said.contains("swing back"), "nothing on screen says how to throw")
++	Gamepad._pulses.clear()
++	FishingRun.test_strength = -1.0
++	var seen := _fish(150.0)
++	var thump := 0.0
++	for p: Dictionary in Gamepad._pulses:
++		thump = maxf(thump, float(p["strong"]))
++	var whole: Array[StringName] = [FishingRun.WIND, FishingRun.FLY, FishingRun.WAIT, FishingRun.BITE, FishingRun.FIGHT, FishingRun.LANDED]
++	_check(seen == whole, "a throw went through %s (%s)" % [seen, _fishing.run.why])
++	_check(thump > 0.9, "the bite is a thump of %.1f on the pad" % thump)
++	_check(int(_fishing.bait["shrimp"]) == 9, "a throw used %d shrimp" % (10 - int(_fishing.bait["shrimp"])))
++	_check(_fishing._hud._card.visible and _fishing._hud._name.text == str(_fishing.catch_now.get("name", "?")) and _fishing._hud._facts.text.contains("lb"), "the card doesn't say what you caught")
++	_check(_fishing._rig._catch != null and _fishing._rig._catch.visible and _fishing._rig._catch.global_position.distance_to(_player.global_position) < 2.0, "you don't hold it up")
++	var worth := int(_fishing.catch_now["worth"])
++	_fishing.tick(DT, 0.0, 0.0, true, false)
++	_check(_fishing.bag.size() == 1 and _fishing.bag_worth() == worth and _fishing.run.state == FishingRun.WIND, "keeping a catch: %d in the bag" % _fishing.bag.size())
++	_fish(150.0)
++	if _fishing.run.state == FishingRun.LANDED:
++		_fishing.tick(DT, 0.0, 0.0, false, true)
++	_check(_fishing.active and _fishing.bag.size() == 1, "throwing it back put it in the bag")
++	_fishing.tick(DT, 0.0, 0.0, false, true)
++	_check(not _fishing.active and _player.is_physics_processing() and combat.enabled and not _fishing._hud.visible and not _fishing._rig.visible, "stopping doesn't give the player back")
++	Gamepad.device = pad
++	Gamepad._pulses.clear()
++	await get_tree().physics_frame
++
++
++func _audit_punch() -> void:
++	_fishing.begin(_player, _spots()[1])
++	_player.hp -= 5.0
++	await get_tree().process_frame
++	await get_tree().process_frame
++	_check(not _fishing.active and _player.is_physics_processing(), "you go on fishing while somebody hits you")
++	_player.hp = _player.max_hp
++
++
++func _audit_selling() -> void:
++	_fishing.bag.append({"id": "tarpon", "kg": 60.0, "worth": 120})
++	var worth := _fishing.bag_worth()
++	GameSession.cash = 100
++	_check(_buy("sell") and GameSession.cash == 100 + worth and _fishing.bag.is_empty(), "Steve paid %d for a bag worth %d" % [GameSession.cash - 100, worth])
++	_check(not _buy("sell"), "Steve buys an empty bag")
++
++
++func _audit_saving() -> void:
++	_fishing.bag.append({"id": "snook", "kg": 7.0, "worth": 51})
++	_fishing.best = {"snook": 7.0}
++	var d: Dictionary = JSON.parse_string(JSON.stringify(_fishing.serialize_state()))
++	_fishing.deserialize_state({})
++	_check(_fishing.rod == 0 and _fishing.bag.is_empty() and int(_fishing.bait["shrimp"]) == 0, "a new game starts with the old one's bag")
++	_fishing.deserialize_state(d)
++	_check(_fishing.rod == 1 and _fishing.bag_worth() == 51 and int(_fishing.bait["shrimp"]) > 0 and float(_fishing.best["snook"]) == 7.0, "the bag, the rod or the bait isn't saved")
++	_fishing.deserialize_state({"rod": "x", "bait": 3, "bag": [1, {"id": "nothing"}, {"id": "snook", "worth": 999999}], "best": 2, "finds": null})
++	_check(_fishing.rod == 0 and _fishing.bag_worth() <= 1000, "a broken save gives you things")
++
++
++func _audit_catch_sizes() -> void:
++	var odd := ""
++	for c: Dictionary in FishingCatches.all():
++		for kg: float in [float(c["kg"][0]), float(c["kg"][1])]:
++			var one := c.duplicate()
++			one["weight"] = kg
++			var n := FishingRig.build_catch(one)
++			var half := float(n.get_meta("half"))
++			if half < 0.03 or half > 1.4:
++				odd = "%s at %.1f kg is %.2f m long" % [c["id"], kg, half * 2.0]
++			n.free()
++	_check(odd == "", odd)
+diff --git a/tests/fishing_audit.gd.uid b/tests/fishing_audit.gd.uid
+new file mode 100644
+index 0000000..a3c6911
+--- /dev/null
++++ b/tests/fishing_audit.gd.uid
+@@ -0,0 +1 @@
++uid://dl8kepv27of68
+diff --git a/tests/fishing_audit.tscn b/tests/fishing_audit.tscn
+new file mode 100644
+index 0000000..add677a
+--- /dev/null
++++ b/tests/fishing_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/fishing_audit.gd" id="1"]
++
++[node name="FishingAudit" type="Node3D"]
++script = ExtResource("1")
+diff --git a/tests/fishing_rules_audit.gd b/tests/fishing_rules_audit.gd
+new file mode 100644
+index 0000000..70849cb
+--- /dev/null
++++ b/tests/fishing_rules_audit.gd
+@@ -0,0 +1,126 @@
++extends Node
++## The tug of war itself, played by four made-up players without the game around it:
++## one who does it right lands small and big fish in 15 to 75 seconds; one who only holds the
++## trigger snaps the line on anything big; one who does nothing lands nothing; one who pulls at the
++## first little tap scares it off. The bite always comes, and the wait is never boring.
++## Also the list of catches: every entry whole, prices sane, the odd finds in five sets of four.
++## Failures print "Assertion failed: ...".
++
++const DT := 1.0 / 60.0
++const ROUNDS := 60
++
++var _failures := 0
++var _checks := 0
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++## Plays one line in the water. who: good, masher, sleeper, nervous. Returns how it ended and how long the fight took.
++func _play(who: String, strength: float, seed_n: int) -> Dictionary:
++	var run := FishingRun.new()
++	run.rng.seed = seed_n
++	run.start()
++	var fight := 0.0
++	var waited := 0.0
++	var t := 0.0
++	while t < 200.0 and not run.over():
++		var pull := 0.0
++		var lean := 0.0
++		match run.state:
++			FishingRun.WIND:
++				pull = 1.0 if t < 0.8 else 0.0
++			FishingRun.WAIT:
++				waited += DT
++				if who == "nervous" and run.nibbles_done > 0:
++					pull = 1.0
++			FishingRun.BITE:
++				pull = 1.0 if who != "sleeper" and run.state_t > 0.35 else 0.0
++			FishingRun.FIGHT:
++				fight += DT
++				match who:
++					"good":
++						# A person: sees the run 0.3 s late, eases off when the line sings.
++						var running: bool = run.running and run.phase_t > 0.3
++						pull = 0.0 if running or run.strain > 0.8 else 1.0
++						lean = -run.run_side if running else 0.0
++					"masher":
++						pull = 1.0
++		run.step(DT, pull, lean)
++		t += DT
++	return {"end": run.state, "why": run.why, "fight": fight, "waited": waited, "nibbles": run.nibbles_done}
++
++
++func _rate(who: String, strength: float) -> Dictionary:
++	var landed := 0
++	var time := 0.0
++	var longest_wait := 0.0
++	var why := {}
++	for i in ROUNDS:
++		FishingRun.test_strength = strength
++		var r := _play(who, strength, 1000 + i)
++		if r["end"] == FishingRun.LANDED:
++			landed += 1
++			time += float(r["fight"])
++		why[r["why"]] = int(why.get(r["why"], 0)) + 1
++		longest_wait = maxf(longest_wait, float(r["waited"]))
++	return {"share": float(landed) / ROUNDS, "time": time / maxf(1.0, landed), "wait": longest_wait, "why": why}
++
++
++func _ready() -> void:
++	var small := _rate("good", 0.2)
++	var big := _rate("good", 1.0)
++	_check(small["share"] > 0.95 and small["time"] > 8.0 and small["time"] < 35.0, "a good player lands %d%% of small fish in %.0f s" % [roundi(small["share"] * 100.0), small["time"]])
++	_check(big["share"] > 0.75 and big["time"] > 25.0 and big["time"] < 75.0, "a good player lands %d%% of big fish in %.0f s" % [roundi(big["share"] * 100.0), big["time"]])
++	var mash_small := _rate("masher", 0.1)
++	var mash_big := _rate("masher", 0.7)
++	_check(mash_small["share"] > 0.5, "holding the trigger lands only %d%% of the smallest fish" % roundi(mash_small["share"] * 100.0))
++	_check(mash_big["share"] < 0.1 and mash_big["why"].has("snapped"), "holding the trigger lands %d%% of big fish" % roundi(mash_big["share"] * 100.0))
++	var sleeper := _rate("sleeper", 0.4)
++	_check(sleeper["share"] == 0.0 and sleeper["why"].has("missed"), "a sleeping player catches fish")
++	var nervous := _rate("nervous", 0.4)
++	_check(nervous["share"] < 0.6 and nervous["why"].has("early"), "pulling at the little taps costs nothing")
++	_check(small["wait"] <= FishingRun.BITE_LATEST + 0.1 and small["wait"] > FishingRun.BITE_SOONEST, "the longest wait for a bite was %.0f s" % small["wait"])
++	print("  good small %s | good big %s | hold small %s | hold big %s | nervous %s" % [small, big, mash_small, mash_big, nervous])
++	_audit_list()
++	print("PASS fishing_rules_audit: %d checks" % _checks if _failures == 0 else "FAIL fishing_rules_audit: %d of %d" % [_failures, _checks])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _audit_list() -> void:
++	var all := FishingCatches.all()
++	var ids := {}
++	var sets := {}
++	var jetty := 0
++	var broken := ""
++	for c: Dictionary in all:
++		if str(c.get("id", "")) == "" or ids.has(c["id"]) or str(c.get("name", "")) == "" or str(c.get("line", "")) == "":
++			broken = str(c)
++		ids[c["id"]] = true
++		var kg: Array = c.get("kg", [])
++		if kg.size() != 2 or float(kg[0]) <= 0.0 or float(kg[1]) < float(kg[0]) or float(c.get("price", -1)) < 0.0 or float(c.get("price", 0)) > 500.0:
++			broken = "weight or price of %s" % c["id"]
++		if c.has("set"):
++			sets[c["set"]] = int(sets.get(c["set"], 0)) + 1
++			if "jetty" in (c["where"] as Array):
++				broken = "%s is a find for the edge, not the jetty" % c["id"]
++		if "jetty" in (c["where"] as Array):
++			jetty += 1
++	_check(broken == "", "the list of catches is broken: " + broken)
++	_check(jetty >= 8, "only %d kinds of catch off the jetty" % jetty)
++	_check(sets.size() == 5 and sets.values().all(func(n: int) -> bool: return n == 4), "the odd finds aren't five sets of four: %s" % sets)
++	# What the jetty really gives over a thousand casts.
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 7
++	var money := 0.0
++	var seen := {}
++	for i in 1000:
++		var got := FishingCatches.pick("jetty", rng, 0.0)
++		seen[got["id"]] = int(seen.get(got["id"], 0)) + 1
++		money += float(got["worth"])
++	_check(seen.size() == jetty, "%d of %d kinds came up in a thousand casts" % [seen.size(), jetty])
++	_check(money / 1000.0 > 10.0 and money / 1000.0 < 60.0, "a catch off the jetty is worth $%.0f on average" % (money / 1000.0))
+diff --git a/tests/fishing_rules_audit.gd.uid b/tests/fishing_rules_audit.gd.uid
+new file mode 100644
+index 0000000..2be8406
+--- /dev/null
++++ b/tests/fishing_rules_audit.gd.uid
+@@ -0,0 +1 @@
++uid://b3pb2ekxeniqd
+diff --git a/tests/fishing_rules_audit.tscn b/tests/fishing_rules_audit.tscn
+new file mode 100644
+index 0000000..5887031
+--- /dev/null
++++ b/tests/fishing_rules_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/fishing_rules_audit.gd" id="1"]
++
++[node name="FishingRulesAudit" type="Node"]
++script = ExtResource("1")
+diff --git a/tools/models/make_boat_shop.py b/tools/models/make_boat_shop.py
+index c300834..204952c 100644
+--- a/tools/models/make_boat_shop.py
++++ b/tools/models/make_boat_shop.py
+@@ -597,7 +597,7 @@ def build_far():
+     for i in range(7): pbox(V3(-HX - .14, y + 1.5 + .4 * (i % 2), -3.1 + .32 * i), (.18, .4, .2), FLOATS[i % 6], bevel=.05)
+ 
+ 
+-def write_glb(path):
++def write_glb(path, order=('Wood', 'Tin', 'Plain', 'Goods', 'Sign', 'Glass')):
+     bufs, views, accs, meshes, nodes = [], [], [], [], []; off = 0
+     def add(a, target, typ, ct):
+         nonlocal off
+@@ -606,7 +606,7 @@ def write_glb(path):
+         if typ == 'VEC3' and target == 34962: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
+         if ct == 5121: d['normalized'] = True
+         accs.append(d); return len(accs) - 1
+-    names = [k for k in ('Wood', 'Tin', 'Plain', 'Goods', 'Sign', 'Glass') if k in M]; tris = {}
++    names = [k for k in order if k in M]; tris = {}
+     for n, k in enumerate(names):
+         m = M[k]; p, nn = np.array(m.p, '<f4'), np.array(m.n, '<f4'); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-6)
+         at = {'POSITION': add(p, 34962, 'VEC3', 5126), 'NORMAL': add(nn, 34962, 'VEC3', 5126), 'TEXCOORD_0': add(np.array(m.uv, '<f4'), 34962, 'VEC2', 5126), 'COLOR_0': add((np.clip(np.array(m.c), 0, 1) * 255).round().astype('u1'), 34962, 'VEC4', 5121)}
+diff --git a/tools/models/make_fishing_kit.py b/tools/models/make_fishing_kit.py
+new file mode 100644
+index 0000000..2a9783e
+--- /dev/null
++++ b/tools/models/make_fishing_kit.py
+@@ -0,0 +1,99 @@
++"""Rod, float and catches for the fishing at the South Beach jetty: makes fishing_kit.glb from code.
++
++Our own design (2026-12-23). Needs Python and numpy; uses the shapes of make_boat_shop.py beside it:
++    python tools/models/make_fishing_kit.py assets/props_world
++Metres, Y up. One node per thing, all with one material: vertex colour (sRGB), UV: roughness, metallic.
++  Rod     stands on its butt, tip up; the line's side is +Z
++  Float   its middle at the origin
++  Bream, Striped, Long, Round, Eel   fish one metre long, nose towards +Z, coloured by a tint in the shader
++  Briefcase, Ticket
++"""
++import sys
++from math import cos, pi, sin, tau
++from pathlib import Path
++sys.path.insert(0, str(Path(__file__).parent))
++import numpy as np
++import make_boat_shop as b
++from make_boat_shop import V3, col, lathe, pbox, rot, tube, unit
++
++INK = (26, 28, 30)
++
++
++def part(name):
++    b.PLAIN = name
++
++
++def fish(name, H, W, n=22, m=14, tail=.20, dorsal=.13, mark=None, mouth=.035, forked=.5):
++    """H and W give half height and half width along the body, 0 at the nose, 1 at the root of the tail."""
++    part(name); P, N, C, F = [], [], [], []; L = 1 - tail
++    for i in range(n + 1):
++        t = i / n; h, w = H(t), W(t)
++        for j in range(m):
++            a = tau * j / m; up = sin(a); P.append(V3(cos(a) * w, up * h, .5 - t * L)); dh = (H(min(1, t + .02)) - H(max(0, t - .02))) / (.04 * L)
++            N.append(unit(V3(cos(a) / max(w, .01), up / max(h, .01), 0)) * 1.0 + V3(0, 0, dh * .8)); g = .98 - .40 * max(0, min(1, (up + .15) / .8)) ** .8
++            if mark: g *= mark(t, up)
++            C.append((g, g, g, 1))
++    for i in range(n):
++        for j in range(m): F.append((i * m + j, (i + 1) * m + j, (i + 1) * m + (j + 1) % m, i * m + (j + 1) % m))
++    b.mesh(name).tri_grid(P, [unit(x) for x in N], [(.28, .25)] * len(P), C, F)
++
++    def fin(pts, shade=.58):
++        q = [V3(*p) for p in pts]; c = (shade, shade, shade, 1)
++        for s in (1, -1):
++            k = q if s > 0 else q[::-1]; b.mesh(name).tri_grid(k, [V3(s, 0, 0)] * len(k), [(.5, 0)] * len(k), [c] * len(k), [(0, i, i + 1) for i in range(1, len(k) - 1)])
++    zt = .5 - L; ht = H(1); fin([(0, 0, zt + .03), (0, ht + tail * .75, zt - tail), (0, ht * .3 + .01, zt - tail * (1 - forked)), (0, 0, zt - tail * (1 - forked))]); fin([(0, 0, zt + .03), (0, 0, zt - tail * (1 - forked)), (0, -ht * .3 - .01, zt - tail * (1 - forked)), (0, -ht - tail * .75, zt - tail)])
++    if dorsal:
++        top = [(t, H(t)) for t in np.linspace(.32, .85, 7)]; q = [(0, h * .92, .5 - t * L) for t, h in top] + [(0, h + dorsal * (.35 + .65 * sin(pi * (1 - (t - .32) / .53) ** .7)), .5 - t * L - .03) for t, h in top[::-1]]
++        for i in range(6): fin([q[i], q[i + 1], q[12 - i], q[13 - i]])
++        fin([(0, -H(.72) * .9, .5 - .72 * L), (0, -H(.72) - dorsal * .7, .5 - .80 * L), (0, -H(.9) * .9, .5 - .90 * L)])
++    for s in (-1, 1):
++        w = W(.3); fin([(s * w * .95, -H(.3) * .15, .5 - .30 * L), (s * (w + .05), -H(.3) * .35, .5 - .46 * L), (s * (w + .02), -H(.3) * .75, .5 - .44 * L)], .72)
++        e = V3(s * W(.13) * .93, H(.13) * .35, .5 - .13 * L); lathe(e, [(.004, -.010), (.026, -.004), (.026, .004), (.004, .012)], 10, (255, 250, 225), rot('z', -90 * s), .15); lathe(e + V3(s * .006, 0, 0), [(.004, -.006), (.014, .002), (.012, .009), (.003, .012)], 8, INK, rot('z', -90 * s), .1)
++    if mouth: tube([V3(-W(.02) * .9, -H(.02) * .3, .5 - .035 * L), V3(0, -H(.0) * .3 - .004, .5 + .004), V3(W(.02) * .9, -H(.02) * .3, .5 - .035 * L)], .008, INK, 5)
++
++
++def bump(peak, at, a=.62, c=.95, end=.16, start=.18):
++    """A fish's outline: rounded nose, highest at `at`, slim before the tail."""
++    def f(t):
++        x = (t / at) ** a if t < at else 1 - (((t - at) / (1 - at)) ** (1 / c)) ** 1.35 * (1 - end)
++        return peak * (start + (1 - start) * sin(min(1, x) * pi / 2) if t < at else x)
++    return f
++
++
++def rod():
++    part('Rod'); L = 2.15
++    lathe(V3(0, 0, 0), [(.017, 0), (.019, .02), (.016, .05), (.015, .16)], 10, (196, 156, 110), rough=.9); lathe(V3(0, .16, 0), [(.012, 0), (.012, .14)], 10, INK, rough=.35, metal=.4); lathe(V3(0, .30, 0), [(.015, 0), (.016, .06), (.013, .16), (.009, .19)], 10, (196, 156, 110), rough=.9)
++    for i in range(18):  # the blank, in short lengths so that it can bend
++        y0, y1 = .48 + (L - .48) * i / 18, .48 + (L - .48) * (i + 1) / 18; r = lambda y: .0078 * (1 - (y - .48) / (L - .48)) + .0016
++        lathe(V3(0, 0, 0), [(r(y0), y0), (r(y1), y1)], 6, b.CORAL if i in (0, 1, 7) else (54, 96, 110), rough=.25, caps=i == 17)
++    for k, y in enumerate((.62, .92, 1.20, 1.46, 1.69, 1.89, 2.04, 2.15)):
++        r = .017 - .0017 * k; tube([V3(cos(a) * r, y, .010 + r + sin(a) * r) for a in np.linspace(0, tau, 10, endpoint=False)], .0016, b.STEEL, 4, True, .2, .9)
++    lathe(V3(0, .23, .055), [(.020, -.022), (.027, -.018), (.027, .012), (.022, .018)], 14, b.STEEL, rot('x', 0), .25, .85); lathe(V3(0, .23, .055), [(.018, .02), (.024, .024), (.024, .045), (.019, .05)], 12, b.CORAL, rough=.35); tube([V3(0, .23, .012), V3(0, .23, .035)], .007, INK, 6)
++    tube([V3(-.02, .222, .055), V3(-.055, .222, .055), V3(-.06, .20, .075)], .004, b.STEEL, 6, metal=.8, rough=.3); lathe(V3(-.062, .195, .078), [(.006, -.016), (.009, 0), (.006, .016)], 8, INK)
++
++
++def main(out):
++    rod(); part('Float'); lathe(V3(0, 0, 0), [(.003, -.075), (.004, -.045), (.026, -.018), (.031, 0), (.026, .018), (.007, .035), (.004, .085)], 12, b.WHITE, rough=.3, cols=[INK, b.WHITE, b.WHITE, b.CORAL, b.CORAL, b.CORAL])
++    fish('Bream', bump(.185, .36), bump(.075, .32, end=.12))
++    fish('Striped', bump(.20, .36), bump(.078, .32, end=.12), mark=lambda t, u: .30 if .16 < t < .93 and sin(t * 40) > .35 else 1.0)
++    fish('Long', bump(.075, .40, .5, end=.32, start=.10), bump(.050, .40, .5, end=.22, start=.10), dorsal=.07, tail=.17, mark=lambda t, u: .22 if abs(u - .12) < .20 and t > .16 else 1.0, forked=.62)
++    fish('Round', bump(.255, .46, .55, end=.13, start=.25), bump(.245, .46, .55, end=.13, start=.25), tail=.15, dorsal=.05, forked=.1, mark=lambda t, u: .5 if u > .3 and sin(t * 31) * sin(u * 23 + t * 9) > .45 else 1.0)
++    g = np.random.default_rng(4); h = bump(.25, .46, .55, end=.13, start=.25)
++    for i in range(70):
++        t, a = g.uniform(.18, .82), g.uniform(0, tau); r = h(t); p = V3(cos(a) * r, sin(a) * r, .5 - t * .85); tube([p, p * V3(1.17, 1.17, 1.0)], .005, (250, 244, 226), 4)
++    part('Eel'); pts = [V3(.045 * sin(z * 9), .02 * sin(z * 6), z) for z in np.linspace(.5, -.5, 34)]; P, N, C, F = [], [], [], []; m = 10
++    for i, p in enumerate(pts):
++        t = i / 33; r = .036 * min(1, (t * 9 + .35) ** .5) * (1 - t ** 3 * .85)
++        for j in range(m): a = tau * j / m; d = V3(cos(a), sin(a) * 1.25, 0); P.append(p + d * r); N.append(unit(d)); g2 = .95 - .5 * max(0, sin(a)) - (.25 if sin(t * 60 + a * 3) > .55 else 0); C.append((g2, g2, g2, 1))
++    F = [(i * m + j, (i + 1) * m + j, (i + 1) * m + (j + 1) % m, i * m + (j + 1) % m) for i in range(33) for j in range(m)]; b.mesh('Eel').tri_grid(P, N, [(.2, .1)] * len(P), C, F)
++    for s in (-1, 1): lathe(V3(.045 * sin(4.3) + s * .026, .03, .475), [(.003, -.005), (.010, 0), (.006, .006)], 8, (250, 240, 200), rot('z', -90 * s), .1)
++    part('Briefcase'); pbox(V3(0, .17, 0), (.46, .32, .12), (92, 58, 36), rough=.5, bevel=.02); tube([V3(-.07, .33, 0), V3(-.065, .375, 0), V3(.065, .375, 0), V3(.07, .33, 0)], .011, (60, 38, 24), 7)
++    for s in (-1, 1): pbox(V3(s * .14, .30, .062), (.045, .035, .012), (214, 176, 88), rough=.25, metal=.9, bevel=.004)
++    pbox(V3(.1, .335, .035), (.12, .012, .06), (122, 160, 112), rough=.9, bevel=.002, R=rot('y', 14))
++    part('Ticket'); pbox(V3(0, .10, 0), (.10, .20, .004), (250, 246, 226), rough=.8, bevel=.001); pbox(V3(0, .182, .0024), (.10, .036, .002), (214, 72, 60), rough=.8, bevel=.0005)
++    for i in range(5): pbox(V3(-.01 - .008 * (i % 2), .14 - .02 * i, .0026), (.062 - .016 * (i % 2), .005, .001), (70, 76, 84), rough=.8, bevel=.0002)
++    b.write_glb(out / 'fishing_kit.glb', ('Rod', 'Float', 'Bream', 'Striped', 'Long', 'Round', 'Eel', 'Briefcase', 'Ticket'))
++
++
++if __name__ == '__main__':
++    o = Path(sys.argv[1]); o.mkdir(parents=True, exist_ok=True); main(o)
