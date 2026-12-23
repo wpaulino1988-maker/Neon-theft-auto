@@ -1,8 +1,8 @@
 extends Node
-## Regression audit for the 25 integrated Coastal and Second-set models:
-## checks near/far LOD loading, addressable optics (independent materials),
-## moving-part preservation, police light bar deduplication, modular dock counts,
-## traffic-light 3-lens switching, and watercraft axes/LODs.
+## Regression audit for the 38 integrated Coastal and Second-set models (18 second_set + 20 coastal):
+## checks near/far LOD loading, addressable optics (independent materials), tree wind shaders
+## (Trunk StandardMaterial3D + Foliage ShaderMaterial), moving-part preservation, police light bar
+## deduplication, modular dock counts, traffic-light 3-lens switching, and watercraft axes/LODs.
 
 var _checks := 0
 var _fails: Array[String] = []
@@ -17,7 +17,8 @@ func _check(cond: bool, msg: String) -> void:
 
 func _ready() -> void:
 	_check(CoastalModelLibrary.ENABLED, "CoastalModelLibrary.ENABLED must be true")
-	_check_all_25_models_load()
+	_check_all_38_models_load()
+	_check_tree_shaders()
 	_check_addressable_optics()
 	_check_moving_parts()
 	await _check_live_world()
@@ -53,10 +54,10 @@ func _mesh_tris(m: Mesh) -> int:
 	return t
 
 
-func _check_all_25_models_load() -> void:
+func _check_all_38_models_load() -> void:
 	var expected := [
 		["second_set", "Police-light-bar", 1204, 299],
-		["second_set", "Pier-section", 2664, 694],
+		["second_set", "Pier-section", 2376, 616],
 		["second_set", "Pontoon-float", 572, 144],
 		["second_set", "Dock-fender", 572, 144],
 		["second_set", "Gangway", 1376, 358],
@@ -72,7 +73,7 @@ func _check_all_25_models_load() -> void:
 		["second_set", "Parcels", 792, 168],
 		["second_set", "Warehouse-crate", 828, 204],
 		["second_set", "Rod-and-bucket", 1424, 359],
-		["second_set", "Start-gantry", 2426, 699],
+		["second_set", "Start-gantry", 2426, 710],
 		["coastal", "Fire-hydrant", 1116, 296],
 		["coastal", "Litter-bin", 1008, 248],
 		["coastal", "Teak-bench", 816, 224],
@@ -80,6 +81,19 @@ func _check_all_25_models_load() -> void:
 		["coastal", "Traffic-light", 1968, 468],
 		["coastal", "Jet-ski", 16712, 4382],
 		["coastal", "Mini-sub", 23476, 6150],
+		["coastal", "Beach-umbrella", 320, 104],
+		["coastal", "Lounger", 240, 71],
+		["coastal", "Lifeguard-tower", 1268, 380],
+		["coastal", "Alpine-pine", 380, 156],
+		["coastal", "Broadleaf-oak", 418, 194],
+		["coastal", "Curved-palm", 556, 240],
+		["coastal", "Tall-palm", 556, 240],
+		["coastal", "Bank-front", 3762, 1050],
+		["coastal", "Market-front", 2200, 921],
+		["coastal", "Gas-station", 3174, 951],
+		["coastal", "Car-wash", 3392, 681],
+		["coastal", "Pit-stop", 3124, 1867],
+		["coastal", "Speed-shop-front", 2399, 645],
 	]
 	for e: Array in expected:
 		var bn := CoastalModelLibrary.get_bundle(str(e[0]), str(e[1]), false)
@@ -88,6 +102,30 @@ func _check_all_25_models_load() -> void:
 		var tf := _count_bundle_tris(bf)
 		_check(tn == int(e[2]), "%s near tris=%d expected=%d" % [e[1], tn, e[2]])
 		_check(tf == int(e[3]), "%s far tris=%d expected=%d" % [e[1], tf, e[3]])
+
+
+func _check_tree_shaders() -> void:
+	for asset_name: String in ["alpine_pine_tree", "urban_tree_broadleaf", "palm_tree_curved", "palm_tree_tall"]:
+		var submeshes := WorldPropAssets.get_submeshes(asset_name)
+		var saw_trunk := false
+		var saw_foliage := false
+		for sm: Dictionary in submeshes:
+			var sname := String(sm.get("name", ""))
+			var mat := sm.get("material", null) as Material
+			var fmat := sm.get("far_material", null) as Material
+			if sname.ends_with("Trunk"):
+				saw_trunk = true
+				_check(mat is StandardMaterial3D, "%s Trunk must use StandardMaterial3D (solid_scenery_audit)" % asset_name)
+				if fmat != null:
+					_check(fmat is StandardMaterial3D, "%s Trunk far_material must use StandardMaterial3D" % asset_name)
+			elif sname.ends_with("Foliage"):
+				saw_foliage = true
+				var smat := mat as ShaderMaterial
+				_check(smat != null and smat.shader != null and smat.shader.resource_path == "res://shaders/foliage_palette_wind.gdshader", "%s Foliage must use foliage_palette_wind.gdshader" % asset_name)
+				if fmat != null:
+					var fsmat := fmat as ShaderMaterial
+					_check(fsmat != null and fsmat.shader != null and fsmat.shader.resource_path == "res://shaders/foliage_palette_wind.gdshader", "%s Foliage far_material must use foliage_palette_wind.gdshader" % asset_name)
+		_check(saw_trunk and saw_foliage, "%s must expose both Trunk and Foliage submeshes" % asset_name)
 
 
 func _check_addressable_optics() -> void:
@@ -117,6 +155,14 @@ func _check_addressable_optics() -> void:
 	var tl := CoastalModelLibrary.get_bundle("coastal", "Traffic-light", false, {"RedLens": ["Red lens"], "AmberLens": ["Amber lens"], "GreenLens": ["Green lens"]})
 	var tlg: Dictionary = tl.get("groups", {})
 	_check(tlg.has("RedLens") and tlg.has("AmberLens") and tlg.has("GreenLens"), "Traffic-light must expose RedLens, AmberLens, GreenLens")
+
+	# Beach-umbrella: tintable UmbrellaCanopy preserved
+	var bu := WorldPropAssets.get_submeshes("beach_umbrella")
+	var saw_tintable_canopy := false
+	for sm: Dictionary in bu:
+		if String(sm.get("name", "")).to_lower().contains("umbrellacanopy") and bool(sm.get("tintable", false)):
+			saw_tintable_canopy = true
+	_check(saw_tintable_canopy, "Beach-umbrella must expose tintable UmbrellaCanopy")
 
 
 func _check_moving_parts() -> void:

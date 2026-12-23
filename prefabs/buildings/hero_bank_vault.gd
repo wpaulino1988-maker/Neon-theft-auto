@@ -16,12 +16,27 @@ func _build_structure(root: Node3D) -> void:
 	var wood := Build.landmark_mat("wood", Color(0.52, 0.32, 0.18), 0.65)
 	var gold := Build.metal(Color(0.94, 0.74, 0.24), 0.85, 0.22)
 
+	var has_bank_front := false
+	if CoastalModelLibrary.has_model("coastal", "Bank-front"):
+		var front_tfs: Array[Transform3D] = [Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 10.25))]
+		var created := CoastalModelLibrary.add_multimesh_lod_pair(
+			root, "coastal", "Bank-front", front_tfs, 65.0, 320.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		)
+		has_bank_front = not created.is_empty()
+
 	# Floor slab & solid roof
 	Build.add_solid_box(root, Vector3(24.0, 0.4, 20.0), Vector3(0.0, 0.2, 0.0), marble)
 	Build.add_solid_box(root, Vector3(24.8, 0.6, 20.8), Vector3(0.0, 7.5, 0.0), stone)
 
 	# Exterior walls (front z=+10 has wide double entrance)
-	_add_wall_with_door(root, 24.0, 7.2, 0.5, 4.4, 3.6, Vector3(0.0, 0.0, 10.0), 0.0, stone)
+	if has_bank_front:
+		# Keep exact Jolt doorway colliders while skipping overlapping procedural front wall mesh.
+		root.add_child(Build.static_box_body(Vector3(9.8, 7.2, 0.5), Vector3(-7.1, 3.6, 10.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(9.8, 7.2, 0.5), Vector3(7.1, 3.6, 10.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(4.4, 3.6, 0.5), Vector3(0.0, 5.4, 10.0), PhysicsLayers.STATIC))
+	else:
+		_add_wall_with_door(root, 24.0, 7.2, 0.5, 4.4, 3.6, Vector3(0.0, 0.0, 10.0), 0.0, stone)
 	Build.add_solid_box(root, Vector3(24.0, 7.2, 0.5), Vector3(0.0, 3.6, -10.0), stone)
 	Build.add_solid_box(root, Vector3(0.5, 7.2, 20.0), Vector3(-12.0, 3.6, 0.0), stone)
 	Build.add_solid_box(root, Vector3(0.5, 7.2, 20.0), Vector3(12.0, 3.6, 0.0), stone)
@@ -29,16 +44,21 @@ func _build_structure(root: Node3D) -> void:
 	# Front colonnade pillars, architectural plinth steps, pilasters & classical facade windows + roof cornice
 	var trim_dark := Build.matte(Color(0.22, 0.24, 0.28), 0.62)
 	for px: float in [-9.0, -5.0, 5.0, 9.0]:
-		Build.add_solid_box(root, Vector3(1.1, 7.2, 1.1), Vector3(px, 3.6, 11.4), stone)
-		Build.put_box(root, Vector3(1.5, 0.45, 1.5), Vector3(px, 0.42, 11.4), trim_dark)
-		Build.put_box(root, Vector3(1.45, 0.42, 1.45), Vector3(px, 7.05, 11.4), stone)
-	Build.put_box(root, Vector3(25.6, 0.65, 21.6), Vector3(0.0, 7.9, 0.0), stone)
-	Build.put_box(root, Vector3(25.9, 0.28, 21.9), Vector3(0.0, 8.32, 0.0), trim_dark)
-	Build.put_box(root, Vector3(24.6, 0.45, 20.6), Vector3(0.0, 0.24, 0.0), trim_dark)
+		if has_bank_front:
+			root.add_child(Build.static_box_body(Vector3(1.1, 7.2, 1.1), Vector3(px, 3.6, 11.4), PhysicsLayers.STATIC))
+		else:
+			Build.add_solid_box(root, Vector3(1.1, 7.2, 1.1), Vector3(px, 3.6, 11.4), stone)
+			Build.put_box(root, Vector3(1.5, 0.45, 1.5), Vector3(px, 0.42, 11.4), trim_dark)
+			Build.put_box(root, Vector3(1.45, 0.42, 1.45), Vector3(px, 7.05, 11.4), stone)
+	if not has_bank_front:
+		Build.put_box(root, Vector3(25.6, 0.65, 21.6), Vector3(0.0, 7.9, 0.0), stone)
+		Build.put_box(root, Vector3(25.9, 0.28, 21.9), Vector3(0.0, 8.32, 0.0), trim_dark)
+		Build.put_box(root, Vector3(24.6, 0.45, 20.6), Vector3(0.0, 0.24, 0.0), trim_dark)
 	var bank_glass := Build.arch_glass(Color(0.26, 0.34, 0.42), Color(1.0, 0.90, 0.65), 1.2)
-	for wx: float in [-7.0, 7.0]:
-		Build.put_box(root, Vector3(2.8, 3.6, 0.14), Vector3(wx, 3.6, 10.28), bank_glass)
-		Build.put_box(root, Vector3(3.1, 0.22, 0.34), Vector3(wx, 1.75, 10.32), trim_dark)
+	if not has_bank_front:
+		for wx: float in [-7.0, 7.0]:
+			Build.put_box(root, Vector3(2.8, 3.6, 0.14), Vector3(wx, 3.6, 10.28), bank_glass)
+			Build.put_box(root, Vector3(3.1, 0.22, 0.34), Vector3(wx, 1.75, 10.32), trim_dark)
 	Build.put_box(root, Vector3(0.14, 3.8, 14.0), Vector3(-12.28, 3.8, 0.0), bank_glass)
 	Build.put_box(root, Vector3(0.14, 3.8, 14.0), Vector3(12.28, 3.8, 0.0), bank_glass)
 	# Flanking stone planters beside entrance colonnade (outside doorway clearance!)
@@ -66,9 +86,12 @@ func _build_structure(root: Node3D) -> void:
 	for gx: float in [4.2, 6.2, 8.2]:
 		Build.put_box(root, Vector3(1.1, 0.65, 0.75), Vector3(gx, 0.72, -7.8), gold)
 
-	var frieze := Build.matte(Color(0.10, 0.11, 0.14), 0.72)
-	Build.put_box(root, Vector3(13.6, 1.5, 0.35), Vector3(0.0, 6.4, 11.92), frieze)
-	_add_sign(root, "METRO RESERVE BANK", Vector3(0.0, 6.4, 12.14), 0.0, Color(0.98, 0.84, 0.35), 0.028)
+	if has_bank_front:
+		_add_sign(root, "METRO RESERVE BANK", Vector3(0.0, 6.95, 12.25), 0.0, Color(0.98, 0.84, 0.35), 0.028)
+	else:
+		var frieze := Build.matte(Color(0.10, 0.11, 0.14), 0.72)
+		Build.put_box(root, Vector3(13.6, 1.5, 0.35), Vector3(0.0, 6.4, 11.92), frieze)
+		_add_sign(root, "METRO RESERVE BANK", Vector3(0.0, 6.4, 12.14), 0.0, Color(0.98, 0.84, 0.35), 0.028)
 	_add_interior_light(root, Vector3(0.0, 6.2, 4.0), Color(1.0, 0.94, 0.82), 1.8, 20.0)
 	_add_interior_light(root, Vector3(5.5, 4.4, -6.5), Color(0.85, 0.94, 1.0), 1.5, 12.0)
 	_add_interactable(root, Vector3(6.2, 1.4, -6.4), "Access Bank Vault Terminal", "bank_vault", 2.8)

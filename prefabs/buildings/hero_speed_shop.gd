@@ -28,23 +28,51 @@ func _build_structure(root: Node3D) -> void:
 	var trim := Build.glow(theme_color, 1.8)
 	var steel := Build.facade(Color(0.48, 0.52, 0.58), "industrial")
 
-	Build.add_solid_box(root, Vector3(22.0, 0.3, 16.0), Vector3(0.0, 0.15, 0.0), floor_mat)
-	Build.add_solid_box(root, Vector3(22.6, 0.5, 16.6), Vector3(0.0, 6.2, 0.0), steel)
-	Build.put_box(root, Vector3(22.8, 0.35, 16.8), Vector3(0.0, 5.75, 0.0), trim)
+	var has_speed_front := false
+	if CoastalModelLibrary.has_model("coastal", "Speed-shop-front"):
+		var front_tfs: Array[Transform3D] = [Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 8.0))]
+		var created := CoastalModelLibrary.add_multimesh_lod_pair(
+			root, "coastal", "Speed-shop-front", front_tfs, 65.0, 300.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		)
+		has_speed_front = not created.is_empty()
 
-	_add_wall_with_door(root, 22.0, 6.0, 0.45, 14.0, 4.4, Vector3(0.0, 0.0, 8.0), 0.0, concrete)
+	Build.add_solid_box(root, Vector3(22.0, 0.3, 16.0), Vector3(0.0, 0.15, 0.0), floor_mat)
+	if has_speed_front:
+		# Speed-shop-front wraps z=+2..+8; keep full colliders and trim visuals behind z=+2.
+		root.add_child(Build.static_box_body(Vector3(22.6, 0.5, 16.6), Vector3(0.0, 6.2, 0.0), PhysicsLayers.STATIC))
+		Build.put_box(root, Vector3(22.6, 0.5, 10.3), Vector3(0.0, 6.2, -3.15), steel)
+		Build.put_box(root, Vector3(22.8, 0.35, 10.4), Vector3(0.0, 5.75, -3.2), trim)
+		root.add_child(Build.static_box_body(Vector3(4.0, 6.0, 0.45), Vector3(-9.0, 3.0, 8.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(4.0, 6.0, 0.45), Vector3(9.0, 3.0, 8.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(14.0, 1.6, 0.45), Vector3(0.0, 5.2, 8.0), PhysicsLayers.STATIC))
+	else:
+		Build.add_solid_box(root, Vector3(22.6, 0.5, 16.6), Vector3(0.0, 6.2, 0.0), steel)
+		Build.put_box(root, Vector3(22.8, 0.35, 16.8), Vector3(0.0, 5.75, 0.0), trim)
+		_add_wall_with_door(root, 22.0, 6.0, 0.45, 14.0, 4.4, Vector3(0.0, 0.0, 8.0), 0.0, concrete)
 	Build.add_solid_box(root, Vector3(22.0, 6.0, 0.45), Vector3(0.0, 3.0, -8.0), concrete)
-	Build.add_solid_box(root, Vector3(0.45, 6.0, 16.0), Vector3(-11.0, 3.0, 0.0), concrete)
-	Build.add_solid_box(root, Vector3(0.45, 6.0, 16.0), Vector3(11.0, 3.0, 0.0), concrete)
+	if has_speed_front:
+		root.add_child(Build.static_box_body(Vector3(0.45, 6.0, 16.0), Vector3(-11.0, 3.0, 0.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(0.45, 6.0, 16.0), Vector3(11.0, 3.0, 0.0), PhysicsLayers.STATIC))
+		Build.put_box(root, Vector3(0.45, 6.0, 10.0), Vector3(-11.0, 3.0, -3.0), concrete)
+		Build.put_box(root, Vector3(0.45, 6.0, 10.0), Vector3(11.0, 3.0, -3.0), concrete)
+	else:
+		Build.add_solid_box(root, Vector3(0.45, 6.0, 16.0), Vector3(-11.0, 3.0, 0.0), concrete)
+		Build.add_solid_box(root, Vector3(0.45, 6.0, 16.0), Vector3(11.0, 3.0, 0.0), concrete)
 	# Side & rear showroom glass panels so the shop doesn't look like a blank box
 	var shop_glass := Build.arch_glass(Color(0.24, 0.36, 0.48), theme_color.lerp(Color.WHITE, 0.55), 1.4)
-	Build.put_box(root, Vector3(0.14, 3.0, 11.0), Vector3(-11.24, 3.1, 0.0), shop_glass)
-	Build.put_box(root, Vector3(0.14, 3.0, 11.0), Vector3(11.24, 3.1, 0.0), shop_glass)
+	if has_speed_front:
+		Build.put_box(root, Vector3(0.14, 3.0, 7.0), Vector3(-11.24, 3.1, -2.0), shop_glass)
+		Build.put_box(root, Vector3(0.14, 3.0, 7.0), Vector3(11.24, 3.1, -2.0), shop_glass)
+	else:
+		Build.put_box(root, Vector3(0.14, 3.0, 11.0), Vector3(-11.24, 3.1, 0.0), shop_glass)
+		Build.put_box(root, Vector3(0.14, 3.0, 11.0), Vector3(11.24, 3.1, 0.0), shop_glass)
 	Build.put_box(root, Vector3(16.0, 2.6, 0.14), Vector3(0.0, 3.2, -8.24), shop_glass)
 	# Crisp dark fascia awning lip above bay doorway (keeps sign readable & Ferrari/bike apron clear!)
 	var fascia := Build.matte(Color(0.12, 0.14, 0.18), 0.52)
-	Build.put_box(root, Vector3(22.4, 0.26, 0.72), Vector3(0.0, 4.45, 8.38), fascia)
-	Build.put_box(root, Vector3(14.8, 0.10, 0.14), Vector3(0.0, 4.34, 8.76), trim)
+	if not has_speed_front:
+		Build.put_box(root, Vector3(22.4, 0.26, 0.72), Vector3(0.0, 4.45, 8.38), fascia)
+		Build.put_box(root, Vector3(14.8, 0.10, 0.14), Vector3(0.0, 4.34, 8.76), trim)
 	Build.add_solid_box(root, Vector3(1.5, 0.55, 1.5), Vector3(-9.6, 0.28, 9.2), fascia)
 	if ResourceLoader.exists("res://assets/props_world/coastal_bush.glb"):
 		var bush := (load("res://assets/props_world/coastal_bush.glb") as PackedScene).instantiate() as Node3D
@@ -78,7 +106,8 @@ func _build_structure(root: Node3D) -> void:
 
 	_near_root = null
 
-	_add_sign(root, crew_name.to_upper() + " SPEED SHOP", Vector3(0.0, 5.2, 8.4), 0.0, theme_color, 0.026)
+	var sign_pos := Vector3(0.0, 5.80, 8.45) if has_speed_front else Vector3(0.0, 5.2, 8.4)
+	_add_sign(root, crew_name.to_upper() + " SPEED SHOP", sign_pos, 0.0, theme_color, 0.026)
 	_add_interior_light(root, Vector3(-4.0, 5.2, 0.0), theme_color, 1.8, 18.0)
 	_add_interior_light(root, Vector3(4.5, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.8, 18.0)
 	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Mod Vehicle — " + crew_name, shop_id, 5.5)
