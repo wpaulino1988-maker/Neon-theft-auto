@@ -667,7 +667,11 @@ func _collect_urban_lamp_positions() -> void:
 		var is_neon := (di == 2)
 		for oi in offsets.size():
 			var lp := c + offsets[oi]
-			var col := Color(0.28, 0.90, 1.0) if (is_neon or (di == 0 and oi % 3 == 0)) else Color(1.0, 0.80, 0.48)
+			var col := Color(1.0, 0.80, 0.48)
+			if is_neon:
+				col = Color(0.28, 0.90, 1.0)
+			elif di == 0 and oi % 3 == 0:
+				col = Color(0.80, 0.90, 1.0) # cool white, as the real poles cast (district_batch_helper.gd)
 			# Compensate for inverse-square falloff from the tall boulevard masts.
 			_register_lamp(lp, col, STREET_LAMP_BOOST_ENERGY)
 
@@ -730,7 +734,9 @@ func _commit_batches() -> void:
 	_colliders.clear()
 	_solids.clear()
 
-const STREET_LAMP_BOOST_ENERGY := 44.0 # lens ~7.5 m up, spot_range 28.0
+const STREET_LAMP_BOOST_ENERGY := 22.0 # lens ~7.5 m up, spot_range 28.0; the ground gives back twice what it did at 44
+const LAMP_ON := 0.50   # world_night when street lamps start: about 5:45 PM
+const LAMP_FULL := 0.80 # fully on: about 6:15 PM
 const STREET_LAMP_MAX_DIST := 120.0
 const LAMP_FADE_SPEED := 3.5
 
@@ -739,6 +745,14 @@ var _slot_target_energy: PackedFloat32Array = PackedFloat32Array()
 var _slot_pos: PackedVector3Array = PackedVector3Array()
 var _last_lamp_focus: Vector3 = Vector3(1e9, 0.0, 0.0)
 var _last_lamp_night: float = -1.0
+
+## How far the street lamps are on. The low sun has the street to itself at 5:30 PM.
+static func lamp_share(night: float) -> float:
+	return smoothstep(LAMP_ON, LAMP_FULL, night)
+
+## The Service Bay wall lamps keep the hours Will approved with that wall.
+static func service_lamp_share(night: float) -> float:
+	return smoothstep(0.18, 0.55, night)
 
 func _get_night_light_pool_size() -> int:
 	if Engine.is_editor_hint():
@@ -837,12 +851,13 @@ func _process(delta: float) -> void:
 		var snap := refresh_now or _last_lamp_night < 0.0 or absf(night - _last_lamp_night) > 0.12
 		_last_lamp_night = night
 		_last_lamp_focus = focus
-		var intensity := smoothstep(0.18, 0.55, night)
+		var intensity := lamp_share(night)
+		var wall_intensity := service_lamp_share(night)
 		for n in get_tree().get_nodes_in_group(&"service_wall_spot"):
 			var wall_spot := n as SpotLight3D
-			wall_spot.visible = intensity > 0.0
-			wall_spot.light_energy = DistrictServiceDressing.LAMP_ENERGY * intensity
-		if night < 0.18 or cam == null:
+			wall_spot.visible = wall_intensity > 0.0
+			wall_spot.light_energy = DistrictServiceDressing.LAMP_ENERGY * wall_intensity
+		if intensity <= 0.0 or cam == null:
 			for k in pool_size:
 				_slot_cand_idx[k] = -1
 				_slot_target_energy[k] = 0.0

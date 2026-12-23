@@ -11,6 +11,11 @@ const NIGHT_AMBIENT_COLOR := Color(0.36, 0.46, 0.72)
 const NIGHT_AMBIENT_ENERGY := 1.5
 const NIGHT_SKY_SHARE := 0.5
 const NIGHT_MOON_ENERGY := 0.42
+## Shade light for the low sun, the same way: the evening sky alone leaves trees and walls black
+## (a tree at 6:18 PM measured 6 of 255). Midday and night are unchanged.
+const LOW_SUN_SHADE_COLOR := Color(0.66, 0.74, 0.92)
+const LOW_SUN_SHADE_ENERGY := 2.2
+const LOW_SUN_SKY_SHARE := 0.5
 
 ## The look by sun height (sine of the sun's angle on its day arc): full night, dusk, blue hour,
 ## sun on the horizon, golden hour, late afternoon, midday. 18:00 is 0; 17:30 is 0.13; 19:00 is -0.26.
@@ -400,9 +405,9 @@ func _apply_blended(hours: float, weather: String) -> void:
 		_volfog_want_initialized = true
 	_env.volumetric_fog_density = _storm_fog_density()
 	_env.volumetric_fog_anisotropy = 0.65
-	_env.ambient_light_color = NIGHT_AMBIENT_COLOR
-	_env.ambient_light_sky_contribution = lerpf(1.0, NIGHT_SKY_SHARE, dusk)
-	_env.ambient_light_energy = lerpf(0.38, NIGHT_AMBIENT_ENERGY, dusk) * lerpf(1.0, 0.72, storm_intensity)
+	_env.ambient_light_color = LOW_SUN_SHADE_COLOR.lerp(NIGHT_AMBIENT_COLOR, dusk)
+	_env.ambient_light_sky_contribution = lerpf(lerpf(1.0, LOW_SUN_SKY_SHARE, _golden), NIGHT_SKY_SHARE, dusk)
+	_env.ambient_light_energy = lerpf(LOW_SUN_SHADE_ENERGY, NIGHT_AMBIENT_ENERGY, dusk) * lerpf(1.0, 0.72, storm_intensity)
 	var cur_quality := _get_quality_preset()
 	if cur_quality != _last_applied_quality:
 		_apply_quality_preset()

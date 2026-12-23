@@ -201,6 +201,7 @@ static func apply_to_viewport(vp: Viewport, quality: String) -> void:
 		vp.fsr_sharpness = fsr_sharp
 	vp.mesh_lod_threshold = float(spec["mesh_lod_threshold"])
 	vp.use_occlusion_culling = spec["use_occlusion_culling"] == true
+	vp.use_debanding = true # no visible steps in dusk and night skies
 	vp.positional_shadow_atlas_size = int(spec["positional_shadow_atlas_size"])
 
 

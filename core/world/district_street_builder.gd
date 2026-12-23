@@ -425,7 +425,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 	# Paved urban concrete plaza tiles beneath building zones, clipped strictly away from
 	# RoadSpline3D corridors, airfield runway/taxiway, beaches, and water.
 	if chunk.architectural_style in ["downtown", "midtown", "neon", "civic"]:
-		var plaza_mat := Build.facade(Color(0.24, 0.26, 0.30), "sidewalk")
+		var plaza_mat := Build.plaza_mat()
 		var plaza_outer := maxf(inter_edge + 12.0, half_span * 0.88)
 		var tile_sz := 18.0
 		var tile_half := tile_sz * 0.5
@@ -467,7 +467,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 		chunk._sidewalks_root = Node3D.new()
 		chunk._sidewalks_root.name = "_Sidewalks"
 		chunk._gen_root.add_child(chunk._sidewalks_root)
-		var curb_mat := Build.matte(Color(0.32, 0.34, 0.38), 0.78)
+		var curb_mat := Build.matte(SurfaceTone.KERB, 0.78)
 		var strip := SidewalkStrip.new(chunk, [walk_mat, curb_mat, curb_mat, walk_mat, strip_verge()])
 		for u: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 			for side: float in [-1.0, 1.0]:

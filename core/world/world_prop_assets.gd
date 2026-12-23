@@ -197,7 +197,7 @@ render_mode cull_back;
 global uniform float world_night;
 uniform vec3 lamp_color : source_color = vec3(1.0, 0.78, 0.42);
 void fragment() {
-	float n = smoothstep(0.18, 0.55, world_night);
+	float n = smoothstep(0.50, 0.80, world_night);
 	ALBEDO = mix(vec3(0.68, 0.72, 0.76), lamp_color, n);
 	ROUGHNESS = 0.15;
 	EMISSION = lamp_color * (n * 5.8);

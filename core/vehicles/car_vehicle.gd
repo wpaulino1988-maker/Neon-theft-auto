@@ -88,7 +88,7 @@ var _brake_light_mat: StandardMaterial3D = null
 var _brake_lights_lit: bool = false
 ## The one beam sits above the lamps: from bumper height it only grazes the road and does not show.
 const HEADLIGHT_RAISE_M := 1.0
-const HEADLIGHT_ENERGY := 26.0
+const HEADLIGHT_ENERGY := 13.0
 var _headlight_mat: StandardMaterial3D = null
 var _headlight_spot: SpotLight3D = null
 var _headlights_lit: bool = false

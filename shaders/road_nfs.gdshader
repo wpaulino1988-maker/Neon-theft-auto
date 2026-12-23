@@ -16,6 +16,7 @@ uniform bool has_shoulder_normal = false;
 uniform sampler2D shoulder_normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform vec3 asphalt_tint : source_color = vec3(0.068, 0.072, 0.080);
+uniform vec3 road_tone = vec3(0.158, 0.175, 0.192); // linear; SurfaceTone works it out from the photo
 uniform vec3 shoulder_tint : source_color = vec3(0.24, 0.21, 0.17);
 uniform float wetness : hint_range(0.0, 1.0) = 0.25;
 uniform float normal_strength : hint_range(0.0, 2.0) = 0.45;
@@ -120,7 +121,7 @@ void fragment() {
 		// Weathered bitumen stays neutral under the warm coastal sun.
 		vec3 stone = textureGrad(albedo_tex, road_uv, road_dx, road_dy).rgb;
 		float luma = dot(stone, vec3(0.2126, 0.7152, 0.0722));
-		asphalt_col = mix(vec3(luma), stone, 0.32) * vec3(0.158, 0.175, 0.192) * mix(0.85, 1.08, macro);
+		asphalt_col = mix(vec3(luma), stone, 0.32) * road_tone * mix(0.85, 1.08, macro);
 	}
 
 	// Screen-space derivative anti-aliased lane markings (eliminates shimmer & moire at glancing angles)
@@ -193,9 +194,7 @@ void fragment() {
 	float albedo_mod = mix(1.0, 0.78, track) * mix(1.0, 0.64, gutter_ao * 0.90) * (1.0 - tar_patch) * (1.0 - tar_crack * 0.26);
 	asphalt_col = asphalt_col * albedo_mod + vec3(aggregate);
 
-	// Asphalt gives back about 2% of the light: at night street lamps and headlights hardly showed on it.
 	float night_boost = clamp(world_night, 0.0, 1.0);
-	asphalt_col *= mix(1.0, 1.75, night_boost);
 
 	if (any_mark > 0.001) {
 		vec3 paint_yellow = vec3(0.95, 0.70, 0.14) * mix(0.90, 1.03, macro_b);
