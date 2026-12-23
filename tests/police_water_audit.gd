@@ -42,7 +42,10 @@ func _ready() -> void:
 	_check(police.player_on_water(), "a player in a boat counts as on the water")
 	police.report_crime(2, boat.global_position)
 	var t := 0.0
-	while police._cruisers.is_empty() and t < 20.0:
+	# The car's model is read in the background, in real time. At full speed 20 s of game time can be
+	# over in one real second, so give the disk 20 real seconds as well (failed 2 runs of 19 before).
+	var from_ms := Time.get_ticks_msec()
+	while police._cruisers.is_empty() and (t < 20.0 or Time.get_ticks_msec() - from_ms < 20000):
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 	var wet := 0
