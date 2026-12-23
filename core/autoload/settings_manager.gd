@@ -6,8 +6,6 @@ extends Node
 signal changed
 
 const SAVE_PATH := "user://settings.json"
-const MEDIUM_3D_SCALE := GraphicsPresetRules.MEDIUM_3D_SCALE
-const MEDIUM_FSR_SHARPNESS := GraphicsPresetRules.MEDIUM_FSR_SHARPNESS
 
 var window_mode: String = "windowed" # "windowed" | "borderless" | "fullscreen"
 var vsync_enabled: bool = true
@@ -53,6 +51,8 @@ var voice_models_download_accepted: bool = false
 func _ready() -> void:
 	load_settings()
 	apply_all()
+	if get_window().size_changed.connect(window_size_changed) != OK:
+		push_warning("SettingsManager: failed to connect the window's size_changed")
 
 func apply_all() -> void:
 	_apply_display()
@@ -84,7 +84,17 @@ func _apply_display() -> void:
 		DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
 	var vp := get_viewport()
 	if vp != null:
-		GraphicsPresetRules.apply_to_viewport(vp, get_effective_quality())
+		GraphicsPresetRules.apply_to_viewport(vp, get_effective_quality(), get_window().size)
+
+## Ultra draws more than the window's pixels only while the window is small, so a new size can change
+## it. Dragging a window edge calls this many times a second: nothing is touched unless it does.
+func window_size_changed() -> void:
+	var vp := get_viewport()
+	if vp == null or DisplayServer.get_name() == "headless":
+		return
+	var size := get_window().size
+	if not is_equal_approx(vp.scaling_3d_scale, float(GraphicsPresetRules.viewport_spec(get_effective_quality(), size)["scaling_3d_scale"])):
+		GraphicsPresetRules.apply_to_viewport(vp, get_effective_quality(), size)
 
 func _apply_audio() -> void:
 	_set_bus_linear("Master", master_volume)

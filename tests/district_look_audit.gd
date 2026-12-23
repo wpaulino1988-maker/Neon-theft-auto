@@ -535,6 +535,9 @@ func _audit_picture() -> String:
 	var rough := await _far_glass()
 	_check(rough < 0.022, "a glass tower 700 m away is a smooth wall, not a heap of blocks (%.1f%% off the true picture)" % (rough * 100.0))
 	words.append("far glass %.1f%% off" % (rough * 100.0))
+	rough = await _night_glass()
+	_check(rough < 0.030, "lit rooms down the street are rooms, not a sprinkle of dots (%.1f%% off the true picture)" % (rough * 100.0))
+	words.append("lit rooms %.1f%% off" % (rough * 100.0))
 	RenderingServer.global_shader_parameter_set("world_night", 0.0 if night_before == null else night_before)
 	SettingsManager.graphics_quality = "medium"
 	_vp.queue_free()
@@ -567,13 +570,44 @@ func _front(l: Array, night: float, quality: String, dist: float) -> Image:
 func _far_glass() -> float:
 	RenderingServer.global_shader_parameter_set("world_night", 0.0)
 	_env.ambient_light_energy = 1.0
+	return await _against_fine(Vector3(260.0, 20.0, 650.0), Vector3(0.0, 100.0, 0.0), 30.0, Rect2i(300, 120, 40, 140))
+
+
+## The same for its lit rooms from the street, seen from below, with a finely chequered picture in them.
+func _night_glass() -> float:
+	var chequer := Image.create(2048, 2048, false, Image.FORMAT_RGB8) # as big as the game's own sheet
+	for y: int in 32:
+		for x: int in 32:
+			chequer.set_pixel(x, y, Color(0.95, 0.95, 0.95) if (x / 8 + y / 8) % 2 == 0 else Color(0.02, 0.02, 0.02))
+	var laid := 32
+	while laid < 2048: # doubled over and over: four million single pixels would take seconds
+		chequer.blit_rect(chequer, Rect2i(0, 0, laid, laid), Vector2i(laid, 0))
+		chequer.blit_rect(chequer, Rect2i(0, 0, laid * 2, laid), Vector2i(0, laid))
+		laid *= 2
+	chequer.generate_mipmaps()
+	var glass := BuildingArchitect._get_style_mat("glass") as ShaderMaterial
+	var rooms: Variant = glass.get_shader_parameter("interior_atlas")
+	var used: Variant = glass.get_shader_parameter("use_interior_atlas")
+	glass.set_shader_parameter("interior_atlas", ImageTexture.create_from_image(chequer))
+	glass.set_shader_parameter("use_interior_atlas", true)
+	RenderingServer.global_shader_parameter_set("world_night", 1.0)
+	_env.ambient_light_energy = 0.05
+	# Where a real tower stands: each room is picked by the tower's own number, and that number must not
+	# waver from pixel to pixel (at the origin it is 0 and can't).
+	var off := await _against_fine(Vector3(20.0, 1.7, 85.0), Vector3(0.0, 34.0, 30.0), 50.0, Rect2i(220, 60, 200, 240), Vector3(118.0, 0.0, -329.0))
+	glass.set_shader_parameter("interior_atlas", rooms)
+	glass.set_shader_parameter("use_interior_atlas", used)
+	return off
+
+
+func _against_fine(eye: Vector3, target: Vector3, fov: float, where: Rect2i, at := Vector3.ZERO) -> float:
 	var arch := BuildingArchitect.new()
 	_vp.add_child(arch)
-	arch.add_building(Vector3.ZERO, 60.0, 60.0, 200.0, "glass", Color.WHITE, 0.0, false, true, &"downtown")
+	arch.add_building(at, 60.0, 60.0, 200.0, "glass", Color.WHITE, 0.0, false, true, &"downtown")
 	arch.commit()
-	_cam.fov = 30.0
+	_cam.fov = fov
 	_cam.far = 2000.0
-	_cam.look_at_from_position(Vector3(260.0, 20.0, 650.0), Vector3(0.0, 100.0, 0.0))
+	_cam.look_at_from_position(at + eye, at + target)
 	var pics: Array[Image] = []
 	for fine: int in [1, 4]:
 		_vp.size = VIEW * fine
@@ -588,12 +622,10 @@ func _far_glass() -> float:
 	_vp.size = VIEW
 	arch.free()
 	var sum := 0.0
-	var n := 0
-	for y: int in range(120, 260):
-		for x: int in range(300, 340):
+	for y: int in range(where.position.y, where.end.y):
+		for x: int in range(where.position.x, where.end.x):
 			sum += absf(pics[0].get_pixel(x, y).get_luminance() - pics[1].get_pixel(x, y).get_luminance())
-			n += 1
-	return sum / n
+	return sum / where.get_area()
 
 
 ## Mean light of the middle of the picture, and the share of it that is pure black or white.

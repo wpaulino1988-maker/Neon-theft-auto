@@ -83,6 +83,8 @@ static func arch_glass(tint := Color(0.28, 0.38, 0.48), warm := Color(1.0, 0.88,
 		var atlas := _load_tex("res://assets/textures/buildings/interior_atlas.png")
 		if atlas != null:
 			sm.set_shader_parameter("interior_atlas", atlas)
+			sm.set_shader_parameter("interior_atlas_low", atlas)
+			sm.set_shader_parameter("sharp_rooms", not _is_low_quality())
 			sm.set_shader_parameter("use_interior_atlas", true)
 		else:
 			sm.set_shader_parameter("use_interior_atlas", false)

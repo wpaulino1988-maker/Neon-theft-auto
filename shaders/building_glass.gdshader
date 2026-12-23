@@ -14,13 +14,15 @@ uniform float vacancy_rate : hint_range(0.0, 0.95) = 0.30;
 uniform float emission_strength : hint_range(0.0, 4.0) = 1.6;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 
-uniform sampler2D interior_atlas : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D interior_atlas : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D interior_atlas_low : source_color, filter_linear_mipmap, repeat_enable; // the same picture, read the cheap way
 uniform bool use_interior_atlas = true;
+uniform bool sharp_rooms = true; // off on Low: one plain read, as before
 
 varying vec3 local_normal;
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
-varying vec2 building_seed_xz;
+varying flat vec2 building_seed_xz; // flat: the rooms are picked by it, and a value that wavers in its last digit from pixel to pixel makes dots of them
 varying float v_cam_dist;
 
 float hash31(vec3 p) {
@@ -132,6 +134,9 @@ void fragment() {
 			float col_idx = 3.0;
 			vec2 face_uv = vec2(hit.x, 1.0 - hit.y);
 			float proc_shade = 0.72;
+			// How much of the face one pixel covers, along its u and its v: floors and ceilings seen
+			// at a slant take a far bigger bite in depth than the window does.
+			vec2 bite = pixel;
 
 			if (tz <= tx && tz <= ty) {
 				col_idx = 3.0;
@@ -139,25 +144,31 @@ void fragment() {
 				proc_shade = 0.72;
 			} else if (tx <= ty) {
 				col_idx = 2.0;
+				bite = vec2(pixel.x * abs(rd.z * inv_rd.x) / room_depth, pixel.y + pixel.x * abs(rd.y * inv_rd.x));
 				face_uv = vec2(depth_t, 1.0 - hit.y);
 				proc_shade = 0.56;
 			} else if (rd.y < 0.0) {
 				col_idx = 0.0;
+				bite = vec2(pixel.x + pixel.y * abs(rd.x * inv_rd.y), pixel.y * abs(rd.z * inv_rd.y) / room_depth);
 				face_uv = vec2(hit.x, depth_t);
 				proc_shade = 0.34;
 			} else {
 				col_idx = 1.0;
+				bite = vec2(pixel.x + pixel.y * abs(rd.x * inv_rd.y), pixel.y * abs(rd.z * inv_rd.y) / room_depth);
 				face_uv = vec2(hit.x, depth_t);
 				proc_shade = 0.96;
 			}
 
-			// Pick 1 of 4 room theme rows per suite/cell (explicit mip prevents cell-seam bleed)
+			// Pick 1 of 4 room theme rows per suite/cell. The edge kept clear grows with the bite, so a
+			// small mip never brings in the picture next door.
 			float row_idx = floor(mix(suite_h2, h2, 0.35) * 4.0);
-			vec2 atlas_uv = (vec2(col_idx, row_idx) + clamp(face_uv, vec2(0.015), vec2(0.985))) * 0.25;
+			vec2 inset = clamp(bite * 0.75, vec2(0.015), vec2(0.49));
+			vec2 atlas_uv = (vec2(col_idx, row_idx) + clamp(face_uv, inset, 1.0 - inset)) * 0.25;
 			interior_col = vec3(proc_shade);
 			if (use_interior_atlas) {
-				float atlas_lod = clamp(log2(max(cell_fw.x, cell_fw.y) * 256.0), 0.0, 5.0);
-				interior_col = textureLod(interior_atlas, atlas_uv, atlas_lod).rgb;
+				vec2 grad = min(bite, vec2(1.0)) * 0.25;
+				interior_col = sharp_rooms ? textureGrad(interior_atlas, atlas_uv, vec2(grad.x, 0.0), vec2(0.0, grad.y)).rgb
+						: textureGrad(interior_atlas_low, atlas_uv, vec2(grad.x, 0.0), vec2(0.0, grad.y)).rgb;
 			}
 
 			// Deeper corner, depth, and sill-to-ceiling shading inside recessed room box

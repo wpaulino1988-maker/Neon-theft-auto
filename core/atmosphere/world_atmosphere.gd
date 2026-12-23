@@ -315,6 +315,7 @@ func _apply_blended(hours: float, weather: String) -> void:
 
 	# Drive architectural_glass.gdshader global night uniform
 	RenderingServer.global_shader_parameter_set(&"world_night", night_amt)
+	GraphicsPresetRules.glow_by_night(_env, _last_applied_quality, night_amt)
 
 	# One DirectionalLight3D is the sun, then the moon. The sun's light fades to nothing as it sets
 	# and only then does the light turn to the moon, so the shadows never jump.
@@ -546,5 +547,6 @@ func _apply_quality_preset() -> void:
 	_last_applied_quality = quality
 	var want_volfog: bool = _should_enable_volumetric_fog()
 	GraphicsPresetRules.apply_to_atmosphere(_sun, _env, quality, want_volfog)
+	GraphicsPresetRules.glow_by_night(_env, quality, 1.0 - _day_amt)
 	_last_volfog_want = want_volfog
 	_volfog_want_initialized = true
