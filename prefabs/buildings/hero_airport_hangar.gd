@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 8/10 Hero Prefab: Wide Arched Airport Hangar sized for Fixed-Wing Planes & Helicopters.
 
 func _init() -> void:
-	building_name = "Horizon Airfield Hangar"
+	building_name = "Spite Airlines Hangar"
 	poi_id = "hero_airport_hangar"
 	poi_category = "airfield"
 	poi_color = Color(0.35, 0.76, 0.98)
@@ -31,6 +31,6 @@ func _build_structure(root: Node3D) -> void:
 	# Maintenance office along back-left corner
 	Build.add_solid_box(root, Vector3(8.0, 3.2, 5.0), Vector3(-14.0, 1.9, -12.5), Build.matte(Color(0.32, 0.36, 0.42), 0.7))
 
-	_add_sign(root, "HORIZON HANGAR 01", Vector3(0.0, 13.4, 16.4), 0.0, Color(0.42, 0.86, 1.0), 0.036)
+	SignKit.mount(root, "hangar", Vector3(0.0, 13.4, 16.2))
 	_add_interior_light(root, Vector3(0.0, 11.2, 0.0), Color(0.95, 0.98, 1.0), 2.5, 34.0)
 	_add_interactable(root, Vector3(-10.0, 1.4, -12.0), "Aircraft Flight Ops Console", "hangar_ops", 3.0)

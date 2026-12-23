@@ -55,7 +55,7 @@ func _build_structure(root: Node3D) -> void:
 	# Upstairs bedroom bed
 	Build.add_solid_box(root, Vector3(2.4, 0.72, 2.8), Vector3(-5.5, 4.55, -4.5), sofa)
 
-	_add_sign(root, "HILLSIDE SAFEHOUSE", Vector3(0.0, 7.2, 8.35), 0.0, Color(0.42, 0.96, 0.78), 0.024)
+	SignKit.mount(root, "villa", Vector3(0.0, 4.75, 8.17))
 	_add_interior_light(root, Vector3(-2.0, 3.4, 0.0), Color(1.0, 0.92, 0.78), 1.6, 16.0)
 	_add_interior_light(root, Vector3(-3.0, 7.2, -2.0), Color(1.0, 0.92, 0.80), 1.5, 16.0)
 	_add_interactable(root, Vector3(-5.5, 5.2, -2.2), "Rest & Heal at Safehouse", "rest", 2.6)

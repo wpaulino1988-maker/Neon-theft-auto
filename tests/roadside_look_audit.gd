@@ -74,14 +74,14 @@ func _ready() -> void:
 	var front := 0
 	var back := 0
 	var named := false
-	for n in wash.find_children("*", "Label3D", true, false):
-		var l := n as Label3D
-		var facing := Basis(Vector3.UP, l.rotation.y) * Vector3.BACK # a Label3D reads from +Z
-		if l.position.z > 3.0 and facing.z > 0.9:
+	for n in wash.find_children("Sign_wash*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var facing := mi.basis * Vector3.BACK # a sign reads from +Z
+		if mi.position.z > 3.0 and facing.z > 0.9:
 			front += 1
-		if l.position.z < -3.0 and facing.z < -0.9:
+		if mi.position.z < -3.0 and facing.z < -0.9:
 			back += 1
-		named = named or l.text.contains("SALT-SPRAY")
+		named = named or mi.mesh == SignKit.mesh_for("wash")
 	_check(front >= 1 and back >= 1, "the car wash has a sign on both long sides (front %d, back %d)" % [front, back])
 	_check(named, "the car wash's own name is on a sign")
 	var stripes := 0

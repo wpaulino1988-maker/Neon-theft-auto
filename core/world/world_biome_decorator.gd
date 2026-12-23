@@ -208,7 +208,7 @@ func _get_boulder_mat() -> StandardMaterial3D:
 
 func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, tint := Color.WHITE, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
 	# Dropped here, not where spots are picked, so every other plant keeps its place.
-	if _on_roadside_lot(world_tf.origin.x, world_tf.origin.z, 2.0):
+	if _on_roadside_lot(world_tf.origin.x, world_tf.origin.z, 2.0) or RoadSigns.near_post(world_tf.origin.x, world_tf.origin.z):
 		return
 	BeachLife.note(asset_name, world_tf)
 	var eff_cull := cull_dist

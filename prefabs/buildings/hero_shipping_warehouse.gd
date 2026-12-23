@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 7/10 Hero Prefab: Industrial Shipping Warehouse with Open Loading Bays & Mezzanine Catwalk.
 
 func _init() -> void:
-	building_name = "Harbor Freight Warehouse"
+	building_name = "Prime Suspect Logistics"
 	poi_id = "hero_shipping_warehouse"
 	poi_category = "interior"
 	poi_color = Color(0.86, 0.62, 0.24)
@@ -59,6 +59,6 @@ func _build_structure(root: Node3D) -> void:
 				continue
 		Build.add_solid_box(root, csize, cpos, crate_wood)
 
-	_add_sign(root, "FREIGHT WAREHOUSE 07", Vector3(0.0, 7.6, 11.4), 0.0, Color(0.98, 0.72, 0.22), 0.03)
+	SignKit.mount(root, "warehouse", Vector3(0.0, 7.6, 11.25))
 	_add_interior_light(root, Vector3(0.0, 8.2, 0.0), Color(1.0, 0.94, 0.84), 2.2, 28.0)
 	_add_interactable(root, Vector3(-12.6, 5.2, -5.0), "Inspect Freight Manifest (Heist Hook)", "warehouse_manifest", 2.8)

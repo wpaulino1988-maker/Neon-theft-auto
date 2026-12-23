@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 2/10 Hero Prefab: Drive-In 2-Bay Auto Garage with Hydraulic Lift (Driving / Life-Sim ready).
 
 func _init() -> void:
-	building_name = "HKS Power Speed Shop"
+	building_name = "Hiccups Power Speed Shop"
 	poi_id = "speed_shop_apex"
 	poi_category = "garage"
 	poi_color = Color(0.98, 0.44, 0.12)
@@ -96,8 +96,9 @@ func _build_structure(root: Node3D) -> void:
 		Build.add_solid_box(root, Vector3(6.0, 1.0, 0.9), Vector3(4.5, 0.8, -7.1), red_tool)
 	Build.add_solid_box(root, Vector3(2.4, 2.2, 0.8), Vector3(-8.5, 1.4, -7.1), steel)
 
-	var sign_pos := Vector3(0.0, 5.80, 8.45) if has_speed_front else Vector3(0.0, 5.3, 8.35)
-	_add_sign(root, "APEX SYNDICATE SPEED SHOP", sign_pos, 0.0, Color(0.98, 0.44, 0.12), 0.026)
+	var sign_pos := Vector3(0.0, 5.85, 8.28) if has_speed_front else Vector3(0.0, 5.4, 8.32)
+	SignKit.mount(root, "hiccups", sign_pos)
+	SignKit.mount_blade(root, "blade_hiccups", Vector3(10.5, 5.9, 8.2)) # no room for a post at the road
 	_add_interior_light(root, Vector3(-4.0, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.9, 18.0)
 	_add_interior_light(root, Vector3(4.5, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.9, 18.0)
-	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Mod Vehicle — HKS Power", "speed_shop_apex", 5.5)
+	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Mod Vehicle — Hiccups Power", "speed_shop_apex", 5.5)

@@ -39,6 +39,6 @@ func _build_structure(root: Node3D) -> void:
 	Build.put_box(root, Vector3(0.55, 0.05, 6.5), Vector3(-3.0, 7.14, 0.0), blue_glow)
 	Build.put_box(root, Vector3(0.55, 0.05, 6.5), Vector3(3.0, 7.14, 0.0), blue_glow)
 
-	_add_sign(root, "METRO POLICE PRECINCT", Vector3(0.0, 5.5, 9.4), 0.0, Color(0.45, 0.78, 1.0), 0.026)
+	SignKit.mount(root, "police", Vector3(0.0, 5.5, 9.28))
 	_add_interior_light(root, Vector3(0.0, 5.8, 1.5), Color(0.92, 0.96, 1.0), 1.9, 20.0)
 	_add_interactable(root, Vector3(0.0, 1.4, 4.2), "Precinct Desk (Clear Wanted Level)", "precinct_desk", 2.8)

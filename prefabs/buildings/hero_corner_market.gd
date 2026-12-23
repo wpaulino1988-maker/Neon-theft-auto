@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 4/10 Hero Prefab: 24/7 Corner Market / Convenience Store (Life-Sim / Hold-Up ready).
 
 func _init() -> void:
-	building_name = "24/7 Corner Market"
+	building_name = "Publicks"
 	poi_id = "hero_corner_market"
 	poi_category = "shop"
 	poi_color = Color(0.24, 0.88, 0.44)
@@ -50,8 +50,9 @@ func _build_structure(root: Node3D) -> void:
 	# Checkout counter near entrance
 	Build.add_solid_box(root, Vector3(3.6, 1.05, 1.0), Vector3(-4.8, 0.82, 4.5), green)
 
-	var sign_pos := Vector3(0.0, 3.85, 7.35) if has_market_front else Vector3(0.0, 4.2, 9.0)
-	_add_sign(root, "24/7 CORNER MARKET", sign_pos, 0.0, Color(0.32, 1.0, 0.48), 0.024)
+	var sign_pos := Vector3(0.0, 4.05, 7.2) if has_market_front else Vector3(0.0, 4.4, 8.9)
+	SignKit.mount(root, "market", sign_pos)
+	SignKit.mount_blade(root, "blade_market", Vector3(7.7, 6.0, 7.1))
 	_add_interior_light(root, Vector3(0.0, 4.1, 0.0), Color(1.0, 0.98, 0.92), 1.8, 16.0)
 	_add_interactable(root, Vector3(-4.8, 1.4, 3.0), "Browse 24/7 Market Counter", "shop_browse", 2.4)
 	_add_interactable(root, Vector3(-4.8, 1.4, 5.4), "Rob Cash Register", "rob_register", 2.2)

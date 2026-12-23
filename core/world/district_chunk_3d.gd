@@ -110,11 +110,11 @@ func _ensure_expansion_heroes() -> void:
 			_spawn_speed_shop("speed_shop_volt", Vector3(-38.0, 0.0, 28.0), PI)
 		"estates_west":
 			_spawn_speed_shop("speed_shop_veloce", Vector3(-36.0, 0.0, -28.0), 0.0)
-			_spawn_gun_store("hero_gun_store_west", "Ironclad Armory — West", Vector3(34.0, 0.0, 30.0), PI)
+			_spawn_gun_store("hero_gun_store_west", "Bass Pro Shots West", Vector3(34.0, 0.0, 30.0), PI)
 		"airfield":
 			_spawn_speed_shop("speed_shop_outlaws", Vector3(-44.0, 0.0, -40.0), 0.0)
 		"civic_oldtown":
-			_spawn_gun_store("hero_gun_store_east", "Ironclad Armory — East", Vector3(34.0, 0.0, 30.0), PI)
+			_spawn_gun_store("hero_gun_store_east", "Bass Pro Shots East", Vector3(34.0, 0.0, 30.0), PI)
 
 func _spawn_gun_store(p_poi_id: String, p_name: String, local_pos: Vector3, yaw: float) -> void:
 	if get_node_or_null("Hero_" + p_poi_id) != null:

@@ -5,7 +5,7 @@ extends Object
 const CREWS: Array[Dictionary] = [
 	{
 		"shop_id": "speed_shop_apex",
-		"crew_name": "HKS Power",
+		"crew_name": "Hiccups Power",
 		"district_id": "harbor_industrial",
 		"specialty": "engine",
 		"specialty_label": "Twin-Turbo & Heavy Power",
@@ -16,7 +16,7 @@ const CREWS: Array[Dictionary] = [
 	},
 	{
 		"shop_id": "speed_shop_kurogane",
-		"crew_name": "Drift HQ",
+		"crew_name": "Drift HR",
 		"district_id": "arts_neon",
 		"specialty": "handling",
 		"specialty_label": "Drift Angle, Tires & Underglow",
@@ -27,7 +27,7 @@ const CREWS: Array[Dictionary] = [
 	},
 	{
 		"shop_id": "speed_shop_volt",
-		"crew_name": "APEXi",
+		"crew_name": "Apex-ish",
 		"district_id": "downtown",
 		"specialty": "ecu",
 		"specialty_label": "Nitrous Boost & Launch ECU",
@@ -38,7 +38,7 @@ const CREWS: Array[Dictionary] = [
 	},
 	{
 		"shop_id": "speed_shop_veloce",
-		"crew_name": "Cusco",
+		"crew_name": "Cussco",
 		"district_id": "estates_west",
 		"specialty": "brakes",
 		"specialty_label": "Euro Carbon & Ceramic Brakes",
@@ -49,7 +49,7 @@ const CREWS: Array[Dictionary] = [
 	},
 	{
 		"shop_id": "speed_shop_outlaws",
-		"crew_name": "Tein",
+		"crew_name": "Nein Suspension",
 		"district_id": "airfield",
 		"specialty": "armor",
 		"specialty_label": "Track Chassis & Armor Spec",

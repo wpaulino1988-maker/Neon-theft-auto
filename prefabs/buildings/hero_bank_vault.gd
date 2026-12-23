@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 1/10 Hero Prefab: Neoclassical Bank Lobby & Heavy Steel Vault (Heist / Life-Sim ready).
 
 func _init() -> void:
-	building_name = "Metro Reserve Bank"
+	building_name = "Chased Bank"
 	poi_id = "hero_bank_vault"
 	poi_category = "interior"
 	poi_color = Color(0.96, 0.78, 0.22)
@@ -87,11 +87,12 @@ func _build_structure(root: Node3D) -> void:
 		Build.put_box(root, Vector3(1.1, 0.65, 0.75), Vector3(gx, 0.72, -7.8), gold)
 
 	if has_bank_front:
-		_add_sign(root, "METRO RESERVE BANK", Vector3(0.0, 6.95, 12.25), 0.0, Color(0.98, 0.84, 0.35), 0.028)
+		SignKit.mount(root, "bank", Vector3(0.0, 6.95, 12.08)) # over the name cut into the stone
 	else:
 		var frieze := Build.matte(Color(0.10, 0.11, 0.14), 0.72)
 		Build.put_box(root, Vector3(13.6, 1.5, 0.35), Vector3(0.0, 6.4, 11.92), frieze)
-		_add_sign(root, "METRO RESERVE BANK", Vector3(0.0, 6.4, 12.14), 0.0, Color(0.98, 0.84, 0.35), 0.028)
+		SignKit.mount(root, "bank", Vector3(0.0, 6.4, 12.08))
+	SignKit.mount_blade(root, "blade_bank", Vector3(11.3, 6.7, 12.0))
 	_add_interior_light(root, Vector3(0.0, 6.2, 4.0), Color(1.0, 0.94, 0.82), 1.8, 20.0)
 	_add_interior_light(root, Vector3(5.5, 4.4, -6.5), Color(0.85, 0.94, 1.0), 1.5, 12.0)
 	_add_interactable(root, Vector3(6.2, 1.4, -6.4), "Access Bank Vault Terminal", "bank_vault", 2.8)

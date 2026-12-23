@@ -77,31 +77,31 @@ const STATIONS: Array[Dictionary] = [
 const OFFLINE_LINES: Dictionary = {
 	"honey_b": [
 		"Mornin', baby! Honey B on 107.9—y'all pour some coffee and ride smooth with me.",
-		"Paint lookin' a little hot, sugar? Roll through Parkway Foam and Shine.",
+		"Paint lookin' a little hot, sugar? Roll through Mister Meanor.",
 	],
 	"dj_zonk": [
 		"Yooo... wait, is my mic on? Bro, I can literally hear the color purple right now—let's get wobbly!",
-		"Yo, straight roads are a government psy-op, bro. Hit Drift HQ on the Strip!",
+		"Yo, straight roads are a government psy-op, bro. Hit Drift HR on the Strip!",
 	],
 	"rex_calder": [
-		"Wake up, sheep! Rex Calder on Metro Talk 92.3—I have the Harbor Freight documents right here!",
-		"STOP THE TAPE! Yeah dude, they're laughing while Metro Reserve Bank prints Monopoly money!",
+		"Wake up, sheep! Rex Calder on Metro Talk 92.3—I have the Prime Suspect documents right here!",
+		"STOP THE TAPE! Yeah dude, they're laughing while Chased Bank prints Monopoly money!",
 	],
 	"axel_vance": [
 		"Crank it past eleven, maniacs! Axel Vance on Voltage 104.3!",
-		"Tein Speed Shop—if you want a quiet muffler, go buy a bicycle.",
+		"Nein Suspension—if you want a quiet muffler, go buy a bicycle.",
 	],
 	"boone_walker": [
 		"Well howdy, highway haulers. Boone Walker on Outlaw 98.5, keeping you company to the coast.",
-		"Dockworker Diesel and Gas in the Harbor—fuel up and don't ask how old the coffee is.",
+		"Taxaco in the Harbor—fuel up and don't ask how old the coffee is.",
 	],
 	"don_paco": [
 		"Buenas noches, mi gente! Don Paco live on Calor 96.7—a gozar, familia!",
-		"Parkway Foam and Shine! Five dollars washes off the dirt and the policía—y fuera!",
+		"Mister Meanor! Five dollars washes off the dirt and the policía—y fuera!",
 	],
 	"ras_judah": [
 		"Bless up, massive and crew. Ras Judah pon Zion 101.1 sending irie vibrations. One Love.",
-		"Salt-Spray Auto Wash on the coast—rinse off Babylon right off your bumper, seen?",
+		"Mister Meanor on the coast—rinse off Babylon right off your bumper, seen?",
 	],
 }
 

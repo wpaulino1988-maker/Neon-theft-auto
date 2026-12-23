@@ -160,8 +160,8 @@ func _audit_live_car_mod_state() -> void:
 			"Negative perf_stage clamps to 0, zero alpha hides underglow, and get_mod_state preserves snapshot")
 
 	# Shops named after drift and tuning brands (Will, 2026-12-21); shop ids stay the same.
-	var want := {"speed_shop_kurogane": "Drift HQ", "speed_shop_apex": "HKS Power", "speed_shop_volt": "APEXi",
-		"speed_shop_veloce": "Cusco", "speed_shop_outlaws": "Tein"}
+	var want := {"speed_shop_kurogane": "Drift HR", "speed_shop_apex": "Hiccups Power", "speed_shop_volt": "Apex-ish",
+		"speed_shop_veloce": "Cussco", "speed_shop_outlaws": "Nein Suspension"}
 	for sid: String in want:
 		_check(str(CrewCatalog.get_crew_def(sid).get("crew_name", "")) == str(want[sid]), "%s is named %s" % [sid, want[sid]])
 

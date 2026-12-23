@@ -37,7 +37,7 @@ func _ready() -> void:
 
 	var side := NeonUi.sign_wall(root, NeonText.new("GUNS", 92, NeonUi.NEON, 2), 0.245, 38)
 	side.add_theme_constant_override("separation", 4)
-	side.add_child(NeonUi.label("Ironclad Armory", NeonUi.FACE_SHOUT, 26, NeonUi.CYAN))
+	side.add_child(NeonUi.label("Bass Pro Shots", NeonUi.FACE_SHOUT, 26, NeonUi.CYAN))
 	_cat_list = _rack(17)
 	_cat_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_cat_list.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_SHOUT))

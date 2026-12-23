@@ -7,22 +7,22 @@ extends Node3D
 
 # [id, name, kind (0=Gas,1=Wash,2=Store,3=Pit), x, z, color_hex]
 const ROADSIDE_STOPS := [
-	["stop_gas_northgate", "Northgate Fuel & Mart", 0, 58.0, -585.0, 0xFF8822],
-	["stop_pit_foothill", "Summit Foothill Pit Stop", 3, -227.0, -508.0, 0x33B5FF],
-	["stop_gas_lookout", "Highlands Overlook Gas", 0, -590.0, -288.0, 0xFF8822],
-	["stop_store_westgate", "Westgate Liquor & Lotto", 2, -719.0, -107.0, 0xFF3366],
-	["stop_wash_canyon", "Canyon Dust Jet Wash", 1, -680.0, 140.0, 0x22EEFF],
-	["stop_pit_tarmac", "Runway Approach Pit Stop", 3, -365.0, 344.0, 0x33B5FF],
-	["stop_gas_bridgeview", "Bridgeview River Gas", 0, -220.0, -145.0, 0xFF8822],
-	["stop_store_pawn", "Southside Cash & Pawn", 2, -175.0, 175.0, 0xFF3366],
-	["stop_pit_junction", "Crossroads Service Bay", 3, 155.0, 340.0, 0x33B5FF],
-	["stop_gas_dockside", "Dockworker Diesel & Gas", 0, -175.0, 622.0, 0xFF8822],
-	["stop_wash_bayfront", "Salt-Spray Auto Wash", 1, 175.0, 548.0, 0x22EEFF],
-	["stop_store_surf", "Tidewater QuickStop", 2, 655.0, 410.0, 0xFF3366],
-	["stop_gas_eastgate", "Eastgate Highway Fuel", 0, 726.0, 228.0, 0xFF8822], # beside the coastal ring since eastgate_ring_link was removed
-	["stop_pit_bluffs", "East Bluff Rest & Repair", 3, 846.0, -54.0, 0x33B5FF],
-	["stop_store_neon", "Afterhours Neon Liquor", 2, 535.0, -310.0, 0xFF3366],
-	["stop_wash_parkway", "Parkway Foam & Shine", 1, 255.0, -395.0, 0x22EEFF],
+	["stop_gas_northgate", "Taxaco Northgate", 0, 58.0, -585.0, 0xFF8822],
+	["stop_pit_foothill", "Iffy Lube Foothill", 3, -227.0, -508.0, 0x33B5FF],
+	["stop_gas_lookout", "Taxaco Overlook", 0, -590.0, -288.0, 0xFF8822],
+	["stop_store_westgate", "Totaled Wine", 2, -719.0, -107.0, 0xFF3366],
+	["stop_wash_canyon", "Mister Meanor Canyon", 1, -680.0, 140.0, 0x22EEFF],
+	["stop_pit_tarmac", "Iffy Lube Runway", 3, -365.0, 344.0, 0x33B5FF],
+	["stop_gas_bridgeview", "Taxaco Bridgeview", 0, -220.0, -145.0, 0xFF8822],
+	["stop_store_pawn", "Sleazy Pawn", 2, -175.0, 175.0, 0xFF3366],
+	["stop_pit_junction", "Iffy Lube Crossroads", 3, 155.0, 340.0, 0x33B5FF],
+	["stop_gas_dockside", "Taxaco Dockside", 0, -175.0, 622.0, 0xFF8822],
+	["stop_wash_bayfront", "Mister Meanor Bayfront", 1, 175.0, 548.0, 0x22EEFF],
+	["stop_store_surf", "Six-Twelve", 2, 655.0, 410.0, 0xFF3366],
+	["stop_gas_eastgate", "Taxaco Eastgate", 0, 726.0, 228.0, 0xFF8822], # beside the coastal ring since eastgate_ring_link was removed
+	["stop_pit_bluffs", "Iffy Lube East Bluff", 3, 846.0, -54.0, 0x33B5FF],
+	["stop_store_neon", "ABV Liquors", 2, 535.0, -310.0, 0xFF3366],
+	["stop_wash_parkway", "Mister Meanor Parkway", 1, 255.0, -395.0, 0x22EEFF],
 ]
 
 const STOP_SETBACK_M := 14.0
@@ -39,6 +39,8 @@ func _ready() -> void:
 			if ch is DistrictChunk3D and (ch as DistrictChunk3D).architectural_style == "highlands":
 				(ch as DistrictChunk3D).rebuild()
 	_build_roadside_stops()
+	if not Engine.is_editor_hint():
+		RoadSigns.build.call_deferred(self, _sample_y) # once the ground is cut for the roads
 	_build_coastal_landmarks()
 	_build_world_biome()
 	if not Engine.is_editor_hint():

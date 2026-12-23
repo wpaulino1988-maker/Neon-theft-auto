@@ -15,6 +15,7 @@ const BY_WORD := [
 	["armory", Pic.GUNS], ["gun", Pic.GUNS], ["police", Pic.POLICE], ["precinct", Pic.POLICE], ["diner", Pic.FOOD], ["lounge", Pic.CLUB], ["club", Pic.CLUB],
 	["warehouse", Pic.WAREHOUSE], ["gas", Pic.GAS], ["fuel", Pic.GAS], ["marina", Pic.MARINA], ["dock", Pic.MARINA], ["villa", Pic.HOUSE], ["safehouse", Pic.HOUSE], ["hangar", Pic.PLANE], ["airfield", Pic.PLANE],
 	["motorsport", Pic.RACE], ["wash", Pic.WASH], ["foam", Pic.WASH], ["liquor", Pic.LIQUOR], ["pawn", Pic.PAWN], ["pit stop", Pic.PIT], ["repair", Pic.PIT], ["service", Pic.PIT],
+	["wine", Pic.LIQUOR], ["stop_pit", Pic.PIT], ["stop_store", Pic.STORE], ["boat_shop", Pic.MARINA],
 	["market", Pic.STORE], ["quickstop", Pic.STORE], ["park", Pic.PARK], ["overlook", Pic.LOOKOUT], ["skywalk", Pic.LOOKOUT],
 ]
 ## The legend, and the order in which places get their names when there isn't room for all.

@@ -32,7 +32,7 @@ func _build_structure(root: Node3D) -> void:
 
 	_near_root = null
 
-	_add_sign(root, "IRONCLAD ARMORY", Vector3(0.0, 4.3, 7.35), 0.0, Color(0.98, 0.32, 0.28), 0.028)
+	SignKit.mount(root, "guns", Vector3(0.0, 4.55, 7.22))
 	_add_interior_light(root, Vector3(0.0, 4.3, -1.5), Color(1.0, 0.92, 0.85), 1.8, 16.0)
 	_add_interactable(root, Vector3(0.0, 1.4, -1.8), "Browse " + building_name, "gun_store", 3.2)
 

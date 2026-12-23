@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 10/10 Hero Prefab: Neon Nightclub & Lounge with Glowing Dancefloor, Bar & DJ Stage.
 
 func _init() -> void:
-	building_name = "Pulse Neon Lounge"
+	building_name = "Liver"
 	poi_id = "hero_nightclub_lounge"
 	poi_category = "interior"
 	poi_color = Color(0.96, 0.24, 0.82)
@@ -64,7 +64,7 @@ func _build_structure(root: Node3D) -> void:
 	# Cocktail bar along east wall
 	Build.add_solid_box(root, Vector3(1.2, 1.1, 10.0), Vector3(8.2, 0.88, 0.0), velvet)
 
-	_add_sign(root, "PULSE NEON LOUNGE", Vector3(0.0, 5.0, 10.35), 0.0, Color(1.0, 0.32, 0.85), 0.028)
+	SignKit.mount(root, "club", Vector3(0.0, 5.05, 10.22))
 	_add_interior_light(root, Vector3(-4.0, 5.4, 0.0), Color(0.98, 0.26, 0.82), 2.2, 18.0)
 	_add_interior_light(root, Vector3(4.0, 5.4, -2.0), Color(0.18, 0.90, 1.0), 2.2, 18.0)
 	_add_interactable(root, Vector3(0.0, 1.9, -4.6), "DJ Booth & Lounge Controls", "club_dj", 2.8)

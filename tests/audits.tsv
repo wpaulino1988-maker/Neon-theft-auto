@@ -73,6 +73,7 @@ road_drop_rail_audit	area	roads	Guard rails at every drop
 road_graph_audit	area	roads traffic	Every place can be reached by road
 road_surface_audit	area	roads	No steps, gaps or bumps in the road surface
 roadside_drive_audit	area	roads city	Driveways to the 16 roadside stops
+road_sign_audit	area	city roads nature	Shop signs, store road signs and billboards: every letter whole, clear of roads, doors and trees, facing the traffic
 sidewalk_level_audit	area	roads city foot	Pavements meet the ground
 coastal_spur_audit	area	roads nature	Coast roads end on dry land
 roadside_look_audit	area	city graphics	Pit stops and car washes aren't black or bare

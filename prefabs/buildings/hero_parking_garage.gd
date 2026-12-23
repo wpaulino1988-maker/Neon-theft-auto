@@ -6,7 +6,7 @@ extends HeroBuildingBase
 var _near_root: Node3D = null
 
 func _init() -> void:
-	building_name = "Central Ramp Garage"
+	building_name = "Park 'n Cry Garage"
 	poi_id = "hero_parking_garage"
 	poi_category = "garage"
 	poi_color = Color(0.32, 0.78, 0.95)
@@ -69,11 +69,12 @@ func _build_structure(root: Node3D) -> void:
 
 	# Outward-facing neon signs on dark backing plates (front/south + back/west)
 	Build.put_box(root, Vector3(11.4, 1.4, 0.28), Vector3(-4.0, 3.65, 11.12), sign_back)
-	_add_sign(root, "CENTRAL PARKING", Vector3(-4.0, 3.65, 11.30), 0.0, Color(0.28, 0.90, 1.0), 0.026)
+	SignKit.mount(root, "parking", Vector3(-4.0, 3.65, 11.26), 0.0)
 	Build.put_box(root, Vector3(11.4, 1.4, 0.28), Vector3(-4.0, 3.65, -11.12), sign_back)
-	_add_sign(root, "CENTRAL PARKING", Vector3(-4.0, 3.65, -11.30), PI, Color(0.28, 0.90, 1.0), 0.026)
+	SignKit.mount(root, "parking", Vector3(-4.0, 3.65, -11.26), PI)
 	Build.put_box(root, Vector3(0.28, 1.4, 11.4), Vector3(-15.12, 3.65, 0.0), sign_back)
-	_add_sign(root, "CENTRAL PARKING", Vector3(-15.30, 3.65, 0.0), -PI * 0.5, Color(0.28, 0.90, 1.0), 0.026)
+	SignKit.mount(root, "parking", Vector3(-15.26, 3.65, 0.0), -PI * 0.5)
+	SignKit.mount_blade(root, "blade_parking", Vector3(14.4, 5.4, 11.0))
 	_add_interior_light(root, Vector3(-4.0, 3.5, 0.0), Color(0.95, 0.96, 1.0), 1.6, 20.0)
 	_add_interior_light(root, Vector3(-4.0, 7.6, 0.0), Color(0.95, 0.96, 1.0), 1.6, 20.0)
 

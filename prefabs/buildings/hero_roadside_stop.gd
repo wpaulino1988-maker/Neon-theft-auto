@@ -129,8 +129,8 @@ func _build_gas_station(root: Node3D) -> void:
 
 	_add_interactable(root, Vector3(2.8, 1.3, -4.5), "Grab Snacks (Restore Health)", "heal", 2.2)
 	_add_interactable(root, Vector3(-3.0, 1.3, -3.7), "Rob Mini-Mart Register", "rob_register", 2.4)
-	var sign_pos := Vector3(0.0, 4.86, 7.75) if has_coastal else Vector3(0.0, 4.8, 7.65)
-	_add_sign(root, building_name.to_upper(), sign_pos, 0.0, accent_color, 0.024)
+	# over the canopy's own lettering when the detailed model is there
+	SignKit.mount(root, "gas", Vector3(0.0, 5.05, 7.70) if has_coastal else Vector3(0.0, 4.95, 7.58))
 	_add_interior_light(root, Vector3(0.0, 4.1, 3.5), Color(1.0, 0.94, 0.82), 2.0, 18.0)
 
 func _build_car_wash(root: Node3D) -> void:
@@ -166,13 +166,14 @@ func _build_car_wash(root: Node3D) -> void:
 	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Drive-Thru Jet Wash (Repair & -1★)", "car_wash", 5.2)
 	# The name and the offer on both long sides; one sign facing one way read backwards or not at
 	# all from the other side.
-	var sign_y := 4.35 if has_coastal else 4.9
-	var sign_z := 4.16 if has_coastal else 4.1
-	var offer_z := 4.16 if has_coastal else 4.02
+	var sign_y := 4.72 if has_coastal else 4.95
+	var sign_z := 4.08 if has_coastal else 4.02
 	for side: float in [1.0, -1.0]:
 		var rot := 0.0 if side > 0.0 else PI
-		_add_sign(root, building_name.to_upper(), Vector3(0.0, sign_y, side * sign_z), rot, accent_color, 0.025)
-		_add_sign(root, "JET WASH  -1★ HEAT", Vector3(0.0, 3.35, side * offer_z), rot, Color(0.95, 0.97, 1.0), 0.018)
+		SignKit.mount(root, "wash", Vector3(0.0, sign_y, side * sign_z), rot)
+		SignKit.mount(root, "wash_offer", Vector3(0.6, 3.42, side * sign_z), rot)
+		if has_coastal: # over the old name at both ends of the tunnel
+			SignKit.mount(root, "wash_end", Vector3(side * 6.80, 4.31, 0.0), side * PI * 0.5)
 	_add_interior_light(root, Vector3(0.0, 4.1, 0.0), Color(0.55, 0.92, 1.0), 2.2, 18.0)
 
 func _build_robbable_store(root: Node3D) -> void:
@@ -198,7 +199,7 @@ func _build_robbable_store(root: Node3D) -> void:
 	clerk.position = Vector3(0.0, 0.28, -6.1)
 	root.add_child(clerk)
 	_add_interactable(root, Vector3(0.0, 1.3, -4.2), "Grab Register Cash (Instant Hold-Up)", "rob_register", 2.6)
-	_add_sign(root, building_name.to_upper(), Vector3(0.0, 4.45, 4.05), 0.0, accent_color, 0.024)
+	SignKit.mount(root, str(SignKit.STORE_SIGNS.get(poi_id, "six")), Vector3(0.0, 4.72, 4.0))
 	_add_interior_light(root, Vector3(0.0, 3.9, -2.0), Color(1.0, 0.92, 0.84), 1.9, 16.0)
 
 func _build_pit_stop(root: Node3D) -> void:
@@ -248,6 +249,5 @@ func _build_pit_stop(root: Node3D) -> void:
 
 	_add_interactable(root, Vector3(-2.5, 1.3, -4.8), "Vending & First-Aid (Restore Health)", "heal", 2.2)
 	_add_interactable(root, Vector3(0.0, 1.3, 3.2), "Highway Pit Stop — Full Repair", "pit_service", 4.8)
-	var sign_pos := Vector3(0.0, 4.5, 2.45) if has_coastal else Vector3(0.0, 4.95, 2.35)
-	_add_sign(root, building_name.to_upper(), sign_pos, 0.0, accent_color, 0.024)
+	SignKit.mount(root, "pit", Vector3(0.0, 4.92, 2.32) if has_coastal else Vector3(0.0, 5.2, 2.30))
 	_add_interior_light(root, Vector3(0.0, 4.1, -1.5), Color(0.88, 0.95, 1.0), 2.1, 18.0)

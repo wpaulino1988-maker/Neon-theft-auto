@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## Parameterized Underground Race-Team Speed Shop Prefab.
 
 @export var shop_id := "speed_shop_kurogane"
-@export var crew_name := "Drift HQ"
+@export var crew_name := "Drift HR"
 @export var theme_color := Color(0.96, 0.18, 0.78)
 @export var showcase_model_id := "toyota_ae86"
 @export var showcase_wheel_glb := "res://assets/vehicles/wheels/pack/wheel_03.glb"
@@ -106,8 +106,10 @@ func _build_structure(root: Node3D) -> void:
 
 	_near_root = null
 
-	var sign_pos := Vector3(0.0, 5.80, 8.45) if has_speed_front else Vector3(0.0, 5.2, 8.4)
-	_add_sign(root, crew_name.to_upper() + " SPEED SHOP", sign_pos, 0.0, theme_color, 0.026)
+	var sign_pos := Vector3(0.0, 5.85, 8.28) if has_speed_front else Vector3(0.0, 5.45, 8.38)
+	SignKit.mount(root, str(SignKit.CREW_SIGNS.get(shop_id, "hiccups")), sign_pos)
+	if SignKit.CREW_BLADES.has(shop_id): # no room for a post at the road
+		SignKit.mount_blade(root, str(SignKit.CREW_BLADES[shop_id]), Vector3(10.5, 5.9, 8.2))
 	_add_interior_light(root, Vector3(-4.0, 5.2, 0.0), theme_color, 1.8, 18.0)
 	_add_interior_light(root, Vector3(4.5, 5.2, 0.0), Color(0.95, 0.98, 1.0), 1.8, 18.0)
 	_add_interactable(root, Vector3(0.0, 1.4, 0.0), "Mod Vehicle — " + crew_name, shop_id, 5.5)

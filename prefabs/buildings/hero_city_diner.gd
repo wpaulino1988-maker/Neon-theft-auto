@@ -4,7 +4,7 @@ extends HeroBuildingBase
 ## 5/10 Hero Prefab: Retro Chrome & Teal City Diner (Life-Sim / Rest & Heal spot).
 
 func _init() -> void:
-	building_name = "Starlight City Diner"
+	building_name = "Denial's"
 	poi_id = "hero_city_diner"
 	poi_category = "shop"
 	poi_color = Color(0.98, 0.35, 0.42)
@@ -70,6 +70,7 @@ func _build_structure(root: Node3D) -> void:
 		Build.add_solid_box(root, Vector3(1.8, 1.05, 0.55), Vector3(bx, 0.82, 2.45), booth_red)
 		Build.add_solid_box(root, Vector3(1.8, 1.05, 0.55), Vector3(bx, 0.82, 4.55), booth_red)
 
-	_add_sign(root, "STARLIGHT DINER", Vector3(0.0, 5.2, 6.4), 0.0, Color(1.0, 0.42, 0.52), 0.026)
+	SignKit.mount(root, "diner", Vector3(0.0, 5.55, 6.28))
+	SignKit.mount_blade(root, "blade_diner", Vector3(8.6, 5.7, 6.15))
 	_add_interior_light(root, Vector3(0.0, 3.9, 0.0), Color(1.0, 0.90, 0.78), 1.8, 16.0)
 	_add_interactable(root, Vector3(0.0, 1.4, -0.4), "Order Meal at Diner Counter (Heal)", "diner_eat", 2.6)
