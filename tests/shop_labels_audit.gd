@@ -35,7 +35,7 @@ func _ready() -> void:
 	_check(not raw, "no category label shows raw class words")
 	var unnamed := false
 	for w: Dictionary in WeaponDB.weapons_in_category("extra_firearms"):
-		unnamed = unnamed or not WeaponDB.EXTRA_NAMES.has(str(w["id"]))
+		unnamed = unnamed or not WeaponNames.OF.has(str(w["id"]))
 	_check(not unnamed, "the extra guns have proper names")
 	var SpeedShop := load("res://modules/garage/speed_shop_menu.gd")
 	_check(SpeedShop.rim_label("wheel_07") == "Rim Style 7", "rims read as 'Rim Style 7'")

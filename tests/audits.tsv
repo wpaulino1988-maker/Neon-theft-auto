@@ -107,6 +107,7 @@ paving_drive_low_audit	area	city roads cars	The same drive on Low
 paving_drive_audit	area	city roads cars	Cars roll from the road onto the paving without a ditch or a jolt
 menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting
 shop_labels_audit	area	menus	Shop categories read as proper names
+weapon_names_audit	area	menus	Every weapon has its own funny name in the gun store and on screen, no real maker, model or caliber shows
 save_load_audit	area	saves	Saving and loading puts you back where you were
 player_economy_audit	area	saves	A broken save never eats your money
 demo_slice_audit	area	demo	The demo starts and its goals tick off

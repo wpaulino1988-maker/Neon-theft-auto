@@ -488,7 +488,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.028, 0.46)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.028, 2.4)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
-		# Downtown boulevard planters, palms/trees, benches, modern streetlamps & bus shelters
+		# Downtown boulevard planters, leafy trees, benches, modern streetlamps & bus shelters
 		# (all strictly cleared >= road_half_w + 2.5m from every RoadSpline3D edge)
 		var soil_mat := Build.matte(Color(0.14, 0.11, 0.08), 0.96)
 		var planter_mat := Build.facade(Color(0.46, 0.48, 0.52), "concrete")
@@ -516,10 +516,8 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.05, 0.0)).scaled_local(Vector3(2.0, 1.0, 2.0)), empty_mats, planter_mat, 115.0 if chunk._low_quality else 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 80.0 if chunk._low_quality else 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 							chunk._push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.32, 0.54, 0.25)).scaled_local(Vector3.ONE * 0.68), 130.0)
-							var palm_asset := "palm_tree_curved" if (t_idx + p_idx) % 3 == 0 else "palm_tree_tall"
-							if (t_idx + p_idx) % 4 == 2:
-								palm_asset = "urban_tree_broadleaf"
-							chunk._push_world_prop(palm_asset, Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 280.0)
+							# Will, 2026-12-23: leafy trees, as Manhattan has them. The palms belong to South Beach and the Estates.
+							chunk._push_world_prop("urban_tree_broadleaf", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 280.0)
 							if t_idx % 2 == 1 and not (t_idx == 1 and is_ew):
 								# On the walk's paved back strip (10.05-11.10), seat toward the road. They used to
 								# stand at lateral 12.65 on bare ground, floating 0.3-0.5 m at the slab's height.

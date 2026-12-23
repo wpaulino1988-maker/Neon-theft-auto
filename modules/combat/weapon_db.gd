@@ -20,13 +20,13 @@ static func _ensure_loaded() -> void:
 	_categories.clear()
 
 	_add_entry({
-		"id": "fists", "name": "Unarmed", "class": "melee", "slot_category": "melee",
+		"id": "fists", "name": WeaponNames.of("fists"), "class": "melee", "slot_category": "melee",
 		"caliber_id": "none", "damage": 20.0, "rpm": 140.0, "range": 2.4, "pellets": 1,
 		"spread": 0.0, "auto": false, "mag_size": 0, "reload_sec": 0.0, "zoom_fov": 0.0,
 		"price": 0, "ammo_price": 0, "sfx": "punch", "glb": "", "sfx_close": "", "muzzle_profile": "",
 	})
 	_add_entry({
-		"id": "frag_grenade", "name": "M406 Frag Grenade", "class": "ordnance", "slot_category": "ordnance",
+		"id": "frag_grenade", "name": WeaponNames.of("frag_grenade"), "class": "ordnance", "slot_category": "ordnance",
 		"caliber_id": "40x46mm_he", "damage": 125.0, "rpm": 55.0, "range": 42.0, "pellets": 1,
 		"spread": 0.015, "auto": false, "mag_size": 3, "reload_sec": 1.2, "zoom_fov": 0.0,
 		"blast_radius": 7.5, "price": 350, "ammo_price": 180, "sfx": "explosion",
@@ -46,7 +46,7 @@ static func _ensure_loaded() -> void:
 				var cols := line.split("\t")
 				if cols.size() >= 8:
 					var wid := cols[0]
-					var wname := cols[1]
+					var wname := WeaponNames.of(wid, "Nameless Import") # the index has the real name
 					var wcls := cols[2]
 					var cal := cols[3]
 					var feed := cols[4]
@@ -72,7 +72,7 @@ static func _ensure_loaded() -> void:
 					var wcls := "firearms_pistols_iconic_modern" if "pistol" in wid else ("firearms_shotguns_exotic_sporting" if "shotgun" in wid else "firearms_rifles_assault_iconic")
 					var sfx_id := "pistol_9x19_ppq_close" if "pistol" in wid else ("shotgun_12ga_nova_close" if "shotgun" in wid else "rifle_556x45_ar15_close")
 					var mf := "mf_pistol_compact" if "pistol" in wid else ("mf_shotgun_12ga" if "shotgun" in wid else "mf_rifle_flash_hider_a2")
-					var wname := str(EXTRA_NAMES.get(wid, wid.replace("gun_", "").replace("_", " ").capitalize()))
+					var wname := WeaponNames.of(wid, "Nameless Import")
 					_add_entry(_build_stats(wid, wname, wcls, "custom", "double_stack", mf, sfx_id, cols[5], "extra_firearms"))
 
 static func _add_entry(d: Dictionary) -> void:
@@ -191,14 +191,6 @@ const CATEGORY_LABELS := {
 	"firearms_snipers_modern_heavy": "Sniper Rifles",
 	"firearms_lmgs_heavy_machineguns": "Machine Guns",
 	"firearms_launchers_heavy_ordnance": "Launchers",
-}
-## Names for the five extra guns, whose index gives only an id.
-const EXTRA_NAMES := {
-	"gun_pistol_9mm_extra": "9mm Service Pistol",
-	"gun_pistol_type64_compact": "Type 64 Compact Pistol",
-	"gun_rifle_ar15_anime": "AR-15 Custom Rifle",
-	"gun_shotgun_double_barrel": "Double-Barrel Shotgun",
-	"gun_shotgun_single_barrel": "Single-Barrel Shotgun",
 }
 
 

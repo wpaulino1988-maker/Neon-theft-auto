@@ -214,7 +214,7 @@ func _update_preview_and_details() -> void:
 	(_facts["Damage"] as Label).text = "%.0f" % float(_sel_weapon.get("damage", 20.0))
 	(_facts["Shots a minute"] as Label).text = "%.0f" % float(_sel_weapon.get("rpm", 300.0))
 	(_facts["Magazine"] as Label).text = str(int(_sel_weapon.get("mag_size", 15)))
-	_info_lbl.text = "Takes %s.  You carry %d rounds for it and %s." % [str(_sel_weapon.get("caliber_id", "")).replace("_", " "), reserve, cash_str]
+	_info_lbl.text = "%s\nTakes %s.  You carry %d for it and %s." % [WeaponNames.line(wid), WeaponNames.ammo(cat), reserve, cash_str]
 	if owned:
 		_buy_btn.text = "Take it with you"
 	else:

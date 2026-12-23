@@ -4,6 +4,17 @@ extends Node
 ## demo's first view: the trees there were skipped by the 36 m clearance that keeps generated
 ## buildings away from hero buildings (the parking garage at (38, 30)). Trees need far less.
 ## Every tree must still stand in the open: nothing solid above its planter.
+## Will, 2026-12-23: leafy trees instead of palms Downtown.
+
+
+class Planted extends DistrictBatchHelper:
+	var trees := {}
+
+	func push_world_prop(chunk: DistrictChunk3D, asset_name: String, local_tf: Transform3D, cull_dist: float, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
+		if "_tree" in asset_name:
+			trees[asset_name] = int(trees.get(asset_name, 0)) + 1
+		super.push_world_prop(chunk, asset_name, local_tf, cull_dist, lamp_color)
+
 
 var _failures := 0
 var _checks := 0
@@ -43,6 +54,11 @@ func _ready() -> void:
 	_check(total >= 8, "Downtown has street trees (%d)" % total)
 	_check(avenue_east >= 2, "trees line the avenue's east side by the parking garage (%d)" % avenue_east)
 	_check(covered.is_empty(), "every street tree stands in the open (%d under something: %s)" % [covered.size(), ", ".join(covered.slice(0, 6))])
+	var downtown := world.get_node("Districts/DistrictDowntown") as DistrictChunk3D
+	var planted := Planted.new()
+	downtown._batch = planted
+	downtown.rebuild()
+	_check(planted.trees.keys() == ["urban_tree_broadleaf"] and planted.trees["urban_tree_broadleaf"] >= total, "Downtown has only leafy trees: %s" % str(planted.trees))
 	print("%s street_tree_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks (%d trees, %d on the avenue east side)" % [_checks, total, avenue_east] if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
 	get_tree().quit(1 if _failures > 0 else 0)
