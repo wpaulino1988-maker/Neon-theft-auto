@@ -44,6 +44,7 @@ These replace the AJ Labs pack, which is also computer-generated.
 | Slot | Attached to | Search terms | Length |
 |---|---|---|---|
 | waterfall_loop | Each waterfall | waterfall close loop, waterfall ambience | 30 s to 1 min |
+| edge_fall_wind | Falling off the edge of the world (silent until there is one) | falling wind loop, skydive wind rush | 10 to 20 s |
 | cave_interior_loop | Inside caves and tunnels | cave ambience drips loop, tunnel room tone | 30 s to 1 min |
 | wet_tire_loop | Your vehicle on wet roads | car tires wet road loop, tire spray rain driving | 20 to 40 s |
 | gravel_tire_loop | Your vehicle on dirt, sand, gravel | car tires gravel loop, driving on gravel road | 20 to 40 s |
@@ -75,6 +76,7 @@ These replace the AJ Labs pack, which is also computer-generated.
 | Slot | How many | Attached to | Search terms | Length |
 |---|---|---|---|---|
 | splash | 3 different | Your vehicle's tyres in puddles | car driving through puddle splash, water splash tire | 0.5 to 2 s |
+| boat_splashdown | 1 | A boat landing off the jetty after the fall (uses splash, pitched down, until then) | big water splash heavy object, boat slam into water | 1 to 3 s |
 
 ## 7. Extra: animals already in the game
 

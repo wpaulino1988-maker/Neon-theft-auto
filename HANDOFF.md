@@ -2,6 +2,16 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
+## Resume here: Edge of the World (2026-12-22, branch `feat/edge-of-the-world`, not on main)
+
+- **What it is:** the sea is a disc that ends in a waterfall at 2,400 m. Three joke signs, a bait shop, and three falls picked by your speed over the lip, then back to the jetty with a bill. Design and plan: `docs/superpowers/specs/2026-12-22-edge-of-the-world-design.md`, `docs/superpowers/plans/2026-12-22-edge-of-the-world.md`.
+- **Why a branch:** other sessions were on main, so Will chose a separate copy (`C:\Dev\nta-edge`), a one-time exception. `nta-coastal-integration` also changes `watercraft_vehicle.gd` (hull models, a different part of the file): merge with care.
+- **Where things are:** numbers in `EdgeMath` (speeds, bill, current); the falls in `EdgeFallPath`; the stars and turtle in `EdgeFallStage`; what stands there in `EdgeScenery`; running it all in `EdgeModule` (`modules/edge/`).
+- **Models:** Will's set, prepared in Blender (one mesh each, the turtle's eyes and flippers on their own pivots), in `assets/props_world/edge_set/`; sources in `C:\Dev\Coastal-Models\Edge-of-the-World\Game`. Only on Will's PC until he runs `tools\sync_assets.cmd Push`. Without them the sea just ends and the falls still work.
+- **Do not break:** the game loads only `edge_set`. The originals are dozens of small meshes each and gave 518 `VkResult -10` errors on Medium. A save made in mid-fall must put the player on the jetty.
+- **Checked:** `edge_of_world_audit`; all three falls filmed in the real window on Low; scenery on Low and Medium.
+- **Not checked:** frame rate at the lip and in the fall (the laptop was busy), a fall at night, and Will hasn't played it. `assets/props_world/edge_of_world/` is an unused first import that can be deleted.
+
 ## Resume here: NPC agent (2026-12-22, 22:15Z, wrapped up on Will's word)
 
 - **Last commits:** 09eaa72 notes, efec024 (UNDER check), b495431 (stuck cruiser fix), cecc6ad (grade breaks to 3). Nothing uncommitted on main.
@@ -17,10 +27,10 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## Resume here: PC session, now lead dev for driving, camera, boats and the demo (2026-12-22, 22:25Z)
 
-- **Done and on main:** the 10 m speedboat (Will's own look, 100 mph), boarding from the dock, Harbor Skiff and rowboat moored in place of the block jetski and Mini-Sub, a current near the end of the ocean. Sand and Service Bay wall: Will says "both look good".
+- **Done and on main:** the 10 m speedboat (Will's own look, 100 mph), boarding from the dock, Harbor Skiff and rowboat moored in place of the block jetski and Mini-Sub. (The current that held boats back at the end of the ocean gave way to the edge of the world, above.) Sand and Service Bay wall: Will says "both look good".
 - **Checked in the real window on Low:** board all three from the dock, drive, turn, dock (20 s), demo ending card, sea edge; about 140 FPS out there. Real saves untouched.
 - **In the middle of:** nothing. No uncommitted code.
-- **Waiting for Will:** how the boat feels at 100 mph (`HullForces.SPEEDBOAT_*`); whether the rowboat should be slower (it still does 45 mph); his "edge of the world" idea for the end of the sea (waterfall into the stars, joke signs, bait shop, rescue back to the jetty): only an idea, nothing built.
+- **Waiting for Will:** how the boat feels at 100 mph (`HullForces.SPEEDBOAT_*`); whether the rowboat should be slower (it still does 45 mph).
 - **Models:** Will is having the jet ski, mini-sub, street lamps, traffic lights, beach set, benches, bins, hydrants, trees and palms remade with another tool. Don't start on those; approved ones get hooked up here.
 - **Model files stay out of Git:** `assets/vehicles/boats/speedboat/body.glb` exists only on Will's PC until he syncs assets to Drive (`tools\sync_assets.cmd Push`). Its Blender build script is `C:\Dev\nta-speedboat\build_boat.py`.
 - The Offshore Trawler can't be moored: it is scaled to 22 m and floats 5 m under, tilted.
@@ -35,7 +45,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - Car reverse top speed: `CarVehicle.REVERSE_MAX_MPS` 8.33 (30 km/h, Will's pick).
 - Bikes: `core/vehicles/bike_vehicle.gd` `MAX_CORNER_ACCEL` 7.0, steer rates 14 and 10 in `apply_pawn_input`, `REVERSE_MAX_MPS` 4.0. Turn-in about 1 s (the lean), street bike 83 deg/s.
 - Driving camera: `core/camera/camera_rig.gd` exports `look_ahead_distance` 1.8, `fov_max_speed_mps` 55, `reverse_lookback_delay` 0.6; `core/camera/camera_chase_math.gd` `CHASE_YAW_STIFFNESS` 64, `MAX_SPEED_FOV_BOOST` 8. Boat chase distance: `WatercraftVehicle.get_telemetry()` `cam_dist` (length x 1.45, 14.5 m for the speedboat).
-- Boats: `core/vehicles/hull_forces.gd` `drive_profile()` (speedboat accel 5.2, top 44.7 m/s = 100 mph, reverse 5 m/s, rudder eases past 20 m/s (`RUDDER_FULL_TO`); the other small boats 6.5, 20; jetski 7.5, 24.3), the sea edge current `EDGE_M` / `EDGE_PULL`, `RUDDER_K` 5.2, `BOW_TRIM_DEG` 7, `BANK_SPEEDBOAT_DEG` 8, `DRAG_SIDE` 7; `WatercraftVehicle.SPEEDBOAT_FEEL_BOX` (the 6.2 m inertia the 10 m boat keeps, so it turns as before).
+- Boats: `core/vehicles/hull_forces.gd` `drive_profile()` (speedboat accel 5.2, top 44.7 m/s = 100 mph, reverse 5 m/s, rudder eases past 20 m/s (`RUDDER_FULL_TO`); the other small boats 6.5, 20; jetski 7.5, 24.3), the current at the edge of the world in `EdgeMath` (`DRIFT_MPS`, `CURRENT_M`), `RUDDER_K` 5.2, `BOW_TRIM_DEG` 7, `BANK_SPEEDBOAT_DEG` 8, `DRAG_SIDE` 7; `WatercraftVehicle.SPEEDBOAT_FEEL_BOX` (the 6.2 m inertia the 10 m boat keeps, so it turns as before).
 - Demo: `core/demo/demo_director.gd` `START_HOUR` 17.5, `DAY_SPEED_HOURS_PER_MIN` 0.08, `PEOPLE_DENSITY` 0.6, `TRAFFIC_DENSITY` 0.35, `CAR_KEY` "sports".
 - Checks to run after a change: `drive_feel_audit` (cars and bikes), `boat_feel_audit`, `dock_audit`, `starter_fleet_audit`, `vehicle_edge_audit`, `demo_slice_audit`, `demo_escape_audit`.
 
