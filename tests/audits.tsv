@@ -27,6 +27,7 @@ flight_feel_audit	area	planes	Planes climb, dive and stall
 heli_feel_audit	area	planes	Helicopter momentum
 camera_rig_audit	area	cars camera	The chase camera
 movement_audit	area	foot cars people	Walking, all five vehicles, cars hitting people
+interact_button_audit	area	foot city	One press does what you stand at: the counter for a customer, the robbery only at the till
 locomotion_audit	area	foot people	Your walk: feet on kerbs and slopes, no sliding
 crouch_pose_audit	area	foot	Crouching looks like crouching
 people_look_audit	area	people	Walkers settle into a pose, beachwear stays at the beach
@@ -84,6 +85,9 @@ visual_audit	area	graphics city cars police	One long run through the whole game:
 perf_audit	main	*	Memory and the city's size
 fps_gate_rules_audit	area	tools	The speed test follows your law
 hud_layout_audit	area	menus	Nothing on the screen covers something else
+sidewalk_level_low_audit	area	city roads	The same on Low: footpaths, paving and its edges on the laptop level
+paving_drive_low_audit	area	city roads cars	The same drive on Low
+paving_drive_audit	area	city roads cars	Cars roll from the road onto the paving without a ditch or a jolt
 menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting
 shop_labels_audit	area	menus	Shop categories read as proper names
 save_load_audit	area	saves	Saving and loading puts you back where you were
@@ -92,3 +96,7 @@ demo_slice_audit	area	demo	The demo starts and its goals tick off
 demo_wanted_audit	main	demo police	A seen carjack gives one star
 demo_escape_audit	main	demo police	The three ways to lose the police
 demo_chase_audit	main	demo police	A whole chase down the demo route
+surface_box_audit	area	city graphics	The one-read wall and pavement material looks like the old one
+facade_audit	area	city graphics	Windows, shops and sign boards on every plain building
+district_look_audit	area	city graphics	Manhattan, South Beach and Palm Beach: fronts, street side, paving
+city_bits_audit	area	city graphics	Fire escapes, water tanks, porches, clay roofs: clear of doors, roads and neighbours, solid where they look solid

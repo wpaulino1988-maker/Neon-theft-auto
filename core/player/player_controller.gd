@@ -672,14 +672,9 @@ func _scan_vehicle_interactable() -> void:
 	if is_instance_valid(current_vehicle) and _veh_inter_q != null:
 		var space := get_world_3d().direct_space_state
 		_veh_inter_q.transform = Transform3D(Basis.IDENTITY, current_vehicle.global_position + Vector3(0.0, 1.0, 0.0))
-		var hits := space.intersect_shape(_veh_inter_q, 4)
-		for h in hits:
-			var col: Variant = h.get("collider")
-			if col is Interactable3D and (col as Interactable3D).enabled:
-				_nearby_interactable = col as Interactable3D
-				var key_lbl: String = InputManager.action_label("interact")
-				new_prompt = "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
-				break
+		_nearby_interactable = nearest_interactable(space.intersect_shape(_veh_inter_q, 8), current_vehicle.global_position, false)
+		if _nearby_interactable != null:
+			new_prompt = "[%s] %s" % [InputManager.action_label("interact"), _nearby_interactable.get_prompt(self)]
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt
 		prompt_changed.emit(_active_prompt)
@@ -701,6 +696,31 @@ static func nearest_vehicle(from: Vector3) -> Node3D:
 			best = v
 	return best
 
+## How near the till you must be before one press robs the place, with something else in reach.
+const ROB_M := 1.6
+
+## Of everything in reach, the thing you stand nearest to. The engine gives them in no order, so at a
+## counter the till could win from the customers' side and one press robbed the shop (2026-12-23). A
+## robbery wins only close to the till, or where it is the only thing in reach: on foot (own_reach)
+## that means within the till's own reach, not from the shop's door.
+static func nearest_interactable(hits: Array[Dictionary], from: Vector3, own_reach := true) -> Interactable3D:
+	var best: Interactable3D = null
+	var best_d := INF
+	var till: Interactable3D = null
+	for h in hits:
+		var col := h.get("collider") as Interactable3D
+		if col == null or not col.enabled:
+			continue
+		var d := Vector2(col.global_position.x - from.x, col.global_position.z - from.z).length()
+		if col.action_id == Interactable3D.ACT_ROB_REGISTER and d > ROB_M:
+			if d <= col.trigger_radius or not own_reach:
+				till = col
+		elif d < best_d:
+			best_d = d
+			best = col
+	return best if best != null else till
+
+
 func _scan_interactions() -> void:
 	_nearby_interactable = null
 	_nearby_vehicle = null
@@ -718,15 +738,11 @@ func _scan_interactions() -> void:
 	if _foot_inter_q != null:
 		var space := get_world_3d().direct_space_state
 		_foot_inter_q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, 1.0, 0.0))
-		var hits := space.intersect_shape(_foot_inter_q, 4)
-		for h in hits:
-			var col: Variant = h.get("collider")
-			if col is Interactable3D and (col as Interactable3D).enabled:
-				_nearby_interactable = col as Interactable3D
-				var key_lbl: String = InputManager.action_label("interact")
-				var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
-				new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
-				break
+		_nearby_interactable = nearest_interactable(space.intersect_shape(_foot_inter_q, 8), global_position)
+		if _nearby_interactable != null:
+			var key_lbl: String = InputManager.action_label("interact")
+			var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
+			new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
 
 	if new_prompt != _active_prompt:
 		_active_prompt = new_prompt

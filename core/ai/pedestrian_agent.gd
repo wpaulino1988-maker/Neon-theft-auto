@@ -697,14 +697,9 @@ func _step_tumble(delta: float, is_lethal: bool) -> void:
 			_state = PedState.FLEE
 			_flee_timer = 8.0
 			_tumble_vel = Vector3.ZERO
-			# Knocked onto the road: walk straight back to the nearest kerb first.
-			if is_civilian and WorldRegistry.is_point_on_road(global_position, 0.0):
-				var kerb := PedUpkeep.nearest_kerb(global_position)
-				if kerb.is_finite():
-					_state = PedState.PATROL
-					_flee_timer = 0.0
-					_kerb_return = true
-					_target = kerb
+			if _back_to_kerb(): # knocked onto the road
+				_state = PedState.PATROL
+				_flee_timer = 0.0
 			if _visual != null:
 				_visual.rotation = Vector3.ZERO
 				_visual.position = Vector3.ZERO
@@ -865,6 +860,18 @@ func _physics_process(delta: float) -> void:
 		_stuck_accum = 0.0
 
 
+## A walker left standing on the road goes straight to the nearest kerb, then picks a new goal.
+func _back_to_kerb() -> bool:
+	if not is_civilian or not WorldRegistry.is_point_on_road(global_position, 0.0):
+		return false
+	var kerb := PedUpkeep.nearest_kerb(global_position)
+	if not kerb.is_finite():
+		return false
+	_kerb_return = true
+	_target = kerb
+	return true
+
+
 ## Direction and speed for this tick, written to _m_dir and _m_spd (no allocation).
 ## Both LOD tiers call it; near-only states (dodging, filming, crosswalk waits) are
 ## skipped at the far tier. Returns false when the walker should not move this tick.
@@ -899,6 +906,8 @@ func _decide_motion(dt: float, near: bool) -> bool:
 				_flee_check_t = 0.2
 				_flee_dir = PedUpkeep.dry_flee_dir(self, _m_dir)
 			_m_dir = _flee_dir
+		if _flee_timer <= 0.0:
+			_back_to_kerb() # the old goal may lie across the street
 	elif is_civilian and _memory_active() and PedReactions.step(self, dt):
 		_state = PedState.PATROL
 	elif near and _spot_timer > 0.0:

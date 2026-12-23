@@ -36,11 +36,19 @@ func _ready() -> void:
 		get_tree().quit(1)
 
 
-## Low swaps small things to their far version early. A building front may not: its far version has a
-## third of the triangles and shows holes and big flat triangles from across a street (PC, 2026-12-23).
+## Low swaps small things to their far version early. A building front may never swap, on any level: its
+## far version has a third of the triangles and shows holes and big flat triangles. At 65 m, where it
+## used to take over, the bank still fills a quarter of the screen (PC, 2026-12-23, twice).
 func _check_low_keeps_buildings_whole() -> void:
 	for front: String in ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]:
-		_check(CoastalModelLibrary.near_reach(front, 65.0, true, false) == 65.0, "%s must stay whole to 65 m on Low" % front)
+		var at: Array[Transform3D] = [Transform3D.IDENTITY]
+		var root := Node3D.new()
+		var made := CoastalModelLibrary.add_multimesh_lod_pair(root, "coastal", front, at, 65.0, 320.0)
+		_check(not made.is_empty(), "%s can be placed" % front)
+		var reach := 320.0 * 0.78 if CoastalModelLibrary.is_low_quality() else 320.0
+		for mmi: MultiMeshInstance3D in made:
+			_check(mmi.visibility_range_begin == 0.0 and is_equal_approx(mmi.visibility_range_end, reach), "%s must be whole from 0 to %.0f m, a part shows from %.0f to %.0f" % [front, reach, mmi.visibility_range_begin, mmi.visibility_range_end])
+		root.free()
 	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, false) == 22.0, "small models still swap at 22 m on Low")
 	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, false, false) == 40.0, "Medium is untouched")
 	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, true) == 0.0, "far-only on Low still works")

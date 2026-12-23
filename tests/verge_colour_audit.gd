@@ -26,7 +26,8 @@ func _ready() -> void:
 	var worst_at := Vector3.ZERO
 	for n in world.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null or not str(mi.get_path()).contains("_Sidewalks"):
+		var where := str(mi.get_path())
+		if mi.mesh == null or not (where.contains("_Sidewalks") or where.contains("FootpathBed")): # Downtown's banks are mostly stone now
 			continue
 		for s in mi.mesh.get_surface_count():
 			if mi.get_active_material(s) != DistrictStreetBuilder.strip_verge():

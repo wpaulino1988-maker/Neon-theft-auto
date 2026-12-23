@@ -29,6 +29,15 @@ float hash31(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
+// How much of a pixel `fw` cells wide is frame, where the frame fills each cell up to `lo` and from
+// `hi` on. Exact at any distance: far off it settles on the frame's own share instead of flickering.
+float frame_share(float u, float fw, float lo, float hi) {
+	vec2 e = vec2(u - 0.5 * fw, u + 0.5 * fw);
+	vec2 f = fract(e);
+	vec2 upto = floor(e) * (lo + 1.0 - hi) + min(f, lo) + max(f - hi, 0.0);
+	return clamp((upto.y - upto.x) / fw, 0.0, 1.0);
+}
+
 void vertex() {
 	local_normal = NORMAL;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -76,18 +85,23 @@ void fragment() {
 		float suite_h2 = fract(suite_h * 37.91);
 		float suite_h3 = fract(suite_h * 71.13);
 
-		// Anti-aliased window-frame mullions + architectural floor spandrel bands along cell borders
-		vec2 cell_fw = clamp(fwidth(grid_uv), vec2(0.002), vec2(0.08));
-		float mullion_x = 1.0 - smoothstep(0.055 - cell_fw.x, 0.055 + cell_fw.x, cell_uv.x)
-			* (1.0 - smoothstep(0.945 - cell_fw.x, 0.945 + cell_fw.x, cell_uv.x));
-		float mullion_y = 1.0 - smoothstep(0.115 - cell_fw.y, 0.115 + cell_fw.y, cell_uv.y)
-			* (1.0 - smoothstep(0.925 - cell_fw.y, 0.925 + cell_fw.y, cell_uv.y));
-		float is_mullion = clamp(max(mullion_x, mullion_y), 0.0, 1.0);
-		float spandrel = 1.0 - smoothstep(0.095 - cell_fw.y, 0.095 + cell_fw.y, cell_uv.y);
+		// Window-frame mullions + architectural floor spandrel bands along cell borders
+		vec2 pixel = max(fwidth(grid_uv), vec2(0.0005)); // one pixel, in rooms
+		vec2 cell_fw = clamp(pixel, vec2(0.002), vec2(0.08));
+		float mullion_x = frame_share(grid_uv.x, pixel.x, 0.055, 0.945);
+		float mullion_y = frame_share(grid_uv.y, pixel.y, 0.115, 0.925);
+		float is_mullion = 1.0 - (1.0 - mullion_x) * (1.0 - mullion_y);
+		float spandrel = frame_share(grid_uv.y, pixel.y, 0.095, 1.0);
+		// Rooms smaller than a pixel or two have no shade of their own left
+		float own = 1.0 - smoothstep(0.35, 1.1, max(pixel.x, pixel.y));
+		float own_floor = 1.0 - smoothstep(0.35, 1.1, pixel.y);
+		float room_a = mix(0.5, h2, own);
+		float room_b = mix(0.5, h3, own);
+		float floor_a = mix(0.5, floor_h2, own_floor);
 
 		// Far room proxy keeps subtle floor-band rhythm & vertical interior shade (zero atlas fetch)
-		float vert_room_shade = mix(0.62, 1.08, cell_uv.y);
-		vec3 far_room_proxy = vec3(0.30, 0.33, 0.37) * mix(0.76, 1.14, floor_h2) * mix(0.86, 1.12, h2) * vert_room_shade;
+		float vert_room_shade = mix(0.62, 1.08, mix(0.5, cell_uv.y, own_floor));
+		vec3 far_room_proxy = vec3(0.30, 0.33, 0.37) * mix(0.76, 1.14, floor_a) * mix(0.86, 1.12, room_a) * vert_room_shade;
 		if (is_mech_floor > 0.5) {
 			far_room_proxy *= 0.34;
 		}
@@ -180,7 +194,7 @@ void fragment() {
 		float wet_f = smoothstep(0.25, 0.90, wetness);
 
 		// Subtle per-panel curtain-wall tint variation for crisp facade rhythm
-		vec3 panel_tint = base_tint * mix(0.90, 1.10, h3) * mix(0.92, 1.06, floor_h2);
+		vec3 panel_tint = base_tint * mix(0.90, 1.10, room_b) * mix(0.92, 1.06, floor_a);
 
 		vec3 world_view = mat3(INV_VIEW_MATRIX) * VIEW;
 		vec3 refl_dir = reflect(-world_view, normalize(v_world_normal));

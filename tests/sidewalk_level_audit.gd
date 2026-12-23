@@ -6,6 +6,8 @@ extends Node
 ##  2 LEVEL   each painted footpath lies on solid ground (within 8 cm), so nobody wades in it.
 ##  3 WALKS   no wall over 0.25 m and no ditch over 0.25 m deep across or along any footpath,
 ##            from the asphalt over the walk to the ground behind it.
+##    PAVING  the paving round the buildings is a floor (within 10 cm), and the dug-up street
+##            Downtown stands on it.
 ##  4 ROADS   the same scan along both edges of every road on the island.
 ##
 ## A "wall" is a rise of more than 0.25 m within 0.1 m, which no slope the player or a car can
@@ -17,6 +19,7 @@ extends Node
 
 const MAX_STEP := 0.25
 const LAT_STEP := 0.1
+const EDGE_STEP := 0.15      # over a quarter of a metre: steeper than 3 in 5 is a step to a wheel
 const GAP_REACH := 1.5       # a dip wider than this from rim to rim is a slope, not a gap
 const LEVEL_TOL := 0.08      # 0.15 where a path's end runs under a junction's asphalt
 
@@ -48,11 +51,16 @@ func _ready() -> void:
 	for dc in _districts:
 		if dc.district_id == "downtown":
 			_check_arms(dc)
+			if not dc._low_quality: # Low has no road works
+				_check_worksite(dc)
+		if not dc.paved.is_empty():
+			_check_paving(dc)
+			_check_edges(dc)
 		if not dc.footpaths.is_empty():
 			_check_level(dc)
 			_check_walks(dc)
 	_check_roads(world)
-	print("%s sidewalk_level_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
+	print("%s %s: %s" % ["PASS" if _failures == 0 else "FAIL", scene_file_path.get_file().get_basename(),
 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -73,6 +81,76 @@ func _report(group: String, found: Array[Array], samples: int, known := 0, worst
 	_check(samples > 0, group + ": nothing was sampled")
 	_check(found.size() <= known, "%s: %d of %d samples are bad, %d known" % [group, found.size(), samples, known])
 	_check(found.is_empty() or absf(float(found[0][0])) <= worst, "%s: a step over %.2f m" % [group, worst])
+
+
+# The paving round the buildings is a floor: the ground under it is cut away beside a road, and nobody wades there.
+func _check_paving(dc: DistrictChunk3D) -> void:
+	var zero := Vector2(dc.global_position.x, dc.global_position.z)
+	var bad: Array[Array] = []
+	var n := 0
+	for r: Rect2 in dc.paved:
+		for i: int in 5:
+			var at := r.position + r.size * (Vector2(0.5, 0.5) if i == 4 else Vector2(0.06 + 0.88 * (i % 2), 0.06 + 0.88 * (i / 2)))
+			var top := DistrictPaving.top_over(dc, at) + dc.global_position.y
+			var from := Vector3(at.x + zero.x, top + 0.3, at.y + zero.y)
+			var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.0))
+			n += 1
+			var sunk: float = top - (hit["position"] as Vector3).y if not hit.is_empty() else 3.0
+			if sunk > 0.10:
+				bad.append([-sunk, from, "ground under the paving"])
+	_report("PAVING " + dc.district_id, bad, n)
+
+
+# Where the paving stops, the ground goes on without a step: a car that rolls off or onto it meets a slope.
+func _check_edges(dc: DistrictChunk3D) -> void:
+	var zero := Vector2(dc.global_position.x, dc.global_position.z)
+	var bad: Array[Array] = []
+	var n := 0
+	for r: Rect2 in dc.paved:
+		var c := r.get_center()
+		for side: Array in [[Vector2(r.position.x, c.y), Vector2.LEFT], [Vector2(r.end.x, c.y), Vector2.RIGHT], [Vector2(c.x, r.position.y), Vector2.UP], [Vector2(c.x, r.end.y), Vector2.DOWN]]:
+			var edge: Vector2 = side[0]
+			var out: Vector2 = side[1]
+			var along := out.orthogonal() * (r.size.x if out.x == 0.0 else r.size.y) * 0.3
+			for at: Vector2 in [edge, edge + along, edge - along]:
+				if dc.paved.any(func(q: Rect2) -> bool: return q.grow(0.02).has_point(at + out * 0.35)):
+					continue
+				var y := NAN
+				var worst := 0.0
+				var top := DistrictPaving.top_over(dc, at - out * 0.15) + dc.global_position.y
+				for i: int in 9: # from just inside to 2 m out
+					var p := at + out * (0.25 * i - 0.15) + zero
+					var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, top + 8.0, p.y), Vector3(p.x, top - 3.0, p.y), PhysicsLayers.WORLD_SOLID))
+					var now := (hit["position"] as Vector3).y if not hit.is_empty() else NAN
+					if is_nan(now) or (now > top + 0.6 and (is_nan(y) or now - y > 0.4)):
+						break # a wall, a tree or an awning stands here
+					if not is_nan(y) and absf(now - y) > absf(worst):
+						worst = now - y
+					y = now
+				n += 1
+				if absf(worst) > EDGE_STEP:
+					bad.append([worst, Vector3(at.x + zero.x, y, at.y + zero.y), "at the paving's edge, road %.1f m away" % DistrictPaving.to_road(dc._road_segments, at + zero)])
+	_report("EDGES of the paving, " + dc.district_id, bad, n)
+
+
+# The dug trench beside the south arm: its earth heaps and steel plates stand on the paving, not in it.
+func _check_worksite(dc: DistrictChunk3D) -> void:
+	var bad: Array[Array] = []
+	var seen := 0
+	for n: Node in get_tree().get_nodes_in_group(&"phase1_dressing"):
+		var mi := n as MeshInstance3D
+		if mi == null or not dc.is_ancestor_of(mi):
+			continue
+		var at := dc.to_local(mi.global_position)
+		if absf(at.x - 12.0) > 2.0 or absf(at.z + 33.0) > 4.0:
+			continue
+		seen += 1
+		var foot := at.y if mi.mesh is ArrayMesh else at.y - 0.025
+		var off := foot - DistrictPaving.top_over(dc, Vector2(at.x, at.z))
+		if absf(off) > 0.05:
+			bad.append([off, mi.global_position, "heap" if mi.mesh is ArrayMesh else "plate"])
+	_report("WORKSITE on the paving", bad, seen)
+	_check(seen >= 5, "three heaps and two plates at the trench, found %d" % seen)
 
 
 # --- 1 ARMS ---------------------------------------------------------------------------

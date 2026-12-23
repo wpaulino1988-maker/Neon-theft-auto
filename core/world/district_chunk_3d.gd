@@ -48,6 +48,8 @@ var _props_colliders: Array[CollisionShape3D] = []
 var _props_knockables: Array[KnockableProp3D] = []
 var _batch := DistrictBatchHelper.new()
 var _road_segments: Array[Dictionary] = []
+var paved_lie: Array[Vector3] = [] ## and how each lies: world height in its middle, rise per metre along x and z
+var paved: Array[Rect2] = [] ## slabs of city paving already laid (DistrictPaving), in this district's own metres
 var _junction_positions: Array[Vector2] = []
 var _airfield_rects: Array[Rect2] = []
 var _arterials_applied: bool = false
@@ -167,6 +169,8 @@ func rebuild() -> void:
 	_exclusions = exclusions
 
 	# 1) District cross-avenue roads + traffic lanes
+	paved.clear()
+	paved_lie.clear()
 	_build_district_streets()
 
 	# 2) Procedural buildings via chunked BuildingArchitect
@@ -185,6 +189,7 @@ func rebuild() -> void:
 		_populate_urban_buildings(arch, rng, exclusions)
 
 	arch.commit()
+	DistrictPaving.surround(self)
 
 	if not Engine.is_editor_hint():
 		_spawn_static_kits(exclusions)
@@ -398,6 +403,8 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 	var placed: Array[Dictionary] = []
 	var placed_positions: Array[Vector3] = []
 	building_rects.clear()
+	arch.roads = _road_segments
+	arch.map_zero = Vector2(global_position.x, global_position.z)
 	var min_dry_y := 0.85 if architectural_style in ["marina", "industrial"] else 1.2
 	var attempts := building_count * 10
 	for _i in attempts:
@@ -509,7 +516,7 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 		placed.append({"pos": pos, "r": half_extent})
 		placed_positions.append(pos)
 		building_rects.append(Rect2(pos.x - w * 0.5, pos.z - d * 0.5, w, d))
-		arch.add_building(pos, w, d, h, style, tint, 0.0, add_neon)
+		arch.add_building(pos, w, d, h, style, tint, 0.0, add_neon, true, StringName(architectural_style) if DistrictLook.has(architectural_style) else &"")
 	if architectural_style == "marina":
 		DistrictLandscaping.build_marina_landscaping(self, rng, exclusions, placed_positions)
 	elif architectural_style in ["midtown", "neon", "civic", "suburbs", "estates"]:

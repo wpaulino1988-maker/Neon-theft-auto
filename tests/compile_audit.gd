@@ -4,12 +4,15 @@ extends Node
 ## (tests, prefabs, optional modules) could hide parse or type errors that only
 ## Godot finds. This loads every .gd and every .tscn outside addons/ and .godot/
 ## and fails on any that does not load or cannot be instantiated.
+## It also reads every .gltf: a model may only use files beside or below itself. The player's model
+## once read its pictures from build/, which Git ignores and anyone may empty: he'd have turned white.
 
 const SKIP_DIRS := ["res://.godot", "res://addons", "res://build", "res://.git", "res://.claude", "res://android"]
 
 var _failures: PackedStringArray = PackedStringArray()
 var _scripts := 0
 var _scenes := 0
+var _far_uri := RegEx.create_from_string("\"uri\"\\s*:\\s*\"((?:[^\"]*\\.\\./|/|[A-Za-z]:|file:)[^\"]*)\"")
 
 func _ready() -> void:
 	_walk("res://")
@@ -40,3 +43,6 @@ func _walk(dir_path: String) -> void:
 			_scenes += 1
 			if ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REUSE) == null:
 				_failures.append(path)
+		elif file.ends_with(".gltf"):
+			for hit in _far_uri.search_all(FileAccess.get_file_as_string(path)):
+				_failures.append("%s uses a file outside its own folder: %s" % [path, hit.get_string(1)])

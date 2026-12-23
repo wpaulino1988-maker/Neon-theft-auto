@@ -276,7 +276,7 @@ static func _emit_sidewalk_corner(chunk: DistrictChunk3D, strip: SidewalkStrip, 
 ## ground people and cars were really on. Each path gets a solid bed at its own height: a level
 ## verge from the asphalt to the path, and a bank from the path down to the ground behind it.
 static func _bed_footpaths(chunk: DistrictChunk3D) -> void:
-	var strip := SidewalkStrip.new(chunk, [strip_verge(), null, strip_verge()])
+	var strip := SidewalkStrip.new(chunk, [path_verge(chunk.architectural_style), null, strip_verge()])
 	var laid: Array[PackedVector3Array] = chunk.footpaths.duplicate()
 	chunk.footpaths.clear()
 	for path: PackedVector3Array in laid:
@@ -286,6 +286,16 @@ static func _bed_footpaths(chunk: DistrictChunk3D) -> void:
 		else:
 			_register_walk(chunk, line, 0.0)
 	strip.commit(chunk._gen_root, "FootpathBed")
+
+
+## What a raised pavement's bank is made of, on the side away from the street.
+static func pavement_bank(district_id: String) -> Material:
+	return Build.plaza_mat() if district_id == "downtown" else strip_verge()
+
+
+## Between a footpath and the asphalt: paving where the city's paving lies behind it, else a verge.
+static func path_verge(style: String) -> Material:
+	return Build.plaza_mat() if DistrictPaving.reach_of(style) >= DistrictPaving.SURROUND else strip_verge()
 
 
 static func strip_verge() -> Material:
@@ -426,32 +436,25 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 	# RoadSpline3D corridors, airfield runway/taxiway, beaches, and water.
 	if chunk.architectural_style in ["downtown", "midtown", "neon", "civic"]:
 		var plaza_mat := Build.plaza_mat()
-		var plaza_outer := maxf(inter_edge + 12.0, half_span * 0.88)
+		var plaza_outer := maxf(inter_edge + 12.0, half_span * (1.05 if is_downtown_spline else 0.88)) # Downtown is paved up to the ring road
+		# Downtown's streets cross in its middle. Elsewhere they wander, and the slabs are cut to them.
+		var plaza_edge := road_half_w + DistrictPaving.ROAD_GAP if is_downtown_spline else 0.0
 		var tile_sz := 18.0
 		var tile_half := tile_sz * 0.5
 		var min_plaza_y := 1.15
-		var t_x := inter_edge + tile_half
+		var t_x := plaza_edge + tile_half
 		while t_x < plaza_outer - tile_half + 1.0:
 			var cur_w := minf(tile_sz, plaza_outer - (t_x - tile_half))
 			if cur_w >= 6.0:
 				var cx := (t_x - tile_half) + cur_w * 0.5
-				var t_z := inter_edge + tile_half
+				var t_z := plaza_edge + tile_half
 				while t_z < plaza_outer - tile_half + 1.0:
 					var cur_d := minf(tile_sz, plaza_outer - (t_z - tile_half))
 					if cur_d >= 6.0:
 						var cz := (t_z - tile_half) + cur_d * 0.5
-						var tile_r := sqrt((cur_w * 0.5) * (cur_w * 0.5) + (cur_d * 0.5) * (cur_d * 0.5))
 						for qx: float in [-1.0, 1.0]:
 							for qz: float in [-1.0, 1.0]:
-								var p_tile := Vector3(qx * cx, 0.0, qz * cz)
-								if (
-									chunk._is_clear_of_roads(p_tile, tile_r + 1.5)
-									and chunk._is_clear_of_airfield(p_tile, tile_r + 6.0)
-									and chunk._is_building_site_valid(p_tile, cur_w, cur_d, min_plaza_y)
-								):
-									var local_y := chunk._sample_local_terrain_y(p_tile.x, p_tile.z)
-									var plaza_tf := Transform3D(Basis.IDENTITY, Vector3(p_tile.x, local_y - 0.06, p_tile.z)).scaled_local(Vector3(cur_w, 0.24, cur_d))
-									chunk._push_batch_mesh(unit_box, plaza_tf, empty_mats, plaza_mat, 240.0 if chunk._low_quality else 380.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+								DistrictPaving.fill(chunk, Rect2(qx * cx - cur_w * 0.5, qz * cz - cur_d * 0.5, cur_w, cur_d), min_plaza_y, plaza_mat)
 					t_z += tile_sz
 			t_x += tile_sz
 
@@ -467,8 +470,8 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 		chunk._sidewalks_root = Node3D.new()
 		chunk._sidewalks_root.name = "_Sidewalks"
 		chunk._gen_root.add_child(chunk._sidewalks_root)
-		var curb_mat := Build.matte(SurfaceTone.KERB, 0.78)
-		var strip := SidewalkStrip.new(chunk, [walk_mat, curb_mat, curb_mat, walk_mat, strip_verge()])
+		var curb_mat := Build.kerb_mat()
+		var strip := SidewalkStrip.new(chunk, [walk_mat, curb_mat, curb_mat, walk_mat, pavement_bank(chunk.district_id)])
 		for u: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 			for side: float in [-1.0, 1.0]:
 				_emit_sidewalk_arm(chunk, strip, u, u.cross(Vector3.UP) * side, inter_edge, half_span)

@@ -12623,67 +12623,67 @@
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Equip_02_normal.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Equip_02_normal.png"
+			"uri":"textures/MI_1036510_Equip_02_normal.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Equip_02_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Equip_02_baseColor.png"
+			"uri":"textures/MI_1036510_Equip_02_baseColor.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Equip_01_normal.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Equip_01_normal.png"
+			"uri":"textures/MI_1036510_Equip_01_normal.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Equip_01_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Equip_01_baseColor.png"
+			"uri":"textures/MI_1036510_Equip_01_baseColor.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Equip_03_normal.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Equip_03_normal.png"
+			"uri":"textures/MI_1036510_Equip_03_normal.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Equip_03_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Equip_03_baseColor.png"
+			"uri":"textures/MI_1036510_Equip_03_baseColor.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Eyes_02_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Eyes_02_baseColor.png"
+			"uri":"textures/MI_1036510_Eyes_02_baseColor.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Hair_02_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Hair_02_baseColor.png"
+			"uri":"textures/MI_1036510_Hair_02_baseColor.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Hair_01_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Hair_01_baseColor.png"
+			"uri":"textures/MI_1036510_Hair_01_baseColor.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Hair_01_metallicRoughness.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Hair_01_metallicRoughness.png"
+			"uri":"textures/MI_1036510_Hair_01_metallicRoughness.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Head_normal.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Head_normal.png"
+			"uri":"textures/MI_1036510_Head_normal.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Head_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Head_baseColor.png"
+			"uri":"textures/MI_1036510_Head_baseColor.png"
 		},
 		{
 			"mimeType":"image/png",
 			"name":"MI_1036510_Eyes_03_baseColor.png.001",
-			"uri":"../../../build/peter_backup/textures/MI_1036510_Eyes_03_baseColor.png"
+			"uri":"textures/MI_1036510_Eyes_03_baseColor.png"
 		}
 	],
 	"skins":[

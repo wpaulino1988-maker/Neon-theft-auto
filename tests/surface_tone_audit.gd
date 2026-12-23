@@ -8,7 +8,7 @@ extends Node3D
 ## (e) the shade light belongs to the low sun only: midday and night stay as they were.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 66
+const EXPECTED_CHECKS := 85
 
 var _failures: int = 0
 var _checks: int = 0
@@ -28,7 +28,7 @@ func _ready() -> void:
 	_audit_rain()
 	Build.set_world_wetness(wet_before)
 	_audit_road()
-	_audit_lamps()
+	await _audit_lamps()
 	await _audit_shade()
 	_audit_banding()
 	_check(_checks == EXPECTED_CHECKS - 1, "only %d of %d checks ran (a script error stopped one part)" % [_checks + 1, EXPECTED_CHECKS])
@@ -40,7 +40,7 @@ func _ready() -> void:
 
 
 func _has_art() -> bool:
-	return Build.footpath_mat().albedo_texture != null
+	return SurfaceBox.photo(Build.footpath_mat()) != null
 
 
 func _picture(a: Color, b: Color, size := 8) -> ImageTexture:
@@ -66,6 +66,20 @@ func _audit_average() -> void:
 	# Half white, half black gives back half the light. Averaging the stored values would say 21%.
 	var mixed := SurfaceTone.average(_picture(Color.WHITE, Color.BLACK, 64))
 	_check(absf(mixed.get_luminance() - 0.5) < 0.02, "half white, half black gives back half the light, got %.3f" % mixed.get_luminance())
+	# A contrasty photo with mipmaps, like asphalt with pale stones: small mipmaps are averaged in stored
+	# values and read too dark (0.214 for black and white grains instead of 0.5).
+	var grains := Image.create(1024, 1024, false, Image.FORMAT_RGB8)
+	var truth := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for y: int in 256: # grains of 4 x 4 pixels
+		for x: int in 256:
+			if rng.randf() < 0.45:
+				grains.fill_rect(Rect2i(x * 4, y * 4, 4, 4), Color.WHITE)
+				truth += 1.0 / 65536.0
+	grains.generate_mipmaps()
+	var read := SurfaceTone.average(ImageTexture.create_from_image(grains)).get_luminance()
+	_check(absf(read - truth) < 0.05, "a contrasty photo is measured before its mipmaps blur it dark (%.3f, really %.3f)" % [read, truth])
 	var brown := SurfaceTone.average(_plain(Color(0.35, 0.28, 0.22)))
 	_check(brown.r > brown.g and brown.g > brown.b, "the average keeps the picture's colour (%s)" % brown)
 	var packed := Image.create(256, 256, false, Image.FORMAT_RGBA8)
@@ -73,7 +87,7 @@ func _audit_average() -> void:
 	packed.generate_mipmaps()
 	packed.compress(Image.COMPRESS_S3TC)
 	var small := SurfaceTone.average(ImageTexture.create_from_image(packed))
-	_check(packed.is_compressed() and absf(small.r - Color(0.6, 0.5, 0.4).srgb_to_linear().r) < 0.02, "a compressed picture is measured too, got %s" % small)
+	_check(packed.is_compressed() and absf(small.r - Color(0.6, 0.5, 0.4).srgb_to_linear().r) < 0.04, "a compressed picture is measured too (it keeps red in 32 steps), got %s" % small)
 
 
 func _audit_tint() -> void:
@@ -93,25 +107,27 @@ func _audit_tint() -> void:
 
 
 func _audit_rain() -> void:
-	for pair: Array in [["pavement", Build.footpath_mat()], ["forecourt", Build.district_road_mat()], ["plaza", Build.plaza_mat()]]:
-		var m := pair[1] as StandardMaterial3D
+	for pair: Array in [["pavement", Build.footpath_mat()], ["forecourt", Build.district_road_mat()], ["plaza", Build.plaza_mat()], ["kerb", Build.kerb_mat()], ["bin pad", Build.bin_pad_mat()]]:
+		var m := pair[1] as Material
 		Build.set_world_wetness(0.0)
-		var dry := _light(m.albedo_color)
-		var dry_rough := m.roughness
+		var dry := _light(SurfaceBox.tint(m))
+		var dry_rough := SurfaceBox.shine(m)
 		Build.set_world_wetness(0.88)
-		var share := _light(m.albedo_color) / maxf(dry, 0.0001)
+		var share := _light(SurfaceBox.tint(m)) / maxf(dry, 0.0001)
 		_check(share > 0.45 and share < 0.72, "%s in heavy rain drops to %.0f%% of its dry light (45 to 72 wanted)" % [pair[0], share * 100.0])
-		_check(m.roughness < dry_rough - 0.2, "%s gets shinier in the rain (%.2f to %.2f)" % [pair[0], dry_rough, m.roughness])
+		_check(SurfaceBox.shine(m) < dry_rough - 0.2, "%s gets shinier in the rain (%.2f to %.2f)" % [pair[0], dry_rough, SurfaceBox.shine(m)])
 		Build.set_world_wetness(0.0)
-		_check(absf(_light(m.albedo_color) - dry) < 0.0001, "%s dries to exactly what it was" % pair[0])
-	var targets := {"pavement": SurfaceTone.SIDEWALK, "forecourt": SurfaceTone.FORECOURT, "plaza": SurfaceTone.PLAZA}
-	var mats := {"pavement": Build.footpath_mat(), "forecourt": Build.district_road_mat(), "plaza": Build.plaza_mat()}
+		_check(absf(_light(SurfaceBox.tint(m)) - dry) < 0.0001, "%s dries to exactly what it was" % pair[0])
+	var targets := {"pavement": SurfaceTone.SIDEWALK, "forecourt": SurfaceTone.FORECOURT, "plaza": SurfaceTone.PLAZA, "bin pad": SurfaceTone.BIN_PAD}
+	var mats := {"pavement": Build.footpath_mat(), "forecourt": Build.district_road_mat(), "plaza": Build.plaza_mat(), "bin pad": Build.bin_pad_mat()}
+	_check(_light(SurfaceTone.BIN_PAD) > _light(SurfaceTone.PLAZA) * 0.5 and _light(SurfaceTone.BIN_PAD) < _light(SurfaceTone.PLAZA) * 0.85, "the pads under the bins are a shade darker than the plaza, not black")
+	_check(_ground_users("core/world/district_street_builder.gd", "Build.kerb_mat()") == 1 and _ground_users("core/world/district_service_dressing.gd", "Build.bin_pad_mat()") == 1, "the kerbs and the bin pads in the streets use them")
 	for k: String in targets:
-		var sm := mats[k] as StandardMaterial3D
-		if sm.albedo_texture == null:
-			_check(_light(sm.albedo_color) > 0.0, "%s has a colour without its picture" % k)
+		var sm := mats[k] as Material
+		if SurfaceBox.photo(sm) == null:
+			_check(_light(SurfaceBox.tint(sm)) > 0.0, "%s has a colour without its picture" % k)
 			continue
-		var back := (SurfaceTone.average(sm.albedo_texture) * sm.albedo_color.srgb_to_linear()).get_luminance()
+		var back := (SurfaceTone.average(SurfaceBox.photo(sm)) * SurfaceBox.tint(sm).srgb_to_linear()).get_luminance()
 		_check(absf(back - _light(targets[k])) < 0.01, "%s with its real picture gives back %.3f, wanted %.3f" % [k, back, _light(targets[k])])
 
 
@@ -123,6 +139,14 @@ func _audit_road() -> void:
 		names.append(u["name"])
 	_check(names.has("road_tone"), "the road shader takes its tone from outside")
 	var tex := _plain(Color(0.44, 0.40, 0.36))
+	# Without art on disk the road gets this made-up photo, the same way it gets the real one.
+	if rm.get_shader_parameter("albedo_tex") == null:
+		rm = rm.duplicate() as ShaderMaterial
+		Build.give_road_photo(rm, tex)
+	var sent: Variant = rm.get_shader_parameter("road_tone")
+	var photo: Texture2D = rm.get_shader_parameter("albedo_tex") as Texture2D
+	_check(sent is Vector3 and photo != null and (sent as Vector3).is_equal_approx(SurfaceTone.road_tone(photo, Vector3.ZERO)), "the road is sent the tone of its own photo (%s)" % sent)
+	_check(_ground_users("scripts/build.gd", "give_road_photo(sm, alb)") == 1, "road_mat gives its photo that way")
 	var tone := SurfaceTone.road_tone(tex, Vector3.ZERO)
 	var a := SurfaceTone.average(tex)
 	var luma := a.get_luminance()
@@ -140,8 +164,72 @@ func _audit_lamps() -> void:
 	_check(six > 0.3 and six < 0.8, "street lamps are coming on at 6 PM (%.2f)" % six)
 	_check(WorldBiomeDecorator.lamp_share(0.98) == 1.0, "street lamps are fully on by 6:30 PM")
 	_check(is_equal_approx(WorldBiomeDecorator.service_lamp_share(0.36), smoothstep(0.18, 0.55, 0.36)), "the Service Bay wall lamps keep their approved hours")
-	var lens := (WorldPropAssets.get_lamp_lens_mat(Color(1.0, 0.8, 0.48)) as ShaderMaterial).shader.code
-	_check(lens.contains("smoothstep(%.2f, %.2f, world_night)" % [WorldBiomeDecorator.LAMP_ON, WorldBiomeDecorator.LAMP_FULL]), "a lamp's glass lights up with its light, not before")
+	# Glass and light go on together, each lamp by its own hours.
+	var street := WorldPropAssets.get_lamp_lens_mat(Color(1.0, 0.8, 0.48)) as ShaderMaterial
+	_check(street.shader.code.contains("smoothstep(lit_from, lit_full, world_night)"), "a lamp's glass goes by hours it is given")
+	_check(_hours(street) == Vector2(WorldBiomeDecorator.LAMP_ON, WorldBiomeDecorator.LAMP_FULL), "a street lamp's glass lights up with its light (%s)" % _hours(street))
+	var bay := DistrictServiceDressing.lens_mat() as ShaderMaterial
+	_check(_hours(bay) == Vector2(WorldBiomeDecorator.SERVICE_LAMP_ON, WorldBiomeDecorator.SERVICE_LAMP_FULL) and _hours(bay) == Vector2(0.18, 0.55), "a Service Bay lamp's glass lights up with its light (%s)" % _hours(bay))
+	_check(_hours(street) == Vector2(WorldBiomeDecorator.LAMP_ON, WorldBiomeDecorator.LAMP_FULL), "and leaves the street lamps alone")
+	await _audit_live_lamps()
+
+
+func _hours(m: ShaderMaterial) -> Vector2:
+	var from: Variant = m.get_shader_parameter("lit_from")
+	var full: Variant = m.get_shader_parameter("lit_full")
+	return Vector2(-1, -1) if from == null or full == null else Vector2(from, full)
+
+
+func _ground_users(path: String, call: String) -> int:
+	return FileAccess.get_file_as_string("res://" + path).count(call)
+
+
+class FakeSky extends Node:
+	var night := 0.0
+	func get_world_night() -> float:
+		return night
+
+
+class LampRig extends WorldBiomeDecorator:
+	func _ready() -> void: # the lamps only, not the plants
+		set_process(false)
+		_setup_night_light_pool()
+
+
+## The real lamp pool over one real lamp post: off at 5:30 PM, bright enough for people at 6:30 PM.
+func _audit_live_lamps() -> void:
+	var sky := FakeSky.new()
+	add_child(sky)
+	sky.add_to_group(&"world_atmosphere")
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(0, 2, 6)
+	cam.make_current()
+	var chunk := Node3D.new()
+	add_child(chunk)
+	StreetLampRegistry.register(chunk, Vector3(0, 7.5, 0), Color(1.0, 0.8, 0.5))
+	var rig := LampRig.new()
+	add_child(rig)
+	await get_tree().process_frame
+	var got: Array[float] = []
+	for night: float in [0.36, 0.98]:
+		sky.night = night
+		rig._last_lamp_focus = Vector3(1e9, 0, 0)
+		rig._process(1.0)
+		var most := 0.0
+		for sp: SpotLight3D in rig._spot_pool:
+			most = maxf(most, sp.light_energy if sp.visible else 0.0)
+		got.append(most)
+	_check(got[0] == 0.0, "at 5:30 PM no street lamp gives light (%.1f)" % got[0])
+	_check(absf(got[1] - 30.0) < 0.1, "at 6:30 PM a street lamp gives 30, so people under it can be seen (%.1f)" % got[1])
+	_check(CarVehicle.HEADLIGHT_ENERGY == 18.0, "headlights light up people as well as road (%.0f)" % CarVehicle.HEADLIGHT_ENERGY)
+	# Before: energy 44 on a road that gave back 0.0415 at night (its photo 0.138 x tint 0.172 x 1.75).
+	var road_now := got[1] * _light(SurfaceTone.ROAD)
+	_check(road_now < 44.0 * 0.0415 * 1.25, "under a lamp the road is no more than a quarter brighter than before (%.2f, was %.2f)" % [road_now, 44.0 * 0.0415])
+	StreetLampRegistry.clear(chunk)
+	for n: Node in [rig, chunk, cam, sky]:
+		n.queue_free()
+	await get_tree().process_frame
 
 
 func _audit_shade() -> void:

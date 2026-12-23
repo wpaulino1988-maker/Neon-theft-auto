@@ -186,8 +186,9 @@ static func _get_palette_wind_mat(src_mat: Material, asset_name: String, use_alp
 	_mat_cache[key] = sm
 	return sm
 
-static func get_lamp_lens_mat(color: Color) -> Material:
-	var key := "lamp:%d" % color.to_rgba32()
+## A lamp's glass. `lit_from` and `lit_full` are the world_night hours of the light behind it.
+static func get_lamp_lens_mat(color: Color, lit_from := WorldBiomeDecorator.LAMP_ON, lit_full := WorldBiomeDecorator.LAMP_FULL) -> Material:
+	var key := "lamp:%d:%.2f:%.2f" % [color.to_rgba32(), lit_from, lit_full]
 	if _mat_cache.has(key):
 		return _mat_cache[key] as Material
 	if _lamp_shader == null:
@@ -196,8 +197,10 @@ static func get_lamp_lens_mat(color: Color) -> Material:
 render_mode cull_back;
 global uniform float world_night;
 uniform vec3 lamp_color : source_color = vec3(1.0, 0.78, 0.42);
+uniform float lit_from = 0.50;
+uniform float lit_full = 0.80;
 void fragment() {
-	float n = smoothstep(0.50, 0.80, world_night);
+	float n = smoothstep(lit_from, lit_full, world_night);
 	ALBEDO = mix(vec3(0.68, 0.72, 0.76), lamp_color, n);
 	ROUGHNESS = 0.15;
 	EMISSION = lamp_color * (n * 5.8);
@@ -206,6 +209,8 @@ void fragment() {
 	var sm := ShaderMaterial.new()
 	sm.shader = _lamp_shader
 	sm.set_shader_parameter("lamp_color", color)
+	sm.set_shader_parameter("lit_from", lit_from)
+	sm.set_shader_parameter("lit_full", lit_full)
 	_mat_cache[key] = sm
 	return sm
 

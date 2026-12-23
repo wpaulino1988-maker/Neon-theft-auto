@@ -176,7 +176,7 @@ static func build_airfield_features(chunk: DistrictChunk3D, arch: BuildingArchit
 	# Air Traffic Control Tower
 	var atc_pos := Vector3(-85.0, 0.0, -58.0)
 	if chunk._is_clear_of_roads(atc_pos, 14.0) and chunk._is_clear_of_airfield(atc_pos, 12.0):
-		arch.add_building(atc_pos, 10.0, 10.0, 24.0, "concrete", Color(0.88, 0.90, 0.92))
+		arch.add_building(atc_pos, 10.0, 10.0, 24.0, "concrete", Color(0.88, 0.90, 0.92), 0.0, false, false)
 		arch.add_building(atc_pos + Vector3(0.0, 24.0, 0.0), 13.0, 13.0, 5.0, "glass", Color(0.65, 0.88, 0.96))
 	# Secondary cargo hangars (skip or shift clear of south_haul_west road & taxiway)
 	var hangar_a := Vector3(75.0, 0.0, -68.0)

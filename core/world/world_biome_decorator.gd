@@ -734,9 +734,11 @@ func _commit_batches() -> void:
 	_colliders.clear()
 	_solids.clear()
 
-const STREET_LAMP_BOOST_ENERGY := 22.0 # lens ~7.5 m up, spot_range 28.0; the ground gives back twice what it did at 44
+const STREET_LAMP_BOOST_ENERGY := 30.0 # lens ~7.5 m up, spot_range 28.0; enough for people, not too much for the paler road
 const LAMP_ON := 0.50   # world_night when street lamps start: about 5:45 PM
 const LAMP_FULL := 0.80 # fully on: about 6:15 PM
+const SERVICE_LAMP_ON := 0.18   # the Service Bay wall lamps: about 5:15 PM
+const SERVICE_LAMP_FULL := 0.55
 const STREET_LAMP_MAX_DIST := 120.0
 const LAMP_FADE_SPEED := 3.5
 
@@ -752,7 +754,7 @@ static func lamp_share(night: float) -> float:
 
 ## The Service Bay wall lamps keep the hours Will approved with that wall.
 static func service_lamp_share(night: float) -> float:
-	return smoothstep(0.18, 0.55, night)
+	return smoothstep(SERVICE_LAMP_ON, SERVICE_LAMP_FULL, night)
 
 func _get_night_light_pool_size() -> int:
 	if Engine.is_editor_hint():

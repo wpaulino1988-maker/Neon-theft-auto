@@ -179,7 +179,7 @@ static func build_group(chunk: DistrictChunk3D, group: Dictionary) -> void:
 	_build_plates(chunk, group)
 	_build_wall_lamp(chunk, group)
 	for prop: Array in group["props"]:
-		var pos := Vector3(float(prop[1]), float(prop[2]), float(prop[3]))
+		var pos := Vector3(float(prop[1]), _on_paving(chunk, float(prop[1]), float(prop[2]), float(prop[3])), float(prop[3]))
 		var tf := Transform3D(Basis(Vector3.UP, float(prop[4])), pos)
 		var asset := str(prop[0])
 		var cull := 180.0 if asset.contains("dumpster") else 110.0
@@ -188,6 +188,11 @@ static func build_group(chunk: DistrictChunk3D, group: Dictionary) -> void:
 		if col != Vector3.ZERO:
 			# Collider sizes are written in world axes for the placed yaw.
 			chunk._push_batch_box_collider(Transform3D(Basis.IDENTITY, pos + Vector3.UP * col.y * 0.5), col)
+
+
+## What was set down on the low verge beside a street stands on the paving where that covers it now.
+static func _on_paving(chunk: DistrictChunk3D, x: float, y: float, z: float) -> float:
+	return maxf(y, DistrictPaving.top_over(chunk, Vector2(x, z))) if y < 0.0 else y
 
 
 ## Solid pad under a cluster, top at the props' base, reaching below any carve.
@@ -206,7 +211,7 @@ static func _build_pad(chunk: DistrictChunk3D, group: Dictionary) -> void:
 		hi = Vector2(maxf(hi.x, p.x + m.x), maxf(hi.y, p.y + m.y))
 	var parent: Node3D = chunk._sidewalks_root if is_instance_valid(chunk._sidewalks_root) else chunk._gen_root
 	# The plaza paving (same world-triplanar texture), a shade darker where bins stand.
-	var mat: Material = Build.facade(Color(0.20, 0.21, 0.23), "sidewalk") if kind == "apron" \
+	var mat: Material = Build.bin_pad_mat() if kind == "apron" \
 			else Build.matte(Color(0.10, 0.10, 0.11), 0.92)
 	var depth := top - PAD_BOTTOM
 	var mid := (lo + hi) * 0.5
@@ -250,9 +255,10 @@ static func _build_spoil(chunk: DistrictChunk3D, group: Dictionary) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = 140.0
 		mi.add_to_group(&"phase1_dressing")
-		mi.transform = Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), VERGE_Y, float(h[1])))
+		var foot := _on_paving(chunk, float(h[0]), VERGE_Y, float(h[1]))
+		mi.transform = Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), foot, float(h[1])))
 		parent.add_child(mi)
-		chunk._push_batch_box_collider(Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), VERGE_Y + height * 0.35, float(h[1]))),
+		chunk._push_batch_box_collider(Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), foot + height * 0.35, float(h[1]))),
 				Vector3(width * 0.8, height * 0.7, length * 0.8))
 		i += 1
 
@@ -319,7 +325,7 @@ static func _build_plates(chunk: DistrictChunk3D, group: Dictionary) -> void:
 		_plate_mat = Build.pbr("Concrete034", Color(0.20, 0.20, 0.21), 0.6, 0.55, 0.65)
 	var parent: Node3D = chunk._sidewalks_root if is_instance_valid(chunk._sidewalks_root) else chunk._gen_root
 	for pl: Array in plates:
-		var body := Build.add_solid_box(parent, Vector3(1.0, 0.05, 2.4), Vector3(float(pl[0]), VERGE_Y + 0.02, float(pl[1])), _plate_mat,
+		var body := Build.add_solid_box(parent, Vector3(1.0, 0.05, 2.4), Vector3(float(pl[0]), _on_paving(chunk, float(pl[0]), VERGE_Y, float(pl[1])) + 0.02, float(pl[1])), _plate_mat,
 				2, Vector3(0.0, rad_to_deg(float(pl[2])), 0.0))
 		for ch: Node in body.get_children():
 			if ch is GeometryInstance3D:
@@ -333,6 +339,12 @@ static func _build_plates(chunk: DistrictChunk3D, group: Dictionary) -> void:
 ## 45 m so only nearby ones cost anything.
 const LAMP_H := 3.0
 const LAMP_ENERGY := 6.0
+
+## The wall lamps' glass: dark by day, lit by the same hours as the light in it.
+static func lens_mat() -> Material:
+	return WorldPropAssets.get_lamp_lens_mat(Color(1.0, 0.76, 0.50),
+			WorldBiomeDecorator.SERVICE_LAMP_ON, WorldBiomeDecorator.SERVICE_LAMP_FULL)
+
 static var _lamp_housing_mat: StandardMaterial3D = null
 static var _lamp_lens_mat: Material = null
 
@@ -360,7 +372,7 @@ static func _build_wall_lamp(chunk: DistrictChunk3D, group: Dictionary) -> void:
 	at.y = base_y + LAMP_H
 	if _lamp_housing_mat == null:
 		_lamp_housing_mat = Build.metal(Color(0.16, 0.17, 0.18), 0.55, 0.5)
-		_lamp_lens_mat = WorldPropAssets.get_lamp_lens_mat(Color(1.0, 0.76, 0.50))  # dark by day
+		_lamp_lens_mat = lens_mat()
 	var parent: Node3D = chunk._sidewalks_root if is_instance_valid(chunk._sidewalks_root) else chunk._gen_root
 	var root := Node3D.new()
 	root.name = "ServiceWallLamp"

@@ -92,6 +92,17 @@ static func arch_glass(tint := Color(0.28, 0.38, 0.48), warm := Color(1.0, 0.88,
 	_surface_cache[key] = fallback
 	return fallback
 
+## The sheet of signs a level reads: the 4K one on High and Ultra High, where it is there.
+static func sign_sheet(path: String, quality: String, exists: Callable = ResourceLoader.exists) -> String:
+	var big := path.get_basename() + "_4k.png"
+	return big if quality in ["high", "ultra_high"] and exists.call(big) else path
+
+## The road's photo and the tone that brings it to SurfaceTone.ROAD, always together.
+static func give_road_photo(sm: ShaderMaterial, alb: Texture2D) -> void:
+	sm.set_shader_parameter("has_albedo", true)
+	sm.set_shader_parameter("albedo_tex", alb)
+	sm.set_shader_parameter("road_tone", SurfaceTone.road_tone(alb, Vector3(0.158, 0.175, 0.192)))
+
 static func road_mat() -> Material:
 	if _surface_cache.has("road_mat"):
 		return _surface_cache["road_mat"] as Material
@@ -102,9 +113,7 @@ static func road_mat() -> Material:
 		if alb == null:
 			alb = _load_tex("res://assets/textures/road.png")
 		if alb != null:
-			sm.set_shader_parameter("has_albedo", true)
-			sm.set_shader_parameter("albedo_tex", alb)
-			sm.set_shader_parameter("road_tone", SurfaceTone.road_tone(alb, Vector3(0.158, 0.175, 0.192)))
+			give_road_photo(sm, alb)
 		var nrm := _load_tex("res://assets/textures/roads/asphalt_worn/normal.png")
 		if nrm != null:
 			sm.set_shader_parameter("has_normal", true)
@@ -142,17 +151,14 @@ static func junction_road_mat() -> Material:
 	_surface_cache["junction_road_mat"] = base
 	return base
 
-static func _apply_std_wetness(m: StandardMaterial3D, is_footpath: bool, wetness: float) -> void:
+static func _apply_std_wetness(m: Material, is_footpath: bool, wetness: float) -> void:
 	if is_footpath:
-		m.roughness = lerpf(0.84, 0.30, wetness)
-		m.albedo_color = SurfaceTone.in_rain(SurfaceTone.tint_for(m.albedo_texture, SurfaceTone.SIDEWALK, Color(0.40, 0.42, 0.46)), wetness)
+		SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), SurfaceTone.SIDEWALK, Color(0.40, 0.42, 0.46)), wetness), lerpf(0.84, 0.30, wetness))
 	else:
-		m.roughness = lerpf(0.78, 0.16, wetness)
-		m.albedo_color = SurfaceTone.in_rain(SurfaceTone.tint_for(m.albedo_texture, SurfaceTone.FORECOURT, Color(0.11, 0.12, 0.14)), wetness)
+		SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), SurfaceTone.FORECOURT, Color(0.11, 0.12, 0.14)), wetness), lerpf(0.78, 0.16, wetness))
 
-static func _apply_plaza_wetness(m: StandardMaterial3D, wetness: float) -> void:
-	m.roughness = lerpf(0.72, 0.28, wetness)
-	m.albedo_color = SurfaceTone.in_rain(SurfaceTone.tint_for(m.albedo_texture, SurfaceTone.PLAZA, Color(0.24, 0.26, 0.30)), wetness)
+static func _apply_plaza_wetness(m: Material, wetness: float) -> void:
+	SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), SurfaceTone.PLAZA, Color(0.24, 0.26, 0.30)), wetness), lerpf(0.72, 0.28, wetness))
 
 static func set_world_wetness(wetness: float) -> void:
 	_world_wetness = clampf(wetness, 0.0, 1.0)
@@ -170,23 +176,30 @@ static func set_world_wetness(wetness: float) -> void:
 			(tm as ShaderMaterial).set_shader_parameter("wetness", _world_wetness)
 	for suffix: String in ["tri", "true", "false"]:
 		var dkey: String = "district_road_mat:" + suffix
-		if _surface_cache.has(dkey) and _surface_cache[dkey] is StandardMaterial3D:
-			_apply_std_wetness(_surface_cache[dkey] as StandardMaterial3D, false, _world_wetness)
+		if _surface_cache.has(dkey):
+			_apply_std_wetness(_surface_cache[dkey] as Material, false, _world_wetness)
 		var fkey: String = "footpath_mat:" + suffix
-		if _surface_cache.has(fkey) and _surface_cache[fkey] is StandardMaterial3D:
-			_apply_std_wetness(_surface_cache[fkey] as StandardMaterial3D, true, _world_wetness)
+		if _surface_cache.has(fkey):
+			_apply_std_wetness(_surface_cache[fkey] as Material, true, _world_wetness)
 	if _surface_cache.has("plaza_mat"):
-		_apply_plaza_wetness(_surface_cache["plaza_mat"] as StandardMaterial3D, _world_wetness)
+		_apply_plaza_wetness(_surface_cache["plaza_mat"] as Material, _world_wetness)
+	for look: StringName in SurfaceTone.TERRACE:
+		if _surface_cache.has("terrace_mat:" + look):
+			_apply_terrace_wetness(_surface_cache["terrace_mat:" + look] as Material, look, _world_wetness)
+	if _surface_cache.has("kerb_mat"):
+		_apply_kerb_wetness(_surface_cache["kerb_mat"] as StandardMaterial3D, _world_wetness)
+	if _surface_cache.has("bin_pad_mat"):
+		_apply_bin_pad_wetness(_surface_cache["bin_pad_mat"] as Material, _world_wetness)
 	for key: Variant in _surface_cache.keys():
 		if key is String and (key as String).begins_with("arch_glass:"):
 			var gm: Variant = _surface_cache[key]
 			if gm is ShaderMaterial:
 				(gm as ShaderMaterial).set_shader_parameter("wetness", _world_wetness)
 
-static func district_road_mat() -> StandardMaterial3D:
+static func district_road_mat() -> Material:
 	var key := "district_road_mat:tri"
 	if _surface_cache.has(key):
-		return _surface_cache[key] as StandardMaterial3D
+		return _surface_cache[key] as Material
 	var m := mat(Color(0.11, 0.12, 0.14), 0.76, 0.0)
 	var alb := _load_tex("res://assets/textures/roads/asphalt_worn/albedo.png")
 	if alb == null:
@@ -207,9 +220,10 @@ static func district_road_mat() -> StandardMaterial3D:
 	m.uv1_scale = Vector3.ONE * 0.28
 	m.uv1_triplanar_sharpness = 4.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_apply_std_wetness(m, false, _world_wetness)
-	_surface_cache[key] = m
-	return m
+	var surface := SurfaceBox.from(m)
+	_apply_std_wetness(surface, false, _world_wetness)
+	_surface_cache[key] = surface
+	return surface
 
 static func _is_low_quality() -> bool:
 	if Engine.is_editor_hint():
@@ -221,10 +235,10 @@ static func _is_low_quality() -> bool:
 			return str(sm.call("get_effective_quality")) == "low"
 	return false
 
-static func footpath_mat() -> StandardMaterial3D:
+static func footpath_mat() -> Material:
 	var key := "footpath_mat:tri"
 	if _surface_cache.has(key):
-		return _surface_cache[key] as StandardMaterial3D
+		return _surface_cache[key] as Material
 	var m := mat(Color(0.62, 0.63, 0.64), 0.88, 0.0)
 	var alb := _load_tex("res://assets/textures/roads/concrete_sidewalk/albedo.png")
 	if alb == null:
@@ -245,18 +259,59 @@ static func footpath_mat() -> StandardMaterial3D:
 	m.uv1_scale = Vector3.ONE * 0.32
 	m.uv1_triplanar_sharpness = 4.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_apply_std_wetness(m, true, _world_wetness)
-	_surface_cache[key] = m
-	return m
+	var surface := SurfaceBox.from(m)
+	SurfaceBox.set_slabs(surface, 1.5)
+	_apply_std_wetness(surface, true, _world_wetness)
+	_surface_cache[key] = surface
+	return surface
 
 ## Paving of the city plazas. Its own copy, so rain reaches it like the pavements.
-static func plaza_mat() -> StandardMaterial3D:
+## The coast's own stone round its buildings: rose concrete in South Beach, cream coral stone in the
+## Estates. The pavement's photo in another tone, so it brings no new picture. Wet like the pavement.
+static func terrace_mat(look: StringName) -> Material:
+	var key := "terrace_mat:" + look
+	if not _surface_cache.has(key):
+		var m := footpath_mat().duplicate() as Material
+		SurfaceBox.set_slabs(m, 0.9)
+		_apply_terrace_wetness(m, look, _world_wetness)
+		_surface_cache[key] = m
+	return _surface_cache[key] as Material
+
+static func _apply_terrace_wetness(m: Material, look: StringName, wetness: float) -> void:
+	var stone: Color = SurfaceTone.TERRACE.get(look, SurfaceTone.SIDEWALK)
+	SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), stone, stone), wetness), lerpf(0.80, 0.30, wetness))
+
+static func plaza_mat() -> Material:
 	if _surface_cache.has("plaza_mat"):
-		return _surface_cache["plaza_mat"] as StandardMaterial3D
-	var m := (facade(Color(0.24, 0.26, 0.30), "sidewalk") as StandardMaterial3D).duplicate() as StandardMaterial3D
+		return _surface_cache["plaza_mat"] as Material
+	var m := facade(Color(0.24, 0.26, 0.30), "sidewalk").duplicate() as Material
+	SurfaceBox.set_slabs(m, 1.5)
 	_apply_plaza_wetness(m, _world_wetness)
 	_surface_cache["plaza_mat"] = m
 	return m
+
+## Kerb stones: plain colour, no photo. Its own copy, so rain reaches it like the pavements.
+static func kerb_mat() -> Material:
+	if not _surface_cache.has("kerb_mat"):
+		var m := matte(SurfaceTone.KERB, 0.78).duplicate() as StandardMaterial3D
+		_apply_kerb_wetness(m, _world_wetness)
+		_surface_cache["kerb_mat"] = m
+	return _surface_cache["kerb_mat"] as Material
+
+static func _apply_kerb_wetness(m: StandardMaterial3D, wetness: float) -> void:
+	m.albedo_color = SurfaceTone.in_rain(SurfaceTone.KERB, wetness)
+	m.roughness = lerpf(0.78, 0.45, wetness) # smooth stone without a bump picture: any lower and it turns into a mirror
+
+## The slab under a row of bins: the plaza paving, a shade darker, wet when the plaza is.
+static func bin_pad_mat() -> Material:
+	if not _surface_cache.has("bin_pad_mat"):
+		var m := facade(Color(0.20, 0.21, 0.23), "sidewalk").duplicate() as Material
+		_apply_bin_pad_wetness(m, _world_wetness)
+		_surface_cache["bin_pad_mat"] = m
+	return _surface_cache["bin_pad_mat"] as Material
+
+static func _apply_bin_pad_wetness(m: Material, wetness: float) -> void:
+	SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), SurfaceTone.BIN_PAD, Color(0.20, 0.21, 0.23)), wetness), lerpf(0.72, 0.28, wetness))
 
 static func water_mat(color := Color(0.05, 0.28, 0.44, 0.88)) -> Material:
 	var key := "water:" + str(color.to_rgba32())
@@ -429,10 +484,11 @@ static func arch_pbr(folder: String, tint := Color.WHITE, scale_m := 0.4, rough 
 	_surface_cache[key] = material
 	return material
 
+## Wall material of the shops and other hand-built places. Flat walls only: round shapes keep pbr().
 static func facade(color: Color, style := "stucco") -> Material:
 	match style:
 		"brick":
-			return pbr("Bricks051", Color.WHITE.lerp(color, 0.35), 0.50, 0.88)
+			return _boxed(pbr("Bricks051", Color.WHITE.lerp(color, 0.35), 0.50, 0.88))
 		"industrial", "metal":
 			return painted_sheet(color)
 		"industrial_painted":
@@ -442,11 +498,18 @@ static func facade(color: Color, style := "stucco") -> Material:
 			# Bay, PC look reviews 2026-12-22), and bare metal reflected a dim dusk sky.
 			return painted_sheet(color)
 		"stucco":
-			return arch_pbr("architecture/stucco_plaster", color, 0.36, 0.84, 0.0, 0.70)
+			return _boxed(arch_pbr("architecture/stucco_plaster", color, 0.36, 0.84, 0.0, 0.70))
 		"sidewalk", "tile":
-			return arch_pbr("roads/concrete_sidewalk", color, 0.42, 0.72, 0.0, 0.70)
+			return _boxed(arch_pbr("roads/concrete_sidewalk", color, 0.42, 0.72, 0.0, 0.70))
 		_:
-			return pbr("Concrete034", color, 0.38, 0.86)
+			return _boxed(pbr("Concrete034", color, 0.38, 0.86))
+
+## The one-read copy of a wall material, one per original, so walls that shared a material still do.
+static func _boxed(std: StandardMaterial3D) -> Material:
+	var key := "boxed:%d" % std.get_instance_id()
+	if not _surface_cache.has(key):
+		_surface_cache[key] = SurfaceBox.from(std)
+	return _surface_cache[key] as Material
 
 ## The corrugated metal's normal and roughness maps with no albedo photo: a painted sheet wall.
 static func painted_sheet(color: Color) -> StandardMaterial3D:
@@ -662,6 +725,8 @@ static func _collect_mergeable(mi: MeshInstance3D, inv: Transform3D, groups: Dic
 	(groups[key]["items"] as Array).append([mesh, 0, inv * mi.global_transform, mi.get_instance_id()])
 
 static func _merge_safe_material(mat: Material) -> bool:
+	if SurfaceBox.is_box(mat):
+		return true # textured in world metres, so a merged wall looks the same
 	if not (mat is BaseMaterial3D):
 		return false
 	var m := mat as BaseMaterial3D

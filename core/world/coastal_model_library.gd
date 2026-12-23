@@ -209,16 +209,17 @@ static func get_bundle(
 	return out
 
 
-## Building fronts, one of each kind in view at most: their far versions are for far away only.
-const WHOLE_ON_LOW: Array[String] = ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]
+## Building fronts, a few in view at most. They never swap to their far version, on any level: it is
+## the same one draw, saves 1,300 to 2,800 triangles, and from across a street it is in pieces.
+const ALWAYS_WHOLE: Array[String] = ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]
 
-## How far the near version reaches. Low swaps small models early.
-static func near_reach(model_name: String, near_dist: float, low: bool, far_only_on_low: bool) -> float:
+## How far the near version reaches, never past `cull_dist`. Low swaps small models early.
+static func near_reach(model_name: String, near_dist: float, low: bool, far_only_on_low: bool, cull_dist: float = INF) -> float:
+	if ALWAYS_WHOLE.has(model_name):
+		return cull_dist
 	if low and far_only_on_low:
 		return 0.0
-	if low and not WHOLE_ON_LOW.has(model_name):
-		return minf(near_dist * 0.65, 22.0)
-	return near_dist
+	return minf(near_dist * 0.65, 22.0) if low else near_dist
 
 
 ## Instantiates a Node3D containing near and/or far LOD child trees with visibility_range switching.
@@ -238,8 +239,8 @@ static func build_lod_node(
 	merge_within_group: bool = true
 ) -> Dictionary:
 	var low := is_low_quality()
-	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low)
 	var eff_cull := minf(cull_dist * 0.78, cull_dist) if low else cull_dist
+	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low, eff_cull)
 
 	var root_n := Node3D.new()
 	root_n.name = model_name
@@ -374,8 +375,8 @@ static func add_multimesh_lod_pair(
 	if transforms.is_empty() or not has_model(collection, model_name):
 		return created
 	var low := is_low_quality()
-	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low)
 	var eff_cull := minf(cull_dist * 0.78, cull_dist) if low else cull_dist
+	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low, eff_cull)
 	# With VISIBILITY_RANGE_FADE_DISABLED, non-zero margins create a dead band where a
 	# camera spawned/teleported near eff_near can hide both LODs simultaneously; use 0.0
 	# for an exact gap-free handoff.

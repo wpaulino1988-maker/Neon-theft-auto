@@ -170,19 +170,18 @@ func _ready() -> void:
 		var r_mat := Build.road_mat() as ShaderMaterial
 		assert(r_mat != null and bool(r_mat.get_shader_parameter("has_albedo")) and bool(r_mat.get_shader_parameter("has_normal")), "Highway road PBR textures failed to bind")
 		var dr_mat := Build.district_road_mat()
-		assert(dr_mat.albedo_texture != null and dr_mat.uv1_triplanar, "District road PBR texture or triplanar missing")
+		assert(SurfaceBox.is_box(dr_mat) and SurfaceBox.photo(dr_mat) != null, "District road picture or surface shader missing")
 		var fp_mat := Build.footpath_mat()
-		assert(fp_mat.albedo_texture != null and fp_mat.uv1_triplanar, "Footpath PBR texture or triplanar missing")
+		assert(SurfaceBox.is_box(fp_mat) and SurfaceBox.photo(fp_mat) != null, "Footpath picture or surface shader missing")
 		for st: String in ["concrete", "brick", "stucco", "industrial", "roof"]:
-			var bm := BuildingArchitect._get_style_mat(st) as StandardMaterial3D
-			assert(bm != null and bm.albedo_texture != null and bm.uv1_triplanar, "BuildingArchitect style '%s' missing PBR texture" % st)
+			var bm := BuildingArchitect._get_style_mat(st)
+			assert(SurfaceBox.is_box(bm) and SurfaceBox.photo(bm) != null, "BuildingArchitect style '%s' missing PBR texture" % st)
 		for fs: String in ["concrete", "brick", "stucco", "industrial", "sidewalk"]:
-			var fm_mat := Build.facade(Color.WHITE, fs) as StandardMaterial3D
-			# Industrial walls are flat paint over the metal's ridges: its photo is dark green and made them black.
-			var fm_tex: Texture2D = null
-			if fm_mat != null:
-				fm_tex = fm_mat.normal_texture if fs == "industrial" else fm_mat.albedo_texture
-			assert(fm_tex != null and fm_mat.uv1_triplanar, "Hero facade style '%s' missing PBR texture" % fs)
+			var fm_mat := Build.facade(Color.WHITE, fs)
+			if fs == "industrial": # a painted sheet: ridges, no photo
+				assert((fm_mat as StandardMaterial3D).normal_texture != null, "Hero facade style 'industrial' missing its ridges")
+			else:
+				assert(SurfaceBox.is_box(fm_mat) and SurfaceBox.photo(fm_mat) != null, "Hero facade style '%s' missing its picture" % fs)
 
 	# Ambient traffic must never sit inside buildings or walls.
 	var waited := 0

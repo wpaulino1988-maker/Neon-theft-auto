@@ -172,14 +172,7 @@ static func _collect_bike_mesh(mi: MeshInstance3D, inv: Transform3D, groups: Dic
 		mat = mi.get_surface_override_material(0)
 	if mat == null:
 		mat = mesh.surface_get_material(0)
-	if not (mat is BaseMaterial3D):
-		return
-	var bm := mat as BaseMaterial3D
-	if bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or bm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
-		return
-	if (bm.uv1_triplanar and not bm.uv1_world_triplanar) or (bm.uv2_triplanar and not bm.uv2_world_triplanar):
-		return
-	if bm.next_pass != null or bm.grow or bm.use_particle_trails or bm.use_point_size:
+	if not Build._merge_safe_material(mat):
 		return
 	var arrays: Array = mesh.surface_get_arrays(0)
 	var fmt := 0

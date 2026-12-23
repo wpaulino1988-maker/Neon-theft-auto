@@ -8,11 +8,16 @@ extends Object
 const ROAD := Color(0.285, 0.285, 0.290)
 const SIDEWALK := Color(0.547, 0.541, 0.526)
 const PLAZA := Color(0.506, 0.502, 0.490)
+const BIN_PAD := Color(0.425, 0.421, 0.411) # the plaza paving, a shade darker where bins stand
 const FORECOURT := Color(0.293, 0.293, 0.298)
+const TERRACE := {&"marina": Color(0.66, 0.50, 0.46), &"estates": Color(0.68, 0.61, 0.50)} # rose concrete, cream coral stone
 const KERB := Color(0.57, 0.565, 0.55) # no photo: the colour itself
 
 const MAX_TINT := 2.0        # sRGB; past this a dark photo turns to coloured noise
-const MEASURE_SIZE := 64     # the photo is measured on its mipmap of about this size
+## Photos are measured on their mipmap of about this size. Smaller ones are averaged in stored values,
+## which reads a contrasty photo too dark. Every few pixels are enough of it.
+const MEASURE_SIZE := 512
+const SAMPLES := 128
 const ROAD_COLOUR_KEPT := 0.32 # road_nfs.gdshader greys the photo: 32% colour, 68% luma
 const SOAKED := 0.55         # share of the dry light a soaked surface still gives back
 
@@ -58,7 +63,7 @@ static func _measure(full: Image) -> Color:
 		return Color.BLACK
 	var w := img.get_width()
 	var h := img.get_height()
-	var step := maxi(1, mini(w, h) / MEASURE_SIZE)
+	var step := maxi(1, mini(w, h) / SAMPLES)
 	var sum := Color(0.0, 0.0, 0.0, 1.0)
 	var n := 0
 	for y in range(0, h, step):
