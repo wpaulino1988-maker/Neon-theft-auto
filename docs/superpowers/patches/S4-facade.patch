@@ -1,11 +1,60 @@
+diff --git a/assets/textures/signs/shop_boards.png.import b/assets/textures/signs/shop_boards.png.import
+new file mode 100644
+index 0000000..df59ace
+--- /dev/null
++++ b/assets/textures/signs/shop_boards.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://br034lumbu3fy"
++path.bptc="res://.godot/imported/shop_boards.png-7336af5ecbdf6ee86cda1ebe7c11f686.bptc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/textures/signs/shop_boards.png"
++dest_files=["res://.godot/imported/shop_boards.png-7336af5ecbdf6ee86cda1ebe7c11f686.bptc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=true
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
 diff --git a/core/world/building_architect.gd b/core/world/building_architect.gd
-index 047813c..a63f21a 100644
+index 047813c..755f121 100644
 --- a/core/world/building_architect.gd
 +++ b/core/world/building_architect.gd
-@@ -18,6 +18,67 @@ var _chunk_size: float = 0.0
+@@ -17,6 +17,93 @@ var _chunk_size: float = 0.0
+ 
  static var _unit_box: BoxMesh = null
  static var _mat_cache: Dictionary = {}
- 
++static var _paints := PackedColorArray()
++
 +## Building fronts (plan Stage 1, Task 1.4): the main boxes of plain buildings share one bucket and one
 +## shader that draws walls, windows and shops from the box's own size. Off = the boxes of before.
 +static var facade_enabled := true
@@ -18,7 +67,7 @@ index 047813c..a63f21a 100644
 +const BOARDS_LIST_PATH := "res://assets/textures/signs/shop_boards.json"
 +## What stands in the window for each kind of shop in shop_boards.json (facade.gdshaderinc, display()).
 +const GOODS := {"clothes": 0, "food": 1, "bar": 1, "garage": 2, "bank": 3, "office": 3, "any": 4}
-+## Shop front paint and awning cloth, also read by the shader.
++## Shop front paint and awning cloth until the shared board picture is there.
 +const SHOP_COLOURS: Array[Color] = [
 +	Color(0.13, 0.27, 0.31), # deep teal
 +	Color(0.47, 0.13, 0.11), # oxblood
@@ -51,12 +100,37 @@ index 047813c..a63f21a 100644
 +	return {
 +		"board": id % 64,
 +		"door": (h / 2) % 3,
-+		"colour": (h / 3) % 6,
 +		"entrance": entrance,
 +		"shut": shut,
 +		"awning": not entrance and not shut and (h / 7) % 5 < 2,
 +		"id": id,
 +	}
++
++## Woodwork and awning colour of each of the 64 shops: the ground colour of its own sign board, kept
++## between dark and cream. Without the boards: six house colours, never the same next door.
++static func board_paints(boards: Image) -> PackedColorArray:
++	var out := PackedColorArray()
++	var small := SurfaceTone.small_copy(boards, 64)
++	for i: int in 64:
++		if small == null:
++			out.append(SHOP_COLOURS[(i + i / 5) % SHOP_COLOURS.size()])
++			continue
++		var bw := small.get_width() / 4.0
++		var bh := small.get_height() / 16.0
++		var sum := Color(0.0, 0.0, 0.0)
++		for at: Vector2 in [Vector2(0.08, 0.3), Vector2(0.08, 0.7), Vector2(0.92, 0.3), Vector2(0.92, 0.7)]:
++			var c := small.get_pixel(int((i % 4 + at.x) * bw), int((i / 4 + at.y) * bh)).srgb_to_linear()
++			sum += Color(c.r, c.g, c.b) * 0.25
++		var paint := sum.linear_to_srgb()
++		paint *= minf(1.0, 0.52 / maxf(paint.get_luminance(), 0.001))
++		out.append(Color(maxf(paint.r, 0.055), maxf(paint.g, 0.058), maxf(paint.b, 0.065)))
++	return out
++
++static func _shop_paints() -> PackedColorArray:
++	if _paints.is_empty():
++		var tex := Build._load_tex(BOARDS_PATH)
++		_paints = board_paints(tex.get_image() if tex != null else null)
++	return _paints
 +
 +## Upper floors: x = metres where they start, y = metres each, z = how many. Same as upper_floors() there.
 +static func floors_of(kind: int, height: float, upper: bool) -> Vector3:
@@ -66,11 +140,10 @@ index 047813c..a63f21a 100644
 +	var nominal: float = [3.6, 3.5, 3.3][kind]
 +	var n := maxf(1.0, floorf((height - base - 0.9) / nominal + 0.45))
 +	return Vector3(base, (height - base - 0.9) / n, n)
-+
+ 
  static func _get_quality_name() -> String:
  	if Engine.is_editor_hint():
- 		return "high"
-@@ -150,6 +211,8 @@ static func _get_style_mat(bucket_style: String) -> Material:
+@@ -150,6 +237,8 @@ static func _get_style_mat(bucket_style: String) -> Material:
  				"res://assets/textures/architecture/RoofingTiles010_1K-JPG_NormalGL.jpg",
  				"res://assets/textures/architecture/RoofingTiles010_1K-JPG_Roughness.jpg", 0.42, 0.80, low_q)
  			m = sm
@@ -79,7 +152,7 @@ index 047813c..a63f21a 100644
  		"neon_trim":
  			var sh := Shader.new()
  			sh.code = """shader_type spatial;
-@@ -174,6 +237,62 @@ void fragment() {
+@@ -174,6 +263,62 @@ void fragment() {
  	_mat_cache[cache_key] = m
  	return m
  
@@ -113,10 +186,10 @@ index 047813c..a63f21a 100644
 +	fm.set_shader_parameter("wall_tint", tints)
 +	fm.set_shader_parameter("wall_look", PackedVector4Array([Vector4(0.72, 0.86, 0.0, 0.0), Vector4(0.92, 0.88, 0.0, 0.0), Vector4(0.75, 0.84, 0.0, 0.0), Vector4(0.90, 0.62, 0.14, 0.0)]))
 +	var paints := PackedVector4Array()
-+	for c: Color in SHOP_COLOURS:
++	for c: Color in _shop_paints():
 +		var l := c.srgb_to_linear()
 +		paints.append(Vector4(l.r, l.g, l.b, 1.0))
-+	fm.set_shader_parameter("shop_colours", paints)
++	fm.set_shader_parameter("shop_paint", paints)
 +	var boards := Build._load_tex(BOARDS_PATH)
 +	fm.set_shader_parameter("has_boards", boards != null)
 +	fm.set_shader_parameter("shop_boards", boards)
@@ -142,7 +215,7 @@ index 047813c..a63f21a 100644
  static func _harmonize_facade_tint(style: String, tint: Color, h_idx: int) -> Color:
  	match style:
  		"glass":
-@@ -284,7 +403,7 @@ func _get_chunk_origin(cx: int, cz: int, chunk_sz: float, low_q: bool) -> Vector
+@@ -284,7 +429,7 @@ func _get_chunk_origin(cx: int, cz: int, chunk_sz: float, low_q: bool) -> Vector
  	return Vector3((float(cx) + 0.5) * chunk_sz, 0.0, (float(cz) + 0.5) * chunk_sz)
  
  func add_building(pos: Vector3, width: float, depth: float, height: float,
@@ -151,7 +224,7 @@ index 047813c..a63f21a 100644
  	var chunk_sz := _get_chunk_size()
  	var cell := _get_chunk_cell(pos, chunk_sz, chunk_sz >= LOW_QUALITY_CHUNK_SIZE)
  	var cx := cell.x
-@@ -305,7 +424,14 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -305,7 +450,14 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  	var base_center := pos + Vector3(0.0, height * 0.5, 0.0)
  	var base_basis := Basis(Vector3.UP, rot_y)
  	var base_tf := Transform3D(base_basis, base_center).scaled_local(Vector3(width, height, depth))
@@ -167,7 +240,7 @@ index 047813c..a63f21a 100644
  	_occluder_boxes.append({
  		"center": base_center,
  		"size": Vector3(width, height, depth),
-@@ -313,7 +439,9 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -313,7 +465,9 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  	})
  
  	# Architectural facade articulation (window overlays & trim are non-shadow-casting!)
@@ -178,7 +251,7 @@ index 047813c..a63f21a 100644
  		var win_bot := 4.2 if height >= 11.0 else 1.2
  		var win_h := height - win_bot - 0.9
  		if win_h >= 2.6:
-@@ -371,11 +499,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -371,11 +525,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  			for cs_z: float in [-1.0, 1.0]:
  				var c_off := base_basis * Vector3(cs_x * (width * 0.5 + 0.10), 0.0, cs_z * (depth * 0.5 + 0.10))
  				_push_box(cx, cz, "concrete:trim", Transform3D(base_basis, Vector3(pos.x, fin_y, pos.z) + c_off).scaled_local(Vector3(0.85, fin_h, 0.85)), fin_col)
@@ -192,7 +265,7 @@ index 047813c..a63f21a 100644
  			for sx: float in [-1.0, 1.0]:
  				var m_off := base_basis * Vector3(sx * (width * 0.5 + 0.16), 0.0, 0.0)
  				_push_box(cx, cz, "concrete:trim", Transform3D(base_basis, Vector3(pos.x, fin_y, pos.z) + m_off).scaled_local(Vector3(0.52, fin_h, 0.75)), fin_col)
-@@ -392,10 +520,15 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -392,10 +546,15 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  	# Ground-floor storefront canopy & illuminated fascia band on neon-district urban buildings
  	if height >= 10.0 and width >= 6.0 and depth >= 6.0 and style in ["glass", "concrete", "brick", "stucco"]:
  		var canopy_y := pos.y + 4.02
@@ -211,7 +284,7 @@ index 047813c..a63f21a 100644
  			_push_box(cx, cz, "neon_trim", fascia_tf, accent_col)
  
  	# Crisp sunlit parapet overhang cap with subtle per-building cornice variation (exact rooftop landing height)
-@@ -418,7 +551,10 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -418,7 +577,10 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  		var crown_center := pos + Vector3(0.0, total_h + crown_h * 0.5, 0.0)
  		var crown_size := Vector3(width * crown_scale, crown_h, depth * crown_scale)
  		var crown_tf := Transform3D(base_basis, crown_center).scaled_local(crown_size)
@@ -223,7 +296,7 @@ index 047813c..a63f21a 100644
  		_colliders.append({
  			"center": crown_center,
  			"size": crown_size,
-@@ -445,7 +581,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -445,7 +607,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  			var tier_scale := 0.58 + float((p_hash >> 3) % 3) * 0.04
  			var tier_sz := Vector3(top_w * tier_scale, tier_h, top_d * tier_scale)
  			var tier_center := Vector3(pos.x, top_y + tier_h * 0.5, pos.z)
@@ -236,7 +309,7 @@ index 047813c..a63f21a 100644
  			_colliders.append({"center": tier_center, "size": tier_sz, "rot_y": rot_y})
  			var tier_occ_h := tier_h + crown_cap_h + 0.2
  			_occluder_boxes.append({
-@@ -520,6 +660,55 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -520,6 +686,55 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  		"rot_y": rot_y,
  	})
  
@@ -279,7 +352,7 @@ index 047813c..a63f21a 100644
 +		var shop := shop_at(f_seed, face, bay, int(row.x))
 +		if not shop["awning"]:
 +			continue
-+		var c: Color = SHOP_COLOURS[(int(shop["colour"]) + 1) % SHOP_COLOURS.size()].srgb_to_linear()
++		var c: Color = _shop_paints()[shop["board"]].srgb_to_linear()
 +		c.a = facade_code(FACADE_AWNING, int(shop["id"]) % 64, false)
 +		var at := along * (-wide * 0.5 + 0.6 + row.y * (float(bay) + 0.5)) + out_dir * to_wall
 +		var cloth := row.y - 0.5
@@ -326,7 +399,7 @@ index 0000000..79ea56d
 +uid://br1am5ktjetea
 diff --git a/shaders/facade.gdshaderinc b/shaders/facade.gdshaderinc
 new file mode 100644
-index 0000000..032af80
+index 0000000..acaba66
 --- /dev/null
 +++ b/shaders/facade.gdshaderinc
 @@ -0,0 +1,632 @@
@@ -354,7 +427,7 @@ index 0000000..032af80
 +
 +uniform bool has_boards = false;
 +uniform sampler2D shop_boards : source_color, FACADE_FILTER, repeat_disable; // 4 x 16 boards; alpha 0.5 glows
-+uniform vec4 shop_colours[6]; // rgb (linear)
++uniform vec4 shop_paint[64]; // each shop's woodwork, from its own board (linear)
 +uniform vec4 board_kinds[16]; // what each of the 64 shops sells, for the window display
 +
 +varying flat vec3 v_size;
@@ -529,7 +602,7 @@ index 0000000..032af80
 +		vec2 g = c + slope * (kind == 1 ? 0.26 : 0.30);
 +		if (g.x > lo.x && g.x < hi.x && g.y > lo.y && g.y < hi.y) {
 +			if (house_door) {
-+				vec3 paint = shop_colours[int(seed) % 6].rgb;
++				vec3 paint = shop_paint[int(seed) % 64].rgb;
 +				vec2 u = (g - lo) / size;
 +				float panel = rect(u, vec2(0.14, 0.08), vec2(0.86, 0.42), fw) + rect(u, vec2(0.14, 0.50), vec2(0.86, 0.90), fw);
 +				flat_face(w, paint * mix(1.0, 0.72, panel), 0.4);
@@ -714,7 +787,7 @@ index 0000000..032af80
 +	bool entrance = bays >= 3 && bay == (seed + face) % bays;
 +	bool shut = !entrance && h % 6 == 0;
 +	float hw = sw * 0.5 - 0.24;
-+	vec3 paint = shop_colours[(h / 3) % 6].rgb;
++	vec3 paint = shop_paint[id % 64].rgb;
 +	float r = h1(float(id) + 0.5);
 +	float f1 = max(fw.x, fw.y);
 +	k = wall(p, dx, dy, kind, colour, float(seed), 99.0);
@@ -989,10 +1062,10 @@ index 0000000..bc87160
 +uid://dpvga8td3fp
 diff --git a/tests/facade_audit.gd b/tests/facade_audit.gd
 new file mode 100644
-index 0000000..166ae08
+index 0000000..0b4d9c6
 --- /dev/null
 +++ b/tests/facade_audit.gd
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,465 @@
 +extends Node3D
 +## Building fronts: windows set into the wall and real shop fronts (plan Stage 1, Task 1.4).
 +## (a) switched off, the builder makes exactly the boxes it made before (a fingerprint of main 55709e9);
@@ -1007,7 +1080,7 @@ index 0000000..166ae08
 +##     shader draws over a shop is the board the builder says it is.
 +## Failures print "Assertion failed: ...".
 +
-+const EXPECTED_CHECKS := 63
++const EXPECTED_CHECKS := 65
 +const TODAY := 1389165201 # fingerprint of the six buildings below on main 55709e9
 +const ROWS: Array = [
 +	[-40.0, 14.0, 21.0, "concrete", Color(0.8, 0.75, 0.68)], [-24.0, 16.0, 15.0, "stucco", Color(0.95, 0.80, 0.72)],
@@ -1302,6 +1375,23 @@ index 0000000..166ae08
 +		_check(bool(m.get_shader_parameter("has_boards")) == (Build._load_tex(BuildingArchitect.BOARDS_PATH) != null), "%s: uses the sign boards only when they are there" % q)
 +	SettingsManager.graphics_quality = "medium"
 +	BuildingArchitect._mat_cache.clear()
++	# A shop's woodwork and awning are painted to go with its own board.
++	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
++	for i: int in 64:
++		img.fill_rect(Rect2i((i % 4) * 16, (i / 4) * 4, 16, 4), _board_colour(i))
++	var paints := BuildingArchitect.board_paints(img)
++	var off_hue := 0
++	for i: int in 64:
++		var w := _board_colour(i)
++		var p := paints[i]
++		if p.get_luminance() > 0.55 or p.get_luminance() < 0.015 or (w.s > 0.9 and w.v > 0.5 and absf(angle_difference(w.h * TAU, p.h * TAU)) > 0.35):
++			off_hue += 1
++	_check(paints.size() == 64 and off_hue == 0, "each shop is painted in its board's colour, never glaring or pitch black (%d are not)" % off_hue)
++	var plain := BuildingArchitect.board_paints(null)
++	var twins := 0
++	for i: int in 64:
++		twins += 1 if plain[i].is_equal_approx(plain[(i + 7) % 64]) and i + 7 < 64 else 0
++	_check(plain.size() == 64 and twins == 0, "without boards, neighbours still get different paint (%d twins)" % twins)
 +	_check(BuildingArchitect._get_style_mat("concrete:trim") == BuildingArchitect._get_style_mat("concrete"), "ledges keep today's material")
 +
 +

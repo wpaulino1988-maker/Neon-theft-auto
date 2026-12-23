@@ -76,10 +76,10 @@ index 14a446b..25e5667 100644
  			for side: float in [-1.0, 1.0]:
 diff --git a/core/world/surface_tone.gd b/core/world/surface_tone.gd
 new file mode 100644
-index 0000000..f4cdb2e
+index 0000000..e6ed5b0
 --- /dev/null
 +++ b/core/world/surface_tone.gd
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,102 @@
 +class_name SurfaceTone
 +extends Object
 +## How bright the ground really is. A surface gives back its photo times its tint, so a dark photo
@@ -114,14 +114,15 @@ index 0000000..f4cdb2e
 +	return out
 +
 +
-+static func _measure(img: Image) -> Color:
++## The picture shrunk to its first mipmap at or above `size`, unpacked. Null when it can't be read.
++static func small_copy(img: Image, size: int) -> Image:
 +	if img == null or img.is_empty():
-+		return Color.BLACK
++		return null
 +	var w := img.get_width()
 +	var h := img.get_height()
-+	if img.has_mipmaps() and mini(w, h) > MEASURE_SIZE:
++	if img.has_mipmaps() and mini(w, h) > size:
 +		var level := 0
-+		while mini(w >> 1, h >> 1) >= MEASURE_SIZE:
++		while mini(w >> 1, h >> 1) >= size:
 +			w >>= 1
 +			h >>= 1
 +			level += 1
@@ -129,7 +130,16 @@ index 0000000..f4cdb2e
 +		var to := img.get_mipmap_offset(level + 1) if level < img.get_mipmap_count() else img.get_data_size()
 +		img = Image.create_from_data(w, h, false, img.get_format(), img.get_data().slice(from, to))
 +	if img.is_compressed() and img.decompress() != OK:
++		return null
++	return img
++
++
++static func _measure(full: Image) -> Color:
++	var img := small_copy(full, MEASURE_SIZE)
++	if img == null:
 +		return Color.BLACK
++	var w := img.get_width()
++	var h := img.get_height()
 +	var step := maxi(1, mini(w, h) / MEASURE_SIZE)
 +	var sum := Color(0.0, 0.0, 0.0, 1.0)
 +	var n := 0

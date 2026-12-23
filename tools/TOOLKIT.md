@@ -52,7 +52,7 @@ Run each command separately in order. Read its output and `$LASTEXITCODE` before
 .\tools\demo_audit.cmd -Stage Roads -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\fps60-roads"
 .\tools\demo_audit.cmd -Stage Vehicles -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\fps60-vehicles"
 .\tools\visual_test.cmd -OutDir "$PWD\build\fps60-visual" -TimeoutSec 420
-.\tools\fps_gate.cmd                 # windowed, V-Sync off, Low 1600x900 (P1.2 benchmark); -Quality own for saved settings
+.\tools\fps_gate.cmd                 # windowed, V-Sync off, Low 1600x900: the only speed pass or fail (LEAD_DEV.md, project law). Medium and up print numbers and an estimate, and never fail; -Quality own for saved settings
 .\tools\fps_ab.cmd                   # same gate on two commits (default 14da67c vs origin/main), alternating, commit printed per run
 .\tools\fps_gate.cmd -Police chase     # 3 stars held at every spot (2 cruisers, 4-6 officers); default calm = no police; live = old behaviour
 ```

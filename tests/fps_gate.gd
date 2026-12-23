@@ -25,13 +25,23 @@ extends Node
 ## V-Sync is off and the frame cap is 0, so the numbers show what a frame really
 ## costs. The defaults match the P1.2 benchmark (Low, 1600x900, 3D scale 0.65).
 ##
-## Pass: every spot averages >= MIN_AVG_FPS and its 95th-percentile frame is
-## <= MAX_P95_MS. Each spot also prints the GPU and CPU render time the engine
+## Will's law of 2026-12-23 (LEAD_DEV.md): Low on his laptop is the only pass or fail. There every
+## spot must average >= MIN_AVG_FPS with its 95th-percentile frame <= MAX_P95_MS. Medium, High and
+## Ultra are measured and marked "noted": they never fail, and Medium and High also print an
+## estimate for the graphics card they aim at (TARGETS). Each spot also prints the GPU and CPU render time the engine
 ## measured, which is the figure the P1.2 benchmark quoted (gpu_ms), next to the
 ## real frame time, which includes game code and physics.
 
-const MIN_AVG_FPS := 55.0
+const MIN_AVG_FPS := 58.0 # Low holds 60; 2 less for the difference between two runs
 const MAX_P95_MS := 20.0
+## The card each level aims at, and how many times faster it is than the Vega 8 in Will's laptop. The
+## factor is a little under the lower of Notebookcheck's two 3DMark graphics ratios (read 2026-12-23):
+## RTX 3050 4.3 and 5.3 times, RTX 3060 5.7 and 7.3 times. An estimate, never a measurement.
+const TARGETS := {
+	"medium": ["RTX 3050 at 1080p", 4.0],
+	"high": ["RTX 3060 at 1080p", 5.5],
+}
+const TARGET_PIXELS := 1920.0 * 1080.0
 const WARM_SEC := 5.0
 const MEASURE_SEC := 10.0
 const EDGE := "edge"
@@ -64,6 +74,7 @@ var _slow := PackedFloat64Array([0, 0, 0, 0, 0]) # count, process, physics, gpu,
 var _fast := PackedFloat64Array([0, 0, 0, 0, 0])
 var _phys_steps := 0
 var _all_ok := true
+var _quality := "low" # the level really in use ("auto" and "own" resolved)
 var _vp_rid := RID()
 # Hitch log: nodes added this frame, by script or class, so a spike can be named.
 var _added_this_frame: Dictionary = {}
@@ -140,11 +151,33 @@ func _ready() -> void:
 		pm.connect("player_busted", func(_fine: int) -> void:
 			print("FPS_GATE busted %s: at t=%.1fs%s" % [_spot_name(), _t, "" if _measuring else " (warm-up)"]))
 	call_deferred("_connect_jobs")
+	_quality = SettingsManager.get_effective_quality()
 	print("FPS_GATE setup: mode=%s police=%s seed=%d quality=%s window=%s scale3d=%.2f vsync=%d max_fps=%d adapter=%s" % [
 		quality, _police_mode, rng_seed, SettingsManager.get_effective_quality(), str(DisplayServer.window_get_size()),
 		vp.scaling_3d_scale, DisplayServer.window_get_vsync_mode(), Engine.max_fps,
 		RenderingServer.get_video_adapter_name()])
 	_next_spot()
+
+## "ok" or "SLOW" on Low, "noted" on every other level, "MOVED" when the spot was not measured.
+static func verdict(quality: String, avg_fps: float, p95_ms: float, moved: bool) -> String:
+	if moved:
+		return "MOVED"
+	if quality != "low":
+		return "noted"
+	return "ok" if avg_fps >= MIN_AVG_FPS and p95_ms <= MAX_P95_MS else "SLOW"
+
+
+static func blocks(mark: String) -> bool:
+	return mark == "SLOW" or mark == "MOVED"
+
+
+## Graphics time to expect on the card this level aims at, or -1 without a fair way to tell.
+static func estimate_ms(quality: String, adapter: String, window: Vector2i, gpu_ms: float) -> float:
+	var his_laptop := adapter.containsn("Radeon") and not adapter.containsn("RX ") and not adapter.containsn("PRO ")
+	if not his_laptop or not TARGETS.has(quality) or window.x * window.y <= 0:
+		return -1.0
+	return gpu_ms * TARGET_PIXELS / float(window.x * window.y) / float(TARGETS[quality][1])
+
 
 func _next_spot() -> void:
 	_spot += 1
@@ -450,14 +483,18 @@ func _report_spot() -> void:
 	var worst: float = sorted[n - 1]
 	var avg_ms := total / n
 	var avg_fps := 1000.0 / maxf(avg_ms, 0.001)
-	var ok := avg_fps >= MIN_AVG_FPS and p95 <= MAX_P95_MS and not _moved_spot
-	if not ok:
+	var mark := verdict(_quality, avg_fps, p95, _moved_spot)
+	if blocks(mark):
 		_all_ok = false
 	var s := float(maxi(1, _samples))
 	print("FPS_GATE %s %s: avg %.1f fps (%.2f ms), p95 %.2f ms, worst %.1f ms, >17ms %d, >33ms %d, gpu %.2f ms, render_cpu %.2f ms, process %.2f ms, physics %.2f ms, draws %d, tris %d" % [
-		"ok  " if ok else ("MOVED" if _moved_spot else "SLOW"), SPOTS[_spot][0], avg_fps, avg_ms, p95, worst, over17, over33,
+		mark, SPOTS[_spot][0], avg_fps, avg_ms, p95, worst, over17, over33,
 		_gpu_ms / s, _cpu_ms / s, _proc_ms / s, _phys_ms / s,
 		_draws / maxi(1, _samples), _tris / maxi(1, _samples)])
+	var est := estimate_ms(_quality, RenderingServer.get_video_adapter_name(), DisplayServer.window_get_size(), _gpu_ms / s)
+	if est >= 0.0:
+		print("FPS_GATE estimate %s: about %.1f ms of graphics time on an %s (60 FPS needs under 16.7)" % [
+			SPOTS[_spot][0], est, TARGETS[_quality][0]])
 	var parts: PackedStringArray = []
 	for pair in [["slow", _slow], ["fast", _fast]]:
 		var b: PackedFloat64Array = pair[1]

@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 7, 2026-12-23 08:40Z (SND-A sounds, V1 voices, D5 streets added; new order. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 8, 2026-12-23 08:55Z (new speed law, shorter list: D1 and D4 closed, D2 and D3 cut down, D5 now has the shop fronts. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -30,76 +30,50 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 
 **Taking a file out of `main` without pulling:** from `C:\Dev\Neon-theft-auto`, run `git fetch`, then `cmd /c "git show origin/main:<path> > <target>"`. PowerShell's own `>` changes the file's encoding and breaks it.
 
+**New speed law (Will, 3:37 to 3:40 AM; LEAD_DEV.md):** Low on his laptop is the only speed pass or fail. Medium and up are never a reason to stop or to run again. So: one Low run per batch, no with-and-without pairs, nothing twice unless Low fails.
+
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
-| D1 | DX12 session | What each of the 17 cars costs, the 12 kept out of traffic first | about 5 min, timed | no |
-| D2 | DX12 session | Two quick tests: walkers, and what freezes the chase | timed | no |
-| D4 | DX12 session | What the walls' and ground's three-way picture reading costs | about 10 min, timed | no |
-| D3 | DX12 session | The light traffic cars: speed with and without, and pictures side by side | about 20 min, timed, after A1 | no |
-| D5 | DX12 session | The new streets: speed with and without, and pictures in the real game | about 25 min, timed | no |
-| SND-A | PC agent | Fetch about 220 free recordings | download only, no game | no |
+| D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
-| A1 | PC agent | Light traffic versions of Will's own cars, made with Blender into a separate folder | about 8 min, not timed | no |
-| A2 | PC agent | Free ground pictures from ambientCG and Poly Haven | download only | no |
-| A3 | PC agent | Free wall pictures from the same two sites | download only | no |
+| D3 | DX12 session | The light traffic cars: one Low run and pictures side by side | about 15 min | no |
+| D2 | DX12 session | What freezes the chase | about 10 min | no |
 
-**Order.** One line at a time from the top; skip a line whose turn hasn't come and come back to it.
-1. DX12 session: finish timing sky reflections, glow, sharpening and edge smoothing.
-2. PC agent: the backup of Will's 38 models, then SND-A, then A1 (8 minutes). A2 and A3 only download, so they may run beside anything that isn't timed.
-3. DX12 session: D5 (streets), then D4, then D3.
-4. PC agent: V1. It takes hours, so write `BUSY` again every 30 minutes. When the DX12 session has a timed job waiting, stop V1 after the line it's speaking, write `FREE`, and start it again after: it goes on where it stopped.
-5. DX12 session: D1, D2 in between.
-If something in lines 1 to 3 is stuck for more than 20 minutes, V1 goes first.
+**Done:** P1, P2, P3, P4, P5, the backup of Will's 38 models, A1, A2, A3, SND-A (running), D4 (reading pictures three times costs only about 0.25 ms Downtown). **Closed:** D1, because the light copies answer it.
 
-### D1. What each car costs (DX12 session)
+**Order.** D5 first: stop V1 after the line it's speaking, write `FREE`, and start it again afterwards; it goes on where it stopped. Then V1 until its first take is complete. Then D3, D2, and V1's second take. Pictures for Will come before every number.
 
-Will wants more traffic and parked cars. Traffic uses 4 of his cars today. The other 12 are kept out by `TEXTURE_HEAVY_IDS` in `modules/traffic/traffic_director.gd`. In the cloud one BMW E34 cost 138 draws with its sun shadow and a Celica 219, so draws are the suspect, not only picture memory.
+**Every job uses the new `tests/fps_gate.gd`:** take it out of `origin/main` into the throwaway copy first.
 
-1. In your throwaway copy (`C:\Dev\nta-before-1cc1280`), take `tests/traffic_cost.gd` and `tests/traffic_cost.tscn` out of `origin/main`.
-2. `$env:COST_OUT='C:\Dev\nta-look\D1'; & $env:GODOT --windowed --resolution 1600x900 --path C:\Dev\nta-before-1cc1280 res://tests/traffic_cost.tscn 2>&1 | Tee-Object C:\Dev\nta-look\D1.log`
-3. Run it twice. The second run has warm shaders and counts.
+### D2. What freezes the chase (DX12 session)
 
-Proof: `TRAFFIC_COST PASS: 17 cars` and a picture of each car. Report the table, and which cars look broken in their picture. No car goes into traffic from this job: a light version comes first (A1).
+A freeze is felt on every level, so this one still counts. In the throwaway copy: `tools\fps_gate.cmd -Quality low -Police chase`, once.
 
-### D2. Two tests that name Downtown's cost (DX12 session)
+Read `pipeline compiles` on each `FPS_GATE spike` line. If draw or specialization goes up in that frame, a material is being compiled and belongs in `shader_prewarmer.gd`. If not, it is the police car being built and belongs in the pool that fills while loading.
 
-In the throwaway copy, chase on Medium (`tools\fps_gate.cmd -Quality medium -Police chase`), each twice with and twice without, taken in turn:
+Proof: the `FPS_GATE` lines, and one sentence on what each freeze over 33 ms was.
 
-1. **Walkers:** in `core/ai/pedestrian_manager.gd` set `CITY_MODELS` to `{"nathan": 1.0}`. `vip_suit` costs 78,492 triangles and 11 draws, `nathan` 21,506 and 1.
-2. **Traffic:** in `core/autoload/settings_manager.gd` line 30, set `traffic_density` to `0.0` against today's `0.30` (the gate uses that default, about 7 cars). Report the difference in draws, average and slowest 5%.
-3. **Freezes:** read `pipeline compiles` on each `FPS_GATE spike` line. If draw or specialization goes up in that frame, a material is being compiled and belongs in `shader_prewarmer.gd`. If not, it is the police car being built and belongs in the pool that fills while loading.
+### D3. Light traffic cars: one Low run and pictures (DX12 session)
 
-Proof: every `FPS_GATE` line saved in `C:\Dev\nta-look\D2\`. Put the throwaway copy back as it was afterwards.
+1. In the throwaway copy: take `docs/superpowers/patches/T1-light-traffic.patch` out of `origin/main`, `git apply --3way` it on top of D5's patches. Copy everything from `C:\Dev\nta-look\A1\traffic\` except `.log` files into its `assets\vehicles\traffic\`, and import once.
+2. One Low run, calm, with traffic at 100% (`traffic_density` 1.0 in `settings_manager.gd` line 30). One Medium run the same way, for the record.
+3. `$env:LC_OUT='C:\Dev\nta-look\D3'; & $env:GODOT --windowed --path C:\Dev\nta-before-1cc1280 res://tests/light_car_picture.tscn`, then once more with `$env:LC_NIGHT='1'` and another folder.
 
-### D4. Walls and ground: what reading each picture three times costs (DX12 session)
+Proof: the `FPS_GATE` lines, the `LIGHT_CAR_PICTURE` lines, and the pictures in `Neon-theft-auto-reviews\D3\`. The traffic builder is making better copies tonight, so judge the speed, not yet the looks.
 
-Most world materials read every picture three times (`uv1_triplanar`, "triplanar"), nine reads per pixel. Task 1.3 of the look plan replaces that with three. Before anyone builds on it, we need to know what there is to win.
+### D5. The new streets, walls and shop fronts, in the real game (DX12 session, next)
 
-1. In the throwaway copy only: find them with `grep -rn "uv1_triplanar = true" scripts core modules`, note the files, and set those lines to `false`. The picture will look wrong. That's fine, only the time counts.
-2. Same view and settings as your four timings (Downtown, Medium, 1080p, calm), graphics card ms, twice with and twice without, in turn.
-3. Put the files back.
+These are the pictures Will opens first in the morning. In the cloud they look like a different city, but only his PC has the real art. By 13:00Z (8 AM his time).
 
-Proof: graphics ms with and without, both runs. This is the most Task 1.3 could ever save, not what it will save.
+1. In the throwaway copy: take these out of `origin/main` (`docs/superpowers/patches/`) into `C:\Dev\nta-look\` and apply them in this order with `git apply --3way`: `S1-ground-tone.patch` (new since 08:40Z, don't use an older copy), `S3-surface-box.patch`, `S4-facade.patch`. If one doesn't fit, say which file, and take the pictures with the rest.
+2. Make `assets\textures\signs\` in the throwaway copy and put `docs/superpowers/patches/art/shop_boards.png` and `shop_boards.json` in it (these are pictures: use `git show` through `cmd /c` as above, never PowerShell's own `>`). Import once.
+3. New shaders for the prewarmer list, in the throwaway copy only: `shaders/surface_box.gdshader`, `surface_box_low.gdshader`, `facade.gdshader`, `facade_low.gdshader`.
+4. **Pictures,** the same sets as P2: `look_review` demo set on Medium, standard set on Medium, and the wet set. Use the `_b` versions of `close_bank` and `avenue_walls`, where the player isn't in the way. Then three more by hand or with the same tool: a shop front on the avenue from the pavement at eye height at 6 PM, the same at 9 PM, and from across the street at 1 PM. Folder `C:\Dev\nta-look\D5\`, `.jpg` copies to `Neon-theft-auto-reviews\D5\`.
+5. **Speed:** one Low run, calm. One Medium run at 1080p, for the record.
 
-### D3. Light traffic cars: speed and looks (DX12 session, after A1)
+Look for, and say if you see it: anything nearly black at midday; fine dots in the shadow on walls that the sun only grazes; signs upside down or cut; a pale stripe along the kerb in the rain.
 
-1. In the throwaway copy: `cmd /c "git show origin/main:docs/superpowers/patches/T1-light-traffic.patch > C:\Dev\nta-look\T1.patch"`, then `git apply --3way C:\Dev\nta-look\T1.patch`.
-2. Without the light files the game looks as before, so take the "without" runs first: Medium, traffic at 100% (`traffic_density` 1.0 in `settings_manager.gd` line 30), calm and chase, Downtown and Midtown, twice each.
-3. Copy everything from `C:\Dev\nta-look\A1\traffic\` except `.log` files into the throwaway copy's `assets\vehicles\traffic\`, import once (`& $env:GODOT --headless --path C:\Dev\nta-before-1cc1280 --import`), and take the same runs again, in turn with the files moved out and in if there's time.
-4. `$env:LC_OUT='C:\Dev\nta-look\D3'; & $env:GODOT --windowed --path C:\Dev\nta-before-1cc1280 res://tests/light_car_picture.tscn`, then once more with `$env:LC_NIGHT='1'` and another folder.
-
-Proof: the `FPS_GATE` lines with and without, the `LIGHT_CAR_PICTURE` lines, and the pictures copied to `Neon-theft-auto-reviews\D3\`. The copies' looks are still being improved, so judge only speed.
-
-### D5. The new streets: speed and pictures (DX12 session)
-
-Two patches are ready: S1 (ground that is as bright as real ground, shade you can see into, street lamps from about 5:45 PM) and S3 (walls and pavements that read each picture once, not three times; meant to look the same and save graphics time).
-
-1. In the throwaway copy: take `docs/superpowers/patches/S1-ground-tone.patch` and `S3-surface-box.patch` out of `origin/main` into `C:\Dev\nta-look\`, then `git apply --3way` S1 first, S3 second. If one doesn't fit, say which file and go on with D4.
-2. Speed, Medium, 1080p, calm and chase: with S1 only, then with S1 and S3, in turn, twice each. Graphics card ms Downtown is the number that counts.
-3. If `S4-facade.patch` is there too (windows with depth and shop fronts), apply it third and take one more pair of runs with it. Put `signs-menus` boards in only if they're already on the PC; without them the boards are plain.
-4. Pictures with all of them, the same sets as P2: `look_review` demo set on Medium, standard set on Medium, and the wet set. Folder `C:\Dev\nta-look\D5\`, copies as `.jpg` to `Neon-theft-auto-reviews\D5\`. These are what Will looks at in the morning, so they matter most: do them even if the timings are late.
-
-Proof: the `FPS_GATE` lines and the picture folders. Report anything that is still nearly black at midday (the PC agent found the coast buildings nearly black).
+Proof: the picture folders and the `FPS_GATE` lines.
 
 ### SND-A. Fetch the free recordings (PC agent)
 

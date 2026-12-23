@@ -6,8 +6,24 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 
 - An original open-world driving and crime game for **Windows PC**, built in Godot 4.7 (Forward+, Jolt) on a 2.4 km island.
 - **Visual bar: Red Dead Redemption 2 / GTA VI — lifelike and realistic.** Will set this as the target, period. Don't argue feasibility; get as close as possible, ordered by visible impact (see the realism track in `PROJECT_PLAN.md`).
-- Performance target: 60 FPS on Medium on low-end graphics cards from two generations back: NVIDIA RTX 3050 class and AMD Radeon RX 6600 class (Will, 2026-12-21: "the frame rate should be based off of like 2 series ago low-end cards, like 3050s and 6000 Radeon cards, like 6600 Radeon cards. We don't need to base medium on my laptop"). Will's laptop (Radeon integrated) is not the bar: it runs Low, and Medium and High aim higher on looks. Keep the 60 FPS work (`d68dcde`, vehicle LOD bias 0.5) for Low. Every visual feature ships behind the Low / Medium / High presets.
-- Stand-in rule for Will's laptop (Will, 2026-12-21: "Yes, use that rule"), because no RTX 3050 / RX 6600 PC is available: (1) Medium, 1920x1080, Downtown police chase (`tools\fps_gate.cmd -Police chase`): p95 >= 26 FPS (desktop RTX 3050 is about 2.3-2.7x a Radeon 680M in Notebookcheck's 3DMark graphics scores; 60 / 2.3 = 26; RX 6600 is faster, so it is covered); (2) game logic (physics, traffic, police, scripts) <= 16.7 ms per frame on the laptop; (3) no change makes Medium more than 5% slower on the laptop than before it; (4) Low stays at 60 FPS on the laptop. The laptop's chip shows only as "AMD Radeon Graphics": the first PC run records its name, and the 26 is adjusted if it is not 680M-class. **Recorded 2026-12-23: Ryzen 7 5825U, so the chip is the older Vega type, slower than a 680M.** The 26 stays: a weaker laptop only makes the test stricter than the real target, never easier.
+
+## Project law: what each graphics level aims at (Will, 2026-12-23)
+
+His words, 3:37 to 3:40 AM: "I'm not worried about my PC let's aim for the available GPUs most used on steam", "Plus I have a ultra high setting for 4k playing and low for my laptop", "Make that law for this project", "The fps audit is killing us so we need to get it in check". This replaces every older speed target in this repo.
+
+| Level | Aims at, 60 FPS | How we know |
+| --- | --- | --- |
+| Low | Will's laptop (Ryzen 7 5825U, Vega 8) | **Measured. The only speed pass or fail:** `tools\fps_gate.cmd` on Low, all four spots, average 58 or more (60 less run-to-run noise), slowest 5% at 20 ms or better |
+| Medium | RTX 3050 at 1920x1080 | Estimated. Nobody here has the card |
+| High | RTX 3060, 4060, 5060 at 1920x1080 | Estimated from the RTX 3060, the slowest of the three |
+| Ultra | 4K on the top cards | Not estimated yet |
+
+- **Medium and up never block a change.** `fps_gate` prints their numbers and marks them "noted". It adds an estimate for the RTX 3050 and 3060: his laptop's graphics time, scaled to 1080p, divided by 4 and by 5.5. That is a little under the lower of Notebookcheck's two 3DMark graphics ratios against the Vega 8 (3050: 4.3 and 5.3 times; 3060: 5.7 and 7.3 times; read 2026-12-23). Write "estimate" beside such a number every time.
+- **Room for looks above Low.** Downtown on Medium took his laptop 17.8 ms of graphics time at 1080p on December 23, about 4.5 ms on an RTX 3050 by the estimate. Use that room, up to about 10 ms estimated per level, so an error in the estimate doesn't sink it.
+- **What a fast card doesn't fix** still counts on every level: scripts and physics (the most common Steam processors have 6 or 8 cores, much like his), hitches over 33 ms, and memory. Memory stays under 3,000 MB; picture memory under 6 GB on Medium, because 8 GB cards are the most common.
+- Steam survey, November 2026: RTX 5070 3.68%, 3060 3.57%, 4060 laptop 3.41%, 4060 3.25%, 3050 3.07%, 5060 3.01%; 1080p 50% of screens, 1440p 22%; 8 GB of graphics memory 35%, 12 GB 21%.
+- **Fewer runs.** One Low run per batch of patches, twice only when it fails. Medium, High and Ultra once per batch, for the record. No with-and-without pairs for every patch.
+- Every new effect goes behind the levels. Low never pays for something that Low doesn't show.
 
 ## Rules for every agent
 
@@ -51,9 +67,9 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 
 - Builds: `--check-only` and `compile_audit`; every `tests/*_audit.tscn` prints its own `PASS <name>:` line (see the note on `check.cmd -Audit` below).
 - Claims in the commit message and `HANDOFF.md` match the code and the test numbers.
-- Nothing lost: police reactions (Sprint 08), staff, Will's voice rules, 60 FPS settings (`d68dcde`, vehicle LOD bias 0.5), Medium option D, bus fix (`town_bus` off `BACKWARDS_MODELS`), road rework, handling calibration.
+- Nothing lost: police reactions (Sprint 08), staff, Will's voice rules, 60 FPS settings (`d68dcde`, vehicle LOD bias 0.5), bus fix (`town_bus` off `BACKWARDS_MODELS`), road rework, handling calibration.
 - No binaries or personal audio in Git (`.ogg`, `.wav`, `.glb`, models, music, podcasts); `.import` records are fine.
-- Flag any new draw or script cost, and ask Will for an FPS gate run when it could matter; gate runs happen only when Will asks (HANDOFF.md section 3).
+- Flag any new draw or script cost, and put one Low gate run for the batch on the PC list (project law above).
 - Will's standing rules: one version on main, no new branches; voice chat opt-in (a default start downloads nothing and starts no process); `llama -t 2`; hard intent rules (bribe only at 1-2 stars and affordable, let-go never above 2 stars, one discount per shop per game day at most 15%, talking never cancels an alarm or a witness call); police chase lines ready-made only, 12 s apart across all units; bark cache only for NPCs on foot while the player is on foot and not wanted, never while driving or chased; the radio AI DJ may use the model while driving when voice chat is on; anything that changes the look or feel is Will's call.
 - `tools\check.cmd -Audit`: an audit that prints its own `PASS <name>` line runs to its end (up to 240 s) and fails if that line is missing. It also rescans scripts (`--import`) before the audits, so a new `class_name` from a pull is known. Every new audit prints `PASS <name>: ...` and calls `get_tree().quit()`.
 
@@ -65,7 +81,7 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 - Fallen bikes stay down until flipped by hand. Wrecks are towed 3 minutes after leaving sight and 150 m, 8 at most. No coastal crest jump.
 - Guard rails where a road edge drops more than 3 m. The Harbor is a real harbor with people.
 - Keep the game's own road builder; no road add-on.
-- No more visible cuts for speed: Will turned down a render scale under 75% on Medium and cheaper shadows Downtown.
+- No more visible cuts for speed: Will turned down a render scale under 75% on Medium and cheaper shadows Downtown. Under the project law Medium may go up again: full picture size and contact shading.
 - Budget new props by draw cost, not triangle count.
 - Shops named after real brands and the drift part photos are fine only while the game is private.
 - Mechanics crouch at work. Boats auto-dock on a held button, as in GTA 6.

@@ -10,6 +10,8 @@ Police: calm (default) clears wanted and pauses police at every spot; chase forc
 3 stars at every spot; live leaves police alone (varies run to run). Each spot
 prints an FPS_GATE police line, and crimes and job starts are logged.
 Prints the commit, then one FPS_GATE line per spot, and exits 0 (PASS) or 1 (FAIL).
+Low is the only pass or fail (Will, 2026-12-23): 60 FPS in all four spots. Medium, High
+and Ultra print their numbers, with an estimate for the card they aim at, and never fail.
 V-Sync is off and settings.json is never changed.
 #>
 param(

@@ -22,13 +22,15 @@
 ## Global constraints
 
 - One version: `main`, no branches. Look changes are built as patches in `docs/superpowers/patches/` and go on `main` only after a speed check on Will's PC.
-- Downtown on Medium already misses the first mark below (57.4 FPS, slowest 5% at 22.9 ms). There the rule is: no worse than before, and better after Stage 2.
-- Pass marks (LEAD_DEV.md): `fps_gate -Quality medium` averages 55 FPS or more with the slowest 5% at 20 ms or better in all four spots; Medium police chase at 1920x1080 keeps its slowest 5% at 26 FPS or better; Low holds 60; nothing makes Medium more than 5% slower; memory under 3,000 MB.
-- New picture memory for the whole plan: 300 MB on Medium, 100 MB on Low.
-- No lower render scale and no fewer sun shadows Downtown (Will refused both).
+- **Speed is the project law in LEAD_DEV.md** (Will, 3:37 to 3:40 AM: "let's aim for the available GPUs most used on steam", "ultra high setting for 4k playing and low for my laptop", "Make that law for this project"). Low on his laptop holds 60 FPS: that is the only speed pass or fail. Medium aims at an RTX 3050 at 1080p, High at an RTX 3060, 4060 or 5060 at 1080p, Ultra at 4K on the top cards. Nobody here has those cards, so every number for them is an estimate and says so.
+- Room above Low: Downtown on Medium took his laptop 17.8 ms of graphics time at 1080p, about 4.5 ms on an RTX 3050 by the estimate. New looks may bring a level up to about 10 ms estimated: 40 ms on his laptop for Medium, 55 ms for High, both at 1080p.
+- What still blocks on every level: scripts and physics over 16.7 ms on his laptop, a hitch over 33 ms that wasn't there before, memory over 3,000 MB.
+- New picture memory for the whole plan: 100 MB on Low, 1 GB on Medium, 2 GB on High and Ultra (most common cards have 8 GB).
+- One Low gate run per batch of patches; Medium and up once per batch, for the record.
+- No lower render scale and no fewer sun shadows Downtown (Will refused both). Higher is welcome above Low.
 - Off limits: South Beach sand, the Service Bay wall, the shop photos, the Edge of the World waterfall files, how anything drives, the police rules, the demo's goals, the map.
 - Free means the file's own page allows use in a game: CC0 first, then CC BY with credit. Nothing ripped from another game. No sign-ups, no paying.
-- Model, picture and sound files never go in Git. Every new file has a fallback, so the cloud copy without art still runs.
+- Model, picture and sound files never go in Git, except our own small art that his PC has no other way to get, in `docs/superpowers/patches/art/`. Every new file has a fallback, so the cloud copy without art still runs.
 - Each stage ends with before and after pictures from the same cameras (docs/PC_JOBS.md P2) that Will judges.
 - One agent at a time changes the look of the game (see Decision 7).
 
@@ -47,15 +49,15 @@ What is most likely to go wrong for a player, though no old test would catch it:
 | Stage | What Will sees | Speed | Status |
 |---|---|---|---|
 | 0 | Fuller trees, lamp and neon reflections on wet roads, no freeze when the first police car arrives | Measured by the speed session | Finished by "Game quality with DX12 fix", approved, waiting on the PC |
-| 1 | Streets, pavements, plaza and walls that look like the real thing | None for the colours; the wall shader should save | Approved, build now |
+| 1 | Streets, pavements, plaza and walls that look like the real thing, windows with depth, shop fronts | None for the colours; fewer draws for the fronts | Approved, build now |
 | 2 | Many more kinds of cars and colours on the road, cars parked along the whole route | Should save: with its shadow one car costs 21 to 171 draws today, a light copy 6 or 7 | Approved, build now |
 | 3 | Twelve to twenty new people on the pavement, six cops in one uniform, staff in real clothes | Should save: a walker drops from 78,492 triangles to under 10,000 | Walkers and cops approved, building |
 | 4 | Menus with their own look, real signs with parody names, one trash company | Signs: one material; menus: no more than today | Approved, building |
-| 5 | Glow, offices behind the glass, car paint, reflections | Costs time, so each is measured alone | Waits for this plan's yes |
+| 5 | Contact shading, glow, offices behind the glass, car paint, street reflections, a sharper picture | Uses the room the target cards have; Low only gets what costs nothing | Waits for this plan's yes |
 | 6 | Four damaged cars repaired, roof units, props, animals | Fewer draws for the cars | Waits for this plan's yes |
 | 7 | Real recordings everywhere, a voice for everyone | None expected | Sounds and voice clips approved |
 
-Stages 1 and 2 are first because Will picked them. They are also a good start for speed: cars are the heaviest thing on the street, and the new wall shader takes work off every pixel, which is what holds Downtown back.
+Stages 1 and 2 are first because Will picked them. They are also a good start for speed on Low: cars are the heaviest thing on the street. The new wall shader hardly matters for speed: the PC measured the old way of reading pictures at only about 0.25 ms Downtown. It stays because it is what makes slab joints, dirt and deep windows possible.
 
 ---
 
@@ -135,7 +137,7 @@ _check(SurfaceTone.tint_for(null, target, Color.RED) == Color.RED, "no picture: 
 - [ ] **Step 1: Test** that every material that used world triplanar gets the same tint, wetness, scale and Low version (no roughness picture) through the new shader, and that `Build.set_world_wetness` reaches it.
 - [ ] **Step 2: Add** what the tested shader lacks: per-building colour from the instance colour, wetness, Low's version. The Service Bay wall keeps `painted_sheet`.
 - [ ] **Step 3: Prove it looks the same:** on straight walls and flat ground, 0 pixels differ by more than 2 of 255.
-- [ ] **Step 4: Patch** `S3-surface-box.patch`, `fps_gate` Medium with and without, twice each in turn. This is expected to save graphics time Downtown.
+- [ ] **Step 4: Patch** `S3-surface-box.patch`, one Low gate run with the batch. The PC measured the most this could save at about 0.25 ms Downtown, so it is done for the look it allows, not for speed.
 
 ### Task 1.4: windows with depth and real shop fronts for the plain buildings
 
@@ -217,7 +219,7 @@ The fix is a second, light copy of each of his own cars: outside only, dark wind
 - [ ] **Step 2: Implement.** Low's cap of 3 goes to 10. No car closer than 18 m to the next in its lane, as today.
 - [ ] **Step 3: Game logic:** 36 cars at 100%, `perf_audit` and the gate's CPU breakdown. Physics and scripts stay under 16.7 ms on Will's laptop, or the number steps down by 6 until they do.
 - [ ] **Step 4: Traffic still flows** at 100% for 120 s: no car stands more than 20 s except at a red light.
-- [ ] **Step 5: Patch** `T3-more-traffic.patch`, PC gate on Low and Medium at the default 30% and at 100%.
+- [ ] **Step 5: Patch** `T3-more-traffic.patch`, one Low gate run with the batch, at the default 30% and at 100%.
 
 His slider stays where he put it: 5% becomes two cars. The demo's 35% becomes 11 at its start instead of 7.
 
@@ -277,7 +279,7 @@ Will, 3:37 AM: "We can add more in this additional pass": more different people,
 - [ ] **Step 1: Test:** `CITY_MODELS` and `BEACH_MODELS` weights add up to 1 and name only kinds that exist; without the files today's walkers come back; no two people within 12 m of each other are the same person when others are free; suits keep the formal walk; 32 walkers cost fewer draws than today's 32.
 - [ ] **Step 2: The mix:** 12 people, then up to 20, always more than half tan, brown or black, half women, young to old, dressed for Florida. Printed company names on clothes are painted over.
 - [ ] **Step 3: Weight:** 1K pictures, hair as cut-out instead of see-through, far version under 3,000 triangles, at most 5 MB of picture memory each, 100 MB for twenty. How many walk at once stays as it is.
-- [ ] **Step 4: Run** `npc_perf_audit`, `demo_slice_audit`, `systems_audit`, then on the PC the gate with 60% people on Low and Medium. Patch `P1-walkers.patch`.
+- [ ] **Step 4: Run** `npc_perf_audit`, `demo_slice_audit`, `systems_audit`, then on the PC one Low gate run with 60% people. Patch `P1-walkers.patch`.
 
 **Undo:** the two weight tables back to today's.
 
@@ -328,21 +330,30 @@ Fourteen big buildings and sixteen roadside stops carry floating text today (`La
 
 ---
 
-## Stage 5: light, glass and paint
+## Stage 5: light, glass and paint, by the new law
 
-Builder: the Textures helper, rows L03 to L12. None of this starts before the speed session has timed glow, sharpening, edge smoothing and sky reflections, because Downtown on Medium needs 1.1 ms less, not more.
+Builder: the Textures helper, rows L03 to L12 of its list. Will's new targets change this stage most: Medium no longer has to run well on his laptop, so what was switched off on December 20 to save it (contact shading, full picture size) comes back for the cards that Medium is meant for.
 
-| Task | What Will sees | Files | Low | Medium | Pass mark |
+Now, from `core/autoload/graphics_preset_rules.gd`: Medium draws at 75% size with no contact shading and no screen reflections. Ultra draws at 150% in both directions, which at 4K is 5760x3240 with extra edge smoothing on top: more than twice the pixels of 4K, too much for any card we aim at.
+
+| Task | What the player sees | Low (his laptop) | Medium (RTX 3050, 1080p) | High (3060, 4060, 5060, 1080p) | Ultra (4K, top cards) |
 |---|---|---|---|---|---|
-| 5.1 Glow (L04, L03) | Halos on lamps, neon and headlights, the rest stays crisp | `graphics_preset_rules.gd`, `world_atmosphere.gd` | only with 5.3 | swap of the mode, no new pass | no slower than today |
-| 5.2 Tower rooms (T09) | Believable offices behind the glass, not cartoon rooms | `assets/textures/buildings/interior_atlas.png`, same 4 by 4 layout | yes | yes | same cost, one picture swapped |
-| 5.3 Sharper picture (L06, L07) | Lane lines and window frames stop blurring | `graphics_preset_rules.gd` | FSR 1 at 75% in place of 65%, if it holds 60 | 8x road sharpness; new edge smoothing only if Downtown keeps its pace | Low 60, Medium within 5% |
-| 5.4 Car paint (L08, T18, T19) | A clear coat that catches the sun, faint smudges | `car_spec_and_mod_helper.gd` (`apply_paint_tint`), one shared paint per colour | tuned roughness only | the player's car and the nearest few | chase test no slower |
-| 5.5 Street in the reflections (L10) | Buildings, not only sky, in glass, paint and sea | `ReflectionProbe` at Crossroads and the jetty; the plaza on High and up | none | two, not Downtown | no hitch over 25 ms when it refreshes |
-| 5.6 Roofs, road marks, jetty boards, floors, moon (T11, T12, T14 to T17, T20) | Clay tile roofs, real cracks and manholes, grey salt-worn boards | shaders and materials of Stage 1 | yes, 1K | yes | 0 draws, at most 20 MB |
-| 5.7 Truer sun shadows (L11) | Sharp at the foot, soft further off | `world_atmosphere.gd` | no | no | High and Ultra only |
+| 5.1 Picture size and edges | Crisp lines, no blur | 65% as now; 75% FSR 1 only if it still holds 60 | 100%, SMAA | 100%, 2x MSAA and SMAA | 100% at 4K; 150% only below 1440p |
+| 5.2 Contact shading | Corners, gaps and things on the ground sit in soft shadow | off | SSAO at half size | SSAO and SSIL as now | full size |
+| 5.3 Glow (L04, L03) | Halos on lamps, neon, headlights; the rest crisp | off unless free | on, screen mode | on | on |
+| 5.4 Tower rooms (T09) | Believable offices behind the glass | yes | yes | yes | yes |
+| 5.5 Car paint (L08, T18, T19) | Clear coat that catches the sun, faint smudges | tuned roughness only | all cars | all cars, metal flake | all cars, metal flake |
+| 5.6 Street in the reflections (L10) | Buildings, not only sky, in glass, paint, wet road and sea | none | plaza, Crossroads, jetty | the same, refreshed more often, plus screen reflections | all, full size |
+| 5.7 Sun shadows (L11) | Sharp at the foot, soft further off, further out | as now | as now | soft, 320 m | soft, 460 m |
+| 5.8 Sharp roads far away (L06) | Lane lines stay clear | 4x | 16x | 16x | 16x |
+| 5.9 Roofs, road marks, jetty boards, floors, moon (T11, T12, T14 to T17, T20) | Clay tiles, real cracks and manholes, salt-worn boards | 1K | 2K | 2K | 2K |
 
-Each is one patch (`G1` to `G7`), one before and after pair from the P2 cameras, and one gate run. A step that makes Medium more than 5% slower comes out again. Test for 5.1, 5.3 and 5.7: `graphics_preset_audit` with the new table; for 5.4: a painted car has one paint material, shared by cars of the same colour.
+**Files:** `core/autoload/graphics_preset_rules.gd` (`viewport_spec`, `atmosphere_spec`), `core/atmosphere/world_atmosphere.gd`, `core/vehicles/car_spec_and_mod_helper.gd` (`apply_paint_tint`), `assets/textures/buildings/interior_atlas.png` (same 4 by 4 layout), materials of Stage 1.
+
+- [ ] **Step 1: Test:** `tests/graphics_preset_audit` with this table; Ultra at 3840x2160 draws at 100% and at 1920x1080 at 150%; Low's settings are exactly today's; auto still picks Low on built-in graphics; a painted car has one paint material, shared by cars of the same colour.
+- [ ] **Step 2: Build** 5.1, 5.2, 5.3 and 5.8 as one patch, `G1-levels.patch`: they are settings, and they're judged together. Then one patch each for 5.4 to 5.7 and 5.9.
+- [ ] **Step 3: On the PC:** one Low gate run for the batch. Medium and High once each, for the estimate: Medium up to 40 ms and High up to 55 ms of graphics time on his laptop at 1080p. A reflection refresh may not hitch over 33 ms.
+- [ ] **Step 4: Pictures** of each level from the same cameras, so Will sees what a player with each card sees. His laptop can draw them slowly; a picture doesn't need 60 FPS.
 
 ---
 
@@ -397,7 +408,7 @@ Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and th
 
 1. The PC's own two commits go up first, once Will says the waterfall is ready (`1cc1280` waterfall, `a65b6bf` trees, wet roads, police loading).
 2. Then the patches, in this order, each its own commit: S1, S3, S4, T1 with T2, T4, T3, SND1, SND2, SND3, COP1, P1, UI1, SIGN1 to 3, S2, S5, then the later stages.
-3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the speed gate, and Will's yes to the picture.
+3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the Low speed run of its batch, and Will's yes to the picture.
 4. The lead dev stacks all patches on a fresh copy every time one is added and runs the checks on the whole pile, so they never meet for the first time on `main`.
 5. One stage a day at most reaches `main`, so if something feels wrong to Will we know which.
 

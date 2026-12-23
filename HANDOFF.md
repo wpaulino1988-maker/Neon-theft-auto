@@ -236,7 +236,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 
 | Task | Build | Test must show |
 | --- | --- | --- |
-| 1 gate | Milestone 1 sign-off | Audits pass, `fps_gate -Police chase` on Medium meets the stand-in rule, Will has driven every vehicle type |
+| 1 gate | Milestone 1 sign-off | Audits pass, `fps_gate` passes on Low (project law, LEAD_DEV.md), Will has driven every vehicle type |
 | 2.3 Blended animation (PC only) | Bake walk/jog/sprint starts and stops with `tools/bake_ual_clips.js` from Quaternius UAL part 2 (CC0, not on the PC yet), Meshy if it lacks them. Hands-up, cower and lean came from UAL part 1 through `tools/bake_reactions.js`. Blend by speed and turn rate in `scripts/pedestrian_clips.gd` | No state change snaps the pose more than 30 degrees in one frame |
 | 4.1 Voice, first run (PC) | Opt in (about 1.4 GB download) | FPS gate with a conversation and with the radio DJ talking |
 | 4.2 Voice staff | The 20 P2 roles in `docs/NPC_LIST.md`, following `docs/VOICE_NPC_CONTRACT.md` | One role per commit, each with a staff audit check |
@@ -328,7 +328,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Block a traffic car on foot: honks come after 1, 2.5 or 5 s. Drive straight at an oncoming car: it swerves. Fire a gun near traffic: cars speed off.
    - With voice chat off, short on-screen lines when bumped, nearly hit or aimed at, at most one every 8 s.
    - Walk straight at people: they step aside. Park across a crosswalk: they go another way. A storm sends people near a bus shelter under it.
-   - FPS: one `tools\fps_gate.cmd -Police chase` on Medium and one on Low, as the stand-in rule says. The headless run showed no added cost through its noise.
+   - FPS: one `tools\fps_gate.cmd` on Low (project law, LEAD_DEV.md). The headless run showed no added cost through its noise.
    - Phones, benches and umbrellas (2026-12-22): callers hold the phone at the ear, people filming hold it before the face, others read it; people sit on benches, two at most; about half carry an umbrella in rain. `ped_hold.gd` shows it, `scripts/human_arm.gd` poses the arm over any clip (`POSES`), `ped_hold_audit` checks it. The umbrella is built by `tools/blender/build_umbrella.py` into `assets/immersion/umbrella_open.glb` (not in Git). The phone and umbrella arms are our own poses: UAL part 1 has no such clips. Still missing: walk start and stop clips (not in part 1). Dog walkers use `res://assets/immersion/pug.glb`.
 12. **Nights and Highlands animals (new 2026-12-22):** drive and walk Downtown around 22:30, clear and in rain: you, the road and the headlight beam should be visible, and it should still feel like night. Numbers: `NIGHT_*` at the top of `world_atmosphere.gd`, `HEADLIGHT_*` in `car_vehicle.gd`, night asphalt in `road_nfs.gdshader`. In the Highlands the fox, bear, elk and deer stand or lie on the ground (`wildlife_pose_audit`, needs the models). Still odd: the chicken model is only 9 cm tall, and the cat stands on two legs.
 
@@ -352,7 +352,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Police on shore drive to the nearest road and watch; out past about 115 m they lose you and the stars clear. A card then shows your time and how you got away, and you keep playing.
    - Load a slot afterwards: the clock and your own people density come back.
    - **Pictures of the route:** `tools\look_review.cmd -Quality medium -Set demo` saves eight views along the route at 17:30, 17:54 and 18:18 (and sunset haze at 17:54) plus `overview.png`. Look for bare spots at the plaza and the avenue, the cars, and the Harbor and beach light. No Hilux or E30 should be parked in the demo.
-   - **FPS with 60% people and 35% traffic:** one `tools\fps_gate.cmd -Police chase` on Medium and Low during the demo. If it misses 60, the demo's density comes down.
+   - **FPS with 60% people and 35% traffic:** one `tools\fps_gate.cmd` on Low during the demo (project law, LEAD_DEV.md). If it misses 60, the demo's density comes down.
 
 15. **Edge of the World (new 2026-12-22):** pull, then open the project in the editor once (or run `tools\check.cmd`) so Godot picks up the new scripts (`EdgeModule`, `EdgeScenery` and others). Take the speedboat from the South Beach jetty and drive straight out to sea.
    - Go over the edge at three speeds: under 22 mph, 22 to 85 mph, and flat out (85 mph or more). Each has its own fall, then you are back off the jetty in the same boat with a bill.

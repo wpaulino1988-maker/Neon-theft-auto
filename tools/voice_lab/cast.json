@@ -60,56 +60,56 @@
   "line": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."
  },
  {
-  "id": "cop1_dispatcher",
-  "who": "Police dispatcher (radio)",
+  "id": "dispatcher_1",
+  "who": "Dispatcher 1 (woman), police radio",
   "voice": "Woman about 55, low smoky voice, slow Tennessee accent. Dry and unhurried, has heard everything twice. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "All units, suspect fleeing in Downtown. Light 'em up!"
  },
  {
-  "id": "cop1_dispatcher_b",
-  "who": "Police dispatcher, second voice",
-  "voice": "Woman about 35, bright, higher, crisp voice, Dublin Irish accent. Brisk and wide awake, words clipped short. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "id": "dispatcher_2",
+  "who": "Dispatcher 2 (man), police radio",
+  "voice": "Man about 35, light, crisp, higher voice, Dublin Irish accent. Brisk and wide awake, words clipped short. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "All units, suspect fleeing in Downtown. Light 'em up!"
  },
  {
-  "id": "cop2_chase",
-  "who": "Chase cop (loudspeaker)",
+  "id": "street_cop_1",
+  "who": "Street cop 1 (man), chase line, loudspeaker",
   "voice": "Big heavy man about 45, New Jersey accent, voice hoarse and rough from years of shouting. Furious, shouting at another car, words punched hard. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "Pull over, hotshot! Your bumper's about to meet my pushbar!"
  },
  {
-  "id": "cop2_chase_b",
-  "who": "Chase cop, second voice",
-  "voice": "Wiry man about 35, strong Glasgow Scottish accent, thin sharp voice that cracks when he shouts. Very fast, excited, half laughing. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "id": "street_cop_2",
+  "who": "Street cop 2 (woman), chase line, loudspeaker",
+  "voice": "Stocky woman about 35, strong Glasgow Scottish accent, loud husky voice that cracks when she shouts. Very fast, excited, half laughing. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "Pull over, hotshot! Your bumper's about to meet my pushbar!"
  },
  {
-  "id": "cop3_unit2",
-  "who": "Second car (radio)",
+  "id": "street_cop_3",
+  "who": "Street cop 3 (woman), second-car line, radio",
   "voice": "Woman about 26, quick Boston accent, light nasal voice. Adrenaline high, competitive, out of breath while driving. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "I've got the cross lane! Pinching them at the intersection!"
  },
  {
-  "id": "cop3_unit2_b",
-  "who": "Second car, second voice",
+  "id": "street_cop_4",
+  "who": "Street cop 4 (man), second-car line, radio",
   "voice": "Man about 30, broad Australian accent, easy, open, medium voice. Loose and cheerful in the middle of a chase, enjoying himself. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "I've got the cross lane! Pinching them at the intersection!"
  },
  {
-  "id": "cop4_arrest",
-  "who": "Officer who arrests you",
+  "id": "street_cop_5",
+  "who": "Street cop 5 (man), arrest line",
   "voice": "Man about 60, extremely deep and gravelly, slow Chicago accent. Quiet, bored, a little amused. Never raises his voice. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "End of the line, speed racer. Enjoy the ride downtown."
  },
  {
-  "id": "cop4_arrest_b",
-  "who": "Officer who arrests you, second voice",
+  "id": "street_cop_6",
+  "who": "Street cop 6 (woman), arrest line",
   "voice": "Woman about 42, South African accent, cool, smooth, low voice. Exact and icy polite, every word finished. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "End of the line, speed racer. Enjoy the ride downtown."
  },
  {
-  "id": "cop5_sergeant_b",
-  "who": "Desk sergeant, second voice",
+  "id": "desk_sergeant",
+  "who": "Desk sergeant (man)",
   "voice": "Man about 50, Indian accent, soft, rounded, medium-low voice. Very dry humour, measured, unimpressed by everyone. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
   "line": "Pay up, and stay out of trouble. Don't make me see you back here tonight."
  },
