@@ -18,7 +18,7 @@ Every batch is packed as **one** patch file on top of the batches before it, fro
 
 | Batch | Patches inside | Will's yes | Areas to test | Extra on the PC |
 |---|---|---|---|---|
-| **B3 Road** | T1 T2 T4 T3 UI3 SIGN4 W3 (a test that gives a slow parked car five seconds more) | **yes to all of it, 6:32 AM.** Burnouts (T5) stay out until he has driven one | cars, traffic, roads, boats, planes | the light cars first, see Art. Then `traffic_load` on Low before and after: scripts and physics may not cost more than today |
+| **B3 Road** | T1 T2 T4 T3 UI3 SIGN4 SIGN4b W3 W4 (SIGN4b: no crash when the sun casts a badged car's shadow; W3, a test that gives a slow parked car five seconds more; W4, a tool that draws every badged car with its shadow) | **yes to all of it, 6:32 AM.** Burnouts (T5) stay out until he has driven one | cars, traffic, roads, boats, planes | the light cars first, see Art. Then `traffic_load` on Low before and after: scripts and physics may not cost more than today |
 | **B4 People** | COP1 P1 P2 | cops, skin tones, "Replace the walkers": yes. Picture: still to see | people, police, voice, city | the 75 people |
 | **B5 Signs** | SIGN1 SIGN2 PLAYER1 | asked for, picture still to see | city, roads, menus, cars, police | sign art, dumpster, roof billboards, the player's own clothes |
 | **B6 Sound** | SND1 to SND6 (VOICE1 when ready) | waits for his ears: ten samples | sound, cars, boats | the sound files: SND-C |

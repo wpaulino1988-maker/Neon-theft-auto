@@ -1,9 +1,9 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 25, 2026-12-23 11:56Z. The newest one is always on `main`. Each job stands on its own.
+Lead dev's file. Version 26, 2026-12-23 12:32Z. The newest one is always on `main`. Each job stands on its own.
 
 **Now: one session on the PC, the speed session ("Game quality with DX12 fix"). Will, 6:27 AM: three agents in total.** It takes every open job below, also where a job still says PC agent. The PC agent has finished its list (SAFE1, CAR-A, V1, V2, A4, SND-E), thank you, and stands down: it looks at this page no more.
-1. **D7 go**, as soon as the game is closed and nothing else runs. Will said yes to the pictures at 6:32 AM. `B2-city.patch` is new since 7 AM: the paving is solid now and slopes down to the roads. **Then D8 in the same sitting,** if D7 passes.
+1. **D7 go**, as soon as the game is closed and nothing else runs. Will said yes to the pictures at 6:32 AM. `B2-city.patch` is new since 7 AM: the paving is solid now and slopes down to the roads. **Then D8 in the same sitting,** if D7 passes, **with the `B3-traffic.patch` of 12:30Z or newer:** the one before could stop the game when the sun cast a badged car's shadow.
 2. **CAR-B** (a minute of copying) together with D7, not before. If the PC agent did it already, skip it.
 3. **CRED1** later, when there's usage to spare. No batch waits for it.
 No looking at this page in between: Will or the main chat says when.
@@ -70,7 +70,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 3. **Badges.** `docs/superpowers/patches/art/b3/vehicle_badges.png` from `origin/main` to `assets\vehicles\badges\` in the throwaway copy (a picture: `git show` through `cmd /c`). The other 48 are painted from the cars' own pictures, so they aren't in the repo. Make them there, with the voice program's Python, which only reads the cars:
    `& C:\Dev\nta-voice-lab\.venv\Scripts\python.exe tools\vehicles\make_badges.py` in the throwaway copy. It needs Pillow and numpy. **If one is missing, install nothing:** stop here and say so. Good: 49 `.png` files. Then `git diff --stat assets/vehicles/badges/vehicle_badges.json`: write down whether it changed, and put it back with `git checkout`.
 4. **Light cars,** about 10 minutes, with the maker from this patch: `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -P tools\blender\make_traffic_cars.py -- --all . C:\Dev\nta-look\A5\traffic`. Good: `16 made, 0 failed`. In the throwaway copy take the old `.glb` and `.png` out of `assets\vehicles\traffic\`, put these in, leave every `.import` file. Import twice.
-5. `.\tools\check.cmd -Area cars,traffic`. `traffic_light_car_audit` and `vehicle_badges_audit` must run and pass, not SKIP.
+5. **First, in a window:** `godot --path . res://tests/badge_shadow_draw.tscn`. It draws every badged vehicle in the sun with its shadow, from 2 to 120 m, under a minute. It must end with `PASS badge_shadow_draw`. If the game stops instead, the last line names the vehicle: end D8 there and report it. Then `.\tools\check.cmd -Area cars,traffic`. `traffic_light_car_audit` and `vehicle_badges_audit` must run and pass, not SKIP.
 6. `traffic_load` again, as in step 1. Scripts and physics with 10 and with 24 cars must not cost more than before.
 7. **One Low run,** as in D7, same pass mark, memory and long frames written down.
 8. **Pictures,** Low and Medium, 1 PM and 9:30 PM: South Beach and Downtown with cars on the road and at the kerb, and the back of two parked cars from 3 m, so the plate can be read. Then `light_car_picture` with `$env:LC_CARS = "bmw_e34,porsche_911_930,toyota_ae86"`: is the light E34's headlight glass plain white in the game too? Are there raised letters with a real name left on the 930 and the AE86?
@@ -80,7 +80,18 @@ The Hilux, E30, Tesla and Maybach still wear real names and stay out of the ligh
 
 Proof as in D7, folder `Neon-theft-auto-reviews\D8\`. Then "D8 passed" or what failed.
 
-**When both have passed:** the lead dev puts them on `main` one after the other. Then the speed session brings them into the game folder while the game is closed: pull, the art of both batches from the throwaway copy, a copy kept of every file that gets replaced, import twice, and one look that he wears his clothes.
+**When both have passed:** the lead dev puts them on `main` one after the other, then "Into the game folder" below.
+
+### Into the game folder (standing step, speed session)
+
+**Will said yes at 7:29 AM, for every batch from now on: it goes in by itself once its Low run has passed. Nobody asks him again.** The lead dev puts the batch on `main` first and writes "Bring in: <batch>" in the line at the top.
+
+1. The game and the Godot editor are closed. If not, wait; never close them for him.
+2. Copy every file that will be replaced (art and settings, not the ones Git keeps) to `C:\Dev\nta-look\originals\<batch>\`, same folders, and compare the copies.
+3. `git status` first: anything of his that isn't on `main` stays, stop and say what it is. Then `git pull --ff-only`.
+4. The batch's art from the throwaway copy, exactly the files its job names. Import twice. `git checkout --` on `.import` files that the import changed.
+5. `.\tools\check.cmd` with the batch's areas, then start the game once: he stands there in his clothes, the city is there, close it. His settings and saves are not touched.
+6. Report: which files were replaced, where the copies are, what the tests said.
 
 ### CAR-B. Copies of two of the game's cars (speed session, with D7)
 
