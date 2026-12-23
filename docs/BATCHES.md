@@ -23,7 +23,7 @@ Every batch is packed as **one** patch file on top of the batches before it, fro
 | **B5 Signs** | SIGN1 SIGN2 UI3 PLAYER1 (SIGN4, real names off the vehicles, when ready) | asked for, picture still to see. Funny car names: yes, list still to see | city, roads, menus, cars, police | sign art, dumpster, roof billboards, the player's own clothes |
 | **B6 Sound** | SND1 to SND6 (VOICE1 when ready) | waits for his ears: ten samples | sound, cars, boats | the sound files: SND-C |
 | **B7 Water and beach** | SWIM1 SND7 BEACH1 T5 (P3 when ready) | asked for. He drives the burnout himself first | people, sea, cars, sound | one more Low run at South Beach at noon |
-| **B8 Shops** | SHOP1 BOAT1 FISH1 (FISH2 when ready) | shop and fishing: yes. Pictures, insides of the shops too: still to see | city, menus, sea, people | the shops' art |
+| **B8 Shops** | SHOP1 BOAT1 FISH1 FISH2 | shop and fishing: yes. Pictures, insides of the shops too: still to see | city, menus, sea, people, edge | the shops' art. FISH2 stays out if he doesn't like the sheet of the 20 odd finds |
 | **B9 Levels** | T09 (rooms behind the tower glass), G1, then the rest of stages 5 and 6 one by one | yes to the stage, a picture before each | graphics | Low must be the same to the pixel |
 
 B3 changes no picture memory worth naming on Low, B4 takes 29 MB for the street people and 2.8 MB for each shop worker who is near: mostly 1 to 3, at most 5 on Low (the harbor), so 43 MB at worst. That's more than the 30 set aside for people. It fits as long as everything new together stays under Low's 100 MB: city 25, people 43, signs 11, shops about 6, so 85, counted here and not yet measured. **There's little room left after that:** the Low run of B4 reads picture memory at the harbor too, and nothing else gets more pictures on Low without asking the lead dev. B7 and G1 take none.
@@ -56,9 +56,9 @@ Pictures on Medium: the pawn shop from the road at 3 PM, Downtown at 10 PM with 
 
 **B8.** Insides of the shops (SHOP1): `patches/art/shop_fittings/shop_fittings.glb` (10 MB) to `assets\props_world\`, its `albedo.png`, `normal.png`, `orm.png` to `assets\textures\shop_fittings\`. By hand: walk to the till, the clerk and the back shelves in the pawn shop, drive a car into the Service Bay and out again. The Service Bay's back wall must look as it does today.
 
-Boat shop: `patches/art/boat_shop/boat_shop.glb` and `boat_shop_far.glb` to `assets\props_world\`, `boat_shop_signs.png` to `assets\textures\boat_shop\` as the patch's `.import` names it, `patches/art/fishing/fishing_kit.glb` to `assets\props_world\`. By hand with the pad: does the tap, the bite and the pull feel right? The numbers stand at the top of `modules/fishing/fishing_run.gd`; Will feels it before it counts as finished.
+Boat shop: `patches/art/boat_shop/boat_shop.glb` and `boat_shop_far.glb` to `assets\props_world\`, `boat_shop_signs.png` to `assets\textures\boat_shop\` as the patch's `.import` names it, `patches/art/fishing/fishing_kit.glb` and `odd_finds.glb` (8 MB) to `assets\props_world\`. By hand with the pad: does the tap, the bite and the pull feel right? The numbers stand at the top of `modules/fishing/fishing_run.gd`; Will feels it before it counts as finished.
 
-**B9.** `patches/art/buildings/interior_atlas.png` for T09, to `assets\textures\buildings\`. Same view on all four levels, one picture each. Low before and after, pixel against pixel.
+**B9.** `patches/art/buildings/interior_atlas.png` for T09, to `assets\textures\buildings\`. It replaces the picture of the same name: copy the old one to `C:\Dev\nta-look\originals\` first. Same view on all four levels, one picture each. Low before and after, pixel against pixel.
 
 ## What must stay true whatever goes in
 
