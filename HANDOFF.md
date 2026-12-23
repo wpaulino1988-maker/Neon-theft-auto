@@ -25,6 +25,12 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - **Known, left alone:** the sandbox trawler (22 m) sinks its bow and clips the waterfall at the lip.
 - **Not checked:** frame rate at the lip and in the fall (the laptop was busy), and Will hasn't played it. `assets/props_world/edge_of_world/` was a first import, now out of Git; its files are only in `C:\Dev\nta-edge` and nothing uses them.
 
+## Where the coastal, street and edge models came from (2026-12-22)
+
+- **Scripts:** `standalone_models/` holds the Blender Python scripts that built the 48 source models (20 coastal, 10 Edge of the World, 18 second set). They were on a branch only on Will's PC, `codex/coastal-models` (821a1cf, f21d4bf, 6a0d69a, fa30dbc), and are now on `main`. `studio.py` holds the shared tools and takes the output folder after `--`; `.gdignore` keeps Godot out of the folder. They have not been rerun since the merge.
+- **What they made:** `C:\Dev\Coastal-Models` on Will's PC (its own `HANDOFF.md` explains the folders). Model files stay out of Git.
+- **What the game uses:** copies reworked in Blender afterwards, in `assets/coastal_models/` and `assets/props_world/edge_set/`. Running the scripts again would not reproduce those changes.
+
 ## Renderer: Windows runs on Direct3D 12, plus two prop fixes (2026-12-22)
 
 - **Why Direct3D 12:** on Will's AMD iGPU (496 MB dedicated heap) Medium on Vulkan logged about 18,000 errors and ran at 1 to 6 FPS. Once that heap is full, Godot's Vulkan driver gives every buffer of 4 KB or less its own allocation and hits the 4,096 cap (`VkResult -10`), with over 14 GB of shared memory still free.
@@ -161,7 +167,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 
 - `tools\check.cmd` passed on 2026-12-22 after the last branch merge: 254 scripts and 93 scenes load, the game boots.
 - All 59 headless audits passed on the PC on 2026-12-22 with the walking, police and road branches in and the real art. The full suite takes about 16 minutes.
-- There are 89 audits now. The last full run, before the Edge of the World, passed 84 of 88; those four are repaired since (see the Renderer section), but the full suite has not been run again.
+- **All 89 audits pass on `main` (2026-12-22, `21b5da8`, headless, with every model file in place).** That is the first full run with the Edge of the World, Direct3D 12 and the coastal models together. It says nothing about frame rate or an exported build.
 - Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken.
 - FPS, Low 1600x900, calm: 60/60/60 (Downtown, Midtown, Estates), but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen, so it is frame pacing, not a slow game.
 - FPS, Medium 1920x1080, police chase, 2026-12-22 on `4903090`, two runs each (Downtown/Midtown/Estates): new people behaviour on 52/55/56, off 49/54/54, so the people are not the cause of Midtown being under the older 50/60/55; that cause is still open. Low chase: 60/60/60. Medium is not expected to pass on this laptop; the stand-in rule is in LEAD_DEV.md.
