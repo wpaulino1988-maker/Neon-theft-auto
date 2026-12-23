@@ -1,0 +1,86 @@
+diff --git a/tools/check.ps1 b/tools/check.ps1
+index 6dd47aa..58eab35 100644
+--- a/tools/check.ps1
++++ b/tools/check.ps1
+@@ -3,12 +3,14 @@
+ Headless Godot 4.7 verification helper for Neon-theft-auto.
+ Usage:
+   .\tools\check.ps1                          # Fast check: boots the game and, at the same time, loads every script and scene
+-  .\tools\check.ps1 -Audit                   # Run all headless world/physics/movement audit scenes
++  .\tools\check.ps1 -Area cars,traffic       # The two "always" audits plus those of the areas you changed (tests\audits.tsv)
++  .\tools\check.ps1 -Audit                   # Every audit: once before a batch goes on main, not after every change
+   .\tools\check.ps1 -Scene res://tests/world_collision_audit.tscn
+ #>
+ param(
+     [string]$GodotPath = $env:GODOT,
+     [switch]$Audit,
++    [string[]]$Area = @(),
+     [string]$Scene = "",
+     [int]$TimeoutSec = 60
+ )
+@@ -46,7 +48,10 @@ function Start-GodotHeadless([string[]]$ArgsList, [string]$Label) {
+     if ($graphAudit) {
+         $ArgsList = @("--headless", "--fixed-fps", "60", "--quit-after", "900", "--path", $script:RepoRoot, $ArgsList[-1])
+     } elseif ($markerName) {
+-        $ArgsList = @("--headless", "--path", $script:RepoRoot, $ArgsList[-1])
++        # --fixed-fps 60 runs the same frames as fast as the processor can instead of waiting for the clock
++        # (crash_audit 41 s -> 5 s, same 9 checks). npc_perf_audit measures real time, so not that one.
++        $speed = if ($markerName -eq "npc_perf_audit") { @() } else { @("--fixed-fps", "60") }
++        $ArgsList = @("--headless") + $speed + @("--path", $script:RepoRoot, $ArgsList[-1])
+         $limitSec = [math]::Max($TimeoutSec, 240)
+     }
+     $psi = New-Object System.Diagnostics.ProcessStartInfo
+@@ -57,10 +62,9 @@ function Start-GodotHeadless([string[]]$ArgsList, [string]$Label) {
+     $psi.RedirectStandardOutput = $true
+     $psi.RedirectStandardError = $true
+     $psi.CreateNoWindow = $true
+-    $tmpAppData = Join-Path ([System.IO.Path]::GetTempPath()) "neon_godot_appdata"
+-    if (-not (Test-SafePath $tmpAppData)) {
+-        New-Item -ItemType Directory -Force -Path $tmpAppData | Out-Null
+-    }
++    # A folder of its own for each run: they go side by side now and must not share a save file.
++    $tmpAppData = Join-Path (Join-Path ([System.IO.Path]::GetTempPath()) "neon_godot_appdata") ([guid]::NewGuid().ToString("N"))
++    New-Item -ItemType Directory -Force -Path $tmpAppData | Out-Null
+     $psi.EnvironmentVariables["APPDATA"] = $tmpAppData
+ 
+     $sw = [System.Diagnostics.Stopwatch]::StartNew()
+@@ -167,7 +171,7 @@ try {
+         exit 0
+     }
+ 
+-    if ($Audit) {
++    if ($Audit -or $Area.Count -gt 0) {
+         # Rescan first: after a pull, a new class_name script (e.g. RoadblockPlanner) is missing
+         # from .godot's class cache until Godot rescans, and every script that uses it then
+         # fails with "not declared in the current scope". Same rescan fps_ab.ps1 does.
+@@ -176,13 +180,24 @@ try {
+         if (-not (Invoke-GodotHeadless @("--headless", "--quit", "--check-only", "--path", $script:RepoRoot) "check-only")) {
+             exit 1
+         }
+-        $auditScenes = Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot "tests") -Filter "*_audit.tscn" -File | Sort-Object Name
++        $names = @(Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot "tests") -Filter "*_audit.tscn" -File | Sort-Object Name | ForEach-Object BaseName)
++        if (-not $Audit) {
++            $areas = @($Area | ForEach-Object { $_ -split "[, ]+" } | Where-Object { $_ })
++            $rows = @(Get-Content -LiteralPath (Join-Path $script:RepoRoot "tests\audits.tsv") -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith("#") } | ForEach-Object { , ($_ -split "`t") })
++            $known = @($rows | ForEach-Object { $_[2] -split " " } | Sort-Object -Unique)
++            foreach ($a in $areas) { if ($a -notin $known) { Write-Host "FAIL: no area '$a'. Areas: $($known -join ' ')"; exit 1 } }
++            $names = @($rows | Where-Object { $_[1] -eq "always" -or ($_[1] -eq "area" -and @($_[2] -split " " | Where-Object { $_ -in $areas }).Count -gt 0) } | ForEach-Object { $_[0] })
++        }
++        # Four at a time. npc_perf_audit runs last and alone, because it measures time.
+         $allOk = $true
+-        foreach ($scn in $auditScenes) {
+-            $resPath = "res://tests/$($scn.Name)"
+-            if (-not (Invoke-GodotHeadless @("--headless", "--quit-after", "300", "--path", $script:RepoRoot, $resPath) $scn.BaseName)) {
+-                $allOk = $false
+-            }
++        $fast = @($names | Where-Object { $_ -ne "npc_perf_audit" })
++        for ($i = 0; $i -lt $fast.Count; $i += 4) {
++            $batch = @($fast[$i..([math]::Min($i + 3, $fast.Count - 1))] | ForEach-Object {
++                Start-GodotHeadless @("--headless", "--quit-after", "300", "--path", $script:RepoRoot, "res://tests/$_.tscn") $_ })
++            foreach ($run in $batch) { if (-not (Wait-GodotHeadless $run)) { $allOk = $false } }
++        }
++        if ("npc_perf_audit" -in $names) {
++            if (-not (Invoke-GodotHeadless @("--headless", "--path", $script:RepoRoot, "res://tests/npc_perf_audit.tscn") "npc_perf_audit")) { $allOk = $false }
+         }
+         if (-not $allOk) { exit 1 }
+         exit 0

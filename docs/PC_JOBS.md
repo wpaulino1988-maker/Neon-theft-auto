@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 14, 2026-12-23 09:30Z. **Order now:** 1. the DX12 session finishes the D3 run it has started, then does D6 (10 minutes) and writes `FREE`. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. D2 (what freezes the chase) and later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
+Lead dev's file. Version 15, 2026-12-23 09:37Z (**new: SND-A1, one minute, first thing the PC agent does**). **Order now:** 1. the DX12 session finishes the D3 run it has started, then does D6 (10 minutes) and writes `FREE`. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. D2 (what freezes the chase) and later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
 **New: every speed run uses full traffic.** Until now `fps_gate` used Will's own traffic setting, 5%, which is one car. The newest `tests/fps_gate.gd` on `main` forces 100% and prints the number of cars at each spot; take it from there for D6. His settings file is never touched.
 The light cars were made again since D3 started (T1 is new, with T2 and T4): what you measured counts for the drawing jobs, not for the looks.
 Older notes: (**D6 is the first two things that go into the game, with Will's yes. SND-D and V2 are for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
@@ -41,6 +41,8 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
 | D6 | DX12 session | **Next, right after what's running.** New menus and brighter streets on today's `main`: one Low run, a few pictures. Will said yes to both at 4:17 AM; they go on `main` when this passes | about 10 min | he said yes |
+| SND-A1 | PC agent | **First thing: 33 recordings for the ten sounds Will hears this morning,** in their own Drive folder | about a minute, not timed | no, same script and list as SND-A |
+| AUD1 | DX12 session | Try the faster test runner once, in the throwaway copy | about 5 minutes, not beside a speed run | no |
 | SND-D | PC agent | After SND-A: 29 real recordings for the boat shop and fishing, about 20 MB. Download only | a few minutes, not timed | no, no account |
 | V2 | PC agent | Straight after V1: one more voice, for the woman who runs the new boat shop. No download | about 15 min, not timed | no, same program and model as V1 |
 | D3 | DX12 session | The light traffic cars: one Low run and pictures side by side | about 15 min | no |
@@ -105,6 +107,14 @@ About 220 small files, 200 MB. No account, nothing to install, never the game fo
 
 It reads each page's licence before downloading and skips the file if the licence changed. Proof: the last line says `SOUNDS: 21x here, x missing`, and `Neon-theft-auto-reviews\audio\` holds `sounds_01.zip` onward and `report.txt`. S132 and S137 have no free copy and are listed as missing.
 
+### SND-A1. The recordings for Will's ten samples, first (PC agent, about a minute)
+
+Will gets ten sounds to play this morning, and SND-A only copies to Drive when all 220 are in. This copies just these 33, most of them already on the PC; what is missing it fetches the usual way. Not while SND-A itself is running, and not during a speed run. It may run beside the voices.
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\nta-look\sounds\get_sounds.ps1 -Only S007,S008,S009,S010,S047,S048,S049,S050,S051,S052,S053,S054,S055,S089,S090,S091,S092,S093,S094,S095,S096,S097,S098,S099,S100,S101,S103,S104,S105,S106,S107,S108,S115 -DriveOut "G:\My Drive\Neon-theft-auto-reviews\audio\first-ten"`
+
+The separate Drive folder matters: SND-A's own zips stay as they are. Proof: the last line says `SOUNDS: 33 here, 0 missing`, and that folder holds `sounds_01.zip` and `report.txt`. Then go on with SND-A.
+
 ### D6. New menus and brighter streets, before they go on `main` (DX12 session, next)
 
 Will, 4:17 AM: "Yes to all", to the new menus and the brighter streets. This is the one check in between.
@@ -117,6 +127,17 @@ Will, 4:17 AM: "Yes to all", to the new menus and the brighter streets. This is 
 6. **Two minutes by hand,** with a pad if one is connected, otherwise the keyboard: pause, walk through every page, change the graphics quality and back, close, open the map, close. Say if anything sticks, jumps or can't be reached.
 
 Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft-auto-reviews\D6\`, one line on step 6. Then say **"D6 passed"** or what failed. Don't push it yourself: the lead dev puts both on `main`.
+
+### AUD1. Try the faster test runner once (DX12 session, after D6)
+
+Will asked for tests that don't waste time. In the cloud all 90 now take 3 minutes. The same change for `tools/check.ps1` is written but was never run on Windows.
+
+1. In the throwaway copy: `git apply` the patch `docs/superpowers/patches/CHECK1-fast-tests.patch` from `origin/main`, on `main` 09:40Z or newer.
+2. `.\tools\check.cmd -Area saves` (4 tests), then `.\tools\check.cmd -Area cars,traffic`. Write down the seconds of each and every line that isn't a pass.
+3. The five tests that only work with the real art, because they were changed: `coastal_models_audit`, `street_furniture_audit`, `solid_scenery_audit`, `solid_scenery_low_audit`, `roadside_look_audit`, each with `-Scene`. They must say PASS there, not SKIP.
+4. If a test fails, run that one alone with `-Scene` and say whether it still fails.
+
+Proof: both commands end by themselves, and the save folder of the real game has not changed. Don't touch the real game folder.
 
 ### SND-D. Fetch the boat shop's recordings (PC agent, small, after SND-A has finished)
 

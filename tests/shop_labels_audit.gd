@@ -21,6 +21,11 @@ func _ready() -> void:
 		if not WeaponDB.CATEGORY_LABELS.has(cat):
 			missing.append(cat)
 	_check(WeaponDB.get_categories().size() >= 17, "the catalogue loaded its categories (%d)" % WeaponDB.get_categories().size())
+	var empty: Array[String] = []
+	for cat: String in WeaponDB.get_categories():
+		if WeaponDB.weapons_in_category(cat).is_empty():
+			empty.append(cat)
+	_check(empty.is_empty(), "every gun store shelf has something on it (empty: %s)" % ", ".join(empty))
 	_check(missing.is_empty(), "every gun store category has a shop name (missing: %s)" % ", ".join(missing))
 	_check(WeaponDB.category_label("firearms_wwii_rifles_bolts") == "WWII Bolt-Action Rifles", "the WWII rifles read as 'WWII Bolt-Action Rifles'")
 	var raw := false

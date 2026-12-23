@@ -39,7 +39,7 @@ func _ready() -> void:
 	wm.set_process(false)
 	var skipped := 0
 	for species: String in SPECIES:
-		if not ResourceLoader.exists(WildlifeManager._scene_path(species)):
+		if not FileAccess.file_exists(WildlifeManager._scene_path(species)): # its .import file alone is no model
 			skipped += 1
 			continue
 		var a := wm._create_animal(species) as Node3D
@@ -55,6 +55,7 @@ func _ready() -> void:
 			ap.seek(ap.get_animation(clip).length * float(i) / 8.0, true)
 			await _check_pose(a, species, "at %d/8 of its clip" % i)
 		a.queue_free()
+	_check(skipped == 0 or skipped == SPECIES.size(), "%d of %d animal models are missing" % [skipped, SPECIES.size()])
 	print("%s wildlife_pose_audit: %d checks, %d failed, %d species skipped (no model)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures, skipped])
 	get_tree().quit(1 if _failures > 0 else 0)
 

@@ -37,6 +37,7 @@ func _ready() -> void:
 	_audit_single_systems(main)
 	var save_ok := await _audit_save_roundtrip(gs, ss)
 	var wr := get_node("/root/WorldRegistry")
+	_audit_clock(gs)
 	_audit_wanted_rules()
 	_audit_race_rules()
 	_audit_safe_ground_points(wr)
@@ -301,6 +302,24 @@ func _audit_save_roundtrip(gs: Node, ss: Node) -> String:
 	return "ok"
 
 # ------------------------------------------------- (d) Milestone 5 rules & v3 save audits
+## Day and night: the clock runs while the game runs and stands still in the pause menu.
+func _audit_clock(gs: Node) -> void:
+	var was := [gs.started, gs.paused, gs.time_hours]
+	gs.started = true
+	gs.paused = false
+	gs.time_hours = 12.0
+	for i in 20:
+		gs._process(0.05)
+	_check(gs.time_hours > 12.0 and gs.time_hours < 13.0, "the clock doesn't move with the game (%.3f after a second)" % gs.time_hours)
+	gs.paused = true
+	var held: float = gs.time_hours
+	gs._process(0.05)
+	_check(gs.time_hours == held, "the clock moves in the pause menu")
+	gs.started = was[0]
+	gs.paused = was[1]
+	gs.time_hours = was[2]
+
+
 func _audit_wanted_rules() -> void:
 	var wrules := WantedRules.new()
 	_check(wrules.stars == 0 and wrules.target_officer_count() == 0 and wrules.target_cruiser_count() == 0, "WantedRules initial state not zero")

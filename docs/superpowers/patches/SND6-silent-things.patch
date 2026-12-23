@@ -1,0 +1,972 @@
+diff --git a/core/ai/wildlife_manager.gd b/core/ai/wildlife_manager.gd
+index 51ded0a..1589588 100644
+--- a/core/ai/wildlife_manager.gd
++++ b/core/ai/wildlife_manager.gd
+@@ -24,6 +24,8 @@ const CALLS := {
+ 	"wildlife_crow": "crow", "wildlife_cat_stylized": "cat", "wildlife_chicken_rigged": "chicken",
+ 	"bird": "bird", "owl": "owl", "frog": "frog", "gull": "seagull", "pug": "dog",
+ 	"sheep": "sheep", "cow": "cow", "bee": "bee",
++	"wildlife_duck_animated": "duck", "wildlife_elk_animated": "elk", "wildlife_bear_animated": "bear",
++	"wildlife_fox": "fox", "wildlife_rat": "rat",
+ }
+ const SHY_BIRDS := ["pigeon", "gull", "bird", "owl", "pelican", "wildlife_crow", "bat", "bee"]
+ # Rigged immersion clips (tools/blender/rig_birds.py). First match wins; "" keeps the idle search.
+diff --git a/core/autoload/audio_manager.gd b/core/autoload/audio_manager.gd
+index 47709d7..2b48f26 100644
+--- a/core/autoload/audio_manager.gd
++++ b/core/autoload/audio_manager.gd
+@@ -50,7 +50,7 @@ func _ready() -> void:
+ 		_players_3d.append(p3)
+ 
+ 	_bake_procedural()
+-	for id: String in SfxFiles.NAMES:
++	for id: String in SfxFiles.NAMES + SfxFiles.FOLEY:
+ 		set_sfx_bank(id, SfxFiles.load_bank(id))
+ 	_load_combat_banks()
+ 	_load_vehicle_audio()
+@@ -368,8 +368,16 @@ func stop_vehicle_call(vehicle: Node) -> void:
+ 
+ 
+ func play_3d(id: String, world_pos: Vector3, volume_db := -2.0, pitch := 1.0) -> void:
+-	var stream := _stream_for(id) if not _muted else null
+-	if stream == null:
++	play_stream_3d(sfx_stream(id), world_pos, volume_db, pitch)
++
++
++## One of an effect's recordings, never the same twice running; null while muted or without a file.
++func sfx_stream(id: String) -> AudioStream:
++	return null if _muted else _stream_for(id)
++
++
++func play_stream_3d(stream: AudioStream, world_pos: Vector3, volume_db := -2.0, pitch := 1.0) -> void:
++	if _muted or stream == null:
+ 		return
+ 	var p := _players_3d[_next_3d]
+ 	_next_3d = (_next_3d + 1) % _players_3d.size()
+diff --git a/core/autoload/sfx_files.gd b/core/autoload/sfx_files.gd
+index 11dcbcc..4bfa727 100644
+--- a/core/autoload/sfx_files.gd
++++ b/core/autoload/sfx_files.gd
+@@ -7,6 +7,9 @@ const DIR := "res://assets/audio/sfx"
+ const MAX_VERSIONS := 6
+ const NAMES: Array[String] = ["hit", "ui_click", "coin", "explode", "explode_low", "splash", "crash", "jump", "gear",
+ 	"horn", "missile", "radio_squelch", "fm_static", "radio_cut_click", "player_horn", "nitro", "boat_splashdown"]
++## Sounds the game never had a tone for: silent until their files are there (FoleyAudio asks for them).
++const FOLEY: Array[String] = ["step_asphalt", "step_grass", "step_sand", "step_dirt", "step_wood", "step_metal", "step_water",
++	"land", "swim", "car_door_open", "car_door_close", "gear_shift"]
+ ## What plays, and at what pitch, for a name whose own files are not installed.
+ const STAND_INS := {
+ 	"player_horn": ["horn", 1.0],
+diff --git a/core/main.gd b/core/main.gd
+index 01b6b04..c797909 100644
+--- a/core/main.gd
++++ b/core/main.gd
+@@ -18,6 +18,7 @@ const WeatherDirectorScript := preload("res://modules/weather/weather_director.g
+ const AudioBusBootstrapScript := preload("res://modules/audio/audio_bus_bootstrap.gd")
+ const ReverbZoneControllerScript := preload("res://modules/audio/reverb_zone_controller.gd")
+ const SurfaceTireAudioScript := preload("res://modules/audio/surface_tire_audio.gd")
++const FoleyAudioScript := preload("res://modules/audio/foley_audio.gd")
+ const AmbientVFXRigScript := preload("res://modules/vfx/ambient_vfx_rig.gd")
+ const AmbientZoneDirectorScript := preload("res://modules/audio/ambient_zone_director.gd")
+ const AmbientOneshotSpawnerScript := preload("res://modules/audio/ambient_oneshot_spawner.gd")
+@@ -55,6 +56,7 @@ func _ready() -> void:
+ 		_ensure_module(modules_root, "AmbientOneshotSpawner", AmbientOneshotSpawnerScript)
+ 		_ensure_module(modules_root, "WeatherDirector", WeatherDirectorScript)
+ 		_ensure_module(modules_root, "SurfaceTireAudio", SurfaceTireAudioScript)
++		_ensure_module(modules_root, "FoleyAudio", FoleyAudioScript)
+ 		_ensure_module(modules_root, "AmbientVFXRig", AmbientVFXRigScript)
+ 		_ensure_module(modules_root, "VehicleWheelVFX", VehicleWheelVFXScript)
+ 		_ensure_module(modules_root, "VehicleRecovery", VehicleRecoveryScript)
+diff --git a/core/world/edge_scenery.gd b/core/world/edge_scenery.gd
+index 7a1d383..4b35267 100644
+--- a/core/world/edge_scenery.gd
++++ b/core/world/edge_scenery.gd
+@@ -409,6 +409,7 @@ func _build_shack() -> void:
+ 		add_child(bones)
+ 	var deck := Build.static_box_body(Vector3(DECK_HALF.x * 2.0, 1.4, DECK_HALF.y * 2.0), Vector3.ZERO, PhysicsLayers.STATIC)
+ 	deck.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, DECK_TOP - 0.7, 0.0))
++	deck.set_meta(&"footstep", "wood")
+ 	add_child(deck)
+ 	var hut := Build.static_box_body(Vector3(4.5, 3.4, 3.3), Vector3.ZERO, PhysicsLayers.STATIC)
+ 	hut.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, DECK_TOP + 1.7, -0.8))
+diff --git a/docs/SOUND_LIST.md b/docs/SOUND_LIST.md
+index f9d85fd..0d76ebb 100644
+--- a/docs/SOUND_LIST.md
++++ b/docs/SOUND_LIST.md
+@@ -80,7 +80,7 @@ These replace the AJ Labs pack, which is also computer-generated.
+ 
+ ## 7. Extra: animals already in the game
+ 
+-The game has these animal models but no sounds for them yet. Two or three of each is plenty. There are no frog models yet, so frog calls play from pond spots until models are added. Seagulls already fly as a coastal flock.
++The game has these animal models, and each has a call slot (`WildlifeManager.CALLS`). Two or three of each is plenty. There are no frog models yet, so frog calls play from pond spots until models are added. Seagulls already fly as a coastal flock.
+ 
+ | Animal | Attached to | Search terms | Length |
+ |---|---|---|---|
+@@ -129,3 +129,17 @@ rain_loop, rain_light_loop, rain_inside_loop, wind_loop, wind_light_loop, thunde
+ 
+ - **Shop:** screen_door, shop_door (the bell), till_drawer, bait_tank_loop, neon_buzz_loop, ice_chest, ratchet, hull_bump.
+ - **Fishing:** fishing_cast, fishing_reel_free_loop, fishing_plop, fishing_creak, fishing_reel_slow_loop, fishing_reel_fast_loop, fishing_drag_loop, fishing_line_snap, fish_flap, fish_slap, metal_on_wood.
++
++## 13. Footsteps, doors, gears and swimming (same folder, `modules/audio/foley_audio.gd`)
++
++Silent while a slot has no file. Six takes of each step, so none repeats soon.
++
++| Slot | Plays when |
++|---|---|
++| step_asphalt, step_grass, step_sand, step_dirt, step_wood, step_metal, step_water | A foot comes down: yours, and those of the three nearest people within 25 m |
++| land | You come down from a jump or a drop |
++| swim | A hand goes into the water |
++| car_door_open, car_door_close | You get into or out of a car that stands still |
++| gear_shift | The lever goes into reverse or back; softly at every other change, never in an electric car |
++
++A floor says what it is made of with the mark `footstep` ("wood", "metal" ...). Everything built with `Build.landmark_mat("wood", ...)` has it already; a body with its own collision sets it itself: `body.set_meta(&"footstep", "wood")`.
+diff --git a/modules/audio/ambient_oneshot_spawner.gd b/modules/audio/ambient_oneshot_spawner.gd
+index 4304655..794fa6c 100644
+--- a/modules/audio/ambient_oneshot_spawner.gd
++++ b/modules/audio/ambient_oneshot_spawner.gd
+@@ -15,7 +15,8 @@ const POOL_DEFS: Dictionary = {
+ 	"frog": 2,
+ 	"seagull": 3,
+ 	"cat": 2, "chicken": 2, "crow": 2,
+-	"cow": 1, "dog": 1, "sheep": 1, "bee": 1,
++	"cow": 2, "dog": 1, "sheep": 1, "bee": 1,
++	"duck": 2, "elk": 1, "bear": 2, "fox": 2, "rat": 1,
+ }
+ 
+ @export var min_interval: float = 6.0
+diff --git a/modules/audio/foley_audio.gd b/modules/audio/foley_audio.gd
+new file mode 100644
+index 0000000..38a5e51
+--- /dev/null
++++ b/modules/audio/foley_audio.gd
+@@ -0,0 +1,312 @@
++class_name FoleyAudio
++extends Node
++## The small sounds of being there: your footsteps on what you really stand on, landing, swimming,
++## car doors and the gear lever. It only listens: to the feet of the walk cycle, the ground under
++## them, the vehicle signals and the gearbox. Nothing about how you move or drive changes. The
++## sounds are real recordings (assets/audio/sfx); a sound whose file isn't there is silent.
++
++const STEP_SOUNDS: Array[String] = ["step_asphalt", "step_grass", "step_sand", "step_dirt", "step_wood", "step_metal", "step_water"]
++const GROUNDS := {
++	SurfaceRegistry.SurfaceType.ASPHALT: "asphalt", SurfaceRegistry.SurfaceType.DIRT: "dirt", SurfaceRegistry.SurfaceType.SAND: "sand",
++	SurfaceRegistry.SurfaceType.GRASS: "grass", SurfaceRegistry.SurfaceType.METAL: "metal", SurfaceRegistry.SurfaceType.WATER: "water",
++}
++const PLANTED := 0.5 # the foot is on the ground from here
++const MOVING := 0.35 # m/s
++const WADE_M := 0.06 # this much water over the ground splashes
++const AIR_SEC := 0.25 # shorter is a kerb, not a jump
++const LAND_MPS := 3.0
++const DOOR_SHUT_SEC := 0.55
++const ROLLING_MPS := 3.0 # nobody opens a door on a car that rolls faster
++const WALKERS := 3 # other people heard at once: the nearest ones
++const WALKER_M := 25.0
++const PICK_SEC := 0.5
++const HANDS_SEC := 2.5 # after a real stroke the timed ones wait this long
++
++static var _live: FoleyAudio = null
++
++## Its own players, so a run never cuts off somebody else's sound in the shared pool.
++var _mine: Array[AudioStreamPlayer] = []
++var _next := 0
++var _theirs: Array[AudioStreamPlayer3D] = []
++var _walkers: Array[Dictionary] = [] # {ped, at: Vector3, gone: metres since the last step}
++var _pick_left := 0.0
++var _walker_steps := 0
++var _hands := 0.0
++var _heard := {}
++var _played := {}
++var _last_db := -80.0
++var _was_planted := Vector2.ONE
++var _walked := 0.0
++var _air := 0.0
++var _fall := 0.0
++var _hush := 0.0 # after a landing: its own feet don't step again
++var _stroke := 0.0
++var _doors: Array[Dictionary] = [] # {left: seconds, vehicle}
++var _car: CarVehicle = null
++var _gear := 0
++
++
++func _ready() -> void:
++	GameSession.vehicle_entered.connect(_on_seat.bind(true))
++	GameSession.vehicle_exited.connect(_on_seat.bind(false))
++	_live = self
++	for i in 5:
++		var p := AudioStreamPlayer.new()
++		p.bus = &"SFX"
++		add_child(p)
++		_mine.append(p)
++	for i in WALKERS:
++		var p := AudioStreamPlayer3D.new()
++		p.bus = &"SFX"
++		p.unit_size = 3.0
++		p.max_distance = WALKER_M
++		add_child(p)
++		_theirs.append(p)
++
++
++func _exit_tree() -> void:
++	if _live == self:
++		_live = null
++
++
++## For the swimming motion: a hand goes into the water now. `effort` 0 treading water, 1 flat out.
++static func hand_hits_water(effort: float) -> void:
++	if _live != null:
++		_live._hands = HANDS_SEC
++		_live._splash(effort)
++
++
++## How often a sound was asked for, with or without its file (for the tests).
++func heard(id: String) -> int:
++	return int(_heard.get(id, 0))
++
++
++## How often its recording really started.
++func played(id: String) -> int:
++	return int(_played.get(id, 0))
++
++
++func walker_steps() -> int:
++	return _walker_steps
++
++
++func last_db() -> float:
++	return _last_db
++
++
++func forget() -> void:
++	_heard.clear()
++	_played.clear()
++	_walker_steps = 0
++
++
++## What the feet stand on. A floor may say it itself (meta "footstep", which Build gives every
++## wooden and rusty box); the wild ground knows; every other floor in the city is hard.
++static func ground_of(collider: Object, at: Vector3, terrain: IslandTerrain3D) -> String:
++	if collider == null:
++		return "asphalt"
++	if collider.has_meta(&"footstep"):
++		return str(collider.get_meta(&"footstep"))
++	if collider.has_meta(&"surface_type"):
++		return str(GROUNDS.get(int(collider.get_meta(&"surface_type")), "asphalt"))
++	if collider is WatercraftVehicle:
++		return "wood"
++	if collider is CollisionObject3D and ((collider as CollisionObject3D).collision_layer & PhysicsLayers.VEHICLE) != 0:
++		return "metal"
++	if terrain != null and collider is Node and (collider == terrain or terrain.is_ancestor_of(collider as Node)):
++		var look := terrain._vertex_color(at.x, at.y, at.z) # what is painted there: grass, sand, dirt, dark sand
++		if look.g + look.a >= maxf(look.r, look.b):
++			return "sand"
++		return "dirt" if look.b > look.r else "grass"
++	return "asphalt"
++
++
++func _physics_process(delta: float) -> void:
++	if GameSession.paused or not GameSession.started:
++		return
++	_run_doors(delta)
++	_follow_gears()
++	var player: PlayerController = (GameSession.player as PlayerController) if is_instance_valid(GameSession.player) else null
++	if player == null or player.is_in_vehicle or player.flight_override or player.is_knocked_down:
++		_was_planted = Vector2.ONE
++		_air = 0.0
++		_walkers.clear()
++		return
++	_follow_walkers(player, delta)
++	if player.is_swimming:
++		_swim(player, delta)
++		return
++	_stroke = 0.0
++	if player.is_mantling:
++		return
++	_hush = maxf(0.0, _hush - delta)
++	if not player.is_on_floor():
++		_air += delta
++		_fall = maxf(_fall, -player.velocity.y)
++		_was_planted = Vector2.ONE
++		return
++	if _air > AIR_SEC and _fall > LAND_MPS:
++		_play("land", lerpf(-17.0, -4.0, clampf((_fall - LAND_MPS) / 9.0, 0.0, 1.0)))
++		_hush = 0.2
++	_air = 0.0
++	_fall = 0.0
++	_walk(player, delta)
++
++
++func _walk(player: PlayerController, delta: float) -> void:
++	var speed := Vector2(player.velocity.x, player.velocity.z).length()
++	var stepped := false
++	if player._gait.ready:
++		var now := player._gait.planted
++		stepped = (now.x >= PLANTED and _was_planted.x < PLANTED) or (now.y >= PLANTED and _was_planted.y < PLANTED)
++		_was_planted = now
++	else: # a body without legs to follow: one step for each stride's length
++		_walked += speed * delta
++		if _walked > 0.6 + 0.2 * speed:
++			_walked = 0.0
++			stepped = true
++	if not stepped or speed < MOVING or _hush > 0.0:
++		return
++	var pace := clampf((speed - 1.0) / 5.0, 0.0, 1.0)
++	var db := lerpf(-19.0, -9.0, pow(pace, 0.8))
++	if player.is_crouching:
++		db = -27.0
++	_play("step_" + _under(player), db + randf_range(-0.7, 0.7))
++
++
++## The nearest few people who walk past, each on their own ground.
++func _follow_walkers(player: PlayerController, delta: float) -> void:
++	_pick_left -= delta
++	if _pick_left <= 0.0:
++		_pick_left = PICK_SEC
++		_pick_walkers(player.global_position)
++	for i in _walkers.size():
++		var w := _walkers[i]
++		if not is_instance_valid(w["ped"]):
++			continue
++		var ped := w["ped"] as PedestrianAgent
++		var at := ped.global_position
++		var travel := Vector2(at.x - (w["at"] as Vector3).x, at.z - (w["at"] as Vector3).z).length()
++		w["at"] = at
++		if travel > 0.5 or travel < 0.3 * delta or not ped.visible:
++			continue # moved by the crowd, standing, or put away
++		var speed := travel / delta
++		w["gone"] = float(w["gone"]) + travel
++		if float(w["gone"]) < 0.5 + 0.13 * speed:
++			continue
++		w["gone"] = 0.0
++		_walker_steps += 1
++		var stream := AudioManager.sfx_stream("step_" + _under(ped))
++		if stream != null:
++			var p := _theirs[i]
++			p.stream = stream
++			p.global_position = at
++			p.volume_db = -14.0 if speed < 2.6 else -9.0
++			p.pitch_scale = randf_range(0.92, 1.08)
++			p.play()
++
++
++func _pick_walkers(at: Vector3) -> void:
++	var crowd := PedestrianManager.current
++	var near: Array[Dictionary] = []
++	if crowd != null:
++		for ped: PedestrianAgent in crowd._peds:
++			if is_instance_valid(ped) and ped.is_inside_tree():
++				var d := ped.global_position.distance_to(at)
++				if d < WALKER_M:
++					near.append({"ped": ped, "at": ped.global_position, "gone": 0.0, "d": d})
++	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
++	near.resize(mini(near.size(), WALKERS))
++	for w in near: # keep each one's stride
++		for old in _walkers:
++			if is_same(old["ped"], w["ped"]):
++				w["at"] = old["at"]
++				w["gone"] = old["gone"]
++	_walkers = near
++
++
++func _under(body: CharacterBody3D) -> String:
++	var at := body.global_position
++	var water := WorldRegistry.get_water_level_at(at)
++	if is_finite(water) and water > at.y + WADE_M:
++		return "water"
++	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.6, PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE)
++	q.exclude = [body.get_rid()]
++	var hit := body.get_world_3d().direct_space_state.intersect_ray(q)
++	if hit.is_empty():
++		return "asphalt"
++	return ground_of(hit["collider"], hit["position"], WorldRegistry.terrain_node as IslandTerrain3D)
++
++
++## One stroke after another; treading water is slow and quiet.
++func _swim(player: PlayerController, delta: float) -> void:
++	_air = 0.0
++	_fall = 0.0
++	var share := clampf(Vector2(player.velocity.x, player.velocity.z).length() / PlayerController.SWIM_SPRINT_SPEED, 0.0, 1.0)
++	_stroke -= delta
++	_hands -= delta
++	if _stroke > 0.0 or _hands > 0.0:
++		return
++	_stroke = lerpf(2.6, 0.75, sqrt(share)) * randf_range(0.93, 1.07)
++	_splash(share)
++
++
++func _splash(effort: float) -> void:
++	_play("swim", lerpf(-26.0, -11.0, sqrt(clampf(effort, 0.0, 1.0))))
++
++
++func _on_seat(actor: Node3D, vehicle: Node3D, _getting_in: bool) -> void:
++	_doors.clear()
++	if actor == null or actor != GameSession.player or not vehicle is CarVehicle:
++		return
++	var car := vehicle as CarVehicle
++	if car.wrecked or car.linear_velocity.length() > ROLLING_MPS:
++		return
++	_play("car_door_open", -9.0, car)
++	_doors.append({"left": DOOR_SHUT_SEC, "car": car})
++
++
++func _run_doors(delta: float) -> void:
++	for i in range(_doors.size() - 1, -1, -1):
++		_doors[i]["left"] = float(_doors[i]["left"]) - delta
++		if float(_doors[i]["left"]) <= 0.0:
++			var car: Variant = _doors[i]["car"]
++			_doors.remove_at(i)
++			if is_instance_valid(car):
++				_play("car_door_close", -7.0, car as Node3D)
++
++
++## The lever is heard going into reverse and back; a change at speed is only a click under the engine.
++func _follow_gears() -> void:
++	var car := GameSession.active_pawn as CarVehicle if is_instance_valid(GameSession.active_pawn) else null
++	if car != _car:
++		_car = car
++		_gear = 0
++	if car == null or car.current_gear == 0 or car.current_gear == _gear:
++		return
++	var was := _gear
++	_gear = car.current_gear
++	if was == 0:
++		return # just got in
++	if was < 0 or _gear < 0:
++		_play("gear_shift", -13.0)
++	elif not car.is_electric_car():
++		_play("gear_shift", -21.0)
++
++
++func _play(id: String, db: float, at: Node3D = null) -> void:
++	_heard[id] = heard(id) + 1
++	_last_db = db
++	var stream := AudioManager.sfx_stream(id)
++	if stream == null:
++		return
++	_played[id] = played(id) + 1
++	if at != null and at.is_inside_tree():
++		AudioManager.play_stream_3d(stream, at.global_position, db, randf_range(0.96, 1.04))
++		return
++	var p := _mine[_next]
++	_next = (_next + 1) % _mine.size()
++	p.stream = stream
++	p.volume_db = db
++	p.pitch_scale = randf_range(0.94, 1.06)
++	p.play()
+diff --git a/modules/audio/foley_audio.gd.uid b/modules/audio/foley_audio.gd.uid
+new file mode 100644
+index 0000000..b1914d6
+--- /dev/null
++++ b/modules/audio/foley_audio.gd.uid
+@@ -0,0 +1 @@
++uid://boff5yw35x3tp
+diff --git a/modules/audio/wildlife_call_rules.gd b/modules/audio/wildlife_call_rules.gd
+index 8ef9ee5..b99587b 100644
+--- a/modules/audio/wildlife_call_rules.gd
++++ b/modules/audio/wildlife_call_rules.gd
+@@ -10,8 +10,10 @@ const FROG_MIN_DIST_M := 6.0
+ const NIGHT_THRESHOLD := 0.5
+ 
+ const DAY_ONLY_CALLS: Array[String] = ["bird", "seagull", "bee"]
+-const NIGHT_ONLY_CALLS: Array[String] = ["frog", "owl"]
+-const STORM_QUIET_CALLS: Array[String] = ["bird", "owl", "frog", "crow", "seagull", "bee"]
++const NIGHT_ONLY_CALLS: Array[String] = ["frog", "owl", "fox"]
++const STORM_QUIET_CALLS: Array[String] = ["bird", "owl", "frog", "crow", "seagull", "bee", "elk", "fox"]
++## Too small to be heard further away than this (m).
++const CLOSE_CALLS := {"rat": 14.0}
+ 
+ 
+ static func can_emit_ambient_calls(enclosure: float, is_muted: bool) -> bool:
+@@ -22,6 +24,8 @@ static func is_call_eligible(call_name: String, dist: float, max_distance: float
+ 		night: float, storm: float) -> bool:
+ 	if call_name.is_empty() or dist > max_distance:
+ 		return false
++	if dist > float(CLOSE_CALLS.get(call_name, INF)):
++		return false
+ 	if call_name == "frog" and (night < NIGHT_THRESHOLD or dist < FROG_MIN_DIST_M):
+ 		return false
+ 	if call_name in NIGHT_ONLY_CALLS and night < NIGHT_THRESHOLD:
+diff --git a/scripts/build.gd b/scripts/build.gd
+index 477ce4e..87d9440 100644
+--- a/scripts/build.gd
++++ b/scripts/build.gd
+@@ -353,6 +353,8 @@ static func landmark_mat(kind: String, fallback_color: Color, rough := 0.9) -> S
+ 	var prefix: String = str(prefix_map.get(kind, kind))
+ 	var base := "res://assets/textures/landmarks/" + prefix + "_"
+ 	var m := mat(fallback_color, rough, 0.0)
++	if kind == "wood" or kind == "rust":
++		m.set_meta(&"footstep", "wood" if kind == "wood" else "metal") # what walking on it sounds like
+ 	var alb := _load_tex(base + "albedo.png")
+ 	if alb != null:
+ 		m.albedo_color = Color.WHITE.lerp(fallback_color, 0.35)
+@@ -568,6 +570,8 @@ static func add_solid_box(parent: Node3D, size: Vector3, local_pos: Vector3, mat
+ 	body.rotation_degrees = rot_deg
+ 	var mesh := box(size.x, size.y, size.z, material)
+ 	body.add_child(mesh)
++	if material != null and material.has_meta(&"footstep"):
++		body.set_meta(&"footstep", material.get_meta(&"footstep"))
+ 	parent.add_child(body)
+ 	return body
+ 
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 6b83464..2599b3e 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -73,6 +73,10 @@ world_collision_audit	area	city cars	The island, buildings and vehicles are soli
+ wildlife_pose_audit	area	animals	Animals stand on their feet (needs the real art)
+ wildlife_audio_audit	area	animals sound	Animal calls
+ vehicle_audio_audit	area	sound cars	Every vehicle has its own sound (needs the real art)
++tire_slide_audit	area	sound cars	Drifts, handbrake, skids and burnouts are heard, and stop when they should
++boat_audio_audit	area	sound boats	Each boat has its own engine, from idle to flat out
++sfx_files_audit	area	sound	Every basic effect takes its recording when the file is there
++foley_audit	area	sound foot animals	Footsteps match the ground, landing, swimming, car doors, gear changes, the steps of people near you, five animal calls
+ world_audio_audit	area	sound	World sounds, how many at once
+ radio_audit	area	sound voice	Radio stations and their lines
+ voice_npc_audit	area	voice	Voice chat is off until you turn it on
+diff --git a/tests/foley_audit.gd b/tests/foley_audit.gd
+new file mode 100644
+index 0000000..c7dc02b
+--- /dev/null
++++ b/tests/foley_audit.gd
+@@ -0,0 +1,347 @@
++extends Node3D
++## Footsteps, landing, swimming, car doors and gear changes (patch SND6): the right sound at the right
++## moment, heard through the real player and a real car. Recordings are stood in for by short test
++## tones. Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 50
++const DT := 1.0 / 60.0
++
++var _failures := 0
++var _checks := 0
++var _player: PlayerController
++var _rig: CameraRig
++var _foley: FoleyAudio
++var _cmd := PawnInput.new()
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	GameSession.started = true
++	GameSession.paused = false
++	GameSession.godmode = true
++	var was_muted: bool = AudioManager.is_muted()
++	AudioManager.set_muted(false)
++	_audit_ground_names()
++	var helper: Node3D = (load("res://tests/locomotion_audit.gd") as GDScript).new()
++	var bones: PackedScene = helper.call("_player_bones")
++	helper.free()
++	_check(bones != null, "the player's skeleton can be built")
++	Human._scene_cache["peter"] = bones
++	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
++	add_child(_player)
++	_player.set_physics_process(false)
++	_rig = CameraRig.new() # not in the tree: only its yaw is used
++	_rig.yaw = PI
++	GameSession.camera_rig = _rig
++	GameSession.player = _player
++	_foley = FoleyAudio.new()
++	add_child(_foley)
++	await _audit_steps()
++	await _audit_ground_and_air()
++	await _audit_swimming()
++	await _audit_walkers()
++	await _audit_doors()
++	await _audit_gears()
++	_audit_animals()
++	AudioManager.set_muted(was_muted)
++	GameSession.camera_rig = null
++	GameSession.player = null
++	GameSession.set_active_pawn(null)
++	_rig.free()
++	Human._scene_cache.erase("peter")
++	_check(_checks == EXPECTED_CHECKS - 1, "ran %d of %d checks" % [_checks + 1, EXPECTED_CHECKS])
++	print("PASS foley_audit: %d checks" % _checks if _failures == 0 else "FAIL foley_audit: %d of %d checks failed" % [_failures, _checks])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _floor(at: Vector3, size: Vector3, meta := {}) -> StaticBody3D:
++	var b := Build.static_box_body(size, at - Vector3(0.0, size.y * 0.5, 0.0), PhysicsLayers.STATIC)
++	for k: StringName in meta:
++		b.set_meta(k, meta[k])
++	add_child(b)
++	return b
++
++
++func _audit_ground_names() -> void:
++	var plain := StaticBody3D.new()
++	_check(FoleyAudio.ground_of(plain, Vector3.ZERO, null) == "asphalt", "a pavement or a shop floor sounds hard")
++	for st: Array in [[SurfaceRegistry.SurfaceType.SAND, "sand"], [SurfaceRegistry.SurfaceType.GRASS, "grass"], [SurfaceRegistry.SurfaceType.DIRT, "dirt"],
++			[SurfaceRegistry.SurfaceType.METAL, "metal"], [SurfaceRegistry.SurfaceType.ASPHALT, "asphalt"]]:
++		plain.set_meta(&"surface_type", st[0])
++		if FoleyAudio.ground_of(plain, Vector3.ZERO, null) != st[1]:
++			_check(false, "ground %s" % st[1])
++	_check(true, "ground kinds checked")
++	plain.set_meta(&"footstep", "wood")
++	_check(FoleyAudio.ground_of(plain, Vector3.ZERO, null) == "wood", "a floor can say itself what it is made of")
++	plain.free()
++	var root := Node3D.new()
++	add_child(root)
++	var deck := Build.add_solid_box(root, Vector3.ONE, Vector3.ZERO, Build.landmark_mat("wood", Color(0.5, 0.4, 0.3)))
++	var wall := Build.add_solid_box(root, Vector3.ONE, Vector3.ZERO, Build.mat(Color.WHITE))
++	_check(FoleyAudio.ground_of(deck, Vector3.ZERO, null) == "wood" and FoleyAudio.ground_of(wall, Vector3.ZERO, null) == "asphalt", "every wooden box the city builds sounds like wood")
++	var car := RigidBody3D.new()
++	car.collision_layer = PhysicsLayers.VEHICLE
++	_check(FoleyAudio.ground_of(car, Vector3.ZERO, null) == "metal", "standing on a car sounds like metal")
++	car.free()
++	# The wild ground sounds like what is painted on it: the beach is sand well above the waterline.
++	var wild := IslandTerrain3D.new() # not in the tree: only asked what it paints
++	var chunk := StaticBody3D.new()
++	wild.add_child(chunk)
++	_check(FoleyAudio.ground_of(chunk, Vector3(460.0, 1.2, 660.0), wild) == "sand", "South Beach is sand")
++	_check(FoleyAudio.ground_of(chunk, Vector3(560.0, 9.0, 0.0), wild) == "grass", "the lawns are grass")
++	_check(FoleyAudio.ground_of(chunk, Vector3(-300.0, 70.0, -300.0), wild) == "dirt", "the high trails are dirt")
++	wild.free()
++	root.queue_free()
++
++
++func _total() -> int:
++	var n := 0
++	for k: String in FoleyAudio.STEP_SOUNDS:
++		n += _foley.heard(k)
++	return n
++
++
++func _walk(amount: float, sprint: bool, seconds: float) -> void:
++	for i in int(seconds / DT):
++		_cmd.reset()
++		_cmd.move_vec = Vector2(0.0, -amount)
++		_cmd.sprint = sprint
++		_player.stamina = 100.0
++		_player.apply_pawn_input(_cmd, DT)
++		await get_tree().physics_frame
++
++
++## Steps a minute and the loudness of the last one, once the pace is steady.
++func _cadence(amount: float, sprint: bool) -> Array:
++	await _walk(amount, sprint, 1.5)
++	_foley.forget()
++	await _walk(amount, sprint, 6.0)
++	return [_total() * 10.0, _foley.last_db()]
++
++
++func _audit_steps() -> void:
++	_floor(Vector3.ZERO, Vector3(600.0, 1.0, 600.0))
++	_player.global_position = Vector3(0.0, 0.05, 0.0)
++	GameSession.set_active_pawn(_player)
++	await _walk(0.0, false, 1.0)
++	_foley.forget()
++	await _walk(0.0, false, 3.0)
++	_check(_total() == 0, "standing still is silent (%d)" % _total())
++	await _walk(1.0, false, 2.0)
++	_check(_total() > 2 and _foley.played("step_asphalt") == 0, "without the recordings a step is counted but nothing plays")
++	AudioManager.set_sfx_bank("step_asphalt", [ProceduralAudioSynth.tone(200.0, 0.1, "sine", 0.3), ProceduralAudioSynth.tone(210.0, 0.1, "sine", 0.3)])
++	var before: int = AudioManager.get("_next_2d")
++	var walk := await _cadence(0.5, false)
++	var jog := await _cadence(1.0, false)
++	var run := await _cadence(1.0, true)
++	print("steps a minute and dB: walk %s, jog %s, sprint %s" % [walk, jog, run])
++	_check(_foley.played("step_asphalt") > 10, "with the recordings the steps play")
++	_check(int(AudioManager.get("_next_2d")) == before, "a run never takes the place of another sound")
++	_check(walk[0] >= 80.0 and walk[0] <= 130.0, "a walk is 80 to 130 steps a minute (%.0f)" % walk[0])
++	_check(jog[0] >= 130.0 and jog[0] <= 170.0, "a jog about 150 (%.0f)" % jog[0])
++	_check(run[0] >= 175.0 and run[0] <= 215.0, "a sprint about 195 (%.0f)" % run[0])
++	_check(walk[1] < jog[1] - 1.5 and jog[1] < run[1] - 1.5, "faster is louder")
++	_player.is_crouching = true
++	var sneak := await _cadence(1.0, false)
++	_player.is_crouching = false
++	_check(sneak[0] > 20.0 and sneak[1] < walk[1] - 3.0, "crouching is quieter than walking (%s)" % [sneak])
++	_check(_foley.heard("step_asphalt") == _total(), "only the ground under the feet is heard")
++	GameSession.paused = true
++	_foley.forget()
++	await _walk(1.0, false, 1.0)
++	GameSession.paused = false
++	_check(_total() == 0, "a paused game has no steps")
++
++
++func _audit_ground_and_air() -> void:
++	_floor(Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0))
++	for g: Array in [["sand", SurfaceRegistry.SurfaceType.SAND], ["grass", SurfaceRegistry.SurfaceType.GRASS]]:
++		var at := Vector3(1000.0 if g[0] == "sand" else 1500.0, 0.0, 0.0)
++		_floor(at, Vector3(200.0, 1.0, 200.0), {&"surface_type": g[1]})
++		_player.global_position = at + Vector3(0.0, 0.05, 0.0)
++		await _walk(1.0, false, 1.0)
++		_foley.forget()
++		await _walk(1.0, false, 2.0)
++		_check(_foley.heard("step_" + g[0]) > 2 and _foley.heard("step_" + g[0]) == _total(), "walking on %s sounds like it" % g[0])
++	# A step down (40 cm) is quiet, a drop is a landing, a long drop a hard one.
++	_foley.forget()
++	_player.global_position.y += 0.4
++	await _walk(0.0, false, 1.0)
++	_check(_foley.heard("land") == 0, "a step down is no landing")
++	_player.global_position.y += 1.5
++	await _walk(0.0, false, 1.5)
++	var soft := _foley.last_db()
++	_check(_foley.heard("land") == 1, "a jump down lands once (%d)" % _foley.heard("land"))
++	_player.global_position.y += 5.0
++	await _walk(0.0, false, 2.0)
++	_check(_foley.heard("land") == 2 and _foley.last_db() > soft + 3.0, "a deep drop lands harder (%.1f, %.1f)" % [soft, _foley.last_db()])
++	_foley.forget()
++	_player.global_position += Vector3(0.0, 40.0, 0.0)
++	await _walk(1.0, true, 0.6)
++	_check(_total() == 0, "no steps in the air")
++
++
++func _audit_swimming() -> void:
++	var sea := WaterVolume3D.new()
++	sea.position = Vector3(3000.0, 0.0, 0.0)
++	sea.volume_size = Vector3(300.0, 40.0, 300.0)
++	sea.surface_y = 0.0
++	sea.render_surface = false
++	add_child(sea)
++	await get_tree().physics_frame
++	_player.global_position = Vector3(3000.0, -1.2, 0.0)
++	await _walk(1.0, false, 1.0)
++	_foley.forget()
++	await _walk(1.0, false, 6.0)
++	var slow := _foley.heard("swim")
++	_check(_player.is_swimming and slow >= 4 and slow <= 8 and _total() == 0, "swimming is strokes, not steps (%d in 6 s)" % slow)
++	_foley.forget()
++	await _walk(1.0, true, 6.0)
++	_check(_foley.heard("swim") > slow, "swimming fast is more strokes (%d)" % _foley.heard("swim"))
++	var loud := _foley.last_db()
++	# Once the swimming motion says when a hand goes in, only the hands are heard.
++	_foley.forget()
++	for i in 4:
++		FoleyAudio.hand_hits_water(1.0)
++		await _walk(1.0, false, 1.0)
++	_check(_foley.heard("swim") == 4, "with real strokes each hand is heard once (%d)" % _foley.heard("swim"))
++	await _walk(1.0, false, 3.0)
++	_foley.forget()
++	await _walk(0.0, false, 6.0)
++	_check(_foley.heard("swim") >= 1 and _foley.heard("swim") <= 3 and _foley.last_db() < loud - 5.0, "treading water is quiet and slow (%d)" % _foley.heard("swim"))
++	# Wading: the sea bed close under the surface.
++	_floor(Vector3(3000.0, -0.4, 0.0), Vector3(100.0, 1.0, 100.0), {&"surface_type": SurfaceRegistry.SurfaceType.SAND})
++	_player.global_position = Vector3(3000.0, -0.35, 0.0)
++	await _walk(1.0, false, 0.5)
++	_foley.forget()
++	await _walk(1.0, false, 2.0)
++	_check(not _player.is_swimming and _foley.heard("step_water") > 2 and _foley.heard("step_water") == _total(), "wading splashes (%d)" % _foley.heard("step_water"))
++	_player.global_position = Vector3(0.0, 0.05, 50.0)
++	await _walk(0.0, false, 0.5)
++
++
++## Other people: the nearest few are heard on their own ground, nobody from far away.
++func _audit_walkers() -> void:
++	var was := PedestrianManager.current
++	var crowd := PedestrianManager.new() # not in the tree: it makes nobody of its own
++	PedestrianManager.current = crowd
++	for d: float in [3.0, 5.0, 7.0, 9.0, 40.0]:
++		var p := PedestrianAgent.new()
++		p.model_kind_override = "peter"
++		add_child(p)
++		p.set_physics_process(false)
++		p.set_process(false)
++		p.global_position = Vector3(d, 0.05, 50.0)
++		crowd._peds.append(p)
++	_player.global_position = Vector3(0.0, 0.05, 50.0)
++	await _walk(0.0, false, 0.5)
++	_foley.forget()
++	await _stroll(crowd, 1.5, 6.0)
++	print("walkers' steps heard in 6 s: %d" % _foley.walker_steps())
++	_check(_foley.walker_steps() >= 24 and _foley.walker_steps() <= 45, "three people walking past are heard at a walking pace (%d)" % _foley.walker_steps())
++	_check(_total() == 0, "their steps are not yours")
++	_foley.forget()
++	for p in crowd._peds:
++		p.global_position.x += 30.0
++	await _stroll(crowd, 1.5, 3.0)
++	_check(_foley.walker_steps() == 0, "nobody is heard from 30 m (%d)" % _foley.walker_steps())
++	for p in crowd._peds:
++		p.global_position.x -= 30.0
++	await _stroll(crowd, 0.0, 2.0)
++	_foley.forget()
++	await _stroll(crowd, 0.0, 2.0)
++	_check(_foley.walker_steps() == 0, "somebody who stands still is silent")
++	for p in crowd._peds:
++		p.queue_free()
++	PedestrianManager.current = was
++	crowd.free()
++
++
++func _stroll(crowd: PedestrianManager, speed: float, seconds: float) -> void:
++	for i in int(seconds / DT):
++		for p in crowd._peds:
++			p.global_position.z += speed * DT * (1.0 if i % 120 < 60 else -1.0)
++		await _walk(0.0, false, DT * 1.01)
++
++
++func _wait(seconds: float) -> void:
++	for i in int(seconds / DT):
++		await get_tree().physics_frame
++
++
++func _audit_doors() -> void:
++	var car := VehicleSpawner.spawn(self, "sports", Vector3(0.0, 0.8, -50.0), 0.0) as CarVehicle
++	await _wait(1.0)
++	_foley.forget()
++	GameSession.vehicle_entered.emit(_player, car)
++	await get_tree().physics_frame
++	_check(_foley.heard("car_door_open") == 1 and _foley.heard("car_door_close") == 0, "getting in opens the door")
++	await _wait(1.0)
++	_check(_foley.heard("car_door_open") == 1 and _foley.heard("car_door_close") == 1, "and then shuts it, once")
++	_foley.forget()
++	GameSession.vehicle_exited.emit(_player, car)
++	await _wait(1.0)
++	_check(_foley.heard("car_door_open") == 1 and _foley.heard("car_door_close") == 1, "getting out opens and shuts it")
++	_foley.forget()
++	GameSession.vehicle_entered.emit(car, car)
++	car.wrecked = true
++	GameSession.vehicle_exited.emit(_player, car)
++	car.wrecked = false
++	var bike := VehicleSpawner.spawn(self, "motorcycle_sport", Vector3(10.0, 0.8, -50.0), 0.0)
++	GameSession.vehicle_entered.emit(_player, bike)
++	await _wait(1.0)
++	_check(_foley.heard("car_door_open") == 0 and _foley.heard("car_door_close") == 0, "no door on a bike, for somebody else, or when a wreck throws you out")
++	bike.queue_free()
++	car.queue_free()
++	await _wait(0.1)
++
++
++func _audit_gears() -> void:
++	_floor(Vector3(0.0, 0.0, 20000.0), Vector3(12000.0, 1.0, 12000.0))
++	for key: String in ["sports", "tesla_model_3"]:
++		var car := VehicleSpawner.spawn(self, key, Vector3(0.0, 0.8, 20000.0), 0.0) as CarVehicle
++		var d := Node3D.new()
++		add_child(d)
++		await _wait(0.8)
++		_foley.forget()
++		car.enter_seat(d)
++		GameSession.set_active_pawn(car)
++		await _drive(car, 0.0, 1.0)
++		_check(_foley.heard("gear_shift") == 0, "%s: getting in changes no gear" % key)
++		await _drive(car, 1.0, 9.0)
++		var ups := _foley.heard("gear_shift")
++		if key == "sports":
++			_check(ups >= 2 and ups <= 7, "pulling away goes up through the gears (%d)" % ups)
++			_check(_foley.last_db() < -16.0, "a change at speed is only just heard (%.1f)" % _foley.last_db())
++			await _drive(car, -1.0, 9.0)
++			var downs := _foley.heard("gear_shift")
++			_check(car.current_gear == -1 and downs > ups and _foley.last_db() > -16.0, "stopping and backing up: the lever goes into reverse (%d, %.1f)" % [car.current_gear, _foley.last_db()])
++		else:
++			_check(ups == 0, "an electric car has no gears (%d)" % ups)
++		GameSession.set_active_pawn(_player)
++		car.queue_free()
++		await _wait(0.1)
++
++
++func _drive(car: CarVehicle, throttle: float, seconds: float) -> void:
++	for i in int(seconds / DT):
++		_cmd.reset()
++		_cmd.throttle = throttle
++		car.apply_pawn_input(_cmd, DT)
++		await get_tree().physics_frame
++
++
++func _audit_animals() -> void:
++	for a: Array in [["wildlife_duck_animated", "duck"], ["wildlife_elk_animated", "elk"], ["wildlife_bear_animated", "bear"], ["wildlife_fox", "fox"], ["wildlife_rat", "rat"]]:
++		if WildlifeManager.CALLS.get(a[0], "") != a[1] or int(AmbientOneshotSpawner.POOL_DEFS.get(a[1], 0)) < 1:
++			_check(false, "%s has a call of its own" % a[1])
++	_check(true, "five silent animals checked")
++	_check(WildlifeCallRules.is_call_eligible("rat", 8.0, 60.0, 0.0, 0.0) and not WildlifeCallRules.is_call_eligible("rat", 30.0, 60.0, 0.0, 0.0), "a rat is only heard close by")
++	_check(WildlifeCallRules.is_call_eligible("fox", 50.0, 60.0, 1.0, 0.0) and not WildlifeCallRules.is_call_eligible("fox", 50.0, 60.0, 0.0, 0.0), "a fox screams at night")
++	_check(WildlifeCallRules.is_call_eligible("duck", 40.0, 60.0, 0.0, 1.0) and not WildlifeCallRules.is_call_eligible("elk", 40.0, 60.0, 0.0, 1.0), "ducks like the rain, an elk waits it out")
+diff --git a/tests/foley_audit.gd.uid b/tests/foley_audit.gd.uid
+new file mode 100644
+index 0000000..3bd0611
+--- /dev/null
++++ b/tests/foley_audit.gd.uid
+@@ -0,0 +1 @@
++uid://cmcyakq7dlohe
+diff --git a/tests/foley_audit.tscn b/tests/foley_audit.tscn
+new file mode 100644
+index 0000000..25aa87f
+--- /dev/null
++++ b/tests/foley_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/foley_audit.gd" id="1_audit"]
++
++[node name="FoleyAudit" type="Node3D"]
++script = ExtResource("1_audit")
+diff --git a/tools/sounds/sound_cuts.tsv b/tools/sounds/sound_cuts.tsv
+index cf69ac3..aa86434 100644
+--- a/tools/sounds/sound_cuts.tsv
++++ b/tools/sounds/sound_cuts.tsv
+@@ -100,6 +100,71 @@ vehicles/minisub_loop	S113		8	loop	1	-19
+ sfx/boat_wash_loop_01	S114		8	loop	1	-19
+ sfx/hull_slap_01	S115			shot	1	-18
+ sfx/hull_slap_02	S115			shot	1	-18
++sfx/step_asphalt_01	S068			shot	1	-20
++sfx/step_asphalt_02	S068			shot	1	-20
++sfx/step_asphalt_03	S068			shot	1	-20
++sfx/step_asphalt_04	S068			shot	1	-20
++sfx/step_asphalt_05	S068			shot	1	-20
++sfx/step_asphalt_06	S068			shot	1	-20
++sfx/step_grass_01	S057			shot	1	-22
++sfx/step_grass_02	S057			shot	1	-22
++sfx/step_grass_03	S057			shot	1	-22
++sfx/step_grass_04	S057			shot	1	-22
++sfx/step_grass_05	S057			shot	1	-22
++sfx/step_grass_06	S057			shot	1	-22
++sfx/step_sand_01	S069			shot	1	-22
++sfx/step_sand_02	S069			shot	1	-22
++sfx/step_sand_03	S069			shot	1	-22
++sfx/step_sand_04	S069			shot	1	-22
++sfx/step_sand_05	S069			shot	1	-22
++sfx/step_sand_06	S069			shot	1	-22
++sfx/step_dirt_01	S070			shot	1	-21
++sfx/step_dirt_02	S070			shot	1	-21
++sfx/step_dirt_03	S070			shot	1	-21
++sfx/step_dirt_04	S070			shot	1	-21
++sfx/step_dirt_05	S070			shot	1	-21
++sfx/step_dirt_06	S070			shot	1	-21
++sfx/step_wood_01	S071			shot	1	-20
++sfx/step_wood_02	S071			shot	1	-20
++sfx/step_wood_03	S071			shot	1	-20
++sfx/step_wood_04	S071			shot	1	-20
++sfx/step_wood_05	S071			shot	1	-20
++sfx/step_wood_06	S071			shot	1	-20
++sfx/step_metal_01	S072			shot	1	-20
++sfx/step_metal_02	S072			shot	1	-20
++sfx/step_metal_03	S072			shot	1	-20
++sfx/step_metal_04	S072			shot	1	-20
++sfx/step_metal_05	S072			shot	1	-20
++sfx/step_metal_06	S072			shot	1	-20
++sfx/step_water_01	S073			shot	1	-20
++sfx/step_water_02	S073			shot	1	-20
++sfx/step_water_03	S073			shot	1	-20
++sfx/step_water_04	S073			shot	1	-20
++sfx/step_water_05	S073			shot	1	-20
++sfx/step_water_06	S073			shot	1	-20
++sfx/land_01	S056			shot	1	-17
++sfx/land_02	S056			shot	1	-17
++sfx/land_03	S056			shot	1	-17
++sfx/swim_01	S074			shot	1	-19
++sfx/swim_02	S074			shot	1	-19
++sfx/swim_03	S074			shot	1	-19
++sfx/swim_04	S074			shot	1	-19
++sfx/swim_05	S074			shot	1	-19
++sfx/car_door_open_01	S075			shot	1	-18
++sfx/car_door_open_02	S076			shot	1	-18
++sfx/car_door_close_01	S075			shot	1	-17
++sfx/car_door_close_02	S076			shot	1	-17
++sfx/gear_shift_01	S077			shot	1	-19
++sfx/gear_shift_02	S078			shot	1	-19
++sfx/gear_shift_03	S078			shot	1	-19
++world/duck_01	S081			shot	1	-19
++world/duck_02	S082			shot	1	-19
++world/elk_01	S083			shot	1	-18
++world/bear_01	S084			shot	1	-17
++world/bear_02	S085			shot	1	-17
++world/fox_01	S086			shot	1	-19
++world/fox_02	S087			shot	1	-19
++world/rat_01	S088			shot	1	-24
+ sfx/screen_door_01	S221			shot	1	-17
+ sfx/screen_door_02	S222			shot	1	-17
+ sfx/shop_door_01	S079			shot	1	-20

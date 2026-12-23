@@ -8,7 +8,7 @@ extends Node3D
 
 const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd")
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
-const EXPECTED_CHECKS := 6
+const EXPECTED_CHECKS := 7
 
 class FakePlayer extends CharacterBody3D:
 	var is_in_vehicle := false
@@ -135,8 +135,9 @@ func _ready() -> void:
 	caller.is_civilian = true
 	var rid := PoliceWitnessSystem.queue_report(real_police, 1, caller.global_position + Vector3(8.0, 0.0, 0.0), 5.0, [caller] as Array[Node3D])
 	PedReactions.clock += PedBarks.PED_BARK_GAP_S
-	caller.request_bark(&"witnessed_crime")
+	var spoke := caller.request_bark(&"bumped")
 	caller.request_bark(&"greeting")
+	_check(spoke, "the witness really said something, or the next check proves nothing")
 	_check(not PoliceWitnessSystem._find_report(rid).is_empty() and caller.memory.role == &"call", "talking never cancels a witness call")
 
 	if prev_police != null:

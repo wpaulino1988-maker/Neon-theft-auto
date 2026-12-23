@@ -126,12 +126,25 @@ func _audit_fleet() -> void:
 		if vehicle is PlaneVehicle:
 			assert(vehicle.has_node("PlaneVisual"), "Placeholder aircraft: " + id)
 		if vehicle is WatercraftVehicle:
-			assert(vehicle.has_node("HullVisual") == _expects_hull_model(id, paths), "Wrong hull: " + id)
+			if art and _craft_file_here(id): # without the model file the block hull stands in
+				assert(vehicle.has_node("HullVisual") == _expects_hull_model(id, paths), "Wrong hull: " + id)
 		vehicle.free()
 	for rim in VehicleVisuals.list_wheel_pack():
 		assert(ResourceLoader.exists(rim.glb), "Missing aftermarket wheel: " + str(rim.id))
 	VehicleVisuals.clear_scene_cache()
 	_fleet_ok = true
+
+
+## ResourceLoader says yes to a model whose file is missing, because its .import file is in Git.
+func _craft_file_here(id: String) -> bool:
+	match id:
+		"speedboat":
+			return FileAccess.file_exists(WatercraftVehicle.SPEEDBOAT_GLB)
+		"jetski":
+			return FileAccess.file_exists(CoastalModelLibrary.glb_path("coastal", "Jet-ski", false))
+		"submarine":
+			return FileAccess.file_exists(CoastalModelLibrary.glb_path("coastal", "Mini-sub", false))
+	return true
 
 
 ## The three built-in craft use their own model when its file is here (the files are not in Git)

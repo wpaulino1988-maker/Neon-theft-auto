@@ -46,6 +46,11 @@ func _ready() -> void:
 				if d > worst:
 					worst = d
 					worst_at = w
+	# Both sides come from the same function, so prove that it still tells ground from ground.
+	var town := terrain._vertex_color(0.0, 2.0, 0.0)
+	var hills := terrain._vertex_color(-520.0, 40.0, -420.0)
+	_check(absf(town.r - hills.r) + absf(town.g - hills.g) + absf(town.b - hills.b) + absf(town.a - hills.a) > 0.2,
+		"worn town ground and the hills have different mixes (%s, %s)" % [str(town), str(hills)])
 	_check(verts > 100, "verge vertices found (%d)" % verts)
 	_check(worst < 0.05, "verge ground mix matches the terrain's (worst off by %.2f at %s)" % [worst, str(worst_at.snapped(Vector3.ONE * 0.1))])
 	print("%s verge_colour_audit: %s" % ["PASS" if _failures == 0 else "FAIL",

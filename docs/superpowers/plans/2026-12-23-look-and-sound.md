@@ -68,7 +68,7 @@
 - Free means the file's own page allows use in a game: CC0 first, then CC BY with credit. Nothing ripped from another game. No sign-ups, no paying.
 - Model, picture and sound files never go in Git, except our own small art that his PC has no other way to get, in `docs/superpowers/patches/art/`. Every new file has a fallback, so the cloud copy without art still runs.
 - Each stage ends with before and after pictures from the same cameras (docs/PC_JOBS.md P2) that Will judges.
-- One agent at a time changes the look of the game (see Decision 4).
+- One agent at a time changes the look of the game.
 - Nothing new may load for the first time in the middle of play: every person, car and sign in the tables is loaded while the loading screen is up.
 
 ## Review focus
@@ -94,8 +94,8 @@ What is most likely to go wrong for a player, though no old test would catch it:
 | 2 | Many more kinds of cars and colours on the road, cars parked along the whole route | Should save: with its shadow one car costs 21 to 171 draws today, a light copy 6 or 7 | Approved, build now |
 | 3 | Twelve to twenty new people on the pavement, six cops in one uniform, staff in real clothes, people who enjoy the beach, real swimming | Should save: a walker drops from 78,492 triangles to under 10,000 | Walkers, cops, beach life and swimming approved, building |
 | 4 | Menus with their own look, real signs with parody names, road signs for every store, digital and weathered billboards, one trash company | Signs: one material a kind; menus: no more than today | Approved, building |
-| 5 | Contact shading, glow, offices behind the glass, car paint, street reflections, a sharper picture | Uses the room the target cards have; Low only gets what costs nothing | Waits for this plan's yes |
-| 6 | Four damaged cars repaired, roof units, props, animals | Fewer draws for the cars | Waits for this plan's yes |
+| 5 | Contact shading, glow, offices behind the glass, car paint, street reflections, a sharper picture | Uses the room the target cards have; Low only gets what costs nothing | His yes: 4:30 AM |
+| 6 | Four damaged cars repaired, roof units, props, animals | Fewer draws for the cars | His yes: 4:30 AM |
 | 7 | Real recordings everywhere, a voice for everyone | None expected | Sounds and voice clips approved |
 | 8 | "Knot My Boat" at the jetty, fishing there and at the edge of the world, five secret sets, six toys | One building, nothing runs when nobody is near | His yes: 3:55 to 4:14 AM. Last in the order |
 
@@ -422,7 +422,7 @@ Will, 3:51 AM: "billboards that are digital and old school paper with some of th
 
 ### Task 4.5: something real inside the door
 
-- [ ] Rows M06 to M09 of `models.md`: tyres, tool chest, barrel and vice at the Service Bay and Speed Shop, fridge and till in the stores, brushes in the car wash. CC0 pieces first; pieces that need a Sketchfab account wait for Decision 3. Files: `prefabs/buildings/hero_auto_garage.gd`, `hero_speed_shop.gd`, `hero_roadside_stop.gd`, `hero_gun_store.gd`. Each group replaces boxes and shares one picture, at most 2 draws more per shop. Test: the clerk's place, the counter and every door stay free. Patch `SHOP1-insides.patch`.
+- [ ] Rows M06 to M09 of `models.md`: tyres, tool chest, barrel and vice at the Service Bay and Speed Shop, fridge and till in the stores, brushes in the car wash. CC0 pieces first; pieces that need a Sketchfab account wait for Decision 1. Files: `prefabs/buildings/hero_auto_garage.gd`, `hero_speed_shop.gd`, `hero_roadside_stop.gd`, `hero_gun_store.gd`. Each group replaces boxes and shares one picture, at most 2 draws more per shop. Test: the clerk's place, the counter and every door stay free. Patch `SHOP1-insides.patch`.
 
 ### Task 4.6: real names on the models
 
@@ -478,7 +478,7 @@ Moved to Task 1.6, City pieces.
 
 ### Task 6.3: props and animals (M11 to M16)
 
-- [ ] Boxes, crates, camera; containers and forklift only with a Sketchfab account (Decision 3); chicken, cow, sheep, duck, dog from Rocketbox at real size, with their sizes, clip names and bones changed in `core/ai/wildlife_manager.gd:42` (`FLEE_CLIP`, `HELD_BONES`). Test: `wildlife_pose_audit` on the PC, and every animal's height within 15% of a real one.
+- [ ] Boxes, crates, camera; containers and forklift only with a Sketchfab account (Decision 1); chicken, cow, sheep, duck, dog from Rocketbox at real size, with their sizes, clip names and bones changed in `core/ai/wildlife_manager.gd:42` (`FLEE_CLIP`, `HELD_BONES`). Test: `wildlife_pose_audit` on the PC, and every animal's height within 15% of a real one.
 - [ ] Not ours: lamps, traffic lights, benches, bins, hydrants, trees, palms, the beach set, jet ski and mini-sub belong to Will's own model maker.
 
 ---
@@ -540,7 +540,7 @@ Will said yes to all three (3:58 to 4:14 AM). Details with numbers: `look-plan/b
    - **Batch 6, sound and voices:** SND1, SND2, SND3, SND5, the recordings, SND6, VOICE1.
    - **Batch 7, movement:** BEACH1, SWIM1, P3, T5.
    - **Batch 8, shops:** SHOP1 (City pieces builder, after S7), BOAT1, FISH1, FISH2. The sets and toys after he has played those.
-   - **Batch 9:** S2, S5, G1, the repaired cars, the rest of Stages 5 and 6, after his yes.
+   - **Batch 9:** S2, S5, G1, the repaired cars, the rest of Stages 5 and 6 (his yes, 4:30 AM; a picture before each).
 
    `docs/superpowers/patches/README.md` has the state of each. Sounds may jump the queue: they cost no pictures and no frames.
 3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the Low speed run of its batch, and Will's yes to the picture.
@@ -556,7 +556,7 @@ Will said yes to all three (3:58 to 4:14 AM). Details with numbers: `look-plan/b
 | ambientcg.com, polyhaven.com | CC0 | ground, walls, roofs, garage and street props | PC jobs A2, A3; more once the picture is approved |
 | github.com/microsoft/Microsoft-Rocketbox | MIT, notice kept in the credits | people, cops, movement, farm animals | cloud |
 | freesound.org, bigsoundbank.com, National Park Service | CC0, public domain, a few with credit | sounds | PC job SND-A, no account |
-| sketchfab.com | CC BY, credit in the game | fridge, forklift, container, cat | only if Will opens a free account (Decision 3) |
+| sketchfab.com | CC BY, credit in the game | fridge, forklift, container, cat | only if Will opens a free account (Decision 1) |
 | svs.gsfc.nasa.gov | free, no NASA logo | the moon | PC, small |
 | Made by us | ours | signs, menus, badge, uniform, light cars, car wash brushes | cloud |
 
@@ -568,12 +568,10 @@ Rules when fetching: read the licence on the file's own page that day, save page
 
 **Answered, "Yes to all", 4:17 AM:** the new menus go in; brighter ground and softer evening shade go in (Task 1.1, patch S1 as in its picture); sounds for silent things: footsteps, car doors, gear changes, swimming, animals (7.3); people can be heard with voice chat off (7.4, the voice download stays opt-in); a real burnout with smoke, which changes how cars pull away (`T5-burnout.patch`, he drives it before it's called finished); copy the 403 art files that exist only on his PC to his Drive; funny car names in the menus in place of real brands (`UI3-car-names.patch`). Settled by the speed law: new players with an RTX 3060, 4060 or 5060 start on High.
 
-**Still open,** each with my pick. Nothing waits on them except where it says so.
+**Answered, "Yes to all", 4:30 AM:** his own traffic slider goes from 5% to 35% when batch 3 goes in, not before, by that batch's PC job and nothing else in his settings; brighter night lamps and wet kerbs (S1b: lamps 30 instead of 22, headlights 18 instead of 13); Stages 5 and 6. A picture before each new look goes on `main`, and Low holds 60.
 
-1. **Stages 5 and 6:** the richer light, glass and paint for the Steam cards, believable offices behind the tower glass, and the repaired cars, props and animals. Pick: yes.
-2. **Night lamps and wet kerbs** (patch S1b, picture ready): lamps 30 instead of 22, headlights 18 instead of 13. Pick: yes.
-3. **A free Sketchfab account** for four or five better props. Only he can open it. Pick: later.
-4. **One agent at a time on the look of the game.** Pick: everything goes through the lead dev's order.
-5. **The body you play as.** Its source and licence were never written down. Pick: a new body before anyone else plays.
-6. **Traffic setting.** His own slider stands at 5%, one car. Pick: 35%, as in the demo, set once when batch 3 goes in.
-7. **Eight art files** differ between his PC and Drive. Pick: the PC's count, the Drive ones are kept beside them.
+**Still open,** each with my pick. Nothing waits on them.
+
+1. **A free Sketchfab account** for four or five better props. Only he can open it. Pick: later.
+2. **The body you play as.** Its source and licence were never written down. Pick: a new body before anyone else plays.
+3. **Eight art files** differ between his PC and Drive. Pick: the PC's count, the Drive ones are kept beside them.

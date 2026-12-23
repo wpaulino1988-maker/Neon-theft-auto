@@ -35,6 +35,6 @@ Start with [HANDOFF.md](HANDOFF.md) (current state and next steps), then [LEAD_D
 - **Wrappers only:** Always run `.cmd` wrappers (`.\tools\check.cmd`, `.\tools\lookup.cmd`, `.\tools\rebuild_indexes.cmd`, `.\tools\visual_test.cmd`); never dot-source `.ps1` scripts directly.
 - **Check order:**
   1. `.\tools\check.cmd` (`--check-only`, `$env:GODOT` -> `Godot_*_console.exe`) — run first.
-  2. `.\tools\check.cmd -Audit` (all headless `tests/*_audit.tscn`) — the full suite runs only when Will asks (HANDOFF.md section 3); otherwise run the one audit for what you changed with `-Scene`.
+  2. Audits: run only those of the areas you changed. The areas are in `tests/audits.tsv`, what each one guards is in `docs/AUDITS.md`. In the cloud: `tools/audits.sh cars traffic` (about a minute). On the PC: `.\tools\check.cmd -Scene res://tests/<name>.tscn`. The whole set (`tools/audits.sh main`, about 3 minutes) runs in the cloud before a batch goes on `main`; on the PC `-Audit` runs only when Will asks (HANDOFF.md section 3).
   3. `.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729` for vehicle changes and `.\tools\demo_audit.cmd -Stage Roads -Seed 41729` for road changes. Review stage results.
   4. `.\tools\visual_test.cmd -OutDir <dir>` (real GPU visual, Direct3D 12 on Windows, + chase-cam + steering + exit + hero-showcase + catalog QA + strict zero-error/valid-PNG gate) — after a visual, vehicle, camera, or world change, but only when Will asks (HANDOFF.md section 3); visually inspect captured PNGs before signing off.

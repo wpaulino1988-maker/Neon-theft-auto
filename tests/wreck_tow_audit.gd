@@ -125,7 +125,27 @@ func _ready() -> void:
 	_run(tow2, 1)
 	_check(tow2.wreck_count() == 9, "with every wreck in view none may be towed (got %d)" % tow2.wreck_count())
 
-	_check(_checks == 15, "expected 15 checks before this one, ran %d" % _checks)
+	# In the game nobody calls tick(): the frame does, and only while the game runs. Without this
+	# the rule above could be perfect and no wreck would ever be towed.
+	var was_started := GameSession.started
+	var was_paused := GameSession.paused
+	var tow3 := TestTow.new()
+	add_child(tow3)
+	tow3.set_process(false)
+	var left := _car(tow3)
+	GameSession.started = true
+	GameSession.paused = true
+	for i in 400:
+		tow3._process(1.0)
+	_check(not _gone(left), "a wreck was towed while the game was paused")
+	GameSession.paused = false
+	for i in 400:
+		tow3._process(1.0)
+	_check(_gone(left), "the running game never towed a wreck that was out of sight for 6 minutes")
+	GameSession.started = was_started
+	GameSession.paused = was_paused
+
+	_check(_checks == 17, "expected 17 checks before this one, ran %d" % _checks)
 	if _failures == 0:
 		print("PASS wreck_tow_audit: %d checks" % _checks)
 	else:
