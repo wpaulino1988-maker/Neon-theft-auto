@@ -126,6 +126,7 @@ func _check_table() -> void:
 	_check(strange.is_empty(), "every model in the table is a vehicle of the game: %s" % [strange])
 	var must: Array[String] = ["cars/audi_r8_v10", "cars/lamborghini_countach", "cars/mclaren_f1_1993", "cars/porsche_911_carrera_4s", "cars/porsche_911_930",
 		"cars/bmw_e34", "cars/bmw_e36_m3", "cars/toyota_celica", "cars/toyota_ae86", "cars/oldsmobile_cutlass_71", "cars/gmc_motorhome",
+		"cars/toyota_hilux", "cars/bmw_m3_e30", "cars/tesla_model_3", "cars/mercedes_maybach_2022",
 		"aircraft/merc_hovercar", "aircraft/global_6000_jet", "bikes/jawa_custom_bike"]
 	var missing := must.filter(func(k: String) -> bool: return not table.has(k))
 	_check(missing.is_empty(), "every model that wears a real name is in the table: %s" % [missing])

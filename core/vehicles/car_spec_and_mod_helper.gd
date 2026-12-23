@@ -430,13 +430,20 @@ const PAINT_MATERIALS := {
 	"audi_r8_v10": ["Car Paint"],
 	"bmw_e34": ["body_paint"],
 	"bmw_e36_m3": ["CarPaint"],
+	"bmw_m3_e30": ["BMW_E30_M3_PAINT"],
 	"lamborghini_countach": ["Material.012"],
 	"mclaren_f1_1993": ["McLaren_F1_1993_By_Alex_Ka.002"],
+	"mercedes_maybach_2022": ["Car_Paint_With_Flakes"],
 	"porsche_911_930": ["paint"],
 	"porsche_911_carrera_4s": ["paint"],
+	"tesla_model_3": ["primary"],
 	"toyota_ae86": ["Primary"],
 	"toyota_celica": ["Paint", "Car_Paint"],
+	"toyota_hilux": ["primary"],
 }
+
+## Their paint is a picture of one colour, and a new paint would be mixed with it: blue on the red pickup came out black.
+const FLAT_PAINT_PICTURE: Array[String] = ["toyota_hilux"]
 
 ## Rims that come in the car's own paint.
 const RIM_MATERIALS := {"audi_r8_v10": ["Car Paint.001"]}
@@ -454,11 +461,11 @@ static func paint_car(car: CarVehicle, hex_val: int) -> void:
 
 
 static func apply_paint_tint(visual: Node3D, hex_val: int, model_id := "") -> void:
-	_tint(visual, hex_val, PAINT_MATERIALS.get(model_id, []))
+	_tint(visual, hex_val, PAINT_MATERIALS.get(model_id, []), model_id in FLAT_PAINT_PICTURE)
 
 
 ## With no names: everything solid that isn't dark.
-static func _tint(visual: Node3D, hex_val: int, names: Array) -> void:
+static func _tint(visual: Node3D, hex_val: int, names: Array, no_picture := false) -> void:
 	if visual == null:
 		return
 	var col := Build.hex(hex_val)
@@ -481,6 +488,8 @@ static func _tint(visual: Node3D, hex_val: int, names: Array) -> void:
 				if not painted.has(sm):
 					var dup := sm.duplicate() as StandardMaterial3D
 					dup.albedo_color = col
+					if no_picture:
+						dup.albedo_texture = null
 					painted[sm] = dup
 				mi.set_surface_override_material(surf_idx, painted[sm])
 

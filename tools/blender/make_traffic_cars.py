@@ -49,7 +49,7 @@ PAINT_BY_CAR = {
 }
 GLASS_BY_CAR = {"lamborghini_countach": ("Material.004", "Material.008")}
 LAMP_BY_CAR = {"bmw_e34": ("alum",), "toyota_celica": ("detail_glass_red", "detail_glass_clear", "textured_reflector"),
-               "mercedes_maybach_2022": ("Material_2125663092", "Material_2125663093")}
+               "mercedes_maybach_2022": ("Car_Paint.001",)}
 # Headlamps that share a material with other parts: material, then left-right, up and front-back limits in metres.
 LAMP_BOX = {
     "porsche_911_carrera_4s": [("silver", (0.55, 0.85), (0.55, 0.74), (1.2, 9.0))],
@@ -58,13 +58,15 @@ LAMP_BOX = {
     "town_bus": [("glass", (0.55, 1.0), (0.65, 0.95), (5.4, 9.0)), ("chrome", (0.55, 1.0), (0.65, 0.95), (5.4, 9.0)),
                  ("standard111", (0.7, 0.95), (1.0, 1.3), (-9.0, -5.0)), ("standard1111", (0.7, 0.95), (1.0, 1.3), (-9.0, -5.0))],
 }
-NOT_LAMP = {"audi_r8_v10": ("Headlight Chrome", "Headlight chrome", "Taillight Chrome")}
+NOT_LAMP = {"audi_r8_v10": ("Headlight Chrome", "Headlight chrome", "Taillight Chrome"),
+            "tesla_model_3": ("aluminium_light.0", "back_chrome_light.0", "Carpet_Light.0", "light_night")}
 KEEP_LENS_Z = {"oldsmobile_cutlass_71": (-9.0, 0.0)}  # nothing worth seeing under these clear lenses
 # How much of its own paint colour a car shows when something darker lies over it.
 PAINT_SHADE = {"porsche_911_carrera_4s": 0.62}
 # Clear shells over the paint or the lamps: what lies under them is what you see.
 DROP_BY_CAR = {"porsche_911_carrera_4s": ("coat",), "bmw_e34": ("Material.001",),
-               "mclaren_f1_1993": ("headlightglass.002",), "toyota_celica": ("lights_glass",)}
+               "mclaren_f1_1993": ("headlightglass.002",), "toyota_celica": ("lights_glass",),
+               "tesla_model_3": ("tembus_red.0",)}  # dark glass over its lamps
 DROP_NODES = {"mclaren_f1_1993": ("Object_50", "Object_51")}  # VehicleVisuals.BODY_DUPLICATE_NODES
 ATLAS = {"oldsmobile_cutlass_71": (2048, 1024), "gmc_motorhome": (2048, 1024)}                  # name -> (width, height) where 1024 x 1024 isn't enough
 # A side that is broken in the model is made again from the other one: from here to here along the car.
@@ -410,6 +412,51 @@ def split_lamps(s, mats, car):
             mats.append(c)
             M[inside] = len(mats) - 1
             log("  lamp faces:", name, int(inside.sum()))
+    return Soup(s.P, s.N, s.U, s.T, M)
+
+
+def unpack(s, mats):
+    """recut_car.py paints the plain colours of a car side by side in one small picture. Cut down further, a face would
+    reach across two of them, so each colour is a plain material again here."""
+    M = s.M.copy()
+    for m in [i for i in np.unique(s.M) if mats[i].name == "Body_parts" and "col" in mats[i].img]:
+        ix = np.nonzero(s.M == m)[0]
+        uv = s.U[s.T[ix]]
+        flat = np.ptp(uv, axis=1).max(1) < 1e-4
+        px = []
+        for k in ("col", "mr"):
+            im = mats[m].glb.image(mats[m].img[k])
+            at = np.mod(uv[flat, 0], 1.0) * (im.shape[1], im.shape[0])
+            px.append(im[at[:, 1].astype(int) % im.shape[0], at[:, 0].astype(int) % im.shape[1], :3])
+        for c in np.unique(np.hstack(px), axis=0):
+            one = copy.copy(mats[m])
+            one.img, one.color = {}, np.append(mats[m].color[:3] * to_linear(c[:3]), 1.0)
+            one.rough, one.metal = mats[m].rough * float(c[4]), mats[m].metal * float(c[5])
+            mats.append(one)
+            M[ix[flat][(np.hstack(px) == c).all(1)]] = len(mats) - 1
+        log("  one picture back to", len(np.unique(M[ix])), "materials,", int(flat.sum()), "of", len(ix), "faces")
+    return Soup(s.P, s.N, s.U, s.T, M)
+
+
+def lamps_as_before(s, mats, was, car):
+    """A repaired body (recut_car.py) keeps its lamps in one material with all else: --was=<the body before the repair>
+    says where they are. A face of that material is a lamp when it lies on one of the old body's lamps."""
+    before = []
+    old = load(was, car, before, "body")
+    old = old.pick(np.array([m.lamp for m in before])[old.M])
+    if not len(old.T):
+        return s
+    near = bvh_of(old)
+    mid, M = s.P[s.T].mean(1), s.M.copy()
+    for m in [i for i in np.unique(s.M) if mats[i].name == "Body_parts"]:
+        ix = np.nonzero(s.M == m)[0]
+        on = np.array([near.find_nearest(tuple(p), 0.008)[0] is not None for p in mid[ix]])
+        c = copy.copy(mats[m])
+        c.lamp, c.name, c.kind = True, c.name + " lamp", "other"
+        mats.append(c)
+        M[ix[on]] = len(mats) - 1
+        if on.any():
+            log("  lamp faces as before the repair:", int(on.sum()), "of", len(ix))
     return Soup(s.P, s.N, s.U, s.T, M)
 
 
@@ -1049,6 +1096,10 @@ def make(src, wheel_src, out, name):
     body = load(src, name, mats, "body")
     body = body.pick(np.array([m.kind != "drop" for m in mats])[body.M])
     log(name, "today:", len(body.T), "triangles,", len(np.unique(body.M)), "materials")
+    body = unpack(body, mats)
+    for x in ARGV:
+        if x.startswith("--was="):
+            body = lamps_as_before(body, mats, x[6:], name)
     if name in MIRROR:
         body = mirror(body, mats, name)
     size = body.P[np.unique(body.T)]

@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgnl4ku1geyom"
+uid="uid://d0ytuqmjpq2su"
 path.s3tc="res://.godot/imported/body_Brembo_Calipers_normal.png-4caeb32d479c74c6bff5781e585ba511.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "74b25afd6b1864a201316f4c3b372aab"
+"md5": "ca6908b169ed3a9dbe97050c9cfc399e"
 }
 
 [deps]

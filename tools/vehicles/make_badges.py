@@ -260,6 +260,14 @@ class Paint:
         self.im = Image.fromarray(px, "RGBA")
         return self
 
+    def plain_rows(self, *bands):
+        """Takes writing off a tyre's side that is laid out as a strip: every row becomes its own middle value."""
+        px = np.array(self.im)
+        for y0, y1 in bands:
+            px[y0:y1] = np.median(px[y0:y1], axis=1, keepdims=True).astype(np.uint8)
+        self.im = Image.fromarray(px, "RGBA")
+        return self
+
     def arc(self, words, x, y, r, middle, size, colour, font="TiltWarp.ttf"):
         """Words round a tyre, their middle at `middle` degrees (0 = top, clockwise)."""
         f = ImageFont.truetype(FONTS + font, size * 4)
@@ -374,6 +382,12 @@ PICTURES = {
         (2, "java_badge", (512, 512), lambda p: p.fill((0, 0, 1024, 1024), (255, 255, 255, 0)).put("B10", (262, 262, 762, 762))),
     ],
     "bikes/spy_hypersport": [(23, "hyperspill", None, lambda p: p.fill((288, 448, 354, 508), (270, 520)))],
+    "cars/bmw_m3_e30": [(2, "e30_badge", (512, 512), lambda p: p.disc(364, 660, 296, (8, 8, 9)).put("B3", (44, 340, 684, 980), turn=-128))],
+    "wheels/stock/toyota_hilux": [(3, "hilux_tyre", None, lambda p: round_tyre(p, "MISCHIEFLIN")),
+                                  (4, "hilux_tyre_front", (512, 512), lambda p: round_tyre(p, "MISCHIEFLIN"))],
+    "wheels/stock/bmw_m3_e30": [(2, "e30_rim", None, lambda p: p.disc(211, 224, 74, (8, 8, 9)).put("B3", (149, 162, 273, 286)))],
+    "wheels/stock/tesla_model_3": [(1, "tesla_brake", None, lambda p: p.fill((14, 14, 246, 44), (255, 255, 255)).text("TESTLA", (22, 18, 238, 40), (12, 12, 12))),
+                                   (4, "tesla_tyre", (512, 512), lambda p: round_tyre(p, "MISCHIEFLIN"))],
     "aircraft/global_6000_jet": [(0, "global_jet", None, lambda p: jet(p))],
     "aircraft/prop_plane": [
         (1, "tax_plane", None, lambda p: p.fill((40, 150, 178, 182), (228, 228, 228)).fill((474, 374, 630, 404), (228, 228, 228))),
@@ -404,10 +418,23 @@ CUT = {
     "cars/lamborghini_countach": [("Material.003", (-0.46, 0.318, 2.33, -0.195, 0.348, 2.39)), ("Material.003", (-0.23, 0.76, -2.42, -0.01, 0.82, -2.39))],
     "cars/mclaren_f1_1993": [("McLAREN_sidelogo.002", (-0.34, 0.575, -1.48, -0.14, 0.632, -1.32)), ("F1_red_R.002", (0.2, 0.6, 2, 0.5, 0.8, 2.2)),
                              ("chrome2.002", (0.27, 0.665, 2.08, 0.39, 0.70, 2.10))],
+    "cars/toyota_hilux": [("Body_parts", b) for b in ((-0.10, 0.93, -2.64, 0.10, 1.062, -2.60), (-0.49, 0.815, 2.56, 0.49, 0.99, 2.61), (-0.665, 1.10, 2.57, -0.50, 1.146, 2.60),
+                          (0.445, 1.10, 2.57, 0.67, 1.146, 2.60), (0.855, 1.048, -1.17, 0.875, 1.092, -0.94), (-0.875, 1.048, -1.17, -0.855, 1.093, -0.94),
+                          (-0.18, 0.578, -2.662, 0.18, 0.695, -2.656), (-0.256, 0.530, 2.485, 0.256, 0.693, 2.491))],
+    "cars/bmw_m3_e30": [("BMW_E30_M3_EMBLEMS", (-0.705, 0.745, -2.075, -0.545, 0.792, -2.04)), ("BMW_E30_M3_EMBLEMS", (0.19, 0.565, 2.03, 0.305, 0.602, 2.065))],
+    "cars/tesla_model_3": [("Body_parts", (-0.135, 0.638, 2.14, -0.03, 0.69, 2.23)), ("Body_parts", (0.10, 0.862, -2.28, 0.20, 0.958, -2.25)), ("Body_parts", (-0.12, 0.670, -2.30, 0.42, 0.780, -2.23))],
+    "cars/mercedes_maybach_2022": [("Body_parts", b) for b in ((-0.11, 0.843, 2.495, -0.02, 0.956, 2.56), (0.06, 0.965, -2.64, 0.17, 1.066, -2.59),
+                                   (0.452, 0.975, -2.58, 0.69, 1.01, -2.47), (0.82, 1.11, -1.655, 0.875, 1.172, -1.555), (-0.715, 1.11, -1.71, -0.66, 1.173, -1.61))],
     "cars/oldsmobile_cutlass_71": [("M_Badge", (-0.50, 0.77, 2.44, 0.50, 0.83, 2.53))],
 }
 # Badges laid on the body: art, side of the model, (across as seen from there, up), and how big.
 LAY = {
+    "cars/toyota_hilux": [("B2", "-z", (0, 0.995), dict(height=0.135, flat=True)), ("W2", "+z", (0, 0.903), dict(width=0.86)), ("W10", "+z", (0.555, 1.125), dict(height=0.036, tint=CHROME)),
+                          ("W10", "+x", (1.055, 1.07), dict(height=0.036, tint=CHROME)), ("W10", "-x", (-1.055, 1.07), dict(height=0.036, tint=CHROME)),
+                          ("P3", "-z", (0, 0.630), dict(width=0.29, flat=True, up=0.012)), ("P3", "+z", (0, 0.612), dict(width=0.31, flat=True))],
+    "cars/bmw_m3_e30": [("P2", "-z", (0.058, 0.618), dict(width=0.30))],
+    "cars/tesla_model_3": [("B8", "+z", (-0.081, 0.664), dict(height=0.075)), ("B8", "-z", (-0.150, 0.908), dict(height=0.095)), ("P6", "-z", (-0.1505, 0.722), dict(width=0.29))],
+    "cars/mercedes_maybach_2022": [("B6", "+z", (-0.060, 0.800), dict(height=0.070)), ("B6", "-z", (-0.115, 1.018), dict(height=0.095))],
     "cars/audi_r8_v10": [("B0", "-z", (0, 0.612), dict(height=0.095)), ("B0", "+z", (0, 0.82), dict(height=0.095)),
                          ("W0", "+z", (-0.205, 0.80), dict(height=0.030, tint=CHROME)), ("L0", "-z", (0, 0.422), dict(width=0.49, flat=True))],
     "cars/toyota_celica": [("B2", "-z", (-0.03, 0.675), dict(height=0.075)), ("B2", "+z", (-0.042, 0.926), dict(height=0.075)),
@@ -418,6 +445,15 @@ LAY = {
     "aircraft/merc_hovercar": [("B6", "+z", (0, 0.510), dict(height=0.20, flat=True)), ("B6", "+z", (0, 0.722), dict(height=0.075, flat=True)),
                                ("B6", "-z", (0, 0.812), dict(height=0.125, flat=True))],
 }
+
+
+def round_tyre(p, words):
+    """The side of a tyre as a ring in a square picture."""
+    k = p.im.width / 1024
+    p.round_off(p.im.width / 2, p.im.width / 2, 372 * k if k == 1 else 330 * k, 500 * k)
+    for m in (0, 180):
+        p.arc(words, p.im.width / 2, p.im.width / 2, 426 * k, m, int(44 * k), (84, 86, 84))
+    return p
 
 
 def first_word(name, part):
@@ -453,6 +489,7 @@ def jet(p):
 
 
 # The old names are also pressed into some surfaces ("relief") and lie in where they shine ("shine").
+E30_SIDES = ((20, 60), (198, 240), (272, 312), (452, 490))
 # folder -> [(relief or shine, material, new name or None to drop it, painter)]
 UNDER = {
     "cars/bmw_e34": [("relief", ".001", None, None), ("relief", "material_47", None, None)],
@@ -466,6 +503,10 @@ UNDER = {
     "wheels/stock/bmw_e36_m3": [("shine", "Textures.001", "e36_cap_shine", lambda p: p.fill((40, 755, 385, 890), (200, 740)))],
     "wheels/stock/oldsmobile_cutlass_71": [("relief", "M_Wheel", "cutlass_wheel_relief", lambda p: p.round_off(322, 324, 130, 165)),
                                            ("shine", "M_Wheel", "cutlass_wheel_shine", lambda p: p.round_off(322, 324, 130, 165))],
+    "cars/bmw_m3_e30": [("shine", "BMW_E30_M3_EMBLEMS", "e30_badge_shine", lambda p: p.disc(364, 660, 290, (255, 90, 0)))],
+    "wheels/stock/bmw_m3_e30": [
+        ("relief", "BMW_E30_M3_RIM", "e30_rim_relief", lambda p: p.disc(211, 224, 70, (128, 128, 255))), ("shine", "BMW_E30_M3_RIM", "e30_rim_shine", lambda p: p.disc(211, 224, 70, (255, 90, 0))),
+        ("relief", "BMW_E30_M3_TIRE", "e30_tyre_relief", lambda p: p.plain_rows(*E30_SIDES)), ("shine", "BMW_E30_M3_TIRE", "e30_tyre_shine", lambda p: p.plain_rows(*E30_SIDES))],
     "bikes/spy_hypersport": [("shine", "bike_lowblinn6SG", "spy_shine", lambda p: p.fill((286, 456, 352, 508), (280, 440)))],
     "aircraft/global_6000_jet": [("shine", "Matte_Black", "jet_shine", lambda p: p.fill((78, 686, 218, 738), (150, 676)).fill((358, 686, 502, 738), (420, 676))
                                   .fill((896, 658, 970, 686), (890, 700)).fill((684, 700, 762, 728), (680, 740)))],

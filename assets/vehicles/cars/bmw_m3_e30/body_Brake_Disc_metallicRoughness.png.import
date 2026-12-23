@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cf63adlu22l0y"
+uid="uid://cuuejlce4u1mo"
 path.s3tc="res://.godot/imported/body_Brake_Disc_metallicRoughness.png-b8a93ef5cd60ada06dd028bd132d174b.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "abd9cdb6d3d7a704592ccb00cb2435e6"
+"md5": "2b0ee118deae82913f445d95562710fe"
 }
 
 [deps]

@@ -16,13 +16,14 @@ const WARM_M := 10.0
 const WARM_KEEP := 2
 const WARM_IDLE_S := 10.0
 ## Models with known faults: they stay out of traffic even with a light copy (Will decides).
-const KEEP_OUT: Array[String] = ["toyota_hilux", "bmw_m3_e30", "tesla_model_3", "mercedes_maybach_2022"]
+const KEEP_OUT: Array[String] = [] # none since the four were repaired (2026-12-23)
 ## These keep the colours in their picture.
 const OWN_COLOURS: Array[String] = ["town_bus", "gmc_motorhome"]
 ## The full model's paint is a picture in this colour, so the light copy is never another one.
 const OWN_PAINT: Array[String] = ["oldsmobile_cutlass_71"]
 ## The paint each full model comes with, for pictures side by side.
-const FACTORY_PAINT := {"bmw_e34": 0x000000, "bmw_e36_m3": 0xffffff, "oldsmobile_cutlass_71": 0x29496e, "porsche_911_carrera_4s": 0xa7a7a7}
+const FACTORY_PAINT := {"bmw_e34": 0x000000, "bmw_e36_m3": 0xffffff, "oldsmobile_cutlass_71": 0x29496e, "porsche_911_carrera_4s": 0xa7a7a7,
+	"toyota_hilux": 0x5a1818, "bmw_m3_e30": 0xb81a1a, "tesla_model_3": 0xeaeaea, "mercedes_maybach_2022": 0x000000}
 
 static var enabled := true
 static var _parts: Dictionary = {}   # id -> {body, body_far, wheel, wheel_far: Mesh, mat: ShaderMaterial}

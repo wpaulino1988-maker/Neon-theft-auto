@@ -107,3 +107,4 @@ surface_box_audit	area	city graphics	The one-read wall and pavement material loo
 facade_audit	area	city graphics	Windows, shops and sign boards on every plain building
 district_look_audit	area	city graphics	Manhattan, South Beach and Palm Beach: fronts, street side, paving
 city_bits_audit	area	city graphics	Fire escapes, water tanks, porches, clay roofs: clear of doors, roads and neighbours, solid where they look solid
+repaired_cars_audit	area	cars traffic	The four repaired cars: triangles, materials, paint by name, size

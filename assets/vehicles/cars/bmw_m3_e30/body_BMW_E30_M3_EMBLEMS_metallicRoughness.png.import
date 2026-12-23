@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://doyj4k1eegke2"
+uid="uid://bhdi4lj6mvjeu"
 path.s3tc="res://.godot/imported/body_BMW_E30_M3_EMBLEMS_metallicRoughness.png-84685c32c3dde139feb825ffc23e9de4.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "db34ac7b12973db3388e29982ee3c5dc"
+"md5": "2cbc978caa0922ae71614741b7f633be"
 }
 
 [deps]

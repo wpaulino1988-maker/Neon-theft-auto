@@ -40,7 +40,7 @@ func _ready() -> void:
 	_check(TrafficDirector.classify_traffic_entry(heavy) == "passenger", "with its light copy the Celica may drive")
 	for id: String in ["toyota_hilux", "mercedes_maybach_2022"]:
 		faulty = VehicleVisuals.load_vehicle_entry(id)
-		_check(TrafficDirector.classify_traffic_entry(faulty) == "", "%s stays out until its body is repaired" % id)
+		_check(TrafficDirector.classify_traffic_entry(faulty) != "", "%s is repaired: with its light copy it may drive" % id)
 	TrafficCarLibrary.enabled = false
 	_check(not TrafficCarLibrary.has(FRONT_PLUS) and TrafficDirector.classify_traffic_entry(heavy) == "", "switched off: as before")
 	TrafficCarLibrary.enabled = true

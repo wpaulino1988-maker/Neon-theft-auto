@@ -3,7 +3,7 @@ extends Node3D
 ## street, on its paint and nowhere else. Runs without art; with the art it also checks that every
 ## name in the paint table is really in that car's model. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 21
+const EXPECTED_CHECKS := 22
 const RED := 0xdc2626
 const BLACK := 0x101216
 
@@ -137,6 +137,7 @@ func _steal(id: String, hex: int) -> CarVehicle:
 ## Every painted name in the table is in the model, where the model is here.
 func _check_table() -> void:
 	var bad := PackedStringArray()
+	var dark := PackedStringArray()
 	var seen := 0
 	for id: String in CarSpecAndModHelper.PAINT_MATERIALS:
 		var glb := str(VehicleVisuals.load_vehicle_entry(id).get("body_glb", ""))
@@ -145,17 +146,21 @@ func _check_table() -> void:
 		seen += 1
 		var body := (load(glb) as PackedScene).instantiate()
 		var names := {}
+		CarSpecAndModHelper.apply_paint_tint(body, RED, id)
 		for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 			for s in m.mesh.get_surface_count():
 				var mat := m.get_active_material(s)
 				if mat != null:
 					names[mat.resource_name] = true
+				if mat != null and mat.resource_name in CarSpecAndModHelper.PAINT_MATERIALS[id] and (mat as BaseMaterial3D).albedo_texture != null:
+					dark.append("%s '%s'" % [id, mat.resource_name])
 		body.free()
 		for want: String in CarSpecAndModHelper.PAINT_MATERIALS[id]:
 			if not names.has(want):
 				bad.append("%s has no '%s'" % [id, want])
 	print("car models here: %d of %d" % [seen, CarSpecAndModHelper.PAINT_MATERIALS.size()])
 	_check(bad.is_empty(), "paint names: %s" % "; ".join(bad))
+	_check(dark.is_empty(), "the old colour is a picture and still lies under the new paint: %s" % "; ".join(dark))
 	var without := PackedStringArray()
 	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
 		var id := str(entry.get("id", ""))

@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dixdpe82f81et"
+uid="uid://8i71g0kbiyy4"
 path.s3tc="res://.godot/imported/body_movsteer_1.0.png-9afb3378f2604afdab0d368b29c8eb21.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "abfffc0e8d9fd5e9a93b677baa3a9f0e"
+"md5": "88bd57b44f8a9f3230f9292798905222"
 }
 
 [deps]

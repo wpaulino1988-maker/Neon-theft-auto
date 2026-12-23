@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1f5e3bav0vy3"
+uid="uid://b55hs6anawfbg"
 path.s3tc="res://.godot/imported/body_Brake_Disc_normal.png-d168b77d138e09c0af062cbfac49b2e6.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "6d23dc7abbbd1afd08de0e52ae32d23f"
+"md5": "72fc1c0c5da40b09f493e14f59bedf00"
 }
 
 [deps]

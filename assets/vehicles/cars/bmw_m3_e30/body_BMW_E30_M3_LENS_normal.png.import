@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://t0ppfoy7wi48"
+uid="uid://bwrqqc6y0300r"
 path.s3tc="res://.godot/imported/body_BMW_E30_M3_LENS_normal.png-7d4ded6a08766c88edc4aa8869009133.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "445eb73aaf7b628e5c5ee5bd82eb8cd4"
+"md5": "f8cd6601db1d63e1429fdc8a5b490eff"
 }
 
 [deps]

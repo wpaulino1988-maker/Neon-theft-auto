@@ -30,9 +30,9 @@ const PIER_MARGIN_M := 3.0
 const CAR_WASH_REACH_M := 40.0
 const CARD_SEC := 10.0
 const GOALS: Array[String] = ["Find a ride", "Lose the police", "Reach the water"]
-## Models the PC play found looking wrong (2026-12-22); parked ones become a sedan in the demo.
-## Traffic already leaves both out (TrafficDirector.TEXTURE_HEAVY_IDS).
-const OFF_MODELS: Array[String] = ["toyota_hilux", "bmw_m3_e30"]
+## Models that look wrong go here; parked ones become a sedan in the demo. None since the Hilux and the E30 were
+## repaired (2026-12-23).
+const OFF_MODELS: Array[String] = []
 const OFF_MODEL_SWAP := "sedan"
 
 var active := false

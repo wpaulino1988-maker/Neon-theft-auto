@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ck11s3vrynv8m"
+uid="uid://b0rhgavvtffsm"
 path.s3tc="res://.godot/imported/body_BMW_E30_M3_TAILLIGHT_REFLECTOR_emissive.png-00f130b32d393e02dd5c1bb1f8ab9ae3.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3a55cd8bf14af2a2394f85c292274def"
+"md5": "a4489ea92eed8431209cbb6b5e9dceb8"
 }
 
 [deps]

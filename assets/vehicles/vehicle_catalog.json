@@ -178,7 +178,7 @@
                                               1.659,
                                               5.33
                                           ],
-                         "tri_count":  39626,
+                         "tri_count":  59999,
                          "file_size_bytes":  32796188,
                          "error":  null
                      },
@@ -352,7 +352,7 @@
                                               1.207,
                                               4.35
                                           ],
-                         "tri_count":  37983,
+                         "tri_count":  59999,
                          "file_size_bytes":  25098356,
                          "error":  null
                      },
@@ -642,7 +642,7 @@
                                               1.533,
                                               5.47
                                           ],
-                         "tri_count":  76888,
+                         "tri_count":  43241,
                          "file_size_bytes":  85906632,
                          "error":  null
                      },
@@ -816,7 +816,7 @@
                                               1.269,
                                               4.69
                                           ],
-                         "tri_count":  38161,
+                         "tri_count":  60000,
                          "file_size_bytes":  15011028,
                          "error":  null
                      },
