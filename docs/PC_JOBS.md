@@ -1,8 +1,8 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 21, 2026-12-23 10:55Z. The newest one is always on `main`. Each job stands on its own.
+Lead dev's file. Version 22, 2026-12-23 11:00Z. The newest one is always on `main`. Each job stands on its own.
 
-**Now:** 1. PC agent: **SAFE1 and CAR-A first, five minutes of copying, both may run beside the voices.** Then V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for the voices to finish.
+**Now:** 1. PC agent: **SAFE1 and CAR-A first, five minutes of copying, both may run beside the voices.** Then V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas, for the voices to finish, and for a repair: `B2-city.patch` as it lies here lets feet sink into the new paving beside roads. A new one comes under the same name.
 
 **After D7:** one batch at a time, listed in `docs/BATCHES.md` with patches, art and tests. None starts before its own "go" here.
 
@@ -200,7 +200,7 @@ $env:LOOK_SHOTS = "midtown|-86.5,1.7,-368.5|-76.2,7,-387.9|66|HH|clear|0;midtown
 ```
 
    If a wall fills a picture, step back and take it again. Then the bank from across the street with `look_review` (`close_road` at 1 PM and 9:30 PM): its front must be whole. And one wet kerb at 9:30 PM.
-6. Two minutes by hand on Low: drive from Downtown to South Beach. Say if a wall flickers, a piece pops in close by, or the game stutters. Then the Corner Market, with the pad if one is connected: on the shop side of the counter the button must offer browsing, at the till the robbery.
+6. Two minutes by hand on Low: drive from Downtown to South Beach. **Downtown, roll slowly off the avenue onto the paving in three places, and walk along the paving close to the road:** the car must not stop or hop, the feet must stand on the paving. Say if a wall flickers, a piece pops in close by, or the game stutters. Then the Corner Market, with the pad if one is connected: on the shop side of the counter the button must offer browsing, at the till the robbery.
 
 Proof: the `FPS_GATE` lines, the test results, the pictures in `Neon-theft-auto-reviews\D7\`. Then "D7 passed" or what failed. The lead dev puts it on `main`.
 
