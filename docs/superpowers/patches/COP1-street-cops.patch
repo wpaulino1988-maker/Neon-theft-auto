@@ -70,7 +70,7 @@ index 0000000..4939097
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/desk_sergeant_color.png.import b/assets/characters/people/desk_sergeant_color.png.import
 new file mode 100644
-index 0000000..859f8de
+index 0000000..23eb766
 --- /dev/null
 +++ b/assets/characters/people/desk_sergeant_color.png.import
 @@ -0,0 +1,44 @@
@@ -85,7 +85,7 @@ index 0000000..859f8de
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "93130150d92e0d39025a417866f99929"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -120,7 +120,7 @@ index 0000000..859f8de
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/desk_sergeant_relief.png.import b/assets/characters/people/desk_sergeant_relief.png.import
 new file mode 100644
-index 0000000..1a3347a
+index 0000000..d0e75a9
 --- /dev/null
 +++ b/assets/characters/people/desk_sergeant_relief.png.import
 @@ -0,0 +1,44 @@
@@ -135,7 +135,7 @@ index 0000000..1a3347a
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "814e84147f8f33492e4974c782019dc1"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -221,7 +221,7 @@ index 0000000..f7262c5
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/street_cop_1_color.png.import b/assets/characters/people/street_cop_1_color.png.import
 new file mode 100644
-index 0000000..a0156a6
+index 0000000..ebe245a
 --- /dev/null
 +++ b/assets/characters/people/street_cop_1_color.png.import
 @@ -0,0 +1,44 @@
@@ -236,7 +236,7 @@ index 0000000..a0156a6
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "4cc03e2da37df2011dbd51203fcd29a3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -271,7 +271,7 @@ index 0000000..a0156a6
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_1_relief.png.import b/assets/characters/people/street_cop_1_relief.png.import
 new file mode 100644
-index 0000000..56b81c1
+index 0000000..3ddda45
 --- /dev/null
 +++ b/assets/characters/people/street_cop_1_relief.png.import
 @@ -0,0 +1,44 @@
@@ -286,7 +286,7 @@ index 0000000..56b81c1
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "fe4af66da6e0e041f31a58d038b9410d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -372,7 +372,7 @@ index 0000000..afa6dc4
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/street_cop_2_color.png.import b/assets/characters/people/street_cop_2_color.png.import
 new file mode 100644
-index 0000000..82354d2
+index 0000000..dab3e2a
 --- /dev/null
 +++ b/assets/characters/people/street_cop_2_color.png.import
 @@ -0,0 +1,44 @@
@@ -387,7 +387,7 @@ index 0000000..82354d2
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "75b18bee04dd2557c9c7c1aa370597be"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -422,7 +422,7 @@ index 0000000..82354d2
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_2_hair.png.import b/assets/characters/people/street_cop_2_hair.png.import
 new file mode 100644
-index 0000000..7e452b3
+index 0000000..9887dea
 --- /dev/null
 +++ b/assets/characters/people/street_cop_2_hair.png.import
 @@ -0,0 +1,44 @@
@@ -437,7 +437,7 @@ index 0000000..7e452b3
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3d12ae6b4bb267b9cf7d1b6bf00b74d3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -472,7 +472,7 @@ index 0000000..7e452b3
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_2_relief.png.import b/assets/characters/people/street_cop_2_relief.png.import
 new file mode 100644
-index 0000000..299e02c
+index 0000000..7300ba8
 --- /dev/null
 +++ b/assets/characters/people/street_cop_2_relief.png.import
 @@ -0,0 +1,44 @@
@@ -487,7 +487,7 @@ index 0000000..299e02c
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "c9e68f1976f74ef5632e59dd111c73fb"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -573,7 +573,7 @@ index 0000000..52f439c
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/street_cop_3_color.png.import b/assets/characters/people/street_cop_3_color.png.import
 new file mode 100644
-index 0000000..056a55d
+index 0000000..dbe9a9c
 --- /dev/null
 +++ b/assets/characters/people/street_cop_3_color.png.import
 @@ -0,0 +1,44 @@
@@ -588,7 +588,7 @@ index 0000000..056a55d
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "164cc7dd646a9b8f55f8f3734c88aa8d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -623,7 +623,7 @@ index 0000000..056a55d
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_3_hair.png.import b/assets/characters/people/street_cop_3_hair.png.import
 new file mode 100644
-index 0000000..0a262fc
+index 0000000..3e75264
 --- /dev/null
 +++ b/assets/characters/people/street_cop_3_hair.png.import
 @@ -0,0 +1,44 @@
@@ -638,7 +638,7 @@ index 0000000..0a262fc
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "311aa17e610f086fa4dfe8a292fbdfb3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -673,7 +673,7 @@ index 0000000..0a262fc
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_3_relief.png.import b/assets/characters/people/street_cop_3_relief.png.import
 new file mode 100644
-index 0000000..17d74dd
+index 0000000..ab690ac
 --- /dev/null
 +++ b/assets/characters/people/street_cop_3_relief.png.import
 @@ -0,0 +1,44 @@
@@ -688,7 +688,7 @@ index 0000000..17d74dd
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "6953b984e96be60640535025ec56b1af"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -774,7 +774,7 @@ index 0000000..3e64ea1
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/street_cop_4_color.png.import b/assets/characters/people/street_cop_4_color.png.import
 new file mode 100644
-index 0000000..8777cd7
+index 0000000..46b5b16
 --- /dev/null
 +++ b/assets/characters/people/street_cop_4_color.png.import
 @@ -0,0 +1,44 @@
@@ -789,7 +789,7 @@ index 0000000..8777cd7
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "496733f376599bc708614039dc04c8ae"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -824,7 +824,7 @@ index 0000000..8777cd7
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_4_relief.png.import b/assets/characters/people/street_cop_4_relief.png.import
 new file mode 100644
-index 0000000..1aa40e5
+index 0000000..019d048
 --- /dev/null
 +++ b/assets/characters/people/street_cop_4_relief.png.import
 @@ -0,0 +1,44 @@
@@ -839,7 +839,7 @@ index 0000000..1aa40e5
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "ae8f4ace68f8c8f956f7ad622190a539"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -925,7 +925,7 @@ index 0000000..6fe43a3
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/street_cop_5_color.png.import b/assets/characters/people/street_cop_5_color.png.import
 new file mode 100644
-index 0000000..2289d0f
+index 0000000..897d825
 --- /dev/null
 +++ b/assets/characters/people/street_cop_5_color.png.import
 @@ -0,0 +1,44 @@
@@ -940,7 +940,7 @@ index 0000000..2289d0f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "191ad32552b6ff5544fec18060b0c39a"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -975,7 +975,7 @@ index 0000000..2289d0f
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_5_relief.png.import b/assets/characters/people/street_cop_5_relief.png.import
 new file mode 100644
-index 0000000..8ff7e32
+index 0000000..8ca4bf6
 --- /dev/null
 +++ b/assets/characters/people/street_cop_5_relief.png.import
 @@ -0,0 +1,44 @@
@@ -990,7 +990,7 @@ index 0000000..8ff7e32
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "633ad2c7693443905cc8f3eb858d1ae3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1076,7 +1076,7 @@ index 0000000..25b83af
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/street_cop_6_color.png.import b/assets/characters/people/street_cop_6_color.png.import
 new file mode 100644
-index 0000000..4769bde
+index 0000000..08028f4
 --- /dev/null
 +++ b/assets/characters/people/street_cop_6_color.png.import
 @@ -0,0 +1,44 @@
@@ -1091,7 +1091,7 @@ index 0000000..4769bde
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "04d74fcb397514ec0113ebe998340576"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1126,7 +1126,7 @@ index 0000000..4769bde
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_6_hair.png.import b/assets/characters/people/street_cop_6_hair.png.import
 new file mode 100644
-index 0000000..1e5fa0f
+index 0000000..e108c4c
 --- /dev/null
 +++ b/assets/characters/people/street_cop_6_hair.png.import
 @@ -0,0 +1,44 @@
@@ -1141,7 +1141,7 @@ index 0000000..1e5fa0f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "ef058a6f69f5c5b932daeeca57d53768"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1176,7 +1176,7 @@ index 0000000..1e5fa0f
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/street_cop_6_relief.png.import b/assets/characters/people/street_cop_6_relief.png.import
 new file mode 100644
-index 0000000..473d44b
+index 0000000..27d8356
 --- /dev/null
 +++ b/assets/characters/people/street_cop_6_relief.png.import
 @@ -0,0 +1,44 @@
@@ -1191,7 +1191,7 @@ index 0000000..473d44b
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "2edb166091dc0286efa7046a5e9b2d94"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1729,10 +1729,10 @@ index 317da8e..e87d9b0 100644
  	a._set_phone_visible(false)
 diff --git a/tests/people_cast_audit.gd b/tests/people_cast_audit.gd
 new file mode 100644
-index 0000000..3b66478
+index 0000000..8f85900
 --- /dev/null
 +++ b/tests/people_cast_audit.gd
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,179 @@
 +extends Node3D
 +## The people of the city (core/ai/people_cast.gd): the six street cops
 +## and the desk sergeant, that nobody is doubled, and what a body costs to draw. The parts that need the built
@@ -1853,6 +1853,9 @@ index 0000000..3b66478
 +				near += mi.mesh.get_surface_count()
 +				if mi.name == &"Body":
 +					near_end = mi.visibility_range_end
++			var paint := mi.mesh.surface_get_material(0) as BaseMaterial3D
++			for tex: Texture2D in [paint.albedo_texture, paint.normal_texture]:
++				_check(tex == null or tex is CompressedTexture2D, "%s: %s keeps its pictures packed for the graphics card (tools/people/README.md)" % [id, mi.name])
 +			_check(mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or mi.name != &"Hair", "%s: hair casts no shadow" % id)
 +		_check(near >= 1 and near <= 2 and far == 1, "%s: at most two draws near and one far (%d, %d)" % [id, near, far])
 +		_check(far_tris > 400 and far_tris < 3000, "%s: the far body is under 3,000 triangles (%d)" % [id, far_tris])
@@ -1928,12 +1931,45 @@ index 0000000..3e19410
 +
 +[node name="PeopleCastAudit" type="Node3D"]
 +script = ExtResource("1")
+diff --git a/tools/people/README.md b/tools/people/README.md
+new file mode 100644
+index 0000000..63378ea
+--- /dev/null
++++ b/tools/people/README.md
+@@ -0,0 +1,27 @@
++# The city's people
++
++`core/ai/people_cast.gd` says who they are; this folder builds their bodies. They aren't in Git (about 175 MB), so
++each machine builds them once, from Microsoft Rocketbox (MIT licence, notice in `assets/characters/people/LICENSE.md`).
++
++**Build all that are missing** (needs git and Blender 5, about 5 minutes and 3 GB in a folder outside the game):
++
++    blender -b --python-exit-code 1 --python tools/people/make_people.py -- C:/Dev/rocketbox-src
++
++It ends with `PEOPLE 42 of 42 built` (7 of 7 with only the cops' patch in). Name somebody at the end to build them again.
++
++Then import, put Git's records back, and test:
++
++    godot --headless --path . --import
++    git checkout -- assets/characters/people
++    godot --headless --path . --import
++    godot --headless --path . res://tests/people_cast_audit.tscn
++
++**Changing somebody:** `cops.json`, `walkers.json`, `beach.json` hold one recipe each: whose body, whose head, height,
++girth, a brand name to paint over. **Adding somebody:** a recipe, a row in `PeopleCast.WHO`, build, import, then
++`python tools/people/pack_pictures.py assets/characters/people strip` and commit the new `.import` records. That step
++matters: with a record as Godot writes it, a fresh copy loads the pictures unpacked, at eight times the memory. The
++test catches it.
++
++- `cop_uniform.py`: the one uniform. The word on the vest is painted straight from the front, so it can't tear when the
++  engine simplifies the mesh. `police_emblem.png` (patch left, badge right) and `police_word.png` are ours.
++- `swimwear.py`: swimsuits and trunks painted on the bare bodies.
 diff --git a/tools/people/build_people.py b/tools/people/build_people.py
 new file mode 100644
-index 0000000..5f4f886
+index 0000000..ec37ec1
 --- /dev/null
 +++ b/tools/people/build_people.py
-@@ -0,0 +1,844 @@
+@@ -0,0 +1,849 @@
 +"""Builds the game's street people and cops from Microsoft Rocketbox (MIT licence).
 +
 +Run: blender -b --factory-startup -P build_people.py -- <Rocketbox folder> <recipes.json> <out folder> [name ...]
@@ -2097,8 +2133,13 @@ index 0000000..5f4f886
 +    vs.sort(key=lambda v: v.co.x); side = lambda k: max((v for v in vs if v.co.x * k > 0), key=lambda v: v.co.z)
 +    L, R = side(-1), side(1); path = sorted(vs, key=lambda v: math.atan2(v.co.x, -(v.co.z - (L.co.z + R.co.z) / 2 - .001)))
 +    top = [bm.verts.new(L.co.lerp(R.co, k / 6) + Vector((0, .012 * math.sin(math.pi * k / 6), 0))) for k in range(1, 6)]; ring = [L] + top + [R]; made = 0
-+    for v in top:
-+        v.normal = Vector((0, 1, 0))
++    skin = bm.verts.layers.deform.verify()
++    for i, v in enumerate(top): # they move with the rim's two upper corners
++        v.normal = Vector((0, 1, 0)); k = (i + 1) / 6
++        for g, w in L[skin].items():
++            v[skin][g] = w * (1 - k)
++        for g, w in R[skin].items():
++            v[skin][g] = v[skin].get(g, 0) + w * k
 +    m = [v for v in path if v not in (L, R)]
 +    for a, c in zip(ring, ring[1:]): # each piece of the new upper edge to the nearest point of the rim
 +        near = min(m, key=lambda v: (v.co - (a.co + c.co) / 2).length); f = bm.faces.new((a, c, near)); made += 1; f.material_index = b
@@ -3129,6 +3170,22 @@ index 0000000..2bc7089
 +
 +
 +main()
+diff --git a/tools/people/pack_pictures.py b/tools/people/pack_pictures.py
+new file mode 100644
+index 0000000..0d14dfc
+--- /dev/null
++++ b/tools/people/pack_pictures.py
+@@ -0,0 +1,10 @@
++# pack_pictures.py <people dir> [strip]: graphics-card formats for the people's pictures.
++# strip: for Git. A record whose checksum matches the picture inside the .glb makes Godot believe the picture is already
++# unpacked, and one without a checksum that it is ours to keep; either way a fresh copy would load it uncompressed.
++import sys,glob,re
++for f in glob.glob(sys.argv[1]+'/*.png.import'):
++    s=t=open(f).read(); rel='_relief' in f
++    s=re.sub(r'compress/mode=\d','compress/mode=2',s); s=re.sub(r'compress/normal_map=\d','compress/normal_map=%d'%(1 if rel else 2),s); s=re.sub(r'detect_3d/compress_to=\d','detect_3d/compress_to=0',s)
++    if len(sys.argv)>2:
++        s=re.sub(r'generator_parameters=\{.*?\}\n','',s,flags=re.S); s=s.replace('\n[deps]','generator_parameters={\n"md5": "%s"\n}\n\n[deps]'%('0'*32),1)
++    if s!=t: open(f,'w').write(s)
 diff --git a/tools/people/police_emblem.png b/tools/people/police_emblem.png
 new file mode 100644
 index 0000000000000000000000000000000000000000..ece861841d39de27e2bd429c744b6480f2fbf2b2

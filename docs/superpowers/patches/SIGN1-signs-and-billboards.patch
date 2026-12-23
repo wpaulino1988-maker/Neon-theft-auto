@@ -21952,10 +21952,10 @@ HcmV?d00001
 
 diff --git a/core/world/signs/road_signs.gd b/core/world/signs/road_signs.gd
 new file mode 100644
-index 0000000..7f9f41c
+index 0000000..ebf5821
 --- /dev/null
 +++ b/core/world/signs/road_signs.gd
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,106 @@
 +class_name RoadSigns
 +extends Node3D
 +## The signs that stand at the road: one for every shop, and the billboards. Every place in these
@@ -22019,6 +22019,15 @@ index 0000000..7f9f41c
 +]
 +
 +
++## The bait shop's sign stands only when the bait shop is in the game (its own patch).
++const BOAT_SHOP := "res://prefabs/buildings/hero_boat_shop.gd"
++const BOAT_SIGN := ["road_boat", "hero_boat_shop", 457.0, 694.5, -1.571]
++
++
++static func stores() -> Array:
++	return STORES + [BOAT_SIGN] if ResourceLoader.exists(BOAT_SHOP) else STORES
++
++
 +static func build(world: Node3D, ground: Callable) -> RoadSigns:
 +	var root := RoadSigns.new()
 +	root.name = "_RoadSigns"
@@ -22030,7 +22039,7 @@ index 0000000..7f9f41c
 +	var post := CylinderShape3D.new()
 +	post.radius = 0.17
 +	post.height = SignKit.ROAD_Y
-+	for s: Array in STORES:
++	for s: Array in stores():
 +		var at := Vector3(float(s[2]), 0.0, float(s[3]))
 +		at.y = float(ground.call(at.x, at.z))
 +		var mi := SignKit.mount(root, str(s[0]), at, float(s[4]))
@@ -22046,7 +22055,7 @@ index 0000000..7f9f41c
 +
 +## Is this spot too close to a post for a tree or a bush?
 +static func near_post(x: float, z: float) -> bool:
-+	for s: Array in STORES:
++	for s: Array in stores():
 +		if Vector2(x - float(s[2]), z - float(s[3])).length_squared() < PLANTS_CLEAR_M * PLANTS_CLEAR_M:
 +			return true
 +	for b: Array in BOARDS: # a palm in front of the paper hides the joke
@@ -22062,7 +22071,7 @@ index 0000000..ee561bc
 +uid://lhyr7wykqyu8
 diff --git a/core/world/signs/sign_builder.gd b/core/world/signs/sign_builder.gd
 new file mode 100644
-index 0000000..fa8913e
+index 0000000..d2ae38f
 --- /dev/null
 +++ b/core/world/signs/sign_builder.gd
 @@ -0,0 +1,360 @@
@@ -22339,9 +22348,9 @@ index 0000000..fa8913e
 +	if not _fonts.has(key):
 +		var f := str(FACES.get(face, FACES["text"]))
 +		var fv := FontVariation.new()
-+		fv.base_font = load(f if f.begins_with("res://") else FONT_DIR + f) as Font
++		fv.base_font = load(FONT_DIR + f) as Font
 +		fv.spacing_glyph = int(tracking * 48.0)
-+		fv.fallbacks = [load(FACES["symbols"]) as Font]
++		fv.fallbacks = [load(FONT_DIR + str(FACES["symbols"])) as Font]
 +		_fonts[key] = fv
 +	return _fonts[key] as Font
 +
@@ -22435,10 +22444,10 @@ index 0000000..df70568
 +uid://c7vgo3snaasq5
 diff --git a/core/world/signs/sign_kit.gd b/core/world/signs/sign_kit.gd
 new file mode 100644
-index 0000000..2477526
+index 0000000..155ead7
 --- /dev/null
 +++ b/core/world/signs/sign_kit.gd
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,360 @@
 +class_name SignKit
 +extends RefCounted
 +## The city's shop signs. Every name is a joke of our own on a kind of company everybody knows;
@@ -22523,7 +22532,7 @@ index 0000000..2477526
 +
 +## Every sign there is, for the audit.
 +static func all_ids() -> PackedStringArray:
-+	return PackedStringArray(["road_gas", "road_wash", "road_pit", "road_pawn", "road_wine", "road_liquor", "road_six", "road_guns", "road_hiccups", "road_drift_hr", "road_cussco", "road_nein", "road_club", "blade_bank", "blade_parking", "blade_apex_ish", "blade_hiccups", "blade_market", "blade_diner", "bank", "parking", "apex_ish", "hiccups", "drift_hr", "cussco", "nein", "pawn", "wine", "six", "liquor", "pit", "wash", "wash_offer", "wash_end", "gas", "club", "diner", "guns", "market", "warehouse", "hangar", "police", "villa"])
++	return PackedStringArray(["road_gas", "road_wash", "road_pit", "road_pawn", "road_wine", "road_liquor", "road_six", "road_guns", "road_hiccups", "road_drift_hr", "road_cussco", "road_nein", "road_club", "road_boat", "blade_bank", "blade_parking", "blade_apex_ish", "blade_hiccups", "blade_market", "blade_diner", "bank", "parking", "apex_ish", "hiccups", "drift_hr", "cussco", "nein", "pawn", "wine", "six", "liquor", "pit", "wash", "wash_offer", "wash_end", "gas", "club", "diner", "guns", "market", "warehouse", "hangar", "police", "villa"])
 +
 +
 +static func mesh_for(id: String) -> ArrayMesh:
@@ -22655,6 +22664,8 @@ index 0000000..2477526
 +			_arrow(b, flip, Color(0.27, 0.07, 0.16), "Totaled|Wine", "script", 0.48, Color(1.0, 0.42, 0.52), "DRINK LOCAL", "CALL YOUR EX")
 +		"road_liquor":
 +			_arrow(b, flip, Color(0.06, 0.23, 0.20), "ABV|LIQUORS", "tube", 0.52, Color(0.45, 1.0, 0.62), "ICE COLD", "WARM ADVICE")
++		"road_boat":
++			_arrow(b, flip, Color(0.05, 0.17, 0.20), "KNOT|MY BOAT", "round", 0.52, Color(1.0, 0.45, 0.34), "LIVE BAIT", "SHY WORMS", Color(0.50, 0.95, 0.82))
 +		"road_six":
 +			_roadside(b, Color(0.97, 0.95, 0.89), Color(0.93, 0.52, 0.12), "", "SIX-|TWELVE", "fat", 0.56, Color(0.11, 0.26, 0.50), 0.55, "HOT DOGS", "SINCE TUESDAY")
 +		"road_guns":
@@ -23353,7 +23364,7 @@ index 0000000..b6d7689
 @@ -0,0 +1 @@
 +uid://d0l51ne6xxecw
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index 8f2ea7a..6d55d10 100644
+index 0b30cfe..8ad7f4a 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -62,6 +62,7 @@ road_drop_rail_audit	area	roads	Guard rails at every drop
@@ -23366,10 +23377,10 @@ index 8f2ea7a..6d55d10 100644
  roadside_look_audit	area	city graphics	Pit stops and car washes aren't black or bare
 diff --git a/tests/road_sign_audit.gd b/tests/road_sign_audit.gd
 new file mode 100644
-index 0000000..633455d
+index 0000000..be8d0b1
 --- /dev/null
 +++ b/tests/road_sign_audit.gd
-@@ -0,0 +1,226 @@
+@@ -0,0 +1,229 @@
 +extends Node
 +## Headless check of the shop signs, the store road signs and the billboards, in the finished
 +## world: every letter is solid, no real company's name is left, every shop you can enter has a
@@ -23422,6 +23433,9 @@ index 0000000..633455d
 +		SignBuilder.new()
 +		SignKit._design(id, SignBuilder.new())
 +	_check(SignBuilder.used.size() >= 12, "the signs use many kinds of letters (%d)" % SignBuilder.used.size())
++	for face: String in SignBuilder.FACES:
++		var whole := SignBuilder._font(face) as FontVariation
++		_check(whole.base_font != null and whole.fallbacks.size() == 1 and whole.fallbacks[0] != null, "the letters called %s are there, and its star and arrows" % face)
 +	for face: String in SignBuilder.used:
 +		var font := (SignBuilder._font(face) as FontVariation).base_font as FontFile
 +		for c: String in SignBuilder.used[face]:
@@ -23525,7 +23539,7 @@ index 0000000..633455d
 +	_check(own.size() == 2, "posts and billboards are solid")
 +	var shops := w.find_children("*", "HeroBuildingBase", true, false)
 +	var at: Array[Vector2] = []
-+	for s: Array in RoadSigns.STORES:
++	for s: Array in RoadSigns.stores():
 +		var node := signs.get_node("Road_" + str(s[1])) as Node3D
 +		var p := node.global_position
 +		var box := SignKit.box_of(str(s[0]))

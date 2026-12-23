@@ -1,0 +1,77 @@
+diff --git a/core/world/coastal_model_library.gd b/core/world/coastal_model_library.gd
+index 4a9345b..68c003c 100644
+--- a/core/world/coastal_model_library.gd
++++ b/core/world/coastal_model_library.gd
+@@ -209,16 +209,17 @@ static func get_bundle(
+ 	return out
+ 
+ 
+-## Building fronts, one of each kind in view at most: their far versions are for far away only.
+-const WHOLE_ON_LOW: Array[String] = ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]
+-
+-## How far the near version reaches. Low swaps small models early.
+-static func near_reach(model_name: String, near_dist: float, low: bool, far_only_on_low: bool) -> float:
++## Building fronts, a few in view at most. They never swap to their far version, on any level: it is
++## the same one draw, saves 1,300 to 2,800 triangles, and from across a street it is in pieces.
++const ALWAYS_WHOLE: Array[String] = ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]
++
++## How far the near version reaches, never past `cull_dist`. Low swaps small models early.
++static func near_reach(model_name: String, near_dist: float, low: bool, far_only_on_low: bool, cull_dist: float = INF) -> float:
++	if ALWAYS_WHOLE.has(model_name):
++		return cull_dist
+ 	if low and far_only_on_low:
+ 		return 0.0
+-	if low and not WHOLE_ON_LOW.has(model_name):
+-		return minf(near_dist * 0.65, 22.0)
+-	return near_dist
++	return minf(near_dist * 0.65, 22.0) if low else near_dist
+ 
+ 
+ ## Instantiates a Node3D containing near and/or far LOD child trees with visibility_range switching.
+@@ -238,8 +239,8 @@ static func build_lod_node(
+ 	merge_within_group: bool = true
+ ) -> Dictionary:
+ 	var low := is_low_quality()
+-	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low)
+ 	var eff_cull := minf(cull_dist * 0.78, cull_dist) if low else cull_dist
++	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low, eff_cull)
+ 
+ 	var root_n := Node3D.new()
+ 	root_n.name = model_name
+@@ -374,8 +375,8 @@ static func add_multimesh_lod_pair(
+ 	if transforms.is_empty() or not has_model(collection, model_name):
+ 		return created
+ 	var low := is_low_quality()
+-	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low)
+ 	var eff_cull := minf(cull_dist * 0.78, cull_dist) if low else cull_dist
++	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low, eff_cull)
+ 	# With VISIBILITY_RANGE_FADE_DISABLED, non-zero margins create a dead band where a
+ 	# camera spawned/teleported near eff_near can hide both LODs simultaneously; use 0.0
+ 	# for an exact gap-free handoff.
+diff --git a/tests/coastal_models_audit.gd b/tests/coastal_models_audit.gd
+index 5105059..caaa989 100644
+--- a/tests/coastal_models_audit.gd
++++ b/tests/coastal_models_audit.gd
+@@ -36,11 +36,19 @@ func _ready() -> void:
+ 		get_tree().quit(1)
+ 
+ 
+-## Low swaps small things to their far version early. A building front may not: its far version has a
+-## third of the triangles and shows holes and big flat triangles from across a street (PC, 2026-12-23).
++## Low swaps small things to their far version early. A building front may never swap, on any level: its
++## far version has a third of the triangles and shows holes and big flat triangles. At 65 m, where it
++## used to take over, the bank still fills a quarter of the screen (PC, 2026-12-23, twice).
+ func _check_low_keeps_buildings_whole() -> void:
+ 	for front: String in ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]:
+-		_check(CoastalModelLibrary.near_reach(front, 65.0, true, false) == 65.0, "%s must stay whole to 65 m on Low" % front)
++		var at: Array[Transform3D] = [Transform3D.IDENTITY]
++		var root := Node3D.new()
++		var made := CoastalModelLibrary.add_multimesh_lod_pair(root, "coastal", front, at, 65.0, 320.0)
++		_check(not made.is_empty(), "%s can be placed" % front)
++		var reach := 320.0 * 0.78 if CoastalModelLibrary.is_low_quality() else 320.0
++		for mmi: MultiMeshInstance3D in made:
++			_check(mmi.visibility_range_begin == 0.0 and is_equal_approx(mmi.visibility_range_end, reach), "%s must be whole from 0 to %.0f m, a part shows from %.0f to %.0f" % [front, reach, mmi.visibility_range_begin, mmi.visibility_range_end])
++		root.free()
+ 	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, false) == 22.0, "small models still swap at 22 m on Low")
+ 	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, false, false) == 40.0, "Medium is untouched")
+ 	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, true) == 0.0, "far-only on Low still works")

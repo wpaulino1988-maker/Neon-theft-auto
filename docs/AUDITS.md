@@ -3,7 +3,7 @@
 Lead dev, 2026-12-23. Will asked at 3:58 AM: "Can you have lead dev review all audits and test to make sure we're not wasting time and they have errors". How: each of the 90 tests ran on the untouched game, then the game was broken on purpose 259 times, one thing at a time, to see which test notices.
 
 **What came out**
-- **69 tests are right as they are, 21 were wrong and are fixed, none has to go.** Every one guards something of its own, so nothing is deleted.
+- **68 tests are right as they are, 22 were wrong and are fixed, none has to go.** Every one guards something of its own, so nothing is deleted.
 - **The waste was in how they ran.** Nearly all of them wait for a real clock, one after another. At full speed and four at a time the whole set takes about 3 minutes in the cloud; one after another in real time it was about an hour.
 - **88 of the 90 no longer run after every change,** only when their area was touched.
 - **194 of the 259 breaks were noticed.** Of the 65 others, most were side jobs of the game that the test isn't about, or another test catches them. Eight tests were really too weak and now fail when their own subject is broken; each new check was proven by breaking it.

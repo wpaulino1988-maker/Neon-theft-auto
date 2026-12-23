@@ -51,7 +51,7 @@ index 0000000..7fc7db0
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/afro_man_color.png.import b/assets/characters/people/afro_man_color.png.import
 new file mode 100644
-index 0000000..c5230c8
+index 0000000..02d12b0
 --- /dev/null
 +++ b/assets/characters/people/afro_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -66,7 +66,7 @@ index 0000000..c5230c8
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "5649d979656629af12990e6bd9bedc11"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -101,7 +101,7 @@ index 0000000..c5230c8
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/afro_man_hair.png.import b/assets/characters/people/afro_man_hair.png.import
 new file mode 100644
-index 0000000..5653708
+index 0000000..e6dbaa4
 --- /dev/null
 +++ b/assets/characters/people/afro_man_hair.png.import
 @@ -0,0 +1,44 @@
@@ -116,7 +116,7 @@ index 0000000..5653708
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "d833232b185329e52cf6bf2a2de3158d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -151,7 +151,7 @@ index 0000000..5653708
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/afro_man_relief.png.import b/assets/characters/people/afro_man_relief.png.import
 new file mode 100644
-index 0000000..846824b
+index 0000000..bfaedca
 --- /dev/null
 +++ b/assets/characters/people/afro_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -166,7 +166,7 @@ index 0000000..846824b
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "43e9752a6a927549c2e0ed40404b3a82"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -252,7 +252,7 @@ index 0000000..5e87b9f
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/beach_tank_man_color.png.import b/assets/characters/people/beach_tank_man_color.png.import
 new file mode 100644
-index 0000000..9a6822f
+index 0000000..e0ea735
 --- /dev/null
 +++ b/assets/characters/people/beach_tank_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -267,7 +267,7 @@ index 0000000..9a6822f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "d17fcd8a0b6d5828125ccb9551d32fcc"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -302,7 +302,7 @@ index 0000000..9a6822f
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/beach_tank_man_relief.png.import b/assets/characters/people/beach_tank_man_relief.png.import
 new file mode 100644
-index 0000000..71e0d69
+index 0000000..481f256
 --- /dev/null
 +++ b/assets/characters/people/beach_tank_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -317,7 +317,7 @@ index 0000000..71e0d69
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "9016458ebd57cd8711e47b6805206b21"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -403,7 +403,7 @@ index 0000000..d745b5b
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/blazer_man_color.png.import b/assets/characters/people/blazer_man_color.png.import
 new file mode 100644
-index 0000000..10b4301
+index 0000000..723d177
 --- /dev/null
 +++ b/assets/characters/people/blazer_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -418,7 +418,7 @@ index 0000000..10b4301
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "b0a05d54423d207026ada315685d3d51"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -453,7 +453,7 @@ index 0000000..10b4301
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/blazer_man_relief.png.import b/assets/characters/people/blazer_man_relief.png.import
 new file mode 100644
-index 0000000..24186f9
+index 0000000..07dfe7c
 --- /dev/null
 +++ b/assets/characters/people/blazer_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -468,7 +468,7 @@ index 0000000..24186f9
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "a9992456f262245ecd9d24ae05979ea7"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -554,7 +554,7 @@ index 0000000..a6cd328
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/chinos_man_color.png.import b/assets/characters/people/chinos_man_color.png.import
 new file mode 100644
-index 0000000..e0732a1
+index 0000000..bc2e174
 --- /dev/null
 +++ b/assets/characters/people/chinos_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -569,7 +569,7 @@ index 0000000..e0732a1
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "e034a1447280f43dd3918ebb8a86fc6d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -604,7 +604,7 @@ index 0000000..e0732a1
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/chinos_man_relief.png.import b/assets/characters/people/chinos_man_relief.png.import
 new file mode 100644
-index 0000000..d3d323f
+index 0000000..c8bf4eb
 --- /dev/null
 +++ b/assets/characters/people/chinos_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -619,7 +619,7 @@ index 0000000..d3d323f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "55ed3fedc4012fcff38acb9912b6725e"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -705,7 +705,7 @@ index 0000000..4fc6054
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/denim_man_color.png.import b/assets/characters/people/denim_man_color.png.import
 new file mode 100644
-index 0000000..4a82bd7
+index 0000000..1875964
 --- /dev/null
 +++ b/assets/characters/people/denim_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -720,7 +720,7 @@ index 0000000..4a82bd7
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "ed7ddce3abf5bb340d4acfdedfd6c7c6"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -755,7 +755,7 @@ index 0000000..4a82bd7
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/denim_man_relief.png.import b/assets/characters/people/denim_man_relief.png.import
 new file mode 100644
-index 0000000..5a6cd7d
+index 0000000..c584d83
 --- /dev/null
 +++ b/assets/characters/people/denim_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -770,7 +770,7 @@ index 0000000..5a6cd7d
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3e409a0ec4662e40e9eaef478c8bdb3d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -856,7 +856,7 @@ index 0000000..0c5b2ce
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/dreads_man_color.png.import b/assets/characters/people/dreads_man_color.png.import
 new file mode 100644
-index 0000000..86766dc
+index 0000000..6595f12
 --- /dev/null
 +++ b/assets/characters/people/dreads_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -871,7 +871,7 @@ index 0000000..86766dc
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "7ecc4108bd47016370470375f2b8b93e"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -906,7 +906,7 @@ index 0000000..86766dc
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/dreads_man_hair.png.import b/assets/characters/people/dreads_man_hair.png.import
 new file mode 100644
-index 0000000..a5209f4
+index 0000000..cf3031d
 --- /dev/null
 +++ b/assets/characters/people/dreads_man_hair.png.import
 @@ -0,0 +1,44 @@
@@ -921,7 +921,7 @@ index 0000000..a5209f4
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "266400db7b06506d881dbddab409bda4"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -956,7 +956,7 @@ index 0000000..a5209f4
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/dreads_man_relief.png.import b/assets/characters/people/dreads_man_relief.png.import
 new file mode 100644
-index 0000000..27d2123
+index 0000000..e664bfb
 --- /dev/null
 +++ b/assets/characters/people/dreads_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -971,7 +971,7 @@ index 0000000..27d2123
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "a12d768522d98a13addbd4eda49884c5"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1057,7 +1057,7 @@ index 0000000..5a58778
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/green_woman_color.png.import b/assets/characters/people/green_woman_color.png.import
 new file mode 100644
-index 0000000..bc15b75
+index 0000000..7672e41
 --- /dev/null
 +++ b/assets/characters/people/green_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -1072,7 +1072,7 @@ index 0000000..bc15b75
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "bc4062d5478c5ab62981ed80dff60907"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1107,7 +1107,7 @@ index 0000000..bc15b75
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/green_woman_hair.png.import b/assets/characters/people/green_woman_hair.png.import
 new file mode 100644
-index 0000000..9182376
+index 0000000..0bd0686
 --- /dev/null
 +++ b/assets/characters/people/green_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -1122,7 +1122,7 @@ index 0000000..9182376
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3d12ae6b4bb267b9cf7d1b6bf00b74d3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1157,7 +1157,7 @@ index 0000000..9182376
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/green_woman_relief.png.import b/assets/characters/people/green_woman_relief.png.import
 new file mode 100644
-index 0000000..e26900f
+index 0000000..b90c70e
 --- /dev/null
 +++ b/assets/characters/people/green_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -1172,7 +1172,7 @@ index 0000000..e26900f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "411f1d64e01b70c17e42eb2b32905ebc"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1258,7 +1258,7 @@ index 0000000..1075e9c
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/hoodie_man_color.png.import b/assets/characters/people/hoodie_man_color.png.import
 new file mode 100644
-index 0000000..fad4837
+index 0000000..c761283
 --- /dev/null
 +++ b/assets/characters/people/hoodie_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -1273,7 +1273,7 @@ index 0000000..fad4837
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "c9192c201148c9bfa3d0027b7c852547"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1308,7 +1308,7 @@ index 0000000..fad4837
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/hoodie_man_relief.png.import b/assets/characters/people/hoodie_man_relief.png.import
 new file mode 100644
-index 0000000..955d840
+index 0000000..c9f3ad1
 --- /dev/null
 +++ b/assets/characters/people/hoodie_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -1323,7 +1323,7 @@ index 0000000..955d840
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "1c23347cae3263293bd941b0362220e2"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1409,7 +1409,7 @@ index 0000000..91a5027
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/lifeguard_man_color.png.import b/assets/characters/people/lifeguard_man_color.png.import
 new file mode 100644
-index 0000000..e69dcca
+index 0000000..04f8cb8
 --- /dev/null
 +++ b/assets/characters/people/lifeguard_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -1424,7 +1424,7 @@ index 0000000..e69dcca
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "31287aee704cc2b7eb331131e5c2a4a6"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1459,7 +1459,7 @@ index 0000000..e69dcca
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/lifeguard_man_relief.png.import b/assets/characters/people/lifeguard_man_relief.png.import
 new file mode 100644
-index 0000000..7b2749d
+index 0000000..d6cd8ef
 --- /dev/null
 +++ b/assets/characters/people/lifeguard_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -1474,7 +1474,7 @@ index 0000000..7b2749d
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "0ac4584be06b834b0bfc8da35ff42af1"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1560,7 +1560,7 @@ index 0000000..cec7bf4
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/lifeguard_woman_color.png.import b/assets/characters/people/lifeguard_woman_color.png.import
 new file mode 100644
-index 0000000..2845d1e
+index 0000000..6269393
 --- /dev/null
 +++ b/assets/characters/people/lifeguard_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -1575,7 +1575,7 @@ index 0000000..2845d1e
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "84c131de4c6de62c30d8075cd085feb0"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1610,7 +1610,7 @@ index 0000000..2845d1e
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/lifeguard_woman_hair.png.import b/assets/characters/people/lifeguard_woman_hair.png.import
 new file mode 100644
-index 0000000..1696b7d
+index 0000000..523fe61
 --- /dev/null
 +++ b/assets/characters/people/lifeguard_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -1625,7 +1625,7 @@ index 0000000..1696b7d
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "311aa17e610f086fa4dfe8a292fbdfb3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1660,7 +1660,7 @@ index 0000000..1696b7d
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/lifeguard_woman_relief.png.import b/assets/characters/people/lifeguard_woman_relief.png.import
 new file mode 100644
-index 0000000..37824a5
+index 0000000..3cb60f9
 --- /dev/null
 +++ b/assets/characters/people/lifeguard_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -1675,7 +1675,7 @@ index 0000000..37824a5
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "28d25aabab273148bc07bee8450e27c2"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1761,7 +1761,7 @@ index 0000000..5802d7c
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/party_woman_color.png.import b/assets/characters/people/party_woman_color.png.import
 new file mode 100644
-index 0000000..04cf9d8
+index 0000000..a258b91
 --- /dev/null
 +++ b/assets/characters/people/party_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -1776,7 +1776,7 @@ index 0000000..04cf9d8
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "ed2481d32bf5d37822aa5e48979fdcab"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1811,7 +1811,7 @@ index 0000000..04cf9d8
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/party_woman_hair.png.import b/assets/characters/people/party_woman_hair.png.import
 new file mode 100644
-index 0000000..575d39f
+index 0000000..6be5ef6
 --- /dev/null
 +++ b/assets/characters/people/party_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -1826,7 +1826,7 @@ index 0000000..575d39f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "5c0029402d4c8181a4a6365e274bbe28"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1861,7 +1861,7 @@ index 0000000..575d39f
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/party_woman_relief.png.import b/assets/characters/people/party_woman_relief.png.import
 new file mode 100644
-index 0000000..02eb48e
+index 0000000..660dbee
 --- /dev/null
 +++ b/assets/characters/people/party_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -1876,7 +1876,7 @@ index 0000000..02eb48e
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3d4680264860773fe6f7443567577018"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -1962,7 +1962,7 @@ index 0000000..b942daf
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/pink_woman_color.png.import b/assets/characters/people/pink_woman_color.png.import
 new file mode 100644
-index 0000000..398e9f4
+index 0000000..8ee04ac
 --- /dev/null
 +++ b/assets/characters/people/pink_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -1977,7 +1977,7 @@ index 0000000..398e9f4
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3879bc1066feaf894b1ac1fc3acf569a"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2012,7 +2012,7 @@ index 0000000..398e9f4
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/pink_woman_hair.png.import b/assets/characters/people/pink_woman_hair.png.import
 new file mode 100644
-index 0000000..d947403
+index 0000000..9007bd4
 --- /dev/null
 +++ b/assets/characters/people/pink_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -2027,7 +2027,7 @@ index 0000000..d947403
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "5c0029402d4c8181a4a6365e274bbe28"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2062,7 +2062,7 @@ index 0000000..d947403
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/pink_woman_relief.png.import b/assets/characters/people/pink_woman_relief.png.import
 new file mode 100644
-index 0000000..4c9378f
+index 0000000..a0cc170
 --- /dev/null
 +++ b/assets/characters/people/pink_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -2077,7 +2077,7 @@ index 0000000..4c9378f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "cb37fe2363a453f971e58518cd62ec85"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2163,7 +2163,7 @@ index 0000000..67213bb
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/polo_man_color.png.import b/assets/characters/people/polo_man_color.png.import
 new file mode 100644
-index 0000000..1887aea
+index 0000000..b2e93cf
 --- /dev/null
 +++ b/assets/characters/people/polo_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -2178,7 +2178,7 @@ index 0000000..1887aea
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "27b85285c4142ec03340e47616d235db"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2213,7 +2213,7 @@ index 0000000..1887aea
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/polo_man_hair.png.import b/assets/characters/people/polo_man_hair.png.import
 new file mode 100644
-index 0000000..cc15fbf
+index 0000000..d2f62f9
 --- /dev/null
 +++ b/assets/characters/people/polo_man_hair.png.import
 @@ -0,0 +1,44 @@
@@ -2228,7 +2228,7 @@ index 0000000..cc15fbf
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "bfec6441cc531ca78d1b661314fd988d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2263,7 +2263,7 @@ index 0000000..cc15fbf
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/polo_man_relief.png.import b/assets/characters/people/polo_man_relief.png.import
 new file mode 100644
-index 0000000..0c4b2d6
+index 0000000..9a3ce9a
 --- /dev/null
 +++ b/assets/characters/people/polo_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -2278,7 +2278,7 @@ index 0000000..0c4b2d6
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "ddbd15dde715698c11b009517040b439"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2364,7 +2364,7 @@ index 0000000..b9d9be4
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/ponytail_woman_color.png.import b/assets/characters/people/ponytail_woman_color.png.import
 new file mode 100644
-index 0000000..661c313
+index 0000000..c180624
 --- /dev/null
 +++ b/assets/characters/people/ponytail_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -2379,7 +2379,7 @@ index 0000000..661c313
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "9662cea3286a3cf99ce3eb93e56386f5"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2414,7 +2414,7 @@ index 0000000..661c313
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/ponytail_woman_hair.png.import b/assets/characters/people/ponytail_woman_hair.png.import
 new file mode 100644
-index 0000000..873de09
+index 0000000..d04ccae
 --- /dev/null
 +++ b/assets/characters/people/ponytail_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -2429,7 +2429,7 @@ index 0000000..873de09
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "ef058a6f69f5c5b932daeeca57d53768"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2464,7 +2464,7 @@ index 0000000..873de09
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/ponytail_woman_relief.png.import b/assets/characters/people/ponytail_woman_relief.png.import
 new file mode 100644
-index 0000000..3bd8a82
+index 0000000..6f003ec
 --- /dev/null
 +++ b/assets/characters/people/ponytail_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -2479,7 +2479,7 @@ index 0000000..3bd8a82
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "2c32bb93f5854675d6b8001f2d9dd48a"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2565,7 +2565,7 @@ index 0000000..1e5d0e6
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/purple_woman_color.png.import b/assets/characters/people/purple_woman_color.png.import
 new file mode 100644
-index 0000000..82b791a
+index 0000000..4467136
 --- /dev/null
 +++ b/assets/characters/people/purple_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -2580,7 +2580,7 @@ index 0000000..82b791a
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "56de1f13f6d3ab6da54cc3b942c6a911"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2615,7 +2615,7 @@ index 0000000..82b791a
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/purple_woman_hair.png.import b/assets/characters/people/purple_woman_hair.png.import
 new file mode 100644
-index 0000000..1b56f3a
+index 0000000..678fe46
 --- /dev/null
 +++ b/assets/characters/people/purple_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -2630,7 +2630,7 @@ index 0000000..1b56f3a
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "0ba6f8a2b37a0f3cce487ba07d5caf2c"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2665,7 +2665,7 @@ index 0000000..1b56f3a
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/purple_woman_relief.png.import b/assets/characters/people/purple_woman_relief.png.import
 new file mode 100644
-index 0000000..6bb59a2
+index 0000000..cb352ea
 --- /dev/null
 +++ b/assets/characters/people/purple_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -2680,7 +2680,7 @@ index 0000000..6bb59a2
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "76c0b351bd6b2e147bb95e949d8f5d42"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2766,7 +2766,7 @@ index 0000000..8134b59
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/red_track_man_color.png.import b/assets/characters/people/red_track_man_color.png.import
 new file mode 100644
-index 0000000..5faadfb
+index 0000000..195df5e
 --- /dev/null
 +++ b/assets/characters/people/red_track_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -2781,7 +2781,7 @@ index 0000000..5faadfb
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "21b119b9c6a5b2d2f68dbd5875827fa0"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2816,7 +2816,7 @@ index 0000000..5faadfb
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/red_track_man_hair.png.import b/assets/characters/people/red_track_man_hair.png.import
 new file mode 100644
-index 0000000..98b88bd
+index 0000000..0cd3b35
 --- /dev/null
 +++ b/assets/characters/people/red_track_man_hair.png.import
 @@ -0,0 +1,44 @@
@@ -2831,7 +2831,7 @@ index 0000000..98b88bd
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "d597fe3a3f52340756fd9d2af2309482"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2866,7 +2866,7 @@ index 0000000..98b88bd
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/red_track_man_relief.png.import b/assets/characters/people/red_track_man_relief.png.import
 new file mode 100644
-index 0000000..fd4f8ce
+index 0000000..2de6f2f
 --- /dev/null
 +++ b/assets/characters/people/red_track_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -2881,7 +2881,7 @@ index 0000000..fd4f8ce
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "75a9c5715a0d38b759c72c91beda8cdd"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -2967,7 +2967,7 @@ index 0000000..8f06759
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/shorts_man_color.png.import b/assets/characters/people/shorts_man_color.png.import
 new file mode 100644
-index 0000000..c355091
+index 0000000..190e09b
 --- /dev/null
 +++ b/assets/characters/people/shorts_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -2982,7 +2982,7 @@ index 0000000..c355091
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "8ff72ac0761c31462579de6c088f202a"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3017,7 +3017,7 @@ index 0000000..c355091
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/shorts_man_hair.png.import b/assets/characters/people/shorts_man_hair.png.import
 new file mode 100644
-index 0000000..5ff8fee
+index 0000000..14561de
 --- /dev/null
 +++ b/assets/characters/people/shorts_man_hair.png.import
 @@ -0,0 +1,44 @@
@@ -3032,7 +3032,7 @@ index 0000000..5ff8fee
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "d833232b185329e52cf6bf2a2de3158d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3067,7 +3067,7 @@ index 0000000..5ff8fee
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/shorts_man_relief.png.import b/assets/characters/people/shorts_man_relief.png.import
 new file mode 100644
-index 0000000..bab51e6
+index 0000000..2dd6ec7
 --- /dev/null
 +++ b/assets/characters/people/shorts_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -3082,7 +3082,7 @@ index 0000000..bab51e6
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "2c42a1c86a01308741968787ded2a2a2"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3168,7 +3168,7 @@ index 0000000..0f1ffa1
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/suit_man_color.png.import b/assets/characters/people/suit_man_color.png.import
 new file mode 100644
-index 0000000..b62b6c0
+index 0000000..a894a62
 --- /dev/null
 +++ b/assets/characters/people/suit_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -3183,7 +3183,7 @@ index 0000000..b62b6c0
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "e05ece532a8bad3395bedfd6b9073d1a"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3218,7 +3218,7 @@ index 0000000..b62b6c0
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/suit_man_relief.png.import b/assets/characters/people/suit_man_relief.png.import
 new file mode 100644
-index 0000000..fde6dc3
+index 0000000..794b4dc
 --- /dev/null
 +++ b/assets/characters/people/suit_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -3233,7 +3233,7 @@ index 0000000..fde6dc3
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "f3ee796b8c98b8076595bcf739ed7539"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3319,7 +3319,7 @@ index 0000000..d23d81e
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/suit_woman_color.png.import b/assets/characters/people/suit_woman_color.png.import
 new file mode 100644
-index 0000000..df4be84
+index 0000000..9ae8663
 --- /dev/null
 +++ b/assets/characters/people/suit_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -3334,7 +3334,7 @@ index 0000000..df4be84
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "878b52cfdf0253dade09bca3d901ca91"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3369,7 +3369,7 @@ index 0000000..df4be84
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/suit_woman_hair.png.import b/assets/characters/people/suit_woman_hair.png.import
 new file mode 100644
-index 0000000..e27fecd
+index 0000000..a87575d
 --- /dev/null
 +++ b/assets/characters/people/suit_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -3384,7 +3384,7 @@ index 0000000..e27fecd
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3d12ae6b4bb267b9cf7d1b6bf00b74d3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3419,7 +3419,7 @@ index 0000000..e27fecd
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/suit_woman_relief.png.import b/assets/characters/people/suit_woman_relief.png.import
 new file mode 100644
-index 0000000..6f6ac6e
+index 0000000..6d58677
 --- /dev/null
 +++ b/assets/characters/people/suit_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -3434,7 +3434,7 @@ index 0000000..6f6ac6e
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "bc69520a81514b3db9a6033b2b8590d5"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3520,7 +3520,7 @@ index 0000000..3fa8e29
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/sweat_woman_color.png.import b/assets/characters/people/sweat_woman_color.png.import
 new file mode 100644
-index 0000000..ea83616
+index 0000000..e8b6b74
 --- /dev/null
 +++ b/assets/characters/people/sweat_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -3535,7 +3535,7 @@ index 0000000..ea83616
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3aed63a601c109f7913dc8d183a73c1b"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3570,7 +3570,7 @@ index 0000000..ea83616
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/sweat_woman_hair.png.import b/assets/characters/people/sweat_woman_hair.png.import
 new file mode 100644
-index 0000000..a6df744
+index 0000000..7db9bd1
 --- /dev/null
 +++ b/assets/characters/people/sweat_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -3585,7 +3585,7 @@ index 0000000..a6df744
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "31a638956dfc2c2ba1047fbe6946da77"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3620,7 +3620,7 @@ index 0000000..a6df744
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/sweat_woman_relief.png.import b/assets/characters/people/sweat_woman_relief.png.import
 new file mode 100644
-index 0000000..825cb32
+index 0000000..9d3f76e
 --- /dev/null
 +++ b/assets/characters/people/sweat_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -3635,7 +3635,7 @@ index 0000000..825cb32
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "f7abdd91941e98e301e8ff3228fe12e9"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3721,7 +3721,7 @@ index 0000000..a5e9323
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_man_1_color.png.import b/assets/characters/people/swim_man_1_color.png.import
 new file mode 100644
-index 0000000..10f54e3
+index 0000000..fe98b89
 --- /dev/null
 +++ b/assets/characters/people/swim_man_1_color.png.import
 @@ -0,0 +1,44 @@
@@ -3736,7 +3736,7 @@ index 0000000..10f54e3
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "d9f25a2b2b32d97dd7fc9b16ce9a93b9"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3771,7 +3771,7 @@ index 0000000..10f54e3
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_1_relief.png.import b/assets/characters/people/swim_man_1_relief.png.import
 new file mode 100644
-index 0000000..dc3eac6
+index 0000000..8f8f7eb
 --- /dev/null
 +++ b/assets/characters/people/swim_man_1_relief.png.import
 @@ -0,0 +1,44 @@
@@ -3786,7 +3786,7 @@ index 0000000..dc3eac6
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "f8493977988060b059ea8109424e22e2"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3872,7 +3872,7 @@ index 0000000..46247e3
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_man_2_color.png.import b/assets/characters/people/swim_man_2_color.png.import
 new file mode 100644
-index 0000000..fafa7f7
+index 0000000..d3b596f
 --- /dev/null
 +++ b/assets/characters/people/swim_man_2_color.png.import
 @@ -0,0 +1,44 @@
@@ -3887,7 +3887,7 @@ index 0000000..fafa7f7
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "81faf9be1cb0fabd0e07aa1881cde9ba"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -3922,7 +3922,7 @@ index 0000000..fafa7f7
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_2_relief.png.import b/assets/characters/people/swim_man_2_relief.png.import
 new file mode 100644
-index 0000000..ec82611
+index 0000000..80323a6
 --- /dev/null
 +++ b/assets/characters/people/swim_man_2_relief.png.import
 @@ -0,0 +1,44 @@
@@ -3937,7 +3937,7 @@ index 0000000..ec82611
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "c9f330e82c5c7f3e7189331404549de1"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4023,7 +4023,7 @@ index 0000000..aa4f93e
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_man_3_color.png.import b/assets/characters/people/swim_man_3_color.png.import
 new file mode 100644
-index 0000000..c96f1af
+index 0000000..9595e55
 --- /dev/null
 +++ b/assets/characters/people/swim_man_3_color.png.import
 @@ -0,0 +1,44 @@
@@ -4038,7 +4038,7 @@ index 0000000..c96f1af
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "f9946ffd0c72259c6523155e95718b04"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4073,7 +4073,7 @@ index 0000000..c96f1af
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_3_relief.png.import b/assets/characters/people/swim_man_3_relief.png.import
 new file mode 100644
-index 0000000..ad1ab7a
+index 0000000..f6e526e
 --- /dev/null
 +++ b/assets/characters/people/swim_man_3_relief.png.import
 @@ -0,0 +1,44 @@
@@ -4088,7 +4088,7 @@ index 0000000..ad1ab7a
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "6034cf4ca2afb4f7664e3511ffd58cfa"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4174,7 +4174,7 @@ index 0000000..5f195b2
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_man_4_color.png.import b/assets/characters/people/swim_man_4_color.png.import
 new file mode 100644
-index 0000000..baf12b9
+index 0000000..d5a9514
 --- /dev/null
 +++ b/assets/characters/people/swim_man_4_color.png.import
 @@ -0,0 +1,44 @@
@@ -4189,7 +4189,7 @@ index 0000000..baf12b9
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "684d73ff632e9691002b939f7ffb6ef0"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4224,7 +4224,7 @@ index 0000000..baf12b9
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_4_hair.png.import b/assets/characters/people/swim_man_4_hair.png.import
 new file mode 100644
-index 0000000..2a13c09
+index 0000000..4a74140
 --- /dev/null
 +++ b/assets/characters/people/swim_man_4_hair.png.import
 @@ -0,0 +1,44 @@
@@ -4239,7 +4239,7 @@ index 0000000..2a13c09
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "266400db7b06506d881dbddab409bda4"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4274,7 +4274,7 @@ index 0000000..2a13c09
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_4_relief.png.import b/assets/characters/people/swim_man_4_relief.png.import
 new file mode 100644
-index 0000000..3b4a4a9
+index 0000000..dff637f
 --- /dev/null
 +++ b/assets/characters/people/swim_man_4_relief.png.import
 @@ -0,0 +1,44 @@
@@ -4289,7 +4289,7 @@ index 0000000..3b4a4a9
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "a8f79d15a1337583e5a74d0912e7e764"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4375,7 +4375,7 @@ index 0000000..137e4ea
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_man_5_color.png.import b/assets/characters/people/swim_man_5_color.png.import
 new file mode 100644
-index 0000000..e2439a7
+index 0000000..4937d9b
 --- /dev/null
 +++ b/assets/characters/people/swim_man_5_color.png.import
 @@ -0,0 +1,44 @@
@@ -4390,7 +4390,7 @@ index 0000000..e2439a7
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "bb976ed0c82379e69a58ae80908efcc1"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4425,7 +4425,7 @@ index 0000000..e2439a7
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_5_hair.png.import b/assets/characters/people/swim_man_5_hair.png.import
 new file mode 100644
-index 0000000..61003d6
+index 0000000..dcea05a
 --- /dev/null
 +++ b/assets/characters/people/swim_man_5_hair.png.import
 @@ -0,0 +1,44 @@
@@ -4440,7 +4440,7 @@ index 0000000..61003d6
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "d833232b185329e52cf6bf2a2de3158d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4475,7 +4475,7 @@ index 0000000..61003d6
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_5_relief.png.import b/assets/characters/people/swim_man_5_relief.png.import
 new file mode 100644
-index 0000000..caab9d4
+index 0000000..2d7ad29
 --- /dev/null
 +++ b/assets/characters/people/swim_man_5_relief.png.import
 @@ -0,0 +1,44 @@
@@ -4490,7 +4490,7 @@ index 0000000..caab9d4
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "9989390889729cc73f04a84ea7950f48"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4576,7 +4576,7 @@ index 0000000..2096ec1
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_man_6_color.png.import b/assets/characters/people/swim_man_6_color.png.import
 new file mode 100644
-index 0000000..58c964e
+index 0000000..5aa5af8
 --- /dev/null
 +++ b/assets/characters/people/swim_man_6_color.png.import
 @@ -0,0 +1,44 @@
@@ -4591,7 +4591,7 @@ index 0000000..58c964e
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "4498ed835ed73de0601ef1a6fc741b6a"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4626,7 +4626,7 @@ index 0000000..58c964e
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_man_6_relief.png.import b/assets/characters/people/swim_man_6_relief.png.import
 new file mode 100644
-index 0000000..b6a6762
+index 0000000..86b9ed7
 --- /dev/null
 +++ b/assets/characters/people/swim_man_6_relief.png.import
 @@ -0,0 +1,44 @@
@@ -4641,7 +4641,7 @@ index 0000000..b6a6762
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "69de28088aed68232953681ce5afd623"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4727,7 +4727,7 @@ index 0000000..5077e33
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_woman_1_color.png.import b/assets/characters/people/swim_woman_1_color.png.import
 new file mode 100644
-index 0000000..44c190b
+index 0000000..173a1c2
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_1_color.png.import
 @@ -0,0 +1,44 @@
@@ -4742,7 +4742,7 @@ index 0000000..44c190b
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "d08d6fcb61c06e269481d41dd7215d69"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4777,7 +4777,7 @@ index 0000000..44c190b
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_1_hair.png.import b/assets/characters/people/swim_woman_1_hair.png.import
 new file mode 100644
-index 0000000..5006cf0
+index 0000000..eaf69d2
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_1_hair.png.import
 @@ -0,0 +1,44 @@
@@ -4792,7 +4792,7 @@ index 0000000..5006cf0
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3d12ae6b4bb267b9cf7d1b6bf00b74d3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4827,7 +4827,7 @@ index 0000000..5006cf0
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_1_relief.png.import b/assets/characters/people/swim_woman_1_relief.png.import
 new file mode 100644
-index 0000000..16ecedc
+index 0000000..69c4364
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_1_relief.png.import
 @@ -0,0 +1,44 @@
@@ -4842,7 +4842,7 @@ index 0000000..16ecedc
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "c9e5dcec64cc71b58144ac2f07c79613"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4928,7 +4928,7 @@ index 0000000..825a95c
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_woman_2_color.png.import b/assets/characters/people/swim_woman_2_color.png.import
 new file mode 100644
-index 0000000..ea4a6e0
+index 0000000..0ce03a2
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_2_color.png.import
 @@ -0,0 +1,44 @@
@@ -4943,7 +4943,7 @@ index 0000000..ea4a6e0
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "8dda28361dd8772bcd8454ac1d97ffb4"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -4978,7 +4978,7 @@ index 0000000..ea4a6e0
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_2_hair.png.import b/assets/characters/people/swim_woman_2_hair.png.import
 new file mode 100644
-index 0000000..5610b26
+index 0000000..6541abf
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_2_hair.png.import
 @@ -0,0 +1,44 @@
@@ -4993,7 +4993,7 @@ index 0000000..5610b26
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "5c0029402d4c8181a4a6365e274bbe28"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5028,7 +5028,7 @@ index 0000000..5610b26
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_2_relief.png.import b/assets/characters/people/swim_woman_2_relief.png.import
 new file mode 100644
-index 0000000..c0a9cb8
+index 0000000..66e7290
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_2_relief.png.import
 @@ -0,0 +1,44 @@
@@ -5043,7 +5043,7 @@ index 0000000..c0a9cb8
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "a67e3dcb5f401b375d05dbdc74b1ab77"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5129,7 +5129,7 @@ index 0000000..90b46a2
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_woman_3_color.png.import b/assets/characters/people/swim_woman_3_color.png.import
 new file mode 100644
-index 0000000..b469e01
+index 0000000..e90716c
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_3_color.png.import
 @@ -0,0 +1,44 @@
@@ -5144,7 +5144,7 @@ index 0000000..b469e01
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "cb296bd7579071a429eb4944f4343d56"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5179,7 +5179,7 @@ index 0000000..b469e01
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_3_hair.png.import b/assets/characters/people/swim_woman_3_hair.png.import
 new file mode 100644
-index 0000000..c916d2b
+index 0000000..c95ea6e
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_3_hair.png.import
 @@ -0,0 +1,44 @@
@@ -5194,7 +5194,7 @@ index 0000000..c916d2b
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "0ba6f8a2b37a0f3cce487ba07d5caf2c"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5229,7 +5229,7 @@ index 0000000..c916d2b
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_3_relief.png.import b/assets/characters/people/swim_woman_3_relief.png.import
 new file mode 100644
-index 0000000..24c586d
+index 0000000..de6e90b
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_3_relief.png.import
 @@ -0,0 +1,44 @@
@@ -5244,7 +5244,7 @@ index 0000000..24c586d
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "3c56e8687e71c886c69fcd5d80d22818"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5330,7 +5330,7 @@ index 0000000..4af6328
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_woman_4_color.png.import b/assets/characters/people/swim_woman_4_color.png.import
 new file mode 100644
-index 0000000..45aea8e
+index 0000000..fa0cc4f
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_4_color.png.import
 @@ -0,0 +1,44 @@
@@ -5345,7 +5345,7 @@ index 0000000..45aea8e
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "7bd29ea9ea9311d1011bd66bb14626c4"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5380,7 +5380,7 @@ index 0000000..45aea8e
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_4_hair.png.import b/assets/characters/people/swim_woman_4_hair.png.import
 new file mode 100644
-index 0000000..9d5947e
+index 0000000..b34ba5c
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_4_hair.png.import
 @@ -0,0 +1,44 @@
@@ -5395,7 +5395,7 @@ index 0000000..9d5947e
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "4153a541f29e466d3fecf24ada6a9bdd"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5430,7 +5430,7 @@ index 0000000..9d5947e
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_4_relief.png.import b/assets/characters/people/swim_woman_4_relief.png.import
 new file mode 100644
-index 0000000..4eaf46c
+index 0000000..d4bf986
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_4_relief.png.import
 @@ -0,0 +1,44 @@
@@ -5445,7 +5445,7 @@ index 0000000..4eaf46c
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "1fc1d80640f3b67758d6f3113f4c8024"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5531,7 +5531,7 @@ index 0000000..2bb318d
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_woman_5_color.png.import b/assets/characters/people/swim_woman_5_color.png.import
 new file mode 100644
-index 0000000..427f399
+index 0000000..6172a10
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_5_color.png.import
 @@ -0,0 +1,44 @@
@@ -5546,7 +5546,7 @@ index 0000000..427f399
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "8f45229d8e8f89ba156e1f81d9606af1"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5581,7 +5581,7 @@ index 0000000..427f399
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_5_hair.png.import b/assets/characters/people/swim_woman_5_hair.png.import
 new file mode 100644
-index 0000000..ec6ed9f
+index 0000000..1219f41
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_5_hair.png.import
 @@ -0,0 +1,44 @@
@@ -5596,7 +5596,7 @@ index 0000000..ec6ed9f
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "311aa17e610f086fa4dfe8a292fbdfb3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5631,7 +5631,7 @@ index 0000000..ec6ed9f
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_5_relief.png.import b/assets/characters/people/swim_woman_5_relief.png.import
 new file mode 100644
-index 0000000..a020d7d
+index 0000000..8ce7aea
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_5_relief.png.import
 @@ -0,0 +1,44 @@
@@ -5646,7 +5646,7 @@ index 0000000..a020d7d
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "4848b63797d824a2385369c0a63b664a"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5732,7 +5732,7 @@ index 0000000..cda577a
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/swim_woman_6_color.png.import b/assets/characters/people/swim_woman_6_color.png.import
 new file mode 100644
-index 0000000..143b192
+index 0000000..0373e9e
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_6_color.png.import
 @@ -0,0 +1,44 @@
@@ -5747,7 +5747,7 @@ index 0000000..143b192
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "a058aff52bf2da542f1028faa3150800"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5782,7 +5782,7 @@ index 0000000..143b192
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_6_hair.png.import b/assets/characters/people/swim_woman_6_hair.png.import
 new file mode 100644
-index 0000000..263a18a
+index 0000000..5134e8d
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_6_hair.png.import
 @@ -0,0 +1,44 @@
@@ -5797,7 +5797,7 @@ index 0000000..263a18a
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "ef058a6f69f5c5b932daeeca57d53768"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5832,7 +5832,7 @@ index 0000000..263a18a
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/swim_woman_6_relief.png.import b/assets/characters/people/swim_woman_6_relief.png.import
 new file mode 100644
-index 0000000..5e8e71a
+index 0000000..2e6c4d2
 --- /dev/null
 +++ b/assets/characters/people/swim_woman_6_relief.png.import
 @@ -0,0 +1,44 @@
@@ -5847,7 +5847,7 @@ index 0000000..5e8e71a
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "aca381a7512bde69d1a6cfe531251b18"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5933,7 +5933,7 @@ index 0000000..de40076
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/tee_woman_color.png.import b/assets/characters/people/tee_woman_color.png.import
 new file mode 100644
-index 0000000..88c150e
+index 0000000..1eafedb
 --- /dev/null
 +++ b/assets/characters/people/tee_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -5948,7 +5948,7 @@ index 0000000..88c150e
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "466a4ad2b26f066922742946285b2b7d"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -5983,7 +5983,7 @@ index 0000000..88c150e
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/tee_woman_hair.png.import b/assets/characters/people/tee_woman_hair.png.import
 new file mode 100644
-index 0000000..e6c75be
+index 0000000..d70ba1c
 --- /dev/null
 +++ b/assets/characters/people/tee_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -5998,7 +5998,7 @@ index 0000000..e6c75be
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "311aa17e610f086fa4dfe8a292fbdfb3"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -6033,7 +6033,7 @@ index 0000000..e6c75be
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/tee_woman_relief.png.import b/assets/characters/people/tee_woman_relief.png.import
 new file mode 100644
-index 0000000..3e0965a
+index 0000000..94e936f
 --- /dev/null
 +++ b/assets/characters/people/tee_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -6048,7 +6048,7 @@ index 0000000..3e0965a
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "57a2aad6b9185c61bcabc335ff4e5be7"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -6134,7 +6134,7 @@ index 0000000..da2a3e6
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/track_man_color.png.import b/assets/characters/people/track_man_color.png.import
 new file mode 100644
-index 0000000..286c5ff
+index 0000000..b9b208e
 --- /dev/null
 +++ b/assets/characters/people/track_man_color.png.import
 @@ -0,0 +1,44 @@
@@ -6149,7 +6149,7 @@ index 0000000..286c5ff
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "be0c95323f219a8e9da11305fa4e7ea4"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -6184,7 +6184,7 @@ index 0000000..286c5ff
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/track_man_relief.png.import b/assets/characters/people/track_man_relief.png.import
 new file mode 100644
-index 0000000..eef61b1
+index 0000000..7ca2059
 --- /dev/null
 +++ b/assets/characters/people/track_man_relief.png.import
 @@ -0,0 +1,44 @@
@@ -6199,7 +6199,7 @@ index 0000000..eef61b1
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "f9545bbbd011ed95ad2c78679e62e712"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -6285,7 +6285,7 @@ index 0000000..fe2c9b3
 +gltf/texture_map_mode=1
 diff --git a/assets/characters/people/vest_woman_color.png.import b/assets/characters/people/vest_woman_color.png.import
 new file mode 100644
-index 0000000..699daee
+index 0000000..b645976
 --- /dev/null
 +++ b/assets/characters/people/vest_woman_color.png.import
 @@ -0,0 +1,44 @@
@@ -6300,7 +6300,7 @@ index 0000000..699daee
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "47d3023898d4add0f94447a775592dc7"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -6335,7 +6335,7 @@ index 0000000..699daee
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/vest_woman_hair.png.import b/assets/characters/people/vest_woman_hair.png.import
 new file mode 100644
-index 0000000..23f2939
+index 0000000..aa36fe0
 --- /dev/null
 +++ b/assets/characters/people/vest_woman_hair.png.import
 @@ -0,0 +1,44 @@
@@ -6350,7 +6350,7 @@ index 0000000..23f2939
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "60b64a4ad0af1462b0dee9122595b4d4"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -6385,7 +6385,7 @@ index 0000000..23f2939
 +detect_3d/compress_to=0
 diff --git a/assets/characters/people/vest_woman_relief.png.import b/assets/characters/people/vest_woman_relief.png.import
 new file mode 100644
-index 0000000..4b1e8bc
+index 0000000..2f9aac9
 --- /dev/null
 +++ b/assets/characters/people/vest_woman_relief.png.import
 @@ -0,0 +1,44 @@
@@ -6400,7 +6400,7 @@ index 0000000..4b1e8bc
 +"vram_texture": true
 +}
 +generator_parameters={
-+"md5": "1c6ed4298515f5774701579559220009"
++"md5": "00000000000000000000000000000000"
 +}
 +
 +[deps]
@@ -6664,7 +6664,7 @@ index e87d9b0..4740e45 100644
  		print("PASS ped_hold_audit: skipped, no character models")
  		get_tree().quit()
 diff --git a/tests/people_cast_audit.gd b/tests/people_cast_audit.gd
-index 3b66478..c4ad285 100644
+index 8f85900..3bae405 100644
 --- a/tests/people_cast_audit.gd
 +++ b/tests/people_cast_audit.gd
 @@ -1,5 +1,5 @@
@@ -6752,7 +6752,7 @@ index 3b66478..c4ad285 100644
  
  
  ## Six officers on the street are six people; one that comes back is the same person, unless
-@@ -141,10 +200,19 @@ func _bodies_part() -> void:
+@@ -144,10 +203,19 @@ func _bodies_part() -> void:
  	await get_tree().process_frame
  
  
@@ -6773,7 +6773,7 @@ index 3b66478..c4ad285 100644
  	add_child(body)
  	var near := body.find_child("Body", true, false) as MeshInstance3D
  	var far := body.find_child("Far", true, false) as MeshInstance3D
-@@ -158,13 +226,31 @@ func _detail_part() -> void:
+@@ -161,13 +229,31 @@ func _detail_part() -> void:
  	body.free()
  
  
