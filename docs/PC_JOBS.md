@@ -1,8 +1,8 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 22, 2026-12-23 11:00Z. The newest one is always on `main`. Each job stands on its own.
+Lead dev's file. Version 23, 2026-12-23 11:27Z. The newest one is always on `main`. Each job stands on its own.
 
-**Now:** 1. PC agent: **SAFE1 and CAR-A first, five minutes of copying, both may run beside the voices.** Then V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas, for the voices to finish, and for a repair: `B2-city.patch` as it lies here lets feet sink into the new paving beside roads. A new one comes under the same name.
+**Now:** 1. PC agent: **thank you, SAFE1, CAR-A, V1, V2, A4 and SND-E all arrived and are good.** Two small ones are new: **CAR-B** and **CRED1**, a few minutes of reading and copying together. After that nothing, so his usage lasts. Don't make the light cars again yet: that's step one of batch 3, once four cars are repaired. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for a repair: `B2-city.patch` as it lies here lets feet sink into the new paving beside roads. A new one comes under the same name.
 
 **After D7:** one batch at a time, listed in `docs/BATCHES.md` with patches, art and tests. None starts before its own "go" here.
 
@@ -40,19 +40,85 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
-| SAFE1 | PC agent | **First.** Copy the player's pictures to two safe places and compare them. Deletes and overwrites nothing | 2 minutes, not timed, fine beside the voices | no |
-| CAR-A | PC agent | **Right after SAFE1, before 7 AM if you can.** Copy the four damaged cars' originals from Will's model library to Drive, so the cloud can cut them again. Copies only | 3 minutes, not timed, fine beside the voices | no |
-| D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the voices to finish.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
-| V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
-| A4 | PC agent | The light copies of Will's cars again, with the newest maker. After V1's first take | about 10 min, keeps the processor busy, not timed | no, it only reads the game folder |
-| SND-E | PC agent | Last: 7 small recordings for the toys, about 3 MB. Download only | a minute, not timed | no, no account |
-| V2 | PC agent | Straight after V1: one more voice, for the woman who runs the new boat shop. No download | about 15 min, not timed | no, same program and model as V1 |
+| CAR-B | PC agent | **New.** Copy two of the game's car files to Drive in small parts, so the cloud can look at their raised badge letters. Copies only | a minute, not timed | no |
+| CRED1 | PC agent | **New.** Write down where Will's downloaded models came from and who made them. Reads only | about 3 minutes, not timed | no |
+| SAFE1 | PC agent | Done 6:18 AM: all 13 pictures the same in all three places | | |
+| CAR-A | PC agent | Done 6:18 AM: all four originals are 4 to 17 times bigger than the game's files | | |
+| D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the repaired `B2-city.patch`.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
+| V1 | PC agent | Done 6:18 AM: 86 recordings, both takes of all 43 | | Will listens |
+| A4 | PC agent | Done 5:19 AM: 16 made, 0 failed. They're made once more in batch 3, with our own badges and the four repaired cars | | |
+| SND-E | PC agent | Done 6:18 AM: 7 of 7 | | |
+| V2 | PC agent | Done 6:20 AM: both takes | | Will listens |
 
 **Done:** D2, D3, D5, D6, TT1, AUD1, SND-A1, SND-D, P1, P2, P3, P4, P5, the backup of Will's 38 models, A1, A2, A3, SND-A, D4 (reading pictures three times costs only about 0.25 ms Downtown). **Closed:** D1, because the light copies answer it.
 
 **Order:** see the top of this file. Pictures for Will come before every number.
 
 **Every job uses the new `tests/fps_gate.gd`:** take it out of `origin/main` into the throwaway copy first.
+
+### CAR-B. Copies of two of the game's cars (PC agent)
+
+The Porsche 930 and the AE86 are too big to fetch whole from Drive. The cloud needs them once, to find raised letters with a real name on them. Copies only, nothing in the game folder changes.
+
+```powershell
+$out = 'G:\My Drive\Neon-theft-auto-reviews\M18\cars'
+New-Item -ItemType Directory -Force $out | Out-Null
+foreach ($id in 'porsche_911_930','toyota_ae86') {
+  $f = "C:\Dev\Neon-theft-auto\assets\vehicles\cars\$id\body.glb"
+  $b = [IO.File]::ReadAllBytes($f); $n = 8MB; $k = 0
+  for ($i = 0; $i -lt $b.Length; $i += $n) {
+    $len = [Math]::Min($n, $b.Length - $i); $p = New-Object byte[] $len
+    [Array]::Copy($b, $i, $p, 0, $len)
+    [IO.File]::WriteAllBytes(("{0}\{1}.part{2:d2}" -f $out, $id, $k), $p); $k++
+  }
+  "{0} : {1} bytes, {2} parts, sha256 {3}" -f $id, $b.Length, $k, (Get-FileHash -LiteralPath $f).Hash | Add-Content "$out\list.txt"
+}
+Get-Content "$out\list.txt"
+```
+
+Proof: `list.txt`, once Drive shows the parts as uploaded.
+
+### CRED1. Who made the models (PC agent)
+
+The game's credits need the page, artist and licence of each model. They are often still in the files as they were downloaded. **Reads only the model library, no other folder, and opens no web page.**
+
+```powershell
+$lib = "$env:USERPROFILE\Desktop\Raw Game 3D models"
+$out = 'G:\My Drive\Neon-theft-auto-reviews\CRED1'
+New-Item -ItemType Directory -Force $out | Out-Null
+$all = Get-ChildItem -LiteralPath $lib -Recurse -File -ErrorAction SilentlyContinue
+$cut = $lib.Length + 1
+$r = @('== papers in the library')
+foreach ($f in $all | Where-Object { $_.Name -match 'licen|readme|credit|attrib|source|author|copyright' -and $_.Extension -match '^\.(txt|md|url|html?|rtf|json|pdf)$' }) {
+  $r += '--- ' + $f.FullName.Substring($cut)
+  if ($f.Extension -ne '.pdf' -and $f.Length -lt 20KB) { $r += (Get-Content -LiteralPath $f.FullName -Raw) }
+}
+$r += '== names written inside model files'
+foreach ($f in $all | Where-Object { $_.Extension -match '^\.(glb|gltf)$' }) {
+  try {
+    if ($f.Extension -eq '.gltf') { $j = Get-Content -LiteralPath $f.FullName -Raw }
+    else {
+      $st = [IO.File]::OpenRead($f.FullName); $h = New-Object byte[] 20; [void]$st.Read($h, 0, 20)
+      $n = [BitConverter]::ToInt32($h, 12); $b = New-Object byte[] $n; $got = 0
+      while ($got -lt $n) { $x = $st.Read($b, $got, $n - $got); if ($x -le 0) { break }; $got += $x }
+      $st.Close(); $j = [Text.Encoding]::UTF8.GetString($b)
+    }
+    if ($j -match '"asset"\s*:\s*(\{(?:[^{}]|\{[^{}]*\})*\})') { $a = $Matches[1]; if ($a -match 'extras|copyright') { $r += $f.FullName.Substring($cut) + ' ' + $a } }
+  } catch { $r += $f.FullName.Substring($cut) + ' could not be read' }
+}
+$r += '== where Windows says a file was downloaded (address without what stands after ?)'
+foreach ($f in $all) {
+  $z = Get-Content -LiteralPath $f.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue
+  if ($z) { $u = $z | Where-Object { $_ -match '^(HostUrl|ReferrerUrl)=' } | ForEach-Object { ($_ -split '\?')[0] }; if ($u) { $r += $f.FullName.Substring($cut) + ' ' + ($u -join ' ') } }
+}
+$r += '== every folder and packed file, by name'
+$r += Get-ChildItem -LiteralPath $lib -Recurse -Directory | ForEach-Object { $_.FullName.Substring($cut) }
+$r += $all | Where-Object { $_.Extension -match '^\.(zip|rar|7z|fbx|blend|obj|usdz)$' } | ForEach-Object { $_.FullName.Substring($cut) }
+$r | Set-Content "$out\sources.txt" -Encoding utf8
+"$($all.Count) files looked at, $($r.Count) lines"
+```
+
+Proof: the last line, and `sources.txt` in Drive. If a step stumbles, mend the script and say what you changed. Nothing in the library is moved, renamed or deleted.
 
 ### SAFE1. The player's pictures, copied to safety (PC agent, first)
 

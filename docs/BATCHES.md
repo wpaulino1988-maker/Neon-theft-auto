@@ -18,7 +18,7 @@ Every batch is packed as **one** patch file on top of the batches before it, fro
 
 | Batch | Patches inside | Will's yes | Areas to test | Extra on the PC |
 |---|---|---|---|---|
-| **B3 Road** | T1 T2 T4 T3 | traffic and parked cars: yes (2:31 AM). His slider to 35%: yes (4:30 AM). Picture of the light cars: still to see | cars, traffic, roads | job A4 first. Then `traffic_load` on Low before and after: scripts and physics may not cost more than today |
+| **B3 Road** | T1 T2 T4 T3 SIGN4 | traffic and parked cars: yes (2:31 AM). His slider to 35%: yes (4:30 AM). Real names off the cars: yes (3:00 AM). Pictures of the light cars and the funny badges: still to see | cars, traffic, roads, boats, planes | the light cars first, see Art. Then `traffic_load` on Low before and after: scripts and physics may not cost more than today |
 | **B4 People** | COP1 P1 P2 | cops, skin tones, "Replace the walkers": yes. Picture: still to see | people, police, voice, city | the 75 people |
 | **B5 Signs** | SIGN1 SIGN2 UI3 PLAYER1 (SIGN4, real names off the vehicles, when ready) | asked for, picture still to see. Funny car names: yes, list still to see | city, roads, menus, cars, police | sign art, dumpster, roof billboards, the player's own clothes |
 | **B6 Sound** | SND1 to SND6 (VOICE1 when ready) | waits for his ears: ten samples | sound, cars, boats | the sound files: SND-C |
@@ -30,7 +30,11 @@ B3 changes no picture memory worth naming on Low, B4 takes 29 MB for the street 
 
 ## Art, batch by batch
 
-**B3.** From job A4: `C:\Dev\nta-look\A4\traffic\*` to `assets\vehicles\traffic\`. The `.import` files come with the patch and stay as they are. `traffic_light_car_audit` runs with the real cars there, not SKIP.
+**B3.** In this order, all in the test copy first:
+1. `patches/art/badges/*.png` (49 small pictures, 12 MB) to `assets\vehicles\badges\`. Without them the cars keep the real names and `vehicle_badges_audit` says so.
+2. The repaired bodies of the Hilux, E30, Tesla and Maybach, once they're ready and Will has seen them. Copies of today's first.
+3. The light cars once more, with the maker in this batch: `tools/blender/make_traffic_cars.py -- --all <test copy> C:\Dev\nta-look\A5\traffic`, about 10 minutes. A4's cars still wear the real names. `assets\vehicles\traffic\` is emptied of its old `.glb` and `.png` files first, with a copy kept: the Porsche no longer has a relief picture, and an old one left there gives wrong shading. The `.import` files come with the patch and stay as they are.
+4. `traffic_light_car_audit` and `vehicle_badges_audit` run with the real cars there, not SKIP.
 
 **B4.** 75 people (42 police, walkers and beach people, 32 shop and dock workers, Just Steve), about 310 MB with their pictures, too big for this repo. Two ways, the lead dev picks on the day:
 - ready made, from the project files (`look-plan/work/models/people/bodies/`), over Will's own Drive in ten files of about 30 MB, or
