@@ -71,7 +71,7 @@ func _ready() -> void:
 		sky.call("set_wetness", f[6].to_float())
 		for rig in lamps:
 			(rig as WorldBiomeDecorator)._process(0.51)
-		for i in 14: # let the incremental sky and any temporal effect settle
+		for i in 40: # let the incremental sky and any temporal effect settle
 			await RenderingServer.frame_post_draw
 		var gpu := PackedFloat32Array()
 		for i in GPU_FRAMES:

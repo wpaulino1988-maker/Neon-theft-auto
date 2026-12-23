@@ -30,7 +30,7 @@ func _ready() -> void:
 		print("PLACED ", label, " ",building.global_position, " ", building.get_meta("part_size", Vector3.ZERO))
 		cam.position = building.global_position + building.global_basis * Vector3(6,5,15)
 		cam.look_at(building.global_position + 2 * Vector3.UP)
-		for frame in 12:
+		for frame in 40: # the sky light reaches the shade one step a frame, see look_review.gd
 			await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		if img.save_png(OS.get_environment("SNAP_DIR").path_join(label+".png")) == OK:

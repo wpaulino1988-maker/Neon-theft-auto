@@ -22,6 +22,7 @@ func _ready() -> void:
 		return
 	_check(CoastalModelLibrary.ENABLED, "CoastalModelLibrary.ENABLED must be true")
 	_check_all_38_models_load()
+	_check_low_keeps_buildings_whole()
 	_check_tree_shaders()
 	_check_addressable_optics()
 	_check_moving_parts()
@@ -33,6 +34,16 @@ func _ready() -> void:
 	else:
 		print("FAIL coastal_models_audit: %d/%d failed: %s" % [_fails.size(), _checks, _fails])
 		get_tree().quit(1)
+
+
+## Low swaps small things to their far version early. A building front may not: its far version has a
+## third of the triangles and shows holes and big flat triangles from across a street (PC, 2026-12-23).
+func _check_low_keeps_buildings_whole() -> void:
+	for front: String in ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]:
+		_check(CoastalModelLibrary.near_reach(front, 65.0, true, false) == 65.0, "%s must stay whole to 65 m on Low" % front)
+	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, false) == 22.0, "small models still swap at 22 m on Low")
+	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, false, false) == 40.0, "Medium is untouched")
+	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, true) == 0.0, "far-only on Low still works")
 
 
 func _count_bundle_tris(bundle: Dictionary) -> int:

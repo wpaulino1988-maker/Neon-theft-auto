@@ -1,5 +1,8 @@
 extends Node
 ## Fixed views of the actual game. See tools/look_review.ps1. No gameplay or save edits.
+## Frames to wait after the hour jumps. The sky's light reaches the shade one step a frame; with 12
+## frames, pictures taken at noon right after a night one had black walls and trunks (Low, 2026-12-23).
+const SKY_SETTLES := 40
 const VIEWS := [
 	["avenue", Vector3(3, 3.28, 16), Vector3(3, 4, -24), 60.0],
 	["pavement", Vector3(2, 2.25, 13), Vector3(1, 1.65, 8), 48.0],
@@ -101,7 +104,7 @@ func _ready() -> void:
 				print("Downtown active streetlights ", lit)
 				if lit == 0:
 					failed = true
-			for frame in 12:
+			for frame in SKY_SETTLES:
 				await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
 			var key := "%s_%s" % [view[0], light[0]]
