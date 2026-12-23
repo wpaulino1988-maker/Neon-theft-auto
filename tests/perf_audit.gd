@@ -1,6 +1,10 @@
 extends Node
 ## Headless performance budget audit for scenes/main.tscn.
 
+## Raised from 1,000 (Will, 2026-12-22): Will's laptop has 32 GB, which the graphics chip shares.
+const MAX_STATIC_MB := 3000.0
+
+
 func _ready() -> void:
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	assert(main_scene != null, "Failed to load res://scenes/main.tscn")
@@ -30,12 +34,26 @@ func _ready() -> void:
 
 	var static_mem_mb: float = float(OS.get_static_memory_usage()) / 1048576.0
 	# A failed assert suspends this coroutine until the wrapper times out.
-	# Every vehicle counts at full detail wherever it stands, though distant ones draw far simpler
-	# models, so vehicles get their own room and the world keeps its old cap (Will, 2026-12-22:
-	# measured 1,318,691 triangles, 1,110,803 of them vehicles, and 902 MB with 8 parked cars).
-	var world_tris: int = est_tris - int(by_root.get(&"Vehicles", 0))
-	var ok := world_tris < 480000 and est_tris < 1500000 and mesh_nodes < 1500 and static_mem_mb < 1000.0
+	# Triangles and meshes are printed, not limited (Will, 2026-12-22): they count at full detail
+	# wherever they stand, and frame rate decides (tools/fps_gate.cmd).
+	var ok := static_mem_mb < MAX_STATIC_MB
+	var edge_problem := _edge_problem()
+	if edge_problem != "":
+		print("FAIL perf_audit: Edge of the World is not hooked up: " + edge_problem)
+		ok = false
 	var result := "PASS perf_audit" if ok else "FAIL perf_audit"
 	print("%s: tris=%d meshes=%d static_mb=%.1f by_root=%s" % [
 		result, est_tris, mesh_nodes, static_mem_mb, by_root])
 	get_tree().quit(0 if ok else 1)
+
+
+## Why the real game is not hooked up to the Edge of the World, or "" when it is.
+func _edge_problem() -> String:
+	if not (GameSession.get_module("edge") is EdgeModule):
+		return "GameSession has no EdgeModule registered as 'edge'"
+	if get_tree().get_first_node_in_group(EdgeScenery.GROUP) == null:
+		return "no node in group %s" % EdgeScenery.GROUP
+	for vol in WorldRegistry.water_volumes:
+		if is_instance_valid(vol) and vol is WaterVolume3D and (vol as WaterVolume3D).edge_radius == EdgeMath.LIP_R:
+			return ""
+	return "no registered WaterVolume3D has edge_radius %.1f" % EdgeMath.LIP_R

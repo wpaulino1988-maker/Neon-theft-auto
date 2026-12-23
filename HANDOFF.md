@@ -2,6 +2,30 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
+## Resume here: Edge of the World (2026-12-22, on main)
+
+- **What it is:** the sea is a disc that ends in a waterfall at 2,400 m. Three joke signs, a bait shop, and three falls picked by your speed over the lip, then back to the jetty with a bill. Design and plan: `docs/superpowers/specs/2026-12-22-edge-of-the-world-design.md`, `docs/superpowers/plans/2026-12-22-edge-of-the-world.md`.
+- **Where things are:** numbers in `EdgeMath` (speeds, bill, current); the falls in `EdgeFallPath`; the stars and turtle in `EdgeFallStage`; what stands there in `EdgeScenery`; running it all in `EdgeModule` (`modules/edge/`).
+- **Models:** Will's set, prepared in Blender (one mesh each, the turtle's eyes and flippers on their own pivots), in `assets/props_world/edge_set/`; sources in `C:\Dev\Coastal-Models\Edge-of-the-World\Game`. Only on Will's PC until he runs `tools\sync_assets.cmd Push`. Without them the sea just ends and the falls still work.
+- **Do not break:** the game loads only `edge_set`. The originals are dozens of small meshes each and gave 518 `VkResult -10` errors on Medium (on Vulkan, before the move to Direct3D 12). A save made in mid-fall must put the player on the jetty. The water within 20 m of the bait shop has no current (`EdgeScenery.at_shop`), or it carries your boat off while you visit. Fast travel asks `EdgeModule.blocks_travel()` first.
+- **Triangles:** `EdgeScenery` switches off what the camera can't see, and all of it at street level within 100 m of the plaza (`perf_audit` counts every mesh that is on).
+- **Memory:** `perf_audit` measures about 990 MB of static memory with everything in. Will raised its limit from 1,000 MB to 3,000 MB (2026-12-22): the laptop has 32 GB.
+- **No triangle or model-count limits any more (Will, 2026-12-22):** frame rate decides, with `fps_gate`. `perf_audit` still prints both: 1,471,757 triangles, 1,148,118 of them vehicles, in 1,373 meshes. For comparison, Epic asks Fortnite creators to keep a large vehicle to 9,000 vertices. `fps_gate` measures downtown, midtown, the Estates and the edge of the world (the bait shop's deck, looking along the waterfall; skipped without the model files). The edge spot has only been checked without a window: no real frame rate yet.
+- **Checked:** `edge_of_world_audit`, `perf_audit`, `check.cmd` and the boat, dock, camera, save and police-on-water audits; all three falls filmed in the real window on Low by day and night and on Medium by day. Filmed again on Direct3D 12 on Medium by day (all three falls): 0 graphics errors.
+- **Fixed after a ten-helper review:**
+  - A save far out at sea (or at the shop) now loads on the jetty, not swimming without the boat.
+  - A new game or a load in mid-fall ends the fall and clears the bill.
+  - Small boats go when their own bow is over the lip.
+  - Near and far waterfall pieces swap at one distance.
+  - The sea is drawn to the lip when the models are missing.
+  - Abandoned aircraft past the lip are removed.
+  - A climb can't carry on after a fall.
+  - The bill is centred.
+  - The fishing rod is back when its model file is missing.
+- **Old test faults cleared up:** `transitions_audit` called dry ground exactly on the waterline wet, and `world_collision_audit` expected the speedboat, jetski and submarine to have no model. The tests were out of date, not the game.
+- **Known, left alone:** the sandbox trawler (22 m) sinks its bow and clips the waterfall at the lip.
+- **Not checked:** frame rate at the lip and in the fall (the laptop was busy), and Will hasn't played it. `assets/props_world/edge_of_world/` was a first import, now out of Git; its files are only in `C:\Dev\nta-edge` and nothing uses them.
+
 ## Renderer: Windows runs on Direct3D 12, plus two prop fixes (2026-12-22)
 
 - **Why Direct3D 12:** on Will's AMD iGPU (496 MB dedicated heap) Medium on Vulkan logged about 18,000 errors and ran at 1 to 6 FPS. Once that heap is full, Godot's Vulkan driver gives every buffer of 4 KB or less its own allocation and hits the 4,096 cap (`VkResult -10`), with over 14 GB of shared memory still free.
@@ -15,7 +39,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## Resume here: Coastal & Second-set model integration (2026-12-22, merged to `main`)
 
-- **Status:** Merged `feat/coastal-models-integration` (`84ca519`..`3d46dff`) into `main`. All **38 / 38 non-excluded models** (**76 GLBs**: 18 `Second-set` + 20 `Coastal`) are live via reversible `CoastalModelLibrary` (`ENABLED := true`, graceful procedural fallbacks when GLBs are absent). All 10 `Edge-of-the-World` models remain excluded (`skipped_excluded`), measured in the 48-row CSV only: [docs/coastal_models_triangle_comparison.csv](docs/coastal_models_triangle_comparison.csv).
+- **Status:** Merged `feat/coastal-models-integration` (`84ca519`..`3d46dff`) into `main`. All **38 / 38 non-excluded models** (**76 GLBs**: 18 `Second-set` + 20 `Coastal`) are live via reversible `CoastalModelLibrary` (`ENABLED := true`, graceful procedural fallbacks when GLBs are absent). The 10 `Edge-of-the-World` models are not part of this library (`skipped_excluded`, measured in the 48-row CSV only: [docs/coastal_models_triangle_comparison.csv](docs/coastal_models_triangle_comparison.csv)); the Edge loads its own prepared copies from `assets/props_world/edge_set/`.
 - **Approved Blender fixes (copies in `assets/coastal_models/`; `C:/Dev/Coastal-Models` untouched):**
   - `Start-gantry-far.glb`: restored 12t banner backing and offset checkers/text (`710t`) to eliminate z-fighting.
   - `Pier-section.glb` / `-far.glb`: trimmed duplicate `+Y` end pilings (`2,376n / 616f`, `-3,660t` across 10 bays).
@@ -42,10 +66,10 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## Resume here: PC session, now lead dev for driving, camera, boats and the demo (2026-12-22, 22:25Z)
 
-- **Done and on main:** the 10 m speedboat (Will's own look, 100 mph), boarding from the dock, Harbor Skiff and rowboat moored in place of the block jetski and Mini-Sub, a current near the end of the ocean. Sand and Service Bay wall: Will says "both look good".
+- **Done and on main:** the 10 m speedboat (Will's own look, 100 mph), boarding from the dock, Harbor Skiff and rowboat moored in place of the block jetski and Mini-Sub. (The current that held boats back at the end of the ocean gave way to the edge of the world, above.) Sand and Service Bay wall: Will says "both look good".
 - **Checked in the real window on Low:** board all three from the dock, drive, turn, dock (20 s), demo ending card, sea edge; about 140 FPS out there. Real saves untouched.
 - **In the middle of:** nothing. No uncommitted code.
-- **Waiting for Will:** how the boat feels at 100 mph (`HullForces.SPEEDBOAT_*`); whether the rowboat should be slower (it still does 45 mph); his "edge of the world" idea for the end of the sea (waterfall into the stars, joke signs, bait shop, rescue back to the jetty): only an idea, nothing built.
+- **Waiting for Will:** how the boat feels at 100 mph (`HullForces.SPEEDBOAT_*`); whether the rowboat should be slower (it still does 45 mph).
 - **Models:** Will is having the jet ski, mini-sub, street lamps, traffic lights, beach set, benches, bins, hydrants, trees and palms remade with another tool. Don't start on those; approved ones get hooked up here.
 - **Model files stay out of Git:** `assets/vehicles/boats/speedboat/body.glb` exists only on Will's PC until he syncs assets to Drive (`tools\sync_assets.cmd Push`). Its Blender build script is `C:\Dev\nta-speedboat\build_boat.py`.
 - The Offshore Trawler can't be moored: it is scaled to 22 m and floats 5 m under, tilted.
@@ -60,9 +84,9 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - Car reverse top speed: `CarVehicle.REVERSE_MAX_MPS` 8.33 (30 km/h, Will's pick).
 - Bikes: `core/vehicles/bike_vehicle.gd` `MAX_CORNER_ACCEL` 7.0, steer rates 14 and 10 in `apply_pawn_input`, `REVERSE_MAX_MPS` 4.0. Turn-in about 1 s (the lean), street bike 83 deg/s.
 - Driving camera: `core/camera/camera_rig.gd` exports `look_ahead_distance` 1.8, `fov_max_speed_mps` 55, `reverse_lookback_delay` 0.6; `core/camera/camera_chase_math.gd` `CHASE_YAW_STIFFNESS` 64, `MAX_SPEED_FOV_BOOST` 8. Boat chase distance: `WatercraftVehicle.get_telemetry()` `cam_dist` (length x 1.45, 14.5 m for the speedboat).
-- Boats: `core/vehicles/hull_forces.gd` `drive_profile()` (speedboat accel 5.2, top 44.7 m/s = 100 mph, reverse 5 m/s, rudder eases past 20 m/s (`RUDDER_FULL_TO`); the other small boats 6.5, 20; jetski 7.5, 24.3), the sea edge current `EDGE_M` / `EDGE_PULL`, `RUDDER_K` 5.2, `BOW_TRIM_DEG` 7, `BANK_SPEEDBOAT_DEG` 8, `DRAG_SIDE` 7; `WatercraftVehicle.SPEEDBOAT_FEEL_BOX` (the 6.2 m inertia the 10 m boat keeps, so it turns as before).
+- Boats: `core/vehicles/hull_forces.gd` `drive_profile()` (speedboat accel 5.2, top 44.7 m/s = 100 mph, reverse 5 m/s, rudder eases past 20 m/s (`RUDDER_FULL_TO`); the other small boats 6.5, 20; jetski 7.5, 24.3), the current at the edge of the world in `EdgeMath` (`DRIFT_MPS`, `CURRENT_M`), `RUDDER_K` 5.2, `BOW_TRIM_DEG` 7, `BANK_SPEEDBOAT_DEG` 8, `DRAG_SIDE` 7; `WatercraftVehicle.SPEEDBOAT_FEEL_BOX` (the 6.2 m inertia the 10 m boat keeps, so it turns as before).
 - Demo: `core/demo/demo_director.gd` `START_HOUR` 17.5, `DAY_SPEED_HOURS_PER_MIN` 0.08, `PEOPLE_DENSITY` 0.6, `TRAFFIC_DENSITY` 0.35, `CAR_KEY` "sports".
-- Checks to run after a change: `drive_feel_audit` (cars and bikes), `boat_feel_audit`, `dock_audit`, `starter_fleet_audit`, `vehicle_edge_audit`, `demo_slice_audit`, `demo_escape_audit`.
+- Checks to run after a change: `drive_feel_audit` (cars and bikes), `boat_feel_audit`, `dock_audit`, `starter_fleet_audit`, `vehicle_edge_audit`, `demo_slice_audit`, `demo_escape_audit`, `edge_of_world_audit` (boats, the sea, saves).
 
 
 **Last lead dev commit:** cb8e75a (sand colour, painted pit stops; 9618223 demo start 17:30; 613ec38 drive script; 0986612 beach wet band; c17d3c5 pit stop and car wash look; 6a4119e boulevard trees; 5592946 street trees; 80b2d2c plaza green seam; e155d4b kerb test, e42e8e8 car reverse cap). Before it: 358033c notes, 0c899a4 demo fixes, c4040cb bike reverse.
@@ -127,6 +151,7 @@ Everything from every branch is on `main`, including the independent review. The
 | Downtown street furniture (model step 1) | Every Downtown block: shelters, benches, bins, meters, bollards, ATMs, post boxes, drains, dumpsters, worksites, 8 parked cars. Low has no parked cars or service groups | No |
 | Solid trees and boulders | Trunks and boulders stop cars; the chase camera passes trunks | No |
 | Road fixes (2026-12-22, [plan](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3) | Coast roads end on dry land (Shipwreck Cove 194 m to 96 m); gas station and shop lots level with their road, driveways at most 12% (Lookout gas moved 44 m, 7 more stops 6-60 m); guard rails run up to junction mouths, junction pads railed, rail colliders solid from both sides. Gaps at openings 84 to 32 | No |
+| Edge of the World | The sea ends in a waterfall 2,400 m out: signs, a bait shop, three falls by speed, back at the jetty with a bill. See the top of this file | No |
 | Saves | Continues from the newest save, New Game in the pause menu, upgrades and job count per slot | No |
 | Review of `84301c1..304436a` | All nine findings fixed (`5e65a59`, `ed78e96`); `save_load_audit` covers the save ones | n/a |
 | Speed | Island build 7.5 s to 5.0 s headless with an identical world | n/a |
@@ -137,6 +162,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 
 - `tools\check.cmd` passed on 2026-12-22 after the last branch merge: 254 scripts and 93 scenes load, the game boots.
 - All 59 headless audits passed on the PC on 2026-12-22 with the walking, police and road branches in and the real art. The full suite takes about 16 minutes.
+- There are 89 audits now. The last full run, before the Edge of the World, passed 84 of 88.
 - Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken.
 - FPS, Low 1600x900, calm: 60/60/60 (Downtown, Midtown, Estates), but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen, so it is frame pacing, not a slow game.
 - FPS, Medium 1920x1080, police chase, 2026-12-22 on `4903090`, two runs each (Downtown/Midtown/Estates): new people behaviour on 52/55/56, off 49/54/54, so the people are not the cause of Midtown being under the older 50/60/55; that cause is still open. Low chase: 60/60/60. Medium is not expected to pass on this laptop; the stand-in rule is in LEAD_DEV.md.
@@ -182,6 +208,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 | Bikes | A gyro holds the bike up. The rider and body lean the real angle; physics lean stops at 25 degrees. L2 both brakes, Square rear only | `bike_dynamics.gd`, `bike_vehicle.gd` | `crash`, demo `Drive` |
 | Kerbs, jumps, landings | Kerbs thump, ramps launch at speed x slope. Tyre grip capped at 2.5x static load (a change in `addons/gevp/scripts/wheel.gd`, `tire_load_cap_ratio`, 0 = original) | `car_impact_response.gd`, `car_jump_dynamics.gd` | `crash`, `jump` |
 | Boats | Four float points on waves, strong sideways drag, rudder needs water flow. Hold Square (E) near a berth to auto-dock | `hull_forces.gd`, `water_waves.gd`, `boat_autodock.gd`, `boat_berth.gd` | `boat_feel`, `water_waves`, `dock` |
+| Edge of the World | The sea ends at 2,400 m. A current of up to 4 m/s draws slow boats out from 300 m before the lip. Outward speed picks the fall: under 22 mph, 22 to 85, 85 and up. Bill $50, then $25 more each time, up to $200 | `edge_math.gd` (numbers), `edge_fall_path.gd`, `edge_scenery.gd`, `modules/edge/edge_module.gd` | `edge_of_world` |
 | Planes | Momentum, lift, stall; F-22 and Spitfire loop and roll; airliners stop at 60 degrees bank. Takeoff must fit the 380 m runway | `flight_model.gd` (`PROFILES`), `flight_state.gd` | `flight_feel` |
 | Helicopter | Tilt to move with momentum, holds height | `helicopter_vehicle.gd` | `heli_feel` |
 | Getting in and out | Whole body checked at the exit; a save made while seated loads on dry ground | `seated_save_spot.gd`, `player_controller.gd` | `transitions`, `vehicle_exit` |
@@ -232,7 +259,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Police: get a star in the open, then drive off. Called-in cruisers now head for you instead of the empty crime scene, officers see you from 65 m and cruisers from 115 m.
    - Crossings: drive between two traffic cars, or let one box you in, and check your car is never thrown into the air.
    - Helicopter: sit in it on the pad without touching the stick. It stays put and takes off cleanly once you climb.
-   - South Beach jetty: the 10 m speedboat, Harbor Skiff and rowboat sit bow out to sea (the block jetski and Mini-Sub are only in the sandbox menu now). Board each from the dock with F, take the speedboat straight out: about 47 mph at 5 s, 76 mph at 10 s, 100 mph flat out, and a current holds boats 190 m short of the end of the sea.
+   - South Beach jetty: the 10 m speedboat, Harbor Skiff and rowboat sit bow out to sea (the block jetski and Mini-Sub are only in the sandbox menu now). Board each from the dock with F, take the speedboat straight out: about 47 mph at 5 s, 76 mph at 10 s, 100 mph flat out. The sea now ends in a waterfall: item 15.
    - Start point: New Game and a respawn put you on the sidewalk beside the Downtown avenue (about 9 m east of the old spot), not in its traffic.
    - Helicopter exit: start the rotor, get out, and check you lose no health. Walking into the tail rotor still knocks you down.
    - Roadside stops: drive into the Lookout gas station (near -610, -294) and two or three others. The forecourt sits flat on a concrete base, the driveway sides reach the ground, no boulder or tree stands on it, and no hillside shows inside the shop.
@@ -274,6 +301,14 @@ Feel and look numbers are named constants at the top of the file named here. Cha
    - Load a slot afterwards: the clock and your own people density come back.
    - **Pictures of the route:** `tools\look_review.cmd -Quality medium -Set demo` saves eight views along the route at 17:30, 17:54 and 18:18 (and sunset haze at 17:54) plus `overview.png`. Look for bare spots at the plaza and the avenue, the cars, and the Harbor and beach light. No Hilux or E30 should be parked in the demo.
    - **FPS with 60% people and 35% traffic:** one `tools\fps_gate.cmd -Police chase` on Medium and Low during the demo. If it misses 60, the demo's density comes down.
+
+15. **Edge of the World (new 2026-12-22):** pull, then open the project in the editor once (or run `tools\check.cmd`) so Godot picks up the new scripts (`EdgeModule`, `EdgeScenery` and others). Take the speedboat from the South Beach jetty and drive straight out to sea.
+   - Go over the edge at three speeds: under 22 mph, 22 to 85 mph, and flat out (85 mph or more). Each has its own fall, then you are back off the jetty in the same boat with a bill.
+   - From the second fall on, press interact to skip to the splash.
+   - Stop at the bait shop on the edge, get out and look round. Your boat should stay where you left it.
+   - Turn round after the last sign: the boat should still get away.
+   - Try it by day and by night.
+   - Tell us: can you read the signs at speed? Does it stutter at the edge or in the fall?
 
 ## 7. Decisions waiting for Will
 
@@ -324,7 +359,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 ## 9. Traps
 
-- **Graphics memory.** `VkResult error -10` means the driver refused memory: police and traffic cars lose their models and every frame logs errors. Keeping the city kit scene loaded while districts build caused it on Medium. Headless audits cannot see it and the visual test runs on Low, so run `fps_gate` on Medium after any change to loading or caching.
+- **Graphics memory.** `VkResult error -10` means the driver refused memory: police and traffic cars lose their models and every frame logs errors. Keeping the city kit scene loaded while districts build caused it on Medium. Headless audits cannot see it and the visual test runs on Low, so run `fps_gate` on Medium after any change to loading or caching. That was on Vulkan. On Direct3D 12 the same fault reads "Can't create buffer of size" or "CreateResource failed"; the FPS gate counts both.
 - **Real ground.** Measure with physics rays (`tests/ground_probe.gd`), never the height function; props passed that way while floating. Plaza tiles have no collider.
 - **The road carve comes last.** Anything laid beside a road must expect the ground to drop by `CARVE_DEPTH` afterwards.
 - **View distance.** Godot measures a batch's range from its middle, so a wide batch hides plants beside the player. Use `cell_size_for`.

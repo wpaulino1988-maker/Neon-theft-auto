@@ -27,6 +27,7 @@ terrain_seed = 4219
 [node name="OceanWaterVolume" type="Area3D" parent="."]
 script = ExtResource("4_water")
 volume_size = Vector3(5200, 30, 5200)
+edge_radius = 2400.0
 surface_y = 0.0
 water_color = Color(0.05, 0.28, 0.44, 0.88)
 render_surface = true

@@ -98,6 +98,7 @@ After Will's playtest: the model order above, then the remaining gameplay milest
 | 08 | Police and world reactions | **Part built**: witnesses, search, roadblocks, box-in and PIT; reactions with memory is Task 3.3 | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
 | V1 | Voice NPCs, radio and staff (Will's bundles) | **On main, awaiting PC** | Voice bundle with Will's four changes `93c34ec`, v3 `21684a9`, 6-station radio `d1c45a1`, staff `ca59ff5`; audits voice 75, radio 23, staff 29, police_pursuit 21 |
 | W1 | Weather performance (Will's patch) | **On main, awaiting PC** | `9751aef`, weather_perf 21; GPU gain needs the PC |
+| E1 | Edge of the World: the sea ends in a waterfall, three falls by speed, a rescue bill (Will's idea) | **Built** (2026-12-22), awaiting Will's play | `edge_of_world_audit`; frame rate at the lip not measured |
 | 09 | Environment | Pending | Smooth weather transitions, wet materials and sound, wildlife, day/night routines and persistent consequences |
 | 10 | Integrated gameplay | Pending | Complete the playtest above, including economy, jobs, pursuit and garage progression |
 
@@ -121,7 +122,7 @@ After Will's playtest: the model order above, then the remaining gameplay milest
   - `demo_audit`: `Roads` **111,000/111,000** (0 errors, 0 leaks); `Vehicles` **826/826** (0 errors, 0 leaks).
   - `visual_test.cmd` (full, 20 shots): **20/20 ALL PASS**, `0` warnings, `0` errors, `0` orphans (`LUMA ratio=0.62`, `mclaren_f1` `moved=4.0m / 10.0m/s`, sand shadow-acne rings gone, river water glint smoothed).
 - **Major cuts landed:** `SHADOW_ORTHOGONAL` (`95 m`, `bias=0.08/2.0`), `1024` directional shadow atlas, `512` positional atlas, `scaling_3d_scale=0.65` (native 2D HUD), `mesh_lod_threshold=3.0`, heavy post-fx & `ShaderPrewarmer` off on Low; fixed 4× district-local quadrant split (`round()` @ `384 m`); batched `260` `_RoadsideStops` boxes into `~19` shadow-free MultiMeshes; adaptive terrain LOD (`204.8k → ~63.5k` tris, Low `cast_shadow=OFF`); landmarks `111 → 4` shadow casters; CW-outward `ArrayOccluder3D` cores; single shadow caster per vehicle/player/NPC; Low sub-mesh/wheel culling + `lod_bias=0.5`; `mclaren_f1_1993` dead-clutch launch fixed; 10 Hz interaction scan & phase-change-only 10 Hz intersections; `v_cam_dist` distance-LOD shaders (`pow=0`), `fwidth()`-AA anti-moiré roads & Fresnel glass, real-world district facade palettes.
-- **Note:** `project.godot` remains 100% on Windows PC **Forward+** (A/B benchmark confirmed Forward+ beat Godot's lighter Vulkan backend by `1.67–1.99 ms` GPU and `63–68` fewer draw calls).
+- **Note:** `project.godot` remains 100% on Windows PC **Forward+** (A/B benchmark confirmed Forward+ beat Godot's lighter Vulkan backend by `1.67–1.99 ms` GPU and `63–68` fewer draw calls). Since 2026-12-22 Forward+ runs on Direct3D 12 on Windows; this benchmark was on Vulkan.
 
 ## Remaining work (detailed)
 

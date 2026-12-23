@@ -151,7 +151,7 @@ func _rebuild_teleports() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var raw_pos: Vector3 = (poi.get("pos", Vector3.ZERO) as Vector3) + Vector3(0.0, 2.0, 14.0)
 		if btn.pressed.connect(func() -> void:
-			if GameSession.active_pawn != null:
+			if GameSession.active_pawn != null and not EdgeModule.blocks_travel():
 				var safe_pos: Vector3 = WorldRegistry.find_safe_ground_point(Vector2(raw_pos.x, raw_pos.z))
 				GameSession.active_pawn.global_position = safe_pos
 				toggle(false)

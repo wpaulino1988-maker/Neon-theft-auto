@@ -32,3 +32,5 @@ hero_poi	speed_shop_outlaws	Tein Speed Shop	airfield	-604,2,420	yaw=0	cat=garage
 landmark	horizon_motorsport_park	Horizon Motorsport Park	airfield	-560,2.15,210	rx=92m,rz=58m	checkpoints=8	modules/racing/racing_module.gd
 landmark	coastal_ring_highway	Coastal Ring Highway	all	0,1.5,0	rx=740m,rz=700m	width=16m;loop=true	core/world/base_island_world.gd
 landmark	river_bridges	Three Arched River Bridges	west_east	-290,8.7,0	z=-360,0,360	width=14m;span=270m	core/world/base_island_world.gd
+landmark	edge_of_the_world	Edge of the World	all	0,0,0	rad=2400m	signs=24;waterfall_pieces=36	core/world/edge_scenery.gd
+landmark	last_chance_bait	Last Chance Bait & Tackle	all	441,0,2358	yaw=180	calm_water=20m	core/world/edge_scenery.gd

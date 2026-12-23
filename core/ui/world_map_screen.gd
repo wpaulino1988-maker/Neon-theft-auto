@@ -96,6 +96,8 @@ func _on_map_input(event: InputEvent) -> void:
 			GameSession.notify("Waypoint set at (%.0f, %.0f)" % [wp.x, wp.z], 2.4, "info")
 			_map_canvas.queue_redraw()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			if EdgeModule.blocks_travel():
+				return
 			var dest := _screen_to_world(event.position)
 			dest = WorldRegistry.find_safe_ground_point(Vector2(dest.x, dest.z))
 			if GameSession.active_pawn != null:

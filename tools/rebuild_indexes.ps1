@@ -226,6 +226,8 @@ foreach ($wn in $worldParsed.nodes) {
 $worldRows.Add("landmark`thorizon_motorsport_park`tHorizon Motorsport Park`tairfield`t-560,2.15,210`trx=92m,rz=58m`tcheckpoints=8`tmodules/racing/racing_module.gd")
 $worldRows.Add("landmark`tcoastal_ring_highway`tCoastal Ring Highway`tall`t0,1.5,0`trx=740m,rz=700m`twidth=16m;loop=true`tcore/world/base_island_world.gd")
 $worldRows.Add("landmark`triver_bridges`tThree Arched River Bridges`twest_east`t-290,8.7,0`tz=-360,0,360`twidth=14m;span=270m`tcore/world/base_island_world.gd")
+$worldRows.Add("landmark`tedge_of_the_world`tEdge of the World`tall`t0,0,0`trad=2400m`tsigns=24;waterfall_pieces=36`tcore/world/edge_scenery.gd")
+$worldRows.Add("landmark`tlast_chance_bait`tLast Chance Bait & Tackle`tall`t441,0,2358`tyaw=180`tcalm_water=20m`tcore/world/edge_scenery.gd")
 
 [System.IO.File]::WriteAllLines((Join-Path $script:RepoRoot "WORLD_INDEX.tsv"), $worldRows, $utf8NoBom)
 

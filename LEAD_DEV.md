@@ -11,7 +11,7 @@ Owner: **Will**. Lead developer: **Claude** (appointed by Will on 2026-12-19). E
 
 ## Rules for every agent
 
-- **No new features (Will, 2026-12-22):** "No do not want to add anything else to the game just improving what we have". Fix and polish what exists; never propose new content, jobs, modes or areas.
+- **No new features (Will, 2026-12-22):** "No do not want to add anything else to the game just improving what we have". Fix and polish what exists; never propose new content, jobs, modes or areas. One exception, his own idea, asked for the same day: the Edge of the World (HANDOFF.md).
 1. **One version, on `main`** (Will, 2026-12-20). No new branches. `git pull --rebase` before every push: the cloud session codes and runs headless Godot; the PC session only runs what needs the GPU, the game window or the art files.
 2. **Nothing is "done" until Will has run it on his PC.** This repo's checks need Windows + GPU + the binary assets (not in Git). Say clearly what you could not run.
 3. **Track every request.** Anything Will asks for (including sound, assets, polish) goes in the open list below the moment he asks, and stays until he confirms it works. Untracked requests are how the sound packs got lost.
@@ -85,7 +85,7 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 - The pause menu has New Game (asks twice). It saves the current game, starts from nothing in an empty slot and never replaces a save. Upgrades and job count belong to a save slot now.
 - Trees and boulders are solid. The chase camera passes tree trunks.
 - Crashes damage cars and bikes, as they already did boats and planes.
-- `perf_audit` limits: 480,000 triangles for the world without vehicles, 1,500,000 with them, 1,000 MB.
+- No triangle or model-count limits (Will, 2026-12-22: "lets remove the limit and we will use FPS"). `perf_audit` still prints both and fails only over 3,000 MB of memory. After adding models, run `tools\fps_gate.cmd` on Medium with nothing else running: every spot must average 55 FPS or more with a 95th-percentile frame of 20 ms or less.
 - Ultra High is chosen by hand only; Auto still picks Low or Medium.
 
 
@@ -114,5 +114,6 @@ All of these are on main. Each stays here until Will confirms that it works.
 | Police reactions, roadblocks, box-in, PIT, search | Awaiting his drive |
 | Weather performance patch | Awaiting a GPU measurement |
 | NPC behavior plan: crossings, routines and shop hours, witnesses, drivers, walker lines, personal space | Built 2026-12-22 with his picks 1-8. Awaiting his corner test (HANDOFF.md section 6, item 10) and an FPS gate |
+| Edge of the World (his idea) | Built 2026-12-22. Awaiting his play (HANDOFF.md section 6, item 15) and a frame-rate check at the lip |
 | Fish turning ripples (his idea) | Not started |
 | His Gemini chat for the lead dev | Not read: the share link could not be opened. Paste the text or save it as a file |

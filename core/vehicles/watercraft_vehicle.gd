@@ -32,9 +32,9 @@ const SPEEDBOAT_SIZE := Vector3(2.4, 1.25, 10.0)
 ## The old hull, whose inertia the new one keeps so it turns and pitches as before.
 const SPEEDBOAT_FEEL_BOX := Vector3(2.4, 1.25, 6.2)
 var _last_throttle := 0.0
-var _edge_told := false
 ## Hold-to-dock (Will, 2026-12-21): the berth on offer, the run under way, and moored.
 var moored := false
+var falling := false # off the edge of the world
 var _dock_offer: Dictionary = {}
 var _dock_plan: Dictionary = {}
 var _dock_phase := ""
@@ -175,6 +175,22 @@ func hull_gap(from: Vector3) -> float:
 	var p := global_transform.affine_inverse() * from
 	return Vector2(maxf(absf(p.x) - _size_m.x * 0.5, 0.0), maxf(absf(p.z) - _size_m.z * 0.5, 0.0)).length()
 
+## Going off the edge of the world (EdgeModule moves the boat): out of the water's hands, unhurt,
+## then set down still.
+func set_falling(on: bool) -> void:
+	falling = on
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = on
+	moored = false
+	_dock_plan = {}
+	_dock_offer = {}
+	_last_throttle = 0.0
+	_last_steer = 0.0
+	_prev_hspeed = 0.0
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	sleeping = false
+
 func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
@@ -182,7 +198,7 @@ func repair_full() -> void:
 	VehicleSpawner.unscorch(self)
 
 func take_damage(amount: float) -> void:
-	if wrecked:
+	if wrecked or falling:
 		return
 	sleeping = false
 	hp = maxf(0.0, hp - amount)
@@ -222,7 +238,7 @@ func get_telemetry() -> Dictionary:
 	}
 
 func _physics_process(_delta: float) -> void:
-	if GameSession.paused or not GameSession.started:
+	if GameSession.paused or not GameSession.started or falling:
 		return
 	if (driver == null or wrecked) and sleeping:
 		return
@@ -302,19 +318,16 @@ func _apply_hull_forces(draft: float) -> void:
 				else:
 					_aground_stern += 1
 	var v_local := b.inverse() * linear_velocity
+	var v_water := v_local # speed through the water, which moves near the edge of the world
+	var sea := WorldRegistry.get_water_surface_at(global_position).get("volume") as WaterVolume3D
+	if sea != null and sea.edge_radius > 0.0 and not EdgeScenery.at_shop(global_position):
+		v_water -= b.inverse() * EdgeMath.lip_current(global_position - sea.global_position, sea.edge_radius, linear_velocity)
 	if not _dock_plan.is_empty():
+		v_water = Vector3.ZERO
 		v_local = Vector3.ZERO # the docking autopilot sets the speed itself
 	var profile := HullForces.drive_profile(model_id, craft_kind)
-	var drag := HullForces.drag_local(v_local, HullForces.fwd_drag_k(profile), float(profile.get("linear_to", INF))) * mass
+	var drag := HullForces.drag_local(v_water, HullForces.fwd_drag_k(profile), float(profile.get("linear_to", INF))) * mass
 	apply_central_force(b * drag)
-	var sea := WorldRegistry.get_water_surface_at(global_position).get("volume") as WaterVolume3D
-	if sea != null and minf(sea.volume_size.x, sea.volume_size.z) > 4000.0: # the open ocean only
-		var push := HullForces.edge_current(global_position - sea.global_position, sea.volume_size * 0.5, linear_velocity)
-		if push != Vector3.ZERO:
-			apply_central_force(push * mass)
-			if not _edge_told and driver != null and driver == GameSession.player:
-				GameSession.notify("The current is too strong to go further out.", 3.5, "info")
-		_edge_told = push != Vector3.ZERO
 	var aground := _aground_bow + _aground_stern
 	if aground > 0:
 		# The hull grinds on the bottom: it slows hard and stops (Task 1.10).
@@ -338,7 +351,7 @@ func _apply_hull_forces(draft: float) -> void:
 		apply_torque(HullForces.bank_torque(b, angular_velocity, bank, mass, _size_m))
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
-	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked or falling:
 		return
 	var profile := HullForces.drive_profile(model_id, craft_kind)
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id, craft_kind), clampf(linear_velocity.length() / maxf(22.0, float(profile["top"])), 0.1, 1.0), 0.0)
