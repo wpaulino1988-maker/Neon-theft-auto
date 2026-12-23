@@ -28,9 +28,13 @@ const SIM_FPS := 60 # at the usual 30 the puffs leave in clumps at speed
 
 var _vehicle: Node3D = null
 var _atmosphere: Node = null
+var _weather_director: Node = null
+var _weather_searched: bool = false
 var _gs: Node = null
 var _terrain: IslandTerrain3D = null
 var _terrain_searched: bool = false
+var _ground_ray: PhysicsRayQueryParameters3D = null
+var _ground_exclude: Array[RID] = []
 
 var _spray_left: GPUParticles3D = null
 var _spray_right: GPUParticles3D = null
@@ -44,6 +48,8 @@ var _dust_mat_r: ParticleProcessMaterial = null
 
 var _smoke_left: GPUParticles3D = null
 var _smoke_right: GPUParticles3D = null
+var _smoke_mat_l: ParticleProcessMaterial = null
+var _smoke_mat_r: ParticleProcessMaterial = null
 var _nitro_flame: GPUParticles3D = null
 var _nitro_mat: ParticleProcessMaterial = null
 var water_spray: WheelWaterSpray = null
@@ -104,8 +110,10 @@ func _setup_emitters() -> void:
 
 	# Drift tire smoke emitters
 	var smoke_quad := make_puff_quad(_get_soft_puff_tex(), TYRE_SMOKE_COLOR, 0.96)
-	_smoke_left = _make_gpu_emitter("DriftSmokeLeft", TYRE_SMOKE_PUFFS, 1.15, _make_smoke_proc_mat(), smoke_quad)
-	_smoke_right = _make_gpu_emitter("DriftSmokeRight", TYRE_SMOKE_PUFFS, 1.15, _make_smoke_proc_mat(), smoke_quad)
+	_smoke_mat_l = _make_smoke_proc_mat()
+	_smoke_mat_r = _make_smoke_proc_mat()
+	_smoke_left = _make_gpu_emitter("DriftSmokeLeft", TYRE_SMOKE_PUFFS, 1.15, _smoke_mat_l, smoke_quad)
+	_smoke_right = _make_gpu_emitter("DriftSmokeRight", TYRE_SMOKE_PUFFS, 1.15, _smoke_mat_r, smoke_quad)
 
 	# Nitrous exhaust flame burst emitter
 	var nitro_quad := QuadMesh.new()
@@ -315,24 +323,41 @@ func _process(delta: float) -> void:
 	var back_dir := -target.global_transform.basis.z * fs
 	back_dir.y = 0.0
 	back_dir = back_dir.normalized() if back_dir.length_squared() > 0.001 else Vector3.BACK
+	var right_dir := target.global_transform.basis.x
+	right_dir.y = 0.0
+	right_dir = right_dir.normalized() if right_dir.length_squared() > 0.001 else Vector3.RIGHT
 
 	var wind_vel := Vector3(3.0, 0.0, 1.5)
-	var wd := get_node_or_null("../WeatherDirector")
-	if wd != null and wd.has_method("get_wind_velocity"):
-		wind_vel = wd.call("get_wind_velocity") as Vector3
+	if not _weather_searched:
+		_weather_searched = true
+		_weather_director = get_node_or_null("../WeatherDirector")
+	if _weather_director != null and is_instance_valid(_weather_director) and _weather_director.has_method("get_wind_velocity"):
+		wind_vel = _weather_director.call("get_wind_velocity") as Vector3
+
+	var lat_vel := 0.0
+	var lat_slip := 0.0
+	var hb_on := false
+	if target is RigidBody3D:
+		var lv := target.global_transform.basis.inverse() * (target as RigidBody3D).linear_velocity
+		lat_vel = lv.x
+		lat_slip = absf(lv.x)
+		hb_on = target.get("_handbrake") == true
+	var slip_frac := clampf(lat_slip / 12.0, 0.0, 1.0)
+	var wet_damp := lerpf(1.0, 0.45, clampf((wetness - 0.35) / 0.65, 0.0, 1.0))
 
 	# Standing in shallow water the wheels throw water: no dust, road spray or tyre smoke.
 	var in_water := water_spray.follow(target)
 	var is_asphalt := surface == "asphalt" and not in_water
 	var is_offroad := (surface == "offroad" or surface == "gravel" or surface == "sand") and not in_water
 
-	if grounded and is_asphalt and wetness > 0.3 and speed > 6.0:
-		var ratio := clampf((speed - 6.0) / 30.0, 0.0, 1.0) * wetness
-		var spray_dir := (back_dir + Vector3(0.0, 0.36, 0.0)).normalized()
+	if grounded and is_asphalt and wetness > 0.2 and speed > 4.5:
+		var wet_t := clampf((wetness - 0.2) / 0.8, 0.0, 1.0)
+		var ratio := clampf(((speed - 4.5) / 28.0 + slip_frac * 0.35) * (0.25 + 0.75 * wet_t), 0.0, 1.0)
+		var spray_dir := (back_dir + Vector3(0.0, 0.38, 0.0) - right_dir * clampf(lat_vel / 18.0, -0.35, 0.35)).normalized()
 		for pm: ParticleProcessMaterial in [_spray_mat_l, _spray_mat_r]:
 			pm.direction = spray_dir
-			pm.initial_velocity_min = lerpf(3.0, 8.5, ratio)
-			pm.initial_velocity_max = lerpf(5.5, 13.0, ratio)
+			pm.initial_velocity_min = lerpf(2.8, 8.8, ratio)
+			pm.initial_velocity_max = lerpf(5.2, 13.5, ratio)
 			pm.gravity = Vector3(wind_vel.x * 0.25, -4.5, wind_vel.z * 0.25)
 		_spray_left.amount_ratio = ratio
 		_spray_right.amount_ratio = ratio
@@ -344,11 +369,13 @@ func _process(delta: float) -> void:
 		_spray_left.amount_ratio = 0.0
 		_spray_right.amount_ratio = 0.0
 
-	if grounded and is_offroad and speed > 4.0:
-		var ratio := clampf((speed - 4.0) / 24.0, 0.0, 1.0)
-		var dust_dir := (back_dir + Vector3(0.0, 0.32, 0.0)).normalized()
+	if grounded and is_offroad and speed > 3.5:
+		var ratio := clampf(((speed - 3.5) / 22.0 + slip_frac * 0.55) * wet_damp, 0.0, 1.0)
+		var dust_dir := (back_dir + Vector3(0.0, 0.34, 0.0) - right_dir * clampf(lat_vel / 16.0, -0.45, 0.45)).normalized()
 		for pm: ParticleProcessMaterial in [_dust_mat_l, _dust_mat_r]:
 			pm.direction = dust_dir
+			pm.initial_velocity_min = lerpf(1.6, 4.2, ratio)
+			pm.initial_velocity_max = lerpf(3.4, 7.2, ratio)
 			pm.gravity = Vector3(wind_vel.x * 0.45, 0.4, wind_vel.z * 0.45)
 		_dust_left.amount_ratio = ratio
 		_dust_right.amount_ratio = ratio
@@ -361,18 +388,20 @@ func _process(delta: float) -> void:
 		_dust_right.amount_ratio = 0.0
 
 	# Drift tire smoke when sliding laterally on asphalt or handbraking at speed
-	var lat_slip := 0.0
-	var hb_on := false
-	if target is RigidBody3D:
-		var lv := target.global_transform.basis.inverse() * (target as RigidBody3D).linear_velocity
-		lat_slip = absf(lv.x)
-		hb_on = target.get("_handbrake") == true
-	if grounded and is_asphalt and speed > 6.0 and (lat_slip > 3.2 or hb_on):
-		var s_ratio := clampf(maxf((lat_slip - 2.8) / 10.0, 0.65 if hb_on else 0.0), 0.0, 1.0)
+	var dry_share := lerpf(1.0, 0.35, clampf((wetness - 0.25) / 0.75, 0.0, 1.0))
+	if grounded and is_asphalt and speed > 5.0 and (lat_slip > 2.6 or hb_on):
+		var raw_s := clampf(maxf((lat_slip - 2.4) / 9.5, 0.70 if hb_on else 0.0), 0.0, 1.0)
+		var s_ratio := raw_s * dry_share
+		var smoke_dir := (back_dir * 0.75 + Vector3(0.0, 0.58, 0.0) - right_dir * clampf(lat_vel / 14.0, -0.5, 0.5)).normalized()
+		for pm: ParticleProcessMaterial in [_smoke_mat_l, _smoke_mat_r]:
+			pm.direction = smoke_dir
+			pm.initial_velocity_min = lerpf(1.2, 3.0, raw_s)
+			pm.initial_velocity_max = lerpf(2.4, 5.2, raw_s)
+			pm.gravity = Vector3(wind_vel.x * 0.35, 0.75, wind_vel.z * 0.35)
 		_smoke_left.amount_ratio = s_ratio
 		_smoke_right.amount_ratio = s_ratio
-		_smoke_left.emitting = true
-		_smoke_right.emitting = true
+		_smoke_left.emitting = s_ratio > 0.03
+		_smoke_right.emitting = s_ratio > 0.03
 	else:
 		_smoke_left.emitting = false
 		_smoke_right.emitting = false
@@ -419,15 +448,22 @@ func _sample_ground_surface(target: Node3D, pos: Vector3) -> Dictionary:
 	if w3d == null or w3d.direct_space_state == null:
 		return {"grounded": false, "surface": "asphalt"}
 	var origin := pos + Vector3(0.0, 0.6, 0.0)
-	var query := PhysicsRayQueryParameters3D.create(
-		origin,
-		origin + Vector3(0.0, -ground_ray_length, 0.0),
-		PhysicsLayers.WORLD_SOLID
-	)
-	query.collide_with_areas = false
+	if _ground_ray == null:
+		_ground_ray = PhysicsRayQueryParameters3D.new()
+		_ground_ray.collision_mask = PhysicsLayers.WORLD_SOLID
+		_ground_ray.collide_with_areas = false
+	_ground_ray.from = origin
+	_ground_ray.to = origin + Vector3(0.0, -ground_ray_length, 0.0)
 	if target is CollisionObject3D:
-		query.exclude = [(target as CollisionObject3D).get_rid()]
-	var hit := w3d.direct_space_state.intersect_ray(query)
+		var rid := (target as CollisionObject3D).get_rid()
+		if _ground_exclude.size() != 1 or _ground_exclude[0] != rid:
+			_ground_exclude.clear()
+			_ground_exclude.append(rid)
+			_ground_ray.exclude = _ground_exclude
+	elif not _ground_exclude.is_empty():
+		_ground_exclude.clear()
+		_ground_ray.exclude = _ground_exclude
+	var hit := w3d.direct_space_state.intersect_ray(_ground_ray)
 	if hit.is_empty():
 		return {"grounded": false, "surface": "asphalt"}
 	var hit_pos: Vector3 = hit.get("position", pos) as Vector3

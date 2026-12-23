@@ -482,9 +482,16 @@ func _fire_weapon(w: Dictionary, player_node: PlayerController) -> void:
 		elif GameSession.camera_rig is CameraRig and (GameSession.camera_rig as CameraRig).first_person:
 			_trigger_fp_muzzle_flash(muzzle_prof)
 	player_node.lock_combat_facing(0.85)
-	if GameSession.camera_rig is CameraRig:
-		(GameSession.camera_rig as CameraRig).add_shake(0.28 if w.has("blast_radius") else 0.1)
-	_recoil_z = minf(0.14, _recoil_z + (0.09 if w.has("blast_radius") else 0.045))
+	var rec := _recoil_for_weapon(w)
+	var is_aiming := Input.is_action_pressed("aim")
+	var aim_mult := 0.75 if is_aiming else 1.0
+	if GameSession.camera_rig != null:
+		var rig_node: Node3D = GameSession.camera_rig
+		if rig_node.has_method("add_recoil"):
+			rig_node.call("add_recoil", rec.x * aim_mult, randf_range(-rec.y, rec.y) * aim_mult)
+		if rec.z > 0.0 and rig_node.has_method("shake_to"):
+			rig_node.call("shake_to", rec.z)
+	_recoil_z = minf(0.14, _recoil_z + (0.09 if w.has("blast_radius") else (0.065 if rec.x >= 1.5 else 0.042)))
 
 	var cam: Camera3D = (GameSession.camera_rig as CameraRig).get_camera() if (GameSession.camera_rig is CameraRig) else null
 	if cam == null:
@@ -592,8 +599,57 @@ func _step_projectiles(delta: float) -> void:
 		else:
 			n.global_position = next_pos
 
+static func _recoil_for_weapon(w: Dictionary) -> Vector3:
+	# Returns (up_deg, side_max_deg, min_shake_trauma) per weapon category.
+	var wid := str(w.get("id", "fists"))
+	if wid == "fists":
+		return Vector3(0.30, 0.25, 0.08)
+	if wid == "frag_grenade":
+		return Vector3(0.35, 0.0, 0.0)
+	var wcls := str(w.get("class", ""))
+	var cat := str(w.get("slot_category", "sidearms"))
+	var cal := str(w.get("caliber_id", ""))
+	match wcls:
+		"firearms_pistols_iconic_modern", "firearms_pistols_historic_classics":
+			return Vector3(0.85, 0.18, 0.08)
+		"firearms_revolvers_magnums", "firearms_western_blackpowder":
+			return Vector3(1.65, 0.28, 0.16)
+		"firearms_machine_pistols_compact", "firearms_smgs_tactical_pdw", "firearms_wwii_smgs_lmgs":
+			return Vector3(0.48, 0.32, 0.07)
+		"firearms_shotguns_tactical_pump", "firearms_shotguns_exotic_sporting":
+			return Vector3(2.10, 0.45, 0.22)
+		"firearms_rifles_assault_iconic", "firearms_bullpups_modern_rifles":
+			return Vector3(0.78, 0.28, 0.10)
+		"firearms_wwii_rifles_bolts":
+			return Vector3(1.55, 0.20, 0.16)
+		"firearms_battle_rifles_dmrs":
+			return Vector3(1.25, 0.24, 0.14)
+		"firearms_snipers_modern_heavy":
+			var heavy := "50" in cal or "408" in cal
+			return Vector3(2.35 if heavy else 1.90, 0.22, 0.24 if heavy else 0.20)
+		"firearms_lmgs_heavy_machineguns":
+			return Vector3(0.62, 0.42, 0.11)
+		"firearms_launchers_heavy_ordnance":
+			return Vector3(1.80, 0.20, 0.32)
+	match cat:
+		"shotguns":
+			return Vector3(2.10, 0.45, 0.22)
+		"rifles":
+			return Vector3(0.78, 0.28, 0.10)
+		"smgs":
+			return Vector3(0.48, 0.32, 0.07)
+		"snipers":
+			return Vector3(1.90, 0.22, 0.20)
+		"heavy":
+			return Vector3(0.62, 0.42, 0.11)
+		"ordnance":
+			return Vector3(1.80, 0.20, 0.32)
+	return Vector3(0.85, 0.18, 0.08)
+
 func _do_explosion(center: Vector3, radius: float, damage: float) -> void:
 	AudioManager.play_explode()
+	if GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_blast"):
+		GameSession.camera_rig.call("add_blast", center, radius)
 	var space := get_world_3d().direct_space_state
 	if _explosion_sphere == null:
 		_explosion_sphere = SphereShape3D.new()

@@ -90,5 +90,113 @@ func _set_near_details_active(active: bool) -> void:
 	_near_root = Node3D.new()
 	_near_root.name = "_NearDetails"
 	_built_root.add_child(_near_root)
-	VehicleVisuals.spawn_parked_bike(_near_root, "motorcycle_street", Vector3(-9.0, 0.0, 12.6), 0.25, 6.0, 180.0)
-	VehicleVisuals.spawn_parked_bike(_near_root, "jawa_custom_bike", Vector3(-9.0, 0.35, -5.0), 0.08, 6.0, 180.0)
+	var bike_a := VehicleVisuals.spawn_parked_bike(_near_root, "motorcycle_street", Vector3(-9.0, 0.0, 12.6), 0.25, 6.0, 180.0)
+	if bike_a != null:
+		_merge_parked_bike_visuals(bike_a)
+	var bike_b := VehicleVisuals.spawn_parked_bike(_near_root, "jawa_custom_bike", Vector3(-9.0, 0.35, -5.0), 0.08, 6.0, 180.0)
+	if bike_b != null:
+		_merge_parked_bike_visuals(bike_b)
+
+## Merges static same-material child meshes inside a parked bike's BodyVisual while
+## keeping visibility ranges (margin = 0.0), shadow casting, materials, and colliders intact.
+static func _merge_parked_bike_visuals(holder: Node3D) -> int:
+	var vis := holder.get_node_or_null("BodyVisual") as Node3D
+	if vis == null:
+		return 0
+	var inv: Transform3D = vis.global_transform.affine_inverse()
+	var groups: Dictionary = {}
+	var stack: Array[Node] = []
+	for c in vis.get_children():
+		stack.append(c)
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.get_script() != null or n.is_in_group(&"no_mesh_merge"):
+			continue
+		if n is Node3D and not (n as Node3D).visible:
+			continue
+		if n is MeshInstance3D:
+			_collect_bike_mesh(n as MeshInstance3D, inv, groups)
+		for c in n.get_children():
+			stack.append(c)
+	var saved := 0
+	var idx := 0
+	var to_free: Array[MeshInstance3D] = []
+	for key: Variant in groups.keys():
+		var g: Dictionary = groups[key]
+		var items: Array = g["items"]
+		if items.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		for it: Array in items:
+			st.append_from(it[0] as Mesh, int(it[1]), it[2] as Transform3D)
+		var merged: ArrayMesh = st.commit()
+		if merged == null or merged.get_surface_count() != 1:
+			continue
+		merged.surface_set_material(0, g["mat"] as Material)
+		var mi := MeshInstance3D.new()
+		mi.name = "MergedBike_%d" % idx
+		idx += 1
+		mi.mesh = merged
+		mi.cast_shadow = g["shadow"] as GeometryInstance3D.ShadowCastingSetting
+		mi.layers = int(g["layers"])
+		mi.gi_mode = g["gi"] as GeometryInstance3D.GIMode
+		mi.visibility_range_begin = float(g["vis_begin"])
+		mi.visibility_range_end = float(g["vis_end"])
+		mi.visibility_range_begin_margin = 0.0
+		mi.visibility_range_end_margin = 0.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		vis.add_child(mi)
+		saved += items.size() - 1
+		for it: Array in items:
+			var orig := instance_from_id(int(it[3])) as MeshInstance3D
+			if orig != null and not to_free.has(orig):
+				to_free.append(orig)
+	for orig in to_free:
+		if is_instance_valid(orig) and orig.get_parent() != null:
+			orig.get_parent().remove_child(orig)
+			orig.free()
+	return saved
+
+static func _collect_bike_mesh(mi: MeshInstance3D, inv: Transform3D, groups: Dictionary) -> void:
+	var mesh: Mesh = mi.mesh
+	if mesh == null or mesh.get_surface_count() != 1 or mi.get_child_count() > 0 or mi.skin != null:
+		return
+	if not (mesh is PrimitiveMesh or mesh is ArrayMesh):
+		return
+	if mi.transparency > 0.0 or mi.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED:
+		return
+	if mesh is ArrayMesh and ((mesh as ArrayMesh).get_blend_shape_count() > 0 or (mesh as ArrayMesh).surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES):
+		return
+	var mat: Material = mi.material_override
+	if mat == null:
+		mat = mi.get_surface_override_material(0)
+	if mat == null:
+		mat = mesh.surface_get_material(0)
+	if not (mat is BaseMaterial3D):
+		return
+	var bm := mat as BaseMaterial3D
+	if bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or bm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
+		return
+	if (bm.uv1_triplanar and not bm.uv1_world_triplanar) or (bm.uv2_triplanar and not bm.uv2_world_triplanar):
+		return
+	if bm.next_pass != null or bm.grow or bm.use_particle_trails or bm.use_point_size:
+		return
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var fmt := 0
+	for ai: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+		if arrays[ai] != null:
+			fmt |= 1 << ai
+	var vb := int(round(mi.visibility_range_begin * 10.0))
+	var ve := int(round(mi.visibility_range_end * 10.0))
+	var key := "%d|%d|%d|%d|%d|%d|%d" % [mat.get_instance_id(), int(mi.cast_shadow), mi.layers, int(mi.gi_mode), vb, ve, fmt]
+	if not groups.has(key):
+		groups[key] = {
+			"mat": mat,
+			"shadow": mi.cast_shadow,
+			"layers": mi.layers,
+			"gi": mi.gi_mode,
+			"vis_begin": mi.visibility_range_begin,
+			"vis_end": mi.visibility_range_end,
+			"items": [],
+		}
+	(groups[key]["items"] as Array).append([mesh, 0, inv * mi.global_transform, mi.get_instance_id()])

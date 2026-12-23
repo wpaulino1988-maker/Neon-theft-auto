@@ -228,8 +228,8 @@ func _apply_vehicle_reaction(target: Node3D, vel: Vector3, impact_tier: int) -> 
 		if _owner_body is BikeVehicle:
 			(_owner_body as BikeVehicle).trigger_impact_wobble(side_sign, intensity)
 	elif _kind == VehicleKind.HELICOPTER:
-		if _owner_body == GameSession.active_pawn and GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
-			GameSession.camera_rig.call("add_shake", 0.25)
+		if _owner_body == GameSession.active_pawn and GameSession.camera_rig != null and GameSession.camera_rig.has_method("shake_to"):
+			GameSession.camera_rig.call("shake_to", 0.25)
 
 
 func _get_owner_velocity() -> Vector3:

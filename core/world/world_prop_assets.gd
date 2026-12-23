@@ -88,8 +88,8 @@ static func _get_foliage_mat(kind: String) -> Material:
 	_mat_cache[key] = fb
 	return fb
 
-static func _get_palette_wind_mat(src_mat: Material, asset_name: String) -> Material:
-	var key := "pal_fol:" + asset_name
+static func _get_palette_wind_mat(src_mat: Material, asset_name: String, use_alpha_scissor: bool = false) -> Material:
+	var key := "pal_fol:%s:%d" % [asset_name, 1 if use_alpha_scissor else 0]
 	if _mat_cache.has(key):
 		return _mat_cache[key] as Material
 	if _palette_foliage_shader == null and ResourceLoader.exists(PALETTE_FOLIAGE_SHADER_PATH):
@@ -101,44 +101,87 @@ static func _get_palette_wind_mat(src_mat: Material, asset_name: String) -> Mate
 	var sway_amp := 0.24
 	var sway_freq := 1.35
 	var backlight := Color(0.28, 0.44, 0.14)
+	var alpha_scissor := 0.40
+	var roughness_val := 0.64 if use_alpha_scissor else 0.78
+	var specular_val := 0.28
+	var ao_strength := 0.56
 	match asset_name:
 		"alpine_pine_tree":
 			crown_base_y = 1.5
-			crown_top_y = 12.8
-			sway_amp = 0.16
+			crown_top_y = 13.2
+			sway_amp = 0.18
 			sway_freq = 1.15
-			backlight = Color(0.18, 0.34, 0.12)
+			backlight = Color(0.22, 0.38, 0.14)
+			alpha_scissor = 0.42
+			roughness_val = 0.68 if use_alpha_scissor else 0.78
+			specular_val = 0.26
+			ao_strength = 0.58
 		"urban_tree_broadleaf":
 			crown_base_y = 2.2
-			crown_top_y = 7.5
-			sway_amp = 0.22
-			sway_freq = 1.55
-			backlight = Color(0.30, 0.46, 0.14)
+			crown_top_y = 7.2
+			sway_amp = 0.24
+			sway_freq = 1.45
+			backlight = Color(0.32, 0.48, 0.15)
+			alpha_scissor = 0.40
+			roughness_val = 0.62 if use_alpha_scissor else 0.78
+			specular_val = 0.30
+			ao_strength = 0.58
 		"palm_tree_curved":
-			# Match rebuilt Curved-palmFoliage GLB Y bounds (7.58..11.41 m)
-			crown_base_y = 7.6
-			crown_top_y = 11.4
-			sway_amp = 0.34
-			sway_freq = 1.25
-			backlight = Color(0.38, 0.52, 0.14)
-		"palm_tree_tall":
-			# Match rebuilt Tall-palmFoliage GLB Y bounds (9.35..13.17 m)
-			crown_base_y = 9.4
-			crown_top_y = 13.2
+			crown_base_y = 6.2
+			crown_top_y = 10.6
 			sway_amp = 0.36
 			sway_freq = 1.25
-			backlight = Color(0.38, 0.52, 0.14)
+			backlight = Color(0.38, 0.54, 0.15)
+			alpha_scissor = 0.38
+			roughness_val = 0.60 if use_alpha_scissor else 0.78
+			specular_val = 0.32
+			ao_strength = 0.52
+		"palm_tree_tall":
+			crown_base_y = 8.4
+			crown_top_y = 12.8
+			sway_amp = 0.38
+			sway_freq = 1.20
+			backlight = Color(0.38, 0.54, 0.15)
+			alpha_scissor = 0.38
+			roughness_val = 0.60 if use_alpha_scissor else 0.78
+			specular_val = 0.32
+			ao_strength = 0.52
+		"coastal_bush":
+			crown_base_y = 0.0
+			crown_top_y = 0.9
+			sway_amp = 0.12
+			sway_freq = 1.65
+			backlight = Color(0.30, 0.46, 0.14)
+			alpha_scissor = 0.40
+			roughness_val = 0.64
+			specular_val = 0.28
+			ao_strength = 0.55
+		"beach_grass_tuft":
+			crown_base_y = 0.0
+			crown_top_y = 0.95
+			sway_amp = 0.20
+			sway_freq = 2.05
+			backlight = Color(0.42, 0.50, 0.18)
+			alpha_scissor = 0.38
+			roughness_val = 0.66
+			specular_val = 0.26
+			ao_strength = 0.48
 	var sm := ShaderMaterial.new()
 	sm.shader = _palette_foliage_shader
 	var tex: Texture2D = (src_mat as BaseMaterial3D).albedo_texture if src_mat is BaseMaterial3D else null
 	sm.set_shader_parameter("has_albedo", tex != null)
 	if tex != null:
 		sm.set_shader_parameter("albedo_tex", tex)
+	sm.set_shader_parameter("use_alpha_scissor", use_alpha_scissor)
+	sm.set_shader_parameter("alpha_scissor", alpha_scissor)
 	sm.set_shader_parameter("crown_base_y", crown_base_y)
 	sm.set_shader_parameter("crown_top_y", crown_top_y)
 	sm.set_shader_parameter("sway_amp", sway_amp)
 	sm.set_shader_parameter("sway_freq", sway_freq)
 	sm.set_shader_parameter("backlight_color", backlight)
+	sm.set_shader_parameter("roughness_val", roughness_val)
+	sm.set_shader_parameter("specular_val", specular_val)
+	sm.set_shader_parameter("ao_strength", ao_strength)
 	_mat_cache[key] = sm
 	return sm
 
@@ -155,8 +198,8 @@ uniform vec3 lamp_color : source_color = vec3(1.0, 0.78, 0.42);
 void fragment() {
 	float n = smoothstep(0.18, 0.55, world_night);
 	ALBEDO = mix(vec3(0.68, 0.72, 0.76), lamp_color, n);
-	ROUGHNESS = 0.18;
-	EMISSION = lamp_color * (n * 4.2);
+	ROUGHNESS = 0.15;
+	EMISSION = lamp_color * (n * 5.8);
 }
 """
 	var sm := ShaderMaterial.new()
@@ -344,10 +387,12 @@ const COASTAL_PROP_MAP := {
 	"beach_umbrella": ["coastal", "Beach-umbrella", 0.0, {"UmbrellaCanopy": ["UmbrellaCanopy"]}, 45.0],
 	"beach_lounger": ["coastal", "Lounger", 0.0, {}, 35.0],
 	"lifeguard_tower": ["coastal", "Lifeguard-tower", 0.0, {}, 75.0],
-	"alpine_pine_tree": ["coastal", "Alpine-pine", 0.0, {"Foliage": ["Alpine-pineFoliage"], "Trunk": ["Alpine-pineTrunk"]}, 65.0],
-	"urban_tree_broadleaf": ["coastal", "Broadleaf-oak", 0.0, {"Foliage": ["Broadleaf-oakFoliage"], "Trunk": ["Broadleaf-oakTrunk"]}, 65.0],
-	"palm_tree_curved": ["coastal", "Curved-palm", 0.0, {"Foliage": ["Curved-palmFoliage"], "Trunk": ["Curved-palmTrunk"]}, 65.0],
-	"palm_tree_tall": ["coastal", "Tall-palm", 0.0, {"Foliage": ["Tall-palmFoliage"], "Trunk": ["Tall-palmTrunk"]}, 65.0],
+	"alpine_pine_tree": ["vegetation", "Alpine-pine", 0.0, {"Foliage": ["Alpine-pineFoliage"], "Trunk": ["Alpine-pineTrunk"]}, 45.0],
+	"urban_tree_broadleaf": ["vegetation", "Broadleaf-oak", 0.0, {"Foliage": ["Broadleaf-oakFoliage"], "Trunk": ["Broadleaf-oakTrunk"]}, 45.0],
+	"palm_tree_curved": ["vegetation", "Curved-palm", 0.0, {"Foliage": ["Curved-palmFoliage"], "Trunk": ["Curved-palmTrunk"]}, 45.0],
+	"palm_tree_tall": ["vegetation", "Tall-palm", 0.0, {"Foliage": ["Tall-palmFoliage"], "Trunk": ["Tall-palmTrunk"]}, 45.0],
+	"coastal_bush": ["vegetation", "Coastal-shrub", 0.0, {"Foliage": ["Coastal-shrubFoliage"]}, 28.0],
+	"beach_grass_tuft": ["vegetation", "Grass-tuft", 0.0, {"Foliage": ["Grass-tuftFoliage"]}, 20.0],
 }
 
 
@@ -367,12 +412,14 @@ static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.4
 			var near_d := float(cfg[4])
 			var base_tf := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
 			var use_far_only := CoastalModelLibrary.is_low_quality()
-			# Keep tree Foliage/Trunk unshifted in GLB space so foliage_palette_wind.gdshader
+			# Keep foliage/tree parts unshifted in GLB space so foliage_palette_wind.gdshader
 			# reads true crown heights (VERTEX.y) and trunk-relative sway radii (VERTEX.xz).
-			var is_palette_tree := sep.has("Foliage") and sep.has("Trunk")
-			var b := CoastalModelLibrary.get_bundle(col_name, model_name, use_far_only, sep, [], base_tf, not is_palette_tree)
+			var is_foliage_asset := sep.has("Foliage")
+			var is_photo_veg := (col_name == "vegetation")
+			var no_shadow_asset := asset_name == "streetlamp_modern" or asset_name == "coastal_bush" or asset_name == "beach_grass_tuft"
+			var b := CoastalModelLibrary.get_bundle(col_name, model_name, use_far_only, sep, [], base_tf, not is_foliage_asset)
 			if not b.is_empty():
-				var bf := {} if use_far_only else CoastalModelLibrary.get_bundle(col_name, model_name, true, sep, [], base_tf, not is_palette_tree)
+				var bf := {} if use_far_only else CoastalModelLibrary.get_bundle(col_name, model_name, true, sep, [], base_tf, not is_foliage_asset)
 				var far_by_name := {}
 				if not bf.is_empty():
 					for fsp: Dictionary in (bf["static_parts"] as Array):
@@ -390,7 +437,7 @@ static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.4
 						"mesh": sp["mesh"] as Mesh,
 						"material": sp["material"] as Material,
 						"local_tf": Transform3D.IDENTITY,
-						"cast_shadow": asset_name != "streetlamp_modern",
+						"cast_shadow": not no_shadow_asset,
 						"tintable": false,
 						"near_dist": 0.0 if use_far_only else near_d,
 						"far_mesh": (fentry["mesh"] as Mesh) if fentry is Dictionary else null,
@@ -402,21 +449,21 @@ static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.4
 					for gd: Dictionary in (groups[gk] as Array):
 						var is_lens := gk.to_lower().contains("lamplens")
 						var is_canopy := gk.to_lower().contains("umbrellacanopy")
-						var is_foliage := is_palette_tree and gk == "Foliage"
+						var is_foliage := is_foliage_asset and gk == "Foliage"
 						var mat: Material = gd["material"] as Material
 						if is_lens:
 							mat = get_lamp_lens_mat(lamp_color)
 						elif is_canopy:
 							mat = get_umbrella_fabric_mat()
 						elif is_foliage:
-							mat = _get_palette_wind_mat(mat, asset_name)
+							mat = _get_palette_wind_mat(mat, asset_name, is_photo_veg)
 						var fentry: Variant = far_by_name.get(gk, null)
 						out.append({
 							"name": String(gd["name"]),
 							"mesh": gd["mesh"] as Mesh,
 							"material": mat,
 							"local_tf": gd["local_tf"] as Transform3D,
-							"cast_shadow": (not is_lens) and asset_name != "streetlamp_modern",
+							"cast_shadow": (not is_lens) and (not no_shadow_asset),
 							"tintable": is_canopy,
 							"near_dist": 0.0 if use_far_only else near_d,
 							"far_mesh": (fentry["mesh"] as Mesh) if fentry is Dictionary else null,

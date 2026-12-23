@@ -11,8 +11,13 @@ const COLLIDER_Y_OFFSET: float = -PAD_Y_BIAS
 const DECK_THICKNESS_M: float = 0.8
 const FLANGE_WIDTH_M: float = 1.6
 const FLANGE_DROP_M: float = 0.65
-const STOP_LINE_WIDTH_M: float = 0.45
+const STOP_LINE_WIDTH_M: float = 0.48
 const STOP_LINE_Y_BIAS: float = 0.018
+const STOP_LINE_PAD_OFFSET_M: float = 0.35
+const STOP_LINE_CW_GAP_M: float = 0.75
+const DOWNTOWN_CW_OUTER_M: float = 10.5 # road_half_w (7.5) + cw_off (1.8) + half bar (1.2)
+const STOP_LINE_CURB_INSET_M: float = 0.35
+const STOP_LINE_CENTER_INSET_M: float = 0.22
 const MIN_APRON_NORMAL_Y: float = 0.85
 ## A corner edge whose ground lies further below than the flange reaches gets a wider, visible
 ## slope down to the ground instead (junction aprons above the next road's falling shoulder).
@@ -47,8 +52,8 @@ func rebuild_junctions(
 		return
 	if _stop_line_mat == null:
 		_stop_line_mat = StandardMaterial3D.new()
-		_stop_line_mat.albedo_color = Color(0.70, 0.70, 0.68, 1.0)
-		_stop_line_mat.roughness = 0.86
+		_stop_line_mat.albedo_color = Color(0.76, 0.75, 0.71, 1.0)
+		_stop_line_mat.roughness = 0.80
 
 	var pad_st: SurfaceTool = SurfaceTool.new()
 	pad_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -187,6 +192,7 @@ func _emit_node_apron(
 	# never floats above crossing RoadSpline3D ribbons (eliminating road.height mismatches
 	# while keeping solid collision coverage underneath every multi-branch intersection).
 	var min_edge_y: float = 1e9
+	var is_downtown_cw: bool = node.connected_edge_ids.size() >= 4 and Vector2(node.position.x, node.position.z).length() < 12.0
 	for eid_str0: String in node.connected_edge_ids:
 		var eid0: StringName = StringName(eid_str0)
 		var e0: RoadGraph.RoadEdge = graph.edges.get(eid0, null) as RoadGraph.RoadEdge
@@ -228,17 +234,25 @@ func _emit_node_apron(
 			ring_verts.append({"pos": v, "angle": atan2(rel.z, rel.x), "eid": eid})
 
 		# Emit crisp stop-line quad across incoming lane half (or full width if one-way).
-		var sl_start: Vector3 = v_left if edge.one_way else v_left.lerp(v_right, 0.5)
-		var sl_end: Vector3 = v_right
-		var back_off: Vector3 = out_dir * STOP_LINE_WIDTH_M
-		var bias: Vector3 = Vector3(0.0, STOP_LINE_Y_BIAS, 0.0)
-		_push_quad(
-			line_st,
-			sl_start + bias,
-			sl_end + bias,
-			sl_end + back_off + bias,
-			sl_start + back_off + bias
-		)
+		# Push outside the Downtown zebra bars (spanning to 10.5 m) with a clean asphalt gap,
+		# and slightly past the apron seam elsewhere so stop lines never cut across crosswalks.
+		var sl_dist: float = setback + STOP_LINE_PAD_OFFSET_M
+		if is_downtown_cw:
+			sl_dist = maxf(sl_dist, DOWNTOWN_CW_OUTER_M + STOP_LINE_CW_GAP_M)
+		if edge.length_m > 1.0 and edge.length_m < sl_dist + 2.0:
+			sl_dist = setback
+		var sl_front_xz: Vector3 = center + out_dir * sl_dist
+		var sl_back_xz: Vector3 = sl_front_xz + out_dir * STOP_LINE_WIDTH_M
+		var sl_front_y: float = _nearest_centerline_y(edge.centerline, sl_front_xz) if edge.centerline.size() >= 2 else (v_left.y - PAD_Y_BIAS)
+		var sl_back_y: float = _nearest_centerline_y(edge.centerline, sl_back_xz) if edge.centerline.size() >= 2 else sl_front_y
+		var y_lift: float = (PAD_Y_BIAS if sl_dist < setback + 0.05 else 0.0) + STOP_LINE_Y_BIAS
+		var half_in_start: float = -half_w + STOP_LINE_CURB_INSET_M if edge.one_way else STOP_LINE_CENTER_INSET_M
+		var half_in_end: float = half_w - STOP_LINE_CURB_INSET_M
+		var sl_fl: Vector3 = Vector3(sl_front_xz.x, sl_front_y + y_lift, sl_front_xz.z) + right_v * half_in_start
+		var sl_fr: Vector3 = Vector3(sl_front_xz.x, sl_front_y + y_lift, sl_front_xz.z) + right_v * half_in_end
+		var sl_br: Vector3 = Vector3(sl_back_xz.x, sl_back_y + y_lift, sl_back_xz.z) + right_v * half_in_end
+		var sl_bl: Vector3 = Vector3(sl_back_xz.x, sl_back_y + y_lift, sl_back_xz.z) + right_v * half_in_start
+		_push_quad(line_st, sl_fl, sl_fr, sl_br, sl_bl)
 
 	if ring_verts.size() < 3:
 		return

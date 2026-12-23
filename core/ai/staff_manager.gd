@@ -418,10 +418,21 @@ func _stream(focus: Vector3) -> void:
 	if near.is_empty() or _active >= MAX_ACTIVE:
 		return
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["_d2"]) < float(b["_d2"]))
+	var fresh_spawned := 0
+	var deferred := false
 	for p in near:
 		if _active >= MAX_ACTIVE:
 			break
+		var role: StringName = p["role"]
+		var has_pooled := not (_pools.get(role, []) as Array).is_empty()
+		if not has_pooled and fresh_spawned >= 1:
+			deferred = true
+			continue
 		_acquire(p)
+		if not has_pooled:
+			fresh_spawned += 1
+	if deferred and _active < MAX_ACTIVE:
+		_stream_t = maxf(_stream_t, STREAM_INTERVAL - 0.12)
 
 
 ## Pickup and drop-off of the job currently offered or under way. Only those cargo contacts

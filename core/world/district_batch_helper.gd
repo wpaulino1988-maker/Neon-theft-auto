@@ -11,6 +11,7 @@ const NO_SHADOW_PROPS := {
 	"street_bench": true,
 	"streetlamp_modern": true,
 	"city_drain": true,
+	"city_storm_drain": true,
 	"city_manhole": true,
 	"street_litter_small": true,
 }
@@ -187,25 +188,36 @@ func commit_static_batches(chunk: DistrictChunk3D) -> void:
 		var cell_origin := _get_batch_cell_origin(chunk._low_quality, cell, float(b["cell_sz"]))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = b["mesh"] as Mesh
+		var b_mesh: Mesh = b["mesh"] as Mesh
+		mm.mesh = b_mesh
 		mm.instance_count = tfs.size()
+		var mesh_aabb: AABB = b_mesh.get_aabb() if b_mesh != null else AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
+		var bounds := AABB()
 		for i in tfs.size():
 			var tf := tfs[i]
 			tf.origin -= cell_origin
 			mm.set_instance_transform(i, tf)
+			var inst_box: AABB = tf * mesh_aabb
+			bounds = inst_box if i == 0 else bounds.merge(inst_box)
 
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Batch_" + str(key)
 		mmi.multimesh = mm
 		mmi.set_meta(&"block", b["block"])
 		mmi.position = cell_origin
+		var mat_ovr: Material = b["mat_override"]
+		var pad := 0.05
+		if mat_ovr is ShaderMaterial and (mat_ovr as ShaderMaterial).shader != null:
+			var sp := (mat_ovr as ShaderMaterial).shader.resource_path
+			if sp.contains("foliage"):
+				pad = 1.2
+		mmi.custom_aabb = bounds.grow(pad)
 		var vis_begin := float(b.get("vis_begin", 0.0))
 		mmi.visibility_range_begin = vis_begin
 		mmi.visibility_range_end = float(b["cull_dist"])
 		# No margins: they leave a band where near and far are both hidden after a spawn or fast travel.
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		mmi.cast_shadow = int(b["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
-		var mat_ovr: Material = b["mat_override"]
 		if mat_ovr != null:
 			mmi.material_override = mat_ovr
 		else:

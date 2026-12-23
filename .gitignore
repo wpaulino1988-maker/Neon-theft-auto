@@ -20,6 +20,7 @@ _gemini_bridge/
 /_audio_inbox/
 # Binary payloads synchronized separately from versioned asset metadata.
 /assets/**/*.glb
+/assets/**/*.res
 /assets/**/*.bin
 /assets/**/*.fbx
 /assets/**/*.blend

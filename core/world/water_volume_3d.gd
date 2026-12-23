@@ -75,7 +75,16 @@ func _rebuild() -> void:
 	if render_surface:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(volume_size.x, volume_size.z)
-		var subdiv := clampi(int(maxf(volume_size.x, volume_size.z) / 68.0), 12, 36)
+		var max_subdiv := 36
+		if not Engine.is_editor_hint():
+			var sm: Node = get_node_or_null("/root/SettingsManager")
+			if sm != null and sm.has_method("get_effective_quality"):
+				var q: String = str(sm.call("get_effective_quality"))
+				if q == "high" or q == "ultra_high":
+					max_subdiv = 72
+				elif q == "medium":
+					max_subdiv = 56
+		var subdiv := clampi(int(maxf(volume_size.x, volume_size.z) / 68.0), 12, max_subdiv)
 		plane.subdivide_width = subdiv
 		plane.subdivide_depth = subdiv
 		_mesh_inst.mesh = plane

@@ -540,16 +540,22 @@ func _process(delta: float) -> void:
 		_spawn_timer = 0.0
 		# Foot officers only make sense when the player is on foot; a driving
 		# player always gets at least one cruiser instead.
+		var fresh_spawned := false
 		var target_cops: int = 0 if in_vehicle else _rules.target_officer_count()
 		if _officers.size() < target_cops:
+			var prev_officer_total := _total_pooled_and_active(_officer_pools)
 			_spawn_officer(pawn_pos)
+			fresh_spawned = _total_pooled_and_active(_officer_pools) > prev_officer_total
 		var target_cruisers: int = _rules.target_cruiser_count()
 		if in_vehicle:
 			target_cruisers = maxi(target_cruisers, 1)
 		if _cruisers.size() < target_cruisers:
-			var arrival := _cruiser_arrival_centre(pawn_pos)
-			if arrival != Vector3.INF:
-				_spawn_cruiser(arrival, pawn_pos)
+			if fresh_spawned and _total_pooled(_cruiser_pools) == 0:
+				_spawn_timer = 3.85
+			else:
+				var arrival := _cruiser_arrival_centre(pawn_pos)
+				if arrival != Vector3.INF:
+					_spawn_cruiser(arrival, pawn_pos)
 
 	# Periodic armed officer engagement when close with LOS
 	_engage_timer += delta
@@ -907,3 +913,19 @@ func get_pool_stats() -> Dictionary:
 		"t0": t0,
 		"t1": t1,
 	}
+
+func _total_pooled(pools: Dictionary) -> int:
+	var n := 0
+	for k: String in pools.keys():
+		var pool: NodePool = pools[k] as NodePool
+		if pool != null:
+			n += pool.pooled_count()
+	return n
+
+func _total_pooled_and_active(pools: Dictionary) -> int:
+	var n := 0
+	for k: String in pools.keys():
+		var pool: NodePool = pools[k] as NodePool
+		if pool != null:
+			n += pool.active_count() + pool.pooled_count()
+	return n

@@ -529,8 +529,11 @@ func _sync_population() -> void:
 	var half_cone: float = deg_to_rad(70.0)
 
 	var spawned: int = 0
+	var fresh_spawned: int = 0
 	for _attempt in 16:
 		if _peds.size() >= target_count or spawned >= 3:
+			break
+		if fresh_spawned >= 1 and _pool.pooled_count() == 0:
 			break
 		var ang: float = (base_ang + randf_range(-half_cone, half_cone)) if has_fwd else randf_range(0.0, TAU)
 		var dist: float = randf_range(min_spawn, max_spawn)
@@ -564,9 +567,12 @@ func _sync_population() -> void:
 			continue
 		if WorldRegistry.is_point_on_road(spawn_pt, 1.5):
 			continue # Keep pedestrians off asphalt carriageways
+		var was_pooled := _pool.pooled_count() > 0
 		var ped: PedestrianAgent = _pool.acquire() as PedestrianAgent
 		if ped == null:
 			break
+		if not was_pooled:
+			fresh_spawned += 1
 		ped.reset_for_spawn(spawn_pt)
 		var spawn_district := district_id_at(spawn_pt)
 		var want := model_for_district(ped.model_kind, spawn_district, ped.rng)
@@ -579,6 +585,8 @@ func _sync_population() -> void:
 		ped.set_primary_shadow_enabled(not is_low or dist * dist <= SHADOW_DIST_SQ)
 		_peds.append(ped)
 		spawned += 1
+	if fresh_spawned >= 1 and _peds.size() < target_count:
+		_timer = maxf(_timer, 1.25)
 
 
 func get_pool_stats() -> Dictionary:

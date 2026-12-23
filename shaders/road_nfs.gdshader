@@ -44,6 +44,21 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+vec2 rain_ripple_grad(vec2 xz, float t, float scale, vec2 seed_off) {
+	vec2 uv = xz * scale + seed_off;
+	vec2 cell = floor(uv);
+	vec2 f = fract(uv) - 0.5;
+	float rnd = hash21(cell);
+	vec2 jitter = vec2(hash21(cell + vec2(17.3, 4.1)), hash21(cell + vec2(31.7, -9.2))) - 0.5;
+	vec2 d = f - jitter * 0.34;
+	float dist = length(d);
+	float phase = fract(t * 1.12 + rnd);
+	float radius = phase * 0.46;
+	float env = (1.0 - phase) * smoothstep(0.48, 0.06, dist);
+	float ring = sin((dist - radius) * 58.0) * exp(-abs(dist - radius) * 26.0) * env;
+	return (dist > 0.001 ? (d / dist) : vec2(0.0)) * ring;
+}
+
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_cam_dist = length((VIEW_MATRIX * vec4(v_world_pos, 1.0)).xyz);
@@ -53,8 +68,8 @@ void fragment() {
 	vec2 road_uv = is_junction_pad ? (v_world_pos.xz * 0.25) : vec2(UV.x * uv_x_tiling, UV.y * uv_y_tiling);
 
 	// Screen-space derivatives computed unconditionally outside branches for safe textureGrad & AA
-	float fw_u = max(fwidth(UV.x), 0.0006);
-	float fw_v = max(fwidth(UV.y * 0.5), 0.0006);
+	float fw_u = max(fwidth(UV.x), 0.00075);
+	float fw_v = max(fwidth(UV.y * 0.5), 0.00075);
 	vec2 wp_dx = dFdx(v_world_pos.xz);
 	vec2 wp_dy = dFdy(v_world_pos.xz);
 	vec2 road_dx = dFdx(road_uv);
@@ -66,8 +81,9 @@ void fragment() {
 	// Distance LOD (> 85m skips normal_tex, roughness_tex, macro_b noise & aggregate micro-grain)
 	bool is_far = v_cam_dist > 85.0;
 	float nm_fade = 1.0 - smoothstep(70.0, 85.0, v_cam_dist);
+	float grain_fw = max(abs(wp_dx.x) + abs(wp_dy.x) + abs(wp_dx.y) + abs(wp_dy.y), 0.001);
 
-	// World-space macro variation (tire wear + damp patches)
+	// World-space macro variation (tire wear + damp patches + organic puddle basins)
 	float macro_a = value_noise(v_world_pos.xz * 0.045);
 	float macro_b = is_far ? 0.5 : value_noise(v_world_pos.xz * 0.19 + vec2(17.3, -9.1));
 	float macro = macro_a * 0.65 + macro_b * 0.35;
@@ -92,7 +108,7 @@ void fragment() {
 	float yellow_line = 0.0;
 	float white_mark = 0.0;
 	if (in_road > 0.001 && lane_marking_alpha > 0.001) {
-		float aa_u = fw_u * 1.15;
+		float aa_u = fw_u * 1.25;
 		float inv_aa_u = 1.0 / max(aa_u, 0.001);
 		float mark_alpha = in_road * lane_marking_alpha;
 		float center_d = abs(UV.x - 0.5);
@@ -103,11 +119,11 @@ void fragment() {
 			* mark_alpha;
 
 		float dash_p = fract(UV.y * 0.5);
-		float dash_aa = clamp(fw_v * 1.25, 0.015, 0.25);
+		float dash_aa = clamp(fw_v * 1.3, 0.015, 0.28);
 		float dash_sharp = smoothstep(0.45 - dash_aa, 0.45 + dash_aa, dash_p)
 			* (1.0 - smoothstep(0.98 - dash_aa, 0.98 + dash_aa, dash_p));
 		// Smoothly blend distant sub-pixel dashes to their duty cycle so they never strobe/moire
-		float dash_mask = mix(dash_sharp, 0.42, smoothstep(0.10, 0.34, fw_v));
+		float dash_mask = mix(dash_sharp, 0.42, smoothstep(0.09, 0.30, fw_v));
 		float div_half = 0.0044;
 		float div_lat = max(
 			1.0 - smoothstep(div_half - aa_u, div_half + aa_u, abs(UV.x - 0.25)),
@@ -124,38 +140,49 @@ void fragment() {
 	}
 	float any_mark = max(yellow_line, white_mark);
 
-	// Realistic dual tire-track wear per lane + gutter AO at curbs (smoothstep replaces exp)
+	// Realistic dual tire-track wear per lane + crisp curb/gutter contact AO
 	float track = 0.0;
 	float gutter_ao = 0.0;
 	if (!is_junction_pad && in_road > 0.001) {
 		float lane_d = abs(abs(UV.x - 0.5) - 0.25);
 		float wheel_pair = abs(lane_d - 0.085);
-		track = (1.0 - smoothstep(0.0, 0.11, wheel_pair)) * in_road;
-		gutter_ao = (1.0 - smoothstep(0.0, 0.09, UV.x) + smoothstep(0.91, 1.0, UV.x)) * in_road;
+		track = (1.0 - smoothstep(0.0, 0.115, wheel_pair)) * in_road;
+		gutter_ao = (1.0 - smoothstep(0.0, 0.095, UV.x) + smoothstep(0.905, 1.0, UV.x)) * in_road;
 	}
 
-	// Derivative-faded aggregate micro-grain (skipped completely beyond ~20m or >85m)
+	// Derivative-faded aggregate micro-grain + subtle tar crack repair snakes
 	float aggregate = 0.0;
+	float tar_crack = 0.0;
 	if (!is_far && in_road > 0.01) {
-		float grain_fw = max(abs(wp_dx.x) + abs(wp_dy.x) + abs(wp_dx.y) + abs(wp_dy.y), 0.001);
-		float grain_fade = 1.0 - smoothstep(0.08, 0.35, grain_fw);
+		float grain_fade = 1.0 - smoothstep(0.06, 0.42, grain_fw);
 		if (grain_fade > 0.01) {
-			aggregate = (value_noise(v_world_pos.xz * 19.0) - 0.5) * 0.009 * grain_fade * in_road;
+			float coarse_g = value_noise(v_world_pos.xz * 19.0) - 0.5;
+			float fine_fade = 1.0 - smoothstep(0.04, 0.18, grain_fw);
+			float fine_g = (fine_fade > 0.01) ? (value_noise(v_world_pos.xz * 35.0 + vec2(7.1, -3.4)) - 0.5) * fine_fade : 0.0;
+			aggregate = (coarse_g * 0.011 + fine_g * 0.009) * grain_fade * in_road;
+		}
+		float crack_fade = 1.0 - smoothstep(0.10, 0.55, grain_fw);
+		if (crack_fade > 0.01) {
+			float cn = value_noise(v_world_pos.xz * 0.28 + vec2(3.1, 8.7));
+			float crack_band = 1.0 - smoothstep(0.004, 0.020, abs(cn - 0.5));
+			float crack_mask = smoothstep(0.42, 0.72, macro_a);
+			tar_crack = crack_band * crack_mask * crack_fade * in_road;
 		}
 	}
 	float tar_patch = smoothstep(0.62, 0.88, is_far ? macro_a : macro_b) * 0.16;
 
-	float albedo_mod = mix(1.0, 0.78, track) * mix(1.0, 0.70, gutter_ao * 0.85) * (1.0 - tar_patch);
+	float albedo_mod = mix(1.0, 0.78, track) * mix(1.0, 0.64, gutter_ao * 0.90) * (1.0 - tar_patch) * (1.0 - tar_crack * 0.26);
 	asphalt_col = asphalt_col * albedo_mod + vec3(aggregate);
 
 	// Asphalt gives back about 2% of the light: at night street lamps and headlights hardly showed on it.
-	asphalt_col *= mix(1.0, 1.7, clamp(world_night, 0.0, 1.0));
+	float night_boost = clamp(world_night, 0.0, 1.0);
+	asphalt_col *= mix(1.0, 1.75, night_boost);
 
 	if (any_mark > 0.001) {
-		vec3 paint_yellow = vec3(0.94, 0.68, 0.12) * mix(0.90, 1.03, macro_b);
-		vec3 paint_white = vec3(0.88, 0.90, 0.92) * mix(0.89, 1.02, macro_b);
+		vec3 paint_yellow = vec3(0.95, 0.70, 0.14) * mix(0.90, 1.03, macro_b);
+		vec3 paint_white = vec3(0.89, 0.91, 0.93) * mix(0.89, 1.02, macro_b);
 		asphalt_col = mix(asphalt_col, paint_yellow, yellow_line * 0.94);
-		asphalt_col = mix(asphalt_col, paint_white, white_mark * 0.90);
+		asphalt_col = mix(asphalt_col, paint_white, white_mark * 0.91);
 	}
 
 	// Shoulder gravel/dirt albedo (skipped on interior road lanes & junction pads)
@@ -168,40 +195,119 @@ void fragment() {
 		final_albedo = mix(asphalt_col, shoulder_col, shoulder_mask);
 	}
 
-	// Dry sunlit roads stay crisp matte charcoal; damp/puddle reflections kick in during overcast, rain & night
-	float night_boost = clamp(world_night, 0.0, 1.0);
-	float wet_n = smoothstep(0.10, 0.45, wetness) * wetness;
-	float damp_patch = smoothstep(0.32, 0.74, macro) * wet_n;
-	float puddle = smoothstep(0.46, 0.72, macro) * clamp(wet_n + night_boost * wetness * 0.35, 0.0, 1.0) * in_road;
-	float effective_wet = clamp(max(damp_patch, puddle) + night_boost * wetness * 0.34, 0.0, 1.0) * in_road;
+	// Dry sunlit roads stay crisp matte charcoal; rain/night form organic puddle basins
+	// concentrated in wheel ruts & curb gutters with damp satin surrounds and raindrop ripples.
+	float wet_drive = smoothstep(0.08, 0.35, wetness);
+	float puddle_n = (wet_drive > 0.01 && !is_far)
+		? value_noise(v_world_pos.xz * 0.085 + vec2(-6.4, 13.7))
+		: macro_a;
+	float basin_base = is_junction_pad
+		? (macro_a * 0.50 + puddle_n * 0.50)
+		: (macro_a * 0.42 + puddle_n * 0.38 + macro_b * 0.20);
+	float basin_field = clamp(basin_base + track * 0.08 + gutter_ao * 0.12, 0.0, 1.0);
 
-	final_albedo *= mix(1.0, 0.60, effective_wet);
+	float puddle_thresh = mix(0.88, 0.57, clamp(wetness, 0.0, 1.0));
+	float puddle = smoothstep(puddle_thresh, puddle_thresh + 0.14, basin_field) * wet_drive * in_road;
+	float puddle_halo = smoothstep(puddle_thresh - 0.14, puddle_thresh + 0.02, basin_field) * (1.0 - puddle) * wet_drive * in_road;
+	float damp_patch = clamp(
+		smoothstep(0.24, 0.66, basin_field) * wet_drive
+		+ track * wet_drive * 0.22
+		+ gutter_ao * wet_drive * 0.20,
+		0.0, 1.0
+	) * in_road;
+	float wet_darken = clamp(damp_patch * 0.42 + puddle_halo * 0.50 + puddle * 0.66, 0.0, 1.0);
 
-	float base_rough = mix(0.80, 0.94, is_far ? macro : macro_b);
+	// Keep wet night roads readable: darken more strongly by day than at night.
+	final_albedo *= mix(1.0, mix(0.58, 0.78, night_boost), wet_darken);
+
+	float base_rough = mix(0.79, 0.94, is_far ? macro : macro_b);
 	if (!is_far && has_roughness && shoulder_mask < 0.995) {
 		base_rough = mix(0.68, 0.95, textureGrad(roughness_tex, road_uv, road_dx, road_dy).r);
 	}
 	base_rough = mix(base_rough, max(base_rough - 0.14, 0.56), track);
-	base_rough = mix(base_rough, 0.56, any_mark);
-	float road_rough = clamp(mix(base_rough, 0.05, clamp(puddle * 0.92 + damp_patch * 0.48, 0.0, 1.0)), 0.05, 0.95);
+	base_rough = mix(base_rough, 0.42, tar_crack * 0.75);
+	base_rough = mix(base_rough, mix(0.56, 0.36, wet_drive), any_mark);
+
+	float damp_rough = mix(0.46, 0.30, clamp(wetness, 0.0, 1.0));
+	float puddle_rough = mix(0.085, 0.055, clamp(wetness, 0.0, 1.0));
+	float road_rough = mix(base_rough, damp_rough, damp_patch * 0.85);
+	road_rough = mix(road_rough, puddle_rough, puddle);
+	road_rough = clamp(road_rough, 0.055, 0.95);
 	float final_rough = mix(road_rough, 0.94, shoulder_mask);
+
+	// Subtle animated concentric raindrop ripples inside puddles (rain + close camera only)
+	vec2 ripple_g = vec2(0.0);
+	float ripple_fade = 0.0;
+	if (wetness > 0.45 && puddle > 0.08 && v_cam_dist < 42.0) {
+		ripple_fade = (1.0 - smoothstep(26.0, 42.0, v_cam_dist)) * smoothstep(0.45, 0.72, wetness) * puddle;
+		ripple_g += rain_ripple_grad(v_world_pos.xz, TIME, 1.75, vec2(0.0, 0.0));
+		ripple_g += rain_ripple_grad(v_world_pos.xz, TIME * 1.13, 2.35, vec2(19.4, -11.8)) * 0.75;
+	}
+
+	// Fresnel-driven wet sky + warm amber / coastal-cyan city glow sheen (works even with SSR OFF on Medium)
+	vec3 wet_emission = vec3(0.0);
+	if (wet_drive > 0.01 && in_road > 0.01) {
+		float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		float fres = pow(1.0 - ndotv, 3.4);
+		vec3 view_dir_w = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		vec3 norm_w = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 w_refl = reflect(-view_dir_w, norm_w);
+		w_refl.xz += ripple_g * 0.08 * ripple_fade;
+
+		float sky_band = smoothstep(-0.08, 0.45, w_refl.y);
+		vec3 overcast_sky = mix(vec3(0.32, 0.40, 0.52), vec3(0.11, 0.17, 0.30), night_boost);
+		vec3 refl_col = overcast_sky * mix(0.65, 1.15, sky_band);
+
+		// Organic city streetlight & coastal neon bounce pools at night
+		if (night_boost > 0.02) {
+			float glow_a = value_noise(v_world_pos.xz * 0.032 + w_refl.xz * 2.2);
+			float glow_b = is_far ? 0.5 : value_noise(v_world_pos.xz * 0.072 - w_refl.xz * 3.4 + vec2(11.7, -5.2));
+			float amber_w = smoothstep(0.38, 0.78, glow_a) * night_boost;
+			float cyan_w = smoothstep(0.48, 0.84, glow_b) * night_boost;
+			vec3 city_glow = vec3(1.00, 0.64, 0.26) * amber_w * 0.48 + vec3(0.22, 0.72, 0.92) * cyan_w * 0.22;
+			refl_col += city_glow * (1.0 - sky_band * 0.45);
+		}
+
+		float sheen_w = (puddle * (0.28 + 0.72 * fres) + damp_patch * (0.04 + 0.22 * fres) + track * wet_drive * fres * 0.08)
+			* wet_drive * in_road;
+		float sheen_gain = mix(0.24, 0.32, night_boost);
+		wet_emission = refl_col * sheen_w * sheen_gain;
+		// Tiny crisp glint along expanding raindrop ripple crests
+		if (ripple_fade > 0.01) {
+			float glint = clamp(length(ripple_g) * 0.65, 0.0, 1.0) * ripple_fade;
+			wet_emission += mix(vec3(0.42, 0.48, 0.58), vec3(0.70, 0.82, 0.95), night_boost) * glint * 0.14;
+		}
+	}
 
 	ALBEDO = final_albedo;
 	ROUGHNESS = final_rough;
 	METALLIC = 0.0;
-	SPECULAR = mix(0.30, 0.85, clamp(effective_wet + night_boost * 0.18 * in_road, 0.0, 1.0));
+	SPECULAR = mix(0.32, 0.78, clamp(damp_patch * 0.58 + puddle * 0.90 + night_boost * 0.10 * in_road, 0.0, 1.0));
+	CLEARCOAT = clamp((puddle * 0.72 + damp_patch * 0.30) * wet_drive, 0.0, 1.0) * in_road;
+	CLEARCOAT_ROUGHNESS = mix(0.30, 0.075, puddle);
+	EMISSION = wet_emission;
 
 	if (!is_far && has_normal && shoulder_mask < 0.95) {
 		vec3 n_road = textureGrad(normal_tex, road_uv, road_dx, road_dy).rgb;
+		// Water fills aggregate pores inside puddles, creating mirror-flat sheets + raindrop ripples
+		vec3 n_flat = vec3(0.5, 0.5, 1.0);
+		vec3 n_wet_road = mix(n_road, n_flat, clamp(damp_patch * 0.25 + puddle * 0.90, 0.0, 1.0));
+		if (ripple_fade > 0.01) {
+			n_wet_road.xy = clamp(n_wet_road.xy + ripple_g * 0.26 * ripple_fade, vec2(0.05), vec2(0.95));
+		}
 		if (has_shoulder_normal && shoulder_mask > 0.005) {
 			vec3 n_sh = textureGrad(shoulder_normal_tex, sh_uv, sh_dx, sh_dy).rgb;
-			NORMAL_MAP = mix(n_road, n_sh, shoulder_mask);
+			NORMAL_MAP = mix(n_wet_road, n_sh, shoulder_mask);
 		} else {
-			NORMAL_MAP = mix(n_road, vec3(0.5, 0.5, 1.0), shoulder_mask);
+			NORMAL_MAP = mix(n_wet_road, n_flat, shoulder_mask);
 		}
-		NORMAL_MAP_DEPTH = mix(normal_strength, normal_strength * 0.45, effective_wet) * nm_fade;
+		float depth_w = mix(normal_strength, max(normal_strength * 0.42, 0.92 * ripple_fade), clamp(puddle * 0.85 + damp_patch * 0.35, 0.0, 1.0));
+		NORMAL_MAP_DEPTH = depth_w * nm_fade;
 	} else if (!is_far && has_shoulder_normal && shoulder_mask > 0.05) {
 		NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), textureGrad(shoulder_normal_tex, sh_uv, sh_dx, sh_dy).rgb, shoulder_mask);
 		NORMAL_MAP_DEPTH = normal_strength * nm_fade;
+	} else if (ripple_fade > 0.01) {
+		NORMAL_MAP = vec3(clamp(vec2(0.5) + ripple_g * 0.26 * ripple_fade, vec2(0.05), vec2(0.95)), 1.0);
+		NORMAL_MAP_DEPTH = 0.92 * nm_fade;
 	}
 }

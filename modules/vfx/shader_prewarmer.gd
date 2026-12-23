@@ -6,13 +6,17 @@ extends Node3D
 
 const STORM_FOG_SHADER := "res://modules/weather/shaders/storm_cloud_fog.gdshader"
 const BUILDING_GLASS_SHADER := "res://shaders/building_glass.gdshader"
+const FOLIAGE_PALETTE_SHADER := "res://shaders/foliage_palette_wind.gdshader"
+const LEAF_TEX_PATH := "res://assets/textures/foliage/leaf_cluster_albedo.png"
 
-@export var warmup_frames: int = 3
+@export var warmup_frames: int = 1
 
 var _container: Node3D = null
 var _stage: int = 0
 var _stage_frames: int = 0
-const TOTAL_STAGES := 9
+var _dummy_tex: ImageTexture = null
+var _dummy_normal_tex: ImageTexture = null
+const TOTAL_STAGES := 13
 
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -49,6 +53,14 @@ func _process(_delta: float) -> void:
 				_spawn_warmup_particles("WarmupDamageSmoke", DamageSmokeRig.make_smoke(true), DamageSmokeRig.make_puff_mesh())
 			8:
 				_spawn_warmup_particles("WarmupWaterSpray", WheelWaterSpray.make_throw(), WheelWaterSpray.make_drop_mesh())
+			9:
+				_add_foliage_wind_warmup()
+			10:
+				_add_water_and_road_warmup()
+			11:
+				_add_skinned_npc_warmup()
+			12:
+				_add_combat_and_cruiser_warmup()
 			_:
 				queue_free()
 				return
@@ -236,6 +248,172 @@ func _spawn_warmup_particles(node_name: String, pm: ParticleProcessMaterial, mes
 	gp.process_material = pm
 	gp.draw_pass_1 = mesh
 	_container.add_child(gp)
+
+func _add_warmup_quad(node_name: String, mat: Material, cast_shadow: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.2, 0.2)
+	quad.material = mat
+	mi.mesh = quad
+	mi.cast_shadow = cast_shadow
+	mi.ignore_occlusion_culling = true
+	_container.add_child(mi)
+
+func _add_foliage_wind_warmup() -> void:
+	if not ResourceLoader.exists(FOLIAGE_PALETTE_SHADER):
+		return
+	var shader := load(FOLIAGE_PALETTE_SHADER) as Shader
+	if shader == null:
+		return
+	var leaf_tex: Texture2D = load(LEAF_TEX_PATH) as Texture2D if ResourceLoader.exists(LEAF_TEX_PATH) else null
+	for use_scissor: bool in [false, true]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("use_alpha_scissor", use_scissor)
+		mat.set_shader_parameter("alpha_scissor", 0.40)
+		mat.set_shader_parameter("has_albedo", leaf_tex != null)
+		if leaf_tex != null:
+			mat.set_shader_parameter("albedo_tex", leaf_tex)
+		_add_warmup_quad("WarmupFoliageWind_" + ("Scissor" if use_scissor else "Solid"), mat)
+
+func _add_water_and_road_warmup() -> void:
+	_add_warmup_quad("WarmupWater", Build.water_mat())
+	var road_mat: Material = Build.road_mat()
+	_add_warmup_quad("WarmupRoadDry", road_mat)
+	if road_mat is ShaderMaterial:
+		var wet_mat := (road_mat as ShaderMaterial).duplicate() as ShaderMaterial
+		wet_mat.set_shader_parameter("wetness", 0.85)
+		_add_warmup_quad("WarmupRoadWet", wet_mat)
+
+func _get_dummy_tex() -> ImageTexture:
+	if _dummy_tex == null:
+		var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.8, 0.8, 0.8, 1.0))
+		_dummy_tex = ImageTexture.create_from_image(img)
+	return _dummy_tex
+
+func _get_dummy_normal_tex() -> ImageTexture:
+	if _dummy_normal_tex == null:
+		var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.5, 0.5, 1.0, 1.0))
+		_dummy_normal_tex = ImageTexture.create_from_image(img)
+	return _dummy_normal_tex
+
+func _add_skinned_npc_warmup() -> void:
+	var skel := Skeleton3D.new()
+	skel.name = "WarmupSkeleton"
+	skel.add_bone("root")
+	skel.set_bone_rest(0, Transform3D.IDENTITY)
+	_container.add_child(skel)
+
+	var skin := Skin.new()
+	skin.add_bind(0, Transform3D.IDENTITY)
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([
+		Vector3(0.0, 0.0, 0.0),
+		Vector3(0.2, 0.0, 0.0),
+		Vector3(0.0, 0.2, 0.0),
+	])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	arrays[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0)])
+	arrays[Mesh.ARRAY_BONES] = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+	arrays[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
+
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var tex := _get_dummy_tex()
+	var nrm := _get_dummy_normal_tex()
+
+	var m_opaque := StandardMaterial3D.new()
+	m_opaque.albedo_texture = tex
+	m_opaque.roughness = 0.72
+
+	var m_normal := StandardMaterial3D.new()
+	m_normal.albedo_texture = tex
+	m_normal.normal_enabled = true
+	m_normal.normal_texture = nrm
+	m_normal.roughness = 0.65
+
+	var m_scissor := StandardMaterial3D.new()
+	m_scissor.albedo_texture = tex
+	m_scissor.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m_scissor.alpha_scissor_threshold = 0.45
+	m_scissor.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var m_alpha := StandardMaterial3D.new()
+	m_alpha.albedo_texture = tex
+	m_alpha.albedo_color = Color(1.0, 1.0, 1.0, 0.75)
+	m_alpha.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	var mats: Array[Material] = [m_opaque, m_normal, m_scissor, m_alpha]
+	var names: Array[String] = ["Opaque", "Normal", "Scissor", "Alpha"]
+	for i in mats.size():
+		var mi := MeshInstance3D.new()
+		mi.name = "WarmupSkinned_" + names[i]
+		mi.mesh = mesh
+		mi.skin = skin
+		mi.skeleton = NodePath("..")
+		mi.material_override = mats[i]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if i < 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.ignore_occlusion_culling = true
+		skel.add_child(mi)
+
+func _add_combat_and_cruiser_warmup() -> void:
+	# Muzzle flash (matches CombatModule._ensure_muzzle_flash)
+	var mf_mat := StandardMaterial3D.new()
+	mf_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mf_mat.albedo_color = Color(1.0, 0.78, 0.25)
+	var mf_mi := MeshInstance3D.new()
+	mf_mi.name = "WarmupMuzzleFlash"
+	var mf_sm := SphereMesh.new()
+	mf_sm.radius = 0.07
+	mf_sm.height = 0.14
+	mf_sm.material = mf_mat
+	mf_mi.mesh = mf_sm
+	mf_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mf_mi.ignore_occlusion_culling = true
+	_container.add_child(mf_mi)
+
+	# Police cruiser emissive lightbar & lens materials
+	var red_mat := StandardMaterial3D.new()
+	red_mat.albedo_color = Color(0.85, 0.08, 0.08)
+	red_mat.emission_enabled = true
+	red_mat.emission = Color(1.0, 0.12, 0.12)
+	red_mat.emission_energy_multiplier = 2.0
+	_add_warmup_quad("WarmupCruiserRedBar", red_mat)
+
+	var blue_mat := StandardMaterial3D.new()
+	blue_mat.albedo_color = Color(0.08, 0.22, 0.90)
+	blue_mat.emission_enabled = true
+	blue_mat.emission = Color(0.15, 0.45, 1.0)
+	blue_mat.emission_energy_multiplier = 2.0
+	_add_warmup_quad("WarmupCruiserBlueBar", blue_mat)
+
+	# Explosion / spark additive particle burst
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.25
+	pm.initial_velocity_min = 2.0
+	pm.initial_velocity_max = 6.0
+	pm.scale_min = 0.5
+	pm.scale_max = 1.6
+	var spark_q := QuadMesh.new()
+	spark_q.size = Vector2(0.18, 0.18)
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	spark_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	spark_mat.albedo_texture = _make_radial_tex()
+	spark_mat.albedo_color = Color(1.0, 0.62, 0.18, 0.9)
+	spark_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	spark_q.material = spark_mat
+	_spawn_warmup_particles("WarmupExplosionBurst", pm, spark_q)
 
 func _make_radial_tex() -> GradientTexture2D:
 	var grad := Gradient.new()

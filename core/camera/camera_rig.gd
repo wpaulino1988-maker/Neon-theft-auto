@@ -4,7 +4,7 @@ extends Node3D
 ## - Wall-safe SpringArm3D collision mask = PhysicsLayers.CAMERA_MASK (TERRAIN | STATIC; excludes PROP).
 ## - Supports seamless 3rd-person & 1st-person toggle (`V` / Right-Stick click).
 ## - Free mouse/stick orbit while driving with smooth auto-follow after 1.2s idle.
-## - Dynamic speed FOV and trauma-based screen shake.
+## - Dynamic speed FOV; shake, weight, recoil and sway come from CameraFeel (numbers there).
 
 @export_group("Dynamic Driving Camera")
 @export var max_speed_fov_boost: float = CameraChaseMath.MAX_SPEED_FOV_BOOST
@@ -15,7 +15,12 @@ extends Node3D
 @export var reverse_lookback_delay: float = 0.6
 @export var reverse_lookback_offset: float = 1.4
 
+const CameraFeel := preload("res://core/camera/camera_feel.gd")
 const CAM_MAX_GLIDE_MPS := 50.0
+# How fast the rig closes on its pawn (per second). At 40 m/s the chase camera trails by 1.5 m.
+const CHASE_RATE := 26.6
+const FOOT_RATE := 38.9
+const HURT_SHAKE := Vector2(0.25, 0.7) # shake when the player loses a little, or half, their health
 const CAM_MAX_ARM_MPS := 40.0
 var _last_base_pos := Vector3.ZERO
 var _last_target: Node3D = null
@@ -28,7 +33,11 @@ var aim_fov_override: float = 0.0
 var aim_sens_scale: float = 1.0
 
 var _orbit_idle_timer := 0.0
-var _shake_trauma := 0.0
+var _feel := CameraFeel.new()
+var _shake_trauma: float:
+	get: return _feel.trauma
+	set(v): _feel.trauma = v
+var _prev_hp := -1.0
 var _spring_arm: SpringArm3D
 var _camera: Camera3D
 var _prev_pawn_pos := Vector3.ZERO
@@ -87,6 +96,7 @@ func _on_pawn_changed(new_pawn: Node3D) -> void:
 		_last_fp_player.set_first_person_hidden(false)
 		_last_fp_player = null
 	target_pawn = new_pawn
+	_feel.forget()
 	_orbit_idle_timer = 2.5
 	_look_ahead_offset = Vector3.ZERO
 	_yaw_follow_vel = 0.0
@@ -103,10 +113,11 @@ func _on_pawn_changed(new_pawn: Node3D) -> void:
 	else:
 		_has_interp_sample = false
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if target_pawn == null or not is_instance_valid(target_pawn):
 		_has_interp_sample = false
 		return
+	_sample_feel(delta)
 	var p := target_pawn.global_position
 	if not _has_interp_sample or p.distance_squared_to(_curr_pawn_pos) > 64.0:
 		_prev_pawn_pos = p
@@ -123,7 +134,36 @@ func get_camera() -> Camera3D:
 	return _camera
 
 func add_shake(amount: float) -> void:
-	_shake_trauma = minf(1.0, _shake_trauma + amount)
+	_feel.add_trauma(amount)
+
+## Shakes at least this hard, without piling onto a shake already under way.
+func shake_to(amount: float) -> void:
+	_feel.shake_to(amount)
+
+## A shot: the view jumps up_deg up and side_deg sideways, then settles by itself.
+func add_recoil(up_deg: float, side_deg: float) -> void:
+	_feel.recoil(up_deg, side_deg)
+
+## An explosion: a shake and a shove, weaker with distance.
+func add_blast(center: Vector3, radius: float) -> void:
+	_feel.blast(center, radius, global_position)
+
+## Feeds the pawn's speed to CameraFeel, which finds crashes, landings and kerbs in it.
+func _sample_feel(delta: float) -> void:
+	if GameSession.paused or not GameSession.started or directed or target_pawn.get("controls_locked") == true:
+		_feel.forget() # stopped or directed by the game, not by a wall
+		return
+	var vel := Vector3.ZERO
+	if target_pawn is RigidBody3D:
+		vel = (target_pawn as RigidBody3D).linear_velocity
+	elif target_pawn is CharacterBody3D:
+		vel = (target_pawn as CharacterBody3D).velocity
+	_feel.sample(vel, target_pawn.global_position, not target_pawn.has_method("get_telemetry"), delta)
+	var p := GameSession.player as PlayerController
+	var hp := p.hp if p != null else -1.0
+	if _prev_hp > 0.0 and hp >= 0.0 and hp < _prev_hp - 0.5:
+		_feel.shake_to(lerpf(HURT_SHAKE.x, HURT_SHAKE.y, clampf((_prev_hp - hp) / 50.0, 0.0, 1.0)))
+	_prev_hp = hp
 
 func _unhandled_input(event: InputEvent) -> void:
 	if GameSession.paused or not GameSession.started or directed:
@@ -267,8 +307,11 @@ func _process(delta: float) -> void:
 	if global_position.distance_squared_to(target_pos) > 100.0:
 		global_position = target_pos
 	else:
-		var follow_rate := 22.0 if (is_vehicle and not first_person) else 30.0
-		global_position = global_position.lerp(target_pos, 1.0 - exp(-follow_rate * dt))
+		# Closes on a target that moved steadily through this frame, so an uneven frame time no
+		# longer changes how far behind a fast car the camera sits.
+		var follow_rate := CHASE_RATE if (is_vehicle and not first_person) else FOOT_RATE
+		var trail := pawn_step / maxf(follow_rate * delta, 0.0001)
+		global_position = target_pos - trail + (global_position - target_pos + pawn_step + trail) * exp(-follow_rate * delta)
 		# Getting in or out moves the anchor by metres at once: glide there instead of jumping
 		# (Task 1.9: the camera never moves more than about 2 m in a frame beyond the pawn's own move).
 		var extra := global_position - prev_rig - pawn_step
@@ -286,15 +329,18 @@ func _process(delta: float) -> void:
 	)
 	_camera.fov = lerpf(_camera.fov, float(fov_spec["fov"]), 1.0 - exp(-float(fov_spec["rate"]) * dt))
 
-	# Trauma screen shake
-	if _shake_trauma > 0.001:
-		var mag := _shake_trauma * _shake_trauma * 0.24
-		_camera.h_offset = randf_range(-mag, mag)
-		_camera.v_offset = randf_range(-mag, mag)
-		_shake_trauma = maxf(0.0, _shake_trauma - 2.4 * dt)
-	else:
-		_camera.h_offset = 0.0
-		_camera.v_offset = 0.0
+	# Weight, shake, recoil and sway. The offset moves the arm's foot, so walls still stop it.
+	var walking := target_pawn as CharacterBody3D
+	_feel.frame(delta, yaw, not is_vehicle, walking != null and walking.is_on_floor(), first_person,
+		aim_fov_override > 1.0, not directed, horiz_speed_mps if is_vehicle else _flat_speed(walking),
+		clampf(_camera.fov / maxf(SettingsManager.base_fov, 1.0), 0.1, 1.0))
+	_spring_arm.position = _feel.offset
+	_camera.rotation = _feel.turn
+	_camera.h_offset = _feel.shift.x
+	_camera.v_offset = _feel.shift.y
+
+static func _flat_speed(body: CharacterBody3D) -> float:
+	return Vector2(body.velocity.x, body.velocity.z).length() if body != null else 0.0
 
 func _set_cabin_muffle(on: bool) -> void:
 	if on != _cabin_muffle_active:

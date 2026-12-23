@@ -1,7 +1,7 @@
 class_name StreetLampRegistry
 extends RefCounted
-## Lens positions of the real batched streetlamp props, so the 6-light night pool
-## (WorldBiomeDecorator) lights the ground under poles the player can see.
+## Lens positions of the real batched streetlamp props, so the quality-scaled night pool
+## (WorldBiomeDecorator: 6 Low / 12 Medium / 16 High+) lights the ground under poles the player can see.
 ## DistrictBatchHelper registers lamps per chunk; positions stay chunk-local and are
 ## converted to world space when the decorator rebuilds its candidate list.
 
@@ -37,6 +37,7 @@ static func collect_world(out_pos: PackedVector3Array, out_cols: Array[Color]) -
 		var chunk := (e["ref"] as WeakRef).get_ref() as Node3D
 		if chunk == null:
 			_by_chunk.erase(id)
+			_revision += 1
 			continue
 		if not chunk.is_inside_tree():
 			continue

@@ -79,6 +79,7 @@ static func arch_glass(tint := Color(0.28, 0.38, 0.48), warm := Color(1.0, 0.88,
 		sm.set_shader_parameter("warm_light", warm)
 		sm.set_shader_parameter("night_emission", energy)
 		sm.set_shader_parameter("emission_strength", energy)
+		sm.set_shader_parameter("wetness", _world_wetness)
 		var atlas := _load_tex("res://assets/textures/buildings/interior_atlas.png")
 		if atlas != null:
 			sm.set_shader_parameter("interior_atlas", atlas)
@@ -171,6 +172,11 @@ static func set_world_wetness(wetness: float) -> void:
 		var fkey: String = "footpath_mat:" + suffix
 		if _surface_cache.has(fkey) and _surface_cache[fkey] is StandardMaterial3D:
 			_apply_std_wetness(_surface_cache[fkey] as StandardMaterial3D, true, _world_wetness)
+	for key: Variant in _surface_cache.keys():
+		if key is String and (key as String).begins_with("arch_glass:"):
+			var gm: Variant = _surface_cache[key]
+			if gm is ShaderMaterial:
+				(gm as ShaderMaterial).set_shader_parameter("wetness", _world_wetness)
 
 static func district_road_mat() -> StandardMaterial3D:
 	var key := "district_road_mat:tri"
@@ -249,6 +255,18 @@ static func water_mat(color := Color(0.05, 0.28, 0.44, 0.88)) -> Material:
 		sm.shader = load("res://assets/shaders/water_surface.gdshader")
 		sm.set_shader_parameter("deep_color", color.darkened(0.35))
 		sm.set_shader_parameter("shallow_color", color.lightened(0.18))
+		var wave_path := "res://assets/textures/water/sea_waves.res"
+		if ResourceLoader.exists(wave_path):
+			var wave_tex := load(wave_path) as Texture2D
+			if wave_tex != null:
+				sm.set_shader_parameter("wave_tex", wave_tex)
+				sm.set_shader_parameter("has_wave_tex", true)
+		var foam_path := "res://assets/textures/water/sea_foam.res"
+		if ResourceLoader.exists(foam_path):
+			var foam_tex := load(foam_path) as Texture2D
+			if foam_tex != null:
+				sm.set_shader_parameter("foam_tex", foam_tex)
+				sm.set_shader_parameter("has_foam_tex", true)
 		_surface_cache[key] = sm
 		return sm
 	var fallback := glass(color, 0.12, 0.1)
@@ -404,7 +422,7 @@ static func facade(color: Color, style := "stucco") -> Material:
 		"brick":
 			return pbr("Bricks051", Color.WHITE.lerp(color, 0.35), 0.50, 0.88)
 		"industrial", "metal":
-			return arch_pbr("architecture/metal_corrugated", color, 0.38, 0.52, 0.55, 0.90)
+			return painted_sheet(color)
 		"industrial_painted":
 			# Painted sheeting: the ridges of the corrugated metal (normal and roughness maps) in a
 			# flat paint colour. The metal photo is dark green on average (sRGB 41, 82, 37, measured

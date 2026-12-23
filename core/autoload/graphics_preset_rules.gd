@@ -108,9 +108,11 @@ static func atmosphere_spec(quality: String) -> Dictionary:
 	if quality == "ultra_high":
 		var spec := atmosphere_spec("high")
 		spec["shadow_max_distance"] = 460.0
-		spec["shadow_blur"] = 1.2
+		spec["shadow_blur"] = 1.05
 		spec["radiance_size"] = Sky.RADIANCE_SIZE_512
 		spec["ssr_max_steps"] = 128
+		spec["ssr_depth_tolerance"] = 0.18
+		spec["ssao_detail"] = 0.70
 		spec["volumetric_fog_length"] = 260.0
 		return spec
 	match quality:
@@ -139,29 +141,29 @@ static func atmosphere_spec(quality: String) -> Dictionary:
 				"shadow_max_distance": 320.0,
 				"shadow_bias": 0.04,
 				"shadow_normal_bias": 1.35,
-				"shadow_blur": 1.5,
+				"shadow_blur": 1.35,
 				"shadow_blend_splits": true,
 				"radiance_size": Sky.RADIANCE_SIZE_256,
 				"glow_enabled": true,
-				"glow_intensity": 0.55,
-				"glow_bloom": 0.15,
-				"glow_hdr_threshold": 1.08,
+				"glow_intensity": 0.58,
+				"glow_bloom": 0.11,
+				"glow_hdr_threshold": 1.14,
 				"volumetric_fog_length": 180.0,
 				"sdfgi_enabled": false,
 				"ssr_enabled": true,
 				"ssr_max_steps": 48,
-				"ssr_fade_in": 0.15,
-				"ssr_fade_out": 2.0,
-				"ssr_depth_tolerance": 0.2,
+				"ssr_fade_in": 0.12,
+				"ssr_fade_out": 2.2,
+				"ssr_depth_tolerance": 0.22,
 				"ssao_enabled": true,
-				"ssao_radius": 1.35,
-				"ssao_intensity": 1.65,
-				"ssao_power": 1.45,
-				"ssao_detail": 0.55,
-				"ssao_horizon": 0.08,
+				"ssao_radius": 1.20,
+				"ssao_intensity": 1.50,
+				"ssao_power": 1.50,
+				"ssao_detail": 0.60,
+				"ssao_horizon": 0.06,
 				"ssil_enabled": true,
-				"ssil_radius": 4.5,
-				"ssil_intensity": 0.72,
+				"ssil_radius": 4.0,
+				"ssil_intensity": 0.68,
 			}
 		_:
 			# Option D (Will's pick, 2026-12-20): SSR and SSAO off on Medium for ~60 FPS at 1080p.
@@ -170,13 +172,13 @@ static func atmosphere_spec(quality: String) -> Dictionary:
 				"shadow_max_distance": 190.0,
 				"shadow_bias": 0.04,
 				"shadow_normal_bias": 1.35,
-				"shadow_blur": 1.2,
+				"shadow_blur": 1.35,
 				"shadow_blend_splits": true,
 				"radiance_size": Sky.RADIANCE_SIZE_256,
 				"glow_enabled": true,
-				"glow_intensity": 0.45,
-				"glow_bloom": 0.12,
-				"glow_hdr_threshold": 1.12,
+				"glow_intensity": 0.52,
+				"glow_bloom": 0.10,
+				"glow_hdr_threshold": 1.15,
 				"volumetric_fog_length": 110.0,
 				"sdfgi_enabled": false,
 				"ssr_enabled": false,

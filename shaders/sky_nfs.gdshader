@@ -1,16 +1,27 @@
 shader_type sky;
+// Procedural Miami sky. WorldAtmosphere sets every colour; the sun and moon directions come from
+// it too, so the disc, the glow and the clouds agree with the light. Clouds read two small noise
+// textures. The reflection copy (AT_CUBEMAP_PASS) skips stars, the discs and the finest detail.
 
-uniform sampler2D day_panorama : source_color, filter_linear, hint_default_black;
-uniform sampler2D night_panorama : source_color, filter_linear, hint_default_black;
-uniform bool has_day_pano = false;
-uniform bool has_night_pano = false;
+uniform sampler2D noise_shape : repeat_enable, filter_linear_mipmap, hint_default_black;  // soft fractal shapes
+uniform sampler2D noise_puff : repeat_enable, filter_linear_mipmap, hint_default_black;   // round cauliflower lumps
 
 uniform vec3 sky_top_color : source_color = vec3(0.09, 0.36, 0.78);
 uniform vec3 sky_horizon_color : source_color = vec3(0.58, 0.78, 0.95);
 uniform vec3 ground_bottom_color : source_color = vec3(0.12, 0.14, 0.16);
 uniform vec3 ground_horizon_color : source_color = vec3(0.55, 0.65, 0.72);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.88);
+uniform vec3 glow_color : source_color = vec3(1.0, 0.5, 0.2);          // sky around the low sun
+uniform vec3 anti_color : source_color = vec3(0.7, 0.45, 0.55);        // pink band opposite it
+uniform vec3 cloud_lit : source_color = vec3(1.0, 0.98, 0.95);
+uniform vec3 cloud_shade : source_color = vec3(0.6, 0.68, 0.8);
+uniform vec3 sun_dir = vec3(0.0, 0.7, 0.7);
+uniform vec3 moon_dir = vec3(0.0, 0.7, -0.7);
 
+uniform float cloud_gain = 1.0;
+uniform float sun_disc = 1.0;   // disc brightness
+uniform float glow_amount = 0.0;
+uniform float moon_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float night_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float overcast_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float sunset_amount : hint_range(0.0, 1.0) = 0.0;
@@ -18,162 +29,171 @@ uniform float exposure_mult : hint_range(0.1, 4.0) = 1.0;
 uniform float storm_darken : hint_range(0.0, 1.0) = 0.0;
 uniform float lightning_flash : hint_range(0.0, 2.0) = 0.0;
 
-float hash31(vec3 p) {
-	p = fract(p * vec3(443.897, 441.423, 437.195));
-	p += dot(p, p.yzx + 19.19);
-	return fract((p.x + p.y) * p.z);
-}
-
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
 	p += dot(p, p + 34.5);
 	return fract(p.x * p.y);
 }
 
-float vnoise2(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-float fbm_clouds(vec2 uv) {
-	float v = 0.0;
-	float a = 0.56;
-	mat2 rot = mat2(vec2(0.80, -0.60), vec2(0.60, 0.80));
-	for (int i = 0; i < 3; i++) {
-		v += a * vnoise2(uv);
-		uv = rot * uv * 2.08 + vec2(7.3, -4.1);
-		a *= 0.46;
+// Round stars of different size and colour on the six faces of a cube.
+vec3 stars(vec3 dir) {
+	vec3 a = abs(dir);
+	float m = max(a.x, max(a.y, a.z));
+	vec2 uv = a.y == m ? dir.xz : (a.x == m ? dir.zy + 7.0 * sign(dir.x) * m : dir.xy + 13.0 * sign(dir.z) * m);
+	uv = uv / m * 46.0;
+	vec2 id = floor(uv);
+	float h = hash21(id);
+	if (h < 0.62) {
+		return vec3(0.0);
 	}
-	return v;
-}
-
-vec3 tint_weather(vec3 col, float up_t) {
-	float hm = 1.0 - clamp(abs(up_t), 0.0, 1.0);
-	float hm2 = hm * hm;
-	float hor_mask = hm2 * mix(1.0, hm, 0.4);
-	vec3 sunset_tint = mix(vec3(1.0), vec3(1.24, 0.72, 0.46), sunset_amount * hor_mask);
-	col *= sunset_tint;
-	float lum = dot(col, vec3(0.299, 0.587, 0.114));
-	vec3 grey_sky = mix(vec3(lum), sky_horizon_color, 0.45);
-	return mix(col, grey_sky, overcast_amount * 0.78);
+	vec2 c = 0.2 + 0.6 * vec2(hash21(id + 17.3), hash21(id + 51.7));
+	float mag = (h - 0.62) / 0.38;
+	mag *= mag * mag;
+	float d = length(fract(uv) - c);
+	float r = mix(0.045, 0.095, mag);
+	float tw = 0.8 + 0.2 * sin(TIME * (1.5 + 3.0 * h) + h * 400.0);
+	vec3 tint = mix(vec3(0.70, 0.82, 1.0), vec3(1.0, 0.86, 0.68), hash21(id + 91.1));
+	return tint * (1.0 - smoothstep(r * 0.25, r, d)) * mix(0.10, 1.9, mag) * tw;
 }
 
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	float y = dir.y;
+	float up = max(y, 0.0);
+	float ct = clamp(dot(dir, sun_dir), 0.0, 1.0);
+	float xz_len = length(dir.xz);
+	vec2 flat_dir = xz_len > 1e-4 ? dir.xz / xz_len : vec2(1.0, 0.0);
+	float sxz_len = length(sun_dir.xz);
+	vec2 sflat = sxz_len > 1e-4 ? sun_dir.xz / sxz_len : vec2(1.0, 0.0);
+	float az = dot(flat_dir, sflat);  // 1 toward the sun, -1 away from it
+	float clear_amt = 1.0 - overcast_amount * 0.9;
 
-	// Crisp natural Rayleigh/Mie gradient + sunlit pale-apricot horizon warmth (pow-free)
-	float up_t = clamp(y, 0.0, 1.0);
-	float up_sq = sqrt(up_t);
-	vec3 grad_sky = mix(sky_horizon_color, sky_top_color, up_sq * (1.12 - 0.12 * up_t));
-	float om = 1.0 - up_t;
-	float om2 = om * om;
-	float hor_warm = (om2 * om2 * om) * (1.0 - overcast_amount * 0.85) * (1.0 - night_amount);
-	grad_sky += mix(vec3(0.18, 0.12, 0.06), vec3(0.42, 0.18, 0.06), sunset_amount) * hor_warm;
-	vec3 grad_gnd = mix(ground_horizon_color, ground_bottom_color, sqrt(clamp(-y, 0.0, 1.0)));
-	vec3 proc_col = y >= 0.0 ? grad_sky : grad_gnd;
+	// Air: deep zenith, pale horizon, warm dome round the low sun, pink band across from it.
+	vec3 col = mix(sky_top_color, sky_horizon_color, exp(-up * mix(5.2, 3.4, overcast_amount)));
+	float side = az * 0.5 + 0.5;
+	float side3 = side * side * side;
+	float glow = glow_amount * clear_amt;
+	col = mix(col, glow_color, clamp(glow * side3 * exp(-up * 6.5) * 0.92, 0.0, 1.0));
+	float anti_w = (up - 0.13) * 8.0;
+	col += anti_color * glow * (1.0 - side) * (1.0 - side) * exp(-anti_w * anti_w) * 0.42;
+	float ct4 = ct * ct * ct * ct;
+	float ct32 = ct4 * ct4;
+	ct32 = ct32 * ct32 * ct32 * ct32;
+	float ct256 = ct32 * ct32;
+	ct256 = ct256 * ct256 * ct256 * ct256;
+	vec3 halo_col = mix(sun_color, glow_color, 0.45 * glow_amount);
+	vec3 halo = halo_col * (ct4 * ct4 * 0.10 + ct32 * 0.26 + ct256 * 0.75) * min(sun_disc, 1.0) * clear_amt;
+	vec3 air = col;  // far clouds fade to this
+	col += halo;
 
-	// Day panorama (gently enhanced for crisp sunlit coastal clarity) or procedural day (skipped at full night)
-	vec3 day_col = vec3(0.0);
-	if (night_amount < 0.999) {
-		day_col = proc_col;
-		if (has_day_pano) {
-			vec3 pano = texture(day_panorama, SKY_COORDS).rgb;
-			float pano_lum = dot(pano, vec3(0.299, 0.587, 0.114));
-			pano = mix(vec3(pano_lum), pano, 1.24);
-			// Lift flat grey zenith into crisp coastal azure on clear days
-			float zenith_nudge = smoothstep(0.08, 0.55, up_t) * (1.0 - overcast_amount) * (1.0 - sunset_amount * 0.6);
-			pano = mix(pano, grad_sky * max(pano_lum * 1.45, 0.65), zenith_nudge * 0.42);
-			pano += vec3(0.10, 0.06, 0.02) * hor_warm;
-			day_col = tint_weather(max(pano, vec3(0.0)), y);
-		} else {
-			day_col = tint_weather(day_col, y);
-		}
+	if (y < 0.0) {
+		col = mix(ground_horizon_color, ground_bottom_color, sqrt(clamp(-y, 0.0, 1.0)));
+		col += halo * 0.25;
 	}
 
-	// Night panorama or procedural night + crisp starfield (skipped in full daylight)
-	vec3 night_col = vec3(0.0);
-	if (night_amount > 0.001) {
-		float nh = 1.0 - clamp(abs(y), 0.0, 1.0);
-		float nh2 = nh * nh;
-		night_col = mix(vec3(0.004, 0.010, 0.036), vec3(0.014, 0.026, 0.072), nh2 * mix(1.0, nh, 0.4));
-		if (has_night_pano) {
-			vec3 npano = texture(night_panorama, SKY_COORDS).rgb;
-			night_col = mix(night_col, tint_weather(npano, y) * 0.14, 0.45);
-		} else if (y > 0.02) {
-			vec3 cell = floor(dir * 420.0);
-			float h = hash31(cell);
-			float star = smoothstep(0.9962, 0.9998, h) * smoothstep(0.02, 0.25, y);
-			night_col += vec3(0.86, 0.92, 1.0) * star * 1.45 * (1.0 - overcast_amount * 0.9);
+	float open_sky = 1.0;  // what the clouds leave clear, for stars and discs
+	if (y > 0.004) {
+		float t = TIME;
+		float cover = max(overcast_amount, storm_darken * 0.8);
+		vec3 lit_col = cloud_lit * cloud_gain;
+		vec3 shd_col = cloud_shade * cloud_gain;
+		// Clouds near a low sun burn, those across the sky are softer.
+		vec3 warm_lit = mix(lit_col, lit_col * (0.55 + 1.05 * side), glow_amount);
+		float silver_k = (ct4 * ct4 * 0.9 + ct32 * 1.6) * clear_amt * min(sun_disc, 1.0);
+
+		// High cirrus: thin combed streaks (softer projection avoids horizon starburst).
+		vec2 cuv = dir.xz / (y + 0.34);
+		vec2 ci = vec2(cuv.x * 0.80 + cuv.y * 0.60, cuv.y * 0.80 - cuv.x * 0.60) * vec2(0.085, 0.17) + vec2(t * 0.0004, 0.0);
+		float bend = texture(noise_shape, ci * 0.6 + 0.37).r;
+		float streak = texture(noise_shape, ci + vec2(0.0, bend * 0.10)).r;
+		if (!AT_CUBEMAP_PASS) {
+			streak += (texture(noise_shape, ci * vec2(2.3, 6.5) + bend * 0.2).r - 0.5) * 0.42;
 		}
-	}
+		float cirrus = smoothstep(0.52, 0.92, streak) * smoothstep(0.04, 0.26, y) * (1.0 - cover) * 0.48;
+		col = mix(col, warm_lit * 1.02 + halo_col * silver_k * 0.35, cirrus);
+		open_sky *= 1.0 - cirrus * 0.7;
 
-	vec3 col = mix(day_col, night_col, night_amount);
-
-	// Soft sun/moon disc + atmospheric Mie forward halo (pow-free)
-	float cos_theta = 0.0;
-	float ct8 = 0.0;
-	if (LIGHT0_ENABLED) {
-		cos_theta = max(dot(dir, normalize(LIGHT0_DIRECTION)), 0.0);
-		float ct2 = cos_theta * cos_theta;
-		float ct4 = ct2 * ct2;
-		ct8 = ct4 * ct4;
-		if (y > -0.05) {
-			float disc = smoothstep(0.99935, 0.99978, cos_theta);
-			float ct16 = ct8 * ct8;
-			float ct28 = ct16 * ct8 * ct4;
-			float ct32 = ct16 * ct16;
-			float ct64 = ct32 * ct32;
-			float ct128 = ct64 * ct64;
-			float ct224 = ct128 * ct64 * ct32;
-			float halo = ct28 * 0.34 + ct224 * 0.85;
-			float sun_vis = (1.0 - overcast_amount * 0.85) * (1.0 - night_amount * 0.92);
-			col += sun_color * (disc * 2.4 + halo) * sun_vis;
-		}
-	}
-
-	// Lightweight two-layer clouds: soft wispy high-altitude cirrus + puffy sunlit cumulus
-	if (y > 0.018) {
-		float horizon_fade = smoothstep(0.018, 0.16, y);
-
-		// Layer 1: wispy high-altitude cirrus streaks (single cheap noise lookup)
-		vec2 cirrus_uv = dir.xz / (max(y, 0.06) + 0.14) * vec2(0.85, 2.35) + vec2(TIME * 0.003, -TIME * 0.0015);
-		float cirrus = smoothstep(0.48, 0.86, vnoise2(cirrus_uv)) * horizon_fade * (1.0 - overcast_amount * 0.7) * 0.34;
-		vec3 cirrus_col = mix(mix(vec3(0.98, 0.97, 0.95), vec3(1.04, 0.78, 0.58), sunset_amount * 0.8), vec3(0.03, 0.05, 0.10), night_amount);
-		col = mix(col, cirrus_col, cirrus);
-
-		// Layer 2: sculpted coastal cumulus (3-octave base; shadow step & lighting skipped on clear sky!)
-		vec2 cloud_uv = dir.xz / (max(y, 0.04) + 0.20) * 0.52 + vec2(TIME * 0.0085, TIME * 0.0038);
-		float c_base = fbm_clouds(cloud_uv);
-		float coverage = mix(0.55, 0.28, max(overcast_amount, storm_darken * 0.8));
-		float density = smoothstep(coverage, coverage + 0.26, c_base);
-		density *= horizon_fade * mix(0.68, 0.90, overcast_amount);
-
-		if (density > 0.005) {
-			float sun_step = c_base;
-			if (LIGHT0_ENABLED) {
-				vec2 sdir = normalize(LIGHT0_DIRECTION.xz + vec2(0.0001));
-				sun_step = vnoise2(cloud_uv + sdir * 0.075);
+		// Towers of cumulus standing along the horizon, flat below and heaped on top.
+		if (y < 0.36 && cover < 0.98) {
+			float u = atan(dir.x, dir.z) / TAU;
+			vec2 buv = vec2(u * 5.0 + t * 0.00006, y * 1.15 + 0.13);
+			float mass = textureLod(noise_shape, vec2(u * 2.0 + 0.21, 0.63), 2.0).r;  // where the big ones stand
+			float shape = textureLod(noise_shape, buv, 0.0).r * 0.72 + textureLod(noise_puff, buv * vec2(4.0, 4.0), 0.0).r * 0.28;
+			if (!AT_CUBEMAP_PASS) {
+				shape += (textureLod(noise_puff, buv * 11.0, 0.0).r - 0.5) * 0.11;
 			}
-			float lit = clamp((c_base - sun_step) * 2.6 + 0.58, 0.0, 1.0);
-			vec3 day_cloud_lit = mix(vec3(1.0, 0.99, 0.96), vec3(1.08, 0.68, 0.42), sunset_amount * 0.85);
-			vec3 day_cloud_shd = mix(vec3(0.58, 0.70, 0.86), vec3(0.46, 0.34, 0.44), sunset_amount * 0.75);
-			vec3 storm_cloud = vec3(0.20, 0.24, 0.30);
-			day_cloud_lit = mix(day_cloud_lit, storm_cloud * 1.45, max(overcast_amount, storm_darken) * 0.75);
-			day_cloud_shd = mix(day_cloud_shd, storm_cloud * 0.75, max(overcast_amount, storm_darken) * 0.85);
+			float th = 0.60 - (mass - 0.5) * 0.55 + y * 1.10;
+			float den = smoothstep(th, th + 0.045, shape) * smoothstep(0.010, 0.035, y);
+			if (den > 0.004) {
+				vec2 toward = vec2(clamp(sflat.x * flat_dir.y - sflat.y * flat_dir.x, -1.0, 1.0) * 0.045, 0.015 + 0.03 * max(sun_dir.y, 0.0));
+				vec2 luv = buv + toward;
+				float s2 = textureLod(noise_shape, luv, 0.0).r * 0.72 + textureLod(noise_puff, luv * 4.0, 0.0).r * 0.28;
+				float lit = clamp(0.55 + (shape - s2) * 5.5 + (y - 0.08) * 1.2, 0.0, 1.0);
+				vec3 c = mix(shd_col, warm_lit, lit);
+				c += halo_col * silver_k * (1.0 - smoothstep(th, th + 0.16, shape)) * 0.8;
+				c = mix(c, air, exp(-y * 13.0) * 0.72);  // haze at the foot
+				col = mix(col, c, den * (1.0 - cover) * 0.96);
+				open_sky *= 1.0 - den * (1.0 - cover);
+			}
+		}
 
-			vec3 night_cloud_lit = vec3(0.028, 0.048, 0.105);
-			vec3 night_cloud_shd = vec3(0.007, 0.012, 0.030);
-			vec3 c_col = mix(mix(day_cloud_shd, day_cloud_lit, lit), mix(night_cloud_shd, night_cloud_lit, lit), night_amount);
-			float silver = ct8 * (1.0 - density * 0.55) * (1.0 - overcast_amount * 0.65);
-			c_col += mix(sun_color, vec3(0.55, 0.72, 1.0), night_amount * 0.85) * silver * 0.52;
-			col = mix(col, c_col, density);
+		// Fair-weather cumulus overhead, closing to a grey deck as the weather turns.
+		vec2 uv = dir.xz / (y + 0.13) * 0.135 + vec2(t * 0.00055, t * 0.00025);
+		float n = texture(noise_shape, uv).r * 0.74 + texture(noise_puff, uv * 4.3).r * 0.26;
+		if (!AT_CUBEMAP_PASS) {
+			n += (texture(noise_puff, uv * 13.0).r - 0.5) * 0.12 + (texture(noise_shape, uv * 23.0).r - 0.5) * 0.05;
+		}
+		float cov = mix(0.60, 0.20, cover);
+		float dens = smoothstep(cov, cov + mix(0.085, 0.30, cover), n) * smoothstep(0.03, mix(0.24, 0.10, cover), y);
+		if (dens > 0.004) {
+			vec2 luv = uv + sflat * 0.020;
+			float n2 = texture(noise_shape, luv).r * 0.74 + texture(noise_puff, luv * 4.3).r * 0.26;
+			float core = smoothstep(cov + 0.03, cov + 0.30, n);
+			float lit = clamp(0.70 + (n - n2) * 4.5 - core * 0.55, 0.0, 1.0);
+			vec3 c = mix(shd_col, warm_lit, lit);
+			c += halo_col * silver_k * (1.0 - core) * (1.0 - core);
+			c = mix(c, air, exp(-y * 9.0) * 0.6);
+			col = mix(col, c, dens * mix(0.93, 0.97, cover));
+			open_sky *= 1.0 - dens;
+		}
+	}
+
+	if (!AT_CUBEMAP_PASS && y > -0.02) {
+		// Sun: a limb-darkened disc, flattened a little by the air when low. Not in reflections,
+		// where the light's own highlight already shows it.
+		if (sun_disc > 0.001 && ct > 0.998) {
+			vec3 off = dir - sun_dir;
+			off.y *= 1.0 + 0.18 * glow_amount;
+			float r = length(off) / 0.0165;
+			float disc = (1.0 - smoothstep(0.90, 1.0, r)) * (1.0 - 0.45 * r * r);
+			col += sun_color * disc * 9.0 * sun_disc * open_sky * clear_amt * smoothstep(-0.012, 0.004, y);
+		}
+		if (night_amount > 0.001 && y > 0.0) {
+			float dark = night_amount * open_sky * clear_amt * (1.0 - storm_darken);
+			// Faint Milky Way band, then the stars over it, thinned by the city's haze low down.
+			vec3 pole = vec3(0.48, 0.36, 0.80);
+			float band = dot(dir, pole);
+			float milky = exp(-band * band * 16.0) * texture(noise_shape, dir.xz * 0.42 + 0.2).r;
+			col += vec3(0.020, 0.024, 0.042) * milky * dark * smoothstep(0.1, 0.6, y);
+			float md = dot(dir, moon_dir);
+			col += stars(dir) * dark * smoothstep(0.04, 0.42, y) * (1.0 - smoothstep(0.996, 0.9995, md));
+			if (md > 0.0) {
+				if (md > 0.9985) {
+					float r = length(dir - moon_dir) / 0.0185;
+					float maria = 0.62 + 0.55 * texture(noise_shape, (dir - moon_dir).xy * 6.5 + 0.41).r;
+					col += vec3(0.86, 0.92, 1.0) * (1.0 - smoothstep(0.93, 1.0, r)) * maria * 2.1 * moon_amount * open_sky * clear_amt;
+				}
+				float md2 = md * md;
+				float md4 = md2 * md2;
+				float md8 = md4 * md4;
+				float md16 = md8 * md8;
+				float md32 = md16 * md16;
+				float md64 = md32 * md32;
+				float md256 = md64 * md64;
+				md256 = md256 * md256;
+				float md768 = md256 * md256 * md256;
+				col += vec3(0.30, 0.42, 0.72) * (md64 * 0.045 + md768 * 0.22) * moon_amount * clear_amt;
+			}
 		}
 	}
 

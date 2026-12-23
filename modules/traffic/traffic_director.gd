@@ -73,6 +73,7 @@ var _agent_shadow_on: Dictionary = {} # instance_id -> bool
 ## Cars just released that still wear their model, oldest first. The pool hands the newest one
 ## out again at the next refill, so keeping it saves freeing and reloading the same model.
 var _dressed_spares: Array[Node] = []
+var _last_acquire_was_fresh := false
 var _want := 0 # cars that should drive now, from the last refill
 
 # Pre-allocated scratch buffers for zero-allocation top-K spotlight & spawn selection
@@ -252,7 +253,9 @@ func _on_agent_acquire(n: Node) -> void:
 	var id := n.get_instance_id()
 	if _dressed_spares.has(n):
 		_dressed_spares.erase(n)
+		_last_acquire_was_fresh = false
 		return # same model as before, with its shadow state still tracked
+	_last_acquire_was_fresh = true
 	var geos: Array[GeometryInstance3D] = []
 	for ch: Node in n.find_children("*", "GeometryInstance3D", true, false):
 		var g := ch as GeometryInstance3D
@@ -579,8 +582,11 @@ func _refill_ring() -> void:
 	var clear_d2 := min_lane_clearance * min_lane_clearance
 
 	var spawned := 0
+	var fresh_attached := 0
 	for attempt in 18:
 		if _active.size() >= want or spawned >= 3:
+			break
+		if fresh_attached >= 1 and _dressed_spares.is_empty():
 			break
 		var use_graph: bool = not graph_spawns.is_empty()
 		var g_entry: Dictionary = graph_spawns[_rng.randi() % graph_spawns.size()] if use_graph else {}
@@ -624,6 +630,8 @@ func _refill_ring() -> void:
 			agent = _pool.acquire_matching(_is_non_heavy_agent, false)
 		if agent == null:
 			continue
+		if _last_acquire_was_fresh:
+			fresh_attached += 1
 		var cruise := _rng.randf_range(11.0, 18.0)
 		if use_graph and agent.has_method("reset_for_graph_edge"):
 			var edge: RoadGraph.RoadEdge = g_entry["edge"] as RoadGraph.RoadEdge
@@ -633,6 +641,8 @@ func _refill_ring() -> void:
 			agent.call("reset_for_lane", pts, bool(lane.get("closed", false)), cruise, (idx + 1) % pts.size(), sp)
 		_active.append(agent)
 		spawned += 1
+	if fresh_attached >= 1 and _active.size() < want:
+		_recycle_accum = maxf(_recycle_accum, recycle_interval - 0.15)
 
 func _set_agent_shadow_enabled(agent: Node, enabled: bool) -> void:
 	var id := agent.get_instance_id()

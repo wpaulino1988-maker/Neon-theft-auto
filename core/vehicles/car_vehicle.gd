@@ -706,8 +706,8 @@ func _update_air(delta: float, grounded: bool) -> void:
 		return
 	if _air_s >= CarJumpDynamics.LAND_MIN_AIR_S and driver != null and not wrecked:
 		var shake := CarJumpDynamics.landing_shake(-_prev_vy)
-		if shake > 0.0 and self == GameSession.active_pawn and GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
-			GameSession.camera_rig.call("add_shake", shake)
+		if shake > 0.0 and self == GameSession.active_pawn and GameSession.camera_rig != null and GameSession.camera_rig.has_method("shake_to"):
+			GameSession.camera_rig.call("shake_to", shake)
 		var slide := CarJumpDynamics.slide_angle(global_basis, linear_velocity)
 		if float(_drift.get("slide_assist", -1.0)) >= 0.0 and absf(rad_to_deg(slide)) > 10.0:
 			_loose_rear_t = CarJumpDynamics.LOOSE_REAR_S
@@ -793,8 +793,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 	var spd := linear_velocity.length()
 	if _prev_speed - spd > 10.0:
-		if GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
-			GameSession.camera_rig.call("add_shake", 0.32)
+		if self == GameSession.active_pawn and GameSession.camera_rig != null and GameSession.camera_rig.has_method("shake_to"):
+			GameSession.camera_rig.call("shake_to", 0.32)
 		AudioManager.play_sfx("crash", -3.0)
 		_damage = VehicleDamageVisuals.after_hit(self, _damage, _hit_vel, _hit_spin)
 	_prev_speed = spd

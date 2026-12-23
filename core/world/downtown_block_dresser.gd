@@ -152,4 +152,7 @@ static func _paint(chunk: DistrictChunk3D, f: Dictionary, t: float, lateral: flo
 	p.y = _road_top(chunk, p) + PAINT_ABOVE_ROAD
 	var size := Vector3(along, 0.018, across) if str(f["axis"]) == "x" else Vector3(across, 0.018, along)
 	var none: Array[Material] = []
-	chunk._push_batch_mesh(DistrictBatchHelper.get_unit_box_mesh(), Transform3D(Basis.IDENTITY, p).scaled_local(size), none, mat, 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var prev_tag := chunk._batch.block_tag
+	chunk._batch.block_tag = ""
+	chunk._batch.push_batch_mesh(chunk, DistrictBatchHelper.get_unit_box_mesh(), Transform3D(Basis.IDENTITY, p).scaled_local(size), none, mat, 140.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 80.0)
+	chunk._batch.block_tag = prev_tag

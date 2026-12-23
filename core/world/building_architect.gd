@@ -132,10 +132,17 @@ static func _get_style_mat(bucket_style: String) -> Material:
 					"res://assets/textures/architecture/Concrete034_1K-JPG_Roughness.jpg", 0.36, 0.65, low_q)
 			m = sm
 		"industrial":
-			var sm := Build.metal(Color(0.82, 0.84, 0.86), 0.45, 0.50).duplicate() as StandardMaterial3D
-			_apply_arch_pbr(sm, "res://assets/textures/architecture/metal_corrugated/albedo.png",
+			# Painted corrugated metal: keep the corrugated ridges (normal + roughness)
+			# with a bright neutral grain albedo instead of dark-green metal_corrugated/albedo.png
+			# (sRGB 46,79,36), so per-building vertex tint reads as clean industrial cladding
+			# while keeping a bound albedo_texture for visual_audit.gd.
+			var sm := Build.metal(Color(1.0, 1.0, 1.0), 0.14, 0.62).duplicate() as StandardMaterial3D
+			var ind_alb := "res://assets/textures/architecture/stucco_plaster/albedo.png"
+			if Build._load_tex(ind_alb) == null:
+				ind_alb = "res://assets/textures/architecture/Concrete034_1K-JPG_Color.jpg"
+			_apply_arch_pbr(sm, ind_alb,
 				"res://assets/textures/architecture/metal_corrugated/normal.png",
-				"res://assets/textures/architecture/metal_corrugated/roughness.png", 0.38, 0.88, low_q)
+				"res://assets/textures/architecture/metal_corrugated/roughness.png", 0.38, 0.90, low_q)
 			m = sm
 		"roof":
 			var sm := Build.matte(Color(0.92, 0.91, 0.89), 0.90).duplicate() as StandardMaterial3D
@@ -204,11 +211,12 @@ static func _harmonize_facade_tint(style: String, tint: Color, h_idx: int) -> Co
 			return tint.lerp(stucco_pal[h_idx % stucco_pal.size()], 0.35)
 		"industrial":
 			var ind_pal: Array[Color] = [
-				Color(0.68, 0.71, 0.74), # weathered zinc-slate
-				Color(0.62, 0.58, 0.54), # warm industrial pewter
-				Color(0.56, 0.62, 0.66), # coastal steel blue-grey
+				Color(0.76, 0.79, 0.82), # painted zinc-slate steel
+				Color(0.78, 0.72, 0.64), # weathered industrial tan
+				Color(0.64, 0.72, 0.80), # warehouse steel blue-grey
+				Color(0.86, 0.84, 0.78), # light painted warehouse cream
 			]
-			return tint.lerp(ind_pal[h_idx % ind_pal.size()], 0.50)
+			return tint.lerp(ind_pal[h_idx % ind_pal.size()], 0.68)
 	return tint
 
 static func _trim_palette_for(style: String, facade_tint: Color, h_idx: int) -> Dictionary:

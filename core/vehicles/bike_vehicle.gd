@@ -172,8 +172,8 @@ func trigger_impact_wobble(side_sign: float, intensity: float) -> void:
 	_impact_wobble_timer = IMPACT_WOBBLE_DURATION
 	_impact_wobble_side = -1.0 if side_sign < 0.0 else 1.0
 	_impact_wobble_amp = clampf(intensity, 0.35, 1.0)
-	if driver != null and GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
-		GameSession.camera_rig.call("add_shake", 0.22 * _impact_wobble_amp)
+	if driver != null and GameSession.camera_rig != null and GameSession.camera_rig.has_method("shake_to"):
+		GameSession.camera_rig.call("shake_to", 0.22 * _impact_wobble_amp)
 
 func _exit_tree() -> void:
 	if driver != null:

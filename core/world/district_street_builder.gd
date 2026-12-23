@@ -474,16 +474,16 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 				_emit_sidewalk_arm(chunk, strip, u, u.cross(Vector3.UP) * side, inter_edge, half_span)
 			_emit_sidewalk_corner(chunk, strip, u, u.cross(Vector3.UP))
 
-		# Zebra crosswalks at the Downtown junction
-		var white_mat := Build.matte(Color(0.70, 0.70, 0.68), 0.86)
-		var line_y := 0.152
+		# Zebra crosswalks at the Downtown junction (tucked into both road deck and pad)
+		var white_mat := Build.matte(Color(0.76, 0.75, 0.71), 0.80)
+		var line_y := 0.148
 		var curb_cull := 115.0 if chunk._low_quality else 180.0
 		for dir_s: float in [-1.0, 1.0]:
 			var cw_off := road_half_w + 1.8
 			for stripe_i: int in range(-5, 6):
 				var s_off := float(stripe_i) * 1.15
-				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.018, 0.46)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.018, 2.4)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(dir_s * cw_off, line_y, s_off)).scaled_local(Vector3(2.4, 0.028, 0.46)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+				chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(s_off, line_y, dir_s * cw_off)).scaled_local(Vector3(0.46, 0.028, 2.4)), empty_mats, white_mat, curb_cull, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 		# Downtown boulevard planters, palms/trees, benches, modern streetlamps & bus shelters
 		# (all strictly cleared >= road_half_w + 2.5m from every RoadSpline3D edge)

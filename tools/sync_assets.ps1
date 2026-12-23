@@ -35,7 +35,7 @@ if (!$git) { throw 'Git is required to protect tracked files.' }
 $tracked = @{}
 & $git -C $repo -c core.quotepath=false ls-files -- assets | ForEach-Object { $tracked[$_] = $true }
 if ($LASTEXITCODE -ne 0) { throw 'Cannot read Git index.' }
-$extensions = 'glb bin fbx blend usdz usdc png jpg jpeg webp tga dds ktx ktx2 exr hdr bmp tif tiff gif ico psd basis wav ogg mp3 flac m4a aac opus zip 7z rar tar gz pck mp4 webm'.Split(' ')
+$extensions = 'glb bin fbx blend usdz usdc png jpg jpeg webp tga dds ktx ktx2 exr hdr bmp tif tiff gif ico psd basis wav ogg mp3 flac m4a aac opus zip 7z rar tar gz pck mp4 webm res'.Split(' ')
 $dirs = [Collections.Generic.Stack[string]]::new()
 $dirs.Push($src)
 $count = 0

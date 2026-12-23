@@ -471,8 +471,11 @@ func _physics_process(delta: float) -> void:
 			var origin := cam.global_position
 			var dir := -cam.global_transform.basis.z
 			GameSession.weapon_fired.emit(p, &"repulsor", origin)
-			if GameSession.camera_rig != null and GameSession.camera_rig.has_method("add_shake"):
-				GameSession.camera_rig.call("add_shake", 0.1)
+			if GameSession.camera_rig != null:
+				if GameSession.camera_rig.has_method("add_recoil"):
+					GameSession.camera_rig.call("add_recoil", 0.75, randf_range(-0.12, 0.12))
+				if GameSession.camera_rig.has_method("shake_to"):
+					GameSession.camera_rig.call("shake_to", 0.12)
 			var space := get_world_3d().direct_space_state
 			var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 140.0, PhysicsLayers.HITSCAN_MASK)
 			q.exclude = [p.get_rid()]

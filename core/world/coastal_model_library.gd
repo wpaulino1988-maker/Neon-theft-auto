@@ -1,11 +1,13 @@
 class_name CoastalModelLibrary
 extends Object
 ## Reversible loader, material-grouped static mesh merger, and near/far LOD builder
-## for integrated Coastal and Second-set GLBs under res://assets/coastal_models/.
+## for integrated Coastal and Second-set GLBs under res://assets/coastal_models/
+## and photo-textured vegetation GLBs under res://assets/vegetation/.
 ## Set ENABLED = false (or override an entry in MODEL_OVERRIDES) to revert cleanly.
 
 const ENABLED := true
 const BASE_DIR := "res://assets/coastal_models/"
+const VEGETATION_DIR := "res://assets/vegetation/"
 const MODEL_OVERRIDES := {} # model_name -> bool (false disables that model only)
 
 static var _bundle_cache: Dictionary = {} # cache_key -> Dictionary
@@ -28,6 +30,8 @@ static func is_low_quality() -> bool:
 
 static func glb_path(collection: String, model_name: String, far: bool) -> String:
 	var suffix := "-far.glb" if far else ".glb"
+	if collection == "vegetation":
+		return VEGETATION_DIR + model_name + suffix
 	return BASE_DIR + collection + "/" + model_name + suffix
 
 
