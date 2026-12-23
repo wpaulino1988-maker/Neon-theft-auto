@@ -5,7 +5,7 @@ Shared repo rules for every coding agent, one agent at a time.
 Start with [HANDOFF.md](HANDOFF.md) (current state and next steps), then [LEAD_DEV.md](LEAD_DEV.md) (rules, decisions, open requests), [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
 
 ## Project Map (Do Not Re-Discover)
-- **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Vulkan on Win), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).
+- **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Direct3D 12 on Win; Vulkan runs out of its 4,096 allocations here), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).
 - **Autoloads (`core/autoload/`):** `SettingsManager`, `GameSession`, `WorldRegistry`, `Gamepad`, `InputManager`, `AudioManager`, `SaveSystem`.
 - **Layers (`core/world/physics_layers.gd`):** 1=`TERRAIN`, 2=`STATIC`, 3=`PLAYER`, 4=`VEHICLE`, 5=`NPC`, 6=`PROP`, 7=`WATER`, 8=`INTERACTABLE`.
 - **Dirs:** `addons/gevp/` (MIT pure-GDScript vehicle physics; no editor plugins enabled — road-generator, phantom_camera and proton_scatter were removed as unused), `core/{atmosphere,autoload,camera,player,ui,vehicles,world,ai}/`, `modules/{audio,combat,debug,flight_suit,garage,jobs,police,pursuit,racing,traffic,vehicle,vfx,weather}/`, `ui/`, `shaders/`, `prefabs/buildings/`, `scripts/`, `tests/`.

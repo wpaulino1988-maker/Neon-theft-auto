@@ -39,7 +39,7 @@ if ($r.invalid) {
     exit 1
 }
 if ($r.gpuErrors -gt 0) {
-    Write-Host "FPS_GATE FAIL: $($r.gpuErrors) graphics memory errors (VkResult), so models are missing and the numbers are not real"
+    Write-Host "FPS_GATE FAIL: $($r.gpuErrors) graphics memory errors, so models are missing and the numbers are not real"
     exit 1
 }
 exit $r.code

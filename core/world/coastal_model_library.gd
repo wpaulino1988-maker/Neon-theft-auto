@@ -12,7 +12,6 @@ static var _bundle_cache: Dictionary = {} # cache_key -> Dictionary
 static var _mat_cache: Dictionary = {} # unique material cache
 static var _shared_atlas_mats: Dictionary = {} # "col|model|mat_name|tex_sigs" -> StandardMaterial3D
 static var _shared_textures: Dictionary = {} # "WxH|fmt|mips|sha256" -> Texture2D
-static var _near_atlas_mats: Dictionary = {} # "col|model|mat_name" -> StandardMaterial3D
 
 
 static func is_enabled(model_name: String) -> bool:
@@ -53,10 +52,8 @@ static func get_bundle(
 	separate_groups: Dictionary = {},
 	clone_mat_groups: Array[String] = [],
 	base_tf: Transform3D = Transform3D.IDENTITY,
-	merge_within_group: bool = true,
-	reuse_near_mat_for_far: bool = true
+	merge_within_group: bool = true
 ) -> Dictionary:
-	var used_far_file := far
 	var path := glb_path(collection, model_name, far)
 	if not is_enabled(model_name) or not ResourceLoader.exists(path):
 		if far:
@@ -65,15 +62,13 @@ static func get_bundle(
 			if not is_enabled(model_name) or not ResourceLoader.exists(near_path):
 				return {}
 			path = near_path
-			used_far_file = false
 		else:
 			return {}
 
-	var key := "%s|%s|%d|%s|%s|%s|%d|%d" % [
+	var key := "%s|%s|%d|%s|%s|%s|%d" % [
 		collection, model_name, 1 if far else 0,
 		str(separate_groups), str(clone_mat_groups), str(base_tf),
 		1 if merge_within_group else 0,
-		1 if (far and reuse_near_mat_for_far) else 0,
 	]
 	if _bundle_cache.has(key):
 		return _bundle_cache[key] as Dictionary
@@ -108,13 +103,12 @@ static func get_bundle(
 
 		var mi_name := String(mi.name)
 		var matched_group := _match_group(mi_name, separate_groups)
-		var is_cloned_group := matched_group != "" and clone_mat_groups.has(matched_group)
 		var sc := mi.mesh.get_surface_count()
 		for s in sc:
 			var mat := mi.get_surface_override_material(s)
 			if mat == null:
 				mat = mi.mesh.surface_get_material(s)
-			mat = _dedup_atlas_material(collection, model_name, mat, used_far_file, reuse_near_mat_for_far, is_cloned_group)
+			mat = _dedup_atlas_material(collection, model_name, mat)
 			var mat_id := mat.get_instance_id() if mat != null else 0
 			if matched_group == "":
 				if not static_buckets.has(mat_id):
@@ -225,8 +219,7 @@ static func build_lod_node(
 	base_tf: Transform3D = Transform3D.IDENTITY,
 	far_only_on_low: bool = false,
 	far_y_offset: float = 0.0,
-	merge_within_group: bool = true,
-	reuse_near_mat_for_far: bool = true
+	merge_within_group: bool = true
 ) -> Dictionary:
 	var low := is_low_quality()
 	var eff_near := 0.0 if (low and far_only_on_low) else (minf(near_dist * 0.65, 22.0) if low else near_dist)
@@ -244,7 +237,7 @@ static func build_lod_node(
 	var margin := 0.0
 
 	if eff_near > 0.01:
-		var b_near := get_bundle(collection, model_name, false, separate_groups, clone_mat_groups, base_tf, merge_within_group, reuse_near_mat_for_far)
+		var b_near := get_bundle(collection, model_name, false, separate_groups, clone_mat_groups, base_tf, merge_within_group)
 		if b_near.is_empty():
 			root_n.free()
 			return {}
@@ -258,7 +251,7 @@ static func build_lod_node(
 			for gk: String in separate_groups.keys():
 				if clone_mat_groups.has(gk):
 					far_sep[gk] = separate_groups[gk]
-		var b_far := get_bundle(collection, model_name, true, far_sep, clone_mat_groups, base_tf, merge_within_group, reuse_near_mat_for_far)
+		var b_far := get_bundle(collection, model_name, true, far_sep, clone_mat_groups, base_tf, merge_within_group)
 		if not b_far.is_empty():
 			far_n = _bundle_to_node(b_far, model_name + "_Far", eff_near, eff_cull, margin if eff_near > 0.01 else 0.0, cast_shadow, g_far)
 			if absf(far_y_offset) > 0.0001:
@@ -359,8 +352,7 @@ static func add_multimesh_lod_pair(
 	far_only_on_low: bool = false,
 	base_tf: Transform3D = Transform3D.IDENTITY,
 	use_colors: bool = false,
-	colors: PackedColorArray = PackedColorArray(),
-	reuse_near_mat_for_far: bool = true
+	colors: PackedColorArray = PackedColorArray()
 ) -> Array[MultiMeshInstance3D]:
 	var created: Array[MultiMeshInstance3D] = []
 	if transforms.is_empty() or not has_model(collection, model_name):
@@ -374,14 +366,14 @@ static func add_multimesh_lod_pair(
 	var margin := 0.0
 
 	if eff_near > 0.01:
-		var bn := get_bundle(collection, model_name, false, {}, [], base_tf, true, reuse_near_mat_for_far)
+		var bn := get_bundle(collection, model_name, false, {}, [], base_tf, true)
 		if not bn.is_empty():
 			for sp: Dictionary in (bn["static_parts"] as Array):
 				var mmi := _make_mmi(model_name + "_Near", sp["mesh"] as Mesh, sp["material"] as Material, transforms, 0.0, eff_near, margin if eff_cull > eff_near else 0.0, cast_shadow, use_colors, colors)
 				parent.add_child(mmi)
 				created.append(mmi)
 	if eff_cull > eff_near:
-		var bf := get_bundle(collection, model_name, true, {}, [], base_tf, true, reuse_near_mat_for_far)
+		var bf := get_bundle(collection, model_name, true, {}, [], base_tf, true)
 		if not bf.is_empty():
 			for sp: Dictionary in (bf["static_parts"] as Array):
 				var mmi := _make_mmi(model_name + "_Far", sp["mesh"] as Mesh, sp["material"] as Material, transforms, eff_near, eff_cull, margin if eff_near > 0.01 else 0.0, cast_shadow, use_colors, colors)
@@ -541,21 +533,14 @@ static func _merge_items(items: Array, need_tangents: bool = false) -> ArrayMesh
 static func _dedup_atlas_material(
 	collection: String,
 	model_name: String,
-	mat: Material,
-	is_far: bool = false,
-	reuse_near_mat_for_far: bool = true,
-	is_cloned_group: bool = false
+	mat: Material
 ) -> Material:
 	if not (mat is StandardMaterial3D):
 		return mat
 	var sm := mat as StandardMaterial3D
 	var mat_name := sm.resource_name
-	var near_key := "%s|%s|%s" % [collection, model_name, mat_name]
-	# Reuse the already-loaded near atlas material for far LODs when enabled (reclaims ~16.5 MB RGBA).
-	# Cloned optic/emissive groups are shallow-duplicated later by _clone_mat so their properties stay
-	# independent while still sharing the near Texture2D instead of retaining a duplicate far atlas.
-	if is_far and reuse_near_mat_for_far and mat_name != "" and sm.albedo_texture != null and _near_atlas_mats.has(near_key):
-		return _near_atlas_mats[near_key] as Material
+	# Share a material only when every texture matches. Far GLBs often lay their palette out
+	# differently, so giving them the near material by name paints them the wrong colours.
 
 	var a_sig := _dedup_tex_and_sig(sm, &"albedo_texture")
 	var o_sig := _dedup_tex_and_sig(sm, &"orm_texture")
@@ -571,14 +556,9 @@ static func _dedup_atlas_material(
 		a_sig, o_sig, n_sig, r_sig, m_sig, e_sig,
 	]
 	if _shared_atlas_mats.has(sig):
-		var cached := _shared_atlas_mats[sig] as StandardMaterial3D
-		if not is_far and not is_cloned_group and mat_name != "" and cached.albedo_texture != null and not _near_atlas_mats.has(near_key):
-			_near_atlas_mats[near_key] = cached
-		return cached
+		return _shared_atlas_mats[sig] as StandardMaterial3D
 
 	_shared_atlas_mats[sig] = sm
-	if not is_far and not is_cloned_group and mat_name != "" and sm.albedo_texture != null and not _near_atlas_mats.has(near_key):
-		_near_atlas_mats[near_key] = sm
 	return sm
 
 
