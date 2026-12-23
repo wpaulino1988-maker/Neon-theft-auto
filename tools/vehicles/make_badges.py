@@ -513,6 +513,24 @@ UNDER = {
 }
 
 
+# Models whose pictures are numbered differently from copy to copy: here the materials say which picture is meant.
+WEARS = {
+    "cars/porsche_911_carrera_4s": {"porsche_lamps": ("tex_shiny",), "porsche_badge": ("logo",), "porsche_plate": ("license",)},
+    "bikes/spy_hypersport": {"hyperspill": ("bike_lowblinn6SG",)},
+    "wheels/stock/lamborghini_countach": {"countach_badge": ("Material.013", "Material.030"),
+                                          "countach_tyre": ("Material.019", "Material.024", "Material.025", "Material.031")},
+    "wheels/stock/mclaren_f1_1993": {"mclaren_wheel": ("material_48", "rimbolt", "rimlogo", "tire_side")},
+}
+
+
+def worn(folder, name, number, use):
+    """The numbers of the pictures a rule means in this model. "rimlogo" also stands for "rimlogo.001"."""
+    names = WEARS.get(folder, {}).get(name)
+    if names is None:
+        return [number] if number in use else []
+    return [n for n, ms in sorted(use.items()) if any(m in names or m.rsplit(".", 1)[0] in names for m in ms)]
+
+
 # --- all of it ---------------------------------------------------------------------------------
 def main(only):
     table = {}
@@ -527,11 +545,11 @@ def main(only):
             for path in models:
                 g = Glb(path)
                 use = g.pictures()
-                if number in use:
-                    for m in use[number]:
+                for at in worn(folder, name, number, use):
+                    for m in use[at]:
                         row["pictures"][m] = name + ".png"
                     if name not in done:
-                        im = g.image(number)
+                        im = g.image(at)
                         paint(q := Paint(im)).save(name, size, im.mode in ("RGBA", "LA"))
                         done[name] = True
         for file, name, size, paint in BY_FILE.get(folder, []):
