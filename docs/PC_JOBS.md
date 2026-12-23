@@ -1,9 +1,12 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 27, 2026-12-23. The newest one is always on `main`. **One open job: F1.** It stands alone, so read this page and nothing else first. Older jobs, all closed: `docs/PC_JOBS_DONE.md`.
+Lead dev's file. Version 28, 2026-12-23 5:35 PM ET. The newest one is always on `main`. **One open job: F1.** It stands alone, so read this page and nothing else first. Older jobs, all closed: `docs/PC_JOBS_DONE.md`.
 
 **Now: F1 go**, as soon as the game is closed and nothing else heavy runs.
 **Bring in:** nothing yet (F1 step 12 waits for this line).
+**F1's art:** complete in Drive since 5:33 PM ET, 50 pieces plus `tars.txt` and `list.txt`.
+**F1's result:** not in yet. *(The lead dev writes it here: the four Low results, what passed, what stayed out.)*
+**Badges:** step 3 goes with the PC agent's own fix, `C:\Dev\nta-look\F1\FIX-badge-numbers.patch`. It isn't on `main` yet: keep that file, and don't run `make_badges.py` without it, also not through `four_cars.py` in step 7.
 
 ## Rules
 
@@ -154,6 +157,6 @@ Will's standing yes, 7:29 AM: what passed goes in by itself. Only when **Bring i
 6. `.\tools\check.cmd -Audit`, then start the game once: he stands there in his clothes, the city is there. Close it. His settings and saves are not touched: compare the date of `settings.json` and the save files before and after.
 7. Report which files were replaced, where the old ones are, and what the tests said.
 
-## Later, when Will asks for it
+## Later
 
-- **CRED1:** who made the models he downloaded. The steps are in `docs/PC_JOBS_DONE.md`.
+Everything that comes after F1 stands in [LATER.md](LATER.md). Nothing there starts before Will asks for it.

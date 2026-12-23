@@ -6,6 +6,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 - **Your one job is F1 in [docs/PC_JOBS.md](docs/PC_JOBS.md).** That page stands alone: read it and nothing else. It goes ahead of your first message where they differ.
 - One agent in the cloud (the lead dev) and one on the PC, no helpers (Will, 8:41 AM). The lead dev alone puts things on `main`.
+- **What comes after F1: [docs/LATER.md](docs/LATER.md)**, one list with the state of each thing and where its files are. Will, 5:30 PM: finish with what we have, write the rest down. Nothing on it is started.
 
 ## Batch 1 of the look plan is in (2026-12-23, 09:42Z, on main)
 
