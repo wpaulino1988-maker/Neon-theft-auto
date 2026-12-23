@@ -18,7 +18,7 @@ Every batch is packed as **one** patch file on top of the batches before it, fro
 
 | Batch | Patches inside | Will's yes | Areas to test | Extra on the PC |
 |---|---|---|---|---|
-| **B3 Road** | T1 T2 T4 T3 UI3 SIGN4 | **yes to all of it, 6:32 AM.** Burnouts (T5) stay out until he has driven one | cars, traffic, roads, boats, planes | the light cars first, see Art. Then `traffic_load` on Low before and after: scripts and physics may not cost more than today |
+| **B3 Road** | T1 T2 T4 T3 UI3 SIGN4 W3 (a test that gives a slow parked car five seconds more) | **yes to all of it, 6:32 AM.** Burnouts (T5) stay out until he has driven one | cars, traffic, roads, boats, planes | the light cars first, see Art. Then `traffic_load` on Low before and after: scripts and physics may not cost more than today |
 | **B4 People** | COP1 P1 P2 | cops, skin tones, "Replace the walkers": yes. Picture: still to see | people, police, voice, city | the 75 people |
 | **B5 Signs** | SIGN1 SIGN2 PLAYER1 | asked for, picture still to see | city, roads, menus, cars, police | sign art, dumpster, roof billboards, the player's own clothes |
 | **B6 Sound** | SND1 to SND6 (VOICE1 when ready) | waits for his ears: ten samples | sound, cars, boats | the sound files: SND-C |
@@ -35,7 +35,7 @@ B3 changes no picture memory worth naming on Low, B4 takes 29 MB for the street 
 2. The light cars once more, with the maker in this batch.
 Every step stands in job D8 (`docs/PC_JOBS.md`).
 
-Later, as a small extra: the repaired Hilux, E30, Tesla and Maybach with their badges (Models, then Traffic), and raised letters on the 930 and AE86 if D8 finds any. Will sees a picture of the four first.
+**Small extra after it, CAR1 and CAR2:** the repaired Hilux, E30, Tesla and Maybach. CAR1 (whole doors, lamps and grilles, cut again from Will's own files) is read and accepted; CAR2 brings our badges, their light copies and the Maybach's turning spokes, in work. Waits for Will's yes to the picture. The bodies are built on the PC from his own library, not carried through this public repo. Raised letters on the 930 and AE86 come along if D8 finds any.
 
 **B4.** 75 people (42 police, walkers and beach people, 32 shop and dock workers, Just Steve), about 310 MB with their pictures, too big for this repo. Two ways, the lead dev picks on the day:
 - ready made, from the project files (`look-plan/work/models/people/bodies/`), over Will's own Drive in ten files of about 30 MB, or

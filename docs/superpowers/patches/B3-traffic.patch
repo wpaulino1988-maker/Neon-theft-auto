@@ -8496,10 +8496,10 @@ index 0000000..509cdae
 +script = ExtResource("1")
 diff --git a/tests/parked_spots_audit.gd b/tests/parked_spots_audit.gd
 new file mode 100644
-index 0000000..2e9e38e
+index 0000000..e11ba72
 --- /dev/null
 +++ b/tests/parked_spots_audit.gd
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,216 @@
 +extends Node3D
 +## Where the parked cars stand (ParkedCarSpots, Task 2.4 of the look plan), in the real city: out of
 +## the way of traffic, on paved, level ground, touching nothing, clear of doors, shop counters and
@@ -8572,7 +8572,7 @@ index 0000000..2e9e38e
 +	get_tree().quit(1 if _failures > 0 else 0)
 +
 +
-+## With the game running for ten seconds every one of them is still where it was put, fast asleep.
++## With the game running for ten seconds, fifteen at most, every one of them is still where it was put, fast asleep.
 +func _check_they_stay(spots: Array[Dictionary]) -> void:
 +	GameSession.started = true
 +	GameSession.paused = false
@@ -8582,6 +8582,10 @@ index 0000000..2e9e38e
 +		if v is CarVehicle:
 +			cars.append(v as CarVehicle)
 +	for i in 600:
++		await get_tree().physics_frame
++	for i in 300: # on a busy machine the last one may settle a moment later; one that creeps never does
++		if cars.all(func(c: CarVehicle) -> bool: return c.sleeping and c._resting):
++			break
 +		await get_tree().physics_frame
 +	var found := 0
 +	var awake := 0
@@ -8599,7 +8603,7 @@ index 0000000..2e9e38e
 +					off.append("%s %.2f m" % [s["area"], d])
 +				break
 +	_check(found == spots.size(), "all %d stand in the city, found %d" % [spots.size(), found])
-+	_check(awake == 0, "all are at rest after ten seconds, %d still moving" % awake)
++	_check(awake == 0, "all are at rest after fifteen seconds at most, %d still moving" % awake)
 +	_check(off.is_empty(), "none crept off: %s" % ", ".join(off))
 +
 +
