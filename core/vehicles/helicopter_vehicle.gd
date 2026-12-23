@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Jolt 3D Helicopter controller: vertical takeoff, hover, tilt-to-accelerate,
 ## spinning main & tail rotors, and universal rooftop/helipad/hill landing.
 
-@export var display_name := "UH-60 Utility Helicopter"
+@export var display_name := "Helicopter"
 @export var max_horiz_speed := 42.0
 @export var max_climb_speed := 16.0
 

@@ -67,14 +67,35 @@ static func parked_cars(chunk: DistrictChunk3D) -> Array[Array]:
 		for f: Dictionary in block.get("frontages", []):
 			for bay: Dictionary in f.get("bays", []):
 				for car: Array in bay.get("cars", []):
-					var t := float(bay["start"]) + (float(car[1]) + 0.5) * float(bay["len"])
-					var p := _at(f, t, CAR_LATERAL)
-					p.y = _road_top(chunk, p) + 0.105
-					# Traffic keeps right: +Z side runs +X, +X side runs -Z.
-					var side := float(f["side"])
-					var yaw := side * PI * 0.5 if str(f["axis"]) == "x" else (PI if side > 0.0 else 0.0)
-					out.append([str(car[0]), chunk.global_transform * p, yaw + chunk.global_rotation.y])
+					out.append([str(car[0])] + _bay_place(chunk, f, bay, int(car[1])))
 	return out
+
+
+## World-space [position, yaw] for each metered bay: the pilot block's three, then the layouts' in order.
+static func metered_bays(chunk: DistrictChunk3D) -> Array[Array]:
+	var out: Array[Array] = []
+	for i in DistrictStreetBuilder.PILOT_BAYS:
+		var t := DistrictStreetBuilder.BAY_START + (float(i) + 0.5) * DistrictStreetBuilder.BAY_LEN
+		out.append([chunk.global_transform * Vector3(t, 0.25, -CAR_LATERAL), -PI * 0.5 + chunk.global_rotation.y])
+	for block: Dictionary in layouts():
+		for f: Dictionary in block.get("frontages", []):
+			for bay: Dictionary in f.get("bays", []):
+				if str(bay.get("kind", "meter")) != "meter":
+					continue
+				for i in int(bay["count"]):
+					out.append(_bay_place(chunk, f, bay, i))
+	return out
+
+
+## Where a car stands in this bay and which way it faces: traffic keeps right, so the +Z side runs +X
+## and the +X side runs -Z.
+static func _bay_place(chunk: DistrictChunk3D, f: Dictionary, bay: Dictionary, index: int) -> Array:
+	var t := float(bay["start"]) + (float(index) + 0.5) * float(bay["len"])
+	var p := _at(f, t, CAR_LATERAL)
+	p.y = _road_top(chunk, p) + 0.105
+	var side := float(f["side"])
+	var yaw := side * PI * 0.5 if str(f["axis"]) == "x" else (PI if side > 0.0 else 0.0)
+	return [chunk.global_transform * p, yaw + chunk.global_rotation.y]
 
 
 static func _at(f: Dictionary, t: float, lateral: float) -> Vector3:

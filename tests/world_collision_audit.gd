@@ -91,7 +91,7 @@ func _audit_fleet() -> void:
 		var id := cols[0]
 		assert(not expected.has(id) and not paths.has(cols[7]), "Duplicate vehicle or model: " + id)
 		var entry := VehicleVisuals.load_vehicle_entry(id)
-		assert(entry.get("vehicle_class") == cols[3] and entry.get("display_name") == cols[1], "Index mismatch: " + id)
+		assert(entry.get("vehicle_class") == cols[3] and entry.get("model_name") == cols[1], "Index mismatch: " + id)
 		assert(entry.get("body_glb") == cols[7] and ResourceLoader.exists(cols[7]), "Missing vehicle body: " + id)
 		expected[id] = cols[3]
 		paths[cols[7]] = true

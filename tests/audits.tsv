@@ -9,12 +9,15 @@ water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far o
 edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill
 vehicle_edge_audit	area	cars boats planes sea	Cars in water, sinking, boats and mines, boxed in
 drive_feel_audit	area	cars	How each class drives: 0 to 100, braking, steering, reverse
+vehicle_names_audit	area	cars menus	Every vehicle has its own funny name everywhere, no real maker or model shows
 car_specs_and_mods_audit	area	cars menus	Real specs and speed shop upgrades add up
 crash_audit	area	cars	Kerbs, walls and drops don't launch or spin a car
 crash_damage_audit	area	cars	Crashes cost the right amount of health
 damage_visuals_audit	area	cars	Smoke, bent wheels, damage you can see
 jump_audit	area	cars	Ramps and jumps fly as they should
 repair_colour_audit	area	cars	A repair brings back the right colours
+car_paint_audit	area	cars traffic	New paint goes on the paint only, and a stolen car keeps its street colour
+vehicle_badges_audit	area	cars boats planes traffic	No real maker's name on a vehicle: our own badges and plates are on, each model at most one draw more
 wreck_tow_audit	area	cars traffic	Wrecks stay in sight and are towed later
 water_spray_audit	area	cars sea	Wheels throw up water
 haptics_audit	area	cars menus	The pad's rumble
@@ -49,9 +52,13 @@ police_tactics_audit	area	police	Boxing in, PIT only at three stars, the search
 police_water_audit	area	police boats	Police lose you out on the water
 traffic_awareness_audit	area	traffic	Drivers notice bikes and cars off their line
 traffic_blocked_audit	area	traffic	Traffic finds a way round a wreck
-traffic_night_audit	area	traffic	Fewer cars at night, none vanish in view
+traffic_night_audit	area	traffic menus	Cars per graphics level and hour, the slider, none vanish in view, waiting cars rest
+traffic_glide_audit	area	traffic roads	Far cars drive just the same without collision sums, and get them back before you are there
 traffic_parked_audit	area	traffic cars	Nobody drives into parked cars
 traffic_temperament_audit	area	traffic people	Hotheads honk, patient drivers wait
+traffic_light_car_audit	area	traffic cars graphics	Light copies of the cars: right place, paint, lamps, wheels, no freeze, no gap
+parked_cars_audit	area	traffic cars	A parked car: light until you get in, at rest it costs nothing, stays where it was left
+parked_spots_audit	area	traffic city roads	All 40 parked cars stand clear of lanes, doors, crossings and each other
 road_clearance_audit	area	roads city nature	No wall, prop or tree stands on a road
 road_drop_rail_audit	area	roads	Guard rails at every drop
 road_graph_audit	area	roads traffic	Every place can be reached by road

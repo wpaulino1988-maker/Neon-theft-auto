@@ -263,7 +263,7 @@ func _audit_gate1_parked_car_steering() -> void:
 	ped._target = Vector3(0.0, 0.1, 50.0)
 	ped._home = Vector3(0.0, 0.1, 50.0)
 	var max_lat: float = 0.0
-	for _i: int in 140:
+	for _i: int in 200: # the car stays where it is now instead of creeping towards the walker
 		await get_tree().physics_frame
 		max_lat = maxf(max_lat, absf(ped.global_position.x))
 

@@ -46,7 +46,7 @@ const WHEELBASE_M := 1.93 # Front wheel z 0.98 to rear z -0.95
 const REVERSE_MAX_MPS := 4.0
 const REVERSE_POWER := 0.6
 
-@export var display_name := "Apex Street Bike"
+@export var display_name := "Street Bike"
 @export var model_id := ""
 @export var paint_hex := 0x16a34a
 @export var engine_power := 1950.0

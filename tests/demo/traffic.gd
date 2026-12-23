@@ -3,7 +3,8 @@ extends RefCounted
 ## at full traffic density, and flag a car that stays stopped with no red light ahead of it or
 ## of the queue it sits in (stuck), one that waits at a red light longer than any signal cycle
 ## (signal fault), and a stop where no car crosses a junction (gridlock). Observes only; no
-## scripted cars. TRAFFIC_STOPS=a,b limits the stops; TRAFFIC_DENSITY sets the density.
+## scripted cars. TRAFFIC_STOPS=a,b limits the stops; TRAFFIC_DENSITY sets the density; TRAFFIC_LEVEL
+## the graphics level, which says how many cars there can be.
 const Report = preload("res://tests/demo/report.gd")
 const STOPS := ["downtown", "midtown", "civic_oldtown", "arts_neon", "suburbs_east"]
 const STEP := 6 # 10 Hz
@@ -26,6 +27,10 @@ func run(main: MainBootstrapper, report: Report) -> void:
 	GameSession.godmode = true
 	var env := OS.get_environment("TRAFFIC_DENSITY")
 	SettingsManager.traffic_density = float(env) if env != "" else 1.0 # the busiest the setting allows
+	var level := OS.get_environment("TRAFFIC_LEVEL") # low, medium, high or ultra_high
+	if level != "":
+		SettingsManager.graphics_quality = level
+		SettingsManager.changed.emit()
 	var centers := {}
 	for entry: Dictionary in WorldRegistry.districts:
 		var district := entry.get("node") as DistrictChunk3D

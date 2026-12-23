@@ -72,8 +72,18 @@ var _body_half_len: float = 2.15
 var _body_half_wid: float = 0.92
 var _body_light_y: float = 0.68
 var _want_glb_visual: bool = false
+var _light_copy: bool = false # wears a TrafficCarLibrary copy: paint, lamps and turning wheels
 
 var _has_lane_contact := false
+
+## Far from the player a car follows its lane over the road without the collision sums, which are
+## two thirds of what a driving car costs. It still looks ahead, stops, turns and swerves as always.
+const GLIDE_FROM_M := 48.0
+const GLIDE_UNTIL_M := 40.0
+var gliding := false # tests read this
+var _glide_climb := 0.0 # metres a second, up or down to where the road is at the next look
+var _glide_up := Vector3.UP # the road's tilt there
+var _down: PhysicsRayQueryParameters3D = null
 
 func _ready() -> void:
 	floor_snap_length = 0.45
@@ -143,8 +153,15 @@ func _traffic_hull(size: Vector3) -> ConvexPolygonShape3D:
 func ensure_visual_attached() -> void:
 	if _visual != null and is_instance_valid(_visual):
 		return
+	_light_copy = false
 	if _want_glb_visual:
-		_visual = VehicleVisuals.attach_static_visuals(self, model_id)
+		_visual = TrafficCarLibrary.build(model_id, paint_hex)
+		_light_copy = _visual != null
+		if _light_copy:
+			add_child(_visual)
+			_sync_lamps(false)
+		else:
+			_visual = VehicleVisuals.attach_static_visuals(self, model_id)
 		_used_glb = _visual != null
 	if _visual == null:
 		_visual = CarMesh.build(paint_hex, style)
@@ -210,6 +227,7 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	var clamped_spd := clampf(spd_limit, MIN_CRUISE_MPS, MAX_CRUISE_MPS)
 	# CharacterBody3D keeps its last floor normal across pool release.
 	_has_lane_contact = false
+	gliding = false
 	rotation = Vector3.ZERO
 	super.reset_for_lane(pts, closed, clamped_spd, wp_idx, spawn_pos)
 	# Start parallel to the lane before the first collision recovery. A level
@@ -275,10 +293,24 @@ func reset_for_graph_edge(
 ## Headlights at the high-beam flash level, or at the normal level for day or night. The
 ## beam's energy is set even while it is hidden so it never comes back at flash level.
 func _apply_headlight_level(flash_on: bool) -> void:
+	_sync_lamps(flash_on)
 	if _headlight_mat != null:
 		_headlight_mat.emission_energy_multiplier = 7.5 if flash_on else (3.2 if _night_lights_on else 0.0)
 	if _spot_light != null:
 		_spot_light.light_energy = 5.2 if (flash_on and _spotlight_on) else 2.6
+
+## A light copy's lamps are part of its one material: front and rear glow, 0 is off.
+func _sync_lamps(flash_on: bool) -> void:
+	if not _light_copy:
+		return
+	var front := 5.0 if flash_on else (2.4 if _night_lights_on else 0.0)
+	var rear := 3.2 if _braking_lights_on else (0.9 if _night_lights_on else 0.0)
+	TrafficCarLibrary.set_lights(_visual, front, rear)
+
+## A light copy's wheels turn with the road, while it is near enough to see.
+func _roll_wheels(dt: float, speed: float) -> void:
+	if _light_copy and speed > 0.1 and _ai_lod == 0:
+		TrafficCarLibrary.spin_wheels(_visual, speed * dt)
 
 func set_night_lights(on: bool) -> void:
 	if _night_lights_on == on:
@@ -303,6 +335,7 @@ func _set_brake_lights(on: bool) -> void:
 	_sync_taillight_emission()
 
 func _sync_taillight_emission() -> void:
+	_sync_lamps(_flash_timer > 0.0)
 	if _taillight_mat == null:
 		return
 	if _braking_lights_on:
@@ -332,6 +365,71 @@ func _road_normal(heading: Vector3) -> Vector3:
 		heights.append(hit["position"].y)
 	var tangent := (2.0 * offset + Vector3.UP * (heights[1] - heights[0])).normalized()
 	return tangent.cross(normal.cross(heading)).normalized()
+
+
+## Nobody close enough to be hit by it or to look at its wheels. Unsure means full sums.
+func _may_glide() -> bool:
+	var pawn := GameSession.active_pawn as Node3D
+	if pawn == null or not is_instance_valid(pawn) or not _has_lane_contact or not (gliding or is_on_floor()):
+		return false
+	var from := GLIDE_UNTIL_M if gliding else GLIDE_FROM_M
+	return pawn.global_position.distance_squared_to(global_position) > from * from
+
+
+## Where the road is under both ends of the car at its next look. False where it isn't plain road.
+func _read_road_ahead() -> bool:
+	var heading := Vector3(global_basis.z.x, 0.0, global_basis.z.z).normalized()
+	var mid := global_position + Vector3(velocity.x, 0.0, velocity.z) * RAY_INTERVAL_SEC
+	var offset := heading * _body_half_len * 0.6
+	var space := get_world_3d().direct_space_state
+	if _down == null:
+		_down = PhysicsRayQueryParameters3D.new()
+		_down.collision_mask = PhysicsLayers.WORLD_SOLID
+	var at := PackedVector3Array()
+	var up := Vector3.ZERO
+	var ends := PackedVector3Array([mid - offset, mid + offset])
+	if is_heavy_vehicle:
+		ends.append(mid) # a bus on the crest of a hill rests on its middle
+	for pos in ends:
+		_down.from = pos + Vector3.UP * 1.8
+		_down.to = pos - Vector3.UP * 2.2
+		var hit := space.intersect_ray(_down)
+		if hit.is_empty() or hit["collider"].get_meta(&"surface_type", -1) != SurfaceRegistry.SurfaceType.ASPHALT:
+			return false
+		at.append(hit["position"])
+		up += hit["normal"] as Vector3
+	var road_y := (at[0].y + at[1].y) * 0.5
+	if at.size() > 2:
+		road_y = maxf(road_y, at[2].y)
+	_glide_climb = (road_y - global_position.y) / RAY_INTERVAL_SEC
+	_glide_up = (at[1] - at[0]).cross(up.cross(heading)).normalized()
+	return true
+
+
+func _glide(to_target: Vector3, dt: float) -> void:
+	var yaw := atan2(global_basis.z.x, global_basis.z.z)
+	if to_target.length_squared() > 0.01:
+		yaw = lerp_angle(yaw, atan2(to_target.x, to_target.z), minf(1.0, 5.5 * dt))
+	var heading := Vector3(sin(yaw), 0.0, cos(yaw))
+	var up := global_basis.y.lerp(_glide_up, minf(1.0, 12.0 * dt)).normalized()
+	var right := up.cross(heading).normalized()
+	var fwd := right.cross(up)
+	velocity = Vector3(fwd.x * _speed, 0.0, fwd.z * _speed)
+	_apply_swerve(dt)
+	global_transform = Transform3D(Basis(right, up, fwd), global_position + Vector3(velocity.x, _glide_climb, velocity.z) * dt)
+	_roll_wheels(dt, _speed)
+
+
+## A car waiting at a light or in a queue has nothing to work out until it drives again, so it skips
+## the road and collision sums. Not with the player near: a bump must still be felt.
+const STANDS_FREE_M := 12.0
+var rests := 0 # tests read this
+func _stands_free() -> bool:
+	if _speed > 0.0 or velocity != Vector3.ZERO or not _has_lane_contact or not (gliding or is_on_floor()) \
+			or _swerve_t > 0.0 or swerve_offset != 0.0 or flee_t > 0.0:
+		return false
+	var pawn := GameSession.active_pawn as Node3D
+	return pawn == null or not is_instance_valid(pawn) or pawn.global_position.distance_squared_to(global_position) > STANDS_FREE_M * STANDS_FREE_M
 
 
 func _physics_process(delta: float) -> void:
@@ -411,6 +509,7 @@ func _physics_process(delta: float) -> void:
 	_ray_accum += dt
 	if _ray_accum >= RAY_INTERVAL_SEC:
 		_ray_accum -= RAY_INTERVAL_SEC
+		gliding = _may_glide() and _read_road_ahead()
 		if _ray != null:
 			_ray.force_raycast_update()
 			_blocked = _ray.is_colliding()
@@ -469,6 +568,13 @@ func _physics_process(delta: float) -> void:
 		var flash_on: bool = (_flash_timer > 0.54) or (_flash_timer > 0.20 and _flash_timer < 0.36)
 		_apply_headlight_level(flash_on)
 
+	if _stands_free():
+		rests += 1
+		return
+	if gliding:
+		_glide(to_target, dt)
+		return
+
 	if to_target.length_squared() > 0.01:
 		var desired_yaw := atan2(to_target.x, to_target.z)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, minf(1.0, 5.5 * dt))
@@ -486,6 +592,7 @@ func _physics_process(delta: float) -> void:
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 	move_and_slide()
 	_has_lane_contact = true
+	_roll_wheels(dt, _speed)
 
 	# Graceful yield/freeze on collision impact with player or active player vehicle
 	var active_pawn: Node = GameSession.active_pawn

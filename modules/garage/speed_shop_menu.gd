@@ -164,7 +164,7 @@ func _refresh() -> void:
 	if is_instance_valid(_vehicle):
 		var hp_val := float(_vehicle.get("hp")) if _vehicle.get("hp") != null else 1000.0
 		var max_hp := float(_vehicle.get("max_hp")) if _vehicle.get("max_hp") != null else 1000.0
-		_screen.set_page_text("car", str(_vehicle.get("display_name")), "On the lift.")
+		_screen.set_page_text("car", str(_vehicle.get("display_name")), VehicleNames.line(str(_vehicle.get("model_id"))) if VehicleNames.OF.has(str(_vehicle.get("model_id"))) else "On the lift.")
 		(_facts["Body"] as Label).text = "%d%%" % int(round(100.0 * hp_val / maxf(1.0, max_hp)))
 		(_facts["Your cash"] as Label).text = GameSession.format_money(GameSession.cash)
 

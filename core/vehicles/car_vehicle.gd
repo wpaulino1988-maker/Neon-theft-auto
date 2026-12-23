@@ -25,6 +25,10 @@ const WET_TRACTION_SCALE := CarSpecAndModHelper.WET_TRACTION_SCALE
 const EXOTIC_IDS := CarSpecAndModHelper.EXOTIC_IDS
 const GOVERNOR_FADE_START := CarSpecAndModHelper.GOVERNOR_FADE_START
 const GOVERNOR_FADE_END := CarSpecAndModHelper.GOVERNOR_FADE_END
+## Below this a parked car has stopped (0.3 m/s, squared), going by its speed evened out over a few
+## steps. Its locked tyres push it back and forth by up to 0.4 m/s from step to step, so judged by a
+## single step it never slept and crept off at 4 to 6 m a minute.
+const PARKED_STILL_V2 := 0.09
 
 @export var display_name := "Sports Coupe"
 @export var model_id := ""
@@ -45,6 +49,8 @@ var max_hp := 1000.0
 var hp := 1000.0
 var wrecked := false
 var custom_painted := false
+var wears_light := false # stands there in its light copy until someone gets in (ParkedLightCar)
+var _resting := false
 
 var _visual: Node3D = null
 var _size_m := Vector3(2.05, 1.15, 4.35)
@@ -97,6 +103,7 @@ var _prev_throttle_in: float = 0.0
 var _backfire_cd: float = 0.0
 var _backfire_flash_t: float = 0.0
 var _park_settle_t: float = 0.0
+var _even_v := Vector3.ZERO
 var _atmosphere: Node = null
 var _atmo_searched: bool = false
 var _wetness_accum: float = 0.0
@@ -331,7 +338,8 @@ func _build_chassis_and_wheels() -> void:
 		var sz: Array = entry.get("godot_size_m", [2.05, 1.15, 4.35])
 		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
 		_apply_catalog_physics(entry)
-		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb):
+		wears_light = wears_light and TrafficCarLibrary.may_drive(model_id)
+		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb, wears_light, paint_hex):
 			_visual = get_node_or_null("BodyVisual")
 			_apply_real_specs()
 			_apply_wheel_ray_lift()
@@ -429,7 +437,7 @@ func apply_mod_state(state: Dictionary) -> void:
 	CarSpecAndModHelper.apply_mod_state(self, state)
 
 func _apply_paint_tint(hex_val: int) -> void:
-	CarSpecAndModHelper.apply_paint_tint(_visual, hex_val)
+	CarSpecAndModHelper.paint_car(self, hex_val)
 
 func _sync_underglow() -> void:
 	CarSpecAndModHelper.sync_underglow(self)
@@ -476,6 +484,9 @@ func _forget_last_speed() -> void:
 func enter_seat(actor: Node3D) -> void:
 	if wrecked:
 		return
+	if wears_light:
+		ParkedLightCar.wear_full_model(self)
+		VehicleVisuals.set_player_detail(self, true)
 	driver = actor
 	_park_settle_t = 0.0
 	can_sleep = false
@@ -569,6 +580,10 @@ func get_telemetry() -> Dictionary:
 	}
 
 func _physics_process(delta: float) -> void:
+	if _resting:
+		if sleeping and driver == null:
+			return
+		ParkedLightCar.wake(self)
 	if GameSession.paused or not GameSession.started:
 		_forget_last_speed() # bodies keep moving while a menu is open: what they lose is no crash
 		return
@@ -599,6 +614,7 @@ func _physics_process(delta: float) -> void:
 	if parked:
 		if sleeping:
 			_set_npc_sensor_active(false)
+			ParkedLightCar.rest(self)
 			return
 		_set_npc_sensor_active(true)
 		throttle_input = 0.0
@@ -642,7 +658,8 @@ func _physics_process(delta: float) -> void:
 
 	# Put settled parked cars to sleep to save CPU (never freeze a bottomed-out car)
 	if (driver == null or wrecked) and not controls_locked:
-		if linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004 and _can_auto_sleep():
+		_even_v = _even_v.lerp(linear_velocity, 0.2)
+		if _even_v.length_squared() < PARKED_STILL_V2 and angular_velocity.length_squared() < 0.004 and _can_auto_sleep():
 			_park_settle_t += delta
 			if _park_settle_t >= 1.2:
 				linear_velocity = Vector3.ZERO

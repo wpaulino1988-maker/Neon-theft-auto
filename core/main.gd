@@ -172,10 +172,8 @@ func _spawn_starter_fleet() -> void:
 	# +/-3.6 m) and a southbound car drove into the McLaren (camera test, 2026-12-20).
 	VehicleSpawner.spawn(vehicles_root, "mclaren_f1_1993", Vector3(6.2, 1.75, 16.0), PI)
 	VehicleSpawner.spawn(vehicles_root, "motorcycle_street", Vector3(-6.4, 1.75, 16.0), PI)
-	# 1b. Everyday cars parked in Downtown's metered bays, free to steal.
-	var downtown := world.get_node_or_null("Districts/DistrictDowntown") as Node3D if world != null else null
-	for car: Array in DistrictStreetBuilder.pilot_parked_cars(downtown) + DowntownBlockDresser.parked_cars(downtown as DistrictChunk3D):
-		VehicleSpawner.spawn(vehicles_root, str(car[0]), car[1] as Vector3, float(car[2]))
+	# 1b. Everyday cars parked in Downtown's metered bays and along the way to South Beach, free to steal.
+	ParkedCarSpots.park_cars(vehicles_root, world)
 	# 2. Watercraft moored at the South Beach jetty (Will's decision 9, 2026-12-20). They first sat
 	# on the dry beach, then in open water with no dock (getting out put you in the sea); now
 	# they lie along the floating dock, starboard side in, so getting out lands on the dock.

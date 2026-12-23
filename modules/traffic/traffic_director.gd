@@ -25,10 +25,18 @@ const MODEL_POOL: Array[String] = [
 	"mclaren_f1_1993", "porsche_911_930",
 ]
 const STYLES: Array[String] = ["sedan", "coupe", "sports"]
-const PAINTS: Array[int] = [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0x475569, 0xe2e8f0, 0x7c3aed, 0x0f172a]
+## Paint and how many cars in a hundred wear it, close to a real American street.
+const PAINTS := {
+	0xe4e5e6: 25, 0x0d0e11: 20, 0x4a4e54: 18, 0xa6aaaf: 12, # white, black, grey, silver
+	0x1d3c78: 9, 0x9c1a1c: 8, 0xb3a386: 3, 0x23482f: 3, 0xc2551b: 2, # blue, red, beige, green, orange
+}
 ## Sprint 07 time-based density: share of the traffic setting that drives at full night
 ## (pedestrians use 0.45). Day and dusk blend by WorldAtmosphere.get_world_night().
 const NIGHT_TRAFFIC_DENSITY := 0.55
+## Most cars on the road at 100% traffic, per graphics level. On Low the slider still counts from
+## LOW_COUNTS_FROM, so his 30% gives 7 cars there and not 3.
+const POOL_BY_LEVEL := {"low": 10, "medium": 36, "high": 48, "ultra_high": 48}
+const LOW_COUNTS_FROM := 24
 ## Task 1.11: one scan a quarter second for what drivers notice beyond their own ray: the player's
 ## plane passing low, and bikes near them.
 const AWARE_INTERVAL_S := 0.25
@@ -38,7 +46,8 @@ const BIKE_NOTICE_SIDE_M := 4.0
 const MIN_HEAVY_LANE_WIDTH := 6.5
 const MIN_HEAVY_ROAD_WIDTH := 13.0
 
-@export var pool_size: int = 24
+## How many cars can drive. Below 0 the graphics level says (pool_for); a test sets its own.
+@export var pool_size: int = -1
 @export var min_spawn_dist: float = 75.0
 @export var max_active_dist: float = 240.0
 @export var frustum_safe_dist: float = 90.0
@@ -59,6 +68,9 @@ var _atmosphere: Node = null
 var _atmo_searched: bool = false
 
 var _factory_idx: int = 0
+var _roster_from: int = 0 # the first driver made from the roster that is there now
+var _level := "medium"
+var _as_set: Array = [] # the exported numbers before a level cuts them
 var _light_accum: float = 0.0
 var _recycle_accum: float = 0.0
 var _aware_accum: float = 0.0
@@ -90,7 +102,10 @@ static func classify_traffic_entry(entry: Dictionary) -> String:
 	var mid := str(entry.get("id", ""))
 	if mid == "" or str(entry.get("vehicle_class", "")) != "car":
 		return ""
-	if mid in EMERGENCY_IDS or mid in TEXTURE_HEAVY_IDS:
+	if mid in EMERGENCY_IDS:
+		return ""
+	# A heavy car may drive once it has its light copy (TrafficCarLibrary).
+	if mid in TEXTURE_HEAVY_IDS and not TrafficCarLibrary.may_drive(mid):
 		return ""
 	if int(entry.get("tri_count", 999999)) > TrafficCar.MAX_TRAFFIC_TRIS:
 		return ""
@@ -100,6 +115,31 @@ static func classify_traffic_entry(entry: Dictionary) -> String:
 	if mid in EXOTIC_IDS or cat in ["hyper", "exotic"]:
 		return "exotic"
 	return "passenger"
+
+## The paint of the i-th car. Any hundred in a row hold every colour's share, and two in a row differ.
+static func street_colour(i: int) -> int:
+	var left := posmod(i * 37, 100)
+	for hex: int in PAINTS:
+		left -= int(PAINTS[hex])
+		if left < 0:
+			return hex
+	return 0xe4e5e6
+
+static func pool_for(quality: String) -> int:
+	return int(POOL_BY_LEVEL.get(quality, POOL_BY_LEVEL["medium"]))
+
+
+## Cars that drive on a level at this traffic setting and hour.
+static func cars_for(quality: String, density: float, night: float) -> int:
+	if quality == "low":
+		return mini(target_count(LOW_COUNTS_FROM, density, night), pool_for(quality))
+	return target_count(pool_for(quality), density, night)
+
+
+func cars_wanted() -> int:
+	if pool_size >= 0:
+		return TrafficDirector.target_count(pool_size, SettingsManager.traffic_density, _world_night())
+	return TrafficDirector.cars_for(_level, SettingsManager.traffic_density, _world_night())
 
 static func _style_for_category(tcat: String, idx: int) -> String:
 	if tcat == "exotic":
@@ -141,7 +181,7 @@ func _build_weighted_roster(target_size: int) -> Array[Dictionary]:
 
 	var n_exotic := clampi(maxi(exotics.size(), int(round(float(target_size) * 0.13))), 0, target_size) if not exotics.is_empty() else 0
 	var rem := maxi(0, target_size - n_exotic)
-	var n_civil := clampi(maxi(civils.size(), int(round(float(target_size) * 0.22))), 0, rem) if not civils.is_empty() else 0
+	var n_civil := clampi(maxi(civils.size(), int(round(float(target_size) * 0.13))), 0, rem) if not civils.is_empty() else 0
 	var n_passenger := maxi(0, target_size - n_exotic - n_civil)
 	if passengers.is_empty() and n_passenger > 0:
 		n_civil += n_passenger
@@ -180,8 +220,27 @@ func _ready() -> void:
 	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
 		push_warning("TrafficDirector: failed to connect weapon_fired")
 	_rng.seed = 47018
-	var eff_q := SettingsManager.get_effective_quality()
-	_is_low_quality = eff_q == "low"
+	_as_set = [max_volumetric_spotlights, min_spawn_dist, max_active_dist, light_lod_interval, recycle_interval]
+	if SettingsManager.changed.connect(_on_settings_changed) != OK:
+		push_warning("TrafficDirector: failed to connect changed")
+	_use_level(SettingsManager.get_effective_quality())
+	if SettingsManager.traffic_density > 0.0:
+		_load_traffic_scenes()
+
+	_pool = NodePool.new(self, _create_agent, _on_agent_acquire, _on_agent_release)
+	_fill_pool()
+	VehicleVisuals.clear_scene_cache()
+
+
+## What a graphics level changes: how far cars drive, their lights and their shadows.
+func _use_level(level: String) -> void:
+	_level = level
+	_is_low_quality = level == "low"
+	max_volumetric_spotlights = _as_set[0]
+	min_spawn_dist = _as_set[1]
+	max_active_dist = _as_set[2]
+	light_lod_interval = _as_set[3]
+	recycle_interval = _as_set[4]
 	if _is_low_quality:
 		max_volumetric_spotlights = mini(max_volumetric_spotlights, 3)
 		min_spawn_dist = minf(min_spawn_dist, 55.0)
@@ -190,7 +249,7 @@ func _ready() -> void:
 		recycle_interval = maxf(recycle_interval, 0.60)
 		_shadow_cull_dist_sq = 40.0 * 40.0
 		_max_shadow_cars = 1
-	elif eff_q in ["high", "ultra_high"]:
+	elif level in ["high", "ultra_high"]:
 		_shadow_cull_dist_sq = 105.0 * 105.0
 		_max_shadow_cars = 10
 	else:
@@ -200,20 +259,36 @@ func _ready() -> void:
 	_top_d2.resize(max_volumetric_spotlights)
 	_shadow_indices.resize(_max_shadow_cars)
 	_shadow_d2.resize(_max_shadow_cars)
-	_pool_roster = _build_weighted_roster(pool_size)
-	if SettingsManager.traffic_density > 0.0:
-		_load_traffic_scenes()
 
-	_pool = NodePool.new(self, _create_agent, _on_agent_acquire, _on_agent_release)
-	_pool.prewarm(pool_size)
+
+## Drivers for the level, waiting undressed below the map. Never fewer than LOW_COUNTS_FROM, so every
+## model of the list has one; a car gets its body only when it drives.
+func _fill_pool() -> void:
+	var size := pool_size if pool_size >= 0 else maxi(TrafficDirector.pool_for(_level), LOW_COUNTS_FROM)
+	var there := _pool.active_count() + _pool.pooled_count()
+	if size <= there:
+		return
+	_pool_roster = _build_weighted_roster(size - there)
+	_factory_idx = there
+	_roster_from = there
+	_pool.prewarm(size - there)
 	_pool.shuffle_inactive(_rng)
-	VehicleVisuals.clear_scene_cache()
+
+
+## The level or the traffic setting was changed in the menu: the street follows without a restart.
+func _on_settings_changed() -> void:
+	var level := SettingsManager.get_effective_quality()
+	if level == _level:
+		return
+	_use_level(level)
+	_fill_pool()
 
 # The E34 loads 52 meshes on first use. Keep its resources resident for
 # the director's lifetime without instantiating a hidden car.
 func _load_traffic_scenes() -> void:
+	TrafficCarLibrary.preload_all()
 	var entry := VehicleVisuals.load_vehicle_entry("bmw_e34")
-	if classify_traffic_entry(entry).is_empty():
+	if classify_traffic_entry(entry).is_empty() or TrafficCarLibrary.has("bmw_e34"):
 		return
 	var paths: Array[String] = [entry.get("body_glb", "")]
 	for socket: Dictionary in entry.get("wheel_sockets", {}).values():
@@ -228,7 +303,7 @@ func _load_traffic_scenes() -> void:
 func _create_agent() -> Node:
 	var agent: TrafficCar = TrafficAgentScript.new() as TrafficCar
 	if not _pool_roster.is_empty():
-		var spec: Dictionary = _pool_roster[_factory_idx % _pool_roster.size()]
+		var spec: Dictionary = _pool_roster[(_factory_idx - _roster_from) % _pool_roster.size()]
 		agent.model_id = str(spec.get("id", MODEL_POOL[0]))
 		agent.traffic_category = str(spec.get("traffic_category", "passenger"))
 		agent.style = str(spec.get("style", "sedan"))
@@ -237,7 +312,7 @@ func _create_agent() -> Node:
 		agent.model_id = MODEL_POOL[_factory_idx % MODEL_POOL.size()]
 		agent.style = STYLES[_factory_idx % STYLES.size()]
 		agent.display_name = "Traffic " + agent.style.capitalize()
-	agent.paint_hex = PAINTS[_factory_idx % PAINTS.size()]
+	agent.paint_hex = TrafficDirector.street_colour(_factory_idx)
 	agent._pooled = true
 	agent.set("ray_phase_offset", float(_factory_idx % 6) * (0.1 / 6.0))
 	_factory_idx += 1
@@ -259,7 +334,7 @@ func _on_agent_acquire(n: Node) -> void:
 	var geos: Array[GeometryInstance3D] = []
 	for ch: Node in n.find_children("*", "GeometryInstance3D", true, false):
 		var g := ch as GeometryInstance3D
-		if g != null:
+		if g != null and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: # wheels and lamps never cast one
 			geos.append(g)
 			if _is_low_quality:
 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -360,6 +435,7 @@ func _step_awareness() -> void:
 	if PedestrianManager.behaviour_on:
 		swerve_check(pawn, _active)
 	var plane_low := PedestrianManager.low_flyover(pawn)
+	TrafficCarLibrary.warm_nearest(TrafficDirector.nearest_light_car(pawn.global_position, WorldRegistry.active_vehicles) if pawn is PlayerController else "", AWARE_INTERVAL_S)
 	_bikes.clear()
 	for v in WorldRegistry.active_vehicles:
 		if is_instance_valid(v) and v is BikeVehicle:
@@ -372,6 +448,19 @@ func _step_awareness() -> void:
 		if plane_low and car.global_position.distance_squared_to(pawn.global_position) <= FLYOVER_SLOW_RADIUS_M * FLYOVER_SLOW_RADIUS_M:
 			car.slow_for_flyover()
 			flyover_slows += 1
+
+## The model of the nearest light car, driving or parked, within reach of someone on foot, "" when there is none.
+static func nearest_light_car(at: Vector3, cars: Array) -> String:
+	var best := ""
+	var best_d2 := TrafficCarLibrary.WARM_M * TrafficCarLibrary.WARM_M
+	for c: Variant in cars:
+		if not is_instance_valid(c) or not ((c as Node).get("_light_copy") == true or (c as Node).get("wears_light") == true):
+			continue
+		var d2 := (c as Node3D).global_position.distance_squared_to(at)
+		if d2 <= best_d2:
+			best_d2 = d2
+			best = str((c as Node).get("model_id"))
+	return best
 
 ## The nearest bike in front of this car, one in its way before one that is only close by.
 func _bike_to_watch(car: TrafficCar) -> BikeVehicle:
@@ -553,9 +642,7 @@ func _refill_ring() -> void:
 			_active.remove_at(i)
 			_pool.release(n)
 
-	var want := TrafficDirector.target_count(pool_size, SettingsManager.traffic_density, _world_night())
-	if _is_low_quality:
-		want = mini(want, 3)
+	var want := cars_wanted()
 	_want = want
 	_trim_excess(want)
 

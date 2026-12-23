@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Jolt 3D Fixed-Wing Aircraft controller: smooth throttle lever, aerodynamic lift,
 ## banking roll, pitch climb/dive, runway takeoff & landing, and mid-air bailout.
 
-@export var display_name := "Horizon 787 Airliner"
+@export var display_name := "Airliner"
 @export var model_id := ""
 @export var max_speed := 92.0
 @export var takeoff_speed := 24.0

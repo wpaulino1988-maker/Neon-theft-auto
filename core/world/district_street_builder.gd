@@ -575,6 +575,7 @@ const WALK_BACK := 10.05
 const PAVED_TOP := 0.24
 const BAY_START := 24.5
 const BAY_LEN := 6.5
+const PILOT_BAYS := 3
 ## Stealable cars parked in the pilot bays: [preset, bay index]. One bay stays open so the
 ## street doesn't look staged. Traffic keeps right, so the -Z side faces -X.
 const PILOT_PARKED := [["sedan", 0], ["suv", 2]]
@@ -663,7 +664,7 @@ static func build_pilot_block(chunk: DistrictChunk3D) -> void:
 	var no_mats: Array[Material] = []
 	var bay_out := 5.3
 	var bay_mid := (bay_out + 7.46) * 0.5
-	for i: int in 4:
+	for i: int in PILOT_BAYS + 1:
 		var t := BAY_START + float(i) * BAY_LEN
 		chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(t, 0.152, side * bay_mid)).scaled_local(Vector3(0.12, 0.018, 7.46 - bay_out)), no_mats, paint, 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(t, 0.152, side * (bay_out + 0.06))).scaled_local(Vector3(0.9, 0.018, 0.12)), no_mats, paint, 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)

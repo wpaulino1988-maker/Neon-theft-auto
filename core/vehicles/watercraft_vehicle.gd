@@ -4,7 +4,7 @@ extends RigidBody3D
 ## Works across the entire 2.4km Ocean & River WaterVolume3D and allows the player
 ## to beach or exit ANYWHERE into swimmable water or onto shore.
 
-@export var display_name := "Bayrunner Speedboat"
+@export var display_name := "Speedboat"
 @export var model_id := ""
 @export_enum("speedboat", "jetski", "submarine") var craft_kind := "speedboat"
 @export var paint_color := Color(0.95, 0.96, 0.98)

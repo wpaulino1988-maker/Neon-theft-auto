@@ -22,12 +22,11 @@ func _ready() -> void:
 	# 1) Spawn Any of the 5 Vehicle Classes
 	var rides := _screen.page("rides", "Something to drive", "Lands right in front of you.")
 	var v_grid := NeonUi.grid(rides, 3)
-	for spec: Array in [
-		["Sedan", "sedan"], ["Sports Car", "sports"], ["Pickup", "suv"], ["Hypercar", "hyper"],
-		["McLaren F1", "f1"], ["Street Bike", "bike"], ["Speedboat", "speedboat"], ["Water Scooter", "jetski"],
-		["Mini-Sub", "submarine"], ["Helicopter", "helicopter"], ["787 Airliner", "airliner_787"], ["F-22 Raptor", "plane"],
+	for ride: Array in [
+		["sedan", "Sedan"], ["sports", "Sports car"], ["suv", "Pickup"], ["hyper", "Hypercar"], ["f1", "Even faster"], ["bike", "Bike"],
+		["speedboat", "Speedboat"], ["jetski", "Water scooter"], ["submarine", "Mini-sub"], ["helicopter", "Helicopter"], ["airliner_787", "Airliner"], ["plane", "Fighter jet"],
 	]:
-		NeonUi.tile(v_grid, str(spec[0]), _spawn_vehicle_near_player.bind(str(spec[1])), 78.0)
+		NeonUi.tile(v_grid, "%s\n%s" % [VehicleSpawner.name_of(str(ride[0])), ride[1]], _spawn_vehicle_near_player.bind(str(ride[0])), 78.0)
 
 	# 1b) Full playable fleet
 	var all_vehs := VehicleVisuals.list_all_vehicles()

@@ -23,6 +23,8 @@ const BACKWARDS_MODELS := [
 	# lamborghini_countach removed 2026-12-20: the same check found its red lamps at the front
 	# while it was listed here, so its GLB already faces +Z.
 	"audi_r8_v10",
+	# added 2026-12-23: their GLBs face -Z too, seen side by side with the other cars.
+	"oldsmobile_cutlass_71", "porsche_911_930",
 	"scooter",
 ]
 
@@ -31,11 +33,11 @@ static var _scene_lru: Array[String] = []
 # Dedicated controllers and procedural hulls are playable but have no body.glb.
 # Keep each distinct vehicle here once. Preset aliases stay in VehicleSpawner.
 const BUILTIN_FLEET := {
-	"airliner_787": {"display_name": "Horizon 787 Airliner", "vehicle_class": "plane", "godot_size_m": [27.3, 7.8, 31.2]},
-	"helicopter": {"display_name": "UH-60 Utility Helicopter", "vehicle_class": "helicopter"},
-	"speedboat": {"display_name": "Bayrunner Speedboat", "vehicle_class": "watercraft"},
-	"jetski": {"display_name": "AquaJet Water Scooter", "vehicle_class": "watercraft"},
-	"submarine": {"display_name": "DeepSea Mini-Sub", "vehicle_class": "watercraft"},
+	"airliner_787": {"display_name": "Airliner", "vehicle_class": "plane", "godot_size_m": [27.3, 7.8, 31.2]},
+	"helicopter": {"display_name": "Helicopter", "vehicle_class": "helicopter"},
+	"speedboat": {"display_name": "Speedboat", "vehicle_class": "watercraft"},
+	"jetski": {"display_name": "Water Scooter", "vehicle_class": "watercraft"},
+	"submarine": {"display_name": "Mini-Sub", "vehicle_class": "watercraft"},
 }
 
 static var _catalog_by_id: Dictionary = {}
@@ -51,6 +53,7 @@ static func _ensure_catalog() -> void:
 	for id: String in BUILTIN_FLEET:
 		var entry: Dictionary = BUILTIN_FLEET[id].duplicate(true)
 		entry["id"] = id
+		_name(entry, id)
 		_catalog_by_id[id] = entry
 	if not FileAccess.file_exists(CATALOG_PATH):
 		return
@@ -71,7 +74,14 @@ static func _ensure_catalog() -> void:
 							if model_id.is_empty() or _catalog_by_id.has(model_id):
 								push_error("Empty or duplicate vehicle ID: " + model_id)
 								continue
+							_name(vd, model_id)
 							_catalog_by_id[model_id] = vd
+
+
+## The player reads our own name; the file's real one stays beside it, for us.
+static func _name(entry: Dictionary, id: String) -> void:
+	entry["model_name"] = entry.get("display_name", id)
+	entry["display_name"] = VehicleNames.of(id, str(entry["model_name"]))
 
 
 static func has_vehicle(model_id: String) -> bool:
@@ -245,6 +255,7 @@ static func instantiate_glb(res_path: String) -> Node3D:
 		return null
 	var inst := packed.instantiate()
 	if inst is Node3D:
+		VehicleBadges.dress(inst, res_path)
 		return inst
 	if inst != null:
 		inst.queue_free()
@@ -414,7 +425,50 @@ static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, whe
 	return wheels
 
 
-static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, wheel_pack_glb := "") -> bool:
+## The full body of a car the player can drive, facing -Z, or null when its model isn't here.
+static func attach_gevp_body(vehicle: Node3D, model_id: String) -> Node3D:
+	var body := instantiate_glb(str(load_vehicle_entry(model_id).get("body_glb", "")))
+	if body != null:
+		body.name = "BodyVisual"
+		if not (model_id in BACKWARDS_MODELS):
+			body.rotation.y = PI
+		_strip_body_artifacts(body, model_id)
+		cull_low_quality_submeshes(body, model_id)
+		apply_lod_culling(body, body_lod_dist(210.0), true)
+		_merge_same_material_meshes(body)
+		vehicle.add_child(body)
+	return body
+
+
+## The full stock wheel on a wheel that wore its light copy.
+static func wear_stock_wheel(w: GevpWheel, model_id: String) -> void:
+	for ch: Node in w.wheel_node.get_children():
+		w.wheel_node.remove_child(ch)
+		ch.queue_free()
+	var sockets: Dictionary = load_vehicle_entry(model_id).get("wheel_sockets", {})
+	var socket: Dictionary = sockets.get(str(w.get_meta(&"catalog_slot", "")), {})
+	_attach_wheel_mesh(w.wheel_node, _stock_wheel(str(socket.get("stock_glb", "")), bool(w.get_meta(&"flip_180", false))))
+
+
+static func _stock_wheel(glb: String, flip_180: bool) -> Node3D:
+	var mesh := instantiate_glb(glb)
+	if mesh != null and flip_180:
+		mesh.rotation.y = PI
+	return mesh
+
+
+static func _attach_wheel_mesh(hub: Node3D, wheel_mesh: Node3D) -> void:
+	if wheel_mesh == null:
+		return
+	wheel_mesh.name = "WheelMesh"
+	_center_wheel_mesh(wheel_mesh)
+	_cull_low_quality_wheel_submeshes(wheel_mesh)
+	apply_lod_culling(wheel_mesh, wheel_lod_dist(110.0), false)
+	hub.add_child(wheel_mesh)
+
+
+## `light` dresses the car in its light copy (ParkedLightCar); everything else about it is the same.
+static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, wheel_pack_glb := "", light := false, paint_hex := 0xffffff) -> bool:
 	var entry := load_vehicle_entry(model_id)
 	if entry.is_empty() or _should_skip_poly(entry):
 		return false
@@ -422,16 +476,10 @@ static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, 
 	# GEVP forward is -Z. Normal catalog cars face +Z, so flip_180 rotates them to -Z.
 	# BACKWARDS_MODELS already face -Z in their GLB, so flip_180 is false for them.
 	var flip_180 := not (model_id in BACKWARDS_MODELS)
-	var body := instantiate_glb(str(entry.get("body_glb", "")))
-	if body != null:
-		body.name = "BodyVisual"
-		if flip_180:
-			body.rotation.y = PI
-		_strip_body_artifacts(body, model_id)
-		cull_low_quality_submeshes(body, model_id)
-		apply_lod_culling(body, body_lod_dist(210.0), true)
-		_merge_same_material_meshes(body)
-		vehicle.add_child(body)
+	if light:
+		vehicle.add_child(TrafficCarLibrary.build_body(model_id, paint_hex, true))
+	else:
+		attach_gevp_body(vehicle, model_id)
 
 	var sockets_raw: Variant = entry.get("wheel_sockets", {})
 	if not (sockets_raw is Dictionary):
@@ -521,10 +569,10 @@ static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, 
 		w.wheel_node = hub
 
 		var wheel_mesh: Node3D = null
-		if wheel_pack_glb == "":
-			wheel_mesh = instantiate_glb(str(item["stock_glb"]))
-			if wheel_mesh != null and flip_180:
-				wheel_mesh.rotation.y = PI
+		if light:
+			hub.add_child(TrafficCarLibrary.build_hub_wheel(model_id, str(item["slot"]), paint_hex, not is_left))
+		elif wheel_pack_glb == "":
+			wheel_mesh = _stock_wheel(str(item["stock_glb"]), flip_180)
 		else:
 			wheel_mesh = instantiate_glb(wheel_pack_glb)
 			if wheel_mesh != null:
@@ -534,12 +582,7 @@ static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, 
 				wheel_mesh.scale = Vector3(width / pack_w, radius / 0.5, radius / 0.5)
 				if is_left:
 					wheel_mesh.rotation.y = PI
-		if wheel_mesh != null:
-			wheel_mesh.name = "WheelMesh"
-			_center_wheel_mesh(wheel_mesh)
-			_cull_low_quality_wheel_submeshes(wheel_mesh)
-			apply_lod_culling(wheel_mesh, wheel_lod_dist(110.0), false)
-			hub.add_child(wheel_mesh)
+		_attach_wheel_mesh(hub, wheel_mesh)
 
 		vehicle.add_child(w)
 		match cname:

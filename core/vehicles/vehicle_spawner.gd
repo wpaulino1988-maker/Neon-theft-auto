@@ -4,87 +4,86 @@ extends Object
 
 const MAX_CARJACKED_VEHICLES := 4
 const CAR_PRESETS := {
-	"sedan": ["Metro Sedan", "bmw_e34", "sedan", 0x3b82f6, 3400.0, 0.0],
-	"sports": ["Veloce Sports", "porsche_911_carrera_4s", "sports", 0xe11d48, 4600.0, 50.0],
-	"suv": ["Highland Pickup", "toyota_hilux", "suv", 0x1e293b, 4800.0, 0.0],
-	"hyper": ["Apex Hypercar", "audi_r8_v10", "hyper", 0xf59e0b, 5800.0, 58.0],
-	"f1": ["1993 McLaren F1", "mclaren_f1_1993", "hyper", 0xff8000, 6800.0, 66.0],
+	"sedan": ["bmw_e34", "sedan", 0x3b82f6, 3400.0, 0.0],
+	"sports": ["porsche_911_carrera_4s", "sports", 0xe11d48, 4600.0, 50.0],
+	"suv": ["toyota_hilux", "suv", 0x1e293b, 4800.0, 0.0],
+	"hyper": ["audi_r8_v10", "hyper", 0xf59e0b, 5800.0, 58.0],
+	"f1": ["mclaren_f1_1993", "hyper", 0xff8000, 6800.0, 66.0],
 }
+
+const KEY_MODELS := {"bike": "motorcycle_street", "plane": "f22_raptor"}
 
 const PRE_SCORCH_META := &"pre_scorch_material"
 
 static var _scorched_mat: StandardMaterial3D = null
+
+## What the ride behind a key is called, before there is one.
+static func name_of(vehicle_key: String) -> String:
+	var id: String = str((CAR_PRESETS[vehicle_key] as Array)[0]) if CAR_PRESETS.has(vehicle_key) else str(KEY_MODELS.get(vehicle_key, vehicle_key))
+	return VehicleNames.of(id, vehicle_key.capitalize())
+
 
 static func spawn(parent: Node, vehicle_key: String, world_pos: Vector3, yaw := 0.0) -> Node3D:
 	var v: Node3D = null
 	if CAR_PRESETS.has(vehicle_key):
 		var p: Array = CAR_PRESETS[vehicle_key] as Array
 		var c := CarVehicle.new()
-		c.display_name = str(p[0])
-		c.model_id = str(p[1])
-		c.style = str(p[2])
-		c.paint_hex = int(p[3])
-		c.engine_power = float(p[4])
-		if float(p[5]) > 0.0:
-			c.max_speed_mps = float(p[5])
+		c.model_id = str(p[0])
+		c.style = str(p[1])
+		c.paint_hex = int(p[2])
+		c.engine_power = float(p[3])
+		if float(p[4]) > 0.0:
+			c.max_speed_mps = float(p[4])
 		v = c
 	else:
 		match vehicle_key:
 			"bike":
 				var b := BikeVehicle.new()
-				b.display_name = "Street Bike"
-				b.model_id = "motorcycle_street"
+				b.model_id = KEY_MODELS[vehicle_key]
 				b.paint_hex = 0x16a34a
 				v = b
 			"speedboat", "jetski", "submarine":
 				var w := WatercraftVehicle.new()
 				w.craft_kind = vehicle_key
-				w.display_name = VehicleVisuals.BUILTIN_FLEET[vehicle_key].display_name
 				if vehicle_key == "jetski":
 					w.accent_color = Color(0.96, 0.42, 0.14)
 				v = w
 			"helicopter":
 				var h := HelicopterVehicle.new()
-				h.display_name = VehicleVisuals.BUILTIN_FLEET[vehicle_key].display_name
 				v = h
 			"plane":
 				var p := PlaneVehicle.new()
-				p.display_name = "F-22 Raptor"
-				p.model_id = "f22_raptor"
+				p.model_id = KEY_MODELS[vehicle_key]
 				v = p
 			_:
 				if VehicleVisuals.has_vehicle(vehicle_key):
 					var entry := VehicleVisuals.load_vehicle_entry(vehicle_key)
 					var vclass := str(entry.get("vehicle_class", "car"))
-					var dname := str(entry.get("display_name", vehicle_key))
 					match vclass:
 						"bike":
 							var b := BikeVehicle.new()
-							b.display_name = dname
 							b.model_id = vehicle_key
 							v = b
 						"watercraft":
 							var w := WatercraftVehicle.new()
-							w.display_name = dname
 							w.model_id = vehicle_key
 							w.craft_kind = "speedboat"
 							v = w
 						"plane":
 							var p := PlaneVehicle.new()
-							p.display_name = dname
 							p.model_id = vehicle_key
 							v = p
 						_:
 							var c := CarVehicle.new()
-							c.display_name = dname
 							c.model_id = vehicle_key
 							c.style = str(entry.get("category", "sedan"))
 							v = c
 				else:
 					var c := CarVehicle.new()
-					c.display_name = "Metro Sedan"
 					c.style = "sedan"
 					v = c
+	var model := str(v.get("model_id")) if v.get("model_id") else vehicle_key
+	v.set(&"display_name", VehicleNames.of(model, str(v.get("display_name"))))
 	# Aircraft capture heading in _ready, so set it before entering the tree.
 	v.rotation.y = (yaw + PI) if (v is CarVehicle) else yaw
 	parent.add_child(v)
@@ -96,6 +95,23 @@ static func spawn(parent: Node, vehicle_key: String, world_pos: Vector3, yaw := 
 		cv.sleeping = false
 		cv.sync_physics_origin()
 	return v
+
+## A car standing at the kerb, in its light copy where it has one and in this paint. It is an ordinary
+## car in every other way.
+static func spawn_parked(parent: Node, model_id: String, world_pos: Vector3, yaw: float, paint_hex: int) -> CarVehicle:
+	var entry := VehicleVisuals.load_vehicle_entry(model_id)
+	var car := CarVehicle.new()
+	car.display_name = str(entry.get("display_name", "Metro Sedan"))
+	car.model_id = model_id
+	car.style = str(entry.get("category", "sedan"))
+	if TrafficCarLibrary.may_drive(model_id) and TrafficCarLibrary.takes_paint(model_id):
+		car.paint_hex = paint_hex
+	car.wears_light = true
+	car.rotation.y = yaw + PI
+	parent.add_child(car)
+	car.global_position = world_pos
+	car.sync_physics_origin()
+	return car
 
 static func find_safe_exit(veh: Node3D, lat: float, roof_y: float, origin_y := 1.0, lat_y := 0.8) -> Vector3:
 	var origin := veh.global_position + Vector3(0.0, origin_y, 0.0)
@@ -161,13 +177,17 @@ static func convert_agent_to_car(src: Node3D, actor: Node3D, dname: String, mid:
 	_trim_carjacked_vehicles(target_parent, actor.global_position if actor != null else src.global_position)
 	var tf := src.global_transform
 	var car := CarVehicle.new()
-	car.display_name = dname
+	car.display_name = VehicleNames.of(mid, dname)
 	car.model_id = mid
 	car.style = style_s
-	if paint >= 0:
+	# A light copy wore this colour on the street, so the full model gets it too.
+	var wore_it: bool = src.get("_light_copy") == true and TrafficCarLibrary.takes_paint(mid)
+	if paint >= 0 and (wore_it or src.get("_light_copy") != true):
 		car.paint_hex = paint
 	car.set_meta("carjacked_temp", true)
 	target_parent.add_child(car)
+	if paint >= 0 and wore_it:
+		car._apply_paint_tint(paint)
 	car.global_transform = tf * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	car.linear_velocity = Vector3.ZERO
 	car.angular_velocity = Vector3.ZERO

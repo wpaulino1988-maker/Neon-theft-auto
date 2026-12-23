@@ -28,6 +28,10 @@ var radio_volume: float = 0.78
 
 # Ambient world life density (0.0 = empty sandbox, 1.0 = full city life).
 var traffic_density: float = 0.30
+## Once per save the traffic slider goes up to this, because cars got much cheaper; after that it is
+## the player's again. 0 leaves it alone. 0.35 is Will's yes of 2026-12-23.
+const TRAFFIC_RAISED_TO := 0.35
+var traffic_raised: bool = TRAFFIC_RAISED_TO > 0.0 # a new player has nothing to raise
 var pedestrian_density: float = 0.30
 ## While the demo slice runs at its own density, the player's own value, which is what saves.
 var demo_saved_density: float = -1.0
@@ -120,6 +124,7 @@ func to_dict() -> Dictionary:
 		"ambient_volume": ambient_volume,
 		"radio_volume": radio_volume,
 		"traffic_density": demo_saved_traffic if demo_saved_traffic >= 0.0 else traffic_density,
+		"traffic_raised": traffic_raised,
 		"pedestrian_density": demo_saved_density if demo_saved_density >= 0.0 else pedestrian_density,
 		"module_combat": module_combat,
 		"module_police": module_police,
@@ -140,6 +145,14 @@ func load_settings() -> void:
 	if not (parsed is Dictionary):
 		return
 	apply_dict(parsed as Dictionary)
+
+## Traffic that was switched off stays off, and a higher slider stays where it is.
+func raise_traffic_once(to: float) -> void:
+	if to <= 0.0 or traffic_raised:
+		return
+	traffic_raised = true
+	if traffic_density > 0.0:
+		traffic_density = maxf(traffic_density, to)
 
 func apply_dict(pd: Dictionary) -> void:
 	var wm: Variant = pd.get("window_mode", window_mode)
@@ -163,6 +176,8 @@ func apply_dict(pd: Dictionary) -> void:
 	ambient_volume = clampf(float(pd.get("ambient_volume", ambient_volume)) if pd.get("ambient_volume") != null else ambient_volume, 0.0, 1.0)
 	radio_volume = clampf(float(pd.get("radio_volume", radio_volume)) if pd.get("radio_volume") != null else radio_volume, 0.0, 1.0)
 	traffic_density = clampf(float(pd.get("traffic_density", traffic_density)) if pd.get("traffic_density") != null else traffic_density, 0.0, 1.0)
+	traffic_raised = GraphicsPresetRules.read_bool(pd, "traffic_raised", false)
+	raise_traffic_once(TRAFFIC_RAISED_TO)
 	pedestrian_density = clampf(float(pd.get("pedestrian_density", pedestrian_density)) if pd.get("pedestrian_density") != null else pedestrian_density, 0.0, 1.0)
 	module_combat = GraphicsPresetRules.read_bool(pd, "module_combat", module_combat)
 	module_police = GraphicsPresetRules.read_bool(pd, "module_police", module_police)

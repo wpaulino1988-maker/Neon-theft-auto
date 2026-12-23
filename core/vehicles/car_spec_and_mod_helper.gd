@@ -377,12 +377,13 @@ static func apply_mod_state(car: CarVehicle, state: Dictionary) -> void:
 		if new_hex != car.paint_hex or force_paint:
 			car.paint_hex = new_hex
 			car.custom_painted = true
-			apply_paint_tint(car._visual, car.paint_hex)
+			paint_car(car, car.paint_hex)
 	if state.has("wheel_pack_id"):
 		car.wheel_pack_id = str(state["wheel_pack_id"])
 	if state.has("wheel_pack_glb"):
 		var new_glb: String = str(state["wheel_pack_glb"])
 		if new_glb != car.wheel_pack_glb and car.model_id != "" and car.get_node_or_null("BodyVisual") != null:
+			ParkedLightCar.wear_full_model(car) # a light copy has no other wheels
 			car.wheel_pack_glb = new_glb
 			VehicleVisuals.apply_wheel_pack(car, car.model_id, car.wheel_pack_glb)
 		else:
@@ -423,10 +424,45 @@ static func apply_mod_state(car: CarVehicle, state: Dictionary) -> void:
 	sync_underglow(car)
 
 
-static func apply_paint_tint(visual: Node3D, hex_val: int) -> void:
+## The materials that are a car's paint, by name, so a new colour leaves chrome, lamps and rims
+## alone. A car that isn't here is painted the old way: everything solid that isn't dark.
+const PAINT_MATERIALS := {
+	"audi_r8_v10": ["Car Paint"],
+	"bmw_e34": ["body_paint"],
+	"bmw_e36_m3": ["CarPaint"],
+	"lamborghini_countach": ["Material.012"],
+	"mclaren_f1_1993": ["McLaren_F1_1993_By_Alex_Ka.002"],
+	"porsche_911_930": ["paint"],
+	"porsche_911_carrera_4s": ["paint"],
+	"toyota_ae86": ["Primary"],
+	"toyota_celica": ["Paint", "Car_Paint"],
+}
+
+## Rims that come in the car's own paint.
+const RIM_MATERIALS := {"audi_r8_v10": ["Car Paint.001"]}
+
+## The whole car in a new colour: its body, and its rims where they are painted like it.
+static func paint_car(car: CarVehicle, hex_val: int) -> void:
+	if car.wears_light:
+		TrafficCarLibrary.set_paint(car, car.model_id, hex_val)
+		return
+	apply_paint_tint(car._visual, hex_val, car.model_id)
+	if RIM_MATERIALS.has(car.model_id):
+		for w: Wheel in [car.front_left_wheel, car.front_right_wheel, car.rear_left_wheel, car.rear_right_wheel]:
+			if w != null:
+				_tint(w.wheel_node, hex_val, RIM_MATERIALS[car.model_id])
+
+
+static func apply_paint_tint(visual: Node3D, hex_val: int, model_id := "") -> void:
+	_tint(visual, hex_val, PAINT_MATERIALS.get(model_id, []))
+
+
+## With no names: everything solid that isn't dark.
+static func _tint(visual: Node3D, hex_val: int, names: Array) -> void:
 	if visual == null:
 		return
 	var col := Build.hex(hex_val)
+	var painted := {} # material before: the same in the new colour, so parts that shared one still do
 	for ch: Node in visual.find_children("*", "MeshInstance3D", true, false):
 		var mi := ch as MeshInstance3D
 		if mi.mesh == null:
@@ -435,13 +471,18 @@ static func apply_paint_tint(visual: Node3D, hex_val: int) -> void:
 			var mat := mi.get_active_material(surf_idx)
 			if mat is StandardMaterial3D:
 				var sm := mat as StandardMaterial3D
-				if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				if names.is_empty():
+					if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+						continue
+					if sm.albedo_color.get_luminance() < 0.14:
+						continue
+				elif not sm.resource_name in names:
 					continue
-				if sm.albedo_color.get_luminance() < 0.14:
-					continue
-				var dup := sm.duplicate() as StandardMaterial3D
-				dup.albedo_color = col
-				mi.set_surface_override_material(surf_idx, dup)
+				if not painted.has(sm):
+					var dup := sm.duplicate() as StandardMaterial3D
+					dup.albedo_color = col
+					painted[sm] = dup
+				mi.set_surface_override_material(surf_idx, painted[sm])
 
 
 static func sync_underglow(car: CarVehicle) -> void:
