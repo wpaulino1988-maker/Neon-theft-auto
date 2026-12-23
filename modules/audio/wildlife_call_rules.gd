@@ -10,8 +10,10 @@ const FROG_MIN_DIST_M := 6.0
 const NIGHT_THRESHOLD := 0.5
 
 const DAY_ONLY_CALLS: Array[String] = ["bird", "seagull", "bee"]
-const NIGHT_ONLY_CALLS: Array[String] = ["frog", "owl"]
-const STORM_QUIET_CALLS: Array[String] = ["bird", "owl", "frog", "crow", "seagull", "bee"]
+const NIGHT_ONLY_CALLS: Array[String] = ["frog", "owl", "fox"]
+const STORM_QUIET_CALLS: Array[String] = ["bird", "owl", "frog", "crow", "seagull", "bee", "elk", "fox"]
+## Too small to be heard further away than this (m).
+const CLOSE_CALLS := {"rat": 14.0}
 
 
 static func can_emit_ambient_calls(enclosure: float, is_muted: bool) -> bool:
@@ -21,6 +23,8 @@ static func can_emit_ambient_calls(enclosure: float, is_muted: bool) -> bool:
 static func is_call_eligible(call_name: String, dist: float, max_distance: float,
 		night: float, storm: float) -> bool:
 	if call_name.is_empty() or dist > max_distance:
+		return false
+	if dist > float(CLOSE_CALLS.get(call_name, INF)):
 		return false
 	if call_name == "frog" and (night < NIGHT_THRESHOLD or dist < FROG_MIN_DIST_M):
 		return false

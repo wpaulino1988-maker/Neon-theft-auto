@@ -411,6 +411,8 @@ static func landmark_mat(kind: String, fallback_color: Color, rough := 0.9) -> S
 	var prefix: String = str(prefix_map.get(kind, kind))
 	var base := "res://assets/textures/landmarks/" + prefix + "_"
 	var m := mat(fallback_color, rough, 0.0)
+	if kind == "wood" or kind == "rust":
+		m.set_meta(&"footstep", "wood" if kind == "wood" else "metal") # what walking on it sounds like
 	var alb := _load_tex(base + "albedo.png")
 	if alb != null:
 		m.albedo_color = Color.WHITE.lerp(fallback_color, 0.35)
@@ -626,6 +628,8 @@ static func add_solid_box(parent: Node3D, size: Vector3, local_pos: Vector3, mat
 	body.rotation_degrees = rot_deg
 	var mesh := box(size.x, size.y, size.z, material)
 	body.add_child(mesh)
+	if material != null and material.has_meta(&"footstep"):
+		body.set_meta(&"footstep", material.get_meta(&"footstep"))
 	parent.add_child(body)
 	return body
 

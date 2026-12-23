@@ -43,6 +43,8 @@ var _moor_heading := Vector3.FORWARD
 ## Task 1.10: hull points sitting on the bottom (a beach, a ramp, the sea bed), bow and stern.
 var _aground_bow := 0
 var _aground_stern := 0
+var _prop_out := false # both stern points are clear of the water
+var _start_due := false # someone got in: the engine starts with the first tick of driving
 var _prev_hspeed := 0.0
 var _last_steer := 0.0
 
@@ -214,6 +216,7 @@ func enter_seat(actor: Node3D) -> void:
 	freeze = false
 	can_sleep = false
 	sleeping = false
+	_start_due = true
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
@@ -244,6 +247,7 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	var surf_y: float = WorldRegistry.get_water_level_at(global_position)
+	_prop_out = not is_finite(surf_y) # high above the sea or on land
 	if is_finite(surf_y):
 		var draft := 0.25 if craft_kind != "submarine" else _sub_depth
 		var target_y := surf_y - draft
@@ -282,6 +286,7 @@ func _apply_hull_forces(draft: float) -> void:
 	var per := mass / 4.0
 	_aground_bow = 0
 	_aground_stern = 0
+	var stern_wet := false
 	var space := get_world_3d().direct_space_state
 	for lp: Vector3 in HullForces.float_points(_size_m):
 		var wp := global_transform * lp
@@ -290,6 +295,7 @@ func _apply_hull_forces(draft: float) -> void:
 			continue
 		var keel_y := wp.y - (b * Vector3(0.0, lp.y, 0.0)).y
 		var d := (wy - draft) - keel_y
+		stern_wet = stern_wet or (lp.z < 0.0 and wy > keel_y)
 		# Aground: the bottom is right under the keel here (Task 1.10).
 		var keel := Vector3(wp.x, keel_y, wp.z)
 		var gq := PhysicsRayQueryParameters3D.create(keel + Vector3.UP * 0.4, keel + Vector3.DOWN * HullForces.AGROUND_PROBE_M, PhysicsLayers.WORLD_SOLID)
@@ -317,6 +323,7 @@ func _apply_hull_forces(draft: float) -> void:
 					_aground_bow += 1
 				else:
 					_aground_stern += 1
+	_prop_out = not stern_wet and craft_kind != "submarine"
 	var v_local := b.inverse() * linear_velocity
 	var v_water := v_local # speed through the water, which moves near the edge of the world
 	var sea := WorldRegistry.get_water_surface_at(global_position).get("volume") as WaterVolume3D
@@ -354,7 +361,12 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked or falling:
 		return
 	var profile := HullForces.drive_profile(model_id, craft_kind)
-	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id, craft_kind), clampf(linear_velocity.length() / maxf(22.0, float(profile["top"])), 0.1, 1.0), 0.0)
+	var speed_now := linear_velocity.length()
+	var voice := audio_profile_for(model_id, craft_kind)
+	AudioManager.set_boat_engine(voice, BoatAudio.demand(cmd.throttle, speed_now / float(profile["top"])), speed_now, float(profile["top"]), _prop_out, delta)
+	if _start_due:
+		_start_due = false
+		AudioManager.boat_audio.play_start(voice)
 	if not is_finite(WorldRegistry.get_water_level_at(global_position)):
 		return
 
@@ -385,11 +397,16 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 ## Engine sound profile (Will's per-vehicle audio v3). The Mini-Sub is a craft_kind, not a
 ## catalog model, so it is matched by kind.
 static func audio_profile_for(id: String, kind: String) -> String:
-	if id == "boat_old_rowboat" or kind == "submarine":
-		return "boat_quiet"
-	if id == "boat_fishing_ship":
-		return "boat_diesel"
-	return "boat_outboard"
+	if kind == "submarine":
+		return "boat_minisub"
+	match id:
+		"boat_old_rowboat":
+			return "boat_rowboat"
+		"boat_fishing_ship":
+			return "boat_trawler"
+		"boat_fishing":
+			return "boat_skiff"
+	return "boat_jetski" if kind == "jetski" else "boat_speedboat"
 
 
 ## A berth is on offer: the prompt shows and Square / E docks instead of interacting.

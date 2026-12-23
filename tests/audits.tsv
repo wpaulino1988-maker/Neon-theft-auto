@@ -91,6 +91,10 @@ world_collision_audit	area	city cars	The island, buildings and vehicles are soli
 wildlife_pose_audit	area	animals	Animals stand on their feet (needs the real art)
 wildlife_audio_audit	area	animals sound	Animal calls
 vehicle_audio_audit	area	sound cars	Every vehicle has its own sound (needs the real art)
+tire_slide_audit	area	sound cars	Drifts, handbrake, skids and burnouts are heard, and stop when they should
+boat_audio_audit	area	sound boats	Each boat has its own engine, from idle to flat out
+sfx_files_audit	area	sound	Every basic effect takes its recording when the file is there
+foley_audit	area	sound foot animals	Footsteps match the ground, landing, swimming, car doors, gear changes, the steps of people near you, five animal calls
 world_audio_audit	area	sound	World sounds, how many at once
 radio_audit	area	sound voice	Radio stations and their lines
 voice_npc_audit	area	voice	Voice chat is off until you turn it on

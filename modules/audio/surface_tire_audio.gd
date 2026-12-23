@@ -23,6 +23,7 @@ var _gravel_tire_player: AudioStreamPlayer = null
 var _wind_rush_player: AudioStreamPlayer = null
 var _splash_player: AudioStreamPlayer = null
 var _splash_streams: Array[AudioStream] = []
+var slide_audio: TireSlideAudio = null # drifts, the handbrake and burnouts
 var _warned_slots: Dictionary = {}
 
 var _prev_pos: Vector3 = Vector3.ZERO
@@ -59,6 +60,10 @@ func _setup_players() -> void:
 
 	_wind_rush_player = _make_player("WindRushLoop", bus_name)
 	_bind_loop(_wind_rush_player, "wind_rush_loop", _on_wind_finished)
+
+	slide_audio = TireSlideAudio.new()
+	slide_audio.name = "TireSlideAudio"
+	add_child(slide_audio)
 
 	_splash_player = _make_player("PuddleSplashPlayer", bus_name)
 	_splash_streams.clear()
@@ -176,8 +181,9 @@ func _process(delta: float) -> void:
 		_resolve_refs()
 
 	var target := _get_tracked_vehicle()
-	if target == null:
+	if target == null or GameSession.paused:
 		_stop_all_loops()
+		slide_audio.quiet(dt, target == null)
 		_has_prev_pos = false
 		return
 
@@ -192,6 +198,8 @@ func _process(delta: float) -> void:
 	var surface: String = str(surface_info["surface"])
 	var is_asphalt := surface == "asphalt"
 	var is_offroad := surface == "offroad" or surface == "gravel" or surface == "sand"
+
+	slide_audio.update(target, surface if grounded else "", wetness, speed, dt)
 
 	# 1. Wet asphalt loop
 	if is_asphalt and grounded and wetness > 0.2 and speed > 2.5:

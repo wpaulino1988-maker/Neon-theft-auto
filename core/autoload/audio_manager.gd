@@ -13,7 +13,6 @@ var _players_3d: Array[AudioStreamPlayer3D] = []
 var _next_3d: int = 0
 var _voice_limiter := SpatialVoiceLimiter.new()
 
-var _ambient_player: AudioStreamPlayer
 var _weather_player: AudioStreamPlayer
 ## Weather sound changes (wind to rain) fade across instead of cutting (Sprint 09).
 const WEATHER_FADE_SEC := 2.5
@@ -22,6 +21,7 @@ var _weather_fading_out: AudioStreamPlayer = null
 var _weather_tween: Tween = null
 var _engine_player: AudioStreamPlayer
 var _turbo_player: AudioStreamPlayer
+var boat_audio: BoatAudio
 var _engine_profile: String = ""
 var _cabin_muffle_active: bool = false
 var _cabin_lpf_bus_indices: Array[int] = []
@@ -29,6 +29,8 @@ var _cabin_lpf_effect_indices: Array[int] = []
 
 var _streams: Dictionary = {}
 var _banks: Dictionary = {}
+var _sfx_banks: Dictionary = {} # effect name -> its installed recordings (SfxFiles)
+var _last_pick: Dictionary = {}
 var _vehicle_loops: Dictionary = {}
 var _vehicle_oneshots: Dictionary = {}
 
@@ -48,14 +50,10 @@ func _ready() -> void:
 		_players_3d.append(p3)
 
 	_bake_procedural()
+	for id: String in SfxFiles.NAMES + SfxFiles.FOLEY:
+		set_sfx_bank(id, SfxFiles.load_bank(id))
 	_load_combat_banks()
 	_load_vehicle_audio()
-
-	_ambient_player = AudioStreamPlayer.new()
-	_ambient_player.bus = &"Ambient"
-	_ambient_player.stream = ProceduralAudioSynth.drone([55.0, 82.5], 2.0, 0.35)
-	_ambient_player.volume_db = -24.0
-	add_child(_ambient_player)
 
 	_engine_player = AudioStreamPlayer.new()
 	_engine_player.bus = &"Vehicles"
@@ -69,11 +67,18 @@ func _ready() -> void:
 	_turbo_player.volume_db = -40.0
 	add_child(_turbo_player)
 
+	boat_audio = BoatAudio.new()
+	add_child(boat_audio)
+	for profile: String in BoatAudio.VOICES:
+		var voice := str(BoatAudio.VOICES[profile]["file"])
+		boat_audio.set_streams(profile, _load_vehicle_stream(voice + "_loop", true), _load_vehicle_stream(voice + "_idle_loop", true))
+
 	_weather_player = AudioStreamPlayer.new()
 	_weather_player.bus = &"Ambient"
 	_weather_player.volume_db = -22.0
 	add_child(_weather_player)
 
+	GameSession.pause_changed.connect(_on_pause_changed)
 	SettingsManager._apply_audio()
 	# The one-frame startup check exits before the mixer can release looping streams.
 	if OS.get_environment("DEMO_STAGE") == "check":
@@ -88,7 +93,7 @@ func _exit_tree() -> void:
 	_voice_limiter.stop_all()
 	if _weather_tween != null:
 		_weather_tween.kill()
-	for p: AudioStreamPlayer in [_ambient_player, _weather_player, _weather_fading_out, _engine_player, _turbo_player]:
+	for p: AudioStreamPlayer in [_weather_player, _weather_fading_out, _engine_player, _turbo_player]:
 		if p != null and is_instance_valid(p):
 			p.stop()
 			p.stream = null
@@ -100,6 +105,8 @@ func _exit_tree() -> void:
 		p3.stream = null
 	_streams.clear()
 	_banks.clear()
+	_sfx_banks.clear()
+	_last_pick.clear()
 	_vehicle_loops.clear()
 	_vehicle_oneshots.clear()
 
@@ -283,6 +290,10 @@ func active_spatial_voice_count() -> int:
 
 func play_sfx(id: String, volume_db := -4.0, pitch := 1.0) -> void:
 	var key := id.to_lower()
+	if SfxFiles.STAND_INS.has(key) and not _sfx_banks.has(key):
+		var stand_in: Array = SfxFiles.STAND_INS[key]
+		play_sfx(str(stand_in[0]), volume_db, pitch * float(stand_in[1]))
+		return
 	if key == "explosion" or key == "explode":
 		play_explode()
 	elif _banks.has(key):
@@ -292,10 +303,29 @@ func play_sfx(id: String, volume_db := -4.0, pitch := 1.0) -> void:
 	else:
 		play_2d(id, volume_db, pitch)
 
+## The recordings for an effect; an empty list goes back to the tone.
+func set_sfx_bank(id: String, streams: Array) -> void:
+	_last_pick.erase(id)
+	if streams.is_empty():
+		_sfx_banks.erase(id)
+	else:
+		_sfx_banks[id] = streams
+
+## One of the effect's recordings, never the same twice running, or its tone; null when it has neither.
+func _stream_for(id: String) -> AudioStream:
+	var bank: Array = _sfx_banks.get(id, [])
+	if bank.is_empty():
+		return _streams.get(id, null) as AudioStream
+	var i := randi() % bank.size()
+	if bank.size() > 1 and i == int(_last_pick.get(id, -1)):
+		i = (i + 1) % bank.size()
+	_last_pick[id] = i
+	return bank[i] as AudioStream
+
 func play_2d(id: String, volume_db := -4.0, pitch := 1.0, bus := &"SFX") -> void:
-	if _muted or not _streams.has(id):
+	if _muted:
 		return
-	play_stream_2d(_streams[id] as AudioStream, volume_db, pitch, bus)
+	play_stream_2d(_stream_for(id), volume_db, pitch, bus)
 
 func play_stream_2d(stream: AudioStream, volume_db := -3.0, pitch := 1.0, bus := &"SFX") -> void:
 	if _muted or stream == null or _players_2d.is_empty():
@@ -338,12 +368,21 @@ func stop_vehicle_call(vehicle: Node) -> void:
 
 
 func play_3d(id: String, world_pos: Vector3, volume_db := -2.0, pitch := 1.0) -> void:
-	if _muted or not _streams.has(id):
+	play_stream_3d(sfx_stream(id), world_pos, volume_db, pitch)
+
+
+## One of an effect's recordings, never the same twice running; null while muted or without a file.
+func sfx_stream(id: String) -> AudioStream:
+	return null if _muted else _stream_for(id)
+
+
+func play_stream_3d(stream: AudioStream, world_pos: Vector3, volume_db := -2.0, pitch := 1.0) -> void:
+	if _muted or stream == null:
 		return
 	var p := _players_3d[_next_3d]
 	_next_3d = (_next_3d + 1) % _players_3d.size()
 	p.global_position = world_pos
-	p.stream = _streams[id]
+	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
 	p.play()
@@ -388,22 +427,22 @@ func play_explode(world_pos := Vector3.INF) -> void:
 		play_2d("explode_low", 0.0)
 
 func start_ambient() -> void:
-	if not _muted and not _ambient_player.playing:
-		_ambient_player.play()
 	if not _muted and _weather_player != null and _weather_player.stream != null and not _weather_player.playing:
 		_weather_player.play()
+
+## The light wind under each weather. Rain and storm wind come from RainRig3D, which follows the
+## storm and the roof over your head; a second, flat rain loop here played it twice.
+static func weather_bed(weather: String) -> Dictionary:
+	if weather == "rain" or weather == "overcast":
+		return {"path": "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_01.ogg", "volume_db": -20.0}
+	return {"path": "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_02.ogg", "volume_db": -24.0}
 
 func set_weather_ambience(weather: String) -> void:
 	if _weather_player == null:
 		return
-	var ogg_path := "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_02.ogg"
-	var vol := -24.0
-	if weather == "rain":
-		ogg_path = "res://assets/audio/ambience/audio/ogg/rain_heavy/rain_heavy_01.ogg"
-		vol = -16.0
-	elif weather == "overcast":
-		ogg_path = "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_01.ogg"
-		vol = -20.0
+	var bed := weather_bed(weather)
+	var ogg_path: String = bed["path"]
+	var vol: float = bed["volume_db"]
 	if ResourceLoader.exists(ogg_path):
 		var s := load(ogg_path) as AudioStream
 		if s != null:
@@ -470,12 +509,16 @@ func set_cabin_muffle(enabled: bool) -> void:
 			AudioServer.set_bus_effect_enabled(bidx, eidx, enabled)
 
 func set_vehicle_engine(active: bool, profile: String = "car_stock", speed_frac: float = 0.0, turbo_level: float = 0.0) -> void:
+	if active and BoatAudio.VOICES.has(profile):
+		# One call for a boat nobody steers: straight to the revs asked for.
+		if boat_audio.has_voice(profile):
+			boat_audio.snap(profile, speed_frac)
+		set_boat_engine(profile, speed_frac, speed_frac * 22.0, 22.0, false, get_process_delta_time())
+		return
+	if boat_audio != null:
+		boat_audio.stop()
 	if _muted or not active:
-		if _engine_player != null and _engine_player.playing:
-			_engine_player.stop()
-		if _turbo_player != null and _turbo_player.playing:
-			_turbo_player.stop()
-		_engine_profile = ""
+		_stop_engine_loops()
 		return
 	var key: String = profile if _vehicle_loops.has(profile) else "car_stock"
 	if _engine_profile != key:
@@ -548,6 +591,30 @@ func set_vehicle_engine(active: bool, profile: String = "car_stock", speed_frac:
 		elif _turbo_player.playing:
 			_turbo_player.stop()
 
+## The boat you drive, once a tick: what the engine is asked for (0 to 1), the speed and top speed
+## in m/s, and whether the propeller is out of the water.
+func set_boat_engine(profile: String, wanted: float, speed: float, top: float, prop_out: bool, dt: float) -> void:
+	if not boat_audio.has_voice(profile): # its recording isn't installed: the loop it always had
+		set_vehicle_engine(true, str(BoatAudio.VOICES[profile]["stand_in"]), clampf(speed / maxf(22.0, top), 0.1, 1.0))
+		return
+	if _engine_profile != "":
+		_stop_engine_loops()
+	if not _muted:
+		boat_audio.update(profile, wanted, speed, prop_out, dt)
+
+func _stop_engine_loops() -> void:
+	if _engine_player != null and _engine_player.playing:
+		_engine_player.stop()
+	if _turbo_player != null and _turbo_player.playing:
+		_turbo_player.stop()
+	_engine_profile = ""
+
+## Engines hold their note while the game is paused and go on from there.
+func _on_pause_changed(paused: bool) -> void:
+	_engine_player.stream_paused = paused
+	_turbo_player.stream_paused = paused
+	boat_audio.hold(paused)
+
 func play_turbo_bov(pitch: float = 1.0) -> void:
 	if _muted or not _vehicle_oneshots.has("turbo_bov"):
 		return
@@ -571,10 +638,10 @@ func set_muted(m: bool) -> void:
 	AudioServer.set_bus_mute(0, _muted)
 	if _muted:
 		_voice_limiter.stop_all()
-		_ambient_player.stop()
 		if _weather_player != null:
 			_weather_player.stop()
 		_engine_player.stop()
+		boat_audio.silence()
 		if _turbo_player != null:
 			_turbo_player.stop()
 

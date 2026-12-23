@@ -15,7 +15,8 @@ const POOL_DEFS: Dictionary = {
 	"frog": 2,
 	"seagull": 3,
 	"cat": 2, "chicken": 2, "crow": 2,
-	"cow": 1, "dog": 1, "sheep": 1, "bee": 1,
+	"cow": 2, "dog": 1, "sheep": 1, "bee": 1,
+	"duck": 2, "elk": 1, "bear": 2, "fox": 2, "rat": 1,
 }
 
 @export var min_interval: float = 6.0

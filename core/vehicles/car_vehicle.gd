@@ -842,7 +842,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		AudioManager.set_vehicle_engine(true, base_prof, speed_frac, 0.0)
 	_prev_throttle_in = absf(throttle)
 	if cmd.horn_just_pressed:
-		AudioManager.play_sfx("horn", -4.0)
+		AudioManager.play_sfx("player_horn", -4.0)
 
 	steering_input = clampf(steer_in, -1.0, 1.0)
 	# Drift package: reverse entry swing and the throttle-and-countersteer pull back (Part 4b).
@@ -856,7 +856,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if _nitro_unlocked and cmd.sprint and _nitro_fuel > 0.02 and absf(throttle) > 0.04:
 		_boost_active = true
 		if not was_boosting:
-			AudioManager.play_sfx("repulsor", -5.0, 1.25)
+			AudioManager.play_sfx("nitro", -5.0)
 		_nitro_fuel = maxf(0.0, _nitro_fuel - delta / 3.5)
 		if GameSession.camera_rig != null and GameSession.camera_rig.has_method("get_camera"):
 			var cam := GameSession.camera_rig.call("get_camera") as Camera3D

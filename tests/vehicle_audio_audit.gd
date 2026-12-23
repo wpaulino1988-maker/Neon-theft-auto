@@ -19,7 +19,7 @@ const EXPECTED := {
 	"scooter": "bike_scooter",
 	"f22_raptor": "plane_jet", "global_6000_jet": "plane_jet", "prop_plane": "plane_jet",
 	"supermarine_spitfire": "plane_prop", "merc_hovercar": "plane_hover",
-	"boat_fishing": "boat_outboard", "boat_fishing_ship": "boat_diesel", "boat_old_rowboat": "boat_quiet",
+	"boat_fishing": "boat_skiff", "boat_fishing_ship": "boat_trawler", "boat_old_rowboat": "boat_rowboat",
 }
 const PROFILES := ["car_stock", "car_sports", "car_v8_muscle", "car_exotic", "car_truck_diesel", "car_ev",
 	"car_turbo", "bike_sport", "bike_cruiser", "bike_scooter", "boat_outboard", "boat_diesel", "boat_quiet",
@@ -100,9 +100,9 @@ func _check_catalog_profiles() -> void:
 
 # 4 sandbox + 4 factory turbo + 5 shop turbo + 7 active profile = 20 checks.
 func _check_turbo_rules() -> void:
-	_check(WatercraftVehicle.audio_profile_for("", "submarine") == "boat_quiet", "Mini-Sub should glide quietly")
-	_check(WatercraftVehicle.audio_profile_for("", "speedboat") == "boat_outboard", "speedboat should use the outboard")
-	_check(WatercraftVehicle.audio_profile_for("", "jetski") == "boat_outboard", "jetski should use the outboard")
+	_check(WatercraftVehicle.audio_profile_for("", "submarine") == "boat_minisub", "Mini-Sub should have its own sound")
+	_check(WatercraftVehicle.audio_profile_for("", "speedboat") == "boat_speedboat", "speedboat should have its own sound")
+	_check(WatercraftVehicle.audio_profile_for("", "jetski") == "boat_jetski", "jetski should have its own sound")
 	_check(BikeVehicle.audio_profile_for("") == "bike_sport", "an unknown bike should use the sport bike")
 	for id: String in ["porsche_911_930", "toyota_celica"]:
 		_check(id in CarVehicle.FACTORY_TURBO_IDS, "%s should get its factory turbo spool" % id)

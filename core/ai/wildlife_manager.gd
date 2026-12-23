@@ -24,6 +24,8 @@ const CALLS := {
 	"wildlife_crow": "crow", "wildlife_cat_stylized": "cat", "wildlife_chicken_rigged": "chicken",
 	"bird": "bird", "owl": "owl", "frog": "frog", "gull": "seagull", "pug": "dog",
 	"sheep": "sheep", "cow": "cow", "bee": "bee",
+	"wildlife_duck_animated": "duck", "wildlife_elk_animated": "elk", "wildlife_bear_animated": "bear",
+	"wildlife_fox": "fox", "wildlife_rat": "rat",
 }
 const SHY_BIRDS := ["pigeon", "gull", "bird", "owl", "pelican", "wildlife_crow", "bat", "bee"]
 # Rigged immersion clips (tools/blender/rig_birds.py). First match wins; "" keeps the idle search.

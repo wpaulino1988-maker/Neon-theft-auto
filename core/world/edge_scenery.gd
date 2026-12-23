@@ -409,6 +409,7 @@ func _build_shack() -> void:
 		add_child(bones)
 	var deck := Build.static_box_body(Vector3(DECK_HALF.x * 2.0, 1.4, DECK_HALF.y * 2.0), Vector3.ZERO, PhysicsLayers.STATIC)
 	deck.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, DECK_TOP - 0.7, 0.0))
+	deck.set_meta(&"footstep", "wood")
 	add_child(deck)
 	var hut := Build.static_box_body(Vector3(4.5, 3.4, 3.3), Vector3.ZERO, PhysicsLayers.STATIC)
 	hut.transform = at * Transform3D(Basis.IDENTITY, Vector3(0.0, DECK_TOP + 1.7, -0.8))

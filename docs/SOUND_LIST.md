@@ -2,7 +2,9 @@
 
 **Source of truth.** This file is the master copy. The "Neon Theft Auto sound shopping list" page and the copy in the project folder must match it; update this file first.
 
-Every sound the game needs from real recordings, grouped so you can work down the list: 29 core sounds plus 8 optional animal sounds. The procedural pack (`tools/gen_world_audio.py`) stays installed until real files replace it.
+Every sound the game needs, from real recordings only (Will, 2026-12-23: "I want real life recordings for everything not AI sounds"). Nothing computer-made or AI-made goes in; where no free real recording exists, today's sound stays and Will gets it on his short list.
+
+**Since 2026-12-23 nobody has to shop by hand.** `tools/sounds/sound_sources.tsv` names the recording picked for each slot, its page, maker and licence; `get_sounds.ps1` fetches them on the PC without an account; `sound_cuts.tsv` and `build_sounds.py` cut, level and install them with the Python inside Blender, keep what they replace, and can undo it. To swap one sound, change its line in the two lists and run the build again. The tables below stay as the list of slots and what each one is for.
 
 ## How the sounds will play
 
@@ -15,11 +17,9 @@ These design decisions, agreed with Will on 2026-12-19, apply to every sound bel
 
 The "Attached to" column in each table says which object or area plays the sound.
 
-## Where to look
+## Which licences are fine
 
-- **Freesound:** filter the licence to **Creative Commons 0** so there's nothing to credit. A free account is needed to download.
-- **Pixabay (Sound Effects):** free to use in games under the Pixabay licence, no credit needed.
-- Search with the terms below, and prefer recordings that say **loop** or **seamless** for the loop sounds.
+CC0 or public domain first. CC BY only where nothing CC0 is as good; the maker's name then stays in `CREDITS_recordings.md`, which the build writes. Never non-commercial, no-derivatives, share-alike or a page with no licence.
 
 ## File rules
 
@@ -80,7 +80,7 @@ These replace the AJ Labs pack, which is also computer-generated.
 
 ## 7. Extra: animals already in the game
 
-The game has these animal models but no sounds for them yet. Two or three of each is plenty. There are no frog models yet, so frog calls play from pond spots until models are added. Seagulls already fly as a coastal flock.
+The game has these animal models, and each has a call slot (`WildlifeManager.CALLS`). Two or three of each is plenty. There are no frog models yet, so frog calls play from pond spots until models are added. Seagulls already fly as a coastal flock.
 
 | Animal | Attached to | Search terms | Length |
 |---|---|---|---|
@@ -93,10 +93,53 @@ The game has these animal models but no sounds for them yet. Two or three of eac
 | cat | Cats in suburbs and alleys | cat meow | 1 to 2 s |
 | rat | Rats in alleys | rat squeak | 0.5 to 1 s |
 
-## When the files arrive
+## 8. Effects (files in `assets/audio/sfx`, `<name>_01.ogg` to `_06.ogg`)
 
-1. Will drops the files into the chat, any names, saying which slot each is for if the name doesn't make it clear.
-2. Claude converts, renames and trims them, then returns one zip.
-3. Will puts that zip in `_audio_inbox/` in the game folder, runs `python tools/install_world_audio.py`, and opens the Godot editor once.
+A computer tone plays only while a slot has no file.
 
-Files can come in batches; anything not yet found keeps the current sound.
+| Slot | Plays when |
+|---|---|
+| player_horn | You press the horn |
+| crash, hit | You hit something with a car; a punch lands |
+| explode, explode_low | An explosion near and far |
+| nitro | You use nitro |
+| jump, coin, ui_click | You jump, get money, press a menu button |
+| radio_squelch, radio_cut_click, fm_static | Police radio and changing the station |
+
+## 9. Tyres (same folder, `modules/audio/tire_slide_audio.gd`)
+
+| Slot | Plays when |
+|---|---|
+| drift_loop_01, drift_loop_02 | A medium and a hard slide on dry road |
+| drift_start, drift_end | The tyres let go, and grip again |
+| handbrake | Each pull of the handbrake at speed |
+| burnout_start, burnout_loop | The driven wheels break loose and spin |
+| drift_wet_loop, drift_gravel_loop | A slide on a wet road, on dirt or sand |
+| brake_skid | A full stop from speed |
+
+## 10. Boats (`modules/audio/boat_audio.gd`)
+
+Engines in `assets/audio/vehicles`: `<boat>_loop` at full speed and `<boat>_idle_loop`, for speedboat, jetski, skiff, trawler, rowboat and minisub. In `assets/audio/sfx`: `speedboat_start`, `boat_wash_loop` (water along the hull) and `hull_slap` (landing off a wave).
+
+## 11. Weather (`assets/audio/weather`)
+
+rain_loop, rain_light_loop, rain_inside_loop, wind_loop, wind_light_loop, thunder_01 to 08. An `.ogg` wins over a `.wav` with the same name.
+
+## 12. Knot My Boat and fishing (files in `assets/audio/sfx`, same naming)
+
+- **Shop:** screen_door, shop_door (the bell), till_drawer, bait_tank_loop, neon_buzz_loop, ice_chest, ratchet, hull_bump.
+- **Fishing:** fishing_cast, fishing_reel_free_loop, fishing_plop, fishing_creak, fishing_reel_slow_loop, fishing_reel_fast_loop, fishing_drag_loop, fishing_line_snap, fish_flap, fish_slap, metal_on_wood.
+
+## 13. Footsteps, doors, gears and swimming (same folder, `modules/audio/foley_audio.gd`)
+
+Silent while a slot has no file. Six takes of each step, so none repeats soon.
+
+| Slot | Plays when |
+|---|---|
+| step_asphalt, step_grass, step_sand, step_dirt, step_wood, step_metal, step_water | A foot comes down: yours, and those of the three nearest people within 25 m |
+| land | You come down from a jump or a drop |
+| swim | A hand goes into the water |
+| car_door_open, car_door_close | You get into or out of a car that stands still |
+| gear_shift | The lever goes into reverse or back; softly at every other change, never in an electric car |
+
+A floor says what it is made of with the mark `footstep` ("wood", "metal" ...). Everything built with `Build.landmark_mat("wood", ...)` has it already; a body with its own collision sets it itself: `body.set_meta(&"footstep", "wood")`.
