@@ -99,6 +99,16 @@ static func eye_turn(rest: Vector3, to: Vector3) -> Basis:
 	return Basis(axis.normalized(), minf(a.angle_to(b), deg_to_rad(EYE_TURN_DEG)))
 
 
+## Nothing hazes the set: it has no air.
+func _no_fog(n: Node) -> void:
+	for g in n.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (g as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat != null:
+				mat.disable_fog = true
+
+
 func finish() -> void:
 	visible = false
 
@@ -117,6 +127,7 @@ func _build() -> void:
 	if _turtle != null:
 		_turtle.position = TURTLE_AT
 		_set.add_child(_turtle)
+	_no_fog(_set)
 	for i in 6:
 		var s := EdgeModels.make("Starfield", folder)
 		if s == null:
@@ -126,6 +137,7 @@ func _build() -> void:
 		s.position = Vector3(sin(a) * 170.0, -STARS_FROM - 60.0 * float(i) - 40.0, 90.0 + cos(a) * 190.0)
 		s.rotation.y = a * 2.0
 		add_child(s)
+		_no_fog(s)
 		_stars.append(s)
 	var bones := EdgeModels.make("Fishing-skeleton", folder)
 	if bones != null:
@@ -138,6 +150,6 @@ func _build() -> void:
 		float_mesh.scale = Vector3.ONE * 8.0 # it has to be seen from a falling boat
 		float_mesh.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z) * 8.0
 		_bobber.add_child(float_mesh)
-		var line := Build.put_cyl(_bobber, 0.05, 160.0, Vector3(0.0, 80.0 + box.size.y * 4.0, 0.0), Build.glow(Color(0.85, 0.9, 1.0), 0.6), 5)
+		var line := Build.put_cyl(_bobber, 0.12, 160.0, Vector3(0.0, 80.0 + box.size.y * 4.0, 0.0), Build.glow(Color(0.85, 0.9, 1.0), 0.6), 5)
 		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_bobber)

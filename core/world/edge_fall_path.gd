@@ -24,13 +24,15 @@ var _start: Transform3D
 var _out: Vector3
 var _tip_axis: Vector3
 var _points := PackedVector3Array() # from the start, one per STEP of falling time
+var _lead := 0.0 # how far inside the lip it starts
 var _drop_s := 0.0 # falling time to SCORE_DROP_M
 
 
-func _init(which: EdgeMath.Ending, start: Transform3D, vel: Vector3, out_dir: Vector3) -> void:
+func _init(which: EdgeMath.Ending, start: Transform3D, vel: Vector3, out_dir: Vector3, lead := 0.0) -> void:
 	ending = which
 	_start = start
 	_out = out_dir
+	_lead = lead
 	_tip_axis = Vector3.UP.cross(out_dir)
 	var v_out := vel.dot(out_dir)
 	var side := Vector3(vel.x, 0.0, vel.z) - out_dir * v_out
@@ -102,7 +104,7 @@ func _run(v_out: float, side: Vector3, up: float) -> void:
 			vy -= EdgeMath.G * STEP
 		off += v_out * STEP
 		across += side * STEP
-		var water := face_y(off)
+		var water := face_y(off - _lead)
 		if y < water: # still on the curve of the lip: ride it
 			vy = maxf(vy, (water - _points[_points.size() - 1].y) / STEP)
 			y = water

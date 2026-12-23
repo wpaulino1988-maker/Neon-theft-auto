@@ -316,8 +316,20 @@ func _test_falls() -> void:
 		_check(not EdgeModule.is_falling() and _player.current_vehicle == b, "%s: back in the same boat" % run[2])
 		_check(_flat(b.global_position, EdgeModule.SPLASH) < 20.0 and absf(b.global_position.y) < 1.5, "%s: afloat off the jetty (%s)" % [run[2], str(b.global_position.round())])
 		_check(b.hp == hp0 and _player.hp == player_hp, "%s: nobody is hurt" % run[2])
+		_check(rig.pitch < -0.05 and rig.pitch > -0.6 and rig.get_camera().global_position.y > 0.5, "%s: the camera comes back above the water (pitch %.2f)" % [run[2], rig.pitch])
 		_check(ended.size() == 1 and (float(ended[0][1]) > 140.0) == (run[1] == EdgeMath.Ending.FLAT_OUT), "%s: only the leap is measured (%s)" % [run[2], str(ended)])
 		await _leave(b)
+
+	# Creeping up on the lip: the boat teeters on it, it doesn't sink nose first in front of it.
+	var creep := await _launch(Vector3(0, 0, 4), 14.0)
+	for i in 600:
+		if EdgeModule.is_falling():
+			break
+		await get_tree().physics_frame
+	_check(EdgeModule.is_falling() and creep.global_position.y > -0.9, "a creeping boat teeters at the water's height (%.1f m)" % creep.global_position.y)
+	_edge.skip()
+	await _fall_out()
+	await _leave(creep)
 
 	# In mid-fall: no getting out, no damage, no autosave, any other save puts you on the jetty.
 	police.wanted_stars = 2

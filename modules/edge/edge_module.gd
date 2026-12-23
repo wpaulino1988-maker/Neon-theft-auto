@@ -13,11 +13,12 @@ const SPLASH := Vector3(475.0, 0.0, 775.0) # 30 m off the jetty's dock
 const SPLASH_STEP := 15.0 # along the shore, when a boat is already there
 const DOCK_STAND := Vector3(475.0, 0.6, 743.0)
 const DRAFT := 0.25
+const BOAT_LEAD := 4.0 # a boat goes when its bow is over, before it noses under for want of water
 const WARM_UP_M := 1200.0 # this far inside the lip the set starts loading
 const LOST_BELOW := -30.0 # an aircraft this far down past the lip isn't coming back
 const SKIP_AFTER := 0.5
 const REV_S := 0.8 # the engine races in empty air this long, then silence
-const RING_FADE := Vector2(70.0, 130.0) # metres down over which the waterfall gives way to the set
+const RING_FADE := Vector2(45.0, 85.0) # metres down over which the waterfall gives way to the set
 
 static var _running: EdgeModule = null
 
@@ -85,11 +86,12 @@ func _physics_process(delta: float) -> void:
 	var r := _from_middle(at, sea)
 	if r > sea.edge_radius - WARM_UP_M:
 		_stage.warm_up()
+	if riding is WatercraftVehicle and r > sea.edge_radius - BOAT_LEAD:
+		_begin(riding as WatercraftVehicle, at, (riding as WatercraftVehicle).linear_velocity, sea)
+		return
 	if r <= sea.edge_radius:
 		return
-	if riding is WatercraftVehicle:
-		_begin(riding as WatercraftVehicle, at, (riding as WatercraftVehicle).linear_velocity, sea)
-	elif at.y < LOST_BELOW:
+	if at.y < LOST_BELOW:
 		_lost(pl, riding)
 	elif riding == null and not pl.flight_override and at.y < -0.5 and not pl.is_on_floor():
 		_begin(null, at, pl.velocity, sea)
@@ -137,7 +139,7 @@ func _begin(boat: WatercraftVehicle, at: Vector3, vel: Vector3, sea: WaterVolume
 	var ending := EdgeMath.ending_for(out_speed) if boat != null else EdgeMath.Ending.MEDIUM
 	_leap = EdgeMath.leap_m(out_speed, vel.y) if ending == EdgeMath.Ending.FLAT_OUT else 0.0
 	var from := boat.global_transform if boat != null else Transform3D(Basis(Vector3.UP, atan2(_out.x, _out.z)), at)
-	_path = EdgeFallPath.new(ending, from, vel, _out)
+	_path = EdgeFallPath.new(ending, from, vel, _out, maxf(0.0, sea.edge_radius - _from_middle(at, sea)))
 	if boat != null:
 		boat.set_falling(true)
 		AudioManager.set_vehicle_engine(true, WatercraftVehicle.audio_profile_for(boat.model_id, boat.craft_kind), 1.0, 0.0)
@@ -205,6 +207,9 @@ func _stop() -> void:
 	if rig != null and is_instance_valid(rig):
 		rig.directed = false
 		rig.first_person = _was_first_person
+		# Behind a boat (or a swimmer) facing out to sea, not wherever the fall left it.
+		rig.yaw = PI
+		rig.pitch = CameraChaseMath.DEFAULT_VEHICLE_PITCH
 
 
 ## Sets the boat down off the jetty, bow out to sea, clear of any other. Returns where.
@@ -279,7 +284,7 @@ func _direct_camera(cam: Camera3D, depth: float, delta: float) -> void:
 	var rate := 2.2
 	match _path.ending:
 		EdgeMath.Ending.SLOW:
-			look = _out.rotated(Vector3.UP, deg_to_rad(65.0)) + Vector3.DOWN * (0.18 if _t < 3.5 else 0.7)
+			look = _out.rotated(Vector3.UP, deg_to_rad(65.0)) + Vector3.DOWN * (0.5 if _t < 3.5 else 0.8)
 		EdgeMath.Ending.FLAT_OUT:
 			look = _out.rotated(Vector3.UP, deg_to_rad(75.0)) + Vector3.DOWN * 0.05
 	if _path.ending != EdgeMath.Ending.SLOW and depth > 48.0:
@@ -287,6 +292,7 @@ func _direct_camera(cam: Camera3D, depth: float, delta: float) -> void:
 			look = _out * 0.6 + Vector3.DOWN # down past the bobber
 		else:
 			look = (_start - _out * 170.0 + Vector3.DOWN * 225.0) - cam.global_position # the turtle's face
+			look = look.rotated(Vector3.UP, deg_to_rad(17.0)) # the boat beside its face, not over it
 			rate = 3.0
 	look = look.normalized()
 	var k := 1.0 - exp(-rate * minf(delta, 0.05))

@@ -27,6 +27,9 @@ float vnoise(vec2 p) {
 }
 
 void vertex() {
+	if (VERTEX.y > 0.0) {
+		VERTEX.y *= 0.35; // the foam along the lip stood taller than a boat
+	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
