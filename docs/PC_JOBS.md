@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 4, 2026-12-23 07:45Z (P3 back to its first version). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), handed out one at a time by the main chat, in this order. Each job stands on its own.
+Lead dev's file. Version 5, 2026-12-23 07:55Z (tonight's jobs added, Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -12,9 +12,101 @@ Jobs P1 to P5 only look and measure, so they may run before Will approves the pl
 - Python 3.15.3 works only by its full path (under `AppData\Roaming\uv\python`); Pillow and ffmpeg are not installed. Make the .jpg copies with PowerShell's System.Drawing or with Godot, and install nothing.
 - Use the `.cmd` tools. Set the engine first: `$env:GODOT = (Resolve-Path '.\.godot\bin\Godot_v4.7.2-stable_win64_console.exe').Path`
 - P1 to P5 change nothing: no commits, no imports, no settings, no asset files. If a run touches `assets\*.import`, put only those files back with `git checkout -- <that file>`, after checking the maker didn't change them.
+- Read-only jobs may also use the throwaway copy `C:\Dev\nta-before-1cc1280`, never the game folder, for test edits.
 - Results go in `C:\Dev\nta-look\<job>\`, then a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. **Not** into `Neon-theft-auto-assets`: `sync_assets Pull` would copy pictures from there into the game.
 - For every picture folder also make `.jpg` copies (quality 85, same size), because the cloud reads those faster.
 - Report in five lines or fewer: what ran, pass or fail, the numbers, what looked wrong, where the files are.
+
+## Tonight (both PC sessions may take these without asking, Will's yes 2026-12-23 2:35 AM)
+
+Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md` after each job, because more will be added.
+
+**Limits on every job below:** no installing, no deleting, no pushing, no pulling, no sign-ups or paying, nothing in the waterfall files, and the PC agent changes no game files. If a job needs a choice from Will, write it in your report and go on with the next one.
+
+**One at a time on the machine.** Timed tests are worthless while Blender or another Godot runs. Before you start Godot, Blender or a download, read `C:\Dev\nta-look\TURN.txt`:
+- If it says `FREE`, or its time is more than 60 minutes old, write `BUSY <your session name> <job> <time>` and start.
+- When you finish, write `FREE <your session name> <time>`. The speed session goes first when both wait.
+- If the file isn't there, make it.
+
+**Taking a file out of `main` without pulling:** from `C:\Dev\Neon-theft-auto`, run `git fetch`, then `cmd /c "git show origin/main:<path> > <target>"`. PowerShell's own `>` changes the file's encoding and breaks it.
+
+| Job | Who | What | Uses the machine | Needs Will |
+|---|---|---|---|---|
+| D1 | DX12 session | What each of the 17 cars costs, the 12 kept out of traffic first | about 5 min, timed | no |
+| D2 | DX12 session | Two quick tests: walkers, and what freezes the chase | timed | no |
+| A1 | PC agent | Light traffic versions of Will's own cars, made with Blender into a separate folder | about 8 min, not timed | no |
+| A2 | PC agent | Free ground pictures from ambientCG and Poly Haven | download only | no |
+| A3 | PC agent | Free wall pictures from the same two sites | download only | no |
+
+Order: the DX12 session finishes its own list first (chase comparison, P3, its six files without the asphalt colour, before and after pictures), then D1, D2, then what slows Downtown. The PC agent does P1, P2, P4, P5, then A1, A2, A3.
+
+### D1. What each car costs (DX12 session)
+
+Will wants more traffic and parked cars. Traffic uses 4 of his cars today. The other 12 are kept out by `TEXTURE_HEAVY_IDS` in `modules/traffic/traffic_director.gd`. In the cloud one BMW E34 cost 138 draws with its sun shadow and a Celica 219, so draws are the suspect, not only picture memory.
+
+1. In your throwaway copy (`C:\Dev\nta-before-1cc1280`), take `tests/traffic_cost.gd` and `tests/traffic_cost.tscn` out of `origin/main`.
+2. `$env:COST_OUT='C:\Dev\nta-look\D1'; & $env:GODOT --windowed --resolution 1600x900 --path C:\Dev\nta-before-1cc1280 res://tests/traffic_cost.tscn 2>&1 | Tee-Object C:\Dev\nta-look\D1.log`
+3. Run it twice. The second run has warm shaders and counts.
+
+Proof: `TRAFFIC_COST PASS: 17 cars` and a picture of each car. Report the table, and which cars look broken in their picture. No car goes into traffic from this job: a light version comes first (A1).
+
+### D2. Two tests that name Downtown's cost (DX12 session)
+
+In the throwaway copy, chase on Medium (`tools\fps_gate.cmd -Quality medium -Police chase`), each twice with and twice without, taken in turn:
+
+1. **Walkers:** in `core/ai/pedestrian_manager.gd` set `CITY_MODELS` to `{"nathan": 1.0}`. `vip_suit` costs 78,492 triangles and 11 draws, `nathan` 21,506 and 1.
+2. **Traffic:** in `core/autoload/settings_manager.gd` line 30, set `traffic_density` to `0.0` against today's `0.30` (the gate uses that default, about 7 cars). Report the difference in draws, average and slowest 5%.
+3. **Freezes:** read `pipeline compiles` on each `FPS_GATE spike` line. If draw or specialization goes up in that frame, a material is being compiled and belongs in `shader_prewarmer.gd`. If not, it is the police car being built and belongs in the pool that fills while loading.
+
+Proof: every `FPS_GATE` line saved in `C:\Dev\nta-look\D2\`. Put the throwaway copy back as it was afterwards.
+
+### A1. Light versions of Will's own cars (PC agent)
+
+The game draws a traffic car with its full showroom model: seats, engine bay and 4 to 57 materials. This job makes a second, light copy of each car next to the original. Tested in the cloud on 10 of the cars: 6 or 7 draws instead of 21 to 171, and any paint colour.
+
+1. `cmd /c "git show origin/main:tools/blender/make_traffic_cars.py > C:\Dev\nta-look\make_traffic_cars.py"`
+2. `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -P C:\Dev\nta-look\make_traffic_cars.py -- --all C:\Dev\Neon-theft-auto C:\Dev\nta-look\A1\traffic`
+3. It only reads the game folder. Everything it writes goes to `A1\traffic`: four `.glb`, two `.png` and a `.log` per car.
+4. Copy `A1\traffic` to `G:\My Drive\Neon-theft-auto-reviews\A1\traffic\`.
+
+Proof: `TRAFFIC CARS: 16 made, 0 failed`. If one fails, copy the last ten lines of its `.log` into the report and go on.
+
+### A2. Ground pictures (PC agent)
+
+All CC0 (public domain), no account needed. Only from these pages, with the page's own download button or link. On each page read the licence line first: if it no longer says CC0, skip it and say so. If a site refuses, skip it and say so, and don't look for the file anywhere else.
+
+| ID | Page | Take |
+|---|---|---|
+| T01 | https://ambientcg.com/view?id=Asphalt020L | 2K-JPG zip |
+| T02 | https://polyhaven.com/a/asphalt_04 | JPG 2K: Diffuse, nor_gl, Rough |
+| T03 | https://ambientcg.com/view?id=PavingStones128 | 2K-JPG zip |
+| T04 | https://ambientcg.com/view?id=Grass005 | 2K-JPG zip |
+| T10 | https://polyhaven.com/a/shell_floor_01 | JPG 1K: Diffuse, nor_gl, Rough |
+| T11 | https://ambientcg.com/view?id=AsphaltDamageSet001 | 2K-JPG zip |
+| T12 | https://ambientcg.com/view?id=ManholeCover006 | 1K-JPG zip |
+
+Save each in `C:\Dev\nta-look\downloads\<ID>\`, unzip it there, and add `source.txt` with the page address, the licence words and today's date. Then copy only the colour, OpenGL normal (`NormalGL` or `nor_gl`), roughness, opacity and AO pictures to `G:\My Drive\Neon-theft-auto-reviews\A2\<ID>\`.
+
+Proof: a list of file names, sizes in pixels, and the licence line of each page.
+
+### A3. Wall pictures (PC agent)
+
+Same rules and folders as A2, copies to `...\A3\<ID>\`.
+
+| ID | Page | Take |
+|---|---|---|
+| T05 | https://polyhaven.com/a/white_stucco_02 | JPG 2K: Diffuse, nor_gl, Rough |
+| T06 | https://polyhaven.com/a/concrete_wall_008 | JPG 1K: Diffuse, nor_gl, Rough |
+| T07 | https://polyhaven.com/a/brick_wall_09 | JPG 1K: Diffuse, nor_gl, Rough |
+| T08 | https://polyhaven.com/a/corrugated_iron_02 | JPG 1K: nor_gl, Rough, AO |
+| T09 | https://ambientcg.com/view?id=Facade023B | 2K-JPG zip |
+| T09 | https://ambientcg.com/view?id=OfficeCeiling002 | 1K-JPG zip |
+| T09 | https://ambientcg.com/view?id=Carpet012 | 1K-JPG zip |
+| T13 | https://ambientcg.com/view?id=Leaking003 | 1K-JPG zip |
+| T14 | https://polyhaven.com/a/clay_roof_tiles_02 | JPG 1K: Diffuse, nor_gl, Rough |
+| T15 | https://ambientcg.com/view?id=Gravel023 | 1K-JPG zip |
+
+Proof: as A2.
 
 ## Before approval: look and measure
 
