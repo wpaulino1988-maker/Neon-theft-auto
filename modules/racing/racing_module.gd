@@ -34,6 +34,8 @@ var _countdown := 0.0
 var _next_cp := 0
 var _checkpoints: Array[Vector3] = []
 var _track_points: PackedVector3Array = PackedVector3Array()
+var _gantry_red_mats: Array[StandardMaterial3D] = []
+var _gantry_go_mats: Array[StandardMaterial3D] = []
 var _track_root: Node3D = null
 var _cp_beacon: MeshInstance3D = null
 var _rivals: Array[RivalRacerAgent] = []
@@ -103,10 +105,55 @@ func _build_motorsport_park() -> void:
 
 	# Start/Finish gantry arch
 	var arch_pos := _checkpoints[0]
-	var gantry_mat := Build.glow(Color(0.98, 0.42, 0.14), 1.8)
-	Build.put_box(_track_root, Vector3(1.2, 7.5, 1.2), arch_pos + Vector3(-8.5, 2.5, 0.0), gantry_mat)
-	Build.put_box(_track_root, Vector3(1.2, 7.5, 1.2), arch_pos + Vector3(8.5, 2.5, 0.0), gantry_mat)
-	Build.put_box(_track_root, Vector3(18.0, 1.2, 1.4), arch_pos + Vector3(0.0, 6.2, 0.0), gantry_mat)
+	_gantry_red_mats.clear()
+	_gantry_go_mats.clear()
+	if CoastalModelLibrary.has_model("second_set", "Start-gantry"):
+		var g_sep := {
+			"RedPod_0": ["Optic | start 0 5_48"], "RedPod_1": ["Optic | start 1 5_48"],
+			"RedPod_2": ["Optic | start 2 5_48"], "RedPod_3": ["Optic | start 3 5_48"],
+			"RedPod_4": ["Optic | start 4 5_48"],
+			"GoPod_0": ["Optic | start 0 5_058"], "GoPod_1": ["Optic | start 1 5_058"],
+			"GoPod_2": ["Optic | start 2 5_058"], "GoPod_3": ["Optic | start 3 5_058"],
+			"GoPod_4": ["Optic | start 4 5_058"],
+		}
+		var clone_keys: Array[String] = ["RedPod_0", "RedPod_1", "RedPod_2", "RedPod_3", "RedPod_4", "GoPod_0", "GoPod_1", "GoPod_2", "GoPod_3", "GoPod_4"]
+		var g_built := CoastalModelLibrary.build_lod_node(
+			"second_set", "Start-gantry", 90.0, 420.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, g_sep, clone_keys
+		)
+		if not g_built.is_empty():
+			var gn := g_built["root"] as Node3D
+			gn.position = arch_pos + Vector3(0.0, -1.25, 0.0)
+			gn.rotation.y = PI # face START/FINISH + lights toward -Z starting grid
+			_track_root.add_child(gn)
+			for gdict: Dictionary in [g_built["groups_near"] as Dictionary, g_built["groups_far"] as Dictionary]:
+				for idx in 5:
+					for rmi: MeshInstance3D in (gdict.get("RedPod_%d" % idx, []) as Array):
+						var rm := rmi.material_override as StandardMaterial3D
+						if rm != null:
+							rm.emission_enabled = true
+							rm.emission_texture = null
+							rm.emission = Color(1.0, 0.14, 0.14)
+							rm.emission_energy_multiplier = 0.25
+							_gantry_red_mats.append(rm)
+					for gmi: MeshInstance3D in (gdict.get("GoPod_%d" % idx, []) as Array):
+						var gm := gmi.material_override as StandardMaterial3D
+						if gm != null:
+							gm.emission_enabled = true
+							gm.emission_texture = null
+							gm.emission = Color(0.10, 0.96, 0.45)
+							gm.emission_energy_multiplier = 0.25
+							_gantry_go_mats.append(gm)
+		else:
+			var gantry_mat := Build.glow(Color(0.98, 0.42, 0.14), 1.8)
+			Build.put_box(_track_root, Vector3(1.2, 7.5, 1.2), arch_pos + Vector3(-8.5, 2.5, 0.0), gantry_mat)
+			Build.put_box(_track_root, Vector3(1.2, 7.5, 1.2), arch_pos + Vector3(8.5, 2.5, 0.0), gantry_mat)
+			Build.put_box(_track_root, Vector3(18.0, 1.2, 1.4), arch_pos + Vector3(0.0, 6.2, 0.0), gantry_mat)
+	else:
+		var gantry_mat := Build.glow(Color(0.98, 0.42, 0.14), 1.8)
+		Build.put_box(_track_root, Vector3(1.2, 7.5, 1.2), arch_pos + Vector3(-8.5, 2.5, 0.0), gantry_mat)
+		Build.put_box(_track_root, Vector3(1.2, 7.5, 1.2), arch_pos + Vector3(8.5, 2.5, 0.0), gantry_mat)
+		Build.put_box(_track_root, Vector3(18.0, 1.2, 1.4), arch_pos + Vector3(0.0, 6.2, 0.0), gantry_mat)
 
 	# Race Marshal Paddock Interactable beside Start/Finish
 	var paddock_pos := arch_pos + Vector3(10.5, 0.0, -4.0)
@@ -343,10 +390,12 @@ func _process(delta: float) -> void:
 			AudioManager.play_sfx("ui_click", -2.0)
 		if _ui != null:
 			_ui.set_countdown(true, str(cur_sec) if cur_sec > 0 else "GO!")
+		_sync_gantry_lights(cur_sec)
 		_set_start_lock(GameSession.active_pawn)
 		if _locked_vehicle == null and GameSession.active_pawn is RigidBody3D:
 			(GameSession.active_pawn as RigidBody3D).linear_velocity = Vector3.ZERO
 		if _countdown <= 0.0:
+			_sync_gantry_lights(0)
 			_set_start_lock(null)
 			for r in _rivals:
 				if is_instance_valid(r):
@@ -403,3 +452,13 @@ func deserialize_state(data: Variant) -> void:
 	if cp is Dictionary:
 		for k: Variant in (cp as Dictionary).keys():
 			crew_points[str(k)] = maxi(0, int((cp as Dictionary)[k]))
+
+
+func _sync_gantry_lights(sec_left: int) -> void:
+	var lit_reds := clampi(6 - sec_left, 0, 5) if sec_left > 0 else 0
+	var go_on := sec_left <= 0
+	for i in _gantry_red_mats.size():
+		var pod_idx := i % 5
+		_gantry_red_mats[i].emission_energy_multiplier = 4.2 if (sec_left > 0 and pod_idx < lit_reds) else 0.15
+	for gm: StandardMaterial3D in _gantry_go_mats:
+		gm.emission_energy_multiplier = 4.2 if go_on else 0.15

@@ -190,14 +190,22 @@ static func _build_quay_edge(chunk: DistrictChunk3D, side: float, inner: float, 
 	var rubber := Build.matte(Color(0.085, 0.095, 0.105), 0.9)
 	var tf := Transform3D(Basis.IDENTITY, Vector3(outer - side * 1.55, top, mid))
 	chunk._push_batch_mesh(DistrictBatchHelper.get_unit_box_mesh(), tf.scaled_local(Vector3(0.12, 0.018, length)), empty, stripe, 140.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var use_fender_glb := CoastalModelLibrary.has_model("second_set", "Dock-fender")
+	var fender_tfs: Array[Transform3D] = []
 	var z := start
 	while z <= end:
 		var edge := Vector3(outer - side * 0.9, top, z)
 		var post := edge + face * 0.5 + Vector3.FORWARD * 1.5
 		chunk._push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, post), 150.0)
-		var bumper := Transform3D(Basis.IDENTITY, post + face * 0.42 - Vector3.UP * 0.78)
-		chunk._push_batch_mesh(DistrictBatchHelper.get_unit_box_mesh(), bumper.scaled_local(Vector3(0.32, 1.32, 0.55)), empty, rubber, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		if use_fender_glb:
+			var f_yaw := atan2(face.x, face.z)
+			fender_tfs.append(Transform3D(Basis(Vector3.UP, f_yaw), Vector3(outer + face.x * 0.02, top - 0.26, post.z)))
+		else:
+			var bumper := Transform3D(Basis.IDENTITY, post + face * 0.42 - Vector3.UP * 0.78)
+			chunk._push_batch_mesh(DistrictBatchHelper.get_unit_box_mesh(), bumper.scaled_local(Vector3(0.32, 1.32, 0.55)), empty, rubber, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		z += 16.0
+	if use_fender_glb and not fender_tfs.is_empty():
+		CoastalModelLibrary.add_multimesh_lod_pair(chunk._gen_root, "second_set", "Dock-fender", fender_tfs, 50.0, 150.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	# Hold-to-dock berths along the quay face, between the bollard lamps (Will, 2026-12-21).
 	z = start + 8.0
 	while z <= end - 4.0:

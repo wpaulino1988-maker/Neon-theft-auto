@@ -37,6 +37,8 @@ var _red_light: OmniLight3D = null
 var _blue_light: OmniLight3D = null
 var _red_mat: StandardMaterial3D = null
 var _blue_mat: StandardMaterial3D = null
+var _red_mats: Array[StandardMaterial3D] = []
+var _blue_mats: Array[StandardMaterial3D] = []
 var _ray: RayCast3D = null
 var _ray_left: RayCast3D = null
 var _ray_right: RayCast3D = null
@@ -75,7 +77,7 @@ func _ready() -> void:
 	if vis == null:
 		add_child(CarMesh.build(0x1e3a8a, "sedan"))
 
-	_build_lightbar(size_v)
+	_build_lightbar(size_v, vis)
 	_build_rays(size_v)
 
 	_npc_sensor = VehicleNpcHitSensor.new()
@@ -86,12 +88,55 @@ func _ready() -> void:
 	if not _pooled:
 		WorldRegistry.register_vehicle(self)
 
-func _build_lightbar(size_v: Vector3) -> void:
+func _build_lightbar(size_v: Vector3, vis: Node3D = null) -> void:
+	_red_mats.clear()
+	_blue_mats.clear()
+	var bar_y: float = size_v.y - 0.05
+	if CoastalModelLibrary.has_model("second_set", "Police-light-bar"):
+		# Hide the duplicate 4,752-tri built-in bar on police_crown_vic/body.glb reversibly.
+		if vis != null:
+			for node in vis.find_children("*", "MeshInstance3D", true, false):
+				var mi := node as MeshInstance3D
+				if mi.mesh != null:
+					mi.mesh = CoastalModelLibrary.strip_mesh_surfaces_by_mat_name(mi.mesh, ["roof_light_bar", "roof_lights"])
+		var sep := {"RedLens": ["Optic | Red lens"], "BlueLens": ["Optic | Blue lens"]}
+		var built := CoastalModelLibrary.build_lod_node(
+			"second_set", "Police-light-bar", 45.0, 210.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, sep, ["RedLens", "BlueLens"]
+		)
+		if not built.is_empty():
+			var holder := built["root"] as Node3D
+			holder.position = Vector3(0.0, bar_y, -0.19)
+			add_child(holder)
+			for gdict: Dictionary in [built["groups_near"] as Dictionary, built["groups_far"] as Dictionary]:
+				for rmi: MeshInstance3D in (gdict.get("RedLens", []) as Array):
+					var rm := rmi.material_override as StandardMaterial3D
+					if rm != null and not _red_mats.has(rm):
+						rm.albedo_color = Color(0.85, 0.08, 0.08)
+						rm.emission_enabled = true
+						rm.emission_texture = null
+						rm.emission = Color(1.0, 0.12, 0.12)
+						rm.emission_energy_multiplier = 0.2
+						_red_mats.append(rm)
+				for bmi: MeshInstance3D in (gdict.get("BlueLens", []) as Array):
+					var bm := bmi.material_override as StandardMaterial3D
+					if bm != null and not _blue_mats.has(bm):
+						bm.albedo_color = Color(0.08, 0.28, 0.92)
+						bm.emission_enabled = true
+						bm.emission_texture = null
+						bm.emission = Color(0.15, 0.45, 1.0)
+						bm.emission_energy_multiplier = 0.2
+						_blue_mats.append(bm)
+			_red_light = _make_light(Color(1.0, 0.1, 0.15), Vector3(-0.35, size_v.y + 0.35, -0.19))
+			_blue_light = _make_light(Color(0.15, 0.45, 1.0), Vector3(0.35, size_v.y + 0.35, -0.19))
+			return
+
 	_red_mat = _make_bar_material(Color(0.5, 0.05, 0.05), Color(1.0, 0.12, 0.12))
 	_blue_mat = _make_bar_material(Color(0.05, 0.15, 0.55), Color(0.15, 0.45, 1.0))
+	_red_mats.append(_red_mat)
+	_blue_mats.append(_blue_mat)
 	var bar_mesh := BoxMesh.new()
 	bar_mesh.size = Vector3(0.55, 0.14, 0.24)
-	var bar_y: float = size_v.y - 0.05
 	for side: float in [-1.0, 1.0]:
 		var bar := MeshInstance3D.new()
 		bar.mesh = bar_mesh
@@ -507,10 +552,16 @@ func _step_far(delta: float) -> void:
 func _step_lightbar(dt: float) -> void:
 	_strobe_t += dt
 	var red_on: bool = fmod(_strobe_t, 0.44) < 0.22
-	if _red_mat != null:
-		_red_mat.emission_energy_multiplier = 4.0 if red_on else 0.2
-	if _blue_mat != null:
-		_blue_mat.emission_energy_multiplier = 0.2 if red_on else 4.0
+	var red_e: float = 6.0 if red_on else 0.0
+	var blue_e: float = 0.0 if red_on else 6.0
+	var red_alb := Color(1.0, 0.12, 0.12) if red_on else Color(0.24, 0.03, 0.03)
+	var blue_alb := Color(0.12, 0.42, 1.0) if (not red_on) else Color(0.03, 0.08, 0.26)
+	for rm: StandardMaterial3D in _red_mats:
+		rm.albedo_color = red_alb
+		rm.emission_energy_multiplier = red_e
+	for bm: StandardMaterial3D in _blue_mats:
+		bm.albedo_color = blue_alb
+		bm.emission_energy_multiplier = blue_e
 	if is_lead:
 		if _red_light != null:
 			_red_light.visible = red_on

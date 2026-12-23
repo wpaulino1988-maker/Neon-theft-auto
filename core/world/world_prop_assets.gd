@@ -6,6 +6,7 @@ extends Object
 
 const PROPS_DIR := "res://assets/props_world/"
 const FOLIAGE_SHADER_PATH := "res://shaders/foliage_wind.gdshader"
+const PALETTE_FOLIAGE_SHADER_PATH := "res://shaders/foliage_palette_wind.gdshader"
 const CITY_KIT_PATH := "res://assets/props_env/prop_city_collection_vol1.glb"
 ## Parts lifted out of the city kit: asset name -> [node prefixes, width in metres, flags].
 ## Widths come from the kit's measured X extents, corrected to real-world size where the kit
@@ -34,6 +35,7 @@ const KIT_PARTS := {
 static var _submesh_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
 static var _foliage_shader: Shader = null
+static var _palette_foliage_shader: Shader = null
 static var _lamp_shader: Shader = null
 static var _billboard_shader: Shader = null
 
@@ -85,6 +87,60 @@ static func _get_foliage_mat(kind: String) -> Material:
 	var fb := Build.matte(Color(0.16, 0.36, 0.16), 0.72)
 	_mat_cache[key] = fb
 	return fb
+
+static func _get_palette_wind_mat(src_mat: Material, asset_name: String) -> Material:
+	var key := "pal_fol:" + asset_name
+	if _mat_cache.has(key):
+		return _mat_cache[key] as Material
+	if _palette_foliage_shader == null and ResourceLoader.exists(PALETTE_FOLIAGE_SHADER_PATH):
+		_palette_foliage_shader = load(PALETTE_FOLIAGE_SHADER_PATH) as Shader
+	if _palette_foliage_shader == null:
+		return src_mat
+	var crown_base_y := 2.0
+	var crown_top_y := 12.0
+	var sway_amp := 0.24
+	var sway_freq := 1.35
+	var backlight := Color(0.28, 0.44, 0.14)
+	match asset_name:
+		"alpine_pine_tree":
+			crown_base_y = 1.5
+			crown_top_y = 12.8
+			sway_amp = 0.16
+			sway_freq = 1.15
+			backlight = Color(0.18, 0.34, 0.12)
+		"urban_tree_broadleaf":
+			crown_base_y = 2.2
+			crown_top_y = 7.5
+			sway_amp = 0.22
+			sway_freq = 1.55
+			backlight = Color(0.30, 0.46, 0.14)
+		"palm_tree_curved":
+			# Match rebuilt Curved-palmFoliage GLB Y bounds (7.58..11.41 m)
+			crown_base_y = 7.6
+			crown_top_y = 11.4
+			sway_amp = 0.34
+			sway_freq = 1.25
+			backlight = Color(0.38, 0.52, 0.14)
+		"palm_tree_tall":
+			# Match rebuilt Tall-palmFoliage GLB Y bounds (9.35..13.17 m)
+			crown_base_y = 9.4
+			crown_top_y = 13.2
+			sway_amp = 0.36
+			sway_freq = 1.25
+			backlight = Color(0.38, 0.52, 0.14)
+	var sm := ShaderMaterial.new()
+	sm.shader = _palette_foliage_shader
+	var tex: Texture2D = (src_mat as BaseMaterial3D).albedo_texture if src_mat is BaseMaterial3D else null
+	sm.set_shader_parameter("has_albedo", tex != null)
+	if tex != null:
+		sm.set_shader_parameter("albedo_tex", tex)
+	sm.set_shader_parameter("crown_base_y", crown_base_y)
+	sm.set_shader_parameter("crown_top_y", crown_top_y)
+	sm.set_shader_parameter("sway_amp", sway_amp)
+	sm.set_shader_parameter("sway_freq", sway_freq)
+	sm.set_shader_parameter("backlight_color", backlight)
+	_mat_cache[key] = sm
+	return sm
 
 static func get_lamp_lens_mat(color: Color) -> Material:
 	var key := "lamp:%d" % color.to_rgba32()
@@ -274,11 +330,101 @@ static func extract_kit_part(root: Node3D, prefix: Variant, width: float, flags 
 	return result
 
 
+## Optional Coastal replacements mapped from existing prop asset names.
+## Values: [collection, model_name, yaw_rad, separate_groups, near_dist]
+const COASTAL_PROP_MAP := {
+	"city_hydrant": ["coastal", "Fire-hydrant", 0.0, {}, 35.0],
+	"street_litter_bin": ["coastal", "Litter-bin", 0.0, {}, 35.0],
+	"city_bin_commercial": ["coastal", "Litter-bin", 0.0, {}, 35.0],
+	"city_bin_large": ["coastal", "Litter-bin", 0.0, {}, 35.0],
+	"street_bench": ["coastal", "Teak-bench", PI, {}, 40.0],
+	"city_bench": ["coastal", "Teak-bench", -PI * 0.5, {}, 40.0],
+	"city_bench_concrete": ["coastal", "Teak-bench", -PI * 0.5, {}, 40.0],
+	"streetlamp_modern": ["coastal", "Street-lamp", PI, {"LampHead": ["Luminaire | cast housing"], "LampLens": ["Lamp lens"]}, 50.0],
+	"beach_umbrella": ["coastal", "Beach-umbrella", 0.0, {"UmbrellaCanopy": ["UmbrellaCanopy"]}, 45.0],
+	"beach_lounger": ["coastal", "Lounger", 0.0, {}, 35.0],
+	"lifeguard_tower": ["coastal", "Lifeguard-tower", 0.0, {}, 75.0],
+	"alpine_pine_tree": ["coastal", "Alpine-pine", 0.0, {"Foliage": ["Alpine-pineFoliage"], "Trunk": ["Alpine-pineTrunk"]}, 65.0],
+	"urban_tree_broadleaf": ["coastal", "Broadleaf-oak", 0.0, {"Foliage": ["Broadleaf-oakFoliage"], "Trunk": ["Broadleaf-oakTrunk"]}, 65.0],
+	"palm_tree_curved": ["coastal", "Curved-palm", 0.0, {"Foliage": ["Curved-palmFoliage"], "Trunk": ["Curved-palmTrunk"]}, 65.0],
+	"palm_tree_tall": ["coastal", "Tall-palm", 0.0, {"Foliage": ["Tall-palmFoliage"], "Trunk": ["Tall-palmTrunk"]}, 65.0],
+}
+
+
 static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.42)) -> Array[Dictionary]:
-	var cache_key := "%s|%d" % [asset_name, lamp_color.to_rgba32()]
+	var q_tag := 1 if CoastalModelLibrary.is_low_quality() else 0
+	var cache_key := "%s|%d|%d" % [asset_name, lamp_color.to_rgba32(), q_tag]
 	if _submesh_cache.has(cache_key):
 		return _submesh_cache[cache_key] as Array[Dictionary]
 	var out: Array[Dictionary] = []
+	if COASTAL_PROP_MAP.has(asset_name):
+		var cfg: Array = COASTAL_PROP_MAP[asset_name]
+		var col_name := str(cfg[0])
+		var model_name := str(cfg[1])
+		if CoastalModelLibrary.has_model(col_name, model_name):
+			var yaw := float(cfg[2])
+			var sep: Dictionary = cfg[3] as Dictionary
+			var near_d := float(cfg[4])
+			var base_tf := Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+			var use_far_only := CoastalModelLibrary.is_low_quality()
+			# Keep tree Foliage/Trunk unshifted in GLB space so foliage_palette_wind.gdshader
+			# reads true crown heights (VERTEX.y) and trunk-relative sway radii (VERTEX.xz).
+			var is_palette_tree := sep.has("Foliage") and sep.has("Trunk")
+			var b := CoastalModelLibrary.get_bundle(col_name, model_name, use_far_only, sep, [], base_tf, not is_palette_tree)
+			if not b.is_empty():
+				var bf := {} if use_far_only else CoastalModelLibrary.get_bundle(col_name, model_name, true, sep, [], base_tf, not is_palette_tree)
+				var far_by_name := {}
+				if not bf.is_empty():
+					for fsp: Dictionary in (bf["static_parts"] as Array):
+						far_by_name[String(fsp["name"])] = fsp
+					var fgroups: Dictionary = bf["groups"]
+					for fgk: String in fgroups.keys():
+						var far_arr: Array = fgroups[fgk]
+						if far_arr.size() > 0:
+							far_by_name[fgk] = far_arr[0]
+				for sp: Dictionary in (b["static_parts"] as Array):
+					var sname := String(sp["name"])
+					var fentry: Variant = far_by_name.get(sname, null)
+					out.append({
+						"name": sname,
+						"mesh": sp["mesh"] as Mesh,
+						"material": sp["material"] as Material,
+						"local_tf": Transform3D.IDENTITY,
+						"cast_shadow": asset_name != "streetlamp_modern",
+						"tintable": false,
+						"near_dist": 0.0 if use_far_only else near_d,
+						"far_mesh": (fentry["mesh"] as Mesh) if fentry is Dictionary else null,
+						"far_material": (fentry["material"] as Material) if fentry is Dictionary else null,
+						"far_local_tf": Transform3D.IDENTITY,
+					})
+				var groups: Dictionary = b["groups"]
+				for gk: String in groups.keys():
+					for gd: Dictionary in (groups[gk] as Array):
+						var is_lens := gk.to_lower().contains("lamplens")
+						var is_canopy := gk.to_lower().contains("umbrellacanopy")
+						var is_foliage := is_palette_tree and gk == "Foliage"
+						var mat: Material = gd["material"] as Material
+						if is_lens:
+							mat = get_lamp_lens_mat(lamp_color)
+						elif is_canopy:
+							mat = get_umbrella_fabric_mat()
+						elif is_foliage:
+							mat = _get_palette_wind_mat(mat, asset_name)
+						var fentry: Variant = far_by_name.get(gk, null)
+						out.append({
+							"name": String(gd["name"]),
+							"mesh": gd["mesh"] as Mesh,
+							"material": mat,
+							"local_tf": gd["local_tf"] as Transform3D,
+							"cast_shadow": (not is_lens) and asset_name != "streetlamp_modern",
+							"tintable": is_canopy,
+							"near_dist": 0.0 if use_far_only else near_d,
+							"far_mesh": (fentry["mesh"] as Mesh) if fentry is Dictionary else null,
+							"far_material": mat if (is_lens or is_canopy or is_foliage) else ((fentry["material"] as Material) if fentry is Dictionary else null),
+							"far_local_tf": (fentry["local_tf"] as Transform3D) if fentry is Dictionary else (gd["local_tf"] as Transform3D),
+						})
+				_submesh_cache[cache_key] = out
+				return out
 	var path := PROPS_DIR + asset_name + ".glb"
 	var kit_part: Array = KIT_PARTS.get(asset_name, [])
 	if not kit_part.is_empty():

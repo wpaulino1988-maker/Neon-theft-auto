@@ -33,11 +33,39 @@ func _build_structure(root: Node3D) -> void:
 
 	# Long diner counter & stools
 	Build.add_solid_box(root, Vector3(12.0, 1.05, 1.0), Vector3(0.0, 0.82, -2.5), teal)
+	var use_stool_glb := CoastalModelLibrary.has_model("second_set", "Diner-stool")
 	for sx: float in [-4.5, -2.2, 0.0, 2.2, 4.5]:
+		if use_stool_glb:
+			var s_built := CoastalModelLibrary.build_lod_node(
+				"second_set", "Diner-stool", 20.0, 80.0,
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+				{"SwivelSeat": ["Moving | swivel seat"]}
+			)
+			if not s_built.is_empty():
+				var st_node := s_built["root"] as Node3D
+				st_node.position = Vector3(sx, 0.30, -1.2)
+				root.add_child(st_node)
+				continue
 		Build.put_cyl(root, 0.26, 0.72, Vector3(sx, 0.66, -1.2), booth_red)
 
 	# 3 Retro vinyl booths along front windows
+	var use_booth_glb := CoastalModelLibrary.has_model("second_set", "Diner-booth")
 	for bx: float in [-5.8, 0.0, 5.8]:
+		if use_booth_glb:
+			for bz: float in [2.45, 4.55]:
+				var bc := Build.static_box_body(Vector3(1.8, 1.05, 0.55), Vector3(bx, 0.82, bz), PhysicsLayers.STATIC)
+				root.add_child(bc)
+			var tc := Build.static_box_body(Vector3(1.8, 0.82, 1.1), Vector3(bx, 0.71, 3.5), PhysicsLayers.STATIC)
+			root.add_child(tc)
+			var b_built := CoastalModelLibrary.build_lod_node(
+				"second_set", "Diner-booth", 25.0, 90.0,
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			if not b_built.is_empty():
+				var bn := b_built["root"] as Node3D
+				bn.position = Vector3(bx, 0.30, 3.5)
+				root.add_child(bn)
+				continue
 		Build.add_solid_box(root, Vector3(1.8, 0.82, 1.1), Vector3(bx, 0.71, 3.5), tile)
 		Build.add_solid_box(root, Vector3(1.8, 1.05, 0.55), Vector3(bx, 0.82, 2.45), booth_red)
 		Build.add_solid_box(root, Vector3(1.8, 1.05, 0.55), Vector3(bx, 0.82, 4.55), booth_red)
