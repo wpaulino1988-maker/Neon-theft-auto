@@ -19,6 +19,14 @@ const SIGN_NEAR_M := 250.0
 const SHACK_NEAR_M := 150.0
 const FAR_END_M := 2600.0
 const GROUP := &"edge_scenery"
+## What can't be seen is switched off, so it costs nothing (perf_audit counts all that is on).
+const LOOK_STEP := 15.0 # look again once the camera has moved this far (m)
+const LOOK_FOV_STEP := 2.0 # or its view has widened or narrowed this much (degrees)
+const SLACK := 30.0 # on this much before it can be seen; more than LOOK_STEP
+## At street level round the plaza the town is in the way: a glimpse down a street is all there was,
+## under 200 of 921,600 pixels on High (2026-12-22). Higher or further out it shows, so it is on.
+const TOWN_R := 100.0
+const TOWN_TOP := 7.0
 ## Deck top and edge of the shack model, and how far in from its edge the skeleton sits.
 const DECK_TOP := 0.735
 const DECK_HALF := Vector2(3.2, 3.0)
@@ -27,6 +35,10 @@ var folder := EdgeModels.DIR
 var _ring: Node3D
 var _water_mats: Array[ShaderMaterial] = []
 var _roar: AudioStreamPlayer3D
+var _parts: Array[Dictionary] = [] # {node, mid, reach}: each mesh, its middle and how far it extends
+var _falling_away := false # hidden by set_shown
+var _out_of_sight := false # hidden by _look
+var _looked := [] # the camera at the last look: position, far, fov, aspect
 
 
 ## Where the lip is straight out along the run.
@@ -57,16 +69,22 @@ static func shack_transform() -> Transform3D:
 
 func _ready() -> void:
 	name = "EdgeScenery"
+	process_priority = 100 # after the camera has moved
 	add_to_group(GROUP)
 	_build_ring()
 	_build_signs()
 	_build_shack()
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		var box := g.global_transform * g.get_aabb()
+		_parts.append({"node": g, "mid": box.get_center(), "reach": box.size.length() * 0.5})
 	_attach_roar.call_deferred()
 
 
 ## 1 is all there, 0 gone: during a fall the waterfall dissolves and what is round it goes.
 func set_shown(share: float) -> void:
-	visible = share > 0.0
+	_falling_away = share <= 0.0
+	visible = not _falling_away and not _out_of_sight
 	for m in _water_mats:
 		m.set_shader_parameter("shown", share)
 
@@ -76,11 +94,38 @@ func ring_piece_count() -> int:
 
 
 func _process(_delta: float) -> void:
-	if _roar == null:
-		return
 	var cam := get_viewport().get_camera_3d()
-	if cam != null:
+	if cam == null:
+		return
+	_look(cam)
+	if _roar != null:
 		_roar.global_position = EdgeMath.outward(cam.global_position) * EdgeMath.LIP_R
+
+
+## Switches on what this camera could see whichever way it turns. The models' own visibility ranges
+## still make the exact swap between near and far, so nothing looks any different.
+func _look(cam: Camera3D) -> void:
+	var at := cam.global_position
+	var screen := get_viewport().get_visible_rect().size
+	var aspect := screen.x / maxf(screen.y, 1.0)
+	if not _looked.is_empty() and at.distance_to(_looked[0]) < LOOK_STEP and cam.far == _looked[1] \
+			and absf(cam.fov - _looked[2]) < LOOK_FOV_STEP and aspect == _looked[3]:
+		return
+	_looked = [at, cam.far, cam.fov, aspect]
+	_out_of_sight = Vector2(at.x, at.z).length() < TOWN_R and at.y < TOWN_TOP
+	if not _out_of_sight:
+		# The far clip is a flat plane: the corners of the screen reach well past cam.far.
+		var corner := tan(deg_to_rad(minf(cam.fov + LOOK_FOV_STEP, 170.0) * 0.5)) * sqrt(1.0 + aspect * aspect)
+		var sight := cam.far * sqrt(1.0 + corner * corner) + SLACK
+		var any := false
+		for p in _parts:
+			var g: GeometryInstance3D = p["node"]
+			var d := at.distance_to(p["mid"])
+			g.visible = d - float(p["reach"]) < sight and d > g.visibility_range_begin - SLACK \
+					and (g.visibility_range_end <= 0.0 or d < g.visibility_range_end + SLACK)
+			any = any or g.visible
+		_out_of_sight = not any
+	visible = not _falling_away and not _out_of_sight
 
 
 func _build_ring() -> void:
