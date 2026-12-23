@@ -12,25 +12,25 @@ Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-
 | S1b (needs S3) | Brighter lamps, wet kerbs | pass | yes, his yes 4:30 AM | with batch 2 |
 | S3 | Walls and pavements, same look, base for the next one | pass | morning | pass, D5 |
 | S4 | Windows with depth, shop fronts, 64 parody signs | pass | yes: likes it, wants Manhattan, South Beach, Palm Beach (S6, S7) | pass, D5 |
-| T1 | Light traffic cars, made again from each car's own shape | pass with the real cars; SKIP rule for copies without them still to come | no, picture this morning | old version: 3 draws a car instead of 17 to 153 (D3) |
+| T1 | Light traffic cars, made again from each car's own shape | pass with the real cars; SKIP rule for copies without them still to come | yes, 6:32 AM | old version: 3 draws a car instead of 17 to 153 (D3) |
 | T2 | Your cars in real street colours, and the car you steal keeps its colour | pass, 24 deliberate breaks of T1 and T2 all caught | no | with T1 |
 | T4 | 40 parked cars, 12 on Low, that no longer creep away | pass | no | with T1 |
 | T3 | Up to 10 cars on Low, 36 on Medium, 48 above; far ones move the cheap way; his slider to 35% once | pass; read by the lead dev | no picture needed, his yes 4:30 AM | with T1, `traffic_load` before and after |
 | T5 | A real burnout: gas and brake together, smoke, and tyres that spin a moment when you let go. Every other start as before | its own test passes (its builder); read by the lead dev | he drives it first | batch 7 |
-| UI3 | Funny names for all 35 cars, bikes, boats and planes, with a line under each | pass; read by the lead dev | this morning | batch 5 |
+| UI3 | Funny names for all 35 cars, bikes, boats and planes, with a line under each | pass; read by the lead dev | yes, 6:32 AM | batch 3 |
 | SWIM1 | The player swims with recorded strokes: treading, breaststroke, crawl, a climb out of the water (1.15 s instead of about 0.3) | pass; read by the lead dev | picture still to come | batch 7 |
 | S4c | The new paving is a floor, road works stand on it, Palm Beach's shop doors sit in their arches, 4K shop boards on High and Ultra | its own tests pass, but at 15 km/h a car gets stuck at the paving's edge (lead dev's drive, `look-plan/work/lead/paving/`) | no look | with batch 2, once the edges slope |
 | P2 | 32 shop and dock workers and Just Steve, one for every shop, in memory only while you're near | its builder: pass, 12 deliberate breaks caught; the parts that run in the game read by the lead dev | this morning | batch 4 |
 | PLAYER1 | Our own marks on the player's clothes in place of a film hero's | pass (its builder); seen by the lead dev | this morning | batch 5 |
 | T09 | Real rooms behind the tower glass, no more dots in lit windows; Low keeps its one cheap read | its builder: pass; read and seen by the lead dev | yes to the idea 4:30 AM, picture this morning | batch 9 |
-| S4b, S6 | Manhattan, South Beach, Palm Beach: walls, shop fronts, paving; water tanks, fire escapes, Deco fins, arches, clay roofs | pass, together too | this morning | with batch 2 |
+| S4b, S6 | Manhattan, South Beach, Palm Beach: walls, shop fronts, paving; water tanks, fire escapes, Deco fins, arches, clay roofs | pass, together too | yes, 6:32 AM | with batch 2 |
 | SIGN2 | The shops' new names on the map, in menus, prompts, crews and six radio lines; the real tuning brands are gone from the game's text | pass, 5,212 checks; read by the lead dev | this morning | batch 5, with SIGN1 |
 | SND7 | Each hand is heard as it goes into the water, breaststroke softer | pass, 55 checks; read by the lead dev | will hear it | batch 7 |
 | BEACH1 | People lie, sit, stroll, wade, talk and play at the beach, by the hour; loungers and umbrellas stand on the sand, not 30 cm off it; people near the water run from a shot again | pass, 138 checks; read by the lead dev | film this morning (`People at the beach`) | batch 7, one Low run at South Beach at noon |
 | G1 | The graphics levels by Will's law: Medium for an RTX 3050, High for an RTX 3060 and up, Ultra for 4K; Low frozen, every single setting tested | pass, 45 checks; read by the lead dev | a picture per level first | batch 9 |
 | FISH1 | Fishing off the jetty: throw, bite, tug of war, 11 things to catch, Steve buys them | pass, 45 checks; read by the lead dev | this morning, and he feels it on the pad | batch 8 |
 | FISH2 | Fishing at Last Chance, past the waterfall's edge: 20 odd finds, each once, on Steve's wall; now and then the turtle pulls you over | its builder: pass, 22 deliberate breaks caught; read by the lead dev, touches no waterfall file | the sheet of the 20 finds first | batch 8 |
-| SIGN4 | No real maker's name on 14 vehicles, their tyres and light copies: our own funny badges and plates | its builder: nine car tests pass, 16 deliberate breaks caught; read and seen by the lead dev, fits the pile | picture of the badges | batch 3, because the light cars are made with it |
+| SIGN4 | No real maker's name on 14 vehicles, their tyres and light copies: our own funny badges and plates | its builder: nine car tests pass, 16 deliberate breaks caught; read and seen by the lead dev, fits the pile | yes, 6:32 AM | batch 3, because the light cars are made with it |
 | SIGN1 | 22 shop signs, 22 road signs, 24 billboards (paper, old paper, digital) | pass alone; read by the lead dev | this morning | batch 5 |
 | SHOP1 | Tyres, benches, tools, shelves with goods and real ceilings in the garages, pawn shop and corner stores, where plain blue boxes stood | pass, 73 checks; read and seen by the lead dev | this morning | batch 8 |
 | BOAT1 | Knot My Boat at the jetty, with its own sounds | pass, 53 checks; read by the lead dev | he has it, his answer decides | batch 8 |

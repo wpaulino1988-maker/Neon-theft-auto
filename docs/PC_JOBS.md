@@ -3,7 +3,8 @@
 Lead dev's file. Version 24, 2026-12-23 11:31Z. The newest one is always on `main`. Each job stands on its own.
 
 **Now: one session on the PC, the speed session ("Game quality with DX12 fix"). Will, 6:27 AM: three agents in total.** It takes every open job below, also where a job still says PC agent. The PC agent has finished its list (SAFE1, CAR-A, V1, V2, A4, SND-E), thank you, and stands down: it looks at this page no more.
-1. **D7 waits.** Nothing until this line says **D7 go**. It needs Will's yes to the pictures of the three areas and a repaired `B2-city.patch`: as it lies here, feet sink into the new paving beside roads. The new one comes under the same name.
+1. **D7 waits.** Nothing until this line says **D7 go**. Will said yes at 6:32 AM. It only needs a repaired `B2-city.patch`: as it lies here, feet sink into the new paving beside roads. The new one comes under the same name.
+   **D8 follows in the same sitting** if D7 passes.
 2. **CAR-B** (a minute of copying) together with D7, not before. If the PC agent did it already, skip it.
 3. **CRED1** later, when there's usage to spare. No batch waits for it.
 No looking at this page in between: Will or the main chat says when.
@@ -44,11 +45,12 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
+| D8 | Speed session | **Right after D7, once it has passed.** Traffic, parked cars, funny names and plates: one Low run, pictures, tests | about 40 min, 10 of them Blender | he said yes at 6:32 AM |
 | CAR-B | Speed session | **With D7.** Copy two of the game's car files to Drive in small parts, so the cloud can look at their raised badge letters. Copies only | a minute, not timed | no |
 | CRED1 | Speed session | **Later.** Write down where Will's downloaded models came from and who made them. Reads only | about 3 minutes, not timed | no |
 | SAFE1 | PC agent | Done 6:18 AM: all 13 pictures the same in all three places | | |
 | CAR-A | PC agent | Done 6:18 AM: all four originals are 4 to 17 times bigger than the game's files | | |
-| D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the repaired `B2-city.patch`.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
+| D7 | DX12 session | **Waits only for the repaired `B2-city.patch`.** Will said yes to the pictures. Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min | he said yes at 6:32 AM |
 | V1 | PC agent | Done 6:18 AM: 86 recordings, both takes of all 43 | | Will listens |
 | A4 | PC agent | Done 5:19 AM: 16 made, 0 failed. They're made once more in batch 3, with our own badges and the four repaired cars | | |
 | SND-E | PC agent | Done 6:18 AM: 7 of 7 | | |
@@ -59,6 +61,27 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 **Order:** see the top of this file. Pictures for Will come before every number.
 
 **Every job uses the new `tests/fps_gate.gd`:** take it out of `origin/main` into the throwaway copy first.
+
+### D8. Traffic, parked cars, funny names and plates (speed session, right after "D7 passed", same sitting)
+
+**Will said yes to both batches at 6:32 AM.** Batch 3 is one file too, `docs/superpowers/patches/B3-traffic.patch`, on top of D7's: more cars on the road for less work, 40 parked cars, street colours, funny names on the screen, our own badges and plates. Real burnouts aren't in it, they wait until he has driven one. Only the throwaway copy, never the game folder.
+
+1. **Before you put it in:** `godot --path . res://tests/traffic_load.tscn` with `$env:LOAD_LEVEL = "low"`. Keep the lines.
+2. `git apply --3way` the file.
+3. **Badges.** `docs/superpowers/patches/art/b3/vehicle_badges.png` from `origin/main` to `assets\vehicles\badges\` in the throwaway copy (a picture: `git show` through `cmd /c`). The other 48 are painted from the cars' own pictures, so they aren't in the repo. Make them there, with the voice program's Python, which only reads the cars:
+   `& C:\Dev\nta-voice-lab\.venv\Scripts\python.exe tools\vehicles\make_badges.py` in the throwaway copy. It needs Pillow and numpy. **If one is missing, install nothing:** stop here and say so. Good: 49 `.png` files. Then `git diff --stat assets/vehicles/badges/vehicle_badges.json`: write down whether it changed, and put it back with `git checkout`.
+4. **Light cars,** about 10 minutes, with the maker from this patch: `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -P tools\blender\make_traffic_cars.py -- --all . C:\Dev\nta-look\A5\traffic`. Good: `16 made, 0 failed`. In the throwaway copy take the old `.glb` and `.png` out of `assets\vehicles\traffic\`, put these in, leave every `.import` file. Import twice.
+5. `.\tools\check.cmd -Area cars,traffic`. `traffic_light_car_audit` and `vehicle_badges_audit` must run and pass, not SKIP.
+6. `traffic_load` again, as in step 1. Scripts and physics with 10 and with 24 cars must not cost more than before.
+7. **One Low run,** as in D7, same pass mark, memory and long frames written down.
+8. **Pictures,** Low and Medium, 1 PM and 9:30 PM: South Beach and Downtown with cars on the road and at the kerb, and the back of two parked cars from 3 m, so the plate can be read. Then `light_car_picture` with `$env:LC_CARS = "bmw_e34,porsche_911_930,toyota_ae86"`: is the light E34's headlight glass plain white in the game too? Are there raised letters with a real name left on the 930 and the AE86?
+9. Two minutes by hand on Low: take a parked car, take one out of traffic. It keeps its colour, the screen shows the funny name, nothing jumps or stutters when a light car turns into the full one, nobody is stuck at a red light for good.
+
+The Hilux, E30, Tesla and Maybach still wear real names and stay out of the light traffic: their repaired bodies come later as a small extra.
+
+Proof as in D7, folder `Neon-theft-auto-reviews\D8\`. Then "D8 passed" or what failed.
+
+**When both have passed:** the lead dev puts them on `main` one after the other. Then the speed session brings them into the game folder while the game is closed: pull, the art of both batches from the throwaway copy, a copy kept of every file that gets replaced, import twice, and one look that he wears his clothes.
 
 ### CAR-B. Copies of two of the game's cars (speed session, with D7)
 
@@ -247,11 +270,11 @@ Will, 4:17 AM: "Yes to all", to the new menus and the brighter streets. This is 
 
 Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft-auto-reviews\D6\`, one line on step 6. Then say **"D6 passed"** or what failed. Don't push it yourself: the lead dev puts both on `main`.
 
-### D7. The city batch, before it goes on `main` (DX12 session, waits)
+### D7. The city batch, before it goes on `main` (speed session, waits)
 
 **Don't start before the lead dev writes "D7 go" in the line at the top.** Batch 2 is one file this time, `docs/superpowers/patches/B2-city.patch`: walls and shop fronts, Manhattan, South Beach, Palm Beach, fire escapes and clay roofs, brighter lamps, wet kerbs, shop fronts whole at any distance, the better button at shop counters, walkers who don't run back through traffic. Only the throwaway copy, never the game folder.
 
-1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file. It also points the player's model at its own picture folder, so he must wear his clothes and not be white: look at him first. If a picture is missing there, SAFE1 hasn't run.
+1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file. It also points the player's model at its own picture folder, so he must wear his clothes and not be white: look at him first.
 2. Seven art files from `docs/superpowers/patches/art/b2/` in `origin/main` (pictures: `git show` through `cmd /c`, never PowerShell's own `>`):
 
 | File there | Goes to, in the throwaway copy |
