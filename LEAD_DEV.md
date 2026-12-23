@@ -85,7 +85,7 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 - The pause menu has New Game (asks twice). It saves the current game, starts from nothing in an empty slot and never replaces a save. Upgrades and job count belong to a save slot now.
 - Trees and boulders are solid. The chase camera passes tree trunks.
 - Crashes damage cars and bikes, as they already did boats and planes.
-- `perf_audit` limits: 1,000,000 triangles for the world without vehicles, 3,000,000 with them (raised from 480,000 and 1,500,000 by Will, 2026-12-22; run `fps_gate` after adding a lot), 3,000 MB of memory (raised from 1,000 by Will, 2026-12-22).
+- No triangle or model-count limits (Will, 2026-12-22: "lets remove the limit and we will use FPS"). `perf_audit` still prints both and fails only over 3,000 MB of memory. After adding models, run `tools\fps_gate.cmd` on Medium with nothing else running: every spot must average 55 FPS or more with a 95th-percentile frame of 20 ms or less.
 - Ultra High is chosen by hand only; Auto still picks Low or Medium.
 
 

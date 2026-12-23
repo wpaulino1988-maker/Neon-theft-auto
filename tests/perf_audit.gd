@@ -3,10 +3,6 @@ extends Node
 
 ## Raised from 1,000 (Will, 2026-12-22): Will's laptop has 32 GB, which the graphics chip shares.
 const MAX_STATIC_MB := 3000.0
-## Doubled from 480,000 and 1,500,000 (Will, 2026-12-22). Everything counts at full detail wherever it
-## stands; a frame draws far less, so fps_gate is what says whether the laptop keeps up.
-const MAX_WORLD_TRIS := 1000000 # without vehicles
-const MAX_TRIS := 3000000
 
 
 func _ready() -> void:
@@ -38,11 +34,9 @@ func _ready() -> void:
 
 	var static_mem_mb: float = float(OS.get_static_memory_usage()) / 1048576.0
 	# A failed assert suspends this coroutine until the wrapper times out.
-	# Every vehicle counts at full detail wherever it stands, though distant ones draw far simpler
-	# models, so vehicles get their own room and the world has its own cap (2026-12-22:
-	# measured 1,318,691 triangles, 1,110,803 of them vehicles, and 902 MB with 8 parked cars).
-	var world_tris: int = est_tris - int(by_root.get(&"Vehicles", 0))
-	var ok := world_tris < MAX_WORLD_TRIS and est_tris < MAX_TRIS and mesh_nodes < 1500 and static_mem_mb < MAX_STATIC_MB
+	# Triangles and meshes are printed, not limited (Will, 2026-12-22): they count at full detail
+	# wherever they stand, and frame rate decides (tools/fps_gate.cmd).
+	var ok := static_mem_mb < MAX_STATIC_MB
 	var edge_problem := _edge_problem()
 	if edge_problem != "":
 		print("FAIL perf_audit: Edge of the World is not hooked up: " + edge_problem)
