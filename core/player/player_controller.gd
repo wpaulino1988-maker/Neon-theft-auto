@@ -211,7 +211,7 @@ func heal_full() -> void:
 	stats_changed.emit(hp, armor, stamina)
 
 func take_damage(amount: float) -> void:
-	if GameSession.godmode:
+	if GameSession.godmode or EdgeModule.is_falling():
 		return
 	var rem := amount
 	if armor > 0.0:
@@ -355,6 +355,10 @@ func _respawn() -> void:
 	velocity = Vector3.ZERO
 	GameSession.notify("Respawned at Downtown Plaza.", 3.0, "info")
 
+## Interact pressed this tick, in or out of a vehicle.
+func wants_interact() -> bool:
+	return _pawn_input.interact_just_pressed
+
 func _populate_pawn_input() -> void:
 	_pawn_input.reset()
 	var ix: float = Input.get_axis("move_left", "move_right")
@@ -459,11 +463,11 @@ func _physics_process(delta: float) -> void:
 				_driving_bike.apply_pawn_input(_pawn_input, delta)
 			elif _has_apply_pawn_input:
 				current_vehicle.call("apply_pawn_input", _pawn_input, delta)
-		if Input.is_action_just_pressed("enter_exit"):
+		if Input.is_action_just_pressed("enter_exit") and not EdgeModule.is_falling():
 			exit_current_vehicle()
 		return
 
-	if flight_override:
+	if flight_override or EdgeModule.is_falling():
 		_release_gait()
 		if do_scan:
 			_scan_interactions()
@@ -869,6 +873,8 @@ func serialize_state() -> Dictionary:
 	# Vehicles aren't saved, so a save made while seated stores where the player would stand
 	# (Task 1.9): beside the vehicle, under a flying plane, or the nearest shore from a boat.
 	var at := SeatedSaveSpot.find(self, current_vehicle) if is_in_vehicle and current_vehicle != null else global_position
+	if EdgeModule.is_falling():
+		at = EdgeModule.DOCK_STAND
 	return {
 		"pos": [at.x, at.y, at.z],
 		"yaw": _facing_yaw,

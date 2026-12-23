@@ -8,6 +8,7 @@ uniform vec3 sea_color : source_color = vec3(0.02, 0.17, 0.27);
 uniform vec3 foam_color : source_color = vec3(0.88, 0.96, 1.0);
 uniform float inner_r = 2340.0; // the sea's own surface ends here
 uniform float lip_r = 2400.0;
+uniform float shown = 1.0; // dissolves the water during a fall
 
 varying vec3 wp;
 
@@ -46,7 +47,7 @@ void fragment() {
 	vec3 base = texture(atlas, UV).rgb;
 	base = mix(sea_color, base, smoothstep(inner_r + 4.0, lip_r - 6.0, r)); // no seam with the sea
 	base *= mix(1.0, 0.72 + 0.56 * n, max(fall, lip * 0.5));
-	if (r < inner_r) {
+	if (r < inner_r || hash21(floor(FRAGCOORD.xy)) > shown) {
 		discard;
 	}
 	ALBEDO = mix(base, foam_color, clamp(streak, 0.0, 0.85));

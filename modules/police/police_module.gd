@@ -822,6 +822,8 @@ func _spawn_cruiser(near_pos: Vector3, keep_clear := Vector3.INF) -> void:
 ## timer runs as usual.
 const SHORE_SEARCH_M := 400.0
 func player_on_water() -> bool:
+	if EdgeModule.is_falling():
+		return true # off the edge of it
 	if GameSession.active_pawn is WatercraftVehicle:
 		return true
 	var pl := GameSession.player as PlayerController

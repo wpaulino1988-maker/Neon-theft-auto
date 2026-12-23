@@ -59,6 +59,7 @@ func _ready() -> void:
 		_ensure_module(modules_root, "VehicleWheelVFX", VehicleWheelVFXScript)
 		_ensure_module(modules_root, "VehicleRecovery", VehicleRecoveryScript)
 		_ensure_module(modules_root, "WreckTow", WreckTowScript)
+		_ensure_module(modules_root, "EdgeModule", EdgeModule)
 		_ensure_module(modules_root, "VehicleHaptics", VehicleHapticsScript)
 		_ensure_module(modules_root, "VoiceNpcModule", VoiceNpcModuleScript)
 

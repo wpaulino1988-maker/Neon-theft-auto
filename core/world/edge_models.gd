@@ -1,76 +1,47 @@
 class_name EdgeModels
 extends RefCounted
-## Loads the edge of the world models with their dozens of small meshes merged into one per
-## model. Left apart they were hundreds of small buffers, and the driver refused memory on Medium
-## (VkResult -10, 518 of them, 2026-12-22; see "Graphics memory" in HANDOFF.md).
+## The edge of the world models, as prepared in Blender for the game (2026-12-22, from Will's set in
+## C:\Dev\Coastal-Models\Edge-of-the-World; the copies are in its Game folder). Each is one mesh
+## called "Body" plus the parts that move: the skeleton's "Bobber", the turtle's "Eye-L" and
+## "Eye-R" turning on their own middles, and its flippers on their shoulders. Will's originals are
+## dozens of small meshes each, and the driver refused memory for them on Medium (VkResult -10,
+## 518 of them; see "Graphics memory" in HANDOFF.md), so the game loads only these.
 
-const DIR := "res://assets/props_world/edge_of_world/"
+const DIR := "res://assets/props_world/edge_set/"
 
-static var _cache := {} # key -> Dictionary of part name -> ArrayMesh
+static var _scenes := {} # path -> PackedScene
 
 
-## The model `stem` as one MeshInstance3D called "Body" under a Node3D, or null when the file isn't
-## on this computer. Meshes whose name starts with something in `apart` become parts of their own,
-## named by it, so they can move.
-static func make(stem: String, from := DIR, apart := PackedStringArray()) -> Node3D:
-	var key := from + stem + "|" + "|".join(apart)
-	if not _cache.has(key):
-		var parts := _merge(from + stem + ".glb", apart)
-		if parts.is_empty():
+## Starts loading on another thread; make() picks the result up.
+static func warm(stems: Array[String], from := DIR) -> void:
+	for stem in stems:
+		var path := from + stem + ".glb"
+		if not _scenes.has(path) and ResourceLoader.exists(path):
+			ResourceLoader.load_threaded_request(path)
+
+
+## A new copy of the model `stem`, or null when the file isn't on this computer.
+static func make(stem: String, from := DIR) -> Node3D:
+	var path := from + stem + ".glb"
+	if not _scenes.has(path):
+		if not ResourceLoader.exists(path):
 			return null
-		_cache[key] = parts
-	var root := Node3D.new()
-	root.name = stem
-	for part: String in _cache[key]:
-		var mi := MeshInstance3D.new()
-		mi.name = part.validate_node_name()
-		mi.mesh = _cache[key][part]
-		root.add_child(mi)
-	return root
+		var loading := ResourceLoader.load_threaded_get_status(path)
+		var under_way := loading == ResourceLoader.THREAD_LOAD_IN_PROGRESS or loading == ResourceLoader.THREAD_LOAD_LOADED
+		var packed := (ResourceLoader.load_threaded_get(path) if under_way else load(path)) as PackedScene
+		if packed == null:
+			return null
+		_scenes[path] = packed
+	var made := (_scenes[path] as PackedScene).instantiate() as Node3D
+	made.name = stem
+	return made
 
 
 static func body_mesh(stem: String, from := DIR) -> ArrayMesh:
 	var n := make(stem, from)
 	if n == null:
 		return null
-	var mesh := (n.get_node("Body") as MeshInstance3D).mesh as ArrayMesh
+	var body := n.find_child("Body", true, false) as MeshInstance3D
+	var mesh := body.mesh as ArrayMesh if body != null else null
 	n.free()
 	return mesh
-
-
-static func _merge(path: String, apart: PackedStringArray) -> Dictionary:
-	if not ResourceLoader.exists(path):
-		return {}
-	var packed := load(path) as PackedScene
-	if packed == null:
-		return {}
-	var root := packed.instantiate()
-	var tools := {} # part -> {material name -> [SurfaceTool, Material]}
-	for n in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		var part := "Body"
-		for a in apart:
-			if str(mi.name).begins_with(a):
-				part = a
-		var at := mi.transform
-		var up := mi.get_parent()
-		while up is Node3D and up != root:
-			at = (up as Node3D).transform * at
-			up = up.get_parent()
-		var by_mat: Dictionary = tools.get_or_add(part, {})
-		for s in mi.mesh.get_surface_count():
-			var mat := mi.mesh.surface_get_material(s)
-			var mat_key := mat.resource_name if mat != null else ""
-			if not by_mat.has(mat_key):
-				by_mat[mat_key] = [SurfaceTool.new(), mat]
-			(by_mat[mat_key][0] as SurfaceTool).append_from(mi.mesh, s, at)
-	root.free()
-	var out := {}
-	for part: String in tools:
-		var mesh := ArrayMesh.new()
-		for mat_key: String in tools[part]:
-			var pair: Array = tools[part][mat_key]
-			(pair[0] as SurfaceTool).set_material(pair[1] as Material)
-			(pair[0] as SurfaceTool).commit(mesh)
-		out[part] = mesh
-	return out

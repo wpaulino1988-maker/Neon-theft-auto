@@ -34,6 +34,7 @@ const SPEEDBOAT_FEEL_BOX := Vector3(2.4, 1.25, 6.2)
 var _last_throttle := 0.0
 ## Hold-to-dock (Will, 2026-12-21): the berth on offer, the run under way, and moored.
 var moored := false
+var falling := false # off the edge of the world
 var _dock_offer: Dictionary = {}
 var _dock_plan: Dictionary = {}
 var _dock_phase := ""
@@ -156,6 +157,22 @@ func hull_gap(from: Vector3) -> float:
 	var p := global_transform.affine_inverse() * from
 	return Vector2(maxf(absf(p.x) - _size_m.x * 0.5, 0.0), maxf(absf(p.z) - _size_m.z * 0.5, 0.0)).length()
 
+## Going off the edge of the world (EdgeModule moves the boat): out of the water's hands, unhurt,
+## then set down still.
+func set_falling(on: bool) -> void:
+	falling = on
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = on
+	moored = false
+	_dock_plan = {}
+	_dock_offer = {}
+	_last_throttle = 0.0
+	_last_steer = 0.0
+	_prev_hspeed = 0.0
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	sleeping = false
+
 func repair_full() -> void:
 	wrecked = false
 	hp = max_hp
@@ -163,7 +180,7 @@ func repair_full() -> void:
 	VehicleSpawner.unscorch(self)
 
 func take_damage(amount: float) -> void:
-	if wrecked:
+	if wrecked or falling:
 		return
 	sleeping = false
 	hp = maxf(0.0, hp - amount)
@@ -203,7 +220,7 @@ func get_telemetry() -> Dictionary:
 	}
 
 func _physics_process(_delta: float) -> void:
-	if GameSession.paused or not GameSession.started:
+	if GameSession.paused or not GameSession.started or falling:
 		return
 	if (driver == null or wrecked) and sleeping:
 		return
@@ -316,7 +333,7 @@ func _apply_hull_forces(draft: float) -> void:
 		apply_torque(HullForces.bank_torque(b, angular_velocity, bank, mass, _size_m))
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
-	if GameSession.paused or not GameSession.started or driver == null or wrecked:
+	if GameSession.paused or not GameSession.started or driver == null or wrecked or falling:
 		return
 	var profile := HullForces.drive_profile(model_id, craft_kind)
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id, craft_kind), clampf(linear_velocity.length() / maxf(22.0, float(profile["top"])), 0.1, 1.0), 0.0)

@@ -142,6 +142,8 @@ func _migrate_to_current(data: Dictionary) -> Dictionary:
 func _is_player_safe_for_autosave() -> bool:
 	if not is_instance_valid(GameSession.player):
 		return false
+	if EdgeModule.is_falling():
+		return false # waits for the splash
 	var p: Node3D = GameSession.player
 	if p.get("is_in_vehicle") == true:
 		return true # serialize_state stores a dry on-foot spot (SeatedSaveSpot), even from a boat
@@ -311,6 +313,11 @@ func _apply_payload(d: Dictionary) -> void:
 			var mnode: Node = GameSession.get_module(str(mid))
 			if is_instance_valid(mnode) and mnode.has_method("deserialize_state"):
 				mnode.call("deserialize_state", (mdata as Dictionary)[mid])
+
+	# Saves from before the edge of the world: never been, whatever the game on screen had.
+	var edge := GameSession.get_module("edge") as EdgeModule
+	if is_instance_valid(edge) and not (mdata is Dictionary and (mdata as Dictionary).has("edge")):
+		edge.deserialize_state({})
 
 	# Saves from before 2026-12-22 have no profile: they keep the upgrades of the shared one.
 	var econ := _economy()

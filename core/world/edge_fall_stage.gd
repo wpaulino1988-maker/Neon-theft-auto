@@ -1,7 +1,7 @@
 class_name EdgeFallStage
 extends Node3D
 ## What you fall past: stars, the skeleton's bobber still waiting for a bite, and the turtle that
-## holds up the island, whose eyes follow you down. Quarter-size and close, so that Low can draw
+## holds up the island, paddling, its eyes on you all the way down. Quarter-size and close, so that Low can draw
 ## it; with nothing to compare it to, it looks enormous. Shown only during a fall.
 
 const DOME_R := 760.0
@@ -10,10 +10,10 @@ const SET_IN := 330.0 # towards the island from the lip
 const SET_DOWN := 100.0
 ## Where the turtle's file has its middle in the set as it was modelled, under the island.
 const TURTLE_AT := Vector3(0.0, -616.0, 62.0)
-const EYES: Array[String] = ["Eye | amber iris and corneal catchlight • Pupil", "Eye | amber iris and corneal catchlight • Amber", "Eye | amber iris and corneal catchlight • Starlight"]
-const EYE_HEIGHT := 60.0 # in the turtle's own metres
-const EYE_SLIDE := 8.0
-const BOBBER := "Bobber | line"
+const EYES := {"Eye-L": Vector3(0.91, 0.0, 0.41), "Eye-R": Vector3(-0.91, 0.0, 0.41)} # the way each looks at rest
+const EYE_TURN_DEG := 16.0 # as far as the lids let it
+const FLIPPERS := {"Flipper-FL": 11.0, "Flipper-FR": -11.0, "Flipper-HL": 6.0, "Flipper-HR": -6.0} # degrees up
+const PADDLE_S := 5.0 # one stroke
 const BOBBER_DOWN := 90.0
 const STARS_FROM := 60.0
 
@@ -24,7 +24,8 @@ var _set: Node3D
 var _turtle: Node3D
 var _stars: Array[Node3D] = []
 var _bobber: Node3D
-var _warm_task := -1
+var _paddle := 0.0
+var _warmed := false
 
 
 func _ready() -> void:
@@ -45,17 +46,21 @@ func _ready() -> void:
 	add_child(_dome)
 
 
-## Loads and merges the models off the main thread, so the first fall doesn't hitch.
+## Loads the models on another thread, so the first fall doesn't hitch.
 func warm_up() -> void:
-	if _warm_task == -1 and _set == null:
-		_warm_task = WorkerThreadPool.add_task(_load_all)
+	if _set == null and not _warmed:
+		_warmed = true
+		EdgeModels.warm(["Atlas-turtle-far", "Island-support-far", "Starfield", "Fishing-skeleton"], folder)
 
 
-func _load_all() -> void:
-	for spec: Array in [["Atlas-turtle-far", EYES], ["Island-support-far", []], ["Starfield", []], ["Fishing-skeleton", [BOBBER]]]:
-		var n := EdgeModels.make(spec[0], folder, PackedStringArray(spec[1]))
-		if n != null:
-			n.free()
+func _process(delta: float) -> void:
+	if not visible or _turtle == null or GameSession.paused:
+		return
+	_paddle += delta
+	for f: String in FLIPPERS:
+		var n := _turtle.get_node_or_null(f) as Node3D
+		if n != null: # the hind pair follows a quarter stroke behind
+			n.rotation.z = deg_to_rad(float(FLIPPERS[f])) * sin(TAU * _paddle / PADDLE_S - (PI * 0.5 if f.contains("-H") else 0.0))
 
 
 ## Sets everything out round a boat leaving the lip at `start`, heading out along `out_dir`.
@@ -71,34 +76,34 @@ func update(boat_pos: Vector3, cam_pos: Vector3, depth: float, space: float) -> 
 	_dome.visible = space > 0.0
 	for s in _stars:
 		s.visible = space > 0.05
-		for g in s.get_children():
+		for g in s.find_children("*", "GeometryInstance3D", true, false):
 			(g as GeometryInstance3D).transparency = 1.0 - space
 	if _set != null:
 		_set.visible = depth > 60.0
 	if _bobber != null:
 		_bobber.visible = depth > 5.0
 	if _turtle != null:
-		var look := _turtle.to_local(boat_pos).y - EYE_HEIGHT
-		for e in EYES:
-			var eye := _turtle.get_node_or_null(e.validate_node_name()) as Node3D
+		for e: String in EYES:
+			var eye := _turtle.get_node_or_null(e) as Node3D
 			if eye != null:
-				eye.position.y = clampf(look / 200.0, -1.0, 1.0) * EYE_SLIDE
+				eye.basis = eye_turn(EYES[e], _turtle.to_local(boat_pos) - eye.position)
+
+
+## Turns an eye that looks along `rest` towards `to`, no further than its lids allow.
+static func eye_turn(rest: Vector3, to: Vector3) -> Basis:
+	var a := rest.normalized()
+	var b := to.normalized()
+	var axis := a.cross(b)
+	if axis.length_squared() < 0.000001:
+		return Basis.IDENTITY
+	return Basis(axis.normalized(), minf(a.angle_to(b), deg_to_rad(EYE_TURN_DEG)))
 
 
 func finish() -> void:
 	visible = false
 
 
-func _exit_tree() -> void:
-	if _warm_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_warm_task)
-		_warm_task = -1
-
-
 func _build() -> void:
-	if _warm_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_warm_task)
-		_warm_task = -1
 	if _set != null:
 		return
 	_set = Node3D.new()
@@ -108,7 +113,7 @@ func _build() -> void:
 	var island := EdgeModels.make("Island-support-far", folder)
 	if island != null:
 		_set.add_child(island)
-	_turtle = EdgeModels.make("Atlas-turtle-far", folder, PackedStringArray(EYES))
+	_turtle = EdgeModels.make("Atlas-turtle-far", folder)
 	if _turtle != null:
 		_turtle.position = TURTLE_AT
 		_set.add_child(_turtle)
@@ -122,9 +127,9 @@ func _build() -> void:
 		s.rotation.y = a * 2.0
 		add_child(s)
 		_stars.append(s)
-	var bones := EdgeModels.make("Fishing-skeleton", folder, PackedStringArray([BOBBER]))
+	var bones := EdgeModels.make("Fishing-skeleton", folder)
 	if bones != null:
-		var float_mesh := bones.get_node(BOBBER.validate_node_name()) as MeshInstance3D
+		var float_mesh := bones.get_node("Bobber") as MeshInstance3D
 		bones.remove_child(float_mesh)
 		bones.free()
 		var box := float_mesh.get_aabb()

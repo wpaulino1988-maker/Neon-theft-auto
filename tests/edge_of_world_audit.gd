@@ -53,6 +53,8 @@ func _ready() -> void:
 	await _test_scenery()
 	_test_paths()
 	await _test_stage()
+	await _test_falls()
+	await _test_bill()
 
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
@@ -224,6 +226,224 @@ func _test_stage() -> void:
 		for d: float in [0.0, 60.0, 150.0, 300.0]:
 			stage.update(at + Vector3.DOWN * d, at + Vector3(0.0, 5.0 - d, -12.0), d, smoothstep(20.0, 95.0, d))
 			await _frames(1)
+		if from == EdgeModels.DIR and ResourceLoader.exists(from + "Atlas-turtle-far.glb"):
+			var turtle := stage.find_child("Atlas-turtle-far", true, false) as Node3D
+			for part: String in ["Body", "Eye-L", "Eye-R", "Flipper-FL", "Flipper-FR", "Flipper-HL", "Flipper-HR"]:
+				_check(turtle != null and turtle.has_node(part), "the turtle has its %s" % part)
+			for e: String in EdgeFallStage.EYES:
+				var eye := turtle.get_node(e) as Node3D
+				var to := (turtle.to_local(at + Vector3.DOWN * 300.0) - eye.position).normalized()
+				var rest: Vector3 = EdgeFallStage.EYES[e]
+				_check((eye.basis * rest).angle_to(to) < rest.angle_to(to) - 0.1, "the turtle's %s turns to you" % e)
 		_check(EdgeFallStage.DOME_R < CameraChaseMath.FAR_LOW, "the stage fits inside Low's view distance")
 		stage.queue_free()
 		await _frames(2)
+
+
+var _player: PlayerController
+var _edge: EdgeModule
+var _seen := []
+
+
+## Puts the player in a boat `back` metres inside the lip, moving at `vel` (x along it, z out).
+func _launch(vel: Vector3, back := 0.4) -> WatercraftVehicle:
+	var yaw := atan2(vel.x, vel.z) # a boat points the way it goes
+	var b := VehicleSpawner.spawn(self, "speedboat", Vector3(0.0, -0.25, EdgeMath.LIP_R - back), yaw) as WatercraftVehicle
+	await _frames(1)
+	_player.enter_vehicle(b)
+	b.linear_velocity = vel
+	return b
+
+
+## Runs until the fall under way is over, up to `most` seconds.
+func _fall_out(most := 16.0) -> void:
+	for i in int(most * 60.0):
+		if not EdgeModule.is_falling() and i > 90:
+			return
+		await get_tree().physics_frame
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _leave(b: Node3D) -> void:
+	if _player.is_in_vehicle:
+		_player.exit_current_vehicle()
+	if is_instance_valid(b):
+		b.queue_free()
+	_player.global_position = EdgeModule.DOCK_STAND
+	_player.velocity = Vector3.ZERO
+	await _frames(3)
+
+
+## Task 4: over the lip, down, and back at the jetty in the same boat.
+func _test_falls() -> void:
+	var godmode: bool = GameSession.godmode
+	GameSession.godmode = false
+	add_child(Build.static_box_body(Vector3(40.0, 1.0, 40.0), Vector3(475.0, 0.0, 725.0), PhysicsLayers.STATIC)) # the dock
+	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
+	add_child(_player)
+	_player.global_position = EdgeModule.DOCK_STAND
+	var rig := CameraRig.new()
+	add_child(rig)
+	GameSession.camera_rig = rig
+	GameSession.set_active_pawn(_player)
+	var police := PoliceModule.new()
+	add_child(police)
+	_edge = EdgeModule.new()
+	add_child(_edge)
+	_edge.fall_started.connect(func(e: EdgeMath.Ending) -> void: _seen.append(e))
+	var ended := []
+	_edge.fall_ended.connect(func(e: EdgeMath.Ending, m: float) -> void: ended.append([e, m]))
+	await _frames(10)
+
+	# Each speed picks its ending, and every one ends in the same boat off the jetty.
+	var runs := [
+		[Vector3(0, 0, 5), EdgeMath.Ending.SLOW, "5 m/s"], [Vector3(0, 0, 20), EdgeMath.Ending.MEDIUM, "20 m/s"],
+		[Vector3(0, 0, 44), EdgeMath.Ending.FLAT_OUT, "44 m/s"], [Vector3(44, 0, 1.5), EdgeMath.Ending.SLOW, "44 m/s along the lip"],
+	]
+	for run: Array in runs:
+		_seen.clear()
+		ended.clear()
+		var b := await _launch(run[0])
+		var hp0 := b.hp
+		var player_hp := _player.hp
+		await _frames(40)
+		_check(_seen == [run[1]], "%s over the lip is %s (%s)" % [run[2], EdgeMath.Ending.keys()[run[1]], str(_seen)])
+		await _fall_out()
+		await _frames(60)
+		_check(not EdgeModule.is_falling() and _player.current_vehicle == b, "%s: back in the same boat" % run[2])
+		_check(_flat(b.global_position, EdgeModule.SPLASH) < 20.0 and absf(b.global_position.y) < 1.5, "%s: afloat off the jetty (%s)" % [run[2], str(b.global_position.round())])
+		_check(b.hp == hp0 and _player.hp == player_hp, "%s: nobody is hurt" % run[2])
+		_check(ended.size() == 1 and (float(ended[0][1]) > 140.0) == (run[1] == EdgeMath.Ending.FLAT_OUT), "%s: only the leap is measured (%s)" % [run[2], str(ended)])
+		await _leave(b)
+
+	# In mid-fall: no getting out, no damage, no autosave, any other save puts you on the jetty.
+	police.wanted_stars = 2
+	var stars := 0
+	var b2 := await _launch(Vector3(0, 0, 20))
+	stars = police.wanted_stars
+	await _frames(60)
+	_check(EdgeModule.is_falling(), "falling")
+	_check(police.wanted_stars == stars, "the fall leaves the stars alone")
+	police.clear_wanted()
+	Input.action_press("enter_exit")
+	await _frames(3)
+	Input.action_release("enter_exit")
+	_check(_player.is_in_vehicle, "no getting out in mid-fall")
+	var hp1 := b2.hp
+	b2.take_damage(100.0)
+	_player.take_damage(20.0)
+	_check(b2.hp == hp1 and _player.hp == _player.max_hp, "nothing hurts you in mid-fall")
+	var prev_player: Node3D = GameSession.player
+	GameSession.player = _player
+	_check(not SaveSystem._is_player_safe_for_autosave(), "autosave waits for the splash")
+	GameSession.player = prev_player
+	var pos: Array = _player.serialize_state()["pos"]
+	_check(Vector3(pos[0], pos[1], pos[2]).distance_to(EdgeModule.DOCK_STAND) < 2.0, "a save in mid-fall puts you on the jetty (%s)" % str(pos))
+	# Loading a save then: the fall is off, and you are where the save says.
+	ended.clear()
+	_player.deserialize_state({"pos": [475.0, 0.6, 730.0]})
+	await _frames(2)
+	_check(not EdgeModule.is_falling() and _flat(_player.global_position, Vector3(475, 0, 730)) < 2.0, "loading in mid-fall ends it (%s)" % str(_player.global_position))
+	_check(ended.is_empty() and not rig.directed, "no bill for a fall that was cut short, and the camera is yours again")
+	await _leave(b2)
+
+	# Skipping: not the first time, then at once. The first splash spot is taken.
+	_edge.falls = 0
+	var parked := VehicleSpawner.spawn(self, "speedboat", EdgeModule.SPLASH + Vector3(0, -0.25, 0), 0.0) as WatercraftVehicle
+	var b3 := await _launch(Vector3(0, 0, 20))
+	await _frames(60)
+	_edge.skip()
+	await _frames(12)
+	_check(EdgeModule.is_falling(), "the first fall can't be skipped")
+	await _fall_out()
+	_check(b3.hull_gap(parked.global_position) > 1.5 and _flat(b3.global_position, parked.global_position) > 6.0, "lands beside a boat left at the splash spot (%.0f m)" % _flat(b3.global_position, parked.global_position))
+	await _leave(b3)
+	var b4 := await _launch(Vector3(0, 0, 20))
+	await _frames(60)
+	_edge.skip()
+	await _frames(12)
+	_check(not EdgeModule.is_falling(), "later falls can be skipped")
+	await _leave(b4)
+	parked.queue_free()
+
+	# A swimmer, an aircraft, a boat nobody is in.
+	_seen.clear()
+	_player.global_position = Vector3(30.0, -1.2, EdgeMath.LIP_R + 1.0)
+	await _frames(30)
+	_check(_seen == [EdgeMath.Ending.MEDIUM], "a swimmer goes over too (%s)" % str(_seen))
+	await _fall_out()
+	_check(_player.global_position.distance_to(EdgeModule.DOCK_STAND) < 3.0, "a swimmer lands on the jetty (%s)" % str(_player.global_position.round()))
+	var heli := VehicleSpawner.spawn(self, "helicopter", Vector3(0.0, 60.0, 2500.0), 0.0)
+	await _frames(1)
+	_player.enter_vehicle(heli)
+	await _frames(20)
+	_check(_player.is_in_vehicle, "aircraft may fly past the edge")
+	heli.global_position = Vector3(0.0, -31.0, 2500.0)
+	await _frames(5)
+	_check(not _player.is_in_vehicle and _player.global_position.distance_to(EdgeModule.DOCK_STAND) < 3.0 and not is_instance_valid(heli), "an aircraft lost over the edge: back on the jetty without it")
+	var empty := VehicleSpawner.spawn(self, "speedboat", Vector3(-80.0, -0.3, EdgeMath.LIP_R + 3.0), 0.0)
+	await _frames(300)
+	_check(not is_instance_valid(empty), "an empty boat that drifts over is gone")
+	# Standing on the shop's deck, out past the lip, isn't falling.
+	add_child(Build.static_box_body(Vector3(6.0, 1.0, 6.0), Vector3(0.0, 0.2, 2402.0), PhysicsLayers.STATIC))
+	_player.global_position = Vector3(0.0, 0.8, 2402.0)
+	_player.velocity = Vector3.ZERO
+	await _frames(60)
+	_check(not EdgeModule.is_falling() and _player.global_position.y > 0.5, "standing on the shop's deck is not a fall")
+	_player.global_position = EdgeModule.DOCK_STAND
+	GameSession.godmode = godmode
+
+
+## Task 5: what the rescue costs, the best leap, and what is saved.
+func _test_bill() -> void:
+	_check(EdgeBillCard.lines(1, true, 0.0, 0.0, false) == PackedStringArray(["Edge of the World rescue: $50"]), "first bill")
+	_check(EdgeBillCard.lines(2, true, 0.0, 0.0, false) == PackedStringArray(["Frequent faller: $75"]), "second bill")
+	_check(EdgeBillCard.lines(3, false, 0.0, 0.0, false) == PackedStringArray(["Frequent faller: $100", "We'll bill the turtle."]), "broke")
+	_check(EdgeBillCard.lines(1, true, 156.3, 156.3, true) == PackedStringArray(["Edge of the World rescue: $50", "Leap: 156 m", "New record"]), "record")
+	_check(EdgeBillCard.lines(2, true, 140.0, 156.3, false) == PackedStringArray(["Frequent faller: $75", "Leap: 140 m   Best: 156 m"]), "no record")
+
+	var cash0 := GameSession.cash
+	_edge.deserialize_state({})
+	GameSession.cash = 1000
+	var b := await _launch(Vector3(0, 0, 44))
+	await _frames(60)
+	await _fall_out()
+	_check(GameSession.cash == 950 and _edge.falls == 1, "the first rescue is $50 ($%d left)" % GameSession.cash)
+	_check(_edge.best_m > 140.0, "a flat-out leap is kept as the best (%.0f m)" % _edge.best_m)
+	_check(_edge._card.shown_text().contains("New record"), "and the card says so")
+	await _leave(b)
+	b = await _launch(Vector3(0, 0, 20))
+	await _frames(60)
+	_edge.skip()
+	await _frames(12)
+	_check(GameSession.cash == 875, "a skipped fall is billed, $75 ($%d left)" % GameSession.cash)
+	await _leave(b)
+	GameSession.cash = 20
+	b = await _launch(Vector3(0, 0, 20))
+	await _frames(60)
+	_edge.skip()
+	await _frames(12)
+	_check(GameSession.cash == 20 and _edge.falls == 3, "broke: nothing taken, still counted")
+	_check(_edge._card.shown_text().contains("We'll bill the turtle."), "broke: the turtle pays")
+	await _leave(b)
+	b = await _launch(Vector3(0, 0, 20))
+	await _frames(60)
+	_edge.abort()
+	_check(GameSession.cash == 20 and _edge.falls == 3, "a fall cut short isn't billed")
+	await _leave(b)
+
+	var kept := _edge.serialize_state()
+	_edge.deserialize_state({})
+	_check(_edge.falls == 0 and _edge.best_m == 0.0, "nothing saved means never been")
+	_edge.deserialize_state(JSON.parse_string(JSON.stringify(kept)))
+	_check(_edge.falls == 3 and _edge.best_m > 140.0, "the count and the best leap survive a save")
+	for bad: Variant in ["x", -5, INF, null, []]:
+		_edge.deserialize_state({"falls": bad, "best_m": bad})
+		_check(_edge.falls == 0 and _edge.best_m == 0.0, "a damaged save reads as never been (%s)" % str(bad))
+	_edge.deserialize_state(kept)
+	SaveSystem._apply_payload({"cash": 100, "modules": {}})
+	_check(_edge.falls == 0 and _edge.best_m == 0.0, "an older save doesn't take on this game's falls")
+	GameSession.cash = cash0

@@ -22,6 +22,7 @@ var _last_target: Node3D = null
 var yaw := 0.0
 var pitch := -0.26
 var first_person := false
+var directed := false # EdgeModule aims the camera during a fall: no look input, no follow
 var target_pawn: Node3D = null
 var aim_fov_override: float = 0.0
 var aim_sens_scale: float = 1.0
@@ -125,7 +126,7 @@ func add_shake(amount: float) -> void:
 	_shake_trauma = minf(1.0, _shake_trauma + amount)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if GameSession.paused or not GameSession.started:
+	if GameSession.paused or not GameSession.started or directed:
 		return
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		var sens := SettingsManager.mouse_sensitivity
@@ -143,19 +144,22 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 
 	# Toggle 1st / 3rd person view
-	if Input.is_action_just_pressed("camera_toggle"):
+	if directed:
+		_orbit_idle_timer = 0.0
+	elif Input.is_action_just_pressed("camera_toggle"):
 		first_person = not first_person
 
 	# Right-stick look
 	var rstick: Vector2 = Gamepad.right_stick()
-	if rstick.length() > 0.05:
+	if rstick.length() > 0.05 and not directed:
 		var psens := SettingsManager.pad_sensitivity
 		var inv := SettingsManager.invert_y
 		yaw -= rstick.x * psens * aim_sens_scale * dt
 		pitch = clampf(pitch - rstick.y * psens * aim_sens_scale * dt * (-1.0 if inv else 1.0), -1.25, 0.85)
 		_orbit_idle_timer = 0.0
 
-	_orbit_idle_timer += dt
+	if not directed:
+		_orbit_idle_timer += dt
 
 	# Determine pawn type & camera anchor
 	var is_vehicle := target_pawn.has_method("get_telemetry")

@@ -18,12 +18,14 @@ const RING_NEAR_M := 700.0
 const SIGN_NEAR_M := 250.0
 const SHACK_NEAR_M := 150.0
 const FAR_END_M := 2600.0
+const GROUP := &"edge_scenery"
 ## Deck top and edge of the shack model, and how far in from its edge the skeleton sits.
 const DECK_TOP := 0.735
 const DECK_HALF := Vector2(3.2, 3.0)
 
 var folder := EdgeModels.DIR
 var _ring: Node3D
+var _water_mats: Array[ShaderMaterial] = []
 var _roar: AudioStreamPlayer3D
 
 
@@ -55,15 +57,18 @@ static func shack_transform() -> Transform3D:
 
 func _ready() -> void:
 	name = "EdgeScenery"
+	add_to_group(GROUP)
 	_build_ring()
 	_build_signs()
 	_build_shack()
 	_attach_roar.call_deferred()
 
 
-func set_ring_visible(on: bool) -> void:
-	if _ring != null:
-		_ring.visible = on
+## 1 is all there, 0 gone: during a fall the waterfall dissolves and what is round it goes.
+func set_shown(share: float) -> void:
+	visible = share > 0.0
+	for m in _water_mats:
+		m.set_shader_parameter("shown", share)
 
 
 func ring_piece_count() -> int:
@@ -116,6 +121,7 @@ func _water(stem: String) -> ArrayMesh:
 	water.set_shader_parameter("lip_r", EdgeMath.LIP_R)
 	water.set_shader_parameter("inner_r", EdgeMath.LIP_R - 60.0)
 	mesh.surface_set_material(0, water)
+	_water_mats.append(water)
 	return mesh
 
 
