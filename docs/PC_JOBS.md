@@ -1,8 +1,8 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 20, 2026-12-23 10:32Z. The newest one is always on `main`. Each job stands on its own.
+Lead dev's file. Version 21, 2026-12-23 10:55Z. The newest one is always on `main`. Each job stands on its own.
 
-**Now:** 1. PC agent: **SAFE1 first, it's two minutes of copying and may run beside the voices.** Then V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for the voices to finish.
+**Now:** 1. PC agent: **SAFE1 and CAR-A first, five minutes of copying, both may run beside the voices.** Then V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for the voices to finish.
 
 **After D7:** one batch at a time, listed in `docs/BATCHES.md` with patches, art and tests. None starts before its own "go" here.
 
@@ -41,6 +41,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
 | SAFE1 | PC agent | **First.** Copy the player's pictures to two safe places and compare them. Deletes and overwrites nothing | 2 minutes, not timed, fine beside the voices | no |
+| CAR-A | PC agent | **Right after SAFE1, before 7 AM if you can.** Copy the four damaged cars' originals from Will's model library to Drive, so the cloud can cut them again. Copies only | 3 minutes, not timed, fine beside the voices | no |
 | D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the voices to finish.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
 | A4 | PC agent | The light copies of Will's cars again, with the newest maker. After V1's first take | about 10 min, keeps the processor busy, not timed | no, it only reads the game folder |
@@ -62,6 +63,45 @@ Since commit `fa43df3` (2026-12-20) `assets\characters\peter\scene.gltf` reads i
 3. If a picture is missing in `assets\characters\peter\textures\`, copy it there from `build\peter_backup\textures\`. If one is there but different, leave both and write its name in the report.
 
 Proof: `C:\Dev\nta-look\SAFE1\hashes.txt`, and one line: how many of 13 match in each place.
+
+### CAR-A. Copies of four car originals (PC agent, right after SAFE1)
+
+For the Hilux, E30, Tesla and Maybach, which our own shrinking step damaged (plan 6.1). Reads and copies only: no Godot, no Blender, nothing changed in the game folder or in Will's library, nothing installed or moved. The cutting, the checks and the pictures for Will are done in the cloud from these copies.
+
+1. Paste this in PowerShell, whole:
+
+```powershell
+$lib = "$env:USERPROFILE\Desktop\Raw Game 3D models"
+$out = 'G:\My Drive\Neon-theft-auto-reviews\M17'
+New-Item -ItemType Directory -Force "$out\cars" | Out-Null
+$ids = 'toyota_hilux','bmw_m3_e30','tesla_model_3','mercedes_maybach_2022'
+# what there is: every model file with one of the names, anywhere in the library
+Get-ChildItem -LiteralPath $lib -Recurse -File -ErrorAction SilentlyContinue |
+  Where-Object { $_.FullName -match 'hilux|e30|tesla|maybach' -and $_.Extension -match 'glb|gltf|bin|fbx|obj|blend|zip|usdz' } |
+  Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize -Wrap | Out-String -Width 300 |
+  Set-Content "$out\list.txt" -Encoding utf8
+foreach ($id in $ids) {
+  $f = "$lib\vehicles\cars\$id\body.glb"
+  if (-not (Test-Path -LiteralPath $f)) { "$id : no body.glb in the library" | Add-Content "$out\list.txt"; continue }
+  $b = [IO.File]::ReadAllBytes($f); $n = 8MB; $k = 0
+  for ($i = 0; $i -lt $b.Length; $i += $n) {
+    $len = [Math]::Min($n, $b.Length - $i); $p = New-Object byte[] $len
+    [Array]::Copy($b, $i, $p, 0, $len)
+    [IO.File]::WriteAllBytes(("{0}\cars\{1}.part{2:d2}" -f $out, $id, $k), $p); $k++
+  }
+  "{0} : {1} bytes, {2} parts, sha256 {3}" -f $id, $b.Length, $k, (Get-FileHash -LiteralPath $f).Hash | Add-Content "$out\list.txt"
+}
+Get-Content "$out\list.txt"
+```
+
+2. **Is it really the car from before the cut?** It is when `list.txt` shows a clearly bigger file than the game's:
+   Hilux 6,278,416 bytes, E30 6,630,844, Tesla 2,692,860, Maybach 5,181,500. If a file has exactly the game's size, the
+   library was overwritten too: then copy that car's biggest other file from the list instead (same loop, other `$f`; with a
+   `.gltf`, its `.bin` and pictures too), most likely in `OG Models`.
+3. Wait until Drive shows the files as uploaded. Report: the text of `list.txt`.
+
+Spare way, no hurry: Drive still keeps the older `body.glb` of all four from December 2 (right click, Manage versions).
+Drive drops old versions 30 days after a new one, so about January 18.
 
 ### TT1. Is there a trash truck on the PC? (done)
 
