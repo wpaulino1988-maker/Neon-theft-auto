@@ -109,7 +109,7 @@ Owner: "Game quality with DX12 fix". Nothing here is a new step.
 
 - Fuller trees (`core/world/world_prop_assets.gd`, `shaders/foliage_palette_wind.gdshader`), wet road reflections (`shaders/road_nfs.gdshader`), first police cars built while loading (`modules/police/police_module.gd`), two outdated tests fixed.
 - It commits them on the PC, asphalt colour left out (Stage 1 does that at its source), and makes before and after pictures in `C:\Dev\nta-look`.
-- It goes to GitHub after Will says the waterfall is ready, because the PC's `main` holds the waterfall commit too.
+- It goes to GitHub together with the waterfall. Will to the speed session, 3:45 AM: "Check it over to make sure it's ready, then push". He likes the wet streets and trees, and said no to a cheaper far-off sea and to slower sky reflections.
 
 ---
 
@@ -509,13 +509,13 @@ Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and th
 
 ## Stage 8: a boat and tackle shop, and fishing
 
-Will, 3:55 AM: "we need to make a shop where boats are call it a boat and tackle. Also fishing would be kinda fun and funny at the shop at the edge of the world", then "Or maybe make a better name". Builder: the Boat and tackle shop helper (`look-plan/boat-shop.md`). It comes after streets, people and signs, because it uses their walls, workers and signs.
+Will, 3:55 AM: "we need to make a shop where boats are call it a boat and tackle. Also fishing would be kinda fun and funny at the shop at the edge of the world", then "Or maybe make a better name". He named it "Knot My Boat". Builder: the Boat and tackle shop helper (`look-plan/boat-shop.md`). It comes after streets, people and signs, because it uses their walls, workers and signs.
 
 ### Task 8.1: the shop at the South Beach jetty
 
 **Files:** create `prefabs/buildings/hero_boat_shop.gd` on `hero_building_base.gd`; modify `core/world/base_island_world.gd` (placed beside `core/world/south_beach_jetty.gd`), `ShopCast`, the sign list. Test `tests/boat_shop_audit.gd`, `.tscn`.
 
-- [ ] **Step 1: One page for Will:** what he can do there, where it stands, a picture, the name he chose. His yes comes before the inside is built.
+- [ ] **Step 1: One page for Will:** what he can do there, where it stands, a picture, the name on the sign. His yes comes before the inside is built.
 - [ ] **Step 2: Test:** berths, pier, demo end (475, 743), road and the beach's water's edge stay free; the door can be reached on foot and from a boat's berth; the worker has their own body and voice; everything it sells works through systems the game has (boats, repair, colour), with the same prices and no new money; a save made inside loads inside; at most 12 draws seen from the jetty.
 - [ ] **Step 3:** outside first, in South Beach's look with its own road sign, picture for Will, then the inside. Patch `BOAT1-shop.patch`.
 
@@ -527,7 +527,7 @@ Will, 3:55 AM: "we need to make a shop where boats are call it a boat and tackle
 
 ## How it goes into the game
 
-1. The PC's own two commits go up first, once Will says the waterfall is ready (`1cc1280` waterfall, `a65b6bf` trees, wet roads, police loading).
+1. The PC's own three commits go up first (`1cc1280` waterfall, `a65b6bf` trees, wet roads, police loading, `bc08284` sky). Then the lead dev refits all patches once.
 2. Then the patches, in this order, each its own commit: S1 (with S1b and S1c), S3, S4, S6, S7, T1 with T2, T4, T3, SND1, SND2, SND3, SND5, COP1, P1, BEACH1, SWIM1, P2, P3, UI1, SIGN1, SIGN2, SIGN3, SHOP1, S2, S5, G1, the repaired cars, SIGN4, BOAT1, the rest of Stages 5 and 6, FISH1. `docs/superpowers/patches/README.md` has the state of each.
 3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the Low speed run of its batch, and Will's yes to the picture.
 4. The lead dev stacks all patches on a fresh copy every time one is added and runs the checks on the whole pile, so they never meet for the first time on `main`.
@@ -566,4 +566,4 @@ Each with my pick. Nothing waits on them except where it says so.
 10. **Copy the 403 art files that exist only on his PC to his Drive.** Pick: yes.
 11. **Car names in the menus:** keep the real ones or make them parodies like the signs? The badges on the models are covered either way. For a private game both are fine; for sharing it, parodies are safer. Pick: parodies before anyone else plays.
 12. **New players with an RTX 3060, 4060 or 5060 start on High** instead of Medium (Task 5.1). Pick: yes.
-13. **The boat and tackle shop:** its name, and a yes to its one page plan when that is there. Fishing starts after it.
+13. **The boat and tackle shop "Knot My Boat":** a yes to its one page plan when that is there. Fishing starts after it.

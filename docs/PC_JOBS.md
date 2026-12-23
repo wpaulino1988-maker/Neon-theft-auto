@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 9, 2026-12-23 09:00Z (one small job added, TT1. Speed law, D5, V1, D3 and D2 are as in version 8. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 10, 2026-12-23 09:05Z (D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -81,6 +81,9 @@ These are the pictures Will opens first in the morning. In the cloud they look l
 3. New shaders for the prewarmer list, in the throwaway copy only: `shaders/surface_box.gdshader`, `surface_box_low.gdshader`, `facade.gdshader`, `facade_low.gdshader`.
 4. **Pictures,** the same sets as P2: `look_review` demo set on Medium, standard set on Medium, and the wet set. Use the `_b` versions of `close_bank` and `avenue_walls`, where the player isn't in the way. Then three more by hand or with the same tool: a shop front on the avenue from the pavement at eye height at 6 PM, the same at 9 PM, and from across the street at 1 PM. Folder `C:\Dev\nta-look\D5\`, `.jpg` copies to `Neon-theft-auto-reviews\D5\`.
 5. **Speed:** one Low run, calm. One Medium run at 1080p, for the record.
+
+6. **New at 09:05Z.** The picture tool waited only 12 frames after jumping from night to noon, so buildings in a daylight picture right after a night one can come out black. That is the tool, not the game. Take `S1b-night-and-rain.patch` and `S1c-low-fronts-and-picture-tool.patch` out of `origin/main`, apply them on top (S1c repairs the tool: it waits 40 frames), and take these again: the daylight close-ups that followed a night picture, `shops_1pm_across`, and the standard set's noon views of the coast. No second speed run.
+7. **Look at one thing on Low while you're there:** the bank front and the Salt-Spray car wash front from 25 m and 50 m. S1c keeps them whole up to 65 m; before, they swapped to a torn far version at 22 m. One picture of each. The Textures helper owns that repair, so don't make a second one.
 
 Look for, and say if you see it: anything nearly black at midday; fine dots in the shadow on walls that the sun only grazes; signs upside down or cut; a pale stripe along the kerb in the rain.
 
