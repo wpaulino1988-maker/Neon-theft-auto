@@ -1,7 +1,8 @@
 extends Node
 ## Windowed FPS gate (run with tools\fps_gate.cmd or tools\fps_ab.cmd, never headless).
-## Boots the real game, stands the player in three busy spots (downtown, midtown,
-## Estates) and measures 10 s at each after a 5 s warm-up.
+## Boots the real game, stands the player in four spots (downtown, midtown, Estates, and the
+## bait shop's deck at the Edge of the World, looking along the waterfall) and measures 10 s
+## at each after a 5 s warm-up. Without the shop's model file there is no deck: that spot is skipped.
 ##
 ## Settings are forced, never read from or saved to the player's settings.json,
 ## so two checkouts measure exactly the same thing. User args (after "--"):
@@ -33,10 +34,12 @@ const MIN_AVG_FPS := 55.0
 const MAX_P95_MS := 20.0
 const WARM_SEC := 5.0
 const MEASURE_SEC := 10.0
+const EDGE := "edge"
 const SPOTS := [
 	["downtown", Vector2(8.0, 30.0)],
 	["midtown", Vector2(20.0, -340.0)],
 	["estates", Vector2(-540.0, -40.0)],
+	[EDGE, Vector2(441.0, 2356.0)],
 ]
 
 var _main: Node = null
@@ -145,10 +148,20 @@ func _next_spot() -> void:
 		print("FPS_GATE %s" % ("PASS" if _all_ok else "FAIL"))
 		get_tree().quit(0 if _all_ok else 1)
 		return
+	var at_edge := _spot_name() == EDGE
+	if at_edge and not ResourceLoader.exists(EdgeModels.DIR + "Last-Chance.glb"):
+		print("FPS_GATE skipped edge: its model files are not on this computer")
+		_next_spot()
+		return
 	var xz: Vector2 = SPOTS[_spot][1]
 	var p := GameSession.player as Node3D
 	if p != null:
-		p.global_position = WorldRegistry.find_safe_ground_point(xz) + Vector3(0.0, 0.2, 0.0)
+		# The edge is past the island, where find_safe_ground_point doesn't look.
+		p.global_position = EdgeScenery.shack_transform() * Vector3(0.0, EdgeScenery.DECK_TOP + 0.1, 2.0) if at_edge \
+				else WorldRegistry.find_safe_ground_point(xz) + Vector3(0.0, 0.2, 0.0)
+		var rig := GameSession.camera_rig as CameraRig
+		if at_edge and rig != null:
+			rig.yaw = atan2(1.0, -0.25) # along the lip, a little outward
 		if p is CharacterBody3D:
 			(p as CharacterBody3D).velocity = Vector3.ZERO
 	_t = 0.0
@@ -218,7 +231,8 @@ func _process(delta: float) -> void:
 	var pawn := GameSession.active_pawn as Node3D
 	if not _moved_spot and is_instance_valid(pawn):
 		var xz: Vector2 = SPOTS[_spot][1]
-		if Vector2(pawn.global_position.x, pawn.global_position.z).distance_to(xz) > MOVED_DIST:
+		var off_deck := _spot_name() == EDGE and pawn.global_position.y < EdgeScenery.DECK_TOP - 0.3
+		if off_deck or Vector2(pawn.global_position.x, pawn.global_position.z).distance_to(xz) > MOVED_DIST:
 			_moved_spot = true
 			print("FPS_GATE moved %s: player at %s at t=%.1fs, this spot did not measure what it says" % [
 				_spot_name(), str(pawn.global_position.snapped(Vector3.ONE)), _t])
