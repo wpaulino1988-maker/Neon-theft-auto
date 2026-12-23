@@ -16,12 +16,28 @@ func _build_structure(root: Node3D) -> void:
 	var shelf := Build.metal(Color(0.26, 0.30, 0.34), 0.5, 0.5)
 	var goods := Build.matte(Color(0.92, 0.55, 0.18), 0.65)
 
+	var has_market_front := false
+	if CoastalModelLibrary.has_model("coastal", "Market-front"):
+		var market_tfs: Array[Transform3D] = [Transform3D(Basis.from_scale(Vector3(1.23, 1.0, 1.0)), Vector3(0.0, 0.0, 7.0))]
+		var created := CoastalModelLibrary.add_multimesh_lod_pair(
+			root, "coastal", "Market-front", market_tfs, 55.0, 280.0,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		)
+		has_market_front = not created.is_empty()
+
 	Build.add_solid_box(root, Vector3(16.0, 0.3, 14.0), Vector3(0.0, 0.15, 0.0), floor_mat)
 	Build.add_solid_box(root, Vector3(16.6, 0.45, 14.6), Vector3(0.0, 4.8, 0.0), wall)
 	# Green awning overhang
-	Build.put_box(root, Vector3(16.8, 0.65, 2.2), Vector3(0.0, 4.1, 7.8), green)
+	if not has_market_front:
+		Build.put_box(root, Vector3(16.8, 0.65, 2.2), Vector3(0.0, 4.1, 7.8), green)
 
-	_add_wall_with_door(root, 16.0, 4.6, 0.35, 3.2, 3.0, Vector3(0.0, 0.0, 7.0), 0.0, wall)
+	if has_market_front:
+		# Keep exact Jolt doorway colliders while skipping overlapping procedural front wall face.
+		root.add_child(Build.static_box_body(Vector3(6.4, 4.6, 0.35), Vector3(-4.8, 2.3, 7.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(6.4, 4.6, 0.35), Vector3(4.8, 2.3, 7.0), PhysicsLayers.STATIC))
+		root.add_child(Build.static_box_body(Vector3(3.2, 1.6, 0.35), Vector3(0.0, 3.8, 7.0), PhysicsLayers.STATIC))
+	else:
+		_add_wall_with_door(root, 16.0, 4.6, 0.35, 3.2, 3.0, Vector3(0.0, 0.0, 7.0), 0.0, wall)
 	Build.add_solid_box(root, Vector3(16.0, 4.6, 0.35), Vector3(0.0, 2.3, -7.0), wall)
 	Build.add_solid_box(root, Vector3(0.35, 4.6, 14.0), Vector3(-8.0, 2.3, 0.0), wall)
 	Build.add_solid_box(root, Vector3(0.35, 4.6, 14.0), Vector3(8.0, 2.3, 0.0), wall)
@@ -34,7 +50,8 @@ func _build_structure(root: Node3D) -> void:
 	# Checkout counter near entrance
 	Build.add_solid_box(root, Vector3(3.6, 1.05, 1.0), Vector3(-4.8, 0.82, 4.5), green)
 
-	_add_sign(root, "24/7 CORNER MARKET", Vector3(0.0, 4.2, 9.0), 0.0, Color(0.32, 1.0, 0.48), 0.024)
+	var sign_pos := Vector3(0.0, 3.85, 7.35) if has_market_front else Vector3(0.0, 4.2, 9.0)
+	_add_sign(root, "24/7 CORNER MARKET", sign_pos, 0.0, Color(0.32, 1.0, 0.48), 0.024)
 	_add_interior_light(root, Vector3(0.0, 4.1, 0.0), Color(1.0, 0.98, 0.92), 1.8, 16.0)
 	_add_interactable(root, Vector3(-4.8, 1.4, 3.0), "Browse 24/7 Market Counter", "shop_browse", 2.4)
 	_add_interactable(root, Vector3(-4.8, 1.4, 5.4), "Rob Cash Register", "rob_register", 2.2)

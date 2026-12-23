@@ -60,10 +60,15 @@ func _drawn(assets: Array[String], rock: bool) -> int:
 			# A tree's trunk has a plain material, its leaves a shader.
 			if rock or sm["material"] is StandardMaterial3D:
 				meshes[sm["mesh"]] = true
+				var far_m: Mesh = sm.get("far_mesh", null) as Mesh
+				if far_m != null:
+					meshes[far_m] = true
 	var n := 0
 	for node in _main.find_children("*", "MultiMeshInstance3D", true, false):
-		var mm := (node as MultiMeshInstance3D).multimesh
-		if mm != null and meshes.has(mm.mesh):
+		var mmi := node as MultiMeshInstance3D
+		var mm := mmi.multimesh
+		# Skip far LOD counterpart batches (vis_begin > 0) so near+far pairs are counted once.
+		if mm != null and meshes.has(mm.mesh) and mmi.visibility_range_begin <= 0.0:
 			n += mm.instance_count
 	return n
 
@@ -142,10 +147,15 @@ func _audit_in_sight() -> void:
 		for asset: String in groups:
 			var draw_range := INF
 			for sm: Dictionary in WorldPropAssets.get_submeshes(asset):
+				var sm_far: Mesh = sm.get("far_mesh", null) as Mesh
+				var sm_range := 0.0
 				for sib in body.get_parent().get_children():
 					var mmi := sib as MultiMeshInstance3D
-					if mmi != null and mmi.multimesh != null and mmi.multimesh.mesh == sm["mesh"] and mmi.visibility_range_end > 0.0:
-						draw_range = minf(draw_range, mmi.visibility_range_end)
+					if mmi != null and mmi.multimesh != null and mmi.visibility_range_end > 0.0:
+						if mmi.multimesh.mesh == sm["mesh"] or (sm_far != null and mmi.multimesh.mesh == sm_far):
+							sm_range = maxf(sm_range, mmi.visibility_range_end)
+				if sm_range > 0.0:
+					draw_range = minf(draw_range, sm_range)
 			var pts: PackedVector3Array = groups[asset]
 			var box := AABB(pts[0], Vector3.ZERO)
 			for p in pts:

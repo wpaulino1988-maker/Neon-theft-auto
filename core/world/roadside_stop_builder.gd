@@ -58,15 +58,16 @@ static func _batch_roadside_stop_meshes(world: BaseIslandWorld, stops_root: Node
 	var stack: Array[Node] = [stops_root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		# Staff stand-ins (NpcClerkProp) are rigged, animated people: never bake them into
-		# static MultiMesh copies.
-		if cur is NpcClerkProp:
+		# Staff stand-ins (NpcClerkProp) and LOD-ranged Coastal models: never bake into flat batches.
+		if cur is NpcClerkProp or (cur is Node and cur.has_meta(&"no_stop_batch")):
 			continue
 		for ch in cur.get_children():
 			stack.append(ch)
 		if cur is MeshInstance3D and not (cur is MultiMeshInstance3D):
 			var mi := cur as MeshInstance3D
 			if not mi.visible or mi.mesh == null:
+				continue
+			if mi.visibility_range_begin > 0.0 or mi.visibility_range_end > 0.0:
 				continue
 			if mi.mesh.get_surface_count() != 1:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -237,23 +237,38 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 		var tintable := true if is_boulder else bool(sm["tintable"])
 		var allow_shadow := (not force_no_shadow) and bool(sm["cast_shadow"])
 		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var mid := mat.get_instance_id() if mat != null else 0
-		var key := "%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(eff_cull)), cs]
-		if not _buckets.has(key):
-			_buckets[key] = {
-				"cell": cell,
+		var near_d := float(sm.get("near_dist", 0.0))
+		var far_m: Mesh = sm.get("far_mesh", null) as Mesh
+		if near_d > 0.01 and far_m != null and near_d < eff_cull:
+			var margin := minf(4.0, maxf(1.0, near_d * 0.1))
+			_push_bucket(cell, cell_sz, mesh, mat, near_d, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0, margin)
+			var far_mat: Material = _get_boulder_mat() if is_boulder else (sm.get("far_material", mat) as Material)
+			var far_tf: Transform3D = sm.get("far_local_tf", sm["local_tf"]) as Transform3D
+			_push_bucket(cell, cell_sz, far_m, far_mat, eff_cull, cs, tintable, world_tf * far_tf, tint, near_d, margin)
+		else:
+			_push_bucket(cell, cell_sz, mesh, mat, eff_cull, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0, 0.0)
+
+
+func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cull_dist: float, cs: int, tintable: bool, tf: Transform3D, tint: Color, vis_begin: float, vis_margin: float) -> void:
+	var mid := mat.get_instance_id() if mat != null else 0
+	var key := "%d_%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(vis_begin)), int(round(cull_dist)), cs]
+	if not _buckets.has(key):
+		_buckets[key] = {
+			"cell": cell,
 			"cell_sz": cell_sz,
-				"mesh": mesh,
-				"mat": mat,
-				"cull_dist": eff_cull,
-				"cast_shadow": cs,
-				"tintable": tintable,
-				"transforms": [] as Array[Transform3D],
-				"colors": [] as Array[Color],
-			}
-		var b: Dictionary = _buckets[key]
-		(b["transforms"] as Array[Transform3D]).append(world_tf * (sm["local_tf"] as Transform3D))
-		(b["colors"] as Array[Color]).append(tint if tintable else Color.WHITE)
+			"mesh": mesh,
+			"mat": mat,
+			"cull_dist": cull_dist,
+			"vis_begin": vis_begin,
+			"vis_margin": vis_margin,
+			"cast_shadow": cs,
+			"tintable": tintable,
+			"transforms": [] as Array[Transform3D],
+			"colors": [] as Array[Color],
+		}
+	var b: Dictionary = _buckets[key]
+	(b["transforms"] as Array[Transform3D]).append(tf)
+	(b["colors"] as Array[Color]).append(tint if tintable else Color.WHITE)
 
 func _ensure_driftwood_asset() -> void:
 	if _driftwood_mesh != null:
@@ -689,7 +704,14 @@ func _commit_batches() -> void:
 		mmi.multimesh = mm
 		mmi.position = origin
 		mmi.material_override = b["mat"] as Material
+		var vis_begin := float(b.get("vis_begin", 0.0))
+		var vis_margin := float(b.get("vis_margin", 0.0))
+		if vis_begin > 0.01:
+			mmi.visibility_range_begin = vis_begin
+			mmi.visibility_range_begin_margin = vis_margin
 		mmi.visibility_range_end = float(b["cull_dist"])
+		if vis_margin > 0.01 and vis_begin <= 0.01:
+			mmi.visibility_range_end_margin = vis_margin
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		mmi.cast_shadow = int(b["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
 		root.add_child(mmi)

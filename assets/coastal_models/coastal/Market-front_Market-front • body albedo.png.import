@@ -1,0 +1,43 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cptdc2xccoubh"
+path="res://.godot/imported/Market-front_Market-front • body albedo.png-d5f6581389588852846cd6966e0c1f57.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "4f830b0fad1a1e64b24656fac22a7cf1"
+}
+
+[deps]
+
+source_file="res://assets/coastal_models/coastal/Market-front_Market-front • body albedo.png"
+dest_files=["res://.godot/imported/Market-front_Market-front • body albedo.png-d5f6581389588852846cd6966e0c1f57.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

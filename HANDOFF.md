@@ -2,6 +2,20 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
+## Resume here: Coastal & Second-set model integration (2026-12-22, merged to `main`)
+
+- **Status:** Merged `feat/coastal-models-integration` (`84ca519`..`3d46dff`) into `main`. All **38 / 38 non-excluded models** (**76 GLBs**: 18 `Second-set` + 20 `Coastal`) are live via reversible `CoastalModelLibrary` (`ENABLED := true`, graceful procedural fallbacks when GLBs are absent). All 10 `Edge-of-the-World` models remain excluded (`skipped_excluded`), measured in the 48-row CSV only: [docs/coastal_models_triangle_comparison.csv](docs/coastal_models_triangle_comparison.csv).
+- **Approved Blender fixes (copies in `assets/coastal_models/`; `C:/Dev/Coastal-Models` untouched):**
+  - `Start-gantry-far.glb`: restored 12t banner backing and offset checkers/text (`710t`) to eliminate z-fighting.
+  - `Pier-section.glb` / `-far.glb`: trimmed duplicate `+Y` end pilings (`2,376n / 616f`, `-3,660t` across 10 bays).
+  - 3 beach props decimated: `Beach-umbrella` (`320n / 104f`, tintable `UmbrellaCanopy` preserved), `Lounger` (`240n / 71f`), `Lifeguard-tower` (`1,268n / 380f`, hardcoded text removed).
+  - 4 trees rebuilt (`560` island trees = **`253,130n / 109,290f`** vs `339,850` baseline, ~12 KB VRAM vs 12 MB): `Alpine-pine` (`380n / 156f`, overlapping evergreen cones), `Broadleaf-oak` (`418n / 194f`), `Curved-palm` (`556n / 240f`), `Tall-palm` (`556n / 240f`). Trunk stays `StandardMaterial3D` (`solid_scenery_audit.gd`); foliage uses opaque [shaders/foliage_palette_wind.gdshader](shaders/foliage_palette_wind.gdshader).
+  - 6 building fronts cleaned & decimated (`19` instances = **`56,499n / 19,462f`**, `-91.5%n / -86.6%f` vs raw `664,624 / 145,704`; all 18 hardcoded 3D text nodes stripped, doorways opened, duplicate interior lift/cabinet removed): `Bank-front` (`3,762n / 1,050f`), `Market-front` (`2,200n / 921f`), `Gas-station` (`3,174n / 951f`), `Car-wash` (`3,392n / 681f`, rotated `PI/2`, `y=-0.03`), `Pit-stop` (`3,124n / 1,867f`), `Speed-shop-front` (`2,399n / 645f`, open pass-through bay `z=+2..+8`). Mounted as reversible `MultiMeshInstance3D` LOD pairs preserving walk-in interiors, colliders, interactables, and per-stop `Label3D` signs.
+- **`CoastalModelLibrary` optimizations:** 6-slot cross-model SHA-256 texture dedup + default far-LOD near-material reuse (`static_mb` dropped `979.5` → **`966.8 MB`**, only `+0.3 MB` over unmodified baseline `966.5 MB`), plus `margin = 0.0` with `VISIBILITY_RANGE_FADE_DISABLED` to eliminate the Low-quality LOD dead band.
+- **Asset sync note:** Binary `.glb`/`.png` files stay gitignored per `LEAD_DEV.md`; all 76 GLBs + extracted PNGs were copied into `C:/Dev/Neon-theft-auto/assets/coastal_models/`. Run `tools\sync_assets.cmd Push` if sharing across PCs.
+- **Honest `perf_audit` note:** `tests/perf_audit.gd` counts `MeshInstance3D` only (`MultiMeshInstance3D` = `0`); real assembled totals are recorded in the CSV.
+- **Do-not-break invariants:** Keep `CoastalModelLibrary.ENABLED` reversible, `MultiMeshInstance3D` centered at instance centroid with `custom_aabb`, `margin = 0.0` on `VISIBILITY_RANGE_FADE_DISABLED` LOD pairs, `merge_within_group = false` on palette trees, `docs/coastal_models_triangle_comparison.csv.import` set to `importer="keep"`, and all lens/optic surfaces separately addressable.
+
 ## Resume here: NPC agent (2026-12-22, 22:15Z, wrapped up on Will's word)
 
 - **Last commits:** 09eaa72 notes, efec024 (UNDER check), b495431 (stuck cruiser fix), cecc6ad (grade breaks to 3). Nothing uncommitted on main.

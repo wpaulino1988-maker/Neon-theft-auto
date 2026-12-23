@@ -116,13 +116,31 @@ func _build_hull() -> void:
 	var box := BoxShape3D.new()
 	if craft_kind == "jetski":
 		box.size = Vector3(1.15, 0.85, 2.8)
-		Build.put_box(self, Vector3(1.05, 0.45, 2.6), Vector3(0, 0.22, 0), hull_mat)
-		Build.put_box(self, Vector3(0.85, 0.35, 1.4), Vector3(0, 0.55, 0.1), acc_mat)
+		var j_built := CoastalModelLibrary.build_lod_node(
+			"coastal", "Jet-ski", 60.0, VehicleVisuals.body_lod_dist(320.0, 200.0),
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		)
+		if not j_built.is_empty():
+			var jn := j_built["root"] as Node3D
+			jn.name = "HullVisual"
+			add_child(jn)
+		else:
+			Build.put_box(self, Vector3(1.05, 0.45, 2.6), Vector3(0, 0.22, 0), hull_mat)
+			Build.put_box(self, Vector3(0.85, 0.35, 1.4), Vector3(0, 0.55, 0.1), acc_mat)
 	elif craft_kind == "submarine":
 		box.size = Vector3(2.2, 1.9, 6.2)
-		Build.put_box(self, Vector3(2.0, 1.5, 5.8), Vector3(0, 0.5, 0), Build.matte(Color(0.95, 0.76, 0.12), 0.42))
-		Build.put_cyl(self, 0.65, 1.2, Vector3(0, 1.55, 0.3), Build.matte(Color(0.22, 0.25, 0.30), 0.5))
-		Build.put_box(self, Vector3(1.3, 0.7, 0.9), Vector3(0, 0.7, 2.7), glass_mat)
+		var s_built := CoastalModelLibrary.build_lod_node(
+			"coastal", "Mini-sub", 60.0, VehicleVisuals.body_lod_dist(320.0, 200.0),
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		)
+		if not s_built.is_empty():
+			var sn := s_built["root"] as Node3D
+			sn.name = "HullVisual"
+			add_child(sn)
+		else:
+			Build.put_box(self, Vector3(2.0, 1.5, 5.8), Vector3(0, 0.5, 0), Build.matte(Color(0.95, 0.76, 0.12), 0.42))
+			Build.put_cyl(self, 0.65, 1.2, Vector3(0, 1.55, 0.3), Build.matte(Color(0.22, 0.25, 0.30), 0.5))
+			Build.put_box(self, Vector3(1.3, 0.7, 0.9), Vector3(0, 0.7, 2.7), glass_mat)
 	else:
 		box.size = SPEEDBOAT_SIZE
 		var model := VehicleVisuals.instantiate_glb(SPEEDBOAT_GLB) if ResourceLoader.exists(SPEEDBOAT_GLB) else null
