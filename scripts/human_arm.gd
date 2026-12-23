@@ -12,6 +12,10 @@ const POSES := {
 	&"film": {"hand": Vector3(0.09, 0.0, 0.38), "palm": Vector3(-0.1, 0.0, -1.0), "face": Vector3(0.0, 0.08, -1.0), "elbow": Vector3(0.35, -1.0, 0.0), "curl": 0.45},
 	&"read": {"hand": Vector3(0.10, -0.25, 0.28), "palm": Vector3(-0.15, 0.55, -0.8), "face": Vector3(0.0, 0.7, -0.7), "elbow": Vector3(0.25, -1.0, -0.2), "curl": 0.45},
 	&"umbrella": {"hand": Vector3(0.17, -0.26, 0.24), "palm": Vector3(-1.0, 0.0, 0.0), "elbow": Vector3(0.2, -1.0, -0.3), "curl": 1.25},
+	# Fishing (FishingRig): the rod in the right hand, the left on the reel, both under a catch.
+	&"rod": {"hand": Vector3(0.10, -0.38, 0.27), "palm": Vector3(-1.0, 0.0, 0.1), "elbow": Vector3(0.45, -1.0, -0.4), "curl": 1.25},
+	&"reel": {"hand": Vector3(-0.02, -0.32, 0.36), "palm": Vector3(-0.9, -0.2, -0.2), "elbow": Vector3(0.6, -1.0, 0.0), "curl": 1.0},
+	&"show": {"hand": Vector3(0.20, -0.24, 0.36), "palm": Vector3(-0.35, 1.0, 0.0), "elbow": Vector3(0.6, -1.0, -0.1), "curl": 0.5},
 }
 const PALM_M := 0.085         # wrist to the middle of the palm
 const PHONE_M := 0.115

@@ -4,6 +4,10 @@ compile_audit	always	*	Every script and scene loads
 systems_audit	always	*	The game starts with modules on or off; getting in and out of all five kinds of vehicle
 boat_board_audit	area	boats	You can board a boat from where you really stand on the dock
 boat_feel_audit	area	boats	Boats turn, lift their bow and ride waves like boats
+boat_shop_audit	area	boats city	Knot My Boat: you can walk in, Steve is there, fixing and fetching boats costs what the board says
+fishing_rules_audit	area	fishing boats	The tug of war: fair for a good player, hard on a trigger holder
+fishing_audit	area	fishing boats city	Fishing off the jetty from throw to bag, and the player back in one piece
+fishing_edge_audit	area	fishing boats edge	Fishing at the edge of the world: the finds, her wall and the turtle
 dock_audit	area	boats	Holding Square docks the boat without hitting the dock
 water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far out
 edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill

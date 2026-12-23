@@ -17,6 +17,7 @@ const ACT_ROB_REGISTER: StringName = &"rob_register"
 const ACT_PIT_SERVICE: StringName = &"pit_service"
 const ACT_GAS_PUMP: StringName = &"gas_pump"
 const ACT_CAR_WASH: StringName = &"car_wash"
+const ACT_BOAT_SHOP: StringName = &"boat_shop" # Knot My Boat, handled by BoatShopModule
 
 @export var prompt_text := "Interact"
 @export var action_id := "generic"
@@ -53,7 +54,7 @@ func can_interact(_actor: Node3D) -> bool:
 	return enabled
 
 ## Actions that need someone at the counter: nothing happens while the place is closed.
-const STAFFED_ACTIONS: Array[StringName] = [ACT_ROB_REGISTER, ACT_SHOP_BROWSE, ACT_DINER_EAT, ACT_PIT_SERVICE]
+const STAFFED_ACTIONS: Array[StringName] = [ACT_ROB_REGISTER, ACT_SHOP_BROWSE, ACT_DINER_EAT, ACT_PIT_SERVICE, ACT_BOAT_SHOP]
 var _shop_kind: StringName = &""
 
 func _closed_now() -> bool:

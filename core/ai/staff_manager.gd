@@ -17,6 +17,7 @@ const ROLE_MECHANIC := &"mechanic"
 const ROLE_SERGEANT := &"desk_sergeant"
 const ROLE_OFFICER := &"precinct_officer"
 const ROLE_CLERK := &"counter_clerk"
+const ROLE_STEVE := &"boat_shop_keeper" # Just Steve at Knot My Boat, a woman of about 60 (Will, 2026-12-23)
 const ROLE_DOCK_WORKER := &"dock_worker"
 const ROLE_FISHER := &"fisherman"
 
@@ -35,7 +36,7 @@ const LINE_RANGE_M := 20.0
 ## Voice roles (docs/VOICE_NPC_CONTRACT.md) for each staff role.
 const VOICE_ROLES := {
 	ROLE_CARGO: "cargo_contact", ROLE_MECHANIC: "mechanic", ROLE_SERGEANT: "desk_sergeant",
-	ROLE_OFFICER: "precinct_officer", ROLE_CLERK: "store_clerk",
+	ROLE_OFFICER: "precinct_officer", ROLE_CLERK: "store_clerk", ROLE_STEVE: "store_clerk",
 	ROLE_DOCK_WORKER: "dock_worker", ROLE_FISHER: "fisherman",
 }
 
@@ -46,6 +47,7 @@ const LOOKS := {
 	ROLE_SERGEANT: {"kind": "guard_suit", "people": ["desk_sergeant"], "group": &"police_staff"},
 	ROLE_OFFICER: {"kind": "guard_suit", "people": PeopleCast.COPS, "group": &"police_staff"},
 	ROLE_CLERK: {"kind": "ubc", "shirt": 0xb3262e, "pants": 0x23232b, "female_chance": 0.5},
+	ROLE_STEVE: {"kind": "ubc", "shirt": 0x8d9a7c, "pants": 0x6b6350, "hat": 0xd8705c, "hair": 0xb9b4ac, "skins": [0x8d5524], "female_chance": 1.0},
 	ROLE_DOCK_WORKER: {"kind": "ubc", "shirt": 0xe8701c, "pants": 0x2a3550, "hat": 0xd9c21a, "female_chance": 0.25, "prop": "boxes"},
 	ROLE_FISHER: {"kind": "ubc", "shirt": 0x5d6b3a, "pants": 0x3b3a36, "hat": 0x2f4a5e, "female_chance": 0.3, "prop": "rod",
 		"base_motion": StaffMotions.LEAN},
@@ -162,7 +164,7 @@ func build_posts() -> void:
 			_add_post(ROLE_MECHANIC, place, near.global_position if near != null else ppos, ppos)
 		elif cat == "shop" or cat == "gas":
 			var counter := _nearest_interactable(interactables, ppos, CLERK_ACTIONS, 25.0)
-			_add_post(ROLE_CLERK, place, counter.global_position if counter != null else ppos, ppos)
+			_add_post(ROLE_STEVE if id == BoatShopModule.SHOP_ID else ROLE_CLERK, place, counter.global_position if counter != null else ppos, ppos)
 		elif cat == "police":
 			var desk := _nearest_interactable(interactables, ppos, ["precinct_desk"], 25.0)
 			_add_post(ROLE_SERGEANT, place, desk.global_position if desk != null else ppos, ppos)
@@ -230,7 +232,7 @@ static func post_kind(p: Dictionary) -> StringName:
 	var role: StringName = p.get("role", &"")
 	if role == ROLE_MECHANIC:
 		return ShopHours.SPEED_SHOP
-	if role == ROLE_CLERK:
+	if role == ROLE_CLERK or role == ROLE_STEVE:
 		return ShopHours.kind_for(str(p.get("shop_id", "")), "shop")
 	return ShopHours.ALWAYS
 
@@ -265,7 +267,7 @@ func _add_post(role: StringName, place: String, want: Vector3, anchor: Vector3, 
 		push_warning("StaffManager: no room for %s at %s" % [role, place])
 		return
 	var face := want - spot
-	if role in [ROLE_FISHER, ROLE_DOCK_WORKER]:
+	if role in [ROLE_FISHER, ROLE_DOCK_WORKER, ROLE_STEVE]:
 		face = anchor - want
 	face.y = 0.0
 	var yaw := atan2(face.x, face.z) if face.length_squared() > 0.04 else randf() * TAU

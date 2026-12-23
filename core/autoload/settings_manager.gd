@@ -43,6 +43,8 @@ var module_combat: bool = true
 var module_police: bool = true
 var module_racing: bool = true
 var module_flight_suit: bool = true
+var module_boat_shop: bool = true # Knot My Boat at the South Beach jetty
+var module_fishing: bool = true # fishing off the South Beach jetty
 # Voice chat with NPCs runs a local AI on the CPU and needs a ~1.4 GB one-time download,
 # so it is opt-in: off until the player turns it on and accepts the download.
 var module_voice_npc: bool = false
@@ -130,6 +132,8 @@ func to_dict() -> Dictionary:
 		"module_police": module_police,
 		"module_racing": module_racing,
 		"module_flight_suit": module_flight_suit,
+		"module_boat_shop": module_boat_shop,
+		"module_fishing": module_fishing,
 		"module_voice_npc": module_voice_npc,
 		"voice_models_download_accepted": voice_models_download_accepted,
 	}
@@ -183,5 +187,7 @@ func apply_dict(pd: Dictionary) -> void:
 	module_police = GraphicsPresetRules.read_bool(pd, "module_police", module_police)
 	module_racing = GraphicsPresetRules.read_bool(pd, "module_racing", module_racing)
 	module_flight_suit = GraphicsPresetRules.read_bool(pd, "module_flight_suit", module_flight_suit)
+	module_boat_shop = GraphicsPresetRules.read_bool(pd, "module_boat_shop", module_boat_shop)
+	module_fishing = GraphicsPresetRules.read_bool(pd, "module_fishing", module_fishing)
 	module_voice_npc = GraphicsPresetRules.read_bool(pd, "module_voice_npc", module_voice_npc)
 	voice_models_download_accepted = GraphicsPresetRules.read_bool(pd, "voice_models_download_accepted", voice_models_download_accepted)
