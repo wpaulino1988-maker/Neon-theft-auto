@@ -2,19 +2,17 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
-## PC agent (look and sound plan), read this first (2026-12-23)
+## Session on Will's PC, read this first (2026-12-23)
 
-- **Your job list is [docs/PC_JOBS.md](docs/PC_JOBS.md).** Its first lines say who does what now (P1 to P5 are done; the D jobs belong to "Game quality with DX12 fix"). It goes ahead of your first message where they differ.
-- P1 to P5 only look and measure: no code, art, import or settings changes. Nothing in the look changes until Will approves the plan.
-- **Results go to `C:\Dev\nta-look\<job>\` and a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. Never into `Neon-theft-auto-assets`, even though your first message says so:** `sync_assets Pull` would copy the pictures into the game.
-- **Will's model maker may have unsaved work in this folder (Edge of the World waterfall).** Never stash, reset, clean, switch branch or pull over it. If `git status` shows changes, read these files without touching the folder: `git fetch`, then `git show origin/main:HANDOFF.md` and `git show origin/main:docs/PC_JOBS.md`.
+- **Your one job is F1 in [docs/PC_JOBS.md](docs/PC_JOBS.md).** That page stands alone: read it and nothing else. It goes ahead of your first message where they differ.
+- One agent in the cloud (the lead dev) and one on the PC, no helpers (Will, 8:41 AM). The lead dev alone puts things on `main`.
 
 ## Batch 1 of the look plan is in (2026-12-23, 09:42Z, on main)
 
 - S1 (`core/world/surface_tone.gd`: real brightness for road, pavement and grass, softer shade from 5 to 7 PM), UI1 (`core/ui/neon/`: one look for all nine menu screens, the theme file is made by `tools/ui/build_theme.tscn`) and S1c (bank and car wash fronts whole on Low). Will's yes: 4:17 AM ET.
 - Proof: 60 FPS on Low at all four spots on his laptop, slowest 5% at 17.8 ms or better; every menu page walked with the keyboard in the real game; 90 tests in the cloud. Not tried yet: the menus with the PS4 pad.
 - Known: pavement right under a lamp is about 8% dimmer at night than before; S1b (brighter lamps, his yes 4:30 AM) lifts it and comes with batch 2.
-- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** Batch 2 (the city) is `docs/superpowers/patches/B2-city.patch`; Will said yes at 6:32 AM; it waits for one Low run (PC job D7), then batch 3, the cars, in the same sitting (D8, also his yes).
+- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** Will has said yes to all ten; the city passed its Low run, the rest gets one Low run together (PC job F1).
 
 ## Resume here: Edge of the World — Waterfall & Ocean Lip Overhaul (2026-12-23, on main)
 

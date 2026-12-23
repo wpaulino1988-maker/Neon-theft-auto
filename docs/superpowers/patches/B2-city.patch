@@ -7933,6 +7933,54 @@ index 0000000..0a693f9
 +
 +[node name="SidewalkLevelAudit" type="Node"]
 +script = ExtResource("1")
+diff --git a/tests/street_furniture_audit.gd b/tests/street_furniture_audit.gd
+index 6bd6850..d79e88d 100644
+--- a/tests/street_furniture_audit.gd
++++ b/tests/street_furniture_audit.gd
+@@ -481,6 +481,7 @@ func _check_wall(tag: String, p: Dictionary) -> void:
+ ## Real ground under a prop: a downward ray against terrain and static geometry (slabs, pads,
+ ## roads, plinths), skipping the props' own batch colliders. This sees the road-side carve,
+ ## and the coarse terrain mesh, which the smooth height function does not (see GroundProbe).
++## The city paving's solid floor lies among those batch colliders, so _paving_at looks for it.
+ func _surface_at(lp: Vector3) -> Dictionary:
+ 	var w := _chunk.to_global(lp)
+ 	var space := _chunk.get_world_3d().direct_space_state
+@@ -496,12 +497,34 @@ func _surface_at(lp: Vector3) -> Dictionary:
+ 				nm = "terrain"
+ 			else:
+ 				nm = str(col.name)
+-		return {"y": _chunk.to_local(hit["position"] as Vector3).y, "name": nm + " (ray)"}
++		var y := _chunk.to_local(hit["position"] as Vector3).y
++		var paved := _paving_at(w)
++		return {"y": y, "name": nm + " (ray)"} if y >= paved else {"y": paved, "name": "paving (ray)"}
+ 	# Nothing solid below: the prop is hanging over a hole or off the map. Report it, never guess.
+ 	_ray_misses += 1
+ 	return {"y": lp.y - 99.0, "name": "nothing solid (no ground below)"}
+ 
+ 
++## Top of the solid paving at a world spot (chunk-local), or -INF. The ray goes on down through
++## whatever else stands there: a paving floor is told by its thickness (DistrictPaving.FLOOR).
++func _paving_at(w: Vector3) -> float:
++	var space := _chunk.get_world_3d().direct_space_state
++	var from := w + Vector3.UP * 3.0
++	for i in 12:
++		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, w + Vector3.DOWN * 3.0, PhysicsLayers.STATIC))
++		if hit.is_empty():
++			break
++		var col := hit["collider"] as CollisionObject3D
++		var at := hit["position"] as Vector3
++		if String(col.name).begins_with("BatchCol_"):
++			var cs := col.shape_owner_get_owner(col.shape_find_owner(int(hit["shape"]))) as CollisionShape3D
++			var box := cs.shape as BoxShape3D
++			if box != null and is_equal_approx(box.size.y, DistrictPaving.FLOOR):
++				return _chunk.to_local(at).y
++		from = at + Vector3.DOWN * 0.002
++	return -INF
++
++
+ func _collect_ray_excludes() -> void:
+ 	_ray_excludes.clear()
+ 	for body in _chunk.find_children("BatchCol_*", "StaticBody3D", true, false):
 diff --git a/tests/surface_box_audit.gd b/tests/surface_box_audit.gd
 new file mode 100644
 index 0000000..c6a7f04

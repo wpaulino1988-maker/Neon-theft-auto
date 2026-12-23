@@ -1,5 +1,7 @@
 # Patches waiting to go into the game
 
+**Since 2026-12-23 noon only the ten `B*.patch` files count:** everything Will approved, one file per batch, in the order of `docs/BATCHES.md`. The PC tries them in job F1 (`docs/PC_JOBS.md`). The single patches below are what they were made from, some in older versions: don't apply those.
+
 Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-23 11:56Z. **What goes in after it, batch by batch: `docs/BATCHES.md`.** **Batch 2 is packed as one file, `B2-city.patch`** (INT1, W1, W2, S1d, S3, S4, S1b, S4b, S6, S4c, S4d and the import settings of its pictures; art in `art/b2/`). **Batch 3 is one file too, `B3-traffic.patch`** (T1, T2, T4, T3, UI3, SIGN4), on top of it. Will said yes to both at 6:32 AM; each waits for one Low run (PC jobs D7 and D8). The others apply on top, in the order of `look-plan/work/lead/stack.sh`.
 
 | Patch | What the player sees | Own tests | Will saw a picture | Low run on his PC |
