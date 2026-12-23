@@ -68,7 +68,7 @@
 - Free means the file's own page allows use in a game: CC0 first, then CC BY with credit. Nothing ripped from another game. No sign-ups, no paying.
 - Model, picture and sound files never go in Git, except our own small art that his PC has no other way to get, in `docs/superpowers/patches/art/`. Every new file has a fallback, so the cloud copy without art still runs.
 - Each stage ends with before and after pictures from the same cameras (docs/PC_JOBS.md P2) that Will judges.
-- One agent at a time changes the look of the game (see Decision 8).
+- One agent at a time changes the look of the game (see Decision 4).
 - Nothing new may load for the first time in the middle of play: every person, car and sign in the tables is loaded while the loading screen is up.
 
 ## Review focus
@@ -422,13 +422,13 @@ Will, 3:51 AM: "billboards that are digital and old school paper with some of th
 
 ### Task 4.5: something real inside the door
 
-- [ ] Rows M06 to M09 of `models.md`: tyres, tool chest, barrel and vice at the Service Bay and Speed Shop, fridge and till in the stores, brushes in the car wash. CC0 pieces first; pieces that need a Sketchfab account wait for Decision 7. Files: `prefabs/buildings/hero_auto_garage.gd`, `hero_speed_shop.gd`, `hero_roadside_stop.gd`, `hero_gun_store.gd`. Each group replaces boxes and shares one picture, at most 2 draws more per shop. Test: the clerk's place, the counter and every door stay free. Patch `SHOP1-insides.patch`.
+- [ ] Rows M06 to M09 of `models.md`: tyres, tool chest, barrel and vice at the Service Bay and Speed Shop, fridge and till in the stores, brushes in the car wash. CC0 pieces first; pieces that need a Sketchfab account wait for Decision 3. Files: `prefabs/buildings/hero_auto_garage.gd`, `hero_speed_shop.gd`, `hero_roadside_stop.gd`, `hero_gun_store.gd`. Each group replaces boxes and shares one picture, at most 2 draws more per shop. Test: the clerk's place, the counter and every door stay free. Patch `SHOP1-insides.patch`.
 
 ### Task 4.6: real names on the models
 
 Will, 3:00 AM: "any real names on models you can cover up".
 
-- [ ] Badges, lettering and number plates on the cars, planes, boats and bikes are painted over or get our own made-up badge, in the pictures of both the full car and its light copy; the originals stay untouched. List first, one line per model with a close picture of what was found. Test: every model in `assets/vehicles/vehicle_catalog.json` is on the list. The names in the menus ("BMW E36 M3") are Decision 11. Patch `SIGN4-badges.patch`, after Task 6.1, so nothing is painted twice.
+- [ ] Badges, lettering and number plates on the cars, planes, boats and bikes are painted over or get our own made-up badge, in the pictures of both the full car and its light copy; the originals stay untouched. List first, one line per model with a close picture of what was found. Test: every model in `assets/vehicles/vehicle_catalog.json` is on the list. The names in the menus ("BMW E36 M3") become parodies too (his yes: 4:17 AM). Patch `SIGN4-badges.patch`, after Task 6.1, so nothing is painted twice.
 
 ---
 
@@ -452,7 +452,7 @@ Now, from `core/autoload/graphics_preset_rules.gd`: Medium draws at 75% size wit
 
 **Files:** `core/autoload/graphics_preset_rules.gd` (`viewport_spec`, `atmosphere_spec`), `core/atmosphere/world_atmosphere.gd`, `core/vehicles/car_spec_and_mod_helper.gd` (`apply_paint_tint`), `assets/textures/buildings/interior_atlas.png` (same 4 by 4 layout), materials of Stage 1.
 
-- [ ] **Step 1: Test:** `tests/graphics_preset_audit` with this table; Ultra at 3840x2160 draws at 100% and at 1920x1080 at 150%; Low's settings are exactly today's; auto picks Low on built-in graphics, High for an RTX 3060, 4060, 5060 and faster, Medium for a 3050 and every card it doesn't know (Decision 12; today every card gets Medium, so nobody with the most used cards sees High); this replaces the audit's old checks for Medium, High and Ultra and its `EXPECTED_CHECKS`; a painted car has one paint material, shared by cars of the same colour.
+- [ ] **Step 1: Test:** `tests/graphics_preset_audit` with this table; Ultra at 3840x2160 draws at 100% and at 1920x1080 at 150%; Low's settings are exactly today's; auto picks Low on built-in graphics, High for an RTX 3060, 4060, 5060 and faster, Medium for a 3050 and every card it doesn't know (settled by the speed law; today every card gets Medium, so nobody with the most used cards sees High); this replaces the audit's old checks for Medium, High and Ultra and its `EXPECTED_CHECKS`; a painted car has one paint material, shared by cars of the same colour.
 - **Interface:** `GraphicsPresetRules.viewport_spec(quality: String, output := Vector2i(1920, 1080)) -> Dictionary`; `SettingsManager` applies it again when the window changes size (today only when the display settings change, `settings_manager.gd:81`).
 - [ ] **Step 2: Build** 5.1, 5.2, 5.3 and 5.8 as one patch, `G1-levels.patch`: they are settings, and they're judged together. Then one patch each for 5.4 to 5.7 and 5.9.
 - [ ] **Step 3: On the PC:** one Low gate run for the batch. Medium and High once each, for the estimate: Medium up to 40 ms and High up to 55 ms of graphics time on his laptop at 1080p. A reflection refresh may not hitch over 33 ms.
@@ -478,7 +478,7 @@ Moved to Task 1.6, City pieces.
 
 ### Task 6.3: props and animals (M11 to M16)
 
-- [ ] Boxes, crates, camera; containers and forklift only with a Sketchfab account (Decision 7); chicken, cow, sheep, duck, dog from Rocketbox at real size, with their sizes, clip names and bones changed in `core/ai/wildlife_manager.gd:42` (`FLEE_CLIP`, `HELD_BONES`). Test: `wildlife_pose_audit` on the PC, and every animal's height within 15% of a real one.
+- [ ] Boxes, crates, camera; containers and forklift only with a Sketchfab account (Decision 3); chicken, cow, sheep, duck, dog from Rocketbox at real size, with their sizes, clip names and bones changed in `core/ai/wildlife_manager.gd:42` (`FLEE_CLIP`, `HELD_BONES`). Test: `wildlife_pose_audit` on the PC, and every animal's height within 15% of a real one.
 - [ ] Not ours: lamps, traffic lights, benches, bins, hydrants, trees, palms, the beach set, jet ski and mini-sub belong to Will's own model maker.
 
 ---
@@ -497,12 +497,12 @@ Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and th
 
 ### Task 7.3: things that are silent today
 
-- [ ] Footsteps by ground, landing, swimming, car doors, gear changes, shop doors, five animals. Waits for Decision 3, because it's sound where there was none. Test: each ground names its own bank, no more than 12 at once, none for people further than 25 m.
+- [ ] Footsteps by ground, landing, swimming, car doors, gear changes, shop doors, five animals. Will's yes: 4:17 AM. Test: each ground names its own bank, no more than 12 at once, none for people further than 25 m.
 
 ### Task 7.4: a voice for everyone
 
 - [ ] **Clips:** PC job V1 speaks 43 lines in made-up voices, two takes each: 25 shops, six street cops, two dispatchers, desk sergeant, the hosts. Radio and loudspeaker sound are added in the cloud. Will picks. He has already picked DJ Zonk's and kept Boone Walker's.
-- [ ] **In the game,** after he has picked: 156 ready-made lines as files (about 15 MB), police lines through the radio and loudspeaker sounds that exist, 12 seconds apart as he decided. With voice chat off they play too if he says yes (Decision 4). The parody names of Task 4.3 are fixed before the last lines are spoken.
+- [ ] **In the game,** after he has picked: 156 ready-made lines as files (about 15 MB), police lines through the radio and loudspeaker sounds that exist, 12 seconds apart as he decided. With voice chat off they play too (his yes: 4:17 AM). The parody names of Task 4.3 are fixed before the last lines are spoken.
 - [ ] **Live talk:** the new small voice tool in place of today's, held to 2 processor cores, each person's own voice. Test on his PC: 60 FPS on Low with someone talking.
 
 ---
@@ -545,7 +545,7 @@ Will said yes to all three (3:58 to 4:14 AM). Details with numbers: `look-plan/b
 | ambientcg.com, polyhaven.com | CC0 | ground, walls, roofs, garage and street props | PC jobs A2, A3; more once the picture is approved |
 | github.com/microsoft/Microsoft-Rocketbox | MIT, notice kept in the credits | people, cops, movement, farm animals | cloud |
 | freesound.org, bigsoundbank.com, National Park Service | CC0, public domain, a few with credit | sounds | PC job SND-A, no account |
-| sketchfab.com | CC BY, credit in the game | fridge, forklift, container, cat | only if Will opens a free account (Decision 7) |
+| sketchfab.com | CC BY, credit in the game | fridge, forklift, container, cat | only if Will opens a free account (Decision 3) |
 | svs.gsfc.nasa.gov | free, no NASA logo | the moon | PC, small |
 | Made by us | ours | signs, menus, badge, uniform, light cars, car wash brushes | cloud |
 
@@ -555,17 +555,12 @@ Rules when fetching: read the licence on the file's own page that day, save page
 
 ## Decisions for Will
 
-Each with my pick. Nothing waits on them except where it says so.
+**Answered, "Yes to all", 4:17 AM:** the new menus go in; brighter ground and softer evening shade go in (Task 1.1, patch S1 as in its picture); sounds for silent things: footsteps, car doors, gear changes, swimming, animals (7.3); people can be heard with voice chat off (7.4, the voice download stays opt-in); a real burnout with smoke, which changes how cars pull away (`T5-burnout.patch`, he drives it before it's called finished); copy the 403 art files that exist only on his PC to his Drive; funny car names in the menus in place of real brands (`UI3-car-names.patch`). Settled by the speed law: new players with an RTX 3060, 4060 or 5060 start on High.
 
-1. **Stages 5 and 6:** the richer light, glass and paint for the Steam cards, and the repaired cars, props and animals. Pick: yes.
-2. **Brighter ground, softer evening shade, street lamps from about 5:45 PM** (Task 1.1, picture ready). Pick: yes.
-3. **Sound for things that are silent today:** footsteps, car doors, gear changes, swimming, five animals (Task 7.3). Pick: yes.
-4. **Spoken lines with voice chat off too** (Task 7.4). Pick: yes.
-5. **A real burnout with smoke.** The wheels spin at 2 to 4 m/s on the spot today and a real one is 10 to 20. It changes how cars pull away. Pick: yes, as a separate change he drives before it stays.
-6. **Believable offices behind the tower glass** (Task 5.4). Clay roofs are settled by the Palm Beach look. Pick: yes.
-7. **A free Sketchfab account** for four or five better props. Only he can open it. Pick: later.
-8. **One agent at a time on the look of the game.** Tonight three tools change it: our helpers, the speed session and Antigravity. Pick: after the waterfall, everything goes through the lead dev's order.
-9. **The body you play as.** Its source and licence were never written down. Pick: a new body before anyone else plays.
-10. **Copy the 403 art files that exist only on his PC to his Drive.** Pick: yes.
-11. **Car names in the menus:** keep the real ones or make them parodies like the signs? The badges on the models are covered either way. For a private game both are fine; for sharing it, parodies are safer. Pick: parodies before anyone else plays.
-12. **New players with an RTX 3060, 4060 or 5060 start on High** instead of Medium (Task 5.1). Pick: yes.
+**Still open,** each with my pick. Nothing waits on them except where it says so.
+
+1. **Stages 5 and 6:** the richer light, glass and paint for the Steam cards, believable offices behind the tower glass, and the repaired cars, props and animals. Pick: yes.
+2. **Night lamps and wet kerbs** (patch S1b, picture ready): lamps 30 instead of 22, headlights 18 instead of 13. Pick: yes.
+3. **A free Sketchfab account** for four or five better props. Only he can open it. Pick: later.
+4. **One agent at a time on the look of the game.** Pick: everything goes through the lead dev's order.
+5. **The body you play as.** Its source and licence were never written down. Pick: a new body before anyone else plays.
