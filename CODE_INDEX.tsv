@@ -224,7 +224,7 @@ tests/demo/vehicles.gd	-	RefCounted	497	-	-	visual_forward:37,indexed_models:69,
 tests/demo_chase_audit.gd	-	Node3D	233	-	-	_check:22,_ready:29,_drive:59,_route:142,_nearest_node:155,_shortest:167,_length:218,_cum:224
 tests/demo_escape_audit.gd	-	Node3D	299	-	-	_check:23,_ready:30,_car_at:153,_wait_clear:166,_hidden_spot:179,_wash_interactable:193,_route:208,_nearest_node:221,_shortest:233,_length:284,_cum:290
 tests/demo_slice_audit.gd	-	Node	151	-	-	_check:13,_ready:20,_profile_cash:140,_purge:145
-tests/demo_wanted_audit.gd	-	Node3D	108	-	-	_check:15,_ready:22
+tests/demo_wanted_audit.gd	-	Node3D	137	-	-	_check:16,_ready:23,_walker_spots:122
 tests/district_streaming_audit.gd	-	Node3D	313	-	-	_check:19,_ready:26,_audit_street_builder_and_chunk_streaming:69,_make_prop_site:177,_step_district_props:195,_audit_district_props_streaming:200
 tests/dock_audit.gd	-	Node3D	171	-	-	_check:16,_boat:23,_tick:36,_half_beam:45,_dock:50,_ready:68
 tests/drive_feel_audit.gd	-	Node3D	197	-	-	_check:22,_box:29,_spawn:44,_fwd:52,_tick:58,_ready:70,_drive_one:86
@@ -245,7 +245,7 @@ tests/mesh_merge_audit.gd	-	Node3D	97	-	-	_check:25,_ready:32,_stats:65
 tests/model_check.gd	-	Node3D	174	-	-	_ready:13,_find:23,_check_all:31,_bad:43,_note:48,_source:54,_check_model:70,_photograph:134
 tests/movement_audit.gd	-	Node	486	-	-	_on_crime_committed:14,_ready:22,_spawn_test_ped:150,_audit_gate1_car_kill_and_speed:161,_audit_gate1_high_speed_anti_tunnel:193,_audit_gate1_bike_wobble_slow:221,_audit_gate1_parked_car_steering:254,_audit_gate1_low_speed_bump:280,_audit_gate1_ai_traffic_brakes_and_close_dive:308,_audit_gate1_player_on_foot_knockdown:348,_audit_gate1_wanted_witness_rules:387,_audit_gate1_pool_respawn_hygiene:446
 tests/natural_world_audit.gd	-	Node	28	-	-	_ready:4
-tests/npc_perf_audit.gd	-	Node3D	106	-	-	_check:19,_ready:26,_sample:87,_avg:96,_pct:103
+tests/npc_perf_audit.gd	-	Node3D	148	-	-	_check:42,_ready:49,_sample:128,_avg:138,_pct:145
 tests/ped_hold_audit.gd	-	Node3D	112	-	-	_check:12,_ready:19,_pose:31,_check_stance:39,_person:53
 tests/pedestrian_bark_audit.gd	-	Node3D	146	-	-	_check:23,_ready:30
 tests/pedestrian_crossing_audit.gd	-	Node3D	379	-	-	_check:20,_run:27,_ready:34,_traffic_part:45,_hold_green:155,_car_toward:161,_turn_plan:181,_nose_gap:196,_walker_part:208,_spawn_near:361
@@ -285,7 +285,7 @@ tests/traffic_blocked_audit.gd	-	Node3D	186	-	-	_check:18,_box:25,_car:39,_lane_
 tests/traffic_night_audit.gd	-	Node3D	71	-	-	_check:14,_ready:21
 tests/traffic_parked_audit.gd	-	Node3D	87	-	-	_check:16,_ready:23,_lateral:78,_kerb_side:83
 tests/traffic_temperament_audit.gd	-	Node3D	211	-	-	_check:19,_run:26,_ready:33,_car_on:83,_hold_phase:102,_honks:109,_swerve:145,_flee:172
-tests/transitions_audit.gd	-	Node3D	263	-	-	_check:26,_box:33,_frame:48,_frames:58,_overlapping:64,_ground_hit:75,_drop:80,_spawn:85,_trial:91,_ready:119
+tests/transitions_audit.gd	-	Node3D	266	-	-	_check:26,_box:33,_frame:48,_frames:58,_overlapping:64,_ground_hit:75,_drop:80,_spawn:85,_trial:91,_ready:119
 tests/vehicle_audio_audit.gd	-	Node	161	-	-	_check:37,_ready:44,_profile_for:58,_check_catalog_profiles:77,_check_turbo_rules:102,_check_audio_manager:126,_check_recordings:150
 tests/vehicle_edge_audit.gd	-	Node3D	457	-	-	_check:19,_box:26,_frames:41,_dummy:46,_seat:53,_unseat_watch:60,_reset_player:65,_ready:76,_car_into_sea:134,_shallow_and_wading:170,_boxed_in:201,_bike_into_sea:216,_boat:233,_drive_boat:244,_boats_aground:253,_swim_to_boat:299,_plane:319,_fly:334,_planes:348,_jump_out_mid_air:419,_helicopter_into_sea:440
 tests/vehicle_exit_audit.gd	-	Node3D	107	-	-	_check:14,_box:21,_ground_drop:35,_exit_from:41,_ready:54
@@ -301,6 +301,6 @@ tests/wildlife_audio_audit.gd	-	Node3D	181	-	-	_check:35,_ready:42,_audit_wildli
 tests/wildlife_pose_audit.gd	-	Node3D	100	-	-	_check:19,_ready:26,_check_pose:62,_height_range:69
 tests/witness_memory_audit.gd	-	Node3D	245	-	-	_check:20,_run:27,_ready:34,_ped:75,_clear_peds:88,_pure_checks:95,_keep_away:120,_callers:145,_aim_and_bump:215,_staff_duck:233
 tests/world_audio_audit.gd	-	Node3D	293	-	-	_check:26,_ready:33,_audit_procedural_synth:52,_make_3d_voice:73,_audit_spatial_voice_limiter:81,_audit_audio_bus_bootstrap:152,_make_box:176,_audit_surface_tire_audio:190,_audit_reverb_zone_controller:247
-tests/world_collision_audit.gd	-	Node	124	-	-	_ready:5,_audit_fleet:72
+tests/world_collision_audit.gd	-	Node	137	-	-	_ready:5,_audit_fleet:72,_expects_hull_model:129
 tests/wreck_tow_audit.gd	-	Node	133	-	-	_check:33,_car:40,_gone:48,_run:52,_ready:57
 ui/neon_radar.gd	NeonRadar	Control	177	-	-	_ready:21,_draw_backdrop:33,_resolve_nodes:39,_process:51,_world_to_radar:61,_draw:76
