@@ -1,7 +1,6 @@
 # Edge of the World: design
 
-Status: approved by Will and built, 2026-12-22. Will hasn't played it, and the frame rate at the lip
-has not been measured.
+Status: approved by Will and built, 2026-12-22. Will hasn't played it. At the lip it runs at 60 FPS on Medium.
 
 ## What and why
 

@@ -10,7 +10,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - **Do not break:** the game loads only `edge_set`. The originals are dozens of small meshes each and gave 518 `VkResult -10` errors on Medium (on Vulkan, before the move to Direct3D 12). A save made in mid-fall must put the player on the jetty. The water within 20 m of the bait shop has no current (`EdgeScenery.at_shop`), or it carries your boat off while you visit. Fast travel asks `EdgeModule.blocks_travel()` first.
 - **Triangles:** `EdgeScenery` switches off what the camera can't see, and all of it at street level within 100 m of the plaza (`perf_audit` counts every mesh that is on).
 - **Memory:** `perf_audit` measures about 990 MB of static memory with everything in. Will raised its limit from 1,000 MB to 3,000 MB (2026-12-22): the laptop has 32 GB.
-- **No triangle or model-count limits any more (Will, 2026-12-22):** frame rate decides, with `fps_gate`. `perf_audit` still prints both: 1,471,757 triangles, 1,148,118 of them vehicles, in 1,373 meshes. For comparison, Epic asks Fortnite creators to keep a large vehicle to 9,000 vertices. `fps_gate` measures downtown, midtown, the Estates and the edge of the world (the bait shop's deck, looking along the waterfall; skipped without the model files). The edge spot has only been checked without a window: no real frame rate yet.
+- **No triangle or model-count limits any more (Will, 2026-12-22):** frame rate decides, with `fps_gate`. `perf_audit` still prints both: 1,471,757 triangles, 1,148,118 of them vehicles, in 1,373 meshes. For comparison, Epic asks Fortnite creators to keep a large vehicle to 9,000 vertices. `fps_gate` measures downtown, midtown, the Estates and the edge of the world (the bait shop's deck, looking along the waterfall; skipped without the model files). **First run with everything in (2026-12-22, `7808a30`, Medium, 1600x900, calm): PASS.** Downtown 59.7 FPS (p95 18.59 ms), midtown 59.9 (17.95), Estates 60.0 (17.75), edge 60.0 (17.99); GPU 11.3, 10.5, 10.5 and 7.9 ms; no graphics errors. Something outside the game held it at 60 FPS although V-Sync was off, so the spare speed is unknown.
 - **Checked:** `edge_of_world_audit`, `perf_audit`, `check.cmd` and the boat, dock, camera, save and police-on-water audits; all three falls filmed in the real window on Low by day and night and on Medium by day. Filmed again on Direct3D 12 on Medium by day (all three falls): 0 graphics errors.
 - **Fixed after a ten-helper review:**
   - A save far out at sea (or at the shop) now loads on the jetty, not swimming without the boat.
@@ -23,7 +23,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
   - The bill is centred.
   - The fishing rod is back when its model file is missing.
 - **Known, left alone:** the sandbox trawler (22 m) sinks its bow and clips the waterfall at the lip.
-- **Not checked:** frame rate at the lip and in the fall (the laptop was busy), and Will hasn't played it. `assets/props_world/edge_of_world/` was a first import, now out of Git; its files are only in `C:\Dev\nta-edge` and nothing uses them.
+- **Not checked:** frame rate during the fall itself (stars and turtle), on Low, or in a police chase, and Will hasn't played it. `assets/props_world/edge_of_world/` was a first import, now out of Git; its files are only in `C:\Dev\nta-edge` and nothing uses them.
 
 ## Where the coastal, street and edge models came from (2026-12-22)
 

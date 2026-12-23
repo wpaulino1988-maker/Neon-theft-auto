@@ -114,6 +114,6 @@ All of these are on main. Each stays here until Will confirms that it works.
 | Police reactions, roadblocks, box-in, PIT, search | Awaiting his drive |
 | Weather performance patch | Awaiting a GPU measurement |
 | NPC behavior plan: crossings, routines and shop hours, witnesses, drivers, walker lines, personal space | Built 2026-12-22 with his picks 1-8. Awaiting his corner test (HANDOFF.md section 6, item 10) and an FPS gate |
-| Edge of the World (his idea) | Built 2026-12-22. Awaiting his play (HANDOFF.md section 6, item 15) and a frame-rate check at the lip |
+| Edge of the World (Will's idea) | Built 2026-12-22. Awaiting Will's play (HANDOFF.md section 6, item 15) |
 | Fish turning ripples (his idea) | Not started |
 | His Gemini chat for the lead dev | Not read: the share link could not be opened. Paste the text or save it as a file |

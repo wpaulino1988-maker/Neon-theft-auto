@@ -98,7 +98,7 @@ After Will's playtest: the model order above, then the remaining gameplay milest
 | 08 | Police and world reactions | **Part built**: witnesses, search, roadblocks, box-in and PIT; reactions with memory is Task 3.3 | Witness reports, escalation, pursuit, last-known-position search, roadblocks, loss of sight and de-escalation |
 | V1 | Voice NPCs, radio and staff (Will's bundles) | **On main, awaiting PC** | Voice bundle with Will's four changes `93c34ec`, v3 `21684a9`, 6-station radio `d1c45a1`, staff `ca59ff5`; audits voice 75, radio 23, staff 29, police_pursuit 21 |
 | W1 | Weather performance (Will's patch) | **On main, awaiting PC** | `9751aef`, weather_perf 21; GPU gain needs the PC |
-| E1 | Edge of the World: the sea ends in a waterfall, three falls by speed, a rescue bill (Will's idea) | **Built** (2026-12-22), awaiting Will's play | `edge_of_world_audit`; frame rate at the lip not measured |
+| E1 | Edge of the World: the sea ends in a waterfall, three falls by speed, a rescue bill (Will's idea) | **Built** (2026-12-22), awaiting Will's play | `edge_of_world_audit`; 60 FPS at the lip on Medium |
 | 09 | Environment | Pending | Smooth weather transitions, wet materials and sound, wildlife, day/night routines and persistent consequences |
 | 10 | Integrated gameplay | Pending | Complete the playtest above, including economy, jobs, pursuit and garage progression |
 
