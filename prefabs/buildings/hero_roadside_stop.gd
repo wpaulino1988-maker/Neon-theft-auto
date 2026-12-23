@@ -189,8 +189,9 @@ func _build_robbable_store(root: Node3D) -> void:
 	Build.add_solid_box(root, Vector3(0.35, 4.4, 10.0), Vector3(-6.5, 2.48, -2.0), wall)
 	Build.add_solid_box(root, Vector3(0.35, 4.4, 10.0), Vector3(6.5, 2.48, -2.0), wall)
 
-	for ax: float in [-3.4, 0.6, 3.8]:
-		Build.add_solid_box(root, Vector3(1.0, 1.85, 4.8), Vector3(ax, 1.2, -1.2), shelf)
+	if not ShopFittings.furnish(root, &"pawn_shop" if poi_id == "stop_store_pawn" else &"corner_store", 0.28):
+		for ax: float in [-3.4, 0.6, 3.8]:
+			Build.add_solid_box(root, Vector3(1.0, 1.85, 4.8), Vector3(ax, 1.2, -1.2), shelf)
 	Build.add_solid_box(root, Vector3(3.8, 1.05, 1.0), Vector3(0.0, 0.8, -5.2), counter)
 
 	var clerk := NpcClerkProp.new()
@@ -223,8 +224,10 @@ func _build_pit_stop(root: Node3D) -> void:
 		Build.add_solid_box(root, Vector3(0.38, 4.5, 9.0), Vector3(7.5, 2.5, -2.5), wall)
 
 	# Tire stacks (z=-5.4/-3.8, clear of Pit-stop built-in tyres at z=-0.59..0.35) & tool bench
-	for tz: float in [-5.4, -3.8]:
-		Build.put_cyl(root, 0.55, 1.35, Vector3(-5.8, 0.95, tz), tire)
+	var furnished := ShopFittings.furnish(root, &"service_bay", 0.12)
+	if not furnished:
+		for tz: float in [-5.4, -3.8]:
+			Build.put_cyl(root, 0.55, 1.35, Vector3(-5.8, 0.95, tz), tire)
 	if CoastalModelLibrary.has_model("second_set", "Tool-cabinet"):
 		root.add_child(Build.static_box_body(Vector3(1.57, 1.85, 0.79), Vector3(4.5, 1.045, -6.1), PhysicsLayers.STATIC))
 		var cab_sep := {
@@ -245,7 +248,8 @@ func _build_pit_stop(root: Node3D) -> void:
 			root.add_child(tn)
 	else:
 		Build.add_solid_box(root, Vector3(3.4, 1.0, 0.9), Vector3(4.5, 0.78, -6.1), red_box)
-	Build.add_solid_box(root, Vector3(1.2, 2.1, 0.9), Vector3(-2.5, 1.33, -6.1), Build.matte(Color(0.16, 0.48, 0.85), 0.5))
+	if not furnished:
+		Build.add_solid_box(root, Vector3(1.2, 2.1, 0.9), Vector3(-2.5, 1.33, -6.1), Build.matte(Color(0.16, 0.48, 0.85), 0.5))
 
 	_add_interactable(root, Vector3(-2.5, 1.3, -4.8), "Vending & First-Aid (Restore Health)", "heal", 2.2)
 	_add_interactable(root, Vector3(0.0, 1.3, 3.2), "Highway Pit Stop — Full Repair", "pit_service", 4.8)

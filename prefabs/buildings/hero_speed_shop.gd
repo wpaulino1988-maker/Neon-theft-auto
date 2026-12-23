@@ -74,14 +74,17 @@ func _build_structure(root: Node3D) -> void:
 		Build.put_box(root, Vector3(22.4, 0.26, 0.72), Vector3(0.0, 4.45, 8.38), fascia)
 		Build.put_box(root, Vector3(14.8, 0.10, 0.14), Vector3(0.0, 4.34, 8.76), trim)
 	Build.add_solid_box(root, Vector3(1.5, 0.55, 1.5), Vector3(-9.6, 0.28, 9.2), fascia)
-	if ResourceLoader.exists("res://assets/props_world/coastal_bush.glb"):
-		var bush := (load("res://assets/props_world/coastal_bush.glb") as PackedScene).instantiate() as Node3D
+	var bush_scene := load("res://assets/props_world/coastal_bush.glb") as PackedScene if ResourceLoader.exists("res://assets/props_world/coastal_bush.glb") else null
+	if bush_scene != null: # a copy without the art knows the file's name but can't open it
+		var bush := bush_scene.instantiate() as Node3D
 		if bush != null:
 			WorldPropAssets.apply_materials_to_node(bush)
 			bush.position = Vector3(-9.6, 0.50, 9.2)
 			bush.scale = Vector3.ONE * 0.65
 			root.add_child(bush)
 
+	if ShopFittings.furnish(root, &"garage", 0.30):
+		Build.put_box(root, Vector3(21.5, 0.06, 10.0 if has_speed_front else 15.5), Vector3(0.0, 5.44, -3.0 if has_speed_front else 0.0), steel) # a ceiling: the glowing band ran right through the room
 	# Hydraulic lift posts
 	if CoastalModelLibrary.has_model("second_set", "Hydraulic-lift"):
 		root.add_child(Build.static_box_body(Vector3(0.35, 3.8, 0.35), Vector3(-6.2, 2.0, -1.0), PhysicsLayers.STATIC))
@@ -134,7 +137,7 @@ func _set_near_details_active(active: bool) -> void:
 	mech.rotation.y = -0.35
 	_near_root.add_child(mech)
 	# Wall tire display rack (lightweight 1-pack wheel)
-	var wm := VehicleVisuals.instantiate_glb("res://assets/vehicles/wheels/pack/wheel_05.glb")
+	var wm: Node3D = null if ShopFittings.has(&"garage") else VehicleVisuals.instantiate_glb("res://assets/vehicles/wheels/pack/wheel_05.glb")
 	if wm != null:
 		wm.position = Vector3(-7.5, 2.2, -7.4)
 		wm.scale = Vector3.ONE * 0.85

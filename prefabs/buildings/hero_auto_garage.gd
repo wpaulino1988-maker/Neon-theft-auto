@@ -74,6 +74,10 @@ func _build_structure(root: Node3D) -> void:
 		Build.add_solid_box(root, Vector3(0.35, 3.8, 0.35), Vector3(-2.2, 2.0, -1.0), accent)
 		Build.put_box(root, Vector3(4.2, 0.18, 0.35), Vector3(-4.2, 3.8, -1.0), steel)
 
+	if ShopFittings.furnish(root, &"garage", 0.30):
+		Build.put_box(root, Vector3(21.5, 0.06, 10.0 if has_speed_front else 15.5), Vector3(0.0, 5.44, -3.0 if has_speed_front else 0.0), steel) # a ceiling: the painted band ran right through the room
+	else:
+		Build.add_solid_box(root, Vector3(2.4, 2.2, 0.8), Vector3(-8.5, 1.4, -7.1), steel)
 	# Tool cabinets & workbench along back wall
 	if CoastalModelLibrary.has_model("second_set", "Tool-cabinet"):
 		root.add_child(Build.static_box_body(Vector3(1.57, 1.85, 0.79), Vector3(4.5, 1.225, -7.1), PhysicsLayers.STATIC))
@@ -94,7 +98,6 @@ func _build_structure(root: Node3D) -> void:
 			root.add_child(tn)
 	else:
 		Build.add_solid_box(root, Vector3(6.0, 1.0, 0.9), Vector3(4.5, 0.8, -7.1), red_tool)
-	Build.add_solid_box(root, Vector3(2.4, 2.2, 0.8), Vector3(-8.5, 1.4, -7.1), steel)
 
 	var sign_pos := Vector3(0.0, 5.85, 8.28) if has_speed_front else Vector3(0.0, 5.4, 8.32)
 	SignKit.mount(root, "hiccups", sign_pos)
