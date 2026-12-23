@@ -19,7 +19,8 @@
 - 2:31 AM, to the outline: "Dx 12 work goes in for sure, 4. Definitely 5. Yes we need more traffic and parked cars if possible." 4 is streets and walls, 5 is traffic. So stages 1 and 2 may be built now. He has since said yes to stages 3, 4 and 7 (table below); stages 5 and 6 wait for his yes (Decision 1).
 - 3:48 AM, on the first shop fronts: "I like the shop fronts but I feel like you can do better, think palm beach and south beach with Manhattan as the main urban area". That is the look of the whole city now (next section).
 - 3:51 AM: "Also make the stores have road signs. Also billboards that are digital and old school paper with some of the paper ones older and weathered need added. At the beach I want NPCs to act like they are at the beach. We need to figure swimming animations as well."
-- Standing: "No do not want to add anything else to the game just improving what we have". The four things of 3:51 AM are his own exceptions.
+- 3:55 AM: "we need to make a shop where boats are call it a boat and tackle. Also fishing would be kinda fun and funny at the shop at the edge of the world. Or maybe make a better name".
+- Standing: "No do not want to add anything else to the game just improving what we have". The things of 3:51 and 3:55 AM are his own exceptions.
 
 ## The city's look (Will, 2026-12-23, 3:48 AM)
 
@@ -96,6 +97,7 @@ What is most likely to go wrong for a player, though no old test would catch it:
 | 5 | Contact shading, glow, offices behind the glass, car paint, street reflections, a sharper picture | Uses the room the target cards have; Low only gets what costs nothing | Waits for this plan's yes |
 | 6 | Four damaged cars repaired, roof units, props, animals | Fewer draws for the cars | Waits for this plan's yes |
 | 7 | Real recordings everywhere, a voice for everyone | None expected | Sounds and voice clips approved |
+| 8 | A boat and tackle shop at the jetty; fishing at the edge of the world | One building, nothing runs when nobody is near | He asked for it at 3:55 AM; he sees a one page plan first |
 
 Stages 1 and 2 are first because Will picked them. They are also a good start for speed on Low: cars are the heaviest thing on the street. The new wall shader hardly matters for speed: the PC measured the old way of reading pictures at only about 0.25 ms Downtown. It stays because it is what makes slab joints, dirt and deep windows possible.
 
@@ -505,10 +507,28 @@ Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and th
 
 ---
 
+## Stage 8: a boat and tackle shop, and fishing
+
+Will, 3:55 AM: "we need to make a shop where boats are call it a boat and tackle. Also fishing would be kinda fun and funny at the shop at the edge of the world", then "Or maybe make a better name". Builder: the Boat and tackle shop helper (`look-plan/boat-shop.md`). It comes after streets, people and signs, because it uses their walls, workers and signs.
+
+### Task 8.1: the shop at the South Beach jetty
+
+**Files:** create `prefabs/buildings/hero_boat_shop.gd` on `hero_building_base.gd`; modify `core/world/base_island_world.gd` (placed beside `core/world/south_beach_jetty.gd`), `ShopCast`, the sign list. Test `tests/boat_shop_audit.gd`, `.tscn`.
+
+- [ ] **Step 1: One page for Will:** what he can do there, where it stands, a picture, the name he chose. His yes comes before the inside is built.
+- [ ] **Step 2: Test:** berths, pier, demo end (475, 743), road and the beach's water's edge stay free; the door can be reached on foot and from a boat's berth; the worker has their own body and voice; everything it sells works through systems the game has (boats, repair, colour), with the same prices and no new money; a save made inside loads inside; at most 12 draws seen from the jetty.
+- [ ] **Step 3:** outside first, in South Beach's look with its own road sign, picture for Will, then the inside. Patch `BOAT1-shop.patch`.
+
+### Task 8.2: fishing at the edge of the world
+
+- [ ] Waits for two things: Will's yes to the one page plan, and Antigravity's "ready" for the waterfall, because the shop there is its area. The plan says how it plays with the controller, what can be caught and what's funny about it, how it ends when a boat, a cop or the current comes, and which movements and sounds it needs. Then its own steps are written here. Patch `FISH1-fishing.patch`.
+
+---
+
 ## How it goes into the game
 
 1. The PC's own two commits go up first, once Will says the waterfall is ready (`1cc1280` waterfall, `a65b6bf` trees, wet roads, police loading).
-2. Then the patches, in this order, each its own commit: S1 (with S1b and S1c), S3, S4, S6, S7, T1 with T2, T4, T3, SND1, SND2, SND3, SND5, COP1, P1, BEACH1, SWIM1, P2, P3, UI1, SIGN1, SIGN2, SIGN3, SHOP1, S2, S5, G1, the repaired cars, SIGN4, the rest of Stages 5 and 6. `docs/superpowers/patches/README.md` has the state of each.
+2. Then the patches, in this order, each its own commit: S1 (with S1b and S1c), S3, S4, S6, S7, T1 with T2, T4, T3, SND1, SND2, SND3, SND5, COP1, P1, BEACH1, SWIM1, P2, P3, UI1, SIGN1, SIGN2, SIGN3, SHOP1, S2, S5, G1, the repaired cars, SIGN4, BOAT1, the rest of Stages 5 and 6, FISH1. `docs/superpowers/patches/README.md` has the state of each.
 3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the Low speed run of its batch, and Will's yes to the picture.
 4. The lead dev stacks all patches on a fresh copy every time one is added and runs the checks on the whole pile, so they never meet for the first time on `main`.
 5. One stage a day at most reaches `main`, so if something feels wrong to Will we know which.
@@ -546,3 +566,4 @@ Each with my pick. Nothing waits on them except where it says so.
 10. **Copy the 403 art files that exist only on his PC to his Drive.** Pick: yes.
 11. **Car names in the menus:** keep the real ones or make them parodies like the signs? The badges on the models are covered either way. For a private game both are fine; for sharing it, parodies are safer. Pick: parodies before anyone else plays.
 12. **New players with an RTX 3060, 4060 or 5060 start on High** instead of Medium (Task 5.1). Pick: yes.
+13. **The boat and tackle shop:** its name, and a yes to its one page plan when that is there. Fishing starts after it.
