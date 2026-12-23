@@ -226,6 +226,10 @@ func _check_on_the_road() -> void:
 		d._step_awareness()
 		if i % 10 == 0:
 			await get_tree().process_frame
+	var since := Time.get_ticks_msec() # a model still being read is let go once it has been read: a slow disk may take a moment
+	while not TrafficCarLibrary.warming().is_empty() and Time.get_ticks_msec() - since < 5000:
+		await get_tree().process_frame
+		d._step_awareness()
 	_check(TrafficCarLibrary.warming().is_empty(), "and walking off lets go of it")
 	TrafficCarLibrary.warm_paths_for_test = {}
 	GameSession.active_pawn = pawn_was

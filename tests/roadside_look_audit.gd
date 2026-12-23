@@ -74,14 +74,16 @@ func _ready() -> void:
 	var front := 0
 	var back := 0
 	var named := false
-	for n in wash.find_children("Sign_wash*", "MeshInstance3D", true, false):
+	for n in wash.find_children("*", "MeshInstance3D", true, false): # not by name: the engine renames the second of two
 		var mi := n as MeshInstance3D
+		if mi.mesh != SignKit.mesh_for("wash"):
+			continue
 		var facing := mi.basis * Vector3.BACK # a sign reads from +Z
 		if mi.position.z > 3.0 and facing.z > 0.9:
 			front += 1
 		if mi.position.z < -3.0 and facing.z < -0.9:
 			back += 1
-		named = named or mi.mesh == SignKit.mesh_for("wash")
+		named = true
 	_check(front >= 1 and back >= 1, "the car wash has a sign on both long sides (front %d, back %d)" % [front, back])
 	_check(named, "the car wash's own name is on a sign")
 	var stripes := 0

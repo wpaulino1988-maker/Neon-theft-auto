@@ -136,7 +136,7 @@ static func _is_descendant_of_any(node: Node, protected_nodes: Array[Node]) -> b
 
 
 static func _should_cull_body_label(label: String, model_id: String, allow_rotor_cull: bool) -> bool:
-	if label.is_empty():
+	if label.is_empty() or label == VehicleBadges.OURS: # our plates and names stand where the real ones were
 		return false
 	if BODY_LOW_CULL_MAT_PREFIXES.has(model_id):
 		if _matches_prefix_list(label, BODY_LOW_CULL_MAT_PREFIXES[model_id] as Array):

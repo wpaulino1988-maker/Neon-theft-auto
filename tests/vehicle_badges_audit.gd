@@ -4,7 +4,7 @@ extends Node3D
 ## runs without art on a small stand-in; with the art every model in the table is looked at.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 46
+const EXPECTED_CHECKS := 48
 const TABLE_PATH := "res://assets/vehicles/badges/vehicle_badges.json"
 const REAL_CAR := "res://assets/vehicles/cars/audi_r8_v10/body.glb"
 const ID := "cars/test_car"
@@ -25,6 +25,7 @@ func _ready() -> void:
 	_check_switch()
 	_check_dress()
 	_check_paint()
+	_check_low()
 	VehicleBadges.back_from_test()
 	_check_table()
 	_check_models()
@@ -105,6 +106,28 @@ func _check_paint() -> void:
 	var mi := car.get_child(0) as MeshInstance3D
 	_check(mi.get_active_material(_surface(mi.mesh, "own_badges")) == mi.mesh.surface_get_material(_surface(mi.mesh, "own_badges")), "a car painted all over keeps its badges' colours")
 	_check(mi.get_active_material(_surface(mi.mesh, "paint")) != mi.mesh.surface_get_material(_surface(mi.mesh, "paint")), "while its paint changes")
+	car.free()
+
+
+## Low leaves small parts out by name, and a name with "badge" in it is on that list. So on Will's laptop
+## the full Hilux and E30 had neither names nor plates (F1, 2026-12-23).
+func _check_low() -> void:
+	_use_stand_in()
+	var car := _model()
+	VehicleBadges.dress(car, PATH)
+	var mi := car.get_child(0) as MeshInstance3D
+	for part: String in ["seat", "movsteer", "brake_disc", "engine", "emblems"]:
+		var mat := StandardMaterial3D.new()
+		mat.resource_name = part
+		(mi.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+		(mi.mesh as ArrayMesh).surface_set_material(mi.mesh.get_surface_count() - 1, mat)
+	var before := mi.mesh.get_surface_count()
+	VehicleLodCuller._try_rebuild_trimmed_array_mesh(mi, "", false)
+	var left: Array[String] = []
+	for s in mi.mesh.get_surface_count():
+		left.append(mi.mesh.surface_get_material(s).resource_name)
+	_check(left.size() == before - 5 and not "seat" in left, "Low leaves the small parts out (%s)" % [left])
+	_check("own_badges" in left, "but never our own badges and plates")
 	car.free()
 	var paths := VehicleBadges.pictures_of(PATH)
 	_check(paths.size() == 4 and paths.has(VehicleBadges.DIR + "vehicle_badges.png"), "the pictures a model needs are known before it loads, so they can be read in the background")

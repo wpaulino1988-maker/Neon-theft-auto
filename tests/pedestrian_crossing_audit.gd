@@ -8,9 +8,11 @@ extends Node3D
 
 const TrafficAgentScript := preload("res://modules/traffic/traffic_agent_3d.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 16
+const EXPECTED_CHECKS := 17
 const TIME_SCALE := 4.0
 const WATCH_S := 120.0
+const SAMPLE_S := 0.25
+const KERB_RETURN_S := 12.0
 const WALKERS := 10
 
 var _failures := 0
@@ -300,6 +302,8 @@ func _walker_part() -> void:
 	var bad_downtown := 0
 	var bad_start := 0
 	var samples := 0
+	var returning := {} # walker -> seconds on the way back to the kerb
+	var longest_return := 0.0
 	var crossings := 0
 	var prev_phase := {}
 	var done_before := {}
@@ -323,7 +327,7 @@ func _walker_part() -> void:
 					if not WorldRegistry.intersection_controller.is_crosswalk_walkable(n.node_id, int(w._cross["cw_idx"])):
 						bad_start += 1
 			prev_phase[id] = ph
-		if sample_t < 0.25:
+		if sample_t < SAMPLE_S:
 			continue
 		sample_t = 0.0
 		for w in walkers:
@@ -331,6 +335,11 @@ func _walker_part() -> void:
 				continue
 			if w._flee_timer > 0.0 or w._dodge_timer > 0.0 or w._state != PedestrianAgent.PedState.PATROL:
 				continue
+			if w._kerb_return: # a car scared him onto the road, and he is on his way to the nearest kerb
+				returning[w.get_instance_id()] = float(returning.get(w.get_instance_id(), 0.0)) + SAMPLE_S
+				longest_return = maxf(longest_return, returning[w.get_instance_id()])
+				continue
+			returning.erase(w.get_instance_id())
 			samples += 1
 			if not WorldRegistry.is_point_on_road(w.global_position, 0.0):
 				continue
@@ -350,6 +359,7 @@ func _walker_part() -> void:
 	_check(walkers.size() >= 8 and samples > 1000, "walkers were placed and watched (%d walkers, %d samples)" % [walkers.size(), samples])
 	_check(bad_asphalt == 0, "walkers stand on asphalt only on a crosswalk or a planned mid-block crossing (%d samples)" % bad_asphalt)
 	_check(bad_downtown == 0, "nobody crosses mid-block Downtown or in Midtown (%d samples)" % bad_downtown)
+	_check(longest_return <= KERB_RETURN_S, "whoever a car scared onto the road is off it again within %.0f s (%.1f s)" % [KERB_RETURN_S, longest_return])
 	_check(bad_start == 0, "nobody starts a crossing without the walk signal (%d starts)" % bad_start)
 	_check(crossings >= 3, "people do cross: at least 3 crossings in %d s (%d)" % [int(WATCH_S), crossings])
 	_check(PedCrossing.claim_count() <= walkers.size(), "claims are not leaked (%d)" % PedCrossing.claim_count())

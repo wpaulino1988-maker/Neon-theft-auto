@@ -89,7 +89,11 @@ func _person(kind: String, gender: int) -> void:
 	if a.hold.umbrella != null:
 		_pose(a, Human.Gaits.WALK_LOOP)
 		var top := a.hold.umbrella.transform * Vector3(0.0, 0.74, 0.0)
-		_check(top.y > 1.88 and Vector2(top.x, top.z).length() < 0.25, "%s: the canopy is over the head (%s)" % [who, top])
+		var need := 1.88
+		if PeopleCast.knows(kind): # tall and short people: over this person's own head, by as much as over a man's
+			var skel := a._visual.get_meta("skel") as Skeleton3D
+			need = (a._visual.global_transform.affine_inverse() * skel.global_transform * skel.get_bone_global_pose(skel.find_bone("head")).origin).y + 0.28
+		_check(top.y > need and Vector2(top.x, top.z).length() < 0.25, "%s: the canopy is over the head (%s, wants %.2f)" % [who, top, need])
 		_check(a.hold.umbrella.position.distance_to(HumanArm.of(a._visual, 1).hand().origin) < 0.13, "%s: the umbrella is in the left hand" % who)
 		a.hold.show_umbrella(a, false)
 	if kind == "nathan": # a body swap keeps the phone, in the new hand
