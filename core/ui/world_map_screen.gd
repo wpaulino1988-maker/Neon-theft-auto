@@ -3,58 +3,83 @@ extends CanvasLayer
 ## Full-screen zoomable 2.4 km x 2.4 km World Map (`M` key).
 ## Displays all 10 Districts, all registered PoiMarker3Ds, live player position,
 ## Left-Click to set Waypoint, Right-Click to Fast-Travel anywhere on the island.
+## The same motel wall as the pause menu on the left (Shared look: NeonUi), the chart on the right.
+
+const WALL := 0.245
 
 var is_open := false
 var _root: Control
-var _map_canvas: Control
+var _map_canvas: IslandMap
 var _zoom := 1.0
 var _pan := Vector2.ZERO
 var _info_label: Label
+var _place: NeonText
+var _close_btn: Button
+var _hints: MarginContainer
 
 func _ready() -> void:
 	layer = 20
 	visible = false
-	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
-
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	if theme_res != null:
-		_root.theme = theme_res
+	_root.theme = load("res://core/ui/theme/base_theme.tres") as Theme
 	add_child(_root)
 
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.04, 0.06, 0.09, 0.94)
-	_root.add_child(bg)
-
-	_map_canvas = Control.new()
-	_map_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
-	if _map_canvas.draw.connect(_draw_map) != OK:
-		push_warning("WorldMapScreen: failed to connect draw")
+	_map_canvas = IslandMap.new()
+	_map_canvas.anchor_left = WALL
+	_map_canvas.anchor_right = 1.0
+	_map_canvas.anchor_bottom = 1.0
 	if _map_canvas.gui_input.connect(_on_map_input) != OK:
 		push_warning("WorldMapScreen: failed to connect gui_input")
 	_root.add_child(_map_canvas)
 
-	var header := PanelContainer.new()
-	header.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	header.offset_left = 18
-	header.offset_top = 14
-	header.offset_right = -18
-	header.offset_bottom = 66
-	_root.add_child(header)
-
-	var hb := HBoxContainer.new()
-	header.add_child(hb)
-	_info_label = Label.new()
-	_info_label.text = "ISLAND WORLD MAP (2.4 km x 2.4 km)  —  Left-Click: Set Waypoint  |  Right-Click: Fast Travel  |  Scroll: Zoom  |  [M] Close"
-	_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hb.add_child(_info_label)
-
-	var close_btn := Button.new()
-	close_btn.text = "Close [M]"
-	if close_btn.pressed.connect(func() -> void: toggle(false)) != OK:
+	var side := NeonUi.sign_wall(_root, NeonText.new("THE ISLAND", 58, NeonUi.NEON, 6), WALL, 38)
+	_close_btn = NeonUi.wall_button("Close the map", 30)
+	if _close_btn.pressed.connect(func() -> void: toggle(false)) != OK:
 		push_warning("WorldMapScreen: failed to connect close_btn")
-	hb.add_child(close_btn)
+	side.add_child(_close_btn)
+	_place = NeonText.new("", 30, NeonUi.CYAN)
+	side.add_child(_place)
+	_info_label = NeonUi.para(side, "")
+	var push := Control.new()
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side.add_child(push)
+	var key := PanelContainer.new()
+	key.add_theme_stylebox_override("panel", NeonUi.box(Color(NeonUi.INK, 0.80), Vector2(16, 14), 4))
+	side.add_child(key)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 9)
+	key.add_child(grid)
+	for one: Array in IslandMap.LEGEND:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 9)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var icon := TextureRect.new()
+		icon.texture = place_icon(int(one[0]))
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.custom_minimum_size = Vector2(21, 21)
+		icon.modulate = NeonUi.SODIUM
+		line.add_child(icon)
+		line.add_child(NeonUi.label(str(one[1]), NeonUi.FACE_TEXT, 18))
+		grid.add_child(line)
+
+	_hints = MarginContainer.new()
+	_hints.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_hints.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hints.offset_right = -30.0
+	_hints.offset_bottom = -22.0
+	_hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hints.add_child(NeonUi.hints([["LEFT CLICK", "Waypoint"], ["RIGHT CLICK", "Go there"], ["WHEEL", "Zoom"], ["M", "Close"]]))
+	_root.add_child(_hints)
+
+static func place_icon(pic: int) -> AtlasTexture:
+	var a := AtlasTexture.new()
+	a.atlas = load(IslandMap.ICONS) as Texture2D if ResourceLoader.exists(IslandMap.ICONS) else null
+	a.region = IslandMap.icon_region(pic)
+	return a
 
 func toggle(force_state: Variant = null) -> void:
 	var next := not is_open if force_state == null else bool(force_state)
@@ -65,7 +90,17 @@ func toggle(force_state: Variant = null) -> void:
 	else:
 		GameSession.close_modal("world_map")
 	if is_open:
-		_map_canvas.queue_redraw()
+		_place.text = GameSession.current_district.to_upper()
+		_place.font_size = clampi(int(300.0 / maxf(1.0, _place.text.length() * 0.62)), 18, 34)
+		_info_label.text = "%s  ·  %s  ·  %s" % [GameSession.format_clock(), GameSession.weather.replace("_", " ").capitalize(), GameSession.format_money(GameSession.cash)]
+		_frame()
+		_close_btn.grab_focus()
+
+## Puts the chart where the zoom and the drag say.
+func _frame() -> void:
+	_map_canvas.metres = 1980.0 / _zoom
+	_map_canvas.center = -_pan / _map_canvas.px_per_m() + Vector2(0, -40.0)
+	_map_canvas.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("map_toggle"):
@@ -75,21 +110,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _screen_to_world(screen_pos: Vector2) -> Vector3:
-	var c := _map_canvas.size * 0.5 + _pan
-	var scale_px := (minf(_map_canvas.size.x, _map_canvas.size.y) * 0.42 / 1200.0) * _zoom
-	var wx := (screen_pos.x - c.x) / scale_px
-	var wz := (screen_pos.y - c.y) / scale_px
-	var wy: float = WorldRegistry.get_terrain_height(wx, wz)
-	return Vector3(wx, maxf(wy, 0.5) + 1.2, wz)
+	var at := _map_canvas.to_world(screen_pos)
+	var wy: float = WorldRegistry.get_terrain_height(at.x, at.y)
+	return Vector3(at.x, maxf(wy, 0.5) + 1.2, at.y)
+
+## Zooms on what is under the mouse, so nothing slides away.
+func _zoom_at(at: Vector2, by: float) -> void:
+	var was := _map_canvas.to_world(at)
+	_zoom = clampf(_zoom * by, 0.6, 4.5)
+	_frame()
+	_pan += (_map_canvas.to_world(at) - was) * _map_canvas.px_per_m()
+	_frame()
 
 func _on_map_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_map_canvas.hover = event.position
+		_map_canvas.queue_redraw()
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom = clampf(_zoom * 1.18, 0.6, 4.5)
-			_map_canvas.queue_redraw()
+			_zoom_at(event.position, 1.18)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom = clampf(_zoom / 1.18, 0.6, 4.5)
-			_map_canvas.queue_redraw()
+			_zoom_at(event.position, 1.0 / 1.18)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			var wp := _screen_to_world(event.position)
 			GameSession.set_waypoint(wp, "CUSTOM WAYPOINT")
@@ -104,56 +145,3 @@ func _on_map_input(event: InputEvent) -> void:
 				GameSession.active_pawn.global_position = dest
 				GameSession.notify("Fast-traveled to (%.0f, %.0f)" % [dest.x, dest.z], 2.8, "info")
 				toggle(false)
-
-func _draw_map() -> void:
-	var c := _map_canvas.size * 0.5 + _pan
-	var scale_px := (minf(_map_canvas.size.x, _map_canvas.size.y) * 0.42 / 1200.0) * _zoom
-	var font := ThemeDB.fallback_font
-
-	# Ocean & Island silhouette
-	_map_canvas.draw_circle(c, 960.0 * scale_px, Color(0.16, 0.25, 0.20, 0.95))
-	_map_canvas.draw_arc(c, 960.0 * scale_px, 0.0, TAU, 64, Color(0.32, 0.72, 0.85, 0.6), 2.5)
-
-	# North-South River strip
-	var river_x := c.x - 290.0 * scale_px
-	_map_canvas.draw_rect(Rect2(river_x - 28.0 * scale_px, c.y - 960.0 * scale_px, 56.0 * scale_px, 1920.0 * scale_px),
-		Color(0.06, 0.28, 0.46, 0.9))
-
-	# Curved Road Network (forward lanes only to avoid double-draw)
-	for lane: Dictionary in WorldRegistry.road_lanes:
-		if not str(lane.get("id", "")).ends_with("_fwd"):
-			continue
-		var pts3: PackedVector3Array = lane.get("points", PackedVector3Array())
-		if pts3.size() < 2:
-			continue
-		var pts2 := PackedVector2Array()
-		pts2.resize(pts3.size())
-		for i in pts3.size():
-			pts2[i] = c + Vector2(pts3[i].x, pts3[i].z) * scale_px
-		_map_canvas.draw_polyline(pts2, Color(0.52, 0.56, 0.62, 0.78), maxf(1.5, 8.0 * scale_px))
-
-	# 10 Districts
-	for d: Dictionary in WorldRegistry.districts:
-		var dc: Vector3 = d.get("center", Vector3.ZERO)
-		var dr: float = float(d.get("radius", 200.0))
-		var col: Color = d.get("color", Color.TEAL)
-		var p2 := c + Vector2(dc.x, dc.z) * scale_px
-		_map_canvas.draw_circle(p2, dr * scale_px, Color(col.r, col.g, col.b, 0.16))
-		_map_canvas.draw_arc(p2, dr * scale_px, 0.0, TAU, 32, Color(col.r, col.g, col.b, 0.65), 1.5)
-		_map_canvas.draw_string(font, p2 - Vector2(60, 0), str(d.get("name", "")), HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color(0.95, 0.97, 1.0))
-
-	# All registered PoIs & Hero Buildings
-	for poi: Dictionary in WorldRegistry.pois:
-		var pp: Vector3 = poi.get("pos", Vector3.ZERO)
-		var p2 := c + Vector2(pp.x, pp.z) * scale_px
-		var col: Color = poi.get("color", Color.YELLOW)
-		_map_canvas.draw_circle(p2, 5.5, col)
-		_map_canvas.draw_string(font, p2 + Vector2(8, 4), str(poi.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col.lightened(0.25))
-
-	if GameSession.has_waypoint:
-		var wp2 := c + Vector2(GameSession.waypoint_pos.x, GameSession.waypoint_pos.z) * scale_px
-		_map_canvas.draw_circle(wp2, 7.5, Color(1.0, 0.82, 0.16))
-	if GameSession.active_pawn != null:
-		var pl := c + Vector2(GameSession.active_pawn.global_position.x, GameSession.active_pawn.global_position.z) * scale_px
-		_map_canvas.draw_circle(pl, 7.0, Color.WHITE)
-		_map_canvas.draw_arc(pl, 11.0, 0.0, TAU, 20, Color(0.2, 0.95, 1.0), 2.0)

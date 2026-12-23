@@ -68,7 +68,7 @@ func _build_ui() -> void:
 	_prompt_label = Label.new()
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_prompt_label.add_theme_font_size_override("font_size", 14)
+	_prompt_label.add_theme_font_size_override("font_size", 17)
 	_prompt_label.add_theme_color_override("font_color", Color.WHITE)
 	_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_child(_prompt_label)
@@ -98,21 +98,21 @@ func _build_ui() -> void:
 
 	_speaker_label = Label.new()
 	_speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_speaker_label.add_theme_font_size_override("font_size", 15)
+	_speaker_label.add_theme_font_size_override("font_size", 18)
 	_speaker_label.add_theme_color_override("font_color", COL_CYAN)
 	_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(_speaker_label)
 
 	_patience_label = Label.new()
 	_patience_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_patience_label.add_theme_font_size_override("font_size", 14)
+	_patience_label.add_theme_font_size_override("font_size", 17)
 	_patience_label.add_theme_color_override("font_color", COL_GREEN)
 	_patience_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(_patience_label)
 
 	_subtitle_label = Label.new()
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_subtitle_label.add_theme_font_size_override("font_size", 15)
+	_subtitle_label.add_theme_font_size_override("font_size", 18)
 	_subtitle_label.add_theme_color_override("font_color", Color.WHITE)
 	_subtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(_subtitle_label)
@@ -167,14 +167,14 @@ func _build_ui() -> void:
 	bark_row.add_child(bark_col)
 
 	_bark_speaker_label = Label.new()
-	_bark_speaker_label.add_theme_font_size_override("font_size", 12)
+	_bark_speaker_label.add_theme_font_size_override("font_size", 15)
 	_bark_speaker_label.add_theme_color_override("font_color", COL_AMBER)
 	_bark_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bark_col.add_child(_bark_speaker_label)
 
 	_bark_line_label = Label.new()
 	_bark_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bark_line_label.add_theme_font_size_override("font_size", 15)
+	_bark_line_label.add_theme_font_size_override("font_size", 18)
 	_bark_line_label.add_theme_color_override("font_color", Color.WHITE)
 	_bark_line_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bark_col.add_child(_bark_line_label)

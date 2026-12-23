@@ -1,7 +1,7 @@
 class_name EdgeBillCard
 extends CanvasLayer
 ## The bill for being fished out from under the world: the rescue fee, and for a flat-out leap how
-## far it went. Looks like the demo's end card. Goes by itself.
+## far it went. A till receipt, because of course they itemize it. Goes by itself.
 
 const SHOW_S := 6.0
 const FADE_S := 0.6
@@ -37,11 +37,23 @@ func _ready() -> void:
 	_panel.theme = load("res://core/ui/theme/base_theme.tres") as Theme
 	_panel.visible = false
 	add_child(_panel)
-	_label = Label.new()
+	var paper := NeonUi.box(Color(0.93, 0.915, 0.875), Vector2(26, 18), 1)
+	paper.shadow_color = Color(0, 0, 0, 0.55)
+	paper.shadow_size = 14
+	paper.shadow_offset = Vector2(0, 5)
+	_panel.add_theme_stylebox_override(&"panel", paper)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override(&"separation", 4)
+	_panel.add_child(rows)
+	var ink := Color(0.13, 0.13, 0.15)
+	for head: Array in [["COAST RESCUE", NeonUi.FACE_SHOUT, 30], ["Thank you for falling with us", NeonUi.FACE_TEXT, 17], ["- - - - - - - - - - - - - - - - - - - - - - - - - -", NeonUi.FACE_NUMBERS, 18]]:
+		var l := NeonUi.label(str(head[0]), str(head[1]), int(head[2]), ink)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.clip_text = true
+		rows.add_child(l)
+	_label = NeonUi.label("", NeonUi.FACE_NUMBERS, 28, ink)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.add_theme_font_size_override(&"font_size", 24)
-	_label.add_theme_constant_override(&"outline_size", 5)
-	_panel.add_child(_label)
+	rows.add_child(_label)
 
 
 func show_bill(text: PackedStringArray) -> void:

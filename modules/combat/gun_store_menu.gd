@@ -1,11 +1,14 @@
 class_name GunStoreMenu
 extends CanvasLayer
 ## Ironclad Armory Gun Store UI: 17 categories, 133+ firearms, live 3D rotating preview,
-## purchase/equip, and magazine ammo restocking.
+## purchase/equip, and magazine ammo restocking. Shared look: the motel wall holds the kinds of
+## gun, the rack is beside it, and the one you look at turns under the shop's lights on the right.
 
-var _panel: PanelContainer
+var _panel: Control
 var _cat_list: ItemList
 var _gun_list: ItemList
+var _name_lbl: Label
+var _facts: Dictionary = {}
 var _info_lbl: Label
 var _buy_btn: Button
 var _ammo_btn: Button
@@ -21,94 +24,118 @@ var _sel_weapon: Dictionary = {}
 func _ready() -> void:
 	layer = 26
 	visible = false
-	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	if theme_res != null:
-		root.theme = theme_res
+	root.theme = load("res://core/ui/theme/base_theme.tres") as Theme
 	add_child(root)
+	_panel = root
+	var dim := TextureRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.texture = NeonUi.shade(Color(NeonUi.INK, 0.94), Color(NeonUi.INK, 0.78))
+	dim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	root.add_child(dim)
 
-	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -460
-	_panel.offset_top = -290
-	_panel.offset_right = 460
-	_panel.offset_bottom = 290
-	root.add_child(_panel)
-
-	var main_vb := VBoxContainer.new()
-	main_vb.add_theme_constant_override("separation", 8)
-	_panel.add_child(main_vb)
-
-	var hdr := Label.new()
-	hdr.text = "IRONCLAD ARMORY — LICENSED FIREARMS & ORDNANCE"
-	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	main_vb.add_child(hdr)
-
-	var hbox := HBoxContainer.new()
-	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 8)
-	main_vb.add_child(hbox)
-
-	_cat_list = ItemList.new()
-	_cat_list.custom_minimum_size = Vector2(210, 0)
+	var side := NeonUi.sign_wall(root, NeonText.new("GUNS", 92, NeonUi.NEON, 2), 0.245, 38)
+	side.add_theme_constant_override("separation", 4)
+	side.add_child(NeonUi.label("Ironclad Armory", NeonUi.FACE_SHOUT, 26, NeonUi.CYAN))
+	_cat_list = _rack(17)
+	_cat_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cat_list.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_SHOUT))
+	_cat_list.add_theme_font_size_override("font_size", 21)
+	_cat_list.add_theme_constant_override("v_separation", 5)
+	_cat_list.add_theme_stylebox_override("panel", NeonUi.box(Color(NeonUi.INK, 0.62), Vector2(6, 6)))
 	if _cat_list.item_selected.connect(_on_cat_selected) != OK:
 		push_warning("GunStoreMenu: failed to connect cat_list")
-	hbox.add_child(_cat_list)
+	side.add_child(_cat_list)
+	var close_btn := NeonUi.wall_button("Leave", 28)
+	if close_btn.pressed.connect(close_menu) != OK:
+		push_warning("GunStoreMenu: failed to connect close_btn")
+	side.add_child(close_btn)
 
-	_gun_list = ItemList.new()
-	_gun_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gun_list = _rack(20)
+	_gun_list.anchor_left = 0.27
+	_gun_list.anchor_right = 0.535
+	_gun_list.anchor_top = 0.06
+	_gun_list.anchor_bottom = 0.90
 	if _gun_list.item_selected.connect(_on_gun_selected) != OK:
 		push_warning("GunStoreMenu: failed to connect gun_list")
-	hbox.add_child(_gun_list)
+	root.add_child(_gun_list)
 
-	var right_vb := VBoxContainer.new()
-	right_vb.custom_minimum_size = Vector2(280, 0)
-	right_vb.add_theme_constant_override("separation", 6)
-	hbox.add_child(right_vb)
-
-	# 3D SubViewport rotating weapon preview
+	# 3D SubViewport rotating weapon preview, under a warm lamp and a cold one
 	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(270, 190)
+	svc.anchor_left = 0.55
+	svc.anchor_right = 0.97
+	svc.anchor_top = 0.06
+	svc.anchor_bottom = 0.50
 	svc.stretch = true
-	right_vb.add_child(svc)
-
+	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(svc)
 	var sv := SubViewport.new()
 	sv.own_world_3d = true
 	sv.transparent_bg = true
 	sv.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	svc.add_child(sv)
-
 	_preview_cam = Camera3D.new()
 	_preview_cam.position = Vector3(0.0, 0.05, 0.95)
 	sv.add_child(_preview_cam)
-	var light := DirectionalLight3D.new()
-	light.rotation = Vector3(-0.6, 0.5, 0.0)
-	sv.add_child(light)
+	for lamp: Array in [[Vector3(-0.6, 0.6, 0.0), Color(1.0, 0.86, 0.66), 1.7], [Vector3(0.35, -2.3, 0.0), NeonUi.CYAN, 1.3], [Vector3(-1.4, 0.0, 0.0), Color.WHITE, 0.5]]:
+		var light := DirectionalLight3D.new()
+		light.rotation = lamp[0]
+		light.light_color = lamp[1]
+		light.light_energy = lamp[2]
+		sv.add_child(light)
 	_preview_root = Node3D.new()
 	sv.add_child(_preview_root)
 
-	_info_lbl = Label.new()
-	_info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var card := PanelContainer.new()
+	card.anchor_left = 0.55
+	card.anchor_right = 0.97
+	card.anchor_top = 0.515
+	card.anchor_bottom = 0.90
+	root.add_child(card)
+	var right_vb := VBoxContainer.new()
+	right_vb.add_theme_constant_override("separation", 10)
+	card.add_child(right_vb)
+	_name_lbl = NeonUi.label("", NeonUi.FACE_SHOUT, 28)
+	_name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_name_lbl.max_lines_visible = 2
+	_name_lbl.add_theme_constant_override("line_spacing", -4)
+	right_vb.add_child(_name_lbl)
+	var nums := HBoxContainer.new()
+	nums.add_theme_constant_override("separation", 10)
+	right_vb.add_child(nums)
+	for f: String in ["Damage", "Shots a minute", "Magazine"]:
+		_facts[f] = NeonUi.fact(nums, f)
+	_info_lbl = NeonUi.para(right_vb, "")
 	_info_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_vb.add_child(_info_lbl)
+	var buys := HBoxContainer.new()
+	buys.add_theme_constant_override("separation", 10)
+	right_vb.add_child(buys)
+	_buy_btn = NeonUi.tile(buys, "", _on_buy_or_equip, 60.0)
+	_ammo_btn = NeonUi.tile(buys, "", _on_buy_ammo, 60.0)
+	# The pad walks wall, rack, till: right goes on, left goes back.
+	_cat_list.focus_neighbor_right = _cat_list.get_path_to(_gun_list)
+	_cat_list.focus_neighbor_bottom = _cat_list.get_path_to(close_btn)
+	close_btn.focus_neighbor_right = close_btn.get_path_to(_gun_list)
+	_gun_list.focus_neighbor_left = _gun_list.get_path_to(_cat_list)
+	_gun_list.focus_neighbor_right = _gun_list.get_path_to(_buy_btn)
+	_buy_btn.focus_neighbor_left = _buy_btn.get_path_to(_gun_list)
 
-	_buy_btn = Button.new()
-	if _buy_btn.pressed.connect(_on_buy_or_equip) != OK:
-		push_warning("GunStoreMenu: failed to connect buy_btn")
-	right_vb.add_child(_buy_btn)
-
-	_ammo_btn = Button.new()
-	if _ammo_btn.pressed.connect(_on_buy_ammo) != OK:
-		push_warning("GunStoreMenu: failed to connect ammo_btn")
-	right_vb.add_child(_ammo_btn)
-
-	var close_btn := Button.new()
-	close_btn.text = "Leave Armory [Esc]"
-	if close_btn.pressed.connect(close_menu) != OK:
-		push_warning("GunStoreMenu: failed to connect close_btn")
-	main_vb.add_child(close_btn)
+	var keys := MarginContainer.new()
+	keys.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	keys.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	keys.offset_right = -56.0
+	keys.offset_bottom = -26.0
+	keys.add_child(NeonUi.select_back_hints("Leave"))
+	root.add_child(keys)
 	set_process(false)
+
+static func _rack(font_px: int) -> ItemList:
+	var l := ItemList.new()
+	l.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_TEXT_BOLD))
+	l.add_theme_font_size_override("font_size", font_px)
+	return l
 
 func _process(delta: float) -> void:
 	if visible and _preview_root != null:
@@ -130,7 +157,7 @@ func open_store(combat: CombatModule) -> void:
 	if not _cats.is_empty():
 		_cat_list.select(0)
 		_on_cat_selected(0)
-	UiNav.apply(_panel)
+	_cat_list.grab_focus()
 
 func close_menu() -> void:
 	visible = false
@@ -150,8 +177,10 @@ func _on_cat_selected(idx: int) -> void:
 	for w in _cur_weapons:
 		var wid := str(w["id"])
 		var owned: bool = _combat != null and bool(_combat.is_owned(wid))
-		var tag := "[OWNED]" if owned else "$%d" % _price(int(w.get("price", 500)))
-		_gun_list.add_item("%s — %s" % [str(w["name"]), tag])
+		var tag := "yours" if owned else GameSession.format_money(_price(int(w.get("price", 500))))
+		_gun_list.add_item("%s   %s" % [tag, str(w["name"])])
+		if owned:
+			_gun_list.set_item_custom_fg_color(_gun_list.item_count - 1, NeonUi.CYAN)
 	if not _cur_weapons.is_empty():
 		_gun_list.select(0)
 		_on_gun_selected(0)
@@ -181,17 +210,17 @@ func _update_preview_and_details() -> void:
 	var cash_str: String = GameSession.format_money(GameSession.cash)
 	var cat := str(_sel_weapon.get("slot_category", "sidearms"))
 	var reserve: int = _combat.get_ammo_reserve(cat) if _combat != null else 0
-	_info_lbl.text = "%s\nCaliber: %s\nDMG: %.0f  |  RPM: %.0f  |  Mag: %d\nReserve (%s): %d  |  Cash: %s" % [
-		str(_sel_weapon["name"]), str(_sel_weapon.get("caliber_id", "")),
-		float(_sel_weapon.get("damage", 20.0)), float(_sel_weapon.get("rpm", 300.0)),
-		int(_sel_weapon.get("mag_size", 15)), cat, reserve, cash_str
-	]
+	_name_lbl.text = str(_sel_weapon["name"])
+	(_facts["Damage"] as Label).text = "%.0f" % float(_sel_weapon.get("damage", 20.0))
+	(_facts["Shots a minute"] as Label).text = "%.0f" % float(_sel_weapon.get("rpm", 300.0))
+	(_facts["Magazine"] as Label).text = str(int(_sel_weapon.get("mag_size", 15)))
+	_info_lbl.text = "Takes %s.  You carry %d rounds for it and %s." % [str(_sel_weapon.get("caliber_id", "")).replace("_", " "), reserve, cash_str]
 	if owned:
-		_buy_btn.text = "Equip Weapon"
+		_buy_btn.text = "Take it with you"
 	else:
-		_buy_btn.text = "Buy & Equip ($%d)" % _price(int(_sel_weapon.get("price", 500)))
+		_buy_btn.text = "Buy it, %s" % GameSession.format_money(_price(int(_sel_weapon.get("price", 500))))
 	var ap := _price(int(_sel_weapon.get("ammo_price", 60)))
-	_ammo_btn.text = "Buy Ammo Pack ($%d)" % ap
+	_ammo_btn.text = "Ammo, %s" % GameSession.format_money(ap)
 	_ammo_btn.disabled = not owned
 
 func _price(base: int) -> int:

@@ -1,9 +1,16 @@
 class_name PauseSettingsMenu
 extends CanvasLayer
 ## Pause, 3-Slot Save/Load, Display/Camera/Audio/World/Module Settings, & KBM/Pad Keybind Editor.
+## Looks like a motel wall at night: the entries hang under a neon sign on the left, the lit
+## entry's page opens on the right. Focus moves the light down the wall. Shared look: NeonUi.
 
 var is_open := false
-var _panel: PanelContainer
+var _panel: Control
+var _screen: NeonScreen
+var _city_name: NeonText
+var _city_map: IslandMap
+var _city_facts: Dictionary = {}
+var _city_slot: Label
 var _status_lbl: Label
 var _slot_labels: Array[Label] = []
 var _slot_load_btns: Array[Button] = []
@@ -21,94 +28,124 @@ var _new_game_armed := false
 func _ready() -> void:
 	layer = 30
 	visible = false
-	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	if theme_res != null:
-		root.theme = theme_res
-	add_child(root)
+	_screen = NeonScreen.new("PAUSED", 98, 0.375, Vector2(0.415, 0.965), 4)
+	add_child(_screen)
+	_panel = _screen
+	_status_lbl = _screen.line
 
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.04, 0.07, 0.76)
-	root.add_child(dim)
+	_build_city_page(_screen.page("city", "Right now", "Where you are, and how much trouble you're in."))
+	_build_saves_page(_screen.page("saves", "Save & Load", "Three slots. New Game keeps the ones you have."))
+	_build_demo_page(_screen.page("demo", "Play Demo", "About 15 minutes. Your game is saved first."))
+	_build_display_page(_screen.page("display", "Display & Camera", "How the city looks, and how fast you look around it."))
+	_build_sound_page(_screen.page("sound", "Sound & Streets", "How loud the city is, and how full."))
+	_build_gameplay_page(_screen.page("gameplay", "Gameplay", "Switch whole parts of the game on or off."))
+	_build_controls_page(_screen.page("controls", "Controls", "Every key and button, and what drives what."))
+	NeonUi.para(_screen.page("quit", "Quit to Desktop"), "Your game is saved on the way out. The city will still be a mess tomorrow.")
 
-	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -410
-	_panel.offset_top = -310
-	_panel.offset_right = 410
-	_panel.offset_bottom = 310
-	root.add_child(_panel)
+	_screen.entry("Resume", "city", func() -> void: toggle(false))
+	_screen.entry("Save & Load", "saves")
+	_new_game_btn = _screen.entry("New Game", "saves", _on_new_game)
+	if _new_game_btn.focus_exited.connect(_disarm_new_game) != OK:
+		push_warning("PauseSettingsMenu: failed to connect new game button")
+	_screen.entry("Play Demo", "demo", _on_play_demo)
+	_screen.entry("Display & Camera", "display")
+	_screen.entry("Sound & Streets", "sound")
+	_screen.entry("Gameplay", "gameplay")
+	_screen.entry("Controls", "controls")
+	_screen.entry("Quit to Desktop", "quit", func() -> void:
+		SaveSystem.save_on_exit() # quit() does not send the window close request
+		get_tree().quit())
+	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
+		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
 
-	var margin := MarginContainer.new()
-	for side: String in ["margin_left", "margin_right"]:
-		margin.add_theme_constant_override(side, 16)
-	for side: String in ["margin_top", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 12)
-	_panel.add_child(margin)
 
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true
-	margin.add_child(scroll)
+func _build_city_page(box: VBoxContainer) -> void:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", NeonUi.box(Color(NeonUi.CYAN, 0.30), Vector2(1, 1), 0))
+	box.add_child(frame)
+	_city_map = IslandMap.new()
+	_city_map.custom_minimum_size.y = 372.0
+	_city_map.metres = 640.0
+	_city_map.names = false
+	_city_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(_city_map)
+	var over := MarginContainer.new()
+	over.add_theme_constant_override("margin_left", 22)
+	over.add_theme_constant_override("margin_top", 10)
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(over)
+	_city_name = NeonText.new("ISLAND", 54, NeonUi.CYAN)
+	over.add_child(_city_name)
+	box.add_theme_constant_override("separation", 12)
+	var row := _hbox(box, 12)
+	for key: String in ["Time", "Weather", "Cash", "Wanted"]:
+		_city_facts[key] = NeonUi.fact(row, key)
+	_city_slot = NeonUi.para(box, "")
 
-	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 8)
-	scroll.add_child(vb)
 
-	var title := Label.new()
-	title.text = "PAUSE & SETTINGS"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(title)
+func _refresh_city() -> void:
+	_city_name.text = GameSession.current_district.to_upper()
+	var pawn := GameSession.active_pawn
+	if is_instance_valid(pawn): # you, a little under the middle, clear of the sign
+		_city_map.center = Vector2(pawn.global_position.x, pawn.global_position.z - 50.0)
+	var police := GameSession.get_module("police") as PoliceModule
+	var stars: int = police.wanted_stars if police != null else 0
+	(_city_facts["Time"] as Label).text = GameSession.format_clock()
+	(_city_facts["Weather"] as Label).text = GameSession.weather.replace("_", " ").capitalize()
+	(_city_facts["Cash"] as Label).text = GameSession.format_money(GameSession.cash)
+	(_city_facts["Wanted"] as Label).text = "★".repeat(stars) if stars > 0 else "Nobody cares"
+	_city_slot.text = "Playing in slot %d. It keeps itself saved." % SaveSystem.active_slot if SaveSystem.active_slot > 0 else "Not in a slot yet. Save once and it keeps itself saved."
 
-	_btn(vb, "Resume Game", func() -> void: toggle(false))
-	_status_lbl = Label.new()
-	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_lbl.modulate = Color(0.35, 0.90, 0.98)
-	vb.add_child(_status_lbl)
 
-	_section(vb, "SAVE SLOTS")
+func _build_saves_page(box: VBoxContainer) -> void:
 	for slot: int in [1, 2, 3]:
-		var row := _hbox(vb, 6)
-		var sl_lbl := Label.new()
+		var card := NeonUi.row(box, 74.0)
+		var num := NeonUi.label(str(slot), NeonUi.FACE_SHOUT, 40, NeonUi.SODIUM)
+		num.custom_minimum_size.x = 44.0
+		card.add_child(num)
+		var sl_lbl := NeonUi.label("", NeonUi.FACE_TEXT_BOLD, 21)
 		sl_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sl_lbl.clip_text = true
-		row.add_child(sl_lbl)
+		card.add_child(sl_lbl)
 		_slot_labels.append(sl_lbl)
-		_btn(row, "Save", func() -> void:
+		_btn(card, "Save", func() -> void:
 			_status_lbl.text = "Saved Slot %d." % slot if SaveSystem.save_slot(slot) else "Failed to save Slot %d." % slot
 			_refresh_slot_summaries()
-		, 74.0)
-		_slot_load_btns.append(_btn(row, "Load", func() -> void:
+		, 88.0)
+		_slot_load_btns.append(_btn(card, "Load", func() -> void:
 			if SaveSystem.load_slot(slot):
 				_status_lbl.text = "Loaded Slot %d." % slot
 				toggle(false)
 			else:
 				_status_lbl.text = "Slot %d is empty." % slot
-		, 74.0))
-		_slot_del_btns.append(_btn(row, "Clear", func() -> void:
+		, 88.0))
+		_slot_del_btns.append(_btn(card, "Clear", func() -> void:
 			SaveSystem.delete_slot(slot)
 			_disarm_new_game()
 			_status_lbl.text = "Cleared Slot %d." % slot
 			if slot == SaveSystem.active_slot:
 				_status_lbl.text += " Autosave is off until you save or load."
 			_refresh_slot_summaries()
-		, 68.0))
+		, 88.0))
 
-	_new_game_btn = _btn(vb, "New Game", _on_new_game)
-	_btn(vb, "Play Demo (15 min, not saved)", _on_play_demo)
 
-	_section(vb, "DISPLAY & CAMERA")
-	var disp_row := _hbox(vb, 6)
-	_cycle(disp_row, "Window", ["windowed", "borderless", "fullscreen"], SettingsManager.window_mode, func(v: String) -> void:
+func _build_demo_page(box: VBoxContainer) -> void:
+	for i in DemoDirector.GOALS.size():
+		var r := NeonUi.row(box, 58.0)
+		r.add_child(NeonUi.label(str(i + 1), NeonUi.FACE_SHOUT, 30, NeonUi.SODIUM))
+		r.add_child(NeonUi.label(DemoDirector.GOALS[i], NeonUi.FACE_TEXT_BOLD, 22))
+	NeonUi.para(box, "Starts Downtown at half past five, dry, with the sun going down. What you do in it isn't saved.")
+
+
+func _build_display_page(box: VBoxContainer) -> void:
+	_cycle(NeonUi.setting(box, "Window"), "Window", ["windowed", "borderless", "fullscreen"], SettingsManager.window_mode, func(v: String) -> void:
 		SettingsManager.window_mode = v; _commit_settings())
 	# Never apply Ultra High just to cycle from High back to Auto.
 	var quality_button := OptionButton.new()
 	quality_button.name = "GraphicsQuality"
-	quality_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quality_button.custom_minimum_size.x = NeonUi.CONTROL_W
 	for preset in GraphicsPresetRules.VALID_QUALITIES:
-		quality_button.add_item("Quality: " + preset.capitalize())
+		quality_button.add_item(preset.capitalize())
 	quality_button.select(GraphicsPresetRules.VALID_QUALITIES.find(SettingsManager.graphics_quality))
 	quality_button.tooltip_text = "Ultra High renders at 150% on each axis with 2× MSAA. For high-end GPUs with ample video memory. World detail, parked cars and traffic budgets change after a restart."
 	quality_button.item_selected.connect(func(index: int) -> void:
@@ -116,67 +153,54 @@ func _ready() -> void:
 		_commit_settings()
 		_status_lbl.text = "Quality changed. Restart the game for full world detail."
 	)
-	disp_row.add_child(quality_button)
-	_cycle(disp_row, "Pad Icons", ["auto", "xbox", "playstation"], SettingsManager.pad_glyph_style, func(v: String) -> void:
-		SettingsManager.pad_glyph_style = v; _commit_settings(); _refresh_rebind_labels())
+	NeonUi.setting(box, "Graphics quality").add_child(quality_button)
+	_toggle(box, "VSync", SettingsManager.vsync_enabled, func(on: bool) -> void: SettingsManager.vsync_enabled = on; _commit_settings())
+	_section(box, "Camera and stick")
+	_slider(box, "Field of view", 60.0, 105.0, 1.0, SettingsManager.base_fov, "%d°", func(v: float) -> void: SettingsManager.base_fov = v; _commit_settings())
+	_slider(box, "Mouse speed", 0.0006, 0.0060, 0.0002, SettingsManager.mouse_sensitivity, "%.4f", func(v: float) -> void: SettingsManager.mouse_sensitivity = v; _commit_settings())
+	_slider(box, "Stick speed", 0.8, 5.5, 0.1, SettingsManager.pad_sensitivity, "%.1f", func(v: float) -> void: SettingsManager.pad_sensitivity = v; _commit_settings())
+	_toggle(box, "Look up and down the other way", SettingsManager.invert_y, func(on: bool) -> void: SettingsManager.invert_y = on; _commit_settings())
+	_toggle(box, "Plane pitch the other way", SettingsManager.invert_flight_pitch, func(on: bool) -> void: SettingsManager.invert_flight_pitch = on; _commit_settings())
 
-	var cam_toggles := _hbox(vb, 6)
-	_toggle(cam_toggles, "VSync", SettingsManager.vsync_enabled, func(on: bool) -> void: SettingsManager.vsync_enabled = on; _commit_settings())
-	_toggle(cam_toggles, "Invert Look Y", SettingsManager.invert_y, func(on: bool) -> void: SettingsManager.invert_y = on; _commit_settings())
-	_toggle(cam_toggles, "Pad Haptics", SettingsManager.haptics_enabled, func(on: bool) -> void: SettingsManager.haptics_enabled = on; _commit_settings())
-	_toggle(cam_toggles, "Invert Plane Pitch", SettingsManager.invert_flight_pitch, func(on: bool) -> void: SettingsManager.invert_flight_pitch = on; _commit_settings())
 
-	_slider(vb, "Base FOV", 60.0, 105.0, 1.0, SettingsManager.base_fov, "%d°", func(v: float) -> void: SettingsManager.base_fov = v; _commit_settings())
-	_slider(vb, "Mouse Sensitivity", 0.0006, 0.0060, 0.0002, SettingsManager.mouse_sensitivity, "%.4f", func(v: float) -> void: SettingsManager.mouse_sensitivity = v; _commit_settings())
-	_slider(vb, "Gamepad Sensitivity", 0.8, 5.5, 0.1, SettingsManager.pad_sensitivity, "%.1f", func(v: float) -> void: SettingsManager.pad_sensitivity = v; _commit_settings())
+func _build_sound_page(box: VBoxContainer) -> void:
+	_pct_slider(box, "Everything", SettingsManager.master_volume, func(v: float) -> void: SettingsManager.master_volume = v; _commit_settings())
+	_pct_slider(box, "Effects", SettingsManager.sfx_volume, func(v: float) -> void: SettingsManager.sfx_volume = v; _commit_settings())
+	_pct_slider(box, "Vehicles", SettingsManager.vehicle_volume, func(v: float) -> void: SettingsManager.vehicle_volume = v; _commit_settings())
+	_pct_slider(box, "City and nature", SettingsManager.ambient_volume, func(v: float) -> void: SettingsManager.ambient_volume = v; _commit_settings())
+	_pct_slider(box, "Radio", SettingsManager.radio_volume, func(v: float) -> void: SettingsManager.radio_volume = v; _commit_settings())
+	_section(box, "Out on the street")
+	_pct_slider(box, "Traffic", SettingsManager.traffic_density, func(v: float) -> void: SettingsManager.traffic_density = v; _commit_settings())
+	_pct_slider(box, "People", SettingsManager.pedestrian_density, func(v: float) -> void: SettingsManager.pedestrian_density = v; _commit_settings())
 
-	_section(vb, "Vehicle Controls")
-	for kind: StringName in VehicleControlMap.KIND_NAMES:
-		var lbl := Label.new()
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.text = "%s: %s" % [str(VehicleControlMap.KIND_NAMES[kind]), "  ·  ".join(VehicleControlMap.describe(kind))]
-		vb.add_child(lbl)
 
-	_section(vb, "AUDIO & WORLD DENSITY")
-	_pct_slider(vb, "Master Volume", SettingsManager.master_volume, func(v: float) -> void: SettingsManager.master_volume = v; _commit_settings())
-	_pct_slider(vb, "SFX Volume", SettingsManager.sfx_volume, func(v: float) -> void: SettingsManager.sfx_volume = v; _commit_settings())
-	_pct_slider(vb, "Vehicle Volume", SettingsManager.vehicle_volume, func(v: float) -> void: SettingsManager.vehicle_volume = v; _commit_settings())
-	_pct_slider(vb, "Ambient Volume", SettingsManager.ambient_volume, func(v: float) -> void: SettingsManager.ambient_volume = v; _commit_settings())
-	_pct_slider(vb, "Radio Volume", SettingsManager.radio_volume, func(v: float) -> void: SettingsManager.radio_volume = v; _commit_settings())
-	_pct_slider(vb, "Traffic Density", SettingsManager.traffic_density, func(v: float) -> void: SettingsManager.traffic_density = v; _commit_settings())
-	_pct_slider(vb, "Pedestrian Density", SettingsManager.pedestrian_density, func(v: float) -> void: SettingsManager.pedestrian_density = v; _commit_settings())
-
-	_section(vb, "PLUG-IN GAMEPLAY MODULES")
-	var mod_row := _hbox(vb, 6)
-	_toggle(mod_row, "Combat", SettingsManager.module_combat, func(on: bool) -> void: SettingsManager.module_combat = on; _commit_settings())
-	_toggle(mod_row, "Police", SettingsManager.module_police, func(on: bool) -> void: SettingsManager.module_police = on; _commit_settings())
-	_toggle(mod_row, "Racing", SettingsManager.module_racing, func(on: bool) -> void: SettingsManager.module_racing = on; _commit_settings())
-	_toggle(mod_row, "Exo-Suit", SettingsManager.module_flight_suit, func(on: bool) -> void: SettingsManager.module_flight_suit = on; _commit_settings())
+func _build_gameplay_page(box: VBoxContainer) -> void:
+	_toggle(box, "Combat", SettingsManager.module_combat, func(on: bool) -> void: SettingsManager.module_combat = on; _commit_settings())
+	_toggle(box, "Police", SettingsManager.module_police, func(on: bool) -> void: SettingsManager.module_police = on; _commit_settings())
+	_toggle(box, "Racing", SettingsManager.module_racing, func(on: bool) -> void: SettingsManager.module_racing = on; _commit_settings())
+	_toggle(box, "Exo-Suit", SettingsManager.module_flight_suit, func(on: bool) -> void: SettingsManager.module_flight_suit = on; _commit_settings())
 	# Voice chat is opt-in: turning it on asks before the one-time AI model download.
-	var voice_row := _hbox(vb, 6)
-	_voice_toggle = CheckButton.new()
-	_voice_toggle.text = "Voice chat with NPCs"
+	_voice_toggle = _toggle(box, "Voice chat with people", SettingsManager.module_voice_npc, func(on: bool) -> void: SettingsManager.module_voice_npc = on; _commit_settings())
 	_voice_toggle.tooltip_text = "Talk to shop staff and cops with your microphone (local AI, ~1.4 GB one-time download)."
-	_voice_toggle.button_pressed = SettingsManager.module_voice_npc
-	_voice_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if _voice_toggle.toggled.connect(func(on: bool) -> void: SettingsManager.module_voice_npc = on; _commit_settings()) != OK:
-		push_warning("PauseSettingsMenu: voice toggle connect failed")
-	voice_row.add_child(_voice_toggle)
+	NeonUi.para(box, "Voice chat uses your microphone and a one-time download of about 1.4 GB. It asks before it downloads.")
 	if SettingsManager.changed.connect(_sync_voice_toggle) != OK:
 		push_warning("PauseSettingsMenu: failed to connect SettingsManager.changed")
 
-	_section(vb, "CONTROLS & KEYBINDS")
-	_keybinds_toggle_btn = _btn(vb, "Show Key & Gamepad Bindings ▾", _toggle_keybinds_section)
+
+func _build_controls_page(box: VBoxContainer) -> void:
+	_cycle(NeonUi.setting(box, "Button pictures"), "Pad Icons", ["auto", "xbox", "playstation"], SettingsManager.pad_glyph_style, func(v: String) -> void:
+		SettingsManager.pad_glyph_style = v; _commit_settings(); _refresh_rebind_labels(); _screen.refresh_hints())
+	_toggle(box, "Rumble", SettingsManager.haptics_enabled, func(on: bool) -> void: SettingsManager.haptics_enabled = on; _commit_settings())
+	_keybinds_toggle_btn = _btn(box, "Change keys and buttons ▾", _toggle_keybinds_section)
 	_keybinds_box = VBoxContainer.new()
 	_keybinds_box.visible = false
-	_keybinds_box.add_theme_constant_override("separation", 5)
-	vb.add_child(_keybinds_box)
+	_keybinds_box.add_theme_constant_override("separation", 3)
+	box.add_child(_keybinds_box)
+	_section(box, "Driving, by vehicle")
+	for kind: StringName in VehicleControlMap.KIND_NAMES:
+		box.add_child(NeonUi.label(str(VehicleControlMap.KIND_NAMES[kind]), NeonUi.FACE_SHOUT, 21, NeonUi.SODIUM))
+		NeonUi.para(box, "  ·  ".join(VehicleControlMap.describe(kind)))
 
-	_btn(vb, "Quit to Desktop", func() -> void:
-		SaveSystem.save_on_exit() # quit() does not send the window close request
-		get_tree().quit())
-	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
-		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
 
 ## Asks once more on the same button (works the same with a mouse or a gamepad).
 func _on_new_game() -> void:
@@ -186,7 +210,7 @@ func _on_new_game() -> void:
 		return
 	if not _new_game_armed:
 		_new_game_armed = true
-		_new_game_btn.text = "Start New Game in Slot %d?" % slot
+		_new_game_btn.text = "Start in Slot %d?" % slot
 		_status_lbl.text = "You start with nothing. Your saved games are kept. Press again to start."
 		return
 	_disarm_new_game()
@@ -206,6 +230,8 @@ func _on_play_demo() -> void:
 		_status_lbl.text = "The demo could not start. Your game could not be saved first."
 
 func _disarm_new_game() -> void:
+	if _new_game_armed:
+		_status_lbl.text = ""
 	_new_game_armed = false
 	_new_game_btn.text = "New Game"
 
@@ -239,12 +265,12 @@ func _btn(parent: Control, text: String, cb: Callable, min_w := 0.0, expand := f
 func _cycle(parent: Control, prefix: String, opts: Array[String], cur: String, cb: Callable) -> Button:
 	var state := [cur]
 	var b := Button.new()
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.text = "%s: %s" % [prefix, cur.capitalize()]
+	b.custom_minimum_size.x = NeonUi.CONTROL_W
+	b.text = "‹  %s  ›" % cur.capitalize()
 	if b.pressed.connect(func() -> void:
 		var nxt := opts[(opts.find(str(state[0])) + 1) % opts.size()]
 		state[0] = nxt
-		b.text = "%s: %s" % [prefix, nxt.capitalize()]
+		b.text = "‹  %s  ›" % nxt.capitalize()
 		cb.call(nxt)
 	) != OK:
 		push_warning("PauseSettingsMenu: cycle connect failed (%s)" % prefix)
@@ -252,45 +278,39 @@ func _cycle(parent: Control, prefix: String, opts: Array[String], cur: String, c
 	return b
 
 func _section(parent: Control, text: String) -> void:
-	parent.add_child(HSeparator.new())
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.modulate = Color(0.62, 0.84, 0.98)
-	parent.add_child(lbl)
+	NeonUi.section(parent, text)
 
 func _pct_slider(parent: Control, label_text: String, initial: float, cb: Callable) -> void:
 	_slider(parent, label_text, 0.0, 1.0, 0.05, initial, "%d%%", cb, 100.0)
 
 func _slider(parent: Control, label_text: String, min_v: float, max_v: float, step_v: float, initial: float, fmt: String, cb: Callable, mult := 1.0) -> void:
-	var hb := _hbox(parent, 6)
-	var lbl := Label.new()
-	lbl.text = "%s: %s" % [label_text, _fmt(fmt, initial * mult)]
-	lbl.custom_minimum_size = Vector2(215, 0)
-	hb.add_child(lbl)
+	var hb := NeonUi.setting(parent, label_text)
 	var sl := HSlider.new()
 	sl.min_value = min_v
 	sl.max_value = max_v
 	sl.step = step_v
 	sl.value = initial
-	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.custom_minimum_size.x = NeonUi.CONTROL_W
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var num := NeonUi.label(_fmt(fmt, initial * mult), NeonUi.FACE_NUMBERS, 23, NeonUi.SODIUM)
+	num.custom_minimum_size.x = 74.0
+	num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if sl.value_changed.connect(func(v: float) -> void:
-		lbl.text = "%s: %s" % [label_text, _fmt(fmt, v * mult)]
+		num.text = _fmt(fmt, v * mult)
 		cb.call(v)
 	) != OK:
 		push_warning("PauseSettingsMenu: slider connect failed")
 	hb.add_child(sl)
+	hb.add_child(num)
 
 func _fmt(fmt: String, val: float) -> String:
 	return (fmt % int(round(val))) if fmt.contains("%d") else (fmt % val)
 
-func _toggle(parent: Control, title: String, initial: bool, cb: Callable) -> void:
-	var chk := CheckButton.new()
-	chk.text = title
-	chk.button_pressed = initial
-	chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+func _toggle(parent: Control, title: String, initial: bool, cb: Callable) -> CheckButton:
+	var chk := NeonUi.switch_row(parent, title, initial)
 	if chk.toggled.connect(cb) != OK:
 		push_warning("PauseSettingsMenu: toggle connect failed")
-	parent.add_child(chk)
+	return chk
 
 func _refresh_slot_summaries() -> void:
 	for i: int in _slot_labels.size():
@@ -303,10 +323,9 @@ func _toggle_keybinds_section() -> void:
 	if not _keybinds_built:
 		_build_keybinds_section()
 	_keybinds_box.visible = not _keybinds_box.visible
-	_keybinds_toggle_btn.text = "Hide Key & Gamepad Bindings ▴" if _keybinds_box.visible else "Show Key & Gamepad Bindings ▾"
+	_keybinds_toggle_btn.text = "Hide keys and buttons ▴" if _keybinds_box.visible else "Change keys and buttons ▾"
 	if _keybinds_box.visible:
 		_refresh_rebind_labels()
-		UiNav.apply(_panel)
 		_keybinds_toggle_btn.grab_focus()
 
 func _build_keybinds_section() -> void:
@@ -320,19 +339,12 @@ func _build_keybinds_section() -> void:
 		var entries: Array[Dictionary] = InputManager.actions_in_group(grp)
 		if entries.is_empty():
 			continue
-		var glbl := Label.new()
-		glbl.text = "— %s —" % grp.to_upper()
-		glbl.modulate = Color(0.96, 0.80, 0.36)
-		_keybinds_box.add_child(glbl)
+		_keybinds_box.add_child(NeonUi.label(grp, NeonUi.FACE_SHOUT, 22, NeonUi.SODIUM))
 		for entry: Dictionary in entries:
 			var act := str(entry.get("name", ""))
-			var row := _hbox(_keybinds_box, 6)
-			var albl := Label.new()
-			albl.text = str(entry.get("label", act))
-			albl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(albl)
-			_rebind_buttons[act + ":kb"] = _btn(row, "", func() -> void: _begin_rebind(act, "kb"), 145.0)
-			_rebind_buttons[act + ":pad"] = _btn(row, "", func() -> void: _begin_rebind(act, "pad"), 145.0)
+			var row := NeonUi.setting(_keybinds_box, str(entry.get("label", act)))
+			_rebind_buttons[act + ":kb"] = _btn(row, "", func() -> void: _begin_rebind(act, "kb"), 170.0)
+			_rebind_buttons[act + ":pad"] = _btn(row, "", func() -> void: _begin_rebind(act, "pad"), 170.0)
 
 func _begin_rebind(action_name: String, device: String) -> void:
 	_rebinding_action = action_name
@@ -374,12 +386,12 @@ func toggle(force_state: Variant = null) -> void:
 	_cancel_rebind()
 	_disarm_new_game()
 	if is_open:
-		_status_lbl.text = ""
+		_refresh_city()
 		_refresh_slot_summaries()
 		if _keybinds_built and _keybinds_box.visible:
 			_refresh_rebind_labels()
 		GameSession.open_modal("pause")
-		UiNav.apply(_panel)
+		_screen.start()
 	else:
 		GameSession.close_modal("pause")
 
@@ -405,5 +417,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle()
 		get_viewport().set_input_as_handled()
 	elif is_open and event.is_action_pressed("ui_cancel"):
-		toggle(false)
+		if not _screen.back(): # one step back first: page, wall, game
+			toggle(false)
 		get_viewport().set_input_as_handled()

@@ -80,13 +80,13 @@ func _build_ui() -> void:
 	trow.add_child(tcol)
 
 	_station_label = Label.new()
-	_station_label.add_theme_font_size_override("font_size", 12)
+	_station_label.add_theme_font_size_override("font_size", 15)
 	_station_label.add_theme_color_override("font_color", COL_CYAN)
 	_station_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tcol.add_child(_station_label)
 
 	_track_label = Label.new()
-	_track_label.add_theme_font_size_override("font_size", 12)
+	_track_label.add_theme_font_size_override("font_size", 15)
 	_track_label.add_theme_color_override("font_color", Color.WHITE)
 	_track_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tcol.add_child(_track_label)
@@ -123,14 +123,14 @@ func _build_ui() -> void:
 	drow.add_child(dcol)
 
 	_dj_speaker_label = Label.new()
-	_dj_speaker_label.add_theme_font_size_override("font_size", 11)
+	_dj_speaker_label.add_theme_font_size_override("font_size", 14)
 	_dj_speaker_label.add_theme_color_override("font_color", COL_CYAN)
 	_dj_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dcol.add_child(_dj_speaker_label)
 
 	_dj_line_label = Label.new()
 	_dj_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dj_line_label.add_theme_font_size_override("font_size", 13)
+	_dj_line_label.add_theme_font_size_override("font_size", 16)
 	_dj_line_label.add_theme_color_override("font_color", Color.WHITE)
 	_dj_line_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dcol.add_child(_dj_line_label)

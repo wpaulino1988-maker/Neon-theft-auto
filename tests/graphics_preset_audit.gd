@@ -130,7 +130,7 @@ func _audit_live_world_atmosphere() -> void:
 	var menu := PauseSettingsMenu.new()
 	add_child(menu)
 	var picker := menu.find_child("GraphicsQuality", true, false) as OptionButton
-	_check(picker != null and picker.item_count == 5 and picker.text == "Quality: Ultra High",
+	_check(picker != null and picker.item_count == 5 and picker.text == "Ultra High",
 			"Pause menu restores Ultra High and offers all presets directly")
 	menu.queue_free()
 	var ultra := GraphicsPresetRules.viewport_spec("ultra_high")

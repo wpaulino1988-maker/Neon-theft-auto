@@ -6,8 +6,8 @@ signal crew_race_selected(tier_key: String)
 signal solo_trial_selected
 
 var _menu_layer: CanvasLayer = null
-var _menu_panel: PanelContainer = null
-var _standings_lbl: Label = null
+var _menu: NeonScreen = null
+var _standings: Array[VBoxContainer] = []
 var _hud_layer: CanvasLayer = null
 var _race_hud_lbl: Label = null
 var _countdown_lbl: Label = null
@@ -20,53 +20,17 @@ func setup(tiers: Dictionary) -> void:
 	_menu_layer.visible = false
 	add_child(_menu_layer)
 
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	if theme_res != null:
-		root.theme = theme_res
-	_menu_layer.add_child(root)
-
-	_menu_panel = PanelContainer.new()
-	_menu_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_menu_panel.offset_left = -350
-	_menu_panel.offset_top = -240
-	_menu_panel.offset_right = 350
-	_menu_panel.offset_bottom = 240
-	root.add_child(_menu_panel)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
-	_menu_panel.add_child(vb)
-
-	var hdr := Label.new()
-	hdr.text = "HORIZON MOTORSPORT PARK — TRACK EVENTS"
-	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(hdr)
-
+	_menu = NeonScreen.new("RACE NIGHT", 72, 0.33, Vector2(0.375, 0.965), 2)
+	_menu_layer.add_child(_menu)
 	for tid: String in ["street", "pro", "champ"]:
 		var t: Dictionary = tiers[tid]
-		var btn := Button.new()
-		btn.text = "%s (%d Laps · Buy-In $%d · 1st: $%d)" % [t["name"], int(t["laps"]), int(t["entry"]), int(t["prize"])]
-		var tier_key: String = tid
-		if btn.pressed.connect(func() -> void: crew_race_selected.emit(tier_key)) != OK:
-			push_warning("RacingUI: failed to connect race button")
-		vb.add_child(btn)
-
-	var solo_btn := Button.new()
-	solo_btn.text = "Solo Time Trial (3 Laps · $750 Beat-Best Bonus)"
-	if solo_btn.pressed.connect(func() -> void: solo_trial_selected.emit()) != OK:
-		push_warning("RacingUI: failed to connect solo_btn")
-	vb.add_child(solo_btn)
-
-	_standings_lbl = Label.new()
-	_standings_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vb.add_child(_standings_lbl)
-
-	var close_btn := Button.new()
-	close_btn.text = "Close [Esc]"
-	if close_btn.pressed.connect(close_menu) != OK:
-		push_warning("RacingUI: failed to connect close_btn")
-	vb.add_child(close_btn)
+		var page := _event_page(tid, str(t["name"]).replace(" — ", ", "), [["Laps", str(int(t["laps"]))], ["Buy-in", GameSession.format_money(int(t["entry"])) if int(t["entry"]) > 0 else "Free"], ["First place", GameSession.format_money(int(t["prize"]))]])
+		_standings.append(page)
+		_menu.entry(str(t["name"]).get_slice("— ", str(t["name"]).get_slice_count("— ") - 1), tid, func() -> void: crew_race_selected.emit(tid), 29)
+	_standings.append(_event_page("solo", "Solo Time Trial", [["Laps", "3"], ["Buy-in", "Free"], ["Beat your best", GameSession.format_money(750)]]))
+	_menu.entry("Solo Time Trial", "solo", func() -> void: solo_trial_selected.emit(), 29)
+	NeonUi.para(_menu.page("leave", "Leave the track"), "The other crews will say you were scared.")
+	_menu.entry("Leave", "leave", close_menu, 29)
 
 	_hud_layer = CanvasLayer.new()
 	_hud_layer.layer = 6
@@ -84,28 +48,70 @@ func setup(tiers: Dictionary) -> void:
 	_race_hud_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_race_hud_lbl.offset_top = 18
 	_race_hud_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_race_hud_lbl.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_NUMBERS))
+	_race_hud_lbl.add_theme_font_size_override("font_size", 26)
+	_race_hud_lbl.add_theme_color_override("font_outline_color", Color(NeonUi.INK, 0.85))
+	_race_hud_lbl.add_theme_constant_override("outline_size", 8)
 	hud_root.add_child(_race_hud_lbl)
 
 	_countdown_lbl = Label.new()
 	_countdown_lbl.set_anchors_preset(Control.PRESET_CENTER)
-	_countdown_lbl.offset_left = -200
-	_countdown_lbl.offset_top = -60
-	_countdown_lbl.offset_right = 200
-	_countdown_lbl.offset_bottom = 60
+	_countdown_lbl.offset_left = -400
+	_countdown_lbl.offset_top = -110
+	_countdown_lbl.offset_right = 400
+	_countdown_lbl.offset_bottom = 110
 	_countdown_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_countdown_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_countdown_lbl.add_theme_font_size_override("font_size", 44)
+	_countdown_lbl.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_SIGN))
+	_countdown_lbl.add_theme_font_size_override("font_size", 128)
+	_countdown_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.74))
+	_countdown_lbl.add_theme_color_override("font_outline_color", Color(NeonUi.NEON, 0.55))
+	_countdown_lbl.add_theme_constant_override("outline_size", 22)
 	hud_root.add_child(_countdown_lbl)
 
+func _event_page(id: String, what: String, facts: Array) -> VBoxContainer:
+	var page := _menu.page(id, what, "Press to line up on the grid.")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	page.add_child(row)
+	for f: Array in facts:
+		NeonUi.fact(row, str(f[0])).text = str(f[1])
+	NeonUi.section(page, "The five crews")
+	var table := VBoxContainer.new()
+	table.add_theme_constant_override("separation", 5)
+	page.add_child(table)
+	return table
+
 func open_menu(crew_points: Dictionary) -> void:
-	var lines: Array[String] = ["5-Crew Underground Leaderboard:"]
-	for c in CrewCatalog.CREWS:
-		var sid := str(c["shop_id"])
-		lines.append("  • %s: %d pts" % [c["crew_name"], int(crew_points.get(sid, 0))])
-	_standings_lbl.text = "\n".join(lines)
+	var crews := CrewCatalog.CREWS.duplicate()
+	crews.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(crew_points.get(str(a["shop_id"]), 0)) > int(crew_points.get(str(b["shop_id"]), 0)))
+	var top := maxi(1, int(crew_points.get(str((crews[0] as Dictionary)["shop_id"]), 0)))
+	for table in _standings:
+		for old in table.get_children():
+			old.queue_free()
+		for i in crews.size():
+			var pts := int(crew_points.get(str((crews[i] as Dictionary)["shop_id"]), 0))
+			var line := NeonUi.row(table, 52.0)
+			var place := NeonUi.label(str(i + 1), NeonUi.FACE_SHOUT, 24, NeonUi.SODIUM if i == 0 else NeonUi.DIM)
+			place.custom_minimum_size.x = 26.0
+			line.add_child(place)
+			var crew := NeonUi.label(str((crews[i] as Dictionary)["crew_name"]), NeonUi.FACE_TEXT_BOLD, 21)
+			crew.custom_minimum_size.x = 200.0
+			line.add_child(crew)
+			var bar := ProgressBar.new()
+			bar.max_value = top
+			bar.value = pts
+			bar.show_percentage = false
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(bar)
+			var num := NeonUi.label("%d pts" % pts, NeonUi.FACE_NUMBERS, 22)
+			num.custom_minimum_size.x = 74.0
+			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			line.add_child(num)
 	_menu_layer.visible = true
 	GameSession.open_modal("race_menu")
-	UiNav.apply(_menu_panel)
+	_menu.start()
 
 func close_menu() -> void:
 	if _menu_layer != null:
@@ -131,5 +137,6 @@ func set_countdown(show_cd: bool, text := "") -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _menu_layer != null and _menu_layer.visible and event.is_action_pressed("ui_cancel"):
-		close_menu()
+		if not _menu.back():
+			close_menu()
 		get_viewport().set_input_as_handled()

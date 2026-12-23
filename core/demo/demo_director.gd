@@ -51,7 +51,8 @@ var _card_t := 0.0
 var _layer: CanvasLayer = null
 var _goals_label: Label = null
 var _card: PanelContainer = null
-var _card_label: Label = null
+var _card_label: Label
+var _card_time: Label = null
 
 
 func _ready() -> void:
@@ -247,11 +248,12 @@ func _show_card() -> void:
 	card_text = "DEMO COMPLETE   %d:%02d\n%s Top wanted level: %s.\nKeep playing, or press Esc for the menu. This session isn't saved." % [mins, secs, how, "★".repeat(maxi(top_stars, 1))]
 	GameSession.day_speed_hours_per_min = _saved_speed # the clock runs normally again
 	if _card_label != null:
-		_card_label.text = card_text
+		_card_time.text = "%d:%02d" % [mins, secs]
+		_card_label.text = card_text.get_slice("\n", 1) + "\n" + card_text.get_slice("\n", 2)
 		_card.visible = true
 	_card_t = CARD_SEC
 	if _goals_label != null:
-		_goals_label.visible = false
+		(_goals_label.get_parent() as Control).visible = false
 
 
 func goals_text() -> String:
@@ -269,12 +271,12 @@ func goals_text() -> String:
 
 func _refresh_goals() -> void:
 	if _goals_label != null:
-		_goals_label.text = goals_text()
+		_goals_label.text = goals_text().replace("[x]", "✓").replace("[ ]", "○")
 
 
 func _build_ui() -> void:
 	if _layer != null:
-		_goals_label.visible = true
+		(_goals_label.get_parent() as Control).visible = true
 		_card.visible = false
 		return
 	_layer = CanvasLayer.new()
@@ -290,21 +292,30 @@ func _build_ui() -> void:
 	panel.theme = load("res://core/ui/theme/base_theme.tres") as Theme # the HUD's own look
 	_layer.add_child(panel)
 	_goals_label = Label.new()
-	_goals_label.add_theme_font_size_override(&"font_size", 15)
+	_goals_label.add_theme_font_size_override(&"font_size", 19)
 	_goals_label.add_theme_constant_override(&"outline_size", 4)
 	panel.add_child(_goals_label)
 	_card = PanelContainer.new()
 	_card.set_anchors_preset(Control.PRESET_CENTER)
-	_card.offset_left = -300.0
-	_card.offset_right = 300.0
-	_card.offset_top = -70.0
-	_card.offset_bottom = 70.0
+	_card.offset_left = -400.0
+	_card.offset_right = 400.0
+	_card.offset_top = -150.0
+	_card.offset_bottom = 150.0
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.visible = false
 	_card.theme = panel.theme
 	_layer.add_child(_card)
-	_card_label = Label.new()
-	_card_label.add_theme_font_size_override(&"font_size", 20)
+	var rows := VBoxContainer.new()
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.add_theme_constant_override(&"separation", 6)
+	_card.add_child(rows)
+	var word := NeonText.new("DEMO COMPLETE", 76, NeonUi.NEON, 6)
+	word.align = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(word)
+	_card_time = NeonUi.label("", NeonUi.FACE_NUMBERS, 54, NeonUi.SODIUM)
+	_card_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(_card_time)
+	_card_label = NeonUi.label("", NeonUi.FACE_TEXT, 22)
 	_card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_card_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_card.add_child(_card_label)
+	rows.add_child(_card_label)

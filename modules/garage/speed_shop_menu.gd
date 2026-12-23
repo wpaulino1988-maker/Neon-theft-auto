@@ -1,12 +1,17 @@
 class_name SpeedShopMenu
 extends CanvasLayer
-## Interactive Speed Shop & Underground Crew Tuning UI.
+## Interactive Speed Shop & Underground Crew Tuning UI. Shared look: NeonScreen, with the middle of
+## the screen left clear so the car shows its new paint, rims and glow the moment they're fitted.
 
-var _panel: PanelContainer
-var _title_lbl: Label
+const PERF_PARTS := ["engine", "ecu", "handling", "brakes", "armor"]
+
+var _panel: Control
+var _screen: NeonScreen
+var _drift_entry: Button
+var _drift_box: VBoxContainer
 var _crew_lbl: Label
+var _facts: Dictionary = {}
 var _sign_btn: Button
-var _status_lbl: Label
 var _rim_opt: OptionButton
 var _stage_box: VBoxContainer
 var _perm_box: VBoxContainer
@@ -39,150 +44,73 @@ const UNDERGLOW_PRESETS := [
 func _ready() -> void:
 	layer = 26
 	visible = false
-	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	if theme_res != null:
-		root.theme = theme_res
-	add_child(root)
+	_screen = NeonScreen.new("SPEED SHOP", 60, 0.275, Vector2(0.625, 0.975), 7)
+	add_child(_screen)
+	_panel = _screen
 
-	_panel = PanelContainer.new()
-	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -380
-	_panel.offset_top = -270
-	_panel.offset_right = 380
-	_panel.offset_bottom = 270
-	root.add_child(_panel)
-
-	var scroll := ScrollContainer.new()
-	_panel.add_child(scroll)
-
-	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.add_theme_constant_override("separation", 8)
-	scroll.add_child(vb)
-
-	_title_lbl = Label.new()
-	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(_title_lbl)
-
-	_crew_lbl = Label.new()
-	_crew_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vb.add_child(_crew_lbl)
-
-	_sign_btn = Button.new()
-	_sign_btn.text = "Sign With Crew"
-	if _sign_btn.pressed.connect(func() -> void:
-		if _garage != null:
-			_garage.sign_with_crew(_shop_id)
-			_refresh()
-	) != OK:
-		push_warning("SpeedShopMenu: failed to connect sign_btn")
-	vb.add_child(_sign_btn)
-
-	_status_lbl = Label.new()
-	vb.add_child(_status_lbl)
-
-	# Repair & Personal Ride Row
-	var util_row := HBoxContainer.new()
-	vb.add_child(util_row)
-	var repair_btn := Button.new()
-	repair_btn.text = "Repair Chassis ($150)"
-	repair_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if repair_btn.pressed.connect(_on_repair) != OK:
-		push_warning("SpeedShopMenu: failed to connect repair_btn")
-	util_row.add_child(repair_btn)
-
-	var save_ride_btn := Button.new()
-	save_ride_btn.text = "Set Personal Ride"
-	save_ride_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if save_ride_btn.pressed.connect(func() -> void:
+	# Repair & Personal Ride
+	var car := _screen.page("car", "", "")
+	var nums := HBoxContainer.new()
+	nums.add_theme_constant_override("separation", 10)
+	car.add_child(nums)
+	for f: String in ["Body", "Your cash"]:
+		_facts[f] = NeonUi.fact(nums, f)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 8.0
+	car.add_child(gap)
+	NeonUi.tile(car, "Repair the body, $150", _on_repair, 60.0)
+	NeonUi.tile(car, "Make this my own ride", func() -> void:
 		if _garage != null and is_instance_valid(_vehicle):
 			_garage.save_personal_ride(_vehicle)
-	) != OK:
-		push_warning("SpeedShopMenu: failed to connect save_ride_btn")
-	util_row.add_child(save_ride_btn)
-
-	var summon_btn := Button.new()
-	summon_btn.text = "Summon Personal Ride"
-	summon_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if summon_btn.pressed.connect(func() -> void:
+	, 60.0)
+	NeonUi.tile(car, "Bring my own ride here", func() -> void:
 		if _garage != null and is_instance_valid(_vehicle):
 			var fwd := -_vehicle.global_transform.basis.z if _vehicle is CarVehicle else _vehicle.global_transform.basis.z
 			var pos := _vehicle.global_position + fwd * 9.5 + Vector3(0.0, 0.8, 0.0)
 			_garage.summon_personal_ride(pos, _vehicle.rotation.y)
 			close_menu()
-	) != OK:
-		push_warning("SpeedShopMenu: failed to connect summon_btn")
-	util_row.add_child(summon_btn)
+	, 60.0)
+
+	# Body Paint and Neon Underglow Presets: the colour is the button
+	var paint_grid := NeonUi.grid(_screen.page("paint", "Paint", "$300 a coat. It dries while you watch."), 2, 10)
+	for pp: Array in PAINT_PRESETS:
+		NeonUi.swatch(paint_grid, str(pp[0]), Color.hex((int(pp[1]) << 8) | 0xff), _on_set_paint.bind(int(pp[1])))
+	var glow_grid := NeonUi.grid(_screen.page("glow", "Underglow", "$650 a tube. Taking it off is free."), 2, 10)
+	for gp: Array in UNDERGLOW_PRESETS:
+		var col: Color = gp[1] as Color
+		NeonUi.swatch(glow_grid, str(gp[0]), col if col.a > 0.05 else Color(0.10, 0.13, 0.14), _on_set_underglow.bind(col))
 
 	# Modular Rim Selector
-	var rim_row := HBoxContainer.new()
-	vb.add_child(rim_row)
+	var rims := _screen.page("rims", "Rims", "$400 a set. The factory ones are free.")
 	_rim_opt = OptionButton.new()
+	_rim_opt.custom_minimum_size.y = 60.0
 	_rim_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rim_opt.add_item("Stock Factory Rims (Free)")
+	_rim_opt.add_item("Factory rims, free")
 	_rim_opt.set_item_metadata(0, "")
 	_wheel_pack = VehicleVisuals.list_wheel_pack()
 	for wp in _wheel_pack:
 		_rim_opt.add_item("%s ($400)" % rim_label(str(wp["id"])))
 		_rim_opt.set_item_metadata(_rim_opt.item_count - 1, str(wp["glb"]))
-	rim_row.add_child(_rim_opt)
-	var rim_btn := Button.new()
-	rim_btn.text = "Fit Rims"
-	if rim_btn.pressed.connect(_on_fit_rims) != OK:
-		push_warning("SpeedShopMenu: failed to connect rim_btn")
-	rim_row.add_child(rim_btn)
+	rims.add_child(_rim_opt)
+	NeonUi.tile(rims, "Fit them", _on_fit_rims, 60.0)
 
-	# Body Paint Presets
-	var paint_lbl := Label.new()
-	paint_lbl.text = "Body Paint ($300):"
-	vb.add_child(paint_lbl)
-	var paint_row := HBoxContainer.new()
-	vb.add_child(paint_row)
-	for pp: Array in PAINT_PRESETS:
-		var b := Button.new()
-		b.text = str(pp[0])
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var hex_val: int = int(pp[1])
-		if b.pressed.connect(func() -> void: _on_set_paint(hex_val)) != OK:
-			push_warning("SpeedShopMenu: failed to connect paint button")
-		paint_row.add_child(b)
+	_stage_box = _screen.page("stages", "Upgrades", "Stage 3 is for the crew that knows the part.")
+	_perm_box = _screen.page("perm", "For every car", "Bought once, fitted to whatever you drive.")
+	_drift_box = _screen.page("drift", "Drift parts", "Only for cars that like going sideways.")
+	var crew := _screen.page("crew", "The crew", "")
+	_crew_lbl = NeonUi.para(crew, "")
+	_sign_btn = NeonUi.tile(crew, "", func() -> void:
+		if _garage != null:
+			_garage.sign_with_crew(_shop_id)
+			_refresh()
+	, 60.0)
+	NeonUi.para(_screen.page("leave", "Leave"), "Mind the curb. You just paid for that.")
 
-	# Neon Underglow Presets
-	var glow_lbl := Label.new()
-	glow_lbl.text = "Neon Underglow ($650):"
-	vb.add_child(glow_lbl)
-	var glow_row := HBoxContainer.new()
-	vb.add_child(glow_row)
-	for gp: Array in UNDERGLOW_PRESETS:
-		var b := Button.new()
-		b.text = str(gp[0])
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var col: Color = gp[1] as Color
-		if b.pressed.connect(func() -> void: _on_set_underglow(col)) != OK:
-			push_warning("SpeedShopMenu: failed to connect underglow button")
-		glow_row.add_child(b)
-
-	# Performance Stages
-	var perf_lbl := Label.new()
-	perf_lbl.text = "Performance Upgrades (Stage 3 requires Crew Allegiance):"
-	vb.add_child(perf_lbl)
-	_stage_box = VBoxContainer.new()
-	vb.add_child(_stage_box)
-
-	# Permanent upgrades (apply to every car you drive)
-	var perm_lbl := Label.new()
-	perm_lbl.text = "Permanent Upgrades (every car you drive):"
-	vb.add_child(perm_lbl)
-	_perm_box = VBoxContainer.new()
-	vb.add_child(_perm_box)
-
-	var close_btn := Button.new()
-	close_btn.text = "Exit Speed Shop [Esc]"
-	if close_btn.pressed.connect(close_menu) != OK:
-		push_warning("SpeedShopMenu: failed to connect close_btn")
-	vb.add_child(close_btn)
+	for e: Array in [["This car", "car"], ["Paint", "paint"], ["Underglow", "glow"], ["Rims", "rims"], ["Upgrades", "stages"], ["For every car", "perm"]]:
+		_screen.entry(str(e[0]), str(e[1]), Callable(), 29)
+	_drift_entry = _screen.entry("Drift parts", "drift", Callable(), 29)
+	_screen.entry("The crew", "crew", Callable(), 29)
+	_screen.entry("Leave", "leave", close_menu, 29)
 
 func open_for_vehicle(shop_id: String, vehicle: Node3D, garage: GarageModule) -> void:
 	_shop_id = shop_id
@@ -191,7 +119,7 @@ func open_for_vehicle(shop_id: String, vehicle: Node3D, garage: GarageModule) ->
 	visible = true
 	GameSession.open_modal("speed_shop")
 	_refresh()
-	UiNav.apply(_panel)
+	_screen.start()
 
 func close_menu() -> void:
 	visible = false
@@ -199,7 +127,8 @@ func close_menu() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
-		close_menu()
+		if not _screen.back():
+			close_menu()
 		get_viewport().set_input_as_handled()
 
 func _discount_mult() -> float:
@@ -218,85 +147,117 @@ func _try_spend(base_cost: int) -> bool:
 	return true
 
 func _refresh() -> void:
+	var on_page := _screen.open_page if _screen.in_page() else "" # a rebuilt page keeps its focus
+	var at := _screen.focusable(on_page).find(get_viewport().gui_get_focus_owner()) if on_page != "" else 0
 	var c: Dictionary = CrewCatalog.get_crew_def(_shop_id)
+	var crew_name := str(c["crew_name"])
 	var pledged_id: String = _garage.pledged_crew_id if _garage != null else ""
 	var is_pledged: bool = (_garage != null and pledged_id == _shop_id)
-	_title_lbl.text = "%s — Speed Shop" % str(c["crew_name"]).to_upper()
-	_crew_lbl.text = "Specialty: %s  |  Status: %s" % [
-		str(c["specialty_label"]),
-		"ACTIVE CREW (-20% Discount & Stage 3 Unlocked)" if is_pledged else ("RIVAL CREW" if pledged_id != "" else "INDEPENDENT")
-	]
+	_screen.title.text = crew_name.to_upper()
+	_screen.title.font_size = clampi(int(352.0 / maxf(4.0, crew_name.length() * 0.60)), 30, 84)
+	_screen.title.buzz = crew_name.length() - 2
+	_screen.set_page_text("crew", crew_name, "Good at: %s." % str(c["specialty_label"]))
+	_crew_lbl.text = "This is your crew. Everything here is 20% off, and their part goes to Stage 3." if is_pledged else ("You ride with a rival crew. Signing here means leaving them." if pledged_id != "" else "Sign with them and everything here is 20% off, and their part goes to Stage 3.")
 	_sign_btn.disabled = is_pledged
-	_sign_btn.text = "Signed With %s" % c["crew_name"] if is_pledged else "Sign With %s (-20%%)" % c["crew_name"]
+	_sign_btn.text = "Signed with %s" % crew_name if is_pledged else "Sign with %s" % crew_name
 
 	if is_instance_valid(_vehicle):
-		var vname := str(_vehicle.get("display_name"))
 		var hp_val := float(_vehicle.get("hp")) if _vehicle.get("hp") != null else 1000.0
 		var max_hp := float(_vehicle.get("max_hp")) if _vehicle.get("max_hp") != null else 1000.0
-		var cash_str: String = GameSession.format_money(GameSession.cash)
-		_status_lbl.text = "Vehicle: %s  |  Chassis HP: %d/%d  |  Cash: %s" % [vname, int(hp_val), int(max_hp), cash_str]
+		_screen.set_page_text("car", str(_vehicle.get("display_name")), "On the lift.")
+		(_facts["Body"] as Label).text = "%d%%" % int(round(100.0 * hp_val / maxf(1.0, max_hp)))
+		(_facts["Your cash"] as Label).text = GameSession.format_money(GameSession.cash)
 
 	_refresh_permanent_upgrades()
-	for ch in _stage_box.get_children():
-		ch.queue_free()
+	_refresh_stages(c, is_pledged)
+	_refresh_drift_parts()
+	if on_page != "":
+		_screen.keep_focus(on_page, at)
+
+
+func _refresh_stages(c: Dictionary, is_pledged: bool) -> void:
+	_clear(_stage_box)
 	if not is_instance_valid(_vehicle) or not _vehicle.has_method("get_mod_state"):
 		return
 	var st: Dictionary = _vehicle.call("get_mod_state") as Dictionary
 	var stages: Dictionary = st.get("perf_stage", {}) as Dictionary
-	for cat: String in ["engine", "ecu", "handling", "brakes", "armor"]:
+	for cat: String in PERF_PARTS:
 		var cur := int(stages.get(cat, 0))
-		var row := HBoxContainer.new()
-		_stage_box.add_child(row)
-		var lbl := Label.new()
-		lbl.text = "%s: Stage %d / 3" % [stage_label(cat), cur]
+		var row := NeonUi.row(_stage_box, 66.0)
+		var lbl := NeonUi.label(stage_label(cat), NeonUi.FACE_TEXT_BOLD, 21)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lbl)
-		var btn := Button.new()
+		NeonUi.stage_lamps(row, cur)
+		var btn := _price_btn(row)
 		if cur >= 3:
-			btn.text = "MAXED"
+			btn.text = "Maxed"
 			btn.disabled = true
-		else:
-			var next_s: int = cur + 1
-			var locked_s3: bool = (next_s == 3 and not (is_pledged and str(c["specialty"]) == cat))
-			var cost: int = int(round(float(STAGE_PRICES[next_s]) * _discount_mult()))
-			if locked_s3:
-				btn.text = "Stage 3 (Sign Crew Specialist)"
-				btn.disabled = true
-			else:
-				btn.text = "Upgrade Stage %d ($%d)" % [next_s, cost]
-				if btn.pressed.connect(func() -> void: _on_upgrade_stage(cat, next_s, STAGE_PRICES[next_s])) != OK:
-					push_warning("SpeedShopMenu: failed to connect upgrade button")
-		row.add_child(btn)
+			continue
+		var next_s: int = cur + 1
+		if next_s == 3 and not (is_pledged and str(c["specialty"]) == cat):
+			btn.text = "Crew only"
+			btn.tooltip_text = "Stage 3 is fitted by the crew that specializes in it, for its own members."
+			btn.disabled = true
+			continue
+		btn.text = GameSession.format_money(int(round(float(STAGE_PRICES[next_s]) * _discount_mult())))
+		if btn.pressed.connect(func() -> void: _on_upgrade_stage(cat, next_s, STAGE_PRICES[next_s])) != OK:
+			push_warning("SpeedShopMenu: failed to connect upgrade button")
+
+
+## A row with a name, what it does under it, and its price on the right.
+func _offer_row(parent: Control, what: String, why: String, icon_path := "") -> Button:
+	var row := NeonUi.row(parent, 74.0)
+	if icon_path != "":
+		var icon := TextureRect.new()
+		icon.texture = load(icon_path) as Texture2D
+		icon.custom_minimum_size = Vector2(58.0, 58.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(icon)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(NeonUi.label(what, NeonUi.FACE_TEXT_BOLD, 21))
+	NeonUi.para(words, why).add_theme_font_size_override("font_size", 17)
+	return _price_btn(row)
+
+
+func _price_btn(row: Control) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(118.0, 46.0)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(btn)
+	return btn
+
+
+static func _clear(box: Node) -> void:
+	for ch in box.get_children():
+		box.remove_child(ch)
+		ch.queue_free()
+
 
 func _refresh_permanent_upgrades() -> void:
-	for ch in _perm_box.get_children():
-		ch.queue_free()
+	_clear(_perm_box)
 	if _garage == null:
 		return
 	for u: Dictionary in GarageModule.PERMANENT_UPGRADES:
 		var uid: String = str(u["id"])
 		var price: int = int(round(float(int(u["cost"])) * _discount_mult()))
-		var row := HBoxContainer.new()
-		_perm_box.add_child(row)
-		var lbl := Label.new()
-		lbl.text = "%s — %s" % [str(u["name"]), str(u["desc"])]
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(lbl)
-		var btn := Button.new()
+		var btn := _offer_row(_perm_box, str(u["name"]), str(u["desc"]))
 		if _garage.has_upgrade(uid):
-			btn.text = "OWNED"
+			btn.text = "Yours"
 			btn.disabled = true
 		else:
-			btn.text = "Buy (%s)" % GameSession.format_money(price)
+			btn.text = GameSession.format_money(price)
 			btn.disabled = not GameSession.can_afford(price)
 			if btn.pressed.connect(func() -> void:
 				if _garage != null and _garage.buy_permanent_upgrade(uid, price):
 					_refresh()
 			) != OK:
 				push_warning("SpeedShopMenu: failed to connect permanent upgrade button")
-		row.add_child(btn)
-	_add_drift_rows()
+
 
 ## Drift HQ sells the drift package (Part 2b), only for cars that can take it.
 static func drift_offer(shop_id: String, model_id: String) -> bool:
@@ -312,38 +273,21 @@ static func drift_icon_path(pid: String) -> String:
 	return ""
 
 
-func _add_drift_rows() -> void:
+func _refresh_drift_parts() -> void:
+	_clear(_drift_box)
 	var car := _vehicle as CarVehicle
-	if car == null or not drift_offer(_shop_id, car.model_id):
+	_drift_entry.visible = car != null and drift_offer(_shop_id, car.model_id)
+	if not _drift_entry.visible:
 		return
-	var head := Label.new()
-	head.text = "Drift Parts"
-	_perm_box.add_child(head)
 	for pid: String in CarSpecAndModHelper.DRIFT_PARTS:
 		var part: Dictionary = CarSpecAndModHelper.DRIFT_PARTS[pid]
 		var price: int = int(round(float(int(part["price"])) * _discount_mult()))
-		var row := HBoxContainer.new()
-		_perm_box.add_child(row)
-		var icon_path := drift_icon_path(pid)
-		if icon_path != "":
-			var icon := TextureRect.new()
-			icon.texture = load(icon_path) as Texture2D
-			icon.custom_minimum_size = Vector2(64.0, 64.0)
-			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			row.add_child(icon)
-		var lbl := Label.new()
-		lbl.text = "%s — %s" % [str(part["name"]), str(part["desc"])]
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(lbl)
-		var btn := Button.new()
+		var btn := _offer_row(_drift_box, str(part["name"]), str(part["desc"]), drift_icon_path(pid))
 		var fitted: bool = car.drift_parts.get(pid, false) == true
-		btn.text = "Remove (free)" if fitted else "Buy (%s)" % GameSession.format_money(price)
+		btn.text = "Take off" if fitted else GameSession.format_money(price)
 		btn.disabled = not fitted and not GameSession.can_afford(price)
 		if btn.pressed.connect(func() -> void: _on_drift_part(pid, not fitted, int(part["price"]))) != OK:
 			push_warning("SpeedShopMenu: failed to connect drift part button")
-		row.add_child(btn)
 
 
 func _on_drift_part(pid: String, fit: bool, base_cost: int) -> void:

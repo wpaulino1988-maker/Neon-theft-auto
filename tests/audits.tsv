@@ -83,6 +83,7 @@ visual_audit	area	graphics city cars police	One long run through the whole game:
 perf_audit	main	*	Memory and the city's size
 fps_gate_rules_audit	area	tools	The speed test follows your law
 hud_layout_audit	area	menus	Nothing on the screen covers something else
+menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting
 shop_labels_audit	area	menus	Shop categories read as proper names
 save_load_audit	area	saves	Saving and loading puts you back where you were
 player_economy_audit	area	saves	A broken save never eats your money

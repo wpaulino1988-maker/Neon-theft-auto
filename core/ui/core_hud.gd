@@ -98,9 +98,12 @@ func _ready() -> void:
 	top_panel.add_child(top_vb)
 	_top_info = Label.new()
 	_top_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_top_info.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_TEXT_BOLD))
 	top_vb.add_child(_top_info)
 	_stats_label = Label.new()
 	_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_stats_label.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_NUMBERS))
+	_stats_label.add_theme_font_size_override("font_size", 21)
 	top_vb.add_child(_stats_label)
 
 	# 3) Police evade / busted bar (under the stats, only while wanted)
@@ -118,7 +121,7 @@ func _ready() -> void:
 	_police_panel.add_child(police_vb)
 	_police_label = Label.new()
 	_police_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_police_label.add_theme_font_size_override("font_size", 14)
+	_police_label.add_theme_font_size_override("font_size", 17)
 	police_vb.add_child(_police_label)
 	_police_bar = ProgressBar.new()
 	_police_bar.custom_minimum_size = Vector2(200.0, 10.0)
@@ -141,11 +144,11 @@ func _ready() -> void:
 	obj_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	obj_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	_obj_panel.add_child(obj_vb)
-	_obj_title_label = _make_center_label(15, Color(1.0, 0.86, 0.30))
+	_obj_title_label = _make_center_label(19, NeonUi.SODIUM)
 	obj_vb.add_child(_obj_title_label)
-	_obj_meta_label = _make_center_label(18, Color(0.95, 0.97, 1.0))
+	_obj_meta_label = _make_center_label(22, NeonUi.PAPER)
 	obj_vb.add_child(_obj_meta_label)
-	_compass_label = _make_center_label(14, Color(0.32, 0.96, 1.0))
+	_compass_label = _make_center_label(17, NeonUi.CYAN)
 	obj_vb.add_child(_compass_label)
 
 	# 5) Bottom-right vehicle telemetry + nitrous bar
@@ -163,6 +166,8 @@ func _ready() -> void:
 	veh_panel.add_child(veh_vb)
 	_vehicle_label = Label.new()
 	_vehicle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_vehicle_label.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_TEXT_BOLD))
+	_vehicle_label.add_theme_constant_override("line_spacing", 1)
 	veh_vb.add_child(_vehicle_label)
 	_nitro_box = VBoxContainer.new()
 	_nitro_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -171,7 +176,7 @@ func _ready() -> void:
 	var nitro_lbl := Label.new()
 	nitro_lbl.text = "NITROUS [SHIFT]"
 	nitro_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	nitro_lbl.add_theme_font_size_override("font_size", 11)
+	nitro_lbl.add_theme_font_size_override("font_size", 14)
 	nitro_lbl.add_theme_color_override("font_color", Color(0.35, 0.90, 1.0))
 	_nitro_box.add_child(nitro_lbl)
 	_nitro_bar = ProgressBar.new()
@@ -205,7 +210,7 @@ func _ready() -> void:
 	_toast_label.offset_bottom = 112
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_toast_label.add_theme_font_size_override("font_size", 14)
+	_toast_label.add_theme_font_size_override("font_size", 19)
 	_toast_label.add_theme_constant_override("outline_size", 4)
 	_toast_label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.92))
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
