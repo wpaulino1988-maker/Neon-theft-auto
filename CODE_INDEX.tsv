@@ -260,7 +260,7 @@ tests/pedestrian_crossing_audit.gd	-	Node3D	379	-	-	_check:20,_run:27,_ready:34,
 tests/pedestrian_edge_audit.gd	-	Node3D	306	-	-	_check:20,_ready:27,_ped:38,_clear:51,_run:60,_flat_part:75,_world_part:232
 tests/pedestrian_reactions_audit.gd	-	Node3D	88	-	-	_check:10,_ready:17,_ped:82
 tests/people_look_audit.gd	-	Node3D	142	-	-	_check:15,_ready:22,_static_part:32,_world_part:69
-tests/perf_audit.gd	-	Node	61	-	-	_ready:8,_edge_problem:53
+tests/perf_audit.gd	-	Node	65	-	-	_ready:12,_edge_problem:57
 tests/player_economy_audit.gd	-	Node	170	-	-	_ready:16,_case_round_trip:34,_case_failed_write_keeps_old_file:46,_case_corrupt_file_is_kept:57,_case_second_corrupt_file_keeps_the_first:67,_case_interrupted_swap_is_recovered:77,_case_unopenable_file_is_not_replaced:93,_check:116,_boot:122,_shut:129,_is_good:133,_saved_cash:136,_write:142,_aside_files:148,_aside_texts:155,_fingerprint:161,_purge:164
 tests/police_pursuit_audit.gd	-	Node3D	238	-	-	_check:16,_ready:23,_make_cruiser:53,_audit_far_step:61,_audit_near_speed:80,_audit_stopped_player_car:99,_audit_callout_gap:150,_audit_steer_away:182,_audit_roadgraph_intercepts:213
 tests/police_reactions_audit.gd	-	Node3D	396	-	-	_check:17,_ready:24,_audit_star_cooling:61,_step:74,_ped:81,_clear_peds:90,_audit_witnesses:97,_audit_search:172,_audit_stand_down:198,_audit_review_cases:225,_audit_knockdown_witness:306,_audit_arrest_close_in:333,_audit_process_cool_off:371

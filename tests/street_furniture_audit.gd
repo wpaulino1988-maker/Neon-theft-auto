@@ -46,7 +46,7 @@ const SPACING_PAD_M := 0.3
 const HEIGHT_TOL_M := 0.03
 const HEADROOM_M := 2.1        # geometry below this height blocks walking and kerbs
 const PLANTER_HALF := 1.0      # every downtown tree stands in a 2 x 2 m planter
-const TRI_CAP := 480000  # perf_audit's scene ceiling (MeshInstance3D LOD0 only); info here
+const TRI_CAP := 1000000  # perf_audit's scene ceiling (MeshInstance3D LOD0 only); info here
 ## Draw cost, not geometry size, is the budget (Will, 2026-12-21): every new-prop MultiMesh
 ## batch is one draw per surface in the colour pass, plus one per shadow cascade when it casts.
 ## Medium uses 2 cascades. The windowed probe (furniture draw cost, GPU ms per view) is the
