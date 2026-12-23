@@ -249,9 +249,10 @@ func _ready() -> void:
 		await _frames(30)
 		var pos := _player.global_position
 		var d := _drop(pos)
-		# The game's own rule for dry ground (SeatedSaveSpot._dry_ground).
-		var wl: float = WorldRegistry.get_water_level_at(pos)
-		var wet := is_finite(wl) and pos.y < wl + 0.05
+		# Water volumes reach 0.35 m above their surface, so a shore just above the sea is still
+		# "in" one. Wet means feet below the surface, or swimming.
+		var level: float = WorldRegistry.get_water_level_at(pos)
+		var wet := _player.is_swimming or (is_finite(level) and pos.y < level)
 		_r["save_" + label] = {"pos": pos, "drop": d, "in_water": wet, "inside": _overlapping()}
 		_check(d < 1.5 and not wet and not _overlapping(), "saving in a %s loads the player on safe ground (drop %.2f m, in water %s, at %s)" % [label.replace("_", " "), d, wet, str(pos)])
 

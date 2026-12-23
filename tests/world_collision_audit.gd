@@ -124,7 +124,7 @@ func _audit_fleet() -> void:
 		if vehicle is PlaneVehicle:
 			assert(vehicle.has_node("PlaneVisual"), "Placeholder aircraft: " + id)
 		if vehicle is WatercraftVehicle:
-			assert(vehicle.has_node("HullVisual") == _expects_hull(id, paths), "Wrong hull: " + id)
+			assert(vehicle.has_node("HullVisual") == _expects_hull_model(id, paths), "Wrong hull: " + id)
 		vehicle.free()
 	for rim in VehicleVisuals.list_wheel_pack():
 		assert(ResourceLoader.exists(rim.glb), "Missing aftermarket wheel: " + str(rim.id))
@@ -132,9 +132,9 @@ func _audit_fleet() -> void:
 	_fleet_ok = true
 
 
-# Built-in boats have a HullVisual only when their model file is there (else plain blocks);
-# catalog boats follow the index.
-func _expects_hull(id: String, paths: Dictionary) -> bool:
+## The three built-in craft use their own model when its file is here (the files are not in Git)
+## and a block hull otherwise. Every other boat comes from the vehicle index.
+func _expects_hull_model(id: String, paths: Dictionary) -> bool:
 	match id:
 		"speedboat":
 			return ResourceLoader.exists(WatercraftVehicle.SPEEDBOAT_GLB)
