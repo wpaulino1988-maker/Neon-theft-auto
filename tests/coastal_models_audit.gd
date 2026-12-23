@@ -102,11 +102,42 @@ func _check_all_38_models_load() -> void:
 		var tf := _count_bundle_tris(bf)
 		_check(tn == int(e[2]), "%s near tris=%d expected=%d" % [e[1], tn, e[2]])
 		_check(tf == int(e[3]), "%s far tris=%d expected=%d" % [e[1], tf, e[3]])
+		_check_far_palette(str(e[0]), str(e[1]), bf)
+
+
+## Far GLBs lay their colour palette out differently from the near ones, so a far mesh must
+## be painted with a texture its own GLB ships (sharing the near one gave white lamp posts).
+func _check_far_palette(collection: String, model_name: String, bundle: Dictionary) -> void:
+	var own := _glb_albedo_sigs(collection, model_name)
+	var parts: Array = (bundle["static_parts"] as Array).duplicate()
+	for list: Array in (bundle["groups"] as Dictionary).values():
+		parts.append_array(list)
+	for part: Dictionary in parts:
+		var m := part["material"] as StandardMaterial3D
+		if m == null or m.albedo_texture == null:
+			continue
+		_check(own.has(CoastalModelLibrary._image_sig(m.albedo_texture.get_image())), "%s far %s must use its own GLB's palette" % [model_name, part["name"]])
+
+
+func _glb_albedo_sigs(collection: String, model_name: String) -> Dictionary:
+	var out := {}
+	var path := CoastalModelLibrary.glb_path(collection, model_name, true)
+	var inst := (load(path) as PackedScene).instantiate()
+	for n in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(s) as BaseMaterial3D
+			if m != null and m.albedo_texture != null:
+				out[CoastalModelLibrary._image_sig(m.albedo_texture.get_image())] = true
+	inst.free()
+	return out
 
 
 func _check_tree_shaders() -> void:
 	for asset_name: String in ["alpine_pine_tree", "urban_tree_broadleaf", "palm_tree_curved", "palm_tree_tall"]:
 		var submeshes := WorldPropAssets.get_submeshes(asset_name)
+		var tree_cfg: Array = WorldPropAssets.COASTAL_PROP_MAP[asset_name]
+		var own_far := _glb_albedo_sigs(str(tree_cfg[0]), str(tree_cfg[1]))
 		var saw_trunk := false
 		var saw_foliage := false
 		for sm: Dictionary in submeshes:
@@ -125,6 +156,8 @@ func _check_tree_shaders() -> void:
 				if fmat != null:
 					var fsmat := fmat as ShaderMaterial
 					_check(fsmat != null and fsmat.shader != null and fsmat.shader.resource_path == "res://shaders/foliage_palette_wind.gdshader", "%s Foliage far_material must use foliage_palette_wind.gdshader" % asset_name)
+					var ftex := fsmat.get_shader_parameter("albedo_tex") as Texture2D
+					_check(ftex != null and own_far.has(CoastalModelLibrary._image_sig(ftex.get_image())), "%s far Foliage must use its own GLB's palette" % asset_name)
 		_check(saw_trunk and saw_foliage, "%s must expose both Trunk and Foliage submeshes" % asset_name)
 
 
@@ -198,6 +231,18 @@ func _check_live_world() -> void:
 		_check(jetty.find_child("GangwayPivot", true, false) != null, "GangwayPivot missing")
 		for i in 4:
 			_check(jetty.find_child("PierLantern_%d" % i, true, false) != null, "PierLantern_%d missing" % i)
+
+	# A margin on a near/far handoff leaves a band where a camera that arrives from beyond the
+	# far limit (spawn, fast travel) sees neither model.
+	var gap_pairs := {}
+	for n in main.find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		var pair_name := String(mmi.name).get_slice("_", 0)
+		if mmi.visibility_range_begin > 0.0 and mmi.visibility_range_begin_margin > 0.0:
+			gap_pairs[pair_name] = int(gap_pairs.get(pair_name, 0)) + 1
+		elif pair_name == "SignalNear" and mmi.visibility_range_end_margin > 0.0:
+			gap_pairs[pair_name] = int(gap_pairs.get(pair_name, 0)) + 1
+	_check(gap_pairs.is_empty(), "near/far batches must hand over with zero margin, found %s" % [gap_pairs])
 
 	# Check IntersectionController 3-lens heads
 	var ic := main.find_child("IntersectionController", true, false) as IntersectionController

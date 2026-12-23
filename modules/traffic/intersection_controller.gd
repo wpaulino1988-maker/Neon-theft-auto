@@ -311,11 +311,10 @@ func _spawn_node_signal_heads(node: RoadGraph.RoadNode) -> void:
 
 	if _use_coastal_signal and not local_coastal_tfs.is_empty():
 		var near_split := 55.0
-		var margin := 4.0
 		for sp: Dictionary in (_sig_body_near["static_parts"] as Array):
-			_add_signal_batch_ranged("SignalNear_" + String(node.node_id), sp["mesh"] as Mesh, sp["material"] as Material, local_coastal_tfs, node.position, 0.0, near_split, margin)
+			_add_signal_batch_ranged("SignalNear_" + String(node.node_id), sp["mesh"] as Mesh, sp["material"] as Material, local_coastal_tfs, node.position, 0.0, near_split)
 		for sp: Dictionary in (_sig_body_far["static_parts"] as Array):
-			_add_signal_batch_ranged("SignalFar_" + String(node.node_id), sp["mesh"] as Mesh, sp["material"] as Material, local_coastal_tfs, node.position, near_split, SIGNAL_POLE_CULL_DIST_M, margin)
+			_add_signal_batch_ranged("SignalFar_" + String(node.node_id), sp["mesh"] as Mesh, sp["material"] as Material, local_coastal_tfs, node.position, near_split, SIGNAL_POLE_CULL_DIST_M)
 	elif not local_poles.is_empty():
 		_add_signal_batch("Poles_" + String(node.node_id), _pole_mesh, local_poles, node.position)
 		_add_signal_batch("Arms_" + String(node.node_id), _arm_mesh, local_arms, node.position)
@@ -323,7 +322,7 @@ func _spawn_node_signal_heads(node: RoadGraph.RoadNode) -> void:
 	_signal_visuals[node.node_id] = spawned
 
 
-func _add_signal_batch_ranged(batch_name: String, mesh: Mesh, mat: Material, transforms: Array[Transform3D], origin: Vector3, vis_begin: float, vis_end: float, margin: float) -> void:
+func _add_signal_batch_ranged(batch_name: String, mesh: Mesh, mat: Material, transforms: Array[Transform3D], origin: Vector3, vis_begin: float, vis_end: float) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -337,9 +336,7 @@ func _add_signal_batch_ranged(batch_name: String, mesh: Mesh, mat: Material, tra
 	mmi.position = origin
 	mmi.visibility_range_begin = vis_begin
 	mmi.visibility_range_end = vis_end
-	if vis_begin > 0.0:
-		mmi.visibility_range_begin_margin = margin
-	mmi.visibility_range_end_margin = margin
+	# No margins: they leave a band where near and far are both hidden after a spawn or fast travel.
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)

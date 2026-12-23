@@ -107,11 +107,10 @@ func push_world_prop(chunk: DistrictChunk3D, asset_name: String, local_tf: Trans
 		var near_d := float(sm.get("near_dist", 0.0))
 		var far_m: Mesh = sm.get("far_mesh", null) as Mesh
 		if near_d > 0.01 and far_m != null and near_d < eff_cull:
-			var margin := minf(4.0, maxf(1.0, near_d * 0.1))
-			push_batch_mesh(chunk, mesh, local_tf * (sm["local_tf"] as Transform3D), empty_mats, mat, near_d, cs, cell_sz, 0.0, margin)
+			push_batch_mesh(chunk, mesh, local_tf * (sm["local_tf"] as Transform3D), empty_mats, mat, near_d, cs, cell_sz)
 			var far_mat: Material = sm.get("far_material", mat) as Material
 			var far_tf: Transform3D = sm.get("far_local_tf", sm["local_tf"]) as Transform3D
-			push_batch_mesh(chunk, far_m, local_tf * far_tf, empty_mats, far_mat, eff_cull, cs, cell_sz, near_d, margin)
+			push_batch_mesh(chunk, far_m, local_tf * far_tf, empty_mats, far_mat, eff_cull, cs, cell_sz, near_d)
 		else:
 			push_batch_mesh(chunk, mesh, local_tf * (sm["local_tf"] as Transform3D), empty_mats, mat, eff_cull, cs, cell_sz)
 
@@ -128,7 +127,7 @@ func _get_batch_cell_origin(low_quality: bool, cell: Vector2i, cell_sz: float) -
 	return Vector3((float(cell.x) + 0.5) * cell_sz, 0.0, (float(cell.y) + 0.5) * cell_sz)
 
 
-func push_batch_mesh(chunk: DistrictChunk3D, mesh: Mesh, local_tf: Transform3D, surface_mats: Array[Material], mat_override: Material, cull_dist: float, cast_shadow: int, own_cell_sz := 0.0, vis_begin := 0.0, vis_margin := 0.0) -> void:
+func push_batch_mesh(chunk: DistrictChunk3D, mesh: Mesh, local_tf: Transform3D, surface_mats: Array[Material], mat_override: Material, cull_dist: float, cast_shadow: int, own_cell_sz := 0.0, vis_begin := 0.0) -> void:
 	var cell_sz := own_cell_sz if own_cell_sz > 0.0 else chunk._get_batch_cell_size()
 	var cell := _get_batch_cell(chunk._low_quality, local_tf.origin, cell_sz)
 	var mat_sig := ""
@@ -153,7 +152,6 @@ func push_batch_mesh(chunk: DistrictChunk3D, mesh: Mesh, local_tf: Transform3D, 
 			"surface_mats": surface_mats,
 			"mat_override": mat_override,
 			"vis_begin": vis_begin,
-			"vis_margin": vis_margin,
 			"cull_dist": cull_dist,
 			"cast_shadow": cast_shadow,
 			"transforms": [] as Array[Transform3D],
@@ -202,13 +200,9 @@ func commit_static_batches(chunk: DistrictChunk3D) -> void:
 		mmi.set_meta(&"block", b["block"])
 		mmi.position = cell_origin
 		var vis_begin := float(b.get("vis_begin", 0.0))
-		var vis_margin := float(b.get("vis_margin", 0.0))
 		mmi.visibility_range_begin = vis_begin
 		mmi.visibility_range_end = float(b["cull_dist"])
-		if vis_begin > 0.0:
-			mmi.visibility_range_begin_margin = vis_margin
-		if vis_margin > 0.0:
-			mmi.visibility_range_end_margin = vis_margin
+		# No margins: they leave a band where near and far are both hidden after a spawn or fast travel.
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		mmi.cast_shadow = int(b["cast_shadow"]) as GeometryInstance3D.ShadowCastingSetting
 		var mat_ovr: Material = b["mat_override"]
