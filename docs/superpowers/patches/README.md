@@ -19,4 +19,4 @@ Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-
 | SND6 | Footsteps by ground, car doors, gear changes, swimming, five animals | pass, 27 deliberate breaks all caught (its builder) | will hear them | with the sounds |
 | COP1 | Six street cops and a desk sergeant in one uniform | read and seen by the lead dev, vests mended | this morning | with P1 |
 | P1 | Twenty new walkers | read and seen by the lead dev | this morning | batch 4 |
-| CHECK1 | Nothing: `tools/check.ps1` runs the tests at full speed, four at a time, by area | not tried on Windows yet (PC job AUD1) | not needed | not needed |
+| CHECK1 | **On `main` since 09:55Z.** Nothing for the player: `tools/check.ps1` runs the tests at full speed, four at a time, by area | pass on Windows (AUD1) | not needed | not needed |

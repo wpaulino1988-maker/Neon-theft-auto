@@ -7,7 +7,7 @@ Lead dev, 2026-12-23. Will asked at 3:58 AM: "Can you have lead dev review all a
 - **The waste was in how they ran.** Nearly all of them wait for a real clock, one after another. At full speed and four at a time the whole set takes about 3 minutes in the cloud; one after another in real time it was about an hour.
 - **88 of the 90 no longer run after every change,** only when their area was touched.
 - **194 of the 259 breaks were noticed.** Of the 65 others, most were side jobs of the game that the test isn't about, or another test catches them. Eight tests were really too weak and now fail when their own subject is broken; each new check was proven by breaking it.
-- **Not proven yet:** the five tests that need the real art, after my change to them, and the same fast way on Will's PC (`tools/check.ps1`). Both wait for one try there (PC job AUD1).
+- **Proven on Will's PC too (09:49Z, job AUD1):** the five tests that need the real art pass there, and `tools/check.ps1 -Area ...` runs the tests at full speed, four at a time: 31 tests in 5 minutes with the voices running beside them, his save folder untouched.
 
 **The short list**
 | When | What | Time in the cloud |
