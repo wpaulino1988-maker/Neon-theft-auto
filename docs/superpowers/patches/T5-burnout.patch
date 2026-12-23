@@ -1,0 +1,622 @@
+diff --git a/core/player/pawn_input.gd b/core/player/pawn_input.gd
+index 2965bec..390fbd7 100644
+--- a/core/player/pawn_input.gd
++++ b/core/player/pawn_input.gd
+@@ -5,6 +5,8 @@ extends RefCounted
+ 
+ var move_vec: Vector2 = Vector2.ZERO
+ var throttle: float = 0.0
++var gas: float = 0.0 # the two pedals on their own: throttle is gas minus brake, 0 with both down
++var brake: float = 0.0
+ var steer: float = 0.0
+ var yaw: float = 0.0 # rudder for aircraft: L1/R1 or Q/E (-1 left, 1 right)
+ var trigger_r: float = 0.0
+@@ -30,6 +32,8 @@ var primary_fire_just_pressed: bool = false
+ func reset() -> void:
+ 	move_vec = Vector2.ZERO
+ 	throttle = 0.0
++	gas = 0.0
++	brake = 0.0
+ 	flip_held = false
+ 	steer = 0.0
+ 	yaw = 0.0
+diff --git a/core/player/player_controller.gd b/core/player/player_controller.gd
+index 1b1daf7..17387ce 100644
+--- a/core/player/player_controller.gd
++++ b/core/player/player_controller.gd
+@@ -364,6 +364,8 @@ func _populate_pawn_input() -> void:
+ 	var ix: float = Input.get_axis("move_left", "move_right")
+ 	var iz: float = Input.get_axis("move_forward", "move_back")
+ 	var throttle: float = Input.get_axis("move_back", "move_forward")
++	var gas := Input.get_action_strength("move_forward")
++	var brake := Input.get_action_strength("move_back")
+ 	var steer: float = Input.get_axis("move_right", "move_left")
+ 	var pad_l: Vector2 = Gamepad.left_stick()
+ 	if pad_l.length() > 0.05:
+@@ -388,6 +390,8 @@ func _populate_pawn_input() -> void:
+ 			rt = rtr
+ 			lt = ltr
+ 			throttle = rt - lt
++			gas = rt
++			brake = lt
+ 		if current_vehicle is PlaneVehicle or current_vehicle is HelicopterVehicle:
+ 			if current_vehicle is PlaneVehicle:
+ 				iz = InputCurves.flight_pitch(iz, SettingsManager.invert_flight_pitch)
+@@ -396,6 +400,8 @@ func _populate_pawn_input() -> void:
+ 			_pawn_input.yaw = clampf(Gamepad.shoulder_axis() + keys, -1.0, 1.0)
+ 	_pawn_input.move_vec = Vector2(ix, iz)
+ 	_pawn_input.throttle = throttle
++	_pawn_input.gas = gas
++	_pawn_input.brake = brake
+ 	_pawn_input.steer = steer
+ 	_pawn_input.trigger_r = rt
+ 	_pawn_input.trigger_l = lt
+diff --git a/core/vehicles/car_burnout.gd b/core/vehicles/car_burnout.gd
+new file mode 100644
+index 0000000..b9d0978
+--- /dev/null
++++ b/core/vehicles/car_burnout.gd
+@@ -0,0 +1,128 @@
++class_name CarBurnout
++extends RefCounted
++## A burnout (Will's yes, 2026-12-23): gas and brake together from a standstill. The driven wheels spin
++## while the brakes hold the others, the tyres heat up and smoke, and with the brake let go the car
++## pulls away on tyres that spin for a moment before they bite. All-wheel drive spins all four and
++## creeps. A car holds one of these only while it burns and for LAUNCH_S after; then everything it
++## changed is back as it was. Any other start is untouched.
++
++# --- Feel (Will's to set) ---------------------------------------------------------------------------
++const SPIN_MPS := 15.0 # how fast the tread moves with the gas all the way down
++const SPIN_GRIP := 0.28 # forward grip a spinning tyre keeps
++const LAUNCH_S := 1.7 # from letting go of the brake until the tyres have their full grip again
++const HOT_AFTER_S := 1.6 # until the smoke is at its thickest
++
++## Every other car of the game drives its rear wheels, or does burnouts as if it did.
++const ALL_WHEEL: Array[String] = ["audi_r8_v10", "lamborghini_countach", "porsche_911_carrera_4s", "toyota_celica"]
++const STANDSTILL_MPS := 2.0
++const PEDAL := 0.5 # both pedals at least this far down
++const HOLD_BRAKE := 0.7 # more would put the automatic box in reverse
++const ALL_WHEEL_CREEP_MPS := 0.5
++
++static var enabled := true # the undo
++
++var smoke := 0.0 # 0 to 1, what VehicleWheelVFX draws
++var all_wheels := false
++
++var _car: CarVehicle
++var _spinning: Array = [] # the wheels that spin
++var _was := {}
++var _launch_t := -1.0 # seconds since the brake was let go, below 0 while it holds
++var _done := false # off the gas, the brake still down
++var _seen_frame := 0
++
++
++static func wanted(car: CarVehicle, cmd: PawnInput, fwd_speed: float) -> bool:
++	return enabled and cmd.gas > PEDAL and cmd.brake > PEDAL and absf(fwd_speed) < STANDSTILL_MPS and car.is_ready \
++		and car.get_wheel_contact_count() == 4 and CarSpecAndModHelper.class_of(car.model_id, car._catalog_cat, car.style) != "heavy"
++
++
++func _init(car: CarVehicle) -> void:
++	_car = car
++	all_wheels = car.model_id in ALL_WHEEL and not bool(car._drift.get("rwd", false))
++	_was = {
++		"tcs": car.traction_control_max_slip, "split": car.front_torque_split, "drive_wheels": car.drive_wheels.duplicate(),
++		"front_bias": car.front_axle.brake_bias, "rear_bias": car.rear_axle.brake_bias,
++	}
++	_spinning = car.rear_axle.wheels.duplicate()
++	car.traction_control_max_slip = 0.0
++	if all_wheels:
++		_spinning.append_array(car.front_axle.wheels)
++		car.front_torque_split = 0.5
++	else:
++		car.front_torque_split = 0.0
++		car.drive_wheels.assign(car.rear_axle.wheels) # the engine turns with these two only
++	car.current_gear = 1
++
++
++## One step with this input. False when it is over and the car is itself again.
++func step(cmd: PawnInput, fwd_speed: float, delta: float) -> bool:
++	_seen_frame = Engine.get_physics_frames()
++	if _done:
++		# The gas went first. A held brake means reverse from a standstill, but not straight out of a burnout.
++		_car.throttle_input = 0.0
++		_car.brake_input = HOLD_BRAKE
++		return cmd.brake > 0.2 and cmd.gas < 0.2
++	if cmd.gas < 0.2:
++		stop()
++		_done = _launch_t < 0.0
++		return _done
++	if _launch_t < 0.0 and (cmd.brake < PEDAL or absf(fwd_speed) > STANDSTILL_MPS * 1.5):
++		_launch_t = 0.0
++		_car.front_axle.brake_bias = _was["front_bias"]
++		_car.rear_axle.brake_bias = _was["rear_bias"]
++	var grip := SPIN_GRIP
++	if _launch_t >= 0.0:
++		_launch_t += delta
++		if _launch_t >= LAUNCH_S or cmd.throttle <= 0.0:
++			stop()
++			return false
++		grip = lerpf(SPIN_GRIP, 1.0, pow(_launch_t / LAUNCH_S, 2.0))
++	else:
++		_hold(cmd, fwd_speed)
++	for w: Wheel in _spinning:
++		w.current_longitudinal_grip_ratio = float(w.longitudinal_grip_ratio.get(w.surface_type, 0.9)) * grip
++	var spin := spin_mps()
++	var slip := spin - maxf(fwd_speed, 0.0)
++	smoke = move_toward(smoke, smoothstep(3.0, 9.0, slip), delta / HOT_AFTER_S)
++	return true
++
++
++## Brakes on the wheels that hold it, gas to keep the others at their speed, and first gear stays in.
++func _hold(cmd: PawnInput, fwd_speed: float) -> void:
++	var target := SPIN_MPS * cmd.gas
++	_car.throttle_input = cmd.gas * clampf((target - spin_mps()) / 3.0, 0.0, 1.0)
++	_car.last_shift_delta_time = _car.delta_time
++	if all_wheels:
++		_car.brake_input = 0.0
++		var over := fwd_speed - ALL_WHEEL_CREEP_MPS
++		if over > 0.0:
++			_car.apply_central_force(_car.global_basis.z * _car.mass * minf(over * 30.0, 12.0))
++	else:
++		_car.brake_input = HOLD_BRAKE
++		_car.front_axle.brake_bias = 1.0
++		_car.rear_axle.brake_bias = 0.0
++
++
++## How fast the tread of the spinning wheels moves, m/s.
++func spin_mps() -> float:
++	var sum := 0.0
++	for w: Wheel in _spinning:
++		sum += w.spin * w.tire_radius
++	return sum / _spinning.size()
++
++
++## The driver got out, the car was wrecked or stopped listening: nobody asked for a step lately.
++func left_alone() -> bool:
++	return Engine.get_physics_frames() - _seen_frame > 2
++
++
++func stop() -> void:
++	smoke = 0.0
++	_car.traction_control_max_slip = _was["tcs"]
++	_car.front_torque_split = _was["split"]
++	_car.front_axle.brake_bias = _was["front_bias"]
++	_car.rear_axle.brake_bias = _was["rear_bias"]
++	_car.drive_wheels.assign(_was["drive_wheels"])
++	for w: Wheel in _spinning:
++		w.current_longitudinal_grip_ratio = float(w.longitudinal_grip_ratio.get(w.surface_type, 0.9))
+diff --git a/core/vehicles/car_burnout.gd.uid b/core/vehicles/car_burnout.gd.uid
+new file mode 100644
+index 0000000..29b27b6
+--- /dev/null
++++ b/core/vehicles/car_burnout.gd.uid
+@@ -0,0 +1 @@
++uid://baphccptktala
+diff --git a/core/vehicles/car_vehicle.gd b/core/vehicles/car_vehicle.gd
+index a53ebee..abeddfd 100644
+--- a/core/vehicles/car_vehicle.gd
++++ b/core/vehicles/car_vehicle.gd
+@@ -51,6 +51,7 @@ var wrecked := false
+ var custom_painted := false
+ var wears_light := false # stands there in its light copy until someone gets in (ParkedLightCar)
+ var _resting := false
++var burnout: CarBurnout = null # only while it burns rubber
+ 
+ var _visual: Node3D = null
+ var _size_m := Vector3(2.05, 1.15, 4.35)
+@@ -611,6 +612,9 @@ func _physics_process(delta: float) -> void:
+ 	_update_water(delta)
+ 
+ 	var parked := (driver == null or wrecked or controls_locked)
++	if burnout != null and (parked or burnout.left_alone()):
++		burnout.stop()
++		burnout = null
+ 	if parked:
+ 		if sleeping:
+ 			_set_npc_sensor_active(false)
+@@ -818,6 +822,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+ 	_hit_vel = linear_velocity
+ 	_hit_spin = angular_velocity
+ 	var speed_frac: float = spd / maxf(1.0, max_speed_mps)
++	if burnout != null:
++		speed_frac = maxf(speed_frac, burnout.spin_mps() / CarBurnout.SPIN_MPS * 0.45) # the engine is heard revving
+ 	var base_prof: String = get_base_audio_profile()
+ 	var shop_turbo: bool = is_turbo_tuned()
+ 	var factory_turbo: bool = is_factory_turbo() and not is_electric_car()
+@@ -913,6 +919,10 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+ 	else:
+ 		throttle_input = 0.0
+ 		brake_input = 0.08 if spd < 2.0 else 0.0
++	if burnout == null and CarBurnout.wanted(self, cmd, fwd_speed):
++		burnout = CarBurnout.new(self)
++	if burnout != null and not burnout.step(cmd, fwd_speed, delta):
++		burnout = null
+ 	_apply_top_speed_governor(fwd_speed)
+ 	if _damage != null and throttle_input > 0.0:
+ 		throttle_input *= _damage.sputter(delta, not is_electric_car())
+diff --git a/modules/vfx/vehicle_wheel_vfx.gd b/modules/vfx/vehicle_wheel_vfx.gd
+index 5a75ec7..e278441 100644
+--- a/modules/vfx/vehicle_wheel_vfx.gd
++++ b/modules/vfx/vehicle_wheel_vfx.gd
+@@ -11,6 +11,10 @@ const TYRE_SMOKE_M := Vector2(1.2, 2.5)
+ const ROAD_SPRAY_COLOR := Color(0.80, 0.87, 0.95, 0.17)
+ const DUST_COLOR := Color(0.76, 0.65, 0.50, 0.30)
+ const TYRE_SMOKE_COLOR := Color(0.86, 0.88, 0.90, 0.30)
++const BURNOUT_SMOKE_M := Vector2(2.4, 4.6)
++const BURNOUT_SMOKE_COLOR := Color(0.88, 0.89, 0.90, 0.42)
++const BURNOUT_SMOKE_S := 3.2 # how long a puff hangs
++const BURNOUT_PUFFS := 90 # per wheel
+ const PUFF_OPENS_AT := 0.55 # share of its full size a puff starts at
+ const ROAD_SPRAY_PUFFS := 96 # per wheel on Medium and High ...
+ const DUST_PUFFS := 72
+@@ -50,6 +54,8 @@ var _smoke_left: GPUParticles3D = null
+ var _smoke_right: GPUParticles3D = null
+ var _smoke_mat_l: ParticleProcessMaterial = null
+ var _smoke_mat_r: ParticleProcessMaterial = null
++var burnout_smoke: Array[GPUParticles3D] = [] # front left, front right, rear left, rear right
++var _burnout_mat: ParticleProcessMaterial = null
+ var _nitro_flame: GPUParticles3D = null
+ var _nitro_mat: ParticleProcessMaterial = null
+ var water_spray: WheelWaterSpray = null
+@@ -115,6 +121,21 @@ func _setup_emitters() -> void:
+ 	_smoke_left = _make_gpu_emitter("DriftSmokeLeft", TYRE_SMOKE_PUFFS, 1.15, _smoke_mat_l, smoke_quad)
+ 	_smoke_right = _make_gpu_emitter("DriftSmokeRight", TYRE_SMOKE_PUFFS, 1.15, _smoke_mat_r, smoke_quad)
+ 
++	# Burnouts: a cloud that hangs around the car
++	_burnout_mat = _make_smoke_proc_mat()
++	_burnout_mat.initial_velocity_min = 1.0
++	_burnout_mat.initial_velocity_max = 4.2
++	_burnout_mat.spread = 62.0
++	_burnout_mat.damping_min = 0.8
++	_burnout_mat.damping_max = 1.6
++	_burnout_mat.scale_min = BURNOUT_SMOKE_M.x
++	_burnout_mat.scale_max = BURNOUT_SMOKE_M.y
++	_burnout_mat.scale_curve = make_growth(0.22)
++	_burnout_mat.color_ramp = make_fade(0.08, 0.35)
++	var burnout_quad := make_puff_quad(_get_soft_puff_tex(), BURNOUT_SMOKE_COLOR, 0.96)
++	for wheel_name: String in ["FrontLeft", "FrontRight", "RearLeft", "RearRight"]:
++		burnout_smoke.append(_make_gpu_emitter("Burnout" + wheel_name, BURNOUT_PUFFS, BURNOUT_SMOKE_S, _burnout_mat, burnout_quad))
++
+ 	# Nitrous exhaust flame burst emitter
+ 	var nitro_quad := QuadMesh.new()
+ 	nitro_quad.size = Vector2(0.42, 0.42)
+@@ -197,6 +218,7 @@ func _apply_quality() -> void:
+ 	_set_puffs([_spray_left, _spray_right], ROAD_SPRAY_PUFFS, share)
+ 	_set_puffs([_dust_left, _dust_right], DUST_PUFFS, share)
+ 	_set_puffs([_smoke_left, _smoke_right], TYRE_SMOKE_PUFFS, share)
++	_set_puffs(burnout_smoke, BURNOUT_PUFFS, share)
+ 
+ func _set_puffs(emitters: Array[GPUParticles3D], full: int, share: float) -> void:
+ 	var n := roundi(full * share)
+@@ -408,6 +430,8 @@ func _process(delta: float) -> void:
+ 		_smoke_left.amount_ratio = 0.0
+ 		_smoke_right.amount_ratio = 0.0
+ 
++	_draw_burnout(target as CarVehicle, is_asphalt and grounded, back_dir, wind_vel, dry_share)
++
+ 	# Nitrous exhaust flame burst
+ 	var nitro_on := false
+ 	if target.has_method("get_nitro_state"):
+@@ -421,9 +445,25 @@ func _process(delta: float) -> void:
+ 		_nitro_flame.emitting = false
+ 		_nitro_flame.amount_ratio = 0.0
+ 
++## Smoke from each wheel that spins in a burnout.
++func _draw_burnout(car: CarVehicle, on_road: bool, back_dir: Vector3, wind: Vector3, dry_share: float) -> void:
++	var thick := car.burnout.smoke * dry_share if car != null and car.burnout != null and on_road else 0.0
++	for i in burnout_smoke.size():
++		var p := burnout_smoke[i]
++		var on := thick > 0.03 and (i >= 2 or car.burnout.all_wheels)
++		p.amount_ratio = thick if on else 0.0
++		p.emitting = on
++		if on:
++			var wheel: Wheel = [car.front_left_wheel, car.front_right_wheel, car.rear_left_wheel, car.rear_right_wheel][i]
++			p.global_position = wheel.last_collision_point + Vector3(0.0, 0.3, 0.0)
++	if thick > 0.0:
++		_burnout_mat.direction = (back_dir + Vector3(0.0, 0.35, 0.0)).normalized()
++		_burnout_mat.gravity = Vector3(wind.x * 0.12, 0.28, wind.z * 0.12)
++
++
+ func _disable_all() -> void:
+ 	water_spray.rest()
+-	for p: GPUParticles3D in [_spray_left, _spray_right, _dust_left, _dust_right, _smoke_left, _smoke_right, _nitro_flame]:
++	for p: GPUParticles3D in [_spray_left, _spray_right, _dust_left, _dust_right, _smoke_left, _smoke_right, _nitro_flame] + burnout_smoke:
+ 		if p != null:
+ 			p.emitting = false
+ 			p.amount_ratio = 0.0
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index a557117..7f49259 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -9,6 +9,7 @@ water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far o
+ edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill
+ vehicle_edge_audit	area	cars boats planes sea	Cars in water, sinking, boats and mines, boxed in
+ drive_feel_audit	area	cars	How each class drives: 0 to 100, braking, steering, reverse
++car_burnout_audit	area	cars graphics	Burnouts: gas and brake at a stop spin the right wheels and smoke, and everything is back as it was after
+ car_specs_and_mods_audit	area	cars menus	Real specs and speed shop upgrades add up
+ crash_audit	area	cars	Kerbs, walls and drops don't launch or spin a car
+ crash_damage_audit	area	cars	Crashes cost the right amount of health
+diff --git a/tests/car_burnout_audit.gd b/tests/car_burnout_audit.gd
+new file mode 100644
+index 0000000..41fd78a
+--- /dev/null
++++ b/tests/car_burnout_audit.gd
+@@ -0,0 +1,259 @@
++extends Node3D
++## Burnouts (Will, 2026-12-23): gas and brake together from a standstill. The driven wheels spin and
++## smoke, the car stays where it is, and with the brake let go it pulls away on spinning tyres that
++## then bite. Anything else drives as before. Prints how every car pulls away with and without one,
++## for Will. Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 30
++const KMH := 3.6
++## One of each: rear-wheel drive with the engine in front, in the middle and at the back, and all wheels.
++const CARS: Array[String] = ["bmw_e36_m3", "mclaren_f1_1993", "porsche_911_930", "audi_r8_v10"]
++
++var _failures := 0
++var _checks := 0
++var _cmd := PawnInput.new()
++var _vfx: VehicleWheelVFX
++var _lane := 0.0
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	GameSession.started = true
++	GameSession.paused = false
++	GameSession.godmode = true
++	var road := StaticBody3D.new()
++	road.collision_layer = PhysicsLayers.WORLD_SOLID
++	road.add_to_group(&"Road")
++	road.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
++	var shape := CollisionShape3D.new()
++	shape.shape = BoxShape3D.new()
++	(shape.shape as BoxShape3D).size = Vector3(1200.0, 1.0, 3000.0)
++	shape.position.y = -0.5
++	road.add_child(shape)
++	add_child(road)
++	_vfx = VehicleWheelVFX.new()
++	add_child(_vfx)
++	for id in CARS:
++		await _check_burnout(id)
++	await _check_gas_let_go()
++	await _check_only_from_a_stop()
++	await _check_nothing_stays_changed()
++	await _check_no_other_car()
++	_check_pedals()
++	if OS.get_environment("BURNOUT_TABLE") != "":
++		await _table()
++	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
++	print("PASS car_burnout_audit: %d checks" % _checks if _failures == 0 else "FAIL car_burnout_audit: %d of %d" % [_failures, _checks])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _car(id: String) -> CarVehicle:
++	_lane += 14.0
++	var car := VehicleSpawner.spawn(self, id, Vector3(_lane - 200.0, 0.6, 0.0), 0.0) as CarVehicle
++	var seat := Node3D.new()
++	car.add_child(seat)
++	car.enter_seat(seat)
++	GameSession.active_pawn = car
++	for i in 90:
++		await _step(car, 0.0, 0.0)
++	return car
++
++
++func _drop(car: CarVehicle) -> void:
++	GameSession.active_pawn = null
++	car.queue_free()
++
++
++## One step with both pedals as the pad gives them.
++func _step(car: CarVehicle, gas: float, brake: float, steer := 0.0) -> void:
++	_cmd.reset()
++	_cmd.gas = gas
++	_cmd.brake = brake
++	_cmd.throttle = gas - brake
++	_cmd.steer = steer
++	car.apply_pawn_input(_cmd, 1.0 / 60.0)
++	await get_tree().physics_frame
++
++
++## How fast a wheel's tread moves, m/s.
++func _tread(car: CarVehicle, front: bool) -> float:
++	var axle := car.front_axle if front else car.rear_axle
++	return axle.get_average_spin() * axle.wheels[0].tire_radius
++
++
++func _ahead(car: CarVehicle) -> float:
++	return car.linear_velocity.dot(-car.global_basis.z)
++
++
++func _smoking(front: bool) -> float:
++	var most := 0.0
++	for i in 4:
++		if (i < 2) == front and _vfx.burnout_smoke[i].emitting:
++			most = maxf(most, _vfx.burnout_smoke[i].amount_ratio)
++	return most
++
++
++func _check_burnout(id: String) -> void:
++	var car := await _car(id)
++	var all_wheels := id in CarBurnout.ALL_WHEEL
++	var from := car.global_transform
++	var fastest := 0.0
++	var slowest := INF
++	var crept := 0.0
++	var early := 0.0
++	for i in 180:
++		await _step(car, 1.0, 1.0)
++		crept = maxf(crept, car.linear_velocity.length())
++		if i == 20:
++			await get_tree().process_frame
++			early = _smoking(false)
++		if i >= 60:
++			fastest = maxf(fastest, _tread(car, false))
++			slowest = minf(slowest, _tread(car, false))
++	await get_tree().process_frame
++	_check(slowest > 10.0 and fastest < 20.0, "%s: its rear tyres spin at 10 to 20 m/s (%.1f to %.1f)" % [id, slowest, fastest])
++	if all_wheels:
++		_check(_tread(car, true) > 8.0 and _smoking(true) > 0.5, "%s: all four spin and smoke (front %.1f m/s)" % [id, _tread(car, true)])
++	else:
++		_check(absf(_tread(car, true)) < 1.0 and _smoking(true) == 0.0, "%s: its front wheels hold it (%.1f m/s)" % [id, _tread(car, true)])
++	var moved := car.global_position.distance_to(from.origin)
++	var turned := rad_to_deg(car.global_basis.z.angle_to(from.basis.z))
++	_check(moved < 3.0 and crept < 2.0 and turned < 8.0, "%s: it stays there or creeps (%.1f m in three seconds, %.1f m/s, %.0f degrees)" % [id, moved, crept, turned])
++	_check(_smoking(false) > 0.8 and early < 0.5, "%s: smoke builds up (%.2f, then %.2f)" % [id, early, _smoking(false)])
++
++	# The brake is let go.
++	var spun := 0
++	var t50 := -1.0
++	for i in 420:
++		await _step(car, 1.0, 0.0)
++		if _tread(car, false) > _ahead(car) * 1.08 + 3.0:
++			spun += 1
++		if t50 < 0.0 and _ahead(car) > 50.0 / KMH:
++			t50 = (i + 1) / 60.0
++	var slip := _tread(car, false) - _ahead(car)
++	_check(spun > 45 and spun < 150 and t50 > 0.0 and slip < 3.0 + 0.08 * _ahead(car), "%s: it pulls away on spinning tyres, then they bite (%d steps of wheelspin, 50 km/h after %.1f s, %.1f m/s of slip at the end)" % [id, spun, t50, slip])
++	_drop(car)
++	await get_tree().physics_frame
++
++
++func _check_gas_let_go() -> void:
++	var car := await _car(CARS[0])
++	for i in 90:
++		await _step(car, 1.0, 1.0)
++	for i in 60:
++		await _step(car, 0.0, 1.0)
++	await get_tree().process_frame
++	_check(_tread(car, false) < 1.0 and car.linear_velocity.length() < 0.5 and _smoking(false) == 0.0, "off the gas the wheels stop and so does the smoke (%.1f m/s)" % _tread(car, false))
++	for i in 60:
++		await _step(car, 0.0, 0.0)
++	for i in 90:
++		await _step(car, 0.0, 1.0)
++	_check(_ahead(car) < -2.0, "the brake pressed again backs up, as always (%.1f m/s)" % _ahead(car))
++	_drop(car)
++
++
++func _check_only_from_a_stop() -> void:
++	var car := await _car(CARS[0])
++	while _ahead(car) < 15.0:
++		await _step(car, 1.0, 0.0)
++	var most := 0.0
++	for i in 60:
++		await _step(car, 1.0, 1.0)
++		most = maxf(most, _tread(car, false) - _ahead(car))
++	_check(most < 3.0 and _smoking(false) == 0.0, "both pedals while driving: no burnout (%.1f m/s of slip)" % most)
++	_drop(car)
++
++
++## A burnout, then every way out of it: the car is as it was.
++func _check_nothing_stays_changed() -> void:
++	for way: String in ["driven off", "got out", "wrecked"]:
++		var car := await _car(CARS[0])
++		var before := _setup(car)
++		for i in 60:
++			await _step(car, 1.0, 1.0)
++		if way == "got out":
++			car.exit_seat(car.driver)
++		elif way == "wrecked":
++			car.take_damage(car.hp + 1.0)
++		for i in 240:
++			if way == "driven off":
++				await _step(car, 1.0, 0.0)
++			else:
++				await get_tree().physics_frame
++		_check(_setup(car) == before, "%s: tyres, drive and traction control are as before" % way)
++		_drop(car)
++
++
++func _setup(car: CarVehicle) -> Array:
++	var out: Array = [car.traction_control_max_slip, car.front_torque_split, car.front_axle.brake_bias, car.rear_axle.brake_bias, car.drive_wheels.size()]
++	for w in car.wheel_array:
++		out.append(snappedf(w.current_longitudinal_grip_ratio, 0.001))
++	return out
++
++
++## Too heavy: both pedals hold a bus where it is, as today.
++func _check_no_other_car() -> void:
++	var car := await _car("town_bus")
++	for i in 90:
++		await _step(car, 1.0, 1.0)
++	_check(_tread(car, false) < 1.0 and car.linear_velocity.length() < 0.5, "a bus does no burnout")
++	_drop(car)
++
++
++## Gas and brake reach the car one by one: today they cancel each other out.
++func _check_pedals() -> void:
++	var player := PlayerController.new()
++	Input.action_press("move_forward")
++	Input.action_press("move_back")
++	player._populate_pawn_input()
++	var input := player._pawn_input
++	_check(input.gas > 0.9 and input.brake > 0.9 and absf(input.throttle) < 0.01, "both keys down: gas %.1f, brake %.1f, together %.1f" % [input.gas, input.brake, input.throttle])
++	Input.action_release("move_back")
++	player._populate_pawn_input()
++	_check(input.gas > 0.9 and input.brake == 0.0 and input.throttle > 0.9, "only the gas: as today")
++	Input.action_release("move_forward")
++	player.free()
++
++
++## How every car pulls away: a normal start, and out of a two-second burnout. Not judged: for Will.
++func _table() -> void:
++	print("BURNOUT car | class | drive | spin m/s | crept m | normal start: 50 km/h s, 100 km/h s, wheelspin s | after a burnout: 50, 100, wheelspin")
++	for id: String in CarSpecAndModHelper.CAR_CLASSES:
++		if CarSpecAndModHelper.CAR_CLASSES[id] == "heavy":
++			continue
++		var car := await _car(id)
++		if car == null:
++			continue
++		var normal := await _pull_away(car)
++		_drop(car)
++		car = await _car(id)
++		var at := car.global_position
++		for i in 120:
++			await _step(car, 1.0, 1.0)
++		var spin := _tread(car, false)
++		var crept := car.global_position.distance_to(at)
++		var burnt := await _pull_away(car)
++		_drop(car)
++		print("BURNOUT %s | %s | %s | %.0f | %.1f | %.1f, %.1f, %.1f | %.1f, %.1f, %.1f" % [id, CarSpecAndModHelper.CAR_CLASSES[id],
++			"all" if id in CarBurnout.ALL_WHEEL else "rear", spin, crept, normal[0], normal[1], normal[2], burnt[0], burnt[1], burnt[2]])
++
++
++func _pull_away(car: CarVehicle) -> Array[float]:
++	var out: Array[float] = [-1.0, -1.0, 0.0]
++	for i in 1200:
++		await _step(car, 1.0, 0.0)
++		var v := _ahead(car)
++		if _tread(car, false) > v * 1.08 + 3.0:
++			out[2] += 1.0 / 60.0
++		if out[0] < 0.0 and v > 50.0 / KMH:
++			out[0] = (i + 1) / 60.0
++		if v > 100.0 / KMH:
++			out[1] = (i + 1) / 60.0
++			break
++	return out
+diff --git a/tests/car_burnout_audit.gd.uid b/tests/car_burnout_audit.gd.uid
+new file mode 100644
+index 0000000..6b525f8
+--- /dev/null
++++ b/tests/car_burnout_audit.gd.uid
+@@ -0,0 +1 @@
++uid://ofkrqddswgrn
+diff --git a/tests/car_burnout_audit.tscn b/tests/car_burnout_audit.tscn
+new file mode 100644
+index 0000000..460b7a5
+--- /dev/null
++++ b/tests/car_burnout_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://tests/car_burnout_audit.gd" id="1"]
++
++[node name="CarBurnoutAudit" type="Node3D"]
++script = ExtResource("1")

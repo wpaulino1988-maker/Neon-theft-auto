@@ -81,7 +81,7 @@ index ae82a78..58c3783 100644
  
  static func sync_underglow(car: CarVehicle) -> void:
 diff --git a/core/vehicles/car_vehicle.gd b/core/vehicles/car_vehicle.gd
-index 964d6b5..0f2abfd 100644
+index 2973ea5..e79f7a8 100644
 --- a/core/vehicles/car_vehicle.gd
 +++ b/core/vehicles/car_vehicle.gd
 @@ -429,7 +429,7 @@ func apply_mod_state(state: Dictionary) -> void:
@@ -188,7 +188,7 @@ index 6ebf4ee..ed86506 100644
  	agent.set("ray_phase_offset", float(_factory_idx % 6) * (0.1 / 6.0))
  	_factory_idx += 1
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index 7988d25..7e95ad1 100644
+index 12413a8..695b13b 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -15,6 +15,7 @@ crash_damage_audit	area	cars	Crashes cost the right amount of health

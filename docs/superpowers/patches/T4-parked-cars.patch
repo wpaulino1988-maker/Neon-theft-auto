@@ -38,7 +38,7 @@ index 58c3783..cf16d9b 100644
  	if RIM_MATERIALS.has(car.model_id):
  		for w: Wheel in [car.front_left_wheel, car.front_right_wheel, car.rear_left_wheel, car.rear_right_wheel]:
 diff --git a/core/vehicles/car_vehicle.gd b/core/vehicles/car_vehicle.gd
-index 0f2abfd..4dd5097 100644
+index e79f7a8..a53ebee 100644
 --- a/core/vehicles/car_vehicle.gd
 +++ b/core/vehicles/car_vehicle.gd
 @@ -25,6 +25,10 @@ const WET_TRACTION_SCALE := CarSpecAndModHelper.WET_TRACTION_SCALE
@@ -364,7 +364,7 @@ index d76ec25..f639e11 100644
  		vehicle.add_child(w)
  		match cname:
 diff --git a/core/world/district_street_builder.gd b/core/world/district_street_builder.gd
-index 14a446b..211037b 100644
+index 25e5667..cfbe907 100644
 --- a/core/world/district_street_builder.gd
 +++ b/core/world/district_street_builder.gd
 @@ -572,6 +572,7 @@ const WALK_BACK := 10.05
@@ -583,7 +583,7 @@ index ed86506..6b9b432 100644
  
  ## The nearest bike in front of this car, one in its way before one that is only close by.
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index 7e95ad1..b8e0a25 100644
+index 695b13b..933c2c7 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -53,6 +53,8 @@ traffic_night_audit	area	traffic	Fewer cars at night, none vanish in view

@@ -1,6 +1,6 @@
-# BOAT1-shop: Knot My Boat (09:40Z)
+# BOAT1-shop: Knot My Boat (09:56Z)
 
-Built on main `b9ff5f6`. Applies on top of the whole pile (S1 to UI1, COP1, P1) as it stood at 09:36Z.
+Goes on **after INT1**. Applies on main `903c6cf` plus the whole pile (S1 to UI1, INT1). The plain boxes no longer call `_add_sign`, which SIGN1 takes away. On the pile: compile, systems, its own test and INT1's pass.
 
 **What the player gets:** the bait shop on the sand by the South Beach jetty. Walk in by the ramp, the side door or up to the hatch. Just Steve fixes a boat at the jetty ($75) and brings back a lost one ($50, half fixed if it sank). Open 8 AM to 10 PM, the till can be robbed from behind the counter.
 
@@ -12,6 +12,6 @@ Built on main `b9ff5f6`. Applies on top of the whole pile (S1 to UI1, COP1, P1) 
 
 **Tested, all in the cloud:** `boat_shop_audit` (42 checks); broken 19 ways one at a time, caught 19 times. 17 related tests pass. Three fail the same way on main without this patch, because the cloud has no car and lamp models: street_furniture, world_collision, coastal_models. **Not tested:** speed on the laptop, the menu with the PS4 pad, Steve herself (her body and voice are coming, a plain clerk stands there now).
 
-**One change outside the shop:** the interact button now goes to the thing you stand nearest to (`player_controller.gd`). Before, it took whichever the engine named first, and one press at the counter could rob the shop.
+The better interact button is a patch of its own now, INT1.
 
 **Files of other helpers I touch with a few lines:** `staff_manager.gd` (Steve's post), `interactable_3d.gd` (closing time), `voice_intent_rules.gd` (she can give a discount), `settings_manager.gd`, `main.gd`.

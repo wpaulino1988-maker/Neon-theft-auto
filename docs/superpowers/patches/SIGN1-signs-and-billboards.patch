@@ -13,10 +13,10 @@ index 7de5b7b..b80630f 100644
  	if not Engine.is_editor_hint():
 diff --git a/core/world/signs/billboards.gd b/core/world/signs/billboards.gd
 new file mode 100644
-index 0000000..db3c4c2
+index 0000000..870b701
 --- /dev/null
 +++ b/core/world/signs/billboards.gd
-@@ -0,0 +1,210 @@
+@@ -0,0 +1,232 @@
 +class_name Billboards
 +extends Node3D
 +## The billboards along the roads: digital screens, fresh paper and old weathered paper on one
@@ -45,6 +45,7 @@ index 0000000..db3c4c2
 +var _clock := 0.0
 +var _shown := 0
 +var _lights: Array[OmniLight3D] = []
++var _screens: Array = [] ## [place, own number] of every digital one
 +
 +
 +## `sites`: [kind, x, z, yaw, ad on the front, ad on the back].
@@ -53,6 +54,10 @@ index 0000000..db3c4c2
 +	b.name = "Billboards"
 +	parent.add_child(b)
 +	b._place(sites, ground)
++	if not Engine.is_editor_hint():
++		b._on_settings()
++		if SettingsManager.changed.connect(b._on_settings) != OK:
++			push_warning("Billboards: failed to follow the settings")
 +	return b
 +
 +
@@ -99,7 +104,7 @@ index 0000000..db3c4c2
 +			cs.transform = t * Transform3D(Basis.IDENTITY, part[1])
 +			body.add_child(cs)
 +		if int(s[0]) == Kind.DIGITAL:
-+			_light(t, mm.get_instance_custom_data(i).a)
++			_screens.append([t, mm.get_instance_custom_data(i).a])
 +	add_child(body)
 +	var mmi := MultiMeshInstance3D.new()
 +	mmi.name = "Boards"
@@ -112,10 +117,23 @@ index 0000000..db3c4c2
 +	set_meta(&"sites", sites)
 +
 +
++## The player picked another quality: the sheet and the light on the street follow at once.
++func _on_settings() -> void:
++	material()
++	var lit := SettingsManager.get_effective_quality() in ["high", "ultra_high"]
++	if lit == not _lights.is_empty() or _screens.is_empty():
++		return
++	for l in _lights:
++		l.queue_free()
++	_lights.clear()
++	if lit:
++		for s: Array in _screens:
++			_light(s[0], s[1])
++		_relight()
++
++
 +## The glow a screen throws on the street: High and Ultra High only, no shadows, gone past 90 m.
 +func _light(t: Transform3D, own: float) -> void:
-+	if Engine.is_editor_hint() or not SettingsManager.get_effective_quality() in ["high", "ultra_high"]:
-+		return
 +	var l := OmniLight3D.new()
 +	l.position = t * Vector3(0.0, FACE_LOW + 1.0, 4.5)
 +	l.omni_range = 19.0
@@ -138,10 +156,14 @@ index 0000000..db3c4c2
 +		_clock -= AD_S
 +		_shown = (_shown + 1) % 4
 +		material().set_shader_parameter(&"ad_clock", float(_shown))
-+		var dark := GameSession.time_hours > 18.6 or GameSession.time_hours < 6.4
-+		for l in _lights:
-+			l.visible = dark
-+			l.light_color = AD_LIGHT[int(fposmod(_shown + float(l.get_meta(&"own")) * 4.0 + 1.0, 4.0))]
++		_relight()
++
++
++func _relight() -> void:
++	var dark := GameSession.time_hours > 18.6 or GameSession.time_hours < 6.4
++	for l in _lights:
++		l.visible = dark
++		l.light_color = AD_LIGHT[int(fposmod(_shown + float(l.get_meta(&"own")) * 4.0 + 1.0, 4.0))]
 +
 +
 +static func mesh() -> ArrayMesh:
@@ -21952,7 +21974,7 @@ HcmV?d00001
 
 diff --git a/core/world/signs/road_signs.gd b/core/world/signs/road_signs.gd
 new file mode 100644
-index 0000000..ebf5821
+index 0000000..08bafed
 --- /dev/null
 +++ b/core/world/signs/road_signs.gd
 @@ -0,0 +1,106 @@
@@ -21980,7 +22002,7 @@ index 0000000..ebf5821
 +	["road_pit", "stop_pit_tarmac", -374.7, 347.4, 1.571],
 +	["road_gas", "stop_gas_bridgeview", -206.7, -135.1, -0.036],
 +	["road_pawn", "stop_store_pawn", -164.6, 165.6, 0.072],
-+	["road_pit", "stop_pit_junction", 140.1, 345.9, 1.571],
++	["road_pit", "stop_pit_junction", 135.6, 345.9, 1.571],
 +	["road_gas", "stop_gas_dockside", -169.6, 638.0, -1.789],
 +	["road_wash", "stop_wash_bayfront", 184.7, 571.6, 1.147],
 +	["road_six", "stop_store_surf", 641.5, 407.8, -0.871],
@@ -23377,10 +23399,10 @@ index 0b30cfe..8ad7f4a 100644
  roadside_look_audit	area	city graphics	Pit stops and car washes aren't black or bare
 diff --git a/tests/road_sign_audit.gd b/tests/road_sign_audit.gd
 new file mode 100644
-index 0000000..be8d0b1
+index 0000000..e15f818
 --- /dev/null
 +++ b/tests/road_sign_audit.gd
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,251 @@
 +extends Node
 +## Headless check of the shop signs, the store road signs and the billboards, in the finished
 +## world: every letter is solid, no real company's name is left, every shop you can enter has a
@@ -23420,6 +23442,7 @@ index 0000000..be8d0b1
 +		_test_names(w)
 +		_test_shops(w, signs)
 +		_test_places(w, signs)
++		_test_cars()
 +		_test_plants(w)
 +		await _test_crash(signs)
 +	print("%s road_sign_audit: %s" % ["PASS" if _failures == 0 else "FAIL", "%d checks" % _checks if _failures == 0 else "%d of %d failed" % [_failures, _checks]])
@@ -23502,6 +23525,14 @@ index 0000000..be8d0b1
 +	b._process(0.2)
 +	_check(Billboards.material().get_shader_parameter(&"ad_clock") != now, "after 8 seconds comes the next ad")
 +	_check(is_equal_approx(Billboards.AD_S, 8.0), "8 seconds an ad")
++	# The light on the street comes and goes with the quality setting, without a new start.
++	var was := SettingsManager.graphics_quality
++	for q: Array in [["low", 0], ["high", 1], ["medium", 0], ["high", 1]]:
++		SettingsManager.graphics_quality = q[0]
++		SettingsManager.changed.emit()
++		_check(b.find_children("*", "OmniLight3D", false, false).filter(func(l: Node) -> bool: return not l.is_queued_for_deletion()).size() == q[1], "on %s a screen has %d lights" % q)
++	SettingsManager.graphics_quality = was
++	SettingsManager.changed.emit()
 +	root.free()
 +
 +
@@ -23529,6 +23560,19 @@ index 0000000..be8d0b1
 +		else:
 +			_check(signs.has_node("Road_" + id), "%s has its sign at the road" % id)
 +	_check(seen >= 28, "looked at every shop (%d)" % seen)
++
++
++## A post never stands in a parked car, today's or tomorrow's.
++func _test_cars() -> void:
++	var cars: Array[Vector3] = []
++	for v: Node3D in WorldRegistry.active_vehicles:
++		if is_instance_valid(v):
++			cars.append(v.global_position)
++	_check(cars.size() > 5, "there are parked cars to look at (%d)" % cars.size())
++	for s: Array in RoadSigns.stores():
++		for c in cars:
++			var gap := Vector2(c.x - float(s[2]), c.z - float(s[3])).length()
++			_check(gap > 3.0, "the post of %s stands clear of the car at %.0f, %.0f (%.1f m)" % [s[1], c.x, c.z, gap])
 +
 +
 +func _test_places(w: Node, signs: RoadSigns) -> void:
@@ -23822,10 +23866,10 @@ index 0000000..b5bb8fd
 +im=Image.open('ads_4k.png').convert('RGB'); im.save('out/billboard_ads_4k.png',optimize=True); im.resize((2048,2048),Image.LANCZOS).save('out/billboard_ads.png',optimize=True); print(im.size)
 diff --git a/tools/signs/find_sites.gd b/tools/signs/find_sites.gd
 new file mode 100644
-index 0000000..8fdeed6
+index 0000000..6fdb30a
 --- /dev/null
 +++ b/tools/signs/find_sites.gd
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,102 @@
 +extends Node
 +## Looks for places for the store road signs and the billboards in the running world. Prints lines
 +## for RoadSigns.STORES, and for SITES_BOARDS=1 every clear billboard spot along every road.
@@ -23871,10 +23915,18 @@ index 0000000..8fdeed6
 +				var yaw := atan2(dir.x, dir.y)
 +				var y := WorldRegistry.get_terrain_height(p.x, p.y)
 +				var cost := step * 1.5 + off + absf(y - float(on[3])) * 6.0 - minf(step * 1.5, 9.0) * 1.6
-+				if cost < best_cost and SignSpot.problem(space, Vector3(p.x, y, p.y), yaw, half, SignKit.ROAD_LOW, box.end.y).is_empty() and SignSpot.blocks_door(s, p).is_empty():
++				if cost < best_cost and SignSpot.problem(space, Vector3(p.x, y, p.y), yaw, half, SignKit.ROAD_LOW, box.end.y).is_empty() and SignSpot.blocks_door(s, p).is_empty() and not _car_at(p):
 +					best_cost = cost
 +					best = '["%s", "%s", %.1f, %.1f, %.3f],' % [id, s.poi_id, p.x, p.y, yaw]
 +	print("\t", best if not best.is_empty() else "# nothing for " + s.poi_id)
++
++
++## A car stands parked there.
++func _car_at(p: Vector2) -> bool:
++	for v: Node3D in WorldRegistry.active_vehicles:
++		if is_instance_valid(v) and Vector2(v.global_position.x, v.global_position.z).distance_to(p) < 3.4:
++			return true
++	return false
 +
 +
 +func _boards(space: PhysicsDirectSpaceState3D) -> void:

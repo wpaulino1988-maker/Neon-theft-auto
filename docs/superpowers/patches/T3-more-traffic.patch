@@ -1,5 +1,5 @@
 diff --git a/core/autoload/settings_manager.gd b/core/autoload/settings_manager.gd
-index 58341ac..379d028 100644
+index 58341ac..ae234b6 100644
 --- a/core/autoload/settings_manager.gd
 +++ b/core/autoload/settings_manager.gd
 @@ -28,6 +28,10 @@ var radio_volume: float = 0.78
@@ -7,8 +7,8 @@ index 58341ac..379d028 100644
  # Ambient world life density (0.0 = empty sandbox, 1.0 = full city life).
  var traffic_density: float = 0.30
 +## Once per save the traffic slider goes up to this, because cars got much cheaper; after that it is
-+## the player's again. 0 leaves it alone. Will decides the number (0.35 is the proposal).
-+const TRAFFIC_RAISED_TO := 0.0
++## the player's again. 0 leaves it alone. 0.35 is Will's yes of 2026-12-23.
++const TRAFFIC_RAISED_TO := 0.35
 +var traffic_raised: bool = TRAFFIC_RAISED_TO > 0.0 # a new player has nothing to raise
  var pedestrian_density: float = 0.30
  ## While the demo slice runs at its own density, the player's own value, which is what saves.
@@ -330,7 +330,7 @@ index 6b9b432..ed47284 100644
  	_trim_excess(want)
  
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index b8e0a25..383b12c 100644
+index 933c2c7..a557117 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -49,7 +49,8 @@ police_tactics_audit	area	police	Boxing in, PIT only at three stars, the search

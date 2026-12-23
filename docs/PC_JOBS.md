@@ -138,7 +138,7 @@ Don't start before the lead dev writes "D7 go" in the line at the top. Batch 2 i
 2. `.\tools\check.cmd -Area city,graphics` and `-Scene res://tests/coastal_models_audit.tscn`.
 3. **One Low run, calm,** nothing else on the machine: `fps_gate` as in D6, full traffic. Pass: 58 or more on average, 20 ms or less for the slowest 5%, all four spots. Also write down picture memory and all memory.
 4. **Pictures, Low and Medium,** real art: `close_road` and the bank at 1 PM and 9:30 PM (the bank's front must be whole from across the street), and each of the three areas at the spots the lead dev adds with "D7 go", at 1 PM, 6:18 PM and 9:30 PM. One wet kerb at night.
-5. One minute by hand: drive from Downtown to South Beach on Low. Say if a wall flickers, a piece pops in close by, or the game stutters.
+5. One minute by hand: drive from Downtown to South Beach on Low. Say if a wall flickers, a piece pops in close by, or the game stutters. In the Corner Market, with the pad if one is connected: at the counter's shop side the button must offer browsing, at the till the robbery (INT1).
 
 Proof: the `FPS_GATE` lines, the test results, the pictures in `Neon-theft-auto-reviews\D7\`. Then "D7 passed" or what failed. The lead dev puts it on `main`.
 

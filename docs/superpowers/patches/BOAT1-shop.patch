@@ -241,54 +241,6 @@ index 01b6b04..a7421fc 100644
  	(world if world != null else self).add_child(EdgeScenery.new())
  	for i in SouthBeachJetty.BERTHS.size():
  		VehicleSpawner.spawn(vehicles_root, str(SouthBeachJetty.BERTHS[i][0]), SouthBeachJetty.berth_position(i), SouthBeachJetty.BERTH_YAW)
-diff --git a/core/player/player_controller.gd b/core/player/player_controller.gd
-index 1b1daf7..ebfd2f4 100644
---- a/core/player/player_controller.gd
-+++ b/core/player/player_controller.gd
-@@ -701,6 +701,22 @@ static func nearest_vehicle(from: Vector3) -> Node3D:
- 			best = v
- 	return best
- 
-+## Of everything in reach, the thing you stand nearest to. The engine gives them in no order, so at a
-+## counter the till could win from the front and one press robbed the shop (Knot My Boat, 2026-12-23).
-+static func nearest_interactable(hits: Array[Dictionary], from: Vector3) -> Interactable3D:
-+	var best: Interactable3D = null
-+	var best_d := INF
-+	for h in hits:
-+		var col := h.get("collider") as Interactable3D
-+		if col == null or not col.enabled:
-+			continue
-+		var d := Vector2(col.global_position.x - from.x, col.global_position.z - from.z).length()
-+		if d < best_d:
-+			best_d = d
-+			best = col
-+	return best
-+
-+
- func _scan_interactions() -> void:
- 	_nearby_interactable = null
- 	_nearby_vehicle = null
-@@ -718,15 +734,11 @@ func _scan_interactions() -> void:
- 	if _foot_inter_q != null:
- 		var space := get_world_3d().direct_space_state
- 		_foot_inter_q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, 1.0, 0.0))
--		var hits := space.intersect_shape(_foot_inter_q, 4)
--		for h in hits:
--			var col: Variant = h.get("collider")
--			if col is Interactable3D and (col as Interactable3D).enabled:
--				_nearby_interactable = col as Interactable3D
--				var key_lbl: String = InputManager.action_label("interact")
--				var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
--				new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
--				break
-+		_nearby_interactable = nearest_interactable(space.intersect_shape(_foot_inter_q, 8), global_position)
-+		if _nearby_interactable != null:
-+			var key_lbl: String = InputManager.action_label("interact")
-+			var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
-+			new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
- 
- 	if new_prompt != _active_prompt:
- 		_active_prompt = new_prompt
 diff --git a/core/world/interactable_3d.gd b/core/world/interactable_3d.gd
 index 15ad2d9..621f2d0 100644
 --- a/core/world/interactable_3d.gd
@@ -697,10 +649,10 @@ index 106d1e3..adb79e5 100644
  	return PRICED_SHOPS.any(func(p: String) -> bool: return shop_id.begins_with(p))
 diff --git a/prefabs/buildings/hero_boat_shop.gd b/prefabs/buildings/hero_boat_shop.gd
 new file mode 100644
-index 0000000..2cc07cc
+index 0000000..da7b533
 --- /dev/null
 +++ b/prefabs/buildings/hero_boat_shop.gd
-@@ -0,0 +1,300 @@
+@@ -0,0 +1,299 @@
 +@tool
 +class_name HeroBoatShop
 +extends HeroBuildingBase
@@ -982,7 +934,6 @@ index 0000000..2cc07cc
 +	Build.put_box(root, Vector3(9.3, 0.08, 2.5), Vector3(0.0, DECK_TOP + 2.42, HZ + 1.42), coral)
 +	Build.put_box(root, Vector3(3.4, 1.05, 0.75), Vector3(-1.9, DECK_TOP + 0.52, -1.55), coral)
 +	Build.put_box(root, Vector3(4.6, 0.7, 1.4), Vector3(0.15, DECK_TOP + 5.2, HZ), bare)
-+	_add_sign(root, "KNOT MY BOAT", Vector3(0.0, DECK_TOP + 3.6, HZ + 0.3), 0.0, Color(0.95, 0.45, 0.36), 0.024)
 +
 +
 +# --- Night -----------------------------------------------------------------------------------
@@ -1163,7 +1114,7 @@ index 0000000..f3bf7be
 @@ -0,0 +1 @@
 +uid://vu3236xs2i3r
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index 6b83464..2f8f342 100644
+index 6c51a34..664f4ce 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -4,6 +4,7 @@ compile_audit	always	*	Every script and scene loads
