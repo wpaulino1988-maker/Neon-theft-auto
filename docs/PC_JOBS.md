@@ -111,7 +111,7 @@ It reads each page's licence before downloading and skips the file if the licenc
 
 Will gets ten sounds to play this morning, and SND-A only copies to Drive when all 220 are in. This copies just these 33, most of them already on the PC; what is missing it fetches the usual way. Not while SND-A itself is running, and not during a speed run. It may run beside the voices.
 
-`powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\nta-look\sounds\get_sounds.ps1 -Only S007,S008,S009,S010,S047,S048,S049,S050,S051,S052,S053,S054,S055,S089,S090,S091,S092,S093,S094,S095,S096,S097,S098,S099,S100,S101,S103,S104,S105,S106,S107,S108,S115 -DriveOut "G:\My Drive\Neon-theft-auto-reviews\audio\first-ten"`
+`powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\nta-look\sounds\get_sounds.ps1 -Only S007,S008,S009,S010,S047,S048,S049,S050,S051,S052,S053,S054,S055,S089,S090,S091,S092,S093,S094,S095,S096,S097,S098,S099,S100,S103,S104,S105,S106,S107,S108,S114,S115 -DriveOut "G:\My Drive\Neon-theft-auto-reviews\audio\first-ten"`
 
 The separate Drive folder matters: SND-A's own zips stay as they are. Proof: the last line says `SOUNDS: 33 here, 0 missing`, and that folder holds `sounds_01.zip` and `report.txt`. Then go on with SND-A.
 
