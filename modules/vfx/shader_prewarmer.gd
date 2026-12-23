@@ -285,6 +285,32 @@ func _add_water_and_road_warmup() -> void:
 		var wet_mat := (road_mat as ShaderMaterial).duplicate() as ShaderMaterial
 		wet_mat.set_shader_parameter("wetness", 0.85)
 		_add_warmup_quad("WarmupRoadWet", wet_mat)
+	var wf_shader_path := "res://shaders/edge_waterfall.gdshader"
+	if ResourceLoader.exists(wf_shader_path):
+		var wf_shader := load(wf_shader_path) as Shader
+		if wf_shader != null:
+			var wf_mat := ShaderMaterial.new()
+			wf_mat.shader = wf_shader
+			var wave_path := "res://assets/textures/water/sea_waves.res"
+			if ResourceLoader.exists(wave_path):
+				var wave_tex := load(wave_path) as Texture2D
+				if wave_tex != null:
+					wf_mat.set_shader_parameter("wave_tex", wave_tex)
+					wf_mat.set_shader_parameter("has_wave_tex", true)
+			var foam_path := "res://assets/textures/water/sea_foam.res"
+			if ResourceLoader.exists(foam_path):
+				var foam_tex := load(foam_path) as Texture2D
+				if foam_tex != null:
+					wf_mat.set_shader_parameter("foam_tex", foam_tex)
+					wf_mat.set_shader_parameter("has_foam_tex", true)
+			_add_warmup_quad("WarmupEdgeWaterfall", wf_mat)
+	var mist_shader_path := "res://shaders/edge_waterfall_mist.gdshader"
+	if ResourceLoader.exists(mist_shader_path):
+		var mist_shader := load(mist_shader_path) as Shader
+		if mist_shader != null:
+			var mist_mat := ShaderMaterial.new()
+			mist_mat.shader = mist_shader
+			_add_warmup_quad("WarmupEdgeWaterfallMist", mist_mat)
 
 func _get_dummy_tex() -> ImageTexture:
 	if _dummy_tex == null:

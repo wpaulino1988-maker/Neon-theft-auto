@@ -160,8 +160,15 @@ func _test_scenery() -> void:
 	await _frames(2)
 	var top := (drawn_sea.get_node("WaterSurface") as MeshInstance3D).material_override as ShaderMaterial
 	_check(float(top.get_shader_parameter("edge_radius")) >= EdgeMath.LIP_R + 60.0, "without the models the sea is drawn right to the lip")
+	var bare_taper: Variant = top.get_shader_parameter("edge_taper_m")
+	_check(bare_taper == null or float(bare_taper) == 0.0, "without the models WaterSurface edge_taper_m stays 0.0 (%s)" % str(bare_taper))
 	drawn_sea.queue_free()
 	bare.queue_free()
+	await _frames(2)
+	var full_sea := WaterVolume3D.new()
+	full_sea.volume_size = Vector3(9000.0, 40.0, 9000.0)
+	full_sea.edge_radius = EdgeMath.LIP_R
+	add_child(full_sea)
 	var full := EdgeScenery.new()
 	add_child(full)
 	await _frames(2)
@@ -171,12 +178,26 @@ func _test_scenery() -> void:
 			meshes[(n as MeshInstance3D).mesh] = true
 		_check(meshes.size() <= 14, "each model is one mesh, or the graphics driver runs out (%d)" % meshes.size())
 		_check(full.ring_piece_count() == 36, "36 waterfall pieces (%d)" % full.ring_piece_count())
+		var near_mesh := (full._ring.get_child(0) as MeshInstance3D).mesh as ArrayMesh
+		_check(near_mesh.get_surface_count() == 2, "waterfall near mesh has 2 surfaces (%d)" % near_mesh.get_surface_count())
+		_check(full._water_mats.size() >= 4, "water and mist materials tracked for near and far (%d)" % full._water_mats.size())
+		var full_top := (full_sea.get_node("WaterSurface") as MeshInstance3D).material_override as ShaderMaterial
+		var full_taper := float(full_top.get_shader_parameter("edge_taper_m"))
+		_check(full_taper > 0.0, "with the models WaterSurface edge_taper_m is enabled (%.1f)" % full_taper)
 		var apart := 0.0
 		for i in 36:
 			var near := full._ring.get_child(i * 2) as GeometryInstance3D
 			var far := full._ring.get_child(i * 2 + 1) as GeometryInstance3D
 			apart = maxf(apart, _box(near).get_center().distance_to(_box(far).get_center()))
 		_check(apart < 0.1, "a waterfall piece swaps near for far at one distance, never both or neither (%.0f m apart)" % apart)
+		full.set_shown(0.0)
+		var all_zero := true
+		for m in full._water_mats:
+			if float(m.get_shader_parameter("shown")) != 0.0:
+				all_zero = false
+		_check(all_zero, "set_shown(0.0) sets shown == 0.0 on every material in _water_mats")
+		_check(full._lip_spray != null and not full._lip_spray.emitting, "set_shown(0.0) stops lip spray emitting")
+	full_sea.queue_free()
 	full.queue_free()
 	await _frames(2)
 
@@ -243,6 +264,7 @@ func _test_sight() -> void:
 	await _looked()
 	var town := _switched_on(scenery)
 	_check(town["meshes"] == 0, "nothing of the edge is on at the plaza on High (%s)" % str(town))
+	_check(scenery._lip_spray != null and not scenery._lip_spray.emitting, "lip spray is off in town")
 
 	for far: float in [CameraChaseMath.FAR_LOW, CameraChaseMath.FAR_HIGH]:
 		var label := "Low" if far == CameraChaseMath.FAR_LOW else "High"
@@ -276,6 +298,7 @@ func _test_sight() -> void:
 		await _looked()
 		var lip := _switched_on(scenery)
 		_check(lip["near"] >= 3 and lip["near"] < 12, "%s: at the lip the waterfall near you is in full, and only that (%d of 36)" % [label, lip["near"]])
+		_check(scenery._lip_spray != null and scenery._lip_spray.emitting, "%s: lip spray is on at the lip" % label)
 		_r["lip_tris_" + label.to_lower()] = lip["tris"]
 
 	# A fall hides it for its own reason; neither reason undoes the other.

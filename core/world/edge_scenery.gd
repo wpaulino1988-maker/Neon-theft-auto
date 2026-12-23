@@ -20,6 +20,16 @@ const SIGN_NEAR_M := 250.0
 const SHACK_NEAR_M := 150.0
 const FAR_END_M := 2600.0
 const SHOP_CALM_M := 20.0
+const SEA_TAPER_M := 160.0
+const SPRAY_RANGE_M := 380.0
+const SPRAY_WIDTH_M := 90.0
+const SPRAY_AMOUNT_LOW := 48
+const SPRAY_AMOUNT_HIGH := 96
+const WATER_COLOR := Color(0.05, 0.28, 0.44, 0.88)
+const WATERFALL_SHADER_PATH := "res://shaders/edge_waterfall.gdshader"
+const MIST_SHADER_PATH := "res://shaders/edge_waterfall_mist.gdshader"
+const WAVE_TEX_PATH := "res://assets/textures/water/sea_waves.res"
+const FOAM_TEX_PATH := "res://assets/textures/water/sea_foam.res"
 const GROUP := &"edge_scenery"
 ## What can't be seen is switched off, so it costs nothing (perf_audit counts all that is on).
 const LOOK_STEP := 15.0 # look again once the camera has moved this far (m)
@@ -36,6 +46,7 @@ const DECK_HALF := Vector2(3.2, 3.0)
 var folder := EdgeModels.DIR
 var _ring: Node3D
 var _water_mats: Array[ShaderMaterial] = []
+var _lip_spray: GPUParticles3D
 var _roar: AudioStreamPlayer3D
 var _parts: Array[Dictionary] = [] # {node, mid, reach}: each mesh, its middle and how far it extends
 var _falling_away := false # hidden by set_shown
@@ -91,6 +102,8 @@ func _ready() -> void:
 		var g := n as GeometryInstance3D
 		var box := g.global_transform * _part_box(g)
 		_parts.append({"node": g, "mid": box.get_center(), "reach": box.size.length() * 0.5})
+	if _ring != null:
+		_build_lip_spray()
 	_attach_roar.call_deferred()
 
 
@@ -100,6 +113,16 @@ func set_shown(share: float) -> void:
 	visible = not _falling_away and not _out_of_sight
 	for m in _water_mats:
 		m.set_shader_parameter("shown", share)
+	if _lip_spray != null:
+		if share <= 0.0:
+			_lip_spray.emitting = false
+			_lip_spray.visible = false
+		else:
+			var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+			if cam != null:
+				_update_lip_spray(cam)
+			else:
+				_lip_spray.visible = not _falling_away
 
 
 func ring_piece_count() -> int:
@@ -111,6 +134,7 @@ func _process(_delta: float) -> void:
 	if cam == null:
 		return
 	_look(cam)
+	_update_lip_spray(cam)
 	if _roar != null:
 		_roar.global_position = EdgeMath.outward(cam.global_position) * EdgeMath.LIP_R
 
@@ -147,6 +171,7 @@ func _build_ring() -> void:
 	if near == null or far == null:
 		_draw_sea_to_lip.call_deferred() # once every sea is registered and has its material
 		return
+	_enable_sea_taper.call_deferred() # flatten sea vertex waves ahead of the r=2340 handoff
 	# One box for both, or their middles are 100 m apart and a piece shows both or neither.
 	var box := near.get_aabb().merge(far.get_aabb())
 	_ring = Node3D.new()
@@ -182,21 +207,154 @@ func _draw_sea_to_lip() -> void:
 			mat.set_shader_parameter("edge_radius", sea.edge_radius + RING_IN_M)
 
 
-## A waterfall piece with moving water in place of its material.
+## With the ring in place, taper the ocean vertex wave displacement before r = 2,340 m so coarse
+## ocean triangles meet the flat ring apron without a vertical step.
+func _enable_sea_taper() -> void:
+	for v in WorldRegistry.water_volumes:
+		var sea := v as WaterVolume3D
+		if sea == null or sea.edge_radius <= 0.0:
+			continue
+		var top := sea.get_node_or_null("WaterSurface") as MeshInstance3D
+		var mat := top.material_override as ShaderMaterial if top != null else null
+		if mat != null:
+			mat.set_shader_parameter("edge_taper_m", SEA_TAPER_M)
+
+
+## A waterfall piece with moving water on surface 0 and optional abyss mist on surface 1.
 func _water(stem: String) -> ArrayMesh:
 	var made := EdgeModels.body_mesh(stem, folder)
 	if made == null:
 		return null
 	var mesh := made.duplicate() as ArrayMesh
-	var old := mesh.surface_get_material(0) as BaseMaterial3D
 	var water := ShaderMaterial.new()
-	water.shader = load("res://shaders/edge_waterfall.gdshader") as Shader
-	water.set_shader_parameter("atlas", old.albedo_texture if old != null else null)
+	water.shader = load(WATERFALL_SHADER_PATH) as Shader
+	var wave_tex := load(WAVE_TEX_PATH) as Texture2D if ResourceLoader.exists(WAVE_TEX_PATH) else null
+	water.set_shader_parameter("has_wave_tex", wave_tex != null)
+	if wave_tex != null:
+		water.set_shader_parameter("wave_tex", wave_tex)
+	var foam_tex := load(FOAM_TEX_PATH) as Texture2D if ResourceLoader.exists(FOAM_TEX_PATH) else null
+	water.set_shader_parameter("has_foam_tex", foam_tex != null)
+	if foam_tex != null:
+		water.set_shader_parameter("foam_tex", foam_tex)
+	water.set_shader_parameter("deep_color", WATER_COLOR.darkened(0.35))
+	water.set_shader_parameter("shallow_color", WATER_COLOR.lightened(0.18))
 	water.set_shader_parameter("lip_r", EdgeMath.LIP_R)
-	water.set_shader_parameter("inner_r", EdgeMath.LIP_R - RING_IN_M)
+	water.set_shader_parameter("inner_r", EdgeMath.LIP_R - RING_IN_M - 0.5)
+	water.set_shader_parameter("shown", 1.0)
 	mesh.surface_set_material(0, water)
 	_water_mats.append(water)
+	if mesh.get_surface_count() >= 2 and ResourceLoader.exists(MIST_SHADER_PATH):
+		var mist := ShaderMaterial.new()
+		mist.shader = load(MIST_SHADER_PATH) as Shader
+		mist.set_shader_parameter("lip_r", EdgeMath.LIP_R)
+		mist.set_shader_parameter("shown", 1.0)
+		mesh.surface_set_material(1, mist)
+		_water_mats.append(mist)
 	return mesh
+
+
+## Soft camera-tracking spray puffs rising off the curling lip when the viewer is nearby.
+func _build_lip_spray() -> void:
+	var quality := "medium"
+	var sm: Node = get_node_or_null("/root/SettingsManager")
+	if sm != null and sm.has_method("get_effective_quality"):
+		quality = str(sm.call("get_effective_quality"))
+	var spray := GPUParticles3D.new()
+	spray.name = "LipSpray"
+	spray.amount = SPRAY_AMOUNT_LOW if quality == "low" else SPRAY_AMOUNT_HIGH
+	spray.lifetime = 3.8
+	spray.randomness = 0.4
+	spray.local_coords = false
+	spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spray.visibility_aabb = AABB(Vector3(-70.0, -25.0, -20.0), Vector3(140.0, 55.0, 75.0))
+	spray.emitting = false
+	spray.visible = false
+
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for py in 64:
+		var ny := (float(py) + 0.5) / 32.0 - 1.0
+		for px in 64:
+			var nx := (float(px) + 0.5) / 32.0 - 1.0
+			var r := sqrt(nx * nx + ny * ny)
+			var soft := clampf(1.0 - r, 0.0, 1.0)
+			var a := soft * soft * (3.0 - 2.0 * soft)
+			a *= a # feathered Gaussian-like puff edge
+			img.set_pixel(px, py, Color(1.0, 1.0, 1.0, a))
+	var puff_tex := ImageTexture.create_from_image(img)
+
+	var draw_mat := StandardMaterial3D.new()
+	draw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	draw_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+	draw_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	draw_mat.roughness = 1.0
+	draw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	draw_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	draw_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	draw_mat.billboard_keep_scale = true
+	draw_mat.vertex_color_use_as_albedo = true
+	draw_mat.albedo_texture = puff_tex
+	draw_mat.albedo_color = Color(0.92, 0.97, 1.0, 0.48)
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(7.5, 5.5)
+	quad.material = draw_mat
+	spray.draw_pass_1 = quad
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(SPRAY_WIDTH_M * 0.5, 1.2, 4.0)
+	proc.direction = Vector3(0.0, 0.65, 0.75)
+	proc.spread = 32.0
+	proc.initial_velocity_min = 2.0
+	proc.initial_velocity_max = 5.5
+	proc.gravity = Vector3(0.0, -0.5, 0.0)
+	proc.damping_min = 0.6
+	proc.damping_max = 1.4
+	proc.angle_min = -180.0
+	proc.angle_max = 180.0
+	proc.angular_velocity_min = -12.0
+	proc.angular_velocity_max = 12.0
+	proc.scale_min = 0.85
+	proc.scale_max = 1.85
+
+	var scale_curve := Curve.new()
+	scale_curve.add_point(Vector2(0.0, 0.55))
+	scale_curve.add_point(Vector2(0.45, 1.2))
+	scale_curve.add_point(Vector2(1.0, 1.9))
+	var scale_tex := CurveTexture.new()
+	scale_tex.curve = scale_curve
+	proc.scale_curve = scale_tex
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.68, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.94, 0.98, 1.0, 0.0),
+		Color(0.96, 0.99, 1.0, 0.55),
+		Color(0.86, 0.94, 0.98, 0.32),
+		Color(0.82, 0.92, 0.97, 0.0),
+	])
+	var grad_tex := GradientTexture1D.new()
+	grad_tex.gradient = grad
+	proc.color_ramp = grad_tex
+
+	spray.process_material = proc
+	add_child(spray)
+	_lip_spray = spray
+
+
+func _update_lip_spray(cam: Camera3D) -> void:
+	if _lip_spray == null or cam == null:
+		return
+	var at := cam.global_position
+	var out := EdgeMath.outward(at)
+	var dist := absf(Vector2(at.x, at.z).length() - EdgeMath.LIP_R)
+	var emit := not _falling_away and not _out_of_sight and dist < SPRAY_RANGE_M
+	if emit:
+		var tangent := Vector3(out.z, 0.0, -out.x).normalized()
+		var basis := Basis(tangent, Vector3.UP, out).orthonormalized()
+		_lip_spray.global_transform = Transform3D(basis, out * (EdgeMath.LIP_R + 4.0))
+	_lip_spray.emitting = emit
+	_lip_spray.visible = emit or not _falling_away
 
 
 ## A model with its light version past near_m, under one node.

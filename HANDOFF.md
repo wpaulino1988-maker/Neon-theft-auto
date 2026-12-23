@@ -1,4 +1,4 @@
-# Neon Theft Auto | Handoff | 2026-12-22
+# Neon Theft Auto | Handoff | 2026-12-23
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
@@ -8,6 +8,33 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - P1 to P5 only look and measure: no code, art, import or settings changes. Nothing in the look changes until Will approves the plan.
 - **Results go to `C:\Dev\nta-look\<job>\` and a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. Never into `Neon-theft-auto-assets`, even though your first message says so:** `sync_assets Pull` would copy the pictures into the game.
 - **Will's model maker may have unsaved work in this folder (Edge of the World waterfall).** Never stash, reset, clean, switch branch or pull over it. If `git status` shows changes, read these files without touching the folder: `git fetch`, then `git show origin/main:HANDOFF.md` and `git show origin/main:docs/PC_JOBS.md`.
+
+## Resume here: Edge of the World — Waterfall & Ocean Lip Overhaul (2026-12-23, on main)
+
+- **What changed:** Replaced the snowy, blocky Edge of the World waterfall ring with a seamless sapphire-and-emerald curling ocean waterfall featuring sculpted 3D fluted chutes, subtle broken cascade ledges, ragged tapering bottom plumes, billowing abyss cumulus cloud shelves on all quality presets (no Volumetric Fog dependency), and camera-local close-up lip spray (`GPUParticles3D`). Spec & plan: `docs/superpowers/specs/2026-12-23-edge-waterfall-look-design.md`, `docs/superpowers/plans/2026-12-23-edge-waterfall-look.md`.
+- **Files:**
+  - `tools/blender/build_edge_waterfall.py` — reproducible Blender 5.3 generator + `--check` validator writing `assets/props_world/edge_set/Waterfall-sector.glb` (near `16,944 / 18,000` tris: `water=7,680`, `mist=9,264`) and `Waterfall-sector-far.glb` (far `4,960 / 5,000` tris: `water=2,080`, `mist=2,880`). `C:\Dev\Coastal-Models` untouched.
+  - `assets/shaders/water_surface.gdshader` — added vertex-only `edge_taper_m` (default `0.0`) to flatten coarse ocean triangle wave height before `r = 2,340 m` (leaving fragment wave normals untouched) and `edge_sea` suppression of shoreline `edge_foam`/`surf_band`/`caust_mask` + forced `ALPHA = 1.0` across the overlap zone so the `r = 2,340 m` handoff is completely invisible.
+  - `shaders/edge_waterfall.gdshader` — rewritten Surface 0 (`WaterCurtain`) shader matching `water_surface.gdshader`'s FFT wave/foam textures (`sea_waves.res`/`sea_foam.res` with procedural periodic fallback), palette, emerald subsurface glow, and roughness across the lip; zero unbounded `TIME` UV shear; broken vertical ribbons + stepped cascade churn + IGN-dithered ragged bottom plumes + `shown` fall dissolve + `world_night` scaling.
+  - `shaders/edge_waterfall_mist.gdshader` — new Surface 1 (`AbyssMist`) shader with camera-to-fragment `y = 0` ray-plane `lip_r` discard (prevents underwater ghost clouds showing through `blend_mix` ocean water), quadratic Fresnel + 3-octave trig-gyroid cumulus billow erosion, sunlit warm ivory tops / cool slate undersides (moody indigo at night), and `shown` dissolve.
+  - `core/world/edge_scenery.gd` — binds both surfaces (`_water_mats`), defers `edge_taper_m = 160.0` only when ring GLBs exist, binds `lip_r` on mist, and adds camera-tracking `_lip_spray` (`GPUParticles3D`, `48` Low / `96` Medium+, active `< 380 m` from lip, disabled in town & during falls).
+  - `modules/vfx/shader_prewarmer.gd` — prewarms `WarmupEdgeWaterfall` and `WarmupEdgeWaterfallMist`.
+  - `tests/edge_of_world_audit.gd` & `tests/look_shot.gd` — new audit assertions (bare `edge_taper_m == 0.0`, full 2-surface near mesh, `_water_mats.size() >= 4`, full `edge_taper_m > 0.0`, `set_shown(0.0)`, town/lip `_lip_spray` toggling) and `EdgeScenery` ticking inside `look_shot.gd`.
+- **Verified (2026-12-23):**
+  - Blender `--check` (`PASS build_edge_waterfall`): near `seam_pos=7.55e-06, seam_nrm=3.90e-08, seam_col=0.00e+00, min_clear=+0.035m, water_y=[-291.97, 0.000], mist_off=[35.1, 181.3], mist_y=[-227.3, -25.4]`; far `seam_pos=7.74e-06, seam_nrm=4.34e-08, seam_col=0.00e+00, min_clear=+0.055m, water_y=[-290.84, 0.000], mist_off=[36.5, 185.5], mist_y=[-188.6, -28.6]`. Reimported cleanly via Godot 4.7.2 headless `--import`.
+  - `tools\check.cmd`: `PASS compile_audit: 313 scripts, 124 scenes, 0 failed`, `PASS [check-only]`.
+  - `tests/edge_of_world_audit.tscn`: `PASS edge_of_world_audit: 218 checks` (`lip_tris_low=164168`, `lip_tris_high=239982`, 0 errors; run directly via console binary at 60 Hz, wall-clock `395.6s`).
+  - `tests/perf_audit.tscn`: `PASS perf_audit: tris=2707253 meshes=1495 static_mb=1084.4` (under `3000.0 MB` limit).
+  - Real D3D12 GPU visual pass (`tests/look_shot.tscn`, AMD Radeon iGPU, 1920×1080, 0 D3D12 errors, 3 art/shader iteration passes):
+    - Medium (12 shots, Day 12:00 / Dusk 17:30 / Night 23:00): **`10.81–13.21 ms`** (`bait_shop_lip` `13.21`, `boat_approach` `12.28`, `aerial_oblique` `12.06`, `crest_lookdown` `10.97`, `outside_curtain` `12.08`, `garry_gay_angle` `11.65`, `bait_shop_dusk` `10.92`, `aerial_dusk` `11.74`, `outside_dusk` `12.11`, `bait_shop_night` `10.81`, `aerial_night` `11.46`, `outside_night` `12.16`).
+    - Low (3 shots, Day 12:00): **`6.22–7.23 ms`** (`bait_shop_low` `7.23`, `aerial_low` `6.22`, `outside_low` `6.36`).
+- **New invariants (do not break):**
+  - `edge_taper_m` on `water_surface.gdshader` defaults to `0.0` so inland water and the GLB-absent `_draw_sea_to_lip()` fallback stay untouched; `EdgeScenery._enable_sea_taper()` sets `160.0` only when both ring GLBs exist.
+  - Each waterfall sector GLB (`Waterfall-sector.glb`, `-far.glb`) exports a single `Body` node with 2 surfaces (`0: WaterCurtain`, `1: AbyssMist`) keeping `EdgeScenery` unique mesh count at 12 (`<= 14`); `EdgeScenery._water()` guards `surface_count >= 2`.
+  - Keep `tools/blender/build_edge_waterfall.py` as the single reproducible source (zero vertices `y > 0.05`, strict clearance inside `EdgeFallPath.FACE`, periodic `u=0/1` seam).
+  - Keep `lip_r` ray-plane `y = 0` discard in `edge_waterfall_mist.gdshader` so `AbyssMist` never bleeds through `blend_mix` ocean water.
+- **Asset sync reminder:** Rebuilt `assets/props_world/edge_set/Waterfall-sector.glb` and `Waterfall-sector-far.glb` are gitignored binaries — run `tools\sync_assets.cmd Push` to back them up / share across PCs.
+- **Next:** Playtest the Edge of the World on PC (day, dusk, night, and all 3 falls). Minor non-blocking polish note: up close from the outside (`outside_curtain`), overlapping cloud-shelf puff domes show soft internal contours because they use forward `blend_mix` meshes rather than volumetric raymarching.
 
 ## Resume here: Look-and-play pass (2026-12-22, on main)
 

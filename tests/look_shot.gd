@@ -63,6 +63,8 @@ func _ready() -> void:
 		cam.position = eye
 		cam.look_at(target)
 		cam.make_current()
+		for edge_node in get_tree().get_nodes_in_group(EdgeScenery.GROUP):
+			edge_node.call("_process", 0.016)
 		GameSession.time_hours = f[4].to_float()
 		GameSession.weather = f[5]
 		sky.call("apply_state", f[4].to_float(), f[5])

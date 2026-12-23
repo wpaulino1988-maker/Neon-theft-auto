@@ -19,6 +19,7 @@ uniform float wave_speed = 1.0;
 uniform float absorption_density = 0.34;
 uniform float foam_depth = 1.45;
 uniform float edge_radius = 0.0; // a round sea: the waterfall pieces take over 60 m inside it
+uniform float edge_taper_m = 0.0; // vertex-only wave taper width before the discard ring (0 keeps fallback untouched)
 
 varying vec3 water_world;
 varying float wave_crest;
@@ -71,6 +72,10 @@ void vertex() {
 	v_in_river = in_river;
 	v_cam_dist = length((VIEW_MATRIX * vec4(wp, 1.0)).xyz);
 	float amp = wave_amp * mix(1.0, 0.04, in_river);
+	if (edge_radius > 0.0 && edge_taper_m > 0.0) {
+		float r_edge = length(wp.xz);
+		amp *= 1.0 - smoothstep(edge_radius - 60.0 - edge_taper_m - 120.0, edge_radius - 60.0 - 120.0, r_edge);
+	}
 
 	float t = TIME * wave_speed;
 	float ph1 = dot(wp.xz, vec2(0.068, 0.042)) + t * 1.15;
@@ -120,6 +125,12 @@ void fragment() {
 	float bg_dist = -view_bg.z;
 	float surf_dist = -VERTEX.z;
 	float water_depth = max(0.0, bg_dist - surf_dist);
+	// Suppress artificial beach/shoreline foam and depth fade where the ocean meets WaterCurtain (r = 2,340 m).
+	float edge_sea = 0.0;
+	if (edge_radius > 0.0) {
+		edge_sea = smoothstep(edge_radius - 108.0, edge_radius - 68.0, length(water_world.xz));
+		water_depth = max(water_depth, mix(0.0, 28.0, edge_sea));
+	}
 
 	// Wave normals & height from pre-baked choppy FFT slopes (R,G: slope/3.2*0.5+0.5, B: height)
 	vec2 slope = vec2(0.0);
@@ -195,7 +206,8 @@ void fragment() {
 	// Dancing shallow seabed caustics (< 4.6 m, < 95 m; bright by day, soft at night)
 	float caust_mask = (1.0 - smoothstep(0.25, 4.6, water_depth))
 		* smoothstep(0.0, 0.35, water_depth)
-		* (1.0 - smoothstep(55.0, 95.0, v_cam_dist));
+		* (1.0 - smoothstep(55.0, 95.0, v_cam_dist))
+		* (1.0 - edge_sea);
 	if (caust_mask > 0.005) {
 		float caust = 0.0;
 		if (has_foam_tex) {
@@ -251,13 +263,15 @@ void fragment() {
 		}
 		float edge_foam = (1.0 - smoothstep(0.0, 0.42, water_depth))
 			* smoothstep(0.18, 0.68, foam_web * 0.65 + foam_fbm * 0.55)
-			* mix(1.0, 0.45, v_in_river);
+			* mix(1.0, 0.45, v_in_river)
+			* (1.0 - edge_sea);
 		float surf_wave = smoothstep(0.42, 0.90, sin(water_depth * 6.5 - t * 2.1 + foam_fbm * 3.6 + foam_patch * 1.4));
 		float surf_band = surf_wave
 			* (1.0 - smoothstep(0.18, foam_depth * 1.35, water_depth))
 			* smoothstep(0.04, 0.22, water_depth)
 			* smoothstep(0.22, 0.72, foam_web * 0.78 + foam_fbm * 0.35)
-			* mix(0.88, 0.20, v_in_river);
+			* mix(0.88, 0.20, v_in_river)
+			* (1.0 - edge_sea);
 		float whitecap = smoothstep(0.66, 0.88, crest_drive)
 			* smoothstep(0.32, 0.78, foam_web * 0.72 + foam_patch * 0.42)
 			* smoothstep(1.6, 5.5, water_depth)
@@ -281,5 +295,5 @@ void fragment() {
 	ROUGHNESS = mix(water_rough, 0.68, foam);
 	METALLIC = mix(0.04, 0.0, foam);
 	SPECULAR = mix(0.55, 0.18, foam);
-	ALPHA = clamp(max(smoothstep(0.0, 0.16, water_depth), foam * 0.92), 0.0, 1.0);
+	ALPHA = clamp(max(max(smoothstep(0.0, 0.16, water_depth), foam * 0.92), edge_sea), 0.0, 1.0);
 }
