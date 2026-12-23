@@ -19,6 +19,8 @@ uniform float roughness_val : hint_range(0.0, 1.0) = 0.66;
 uniform float specular_val : hint_range(0.0, 1.0) = 0.28;
 uniform float ao_strength : hint_range(0.0, 1.0) = 0.56;
 
+uniform bool leaf_cards = false; // trees and shrubs made of flat leaf cards (not palm fronds)
+
 varying vec3 v_col;
 
 void vertex() {
@@ -56,7 +58,18 @@ void fragment() {
 		float ao = mix(1.0 - ao_strength, 1.05, clamp(v_col.g, 0.0, 1.0));
 		vec3 var_tint = mix(vec3(0.92, 0.96, 0.88), vec3(1.06, 1.04, 0.88), clamp(v_col.b, 0.0, 1.0));
 		base *= var_tint * ao;
-		ALPHA = tex.a;
+		float cover = tex.a;
+		if (leaf_cards) {
+			// A card seen edge-on is a plank: let it go. The dense clump (top right of the sheet) fills
+			// its square, so round it off.
+			vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+			cover *= smoothstep(0.10, 0.42, abs(dot(face, VIEW)));
+			if (UV.x > 0.5 && UV.y < 0.5) {
+				float ragged = tex.g * 0.35;
+				cover *= 1.0 - smoothstep(0.74 + ragged, 0.94 + ragged, length((UV - vec2(0.75, 0.25)) / 0.245));
+			}
+		}
+		ALPHA = cover;
 		ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 	}
 	float night_dim = mix(1.0, 0.58, clamp(world_night, 0.0, 1.0));

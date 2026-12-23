@@ -18,7 +18,7 @@ uniform sampler2D shoulder_normal_tex : hint_normal, filter_linear_mipmap_anisot
 uniform vec3 asphalt_tint : source_color = vec3(0.068, 0.072, 0.080);
 uniform vec3 shoulder_tint : source_color = vec3(0.24, 0.21, 0.17);
 uniform float wetness : hint_range(0.0, 1.0) = 0.25;
-uniform float normal_strength : hint_range(0.0, 2.0) = 1.15;
+uniform float normal_strength : hint_range(0.0, 2.0) = 0.45;
 uniform float uv_x_tiling = 3.0;
 uniform float uv_y_tiling = 2.0;
 uniform float lane_marking_alpha : hint_range(0.0, 1.0) = 1.0;
@@ -57,6 +57,25 @@ vec2 rain_ripple_grad(vec2 xz, float t, float scale, vec2 seed_off) {
 	float env = (1.0 - phase) * smoothstep(0.48, 0.06, dist);
 	float ring = sin((dist - radius) * 58.0) * exp(-abs(dist - radius) * 26.0) * env;
 	return (dist > 0.001 ? (d / dist) : vec2(0.0)) * ring;
+}
+
+// Lamps, windows and signs mirrored in a wet street: each cell of a grid holds one light, seen along
+// the reflected ray. Stands in for screen-space reflections, which are off on Low and Medium.
+vec3 street_light(vec2 p, vec2 rd, float rise, float reach, float cell) {
+	vec2 h = (p + rd * reach) / cell;
+	vec2 id = floor(h);
+	float pick = hash21(id + 3.7);
+	if (pick < 0.34) {
+		return vec3(0.0);
+	}
+	vec2 f = h - id;
+	vec2 win = smoothstep(vec2(0.0), vec2(0.22), f) * (1.0 - smoothstep(vec2(0.78), vec2(1.0), f));
+	vec2 rel = (id + 0.3 + 0.4 * vec2(hash21(id + 17.1), hash21(id + 41.9))) * cell - p;
+	float along = max(dot(rel, rd), 1.0);
+	float across = (rel.x * rd.y - rel.y * rd.x) / (0.22 + along * 0.018);
+	float up = (rise - mix(4.0, 13.0, hash21(id + 71.3)) / along) / 0.30;
+	vec3 col = pick < 0.74 ? vec3(1.0, 0.66, 0.32) : (pick < 0.88 ? vec3(0.62, 0.86, 1.0) : vec3(1.0, 0.20, 0.52));
+	return col * exp(-across * across - up * up) * win.x * win.y;
 }
 
 void vertex() {
@@ -206,13 +225,14 @@ void fragment() {
 		: (macro_a * 0.42 + puddle_n * 0.38 + macro_b * 0.20);
 	float basin_field = clamp(basin_base + track * 0.08 + gutter_ao * 0.12, 0.0, 1.0);
 
-	float puddle_thresh = mix(0.88, 0.57, clamp(wetness, 0.0, 1.0));
+	float puddle_thresh = mix(0.88, 0.50, clamp(wetness, 0.0, 1.0));
 	float puddle = smoothstep(puddle_thresh, puddle_thresh + 0.14, basin_field) * wet_drive * in_road;
 	float puddle_halo = smoothstep(puddle_thresh - 0.14, puddle_thresh + 0.02, basin_field) * (1.0 - puddle) * wet_drive * in_road;
 	float damp_patch = clamp(
 		smoothstep(0.24, 0.66, basin_field) * wet_drive
 		+ track * wet_drive * 0.22
-		+ gutter_ao * wet_drive * 0.20,
+		+ gutter_ao * wet_drive * 0.20
+		+ smoothstep(0.45, 0.85, wetness) * 0.55, // real rain wets the whole street
 		0.0, 1.0
 	) * in_road;
 	float wet_darken = clamp(damp_patch * 0.42 + puddle_halo * 0.50 + puddle * 0.66, 0.0, 1.0);
@@ -272,6 +292,15 @@ void fragment() {
 			* wet_drive * in_road;
 		float sheen_gain = mix(0.24, 0.32, night_boost);
 		wet_emission = refl_col * sheen_w * sheen_gain;
+		float urban = 1.0 - smoothstep(420.0, 620.0, length(v_world_pos.xz));
+		if (night_boost > 0.02 && urban > 0.01 && v_cam_dist < 130.0) {
+			vec2 wob = vec2(value_noise(v_world_pos.xz * 9.0), value_noise(v_world_pos.xz * 9.0 + 31.0)) - 0.5;
+			vec2 rd = normalize(w_refl.xz + wob * mix(0.075, 0.025, puddle) + vec2(1e-4));
+			float rise = max(w_refl.y, 0.0) / max(length(w_refl.xz), 0.05);
+			vec3 lights = street_light(v_world_pos.xz, rd, rise, 15.0, 9.0) + street_light(v_world_pos.xz, rd, rise, 38.0, 14.0);
+			float mirror = puddle * (0.45 + 0.55 * fres) + damp_patch * (1.0 - puddle) * (0.12 + 0.40 * fres);
+			wet_emission += lights * mirror * night_boost * urban * wet_drive * (1.0 - smoothstep(90.0, 130.0, v_cam_dist)) * 0.95;
+		}
 		// Tiny crisp glint along expanding raindrop ripple crests
 		if (ripple_fade > 0.01) {
 			float glint = clamp(length(ripple_g) * 0.65, 0.0, 1.0) * ripple_fade;

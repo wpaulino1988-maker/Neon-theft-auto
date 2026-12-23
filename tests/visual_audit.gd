@@ -178,7 +178,11 @@ func _ready() -> void:
 			assert(bm != null and bm.albedo_texture != null and bm.uv1_triplanar, "BuildingArchitect style '%s' missing PBR texture" % st)
 		for fs: String in ["concrete", "brick", "stucco", "industrial", "sidewalk"]:
 			var fm_mat := Build.facade(Color.WHITE, fs) as StandardMaterial3D
-			assert(fm_mat != null and fm_mat.albedo_texture != null and fm_mat.uv1_triplanar, "Hero facade style '%s' missing PBR texture" % fs)
+			# Industrial walls are flat paint over the metal's ridges: its photo is dark green and made them black.
+			var fm_tex: Texture2D = null
+			if fm_mat != null:
+				fm_tex = fm_mat.normal_texture if fs == "industrial" else fm_mat.albedo_texture
+			assert(fm_tex != null and fm_mat.uv1_triplanar, "Hero facade style '%s' missing PBR texture" % fs)
 
 	# Ambient traffic must never sit inside buildings or walls.
 	var waited := 0

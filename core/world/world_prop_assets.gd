@@ -173,6 +173,7 @@ static func _get_palette_wind_mat(src_mat: Material, asset_name: String, use_alp
 	if tex != null:
 		sm.set_shader_parameter("albedo_tex", tex)
 	sm.set_shader_parameter("use_alpha_scissor", use_alpha_scissor)
+	sm.set_shader_parameter("leaf_cards", use_alpha_scissor and asset_name in ["urban_tree_broadleaf", "alpine_pine_tree", "coastal_bush"])
 	sm.set_shader_parameter("alpha_scissor", alpha_scissor)
 	sm.set_shader_parameter("crown_base_y", crown_base_y)
 	sm.set_shader_parameter("crown_top_y", crown_top_y)

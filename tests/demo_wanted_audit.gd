@@ -30,6 +30,7 @@ func _ready() -> void:
 	GameSession.time_hours = DemoDirector.START_HOUR
 	GameSession.day_speed_hours_per_min = 0.0
 	SettingsManager.pedestrian_density = DemoDirector.PEOPLE_DENSITY
+	SettingsManager.traffic_density = DemoDirector.TRAFFIC_DENSITY # not the saved setting: at 5% there is hardly a car to take
 	var police := GameSession.get_module("police") as PoliceModule
 	police.enabled = true
 	var mgr: PedestrianManager = main.ped_mgr

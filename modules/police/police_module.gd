@@ -133,6 +133,14 @@ func _ready() -> void:
 		push_warning("PoliceModule: failed to connect SettingsManager.changed")
 	# JobDirector is created by main.gd after this module, so look it up next frame.
 	call_deferred("_connect_job_director")
+	if enabled:
+		_prewarm_units.call_deferred()
+
+## A 3-star chase's first two cruisers and officers are built while the game loads: made in the
+## chase, their models and pipelines stopped the picture for about 0.1 s each.
+func _prewarm_units() -> void:
+	_get_cruiser_pool(CRUISER_MODEL).prewarm(2)
+	_get_officer_pool(PISTOL_GLB).prewarm(2)
 
 func _connect_job_director() -> void:
 	var tree := get_tree()
