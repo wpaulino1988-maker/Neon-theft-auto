@@ -51,6 +51,7 @@ func _ready() -> void:
 	_test_rules()
 	await _test_current()
 	await _test_scenery()
+	await _test_sight()
 	_test_paths()
 	await _test_stage()
 	await _test_falls()
@@ -63,6 +64,10 @@ func _ready() -> void:
 		print("PASS edge_of_world_audit: %d checks" % _checks)
 	else:
 		print("FAIL edge_of_world_audit: %d of %d checks failed" % [_failures, _checks])
+	# The last boat's engine has only just stopped, and the sound mixer lets go of it in real time,
+	# not in these fast frames: quitting at once reports its sound as still in use.
+	OS.delay_msec(150)
+	await _frames(3)
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
@@ -157,6 +162,114 @@ func _test_scenery() -> void:
 		_check(meshes.size() <= 14, "each model is one mesh, or the graphics driver runs out (%d)" % meshes.size())
 		_check(full.ring_piece_count() == 36, "36 waterfall pieces (%d)" % full.ring_piece_count())
 	full.queue_free()
+	await _frames(2)
+
+
+## Everything the engine would draw of the scenery from here if nothing hid it: inside its own near
+## or far distance and inside the camera's view.
+func _in_view(scenery: EdgeScenery, cam: Camera3D) -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	var planes := cam.get_frustum()
+	for n in scenery.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		var box := g.global_transform * g.get_aabb()
+		var d := box.get_center().distance_to(cam.global_position)
+		if d < g.visibility_range_begin or (g.visibility_range_end > 0.0 and d > g.visibility_range_end):
+			continue
+		var inside := true
+		for p: Plane in planes:
+			inside = inside and p.distance_to(box.get_support(-p.normal)) <= 0.0
+		if inside:
+			out.append(g)
+	return out
+
+
+## What of the scenery is switched on: {meshes, near (waterfall pieces), tris}, counted as perf_audit does.
+func _switched_on(scenery: EdgeScenery) -> Dictionary:
+	var out := {"meshes": 0, "near": 0, "tris": 0}
+	for n in scenery.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree():
+			continue
+		out["meshes"] += 1
+		if mi.get_parent().name == &"Ring" and mi.visibility_range_begin == 0.0:
+			out["near"] += 1
+		var mesh := mi.mesh as ArrayMesh
+		for i in mesh.get_surface_count():
+			var indices := mesh.surface_get_array_index_len(i)
+			out["tris"] += roundi((indices if indices > 0 else mesh.surface_get_array_len(i)) / 3.0)
+	return out
+
+
+## Lets the scenery see where the camera is now (process_frame comes before the nodes' own turn).
+func _looked() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## Task 6: perf_audit's triangle limit. The scenery is off where it can't be seen, and only there.
+func _test_sight() -> void:
+	if not ResourceLoader.exists(EdgeModels.DIR + "Waterfall-sector.glb"):
+		return
+	var scenery := EdgeScenery.new()
+	add_child(scenery)
+	var cam := Camera3D.new()
+	cam.fov = 75.0
+	add_child(cam)
+	cam.make_current()
+	cam.far = CameraChaseMath.FAR_HIGH
+	cam.position = Vector3(0.0, 4.0, 0.0)
+	await _looked()
+	var town := _switched_on(scenery)
+	_check(town["meshes"] == 0, "nothing of the edge is on at the plaza on High (%s)" % str(town))
+
+	for far: float in [CameraChaseMath.FAR_LOW, CameraChaseMath.FAR_HIGH]:
+		var label := "Low" if far == CameraChaseMath.FAR_LOW else "High"
+		cam.far = far
+		var hidden := 0
+		var drawn := 0
+		for r: float in [850.0, 1200.0, 1600.0, 1900.0, 2150.0, 2390.0]:
+			for a in 5:
+				for h: float in [3.0, 90.0]:
+					var way := TAU * float(a) / 5.0 + 0.2
+					cam.position = Vector3(sin(way) * r, h, cos(way) * r)
+					await _looked()
+					for turn in 8:
+						cam.rotation.y = TAU * float(turn) / 8.0
+						for g in _in_view(scenery, cam):
+							drawn += 1
+							hidden += 0 if g.is_visible_in_tree() else 1
+		_check(drawn > 500 and hidden == 0, "%s: all that can be seen from the sea is on (%d of %d hidden)" % [label, hidden, drawn])
+		# Straight out to the lip, and the view suddenly widening on the way: no gaps.
+		hidden = 0
+		cam.rotation.y = PI
+		for i in 500:
+			cam.fov = 40.0 if i % 100 < 50 else 83.0
+			cam.position = Vector3(466.0, 4.0, 900.0 + 3.0 * float(i))
+			await _looked()
+			for g in _in_view(scenery, cam):
+				hidden += 0 if g.is_visible_in_tree() else 1
+		_check(hidden == 0, "%s: nothing is missing on the way out (%d)" % [label, hidden])
+		cam.fov = 75.0
+		cam.position = Vector3(466.0, 4.0, EdgeScenery.run_lip_z())
+		await _looked()
+		var lip := _switched_on(scenery)
+		_check(lip["near"] >= 3 and lip["near"] < 12, "%s: at the lip the waterfall near you is in full, and only that (%d of 36)" % [label, lip["near"]])
+		_r["lip_tris_" + label.to_lower()] = lip["tris"]
+
+	# A fall hides it for its own reason; neither reason undoes the other.
+	scenery.set_shown(0.0)
+	cam.position.z -= 100.0
+	await _looked()
+	_check(_switched_on(scenery)["meshes"] == 0, "looking round doesn't bring it back during a fall")
+	scenery.set_shown(1.0)
+	_check(_switched_on(scenery)["meshes"] > 0, "it is back after the fall")
+	cam.position = Vector3(0.0, 4.0, 0.0)
+	await _looked()
+	scenery.set_shown(1.0)
+	_check(_switched_on(scenery)["meshes"] == 0, "a fall's end doesn't switch it on in town")
+	cam.queue_free()
+	scenery.queue_free()
 	await _frames(2)
 
 
