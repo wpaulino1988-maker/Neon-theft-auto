@@ -702,6 +702,90 @@ static func _merge_same_material_meshes(root: Node3D) -> int:
 		if is_instance_valid(orig) and orig.get_parent() != null:
 			orig.get_parent().remove_child(orig)
 			orig.free()
+	# Consolidate matching opaque surfaces inside remaining multi-surface ArrayMeshes (e.g. starter cars).
+	for ch: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := ch as MeshInstance3D
+		if mi.mesh is ArrayMesh and mi.mesh.get_surface_count() > 1 and mi.skin == null and mi.material_override == null:
+			if mi.get_script() == null and not mi.is_in_group(&"no_mesh_merge"):
+				saved += _consolidate_multisurface_mesh(mi)
+	return saved
+
+
+static func _consolidate_multisurface_mesh(mi: MeshInstance3D) -> int:
+	var src := mi.mesh as ArrayMesh
+	if src == null or src.get_blend_shape_count() > 0:
+		return 0
+	var sc := src.get_surface_count()
+	var buckets: Dictionary = {} # key -> {mat, indices: Array[int]}
+	var unmerged: Array[int] = []
+	for s in sc:
+		if src.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			unmerged.append(s)
+			continue
+		var mat := mi.get_active_material(s)
+		if not (mat is StandardMaterial3D):
+			unmerged.append(s)
+			continue
+		var sm := mat as StandardMaterial3D
+		if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.emission_enabled or sm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
+			unmerged.append(s)
+			continue
+		if sm.uv1_triplanar or sm.uv2_triplanar or sm.next_pass != null or sm.grow or sm.use_particle_trails or sm.use_point_size:
+			unmerged.append(s)
+			continue
+		var arrays := src.surface_get_arrays(s)
+		if arrays.is_empty():
+			unmerged.append(s)
+			continue
+		var fmt := 0
+		for ai: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+			if arrays[ai] != null:
+				fmt |= 1 << ai
+		var col := sm.albedo_color
+		var key := "%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [
+			sm.albedo_texture.get_instance_id() if sm.albedo_texture != null else 0,
+			sm.normal_texture.get_instance_id() if sm.normal_texture != null else 0,
+			sm.roughness_texture.get_instance_id() if sm.roughness_texture != null else 0,
+			sm.metallic_texture.get_instance_id() if sm.metallic_texture != null else 0,
+			int(round(col.r * 32.0)), int(round(col.g * 32.0)), int(round(col.b * 32.0)),
+			int(round(sm.roughness * 16.0)), int(round(sm.metallic * 16.0)),
+			int(sm.cull_mode), int(sm.vertex_color_use_as_albedo), fmt,
+		]
+		if not buckets.has(key):
+			buckets[key] = {"mat": sm, "indices": [] as Array[int]}
+		(buckets[key]["indices"] as Array[int]).append(s)
+	var saved := 0
+	for k: Variant in buckets.keys():
+		var idxs: Array[int] = buckets[k]["indices"]
+		if idxs.size() > 1:
+			saved += idxs.size() - 1
+	if saved == 0:
+		return 0
+	var dst := ArrayMesh.new()
+	for s: int in unmerged:
+		dst.add_surface_from_arrays(src.surface_get_primitive_type(s), src.surface_get_arrays(s))
+		var um := mi.get_active_material(s)
+		if um != null:
+			dst.surface_set_material(dst.get_surface_count() - 1, um)
+	for k: Variant in buckets.keys():
+		var b: Dictionary = buckets[k]
+		var idxs: Array[int] = b["indices"]
+		if idxs.size() == 1:
+			var s := idxs[0]
+			dst.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(s))
+			dst.surface_set_material(dst.get_surface_count() - 1, b["mat"] as Material)
+		else:
+			var st := SurfaceTool.new()
+			for s: int in idxs:
+				st.append_from(src, s, Transform3D.IDENTITY)
+			var merged := st.commit()
+			if merged != null and merged.get_surface_count() == 1:
+				dst.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, merged.surface_get_arrays(0))
+				dst.surface_set_material(dst.get_surface_count() - 1, b["mat"] as Material)
+	# Clear old surface overrides before replacing mesh so compacted indices bind cleanly.
+	for s in sc:
+		mi.set_surface_override_material(s, null)
+	mi.mesh = dst
 	return saved
 
 
