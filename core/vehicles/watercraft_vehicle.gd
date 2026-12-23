@@ -302,7 +302,7 @@ func _apply_hull_forces(draft: float) -> void:
 	var v_local := b.inverse() * linear_velocity
 	var v_water := v_local # speed through the water, which moves near the edge of the world
 	var sea := WorldRegistry.get_water_surface_at(global_position).get("volume") as WaterVolume3D
-	if sea != null and sea.edge_radius > 0.0:
+	if sea != null and sea.edge_radius > 0.0 and not EdgeScenery.at_shop(global_position):
 		v_water -= b.inverse() * EdgeMath.lip_current(global_position - sea.global_position, sea.edge_radius, linear_velocity)
 	if not _dock_plan.is_empty():
 		v_water = Vector3.ZERO

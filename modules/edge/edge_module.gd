@@ -43,6 +43,13 @@ static func is_falling() -> bool:
 	return _running != null
 
 
+## For anything that would move the player somewhere else: true, and says so, while a fall runs.
+static func blocks_travel() -> bool:
+	if is_falling():
+		GameSession.notify("No fast travel while falling off the world.", 2.8, "info")
+	return is_falling()
+
+
 func _ready() -> void:
 	name = "EdgeModule"
 	GameSession.register_module("edge", self)

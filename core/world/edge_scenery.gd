@@ -18,6 +18,7 @@ const RING_NEAR_M := 700.0
 const SIGN_NEAR_M := 250.0
 const SHACK_NEAR_M := 150.0
 const FAR_END_M := 2600.0
+const SHOP_CALM_M := 20.0
 const GROUP := &"edge_scenery"
 ## What can't be seen is switched off, so it costs nothing (perf_audit counts all that is on).
 const LOOK_STEP := 15.0 # look again once the camera has moved this far (m)
@@ -65,6 +66,12 @@ static func sign_spots() -> Array[Dictionary]:
 static func shack_transform() -> Transform3D:
 	var x := RUN_X - SHACK_SIDE
 	return Transform3D(Basis(Vector3.UP, PI), Vector3(x, 0.0, sqrt(EdgeMath.LIP_R * EdgeMath.LIP_R - x * x) - 1.0))
+
+
+## Slack water round the shop: a boat can lie at the deck, or be left there while its driver looks round.
+static func at_shop(at: Vector3) -> bool:
+	var shop := shack_transform().origin
+	return Vector2(at.x - shop.x, at.z - shop.z).length() < SHOP_CALM_M
 
 
 func _ready() -> void:

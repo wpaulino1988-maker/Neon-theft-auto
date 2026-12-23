@@ -55,6 +55,8 @@ func _ready() -> void:
 	_test_paths()
 	await _test_stage()
 	await _test_falls()
+	await _test_shop_stop()
+	await _test_travel()
 	await _test_bill()
 
 	GameSession.started = prev_started
@@ -520,6 +522,82 @@ func _test_falls() -> void:
 	_check(not EdgeModule.is_falling() and _player.global_position.y > 0.5, "standing on the shop's deck is not a fall")
 	_player.global_position = EdgeModule.DOCK_STAND
 	GameSession.godmode = godmode
+
+
+## Final review: a boat you leave at the shop is still there when you come back to it.
+func _test_shop_stop() -> void:
+	var shop := EdgeScenery.shack_transform()
+	var deck := Build.static_box_body(Vector3(EdgeScenery.DECK_HALF.x * 2.0, 1.4, EdgeScenery.DECK_HALF.y * 2.0), Vector3.ZERO, PhysicsLayers.STATIC)
+	deck.transform = shop * Transform3D(Basis.IDENTITY, Vector3(0.0, EdgeScenery.DECK_TOP - 0.7, 0.0))
+	add_child(deck)
+	var front := shop.origin + Vector3(0.0, -0.25, -EdgeScenery.DECK_HALF.y)
+	var way := EdgeMath.outward(front)
+	for kind: String in ["speedboat", "boat_fishing", "boat_old_rowboat"]:
+		for wait: int in [10, 180]:
+			var b := VehicleSpawner.spawn(self, kind, front - way * 20.0, atan2(way.x, way.z)) as WatercraftVehicle
+			await _frames(1)
+			_player.enter_vehicle(b)
+			b.contact_monitor = true
+			b.max_contacts_reported = 4
+			var cmd := PawnInput.new()
+			for i in 900:
+				cmd.throttle = 0.25 if b.linear_velocity.dot(way) < 4.0 else 0.0
+				b.apply_pawn_input(cmd, 1.0 / 60.0)
+				await _frames(1)
+				if b.get_contact_count() > 0:
+					break
+			await _frames(wait)
+			var there := b.global_position
+			_player.exit_current_vehicle()
+			_player.global_position = shop.origin + Vector3(0.0, EdgeScenery.DECK_TOP + 0.1, 0.0)
+			_player.velocity = Vector3.ZERO
+			await _frames(1800)
+			_check(is_instance_valid(b) and _flat(b.global_position, there) < 8.0, "a %s left at the shop is there 30 s later (left after %d ticks)" % [kind, wait])
+			await _leave(b if is_instance_valid(b) else null)
+	deck.queue_free()
+	# Anywhere else out there an empty boat still drifts.
+	var stray := VehicleSpawner.spawn(self, "speedboat", Vector3(-60.0, -0.25, 2250.0), 0.0) as WatercraftVehicle
+	_player.global_position = Vector3(-60.0, 1.0, 2200.0)
+	stray.linear_velocity = Vector3(0.0, 0.0, 1.0)
+	await _frames(300)
+	_check(stray.global_position.z > 2255.0, "an empty boat elsewhere still drifts out (%.0f m)" % stray.global_position.z)
+	await _leave(stray)
+
+
+## Final review: fast travel doesn't claim to work in mid-fall, from the map or the sandbox menu.
+func _test_travel() -> void:
+	var map := WorldMapScreen.new()
+	add_child(map)
+	var menu := SandboxQuickMenu.new()
+	add_child(menu)
+	WorldRegistry.pois.append({"id": "edge_audit", "name": "Edge audit", "pos": Vector3(475.0, 0.6, 700.0), "fast_travel": true})
+	menu._rebuild_teleports()
+	var buttons := menu._poi_box.find_children("*", "Button", true, false)
+	var go := buttons.back() as Button
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	click.position = Vector2(300.0, 300.0)
+	for way: String in ["map", "sandbox menu"]:
+		var b := await _launch(Vector3(0, 0, 20))
+		await _frames(60)
+		var before := b.global_position
+		if way == "map":
+			map._on_map_input(click)
+		else:
+			go.pressed.emit()
+		_check(EdgeModule.is_falling() and b.global_position == before, "the %s can't fast-travel you out of a fall" % way)
+		_edge.abort()
+		if way == "map":
+			map._on_map_input(click)
+		else:
+			go.pressed.emit()
+		_check(_flat(b.global_position, EdgeModule.SPLASH) > 20.0, "and the %s travels again once it is over (%s)" % [way, str(b.global_position.round())])
+		await _leave(b)
+	WorldRegistry.pois.pop_back()
+	map.queue_free()
+	menu.queue_free()
+	await _frames(2)
 
 
 ## Task 5: what the rescue costs, the best leap, and what is saved.
