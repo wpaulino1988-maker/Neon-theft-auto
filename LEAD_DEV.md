@@ -85,7 +85,7 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 - The pause menu has New Game (asks twice). It saves the current game, starts from nothing in an empty slot and never replaces a save. Upgrades and job count belong to a save slot now.
 - Trees and boulders are solid. The chase camera passes tree trunks.
 - Crashes damage cars and bikes, as they already did boats and planes.
-- `perf_audit` limits: 480,000 triangles for the world without vehicles, 1,500,000 with them, 1,000 MB.
+- `perf_audit` limits: 480,000 triangles for the world without vehicles, 1,500,000 with them, 3,000 MB of memory (raised from 1,000 by Will, 2026-12-22).
 - Ultra High is chosen by hand only; Auto still picks Low or Medium.
 
 

@@ -9,7 +9,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - **Models:** Will's set, prepared in Blender (one mesh each, the turtle's eyes and flippers on their own pivots), in `assets/props_world/edge_set/`; sources in `C:\Dev\Coastal-Models\Edge-of-the-World\Game`. Only on Will's PC until he runs `tools\sync_assets.cmd Push`. Without them the sea just ends and the falls still work.
 - **Do not break:** the game loads only `edge_set`. The originals are dozens of small meshes each and gave 518 `VkResult -10` errors on Medium (on Vulkan, before the move to Direct3D 12). A save made in mid-fall must put the player on the jetty. The water within 20 m of the bait shop has no current (`EdgeScenery.at_shop`), or it carries your boat off while you visit. Fast travel asks `EdgeModule.blocks_travel()` first.
 - **Triangles:** `EdgeScenery` switches off what the camera can't see, and all of it at street level within 100 m of the plaza (`perf_audit` counts every mesh that is on).
-- **Memory:** `perf_audit` measured 990.3 MB of static memory against its 1,000 MB limit with everything in, so about 10 MB is left.
+- **Memory:** `perf_audit` measures about 990 MB of static memory with everything in. Will raised its limit from 1,000 MB to 3,000 MB (2026-12-22): the laptop has 32 GB.
 - **Checked:** `edge_of_world_audit`, `perf_audit`, `check.cmd` and the boat, dock, camera, save and police-on-water audits; all three falls filmed in the real window on Low by day and night and on Medium by day. Filmed again on Direct3D 12 on Medium by day (all three falls): 0 graphics errors.
 - **Fixed after a ten-helper review:**
   - A save far out at sea (or at the shop) now loads on the jetty, not swimming without the boat.

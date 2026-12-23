@@ -1,6 +1,10 @@
 extends Node
 ## Headless performance budget audit for scenes/main.tscn.
 
+## Raised from 1,000 (Will, 2026-12-22): Will's laptop has 32 GB, which the graphics chip shares.
+const MAX_STATIC_MB := 3000.0
+
+
 func _ready() -> void:
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	assert(main_scene != null, "Failed to load res://scenes/main.tscn")
@@ -34,7 +38,7 @@ func _ready() -> void:
 	# models, so vehicles get their own room and the world keeps its old cap (Will, 2026-12-22:
 	# measured 1,318,691 triangles, 1,110,803 of them vehicles, and 902 MB with 8 parked cars).
 	var world_tris: int = est_tris - int(by_root.get(&"Vehicles", 0))
-	var ok := world_tris < 480000 and est_tris < 1500000 and mesh_nodes < 1500 and static_mem_mb < 1000.0
+	var ok := world_tris < 480000 and est_tris < 1500000 and mesh_nodes < 1500 and static_mem_mb < MAX_STATIC_MB
 	var edge_problem := _edge_problem()
 	if edge_problem != "":
 		print("FAIL perf_audit: Edge of the World is not hooked up: " + edge_problem)
