@@ -96,7 +96,8 @@ Two patches are ready: S1 (ground that is as bright as real ground, shade you ca
 
 1. In the throwaway copy: take `docs/superpowers/patches/S1-ground-tone.patch` and `S3-surface-box.patch` out of `origin/main` into `C:\Dev\nta-look\`, then `git apply --3way` S1 first, S3 second. If one doesn't fit, say which file and go on with D4.
 2. Speed, Medium, 1080p, calm and chase: with S1 only, then with S1 and S3, in turn, twice each. Graphics card ms Downtown is the number that counts.
-3. Pictures with both, the same sets as P2: `look_review` demo set on Medium, standard set on Medium, and the wet set. Folder `C:\Dev\nta-look\D5\`, copies as `.jpg` to `Neon-theft-auto-reviews\D5\`. These are what Will looks at in the morning, so they matter most: do them even if the timings are late.
+3. If `S4-facade.patch` is there too (windows with depth and shop fronts), apply it third and take one more pair of runs with it. Put `signs-menus` boards in only if they're already on the PC; without them the boards are plain.
+4. Pictures with all of them, the same sets as P2: `look_review` demo set on Medium, standard set on Medium, and the wet set. Folder `C:\Dev\nta-look\D5\`, copies as `.jpg` to `Neon-theft-auto-reviews\D5\`. These are what Will looks at in the morning, so they matter most: do them even if the timings are late.
 
 Proof: the `FPS_GATE` lines and the picture folders. Report anything that is still nearly black at midday (the PC agent found the coast buildings nearly black).
 
