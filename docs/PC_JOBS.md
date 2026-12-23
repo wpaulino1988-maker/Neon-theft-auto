@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 3, 2026-12-23 07:40Z. In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), handed out one at a time by the main chat, in this order. Each job stands on its own.
+Lead dev's file. Version 4, 2026-12-23 07:45Z (P3 back to its first version). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), handed out one at a time by the main chat, in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -83,10 +83,6 @@ The PC must be quiet: no other Godot or Blender, and the PC agent waits until th
 2. `.\tools\fps_gate.cmd -Quality medium`
 3. `.\tools\fps_gate.cmd -Quality medium -Res 1920x1080 -Police chase`
 4. Where Downtown's time goes, once: `& $env:GODOT --windowed --resolution 1920x1080 --path $PWD res://tests/fps_gate.tscn -- --gate-quality=medium --gate-res=1920x1080 --gate-breakdown 2>&1 | Tee-Object C:\Dev\nta-look\P3\breakdown.log`
-
-5. Two quick tests that name Downtown's cost, in the throwaway copy `C:\Dev\nta-before-1cc1280` only, chase on Medium, each once with and once without:
-   - Walkers: in `core/ai/pedestrian_manager.gd` set `CITY_MODELS` to `{"nathan": 1.0}`. The `vip_suit` walker costs 78,492 triangles and 11 draws, `nathan` 21,506 and 1.
-   - Freezes: read `pipeline compiles` on each `FPS_GATE spike` line. If draw or specialization goes up in that frame, a material is being compiled, and it belongs in `shader_prewarmer.gd`. If not, it is the police car or officer being built, and it belongs in the pool that fills while loading.
 
 Proof: every `FPS_GATE` line saved per run. Report the four spots as average, slowest 5% and draws, and the five most expensive parts from the breakdown.
 
