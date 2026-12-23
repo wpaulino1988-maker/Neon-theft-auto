@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 10, 2026-12-23 09:05Z (D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 11, 2026-12-23 09:10Z (V2 is new: one more voice after V1. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -37,6 +37,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
 | TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
+| V2 | PC agent | Straight after V1: one more voice, for the woman who runs the new boat shop. No download | about 15 min, not timed | no, same program and model as V1 |
 | D3 | DX12 session | The light traffic cars: one Low run and pictures side by side | about 15 min | no |
 | D2 | DX12 session | What freezes the chase | about 10 min | no |
 
@@ -110,6 +111,16 @@ Will said yes to this at 3:27 AM: Python 3.12 through uv, `qwen-tts` and `soundf
 5. Copy `V1_all.zip` (small, holds everything so far) to `Neon-theft-auto-reviews\V1\` after the first take, whenever you stop it, and at the end. The wav files too, at the end.
 
 Proof: the number of wav files and `times.tsv`.
+
+### V2. One more voice, for the boat shop (PC agent, straight after V1)
+
+Same program and same voice model as V1, nothing to install or download.
+
+1. Take `tools/voice_lab/cast_2.json` out of `origin/main` into `C:\Dev\nta-voice-lab`.
+2. With `HF_HOME` set as in V1: `voice_lab.py cast_2.json C:\Dev\nta-look\V2 --limit-min 40`. It needs its own `V2` folder, or it overwrites V1's times.
+3. Copy `V1_all.zip` from the **V2** folder to `Neon-theft-auto-reviews\V1\` under the name `V2_all.zip`, so it doesn't land on V1's zip.
+
+Proof: `boat_shop_1.wav`, `boat_shop_2.wav`, `times.tsv`.
 
 ### A1. Light versions of Will's own cars (PC agent)
 
