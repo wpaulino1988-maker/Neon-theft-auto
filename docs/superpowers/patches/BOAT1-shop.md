@@ -1,4 +1,4 @@
-# BOAT1-shop: Knot My Boat (09:56Z)
+# BOAT1-shop: Knot My Boat (10:17Z)
 
 Goes on **after INT1**. Applies on main `903c6cf` plus the whole pile (S1 to UI1, INT1). The plain boxes no longer call `_add_sign`, which SIGN1 takes away. On the pile: compile, systems, its own test and INT1's pass.
 
@@ -8,9 +8,11 @@ Goes on **after INT1**. Applies on main `903c6cf` plus the whole pile (S1 to UI1
 
 **Off switch:** `SettingsManager.module_boat_shop`.
 
-**Cost:** 6 draws near, 4 from afar (Low changes over at 25 m, the rest at 55 m), 1 lamp inside, 1 on the porch at night (not on Low). 71,000 triangles near, 1,300 far. One new picture, 2048 x 1024. Low leaves out the small goods, the wood's relief and the porch lamp.
+**Cost:** 7 draws near, 4 from afar (Low changes over at 25 m, the rest at 55 m), 1 lamp inside, 1 on the porch at night (not on Low). 92,000 triangles near, 1,300 far. One new picture, 2048 x 1536. Low leaves out the small goods and their labels, the wood's relief and the porch lamp.
 
-**Tested, all in the cloud:** `boat_shop_audit` (42 checks); broken 19 ways one at a time, caught 19 times. 17 related tests pass. Three fail the same way on main without this patch, because the cloud has no car and lamp models: street_furniture, world_collision, coastal_models. **Not tested:** speed on the laptop, the menu with the PS4 pad, Steve herself (her body and voice are coming, a plain clerk stands there now).
+**New since 09:56Z:** the goods on the shelves are real things now, with labels of our own made-up brands (Hook, Line & Tinker tackle boxes, Knot Again fishing line, Reel Problems reels, Worms Probably, Bait Expectations, Sink or Sink, Last Resort flares, SPF No, Fish-ish crackers), the bulbs are round, and the counter board is the Signs helper's.
+
+**Tested, all in the cloud:** `boat_shop_audit` (43 checks); broken 19 ways one at a time, caught 19 times. 17 related tests pass. Three fail the same way on main without this patch, because the cloud has no car and lamp models: street_furniture, world_collision, coastal_models. **Not tested:** speed on the laptop, the menu with the PS4 pad, Steve herself (her body and voice are coming, a plain clerk stands there now).
 
 The better interact button is a patch of its own now, INT1.
 

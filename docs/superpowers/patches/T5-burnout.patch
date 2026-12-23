@@ -235,7 +235,7 @@ index a53ebee..abeddfd 100644
  	if _damage != null and throttle_input > 0.0:
  		throttle_input *= _damage.sputter(delta, not is_electric_car())
 diff --git a/modules/vfx/vehicle_wheel_vfx.gd b/modules/vfx/vehicle_wheel_vfx.gd
-index 5a75ec7..21ceed8 100644
+index 5a75ec7..4048d4a 100644
 --- a/modules/vfx/vehicle_wheel_vfx.gd
 +++ b/modules/vfx/vehicle_wheel_vfx.gd
 @@ -11,6 +11,11 @@ const TYRE_SMOKE_M := Vector2(1.2, 2.5)
@@ -289,6 +289,15 @@ index 5a75ec7..21ceed8 100644
  
  func _set_puffs(emitters: Array[GPUParticles3D], full: int, share: float) -> void:
  	var n := roundi(full * share)
+@@ -282,7 +305,7 @@ func _get_tracked_vehicle() -> Node3D:
+ 		return _vehicle
+ 	if _gs != null:
+ 		var pawn: Variant = _gs.get("active_pawn")
+-		if pawn is Node3D and is_instance_valid(pawn) and pawn != _gs.get("player"):
++		if is_instance_valid(pawn) and pawn is Node3D and pawn != _gs.get("player"):
+ 			return pawn as Node3D
+ 	return null
+ 
 @@ -408,6 +431,8 @@ func _process(delta: float) -> void:
  		_smoke_left.amount_ratio = 0.0
  		_smoke_right.amount_ratio = 0.0
@@ -417,10 +426,10 @@ index 0000000..c406b60
 +script = ExtResource("1")
 diff --git a/tests/car_burnout_audit.gd b/tests/car_burnout_audit.gd
 new file mode 100644
-index 0000000..c6e0fd2
+index 0000000..a29e21d
 --- /dev/null
 +++ b/tests/car_burnout_audit.gd
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,271 @@
 +extends Node3D
 +## Burnouts (Will, 2026-12-23): gas and brake together from a standstill. The driven wheels spin and
 +## smoke, the car stays where it is, and with the brake let go it pulls away on spinning tyres that
@@ -490,8 +499,7 @@ index 0000000..c6e0fd2
 +
 +
 +func _drop(car: CarVehicle) -> void:
-+	GameSession.active_pawn = null
-+	car.queue_free()
++	car.queue_free() # it stays the active pawn: the smoke has to cope with a car that is gone
 +
 +
 +## One step with both pedals as the pad gives them.

@@ -1935,28 +1935,6 @@ index 0000000..5887031
 +
 +[node name="FishingRulesAudit" type="Node"]
 +script = ExtResource("1")
-diff --git a/tools/models/make_boat_shop.py b/tools/models/make_boat_shop.py
-index c300834..204952c 100644
---- a/tools/models/make_boat_shop.py
-+++ b/tools/models/make_boat_shop.py
-@@ -597,7 +597,7 @@ def build_far():
-     for i in range(7): pbox(V3(-HX - .14, y + 1.5 + .4 * (i % 2), -3.1 + .32 * i), (.18, .4, .2), FLOATS[i % 6], bevel=.05)
- 
- 
--def write_glb(path):
-+def write_glb(path, order=('Wood', 'Tin', 'Plain', 'Goods', 'Sign', 'Glass')):
-     bufs, views, accs, meshes, nodes = [], [], [], [], []; off = 0
-     def add(a, target, typ, ct):
-         nonlocal off
-@@ -606,7 +606,7 @@ def write_glb(path):
-         if typ == 'VEC3' and target == 34962: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
-         if ct == 5121: d['normalized'] = True
-         accs.append(d); return len(accs) - 1
--    names = [k for k in ('Wood', 'Tin', 'Plain', 'Goods', 'Sign', 'Glass') if k in M]; tris = {}
-+    names = [k for k in order if k in M]; tris = {}
-     for n, k in enumerate(names):
-         m = M[k]; p, nn = np.array(m.p, '<f4'), np.array(m.n, '<f4'); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-6)
-         at = {'POSITION': add(p, 34962, 'VEC3', 5126), 'NORMAL': add(nn, 34962, 'VEC3', 5126), 'TEXCOORD_0': add(np.array(m.uv, '<f4'), 34962, 'VEC2', 5126), 'COLOR_0': add((np.clip(np.array(m.c), 0, 1) * 255).round().astype('u1'), 34962, 'VEC4', 5121)}
 diff --git a/tools/models/make_fishing_kit.py b/tools/models/make_fishing_kit.py
 new file mode 100644
 index 0000000..2a9783e

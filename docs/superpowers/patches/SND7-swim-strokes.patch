@@ -1,0 +1,149 @@
+diff --git a/modules/audio/foley_audio.gd b/modules/audio/foley_audio.gd
+index 0269e19..7976012 100644
+--- a/modules/audio/foley_audio.gd
++++ b/modules/audio/foley_audio.gd
+@@ -20,9 +20,10 @@ const ROLLING_MPS := 3.0 # nobody opens a door on a car that rolls faster
+ const WALKERS := 3 # other people heard at once: the nearest ones
+ const WALKER_M := 25.0
+ const PICK_SEC := 0.5
+-const HANDS_SEC := 2.5 # after a real stroke the timed ones wait this long
+-
+-static var _live: FoleyAudio = null
++const STROKES := { # how far through the recorded stroke (0 to 1) an arm goes in, or starts its pull under water
++	&"swim_crawl": [0.055, 0.41],
++	&"swim_breast": [0.4],
++}
+ 
+ ## Its own players, so a run never cuts off somebody else's sound in the shared pool.
+ var _mine: Array[AudioStreamPlayer] = []
+@@ -31,7 +32,6 @@ var _theirs: Array[AudioStreamPlayer3D] = []
+ var _walkers: Array[Dictionary] = [] # {ped, at: Vector3, gone: metres since the last step}
+ var _pick_left := 0.0
+ var _walker_steps := 0
+-var _hands := 0.0
+ var _heard := {}
+ var _played := {}
+ var _last_db := -80.0
+@@ -41,6 +41,8 @@ var _air := 0.0
+ var _fall := 0.0
+ var _hush := 0.0 # after a landing: its own feet don't step again
+ var _stroke := 0.0
++var _stroke_clip := &""
++var _stroke_at := 0.0
+ var _doors: Array[Dictionary] = [] # {left: seconds, vehicle}
+ var _car: CarVehicle = null
+ var _gear := 0
+@@ -49,7 +51,6 @@ var _gear := 0
+ func _ready() -> void:
+ 	GameSession.vehicle_entered.connect(_on_seat.bind(true))
+ 	GameSession.vehicle_exited.connect(_on_seat.bind(false))
+-	_live = self
+ 	for i in 5:
+ 		var p := AudioStreamPlayer.new()
+ 		p.bus = &"SFX"
+@@ -64,18 +65,6 @@ func _ready() -> void:
+ 		_theirs.append(p)
+ 
+ 
+-func _exit_tree() -> void:
+-	if _live == self:
+-		_live = null
+-
+-
+-## For the swimming motion: a hand goes into the water now. `effort` 0 treading water, 1 flat out.
+-static func hand_hits_water(effort: float) -> void:
+-	if _live != null:
+-		_live._hands = HANDS_SEC
+-		_live._splash(effort)
+-
+-
+ ## How often a sound was asked for, with or without its file (for the tests).
+ func heard(id: String) -> int:
+ 	return int(_heard.get(id, 0))
+@@ -239,14 +228,27 @@ func _under(body: CharacterBody3D) -> String:
+ 	return ground_of(hit["collider"], hit["position"], WorldRegistry.terrain_node as IslandTerrain3D)
+ 
+ 
+-## One stroke after another; treading water is slow and quiet.
++## Each stroke where the arms make it; treading water has no strokes: slow and quiet.
+ func _swim(player: PlayerController, delta: float) -> void:
+ 	_air = 0.0
+ 	_fall = 0.0
+ 	var share := clampf(Vector2(player.velocity.x, player.velocity.z).length() / PlayerController.SWIM_SPRINT_SPEED, 0.0, 1.0)
+ 	_stroke -= delta
+-	_hands -= delta
+-	if _stroke > 0.0 or _hands > 0.0:
++	var rig := player.get_human_rig()
++	var clip := BodyMotion.playing(rig) if rig != null else &""
++	if STROKES.has(clip):
++		var now := BodyMotion.progress(rig)
++		var gone := fposmod(now - _stroke_at, 1.0)
++		if clip == _stroke_clip and gone < 0.5:
++			for at: float in STROKES[clip]:
++				if fposmod(now - at, 1.0) < gone:
++					_splash(share if clip == &"swim_crawl" else share * 0.4) # hands that stay under water are soft
++		_stroke_clip = clip
++		_stroke_at = now
++		_stroke = 1.2
++		return
++	_stroke_clip = &""
++	if _stroke > 0.0:
+ 		return
+ 	_stroke = lerpf(2.6, 0.75, sqrt(share)) * randf_range(0.93, 1.07)
+ 	_splash(share)
+diff --git a/tests/foley_audit.gd b/tests/foley_audit.gd
+index 33a5d93..9b805a9 100644
+--- a/tests/foley_audit.gd
++++ b/tests/foley_audit.gd
+@@ -3,7 +3,7 @@ extends Node3D
+ ## moment, heard through the real player and a real car. Recordings are stood in for by short test
+ ## tones. Failures print "Assertion failed: ...".
+ 
+-const EXPECTED_CHECKS := 51
++const EXPECTED_CHECKS := 55
+ const DT := 1.0 / 60.0
+ 
+ var _failures := 0
+@@ -218,13 +218,36 @@ func _audit_swimming() -> void:
+ 	await _walk(1.0, true, 6.0)
+ 	_check(_foley.heard("swim") > slow, "swimming fast is more strokes (%d)" % _foley.heard("swim"))
+ 	var loud := _foley.last_db()
+-	# Once the swimming motion says when a hand goes in, only the hands are heard.
++	_player.global_position = Vector3(3000.0, -1.2, 0.0) # back to the middle of the sea
++	# The front crawl: each hand is heard as it goes in, and nothing else.
++	var rig := _player.get_human_rig()
++	var turns := 0.0
++	var off := 0.0
++	var was_heard := 0
++	var was_at := BodyMotion.progress(rig)
+ 	_foley.forget()
+-	for i in 4:
+-		FoleyAudio.hand_hits_water(1.0)
+-		await _walk(1.0, false, 1.0)
+-	_check(_foley.heard("swim") == 4, "with real strokes each hand is heard once (%d)" % _foley.heard("swim"))
+-	await _walk(1.0, false, 3.0)
++	for i in int(8.0 / DT):
++		await _walk(1.0, true, DT * 1.01)
++		var at := BodyMotion.progress(rig)
++		turns += fposmod(at - was_at, 1.0)
++		was_at = at
++		if _foley.heard("swim") > was_heard:
++			was_heard = _foley.heard("swim")
++			off = maxf(off, minf(absf(at - 0.055), absf(at - 0.41)))
++	_check(BodyMotion.playing(rig) == &"swim_crawl" and turns > 3.0, "the player swims the front crawl (%.1f turns)" % turns)
++	_check(absf(was_heard - turns * 2.0) <= 1.5, "two hands a turn are heard (%d in %.1f turns)" % [was_heard, turns])
++	_check(off < 0.03, "each as it goes in (%.3f of a turn off)" % off)
++	await _walk(0.5, false, 3.0)
++	_foley.forget()
++	turns = 0.0
++	was_at = BodyMotion.progress(rig)
++	for i in int(6.0 / DT):
++		await _walk(0.5, false, DT * 1.01)
++		turns += fposmod(BodyMotion.progress(rig) - was_at, 1.0)
++		was_at = BodyMotion.progress(rig)
++	_check(BodyMotion.playing(rig) == &"swim_breast" and absf(_foley.heard("swim") - turns) <= 1.0, "one pull a turn in the breaststroke (%d in %.1f turns)" % [_foley.heard("swim"), turns])
++	_check(_foley.last_db() < loud - 2.0, "breaststroke is softer (%.1f against %.1f)" % [_foley.last_db(), loud])
++	await _walk(0.0, false, 2.0)
+ 	_foley.forget()
+ 	await _walk(0.0, false, 6.0)
+ 	_check(_foley.heard("swim") >= 1 and _foley.heard("swim") <= 3 and _foley.last_db() < loud - 5.0, "treading water is quiet and slow (%d)" % _foley.heard("swim"))

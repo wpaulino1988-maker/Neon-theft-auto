@@ -1,0 +1,1884 @@
+diff --git a/core/ai/beach_activity.gd b/core/ai/beach_activity.gd
+new file mode 100644
+index 0000000..a57f74e
+--- /dev/null
++++ b/core/ai/beach_activity.gd
+@@ -0,0 +1,646 @@
++class_name BeachActivity
++extends RefCounted
++## What one walker does at the beach, start to finish: walks to the place, lies down, stays, gets up,
++## goes for a swim, packs up when it rains or gets late. While PedestrianAgent holds one of these it
++## moves and poses the body; it lets go when something frightens them, once they are on their feet.
++## The moves are BodyMotion's. Somebody lying in the sun is looked at a few times a second at most.
++
++enum Step { GO, DOWN, STAY, UP, AWAY }
++
++const WALK_MPS := 1.25
++const STROLL_MPS := 1.05
++const JOG_MPS := 2.9
++const WADE_DEEP_M := 1.0 # deeper than this they swim
++const FLOAT_M := 1.25
++const SWIM_MPS := {&"swim_crawl": 1.25, &"swim_breast": 0.85, &"swim_back": 0.9, &"swim_tread": 0.0}
++const HURRY := 2.3 # how much faster somebody frightened gets up
++const LOUNGER_LIFT := Vector3(0.0, 0.49, -0.04) # of the lying body on the lounger, from its foot
++const GO_ON_M := 45.0 # the next thing to do is no farther than this
++const TURN := 5.0
++const LOW_BODY_M := 0.7 # the body's collider while lying or sitting
++## Clips for each thing; the first pose after arriving is any of them.
++const CLIPS := {
++	&"lounger": [&"recline", &"recline_doze"], &"towel": [&"sun_back", &"sun_doze", &"sun_front", &"sun_side"],
++	&"sit": [&"sit_back", &"sit_knees", &"sit_cross"], &"yoga": [&"yoga", &"yoga_floor", &"stretch_long", &"stretch"],
++	&"talk": [&"talk", &"listen", &"talk_m", &"laugh"], &"photo": [&"photo", &"look_around", &"wave"],
++	&"wade": [&"look_around", &"stretch", &"wave", &"look_around"], &"dance": [&"dance", &"dance_m", &"cheer"],
++	&"guard": [&"guard_fold", &"look_around"], &"toss": [&"toss_a"],
++}
++const DOWN_BY := {&"towel": &"lie_down", &"sit": &"sit_down"}
++const UP_BY := {&"lounger": &"sit_rise", &"towel": &"sun_rise", &"sit": &"sit_rise"}
++const STAY_S := {&"lounger": Vector2(120, 300), &"towel": Vector2(110, 260), &"sit": Vector2(60, 180), &"swim": Vector2(50, 140), &"guard": Vector2(900, 1500), &"stroll": Vector2(90, 240), &"jog": Vector2(60, 160)}
++const STAY_ELSE := Vector2(40, 110)
++const TOWEL_COLORS: Array[Color] = [Color(0.10, 0.45, 0.50), Color(0.85, 0.36, 0.28), Color(0.93, 0.72, 0.25), Color(0.20, 0.28, 0.52)]
++## The recorded game of catch: when the ball leaves one pair of hands and lands in the other's.
++## Seconds, thrower (0 = toss_a), seconds of the catch.
++const THROWS := [[0.3, 1, 0.75], [1.45, 0, 1.8], [2.35, 1, 2.65], [3.65, 0, 3.95], [4.55, 1, 4.9], [6.6, 0, 7.1], [7.9, 1, 8.3],
++	[9.25, 0, 9.6], [10.0, 1, 10.4], [11.0, 0, 11.35], [11.85, 1, 12.3], [12.9, 0, 13.4], [13.9, 1, 14.3], [15.3, 0, 15.6], [16.5, 1, 16.95], [17.7, 0, 18.2], [18.5, 1, 18.9], [19.7, 0, 20.05]]
++
++static var _towel_meshes: Array[ArrayMesh] = []
++static var _ball_mesh: SphereMesh = null
++
++var kind: StringName
++var at := Vector3.ZERO
++var yaw := 0.0
++var step := Step.GO
++var place := -1
++var swims_off := false # frightened in the water: away from it, fast
++var _clip: StringName = &""
++var _left := 0.0 # seconds of this stay
++var _clip_left := 0.0
++var _wait := 0.0 # since this body was last looked at
++var _every := 0.0
++var _far := 0.0 # metres from the player
++var _check := 0.0
++var _goal := Vector3.ZERO
++var _heading := 1.0
++var _shore_i := 0.0
++var _phase := 0.0
++var _lift := 0.0 # of the body from the feet in the water
++var _lift_from := 0.0
++var _swimming := false
++var _hurry := false
++var _towel: MeshInstance3D = null
++var _ball: MeshInstance3D = null
++var _speed := 0.0
++
++
++static func at_place(i: int) -> BeachActivity:
++	var act := BeachActivity.new()
++	act._take(i)
++	return act
++
++
++func _take(i: int) -> void:
++	var p: Dictionary = BeachLife.places[i]
++	place = i
++	kind = p["kind"]
++	at = p["at"]
++	yaw = p["yaw"]
++	p["by"] = 1 # start() writes who
++
++
++func lies() -> bool:
++	return kind in [&"lounger", &"towel", &"sit"] and step in [Step.DOWN, Step.STAY, Step.UP]
++
++
++## Walking about on their own feet: an umbrella makes sense.
++func on_foot() -> bool:
++	return step in [Step.GO, Step.AWAY] or kind in [&"stroll", &"jog"] and not _swimming
++
++
++## Puts a walker straight into the middle of it (they were here before the player came).
++func start(a: PedestrianAgent, body: String) -> void:
++	a.reset_for_spawn(at)
++	a.use_model(body)
++	a._beach = self
++	a._home = at
++	a.rotation.y = yaw
++	BeachLife.places[place]["by"] = a.get_instance_id()
++	var secs: Vector2 = STAY_S.get(kind, STAY_ELSE)
++	_left = a.rng.randf_range(secs.x * 0.3, secs.y)
++	_phase = a.rng.randf() * TAU
++	_every = 0.0
++	_arrive(a, true)
++	a.reset_physics_interpolation()
++
++
++## One tick for this person. False: the walker is an ordinary walker again.
++func run(a: PedestrianAgent, dt: float) -> bool:
++	if a._visual == null:
++		return false
++	_wait += dt
++	_check -= dt
++	if _check <= 0.0:
++		_check = 0.5
++		_look_round(a)
++		if a._beach != self:
++			return false
++	if _wait < _every and (_far > 40.0 or BodyMotion.blend(a._visual) >= 1.0):
++		return true
++	var gone := _wait
++	_wait = 0.0
++	match step:
++		Step.GO:
++			if _travel(a, _goal, STROLL_MPS if kind != &"jog" else JOG_MPS, gone):
++				_arrive(a, false)
++		Step.DOWN:
++			BodyMotion.advance(a._visual, gone)
++			if BodyMotion.progress(a._visual) >= 1.0:
++				step = Step.STAY
++				_play(a, 0.6, 0.0)
++		Step.STAY:
++			_stay(a, gone)
++		Step.UP:
++			BodyMotion.advance(a._visual, gone)
++			if kind == &"lounger": # from the seat down to the sand
++				a.global_position.y = lerpf(at.y + LOUNGER_LIFT.y, at.y, smoothstep(0.15, 0.75, BodyMotion.progress(a._visual)))
++			if BodyMotion.progress(a._visual) >= 1.0:
++				_on_feet(a)
++				return a._beach == self
++		Step.AWAY:
++			if _travel(a, _goal, WALK_MPS * 1.25, gone):
++				_let_go(a)
++				return false
++	return true
++
++
++## Twice a second: how far off they are, whether it is still beach weather, and cars on the sand.
++func _look_round(a: PedestrianAgent) -> void:
++	var pawn := GameSession.active_pawn as Node3D
++	_far = a.global_position.distance_to(pawn.global_position) if is_instance_valid(pawn) else 0.0
++	var low := SettingsManager.get_effective_quality() == "low"
++	var still := step == Step.STAY and kind in [&"lounger", &"towel", &"sit"]
++	if _far > (45.0 if low else 80.0):
++		_every = 1.0 if still else 0.1
++	elif _far > (22.0 if low else 40.0):
++		_every = 0.33 if still else 0.05
++	else:
++		_every = 0.1 if still else 0.0
++	if a.phone_visible() and _swimming:
++		a._set_phone_visible(false)
++	if step == Step.AWAY or step == Step.UP:
++		return
++	for car in BeachLife.cars_on_sand():
++		if car.distance_squared_to(a.global_position) < BeachLife.HAZARD_M * BeachLife.HAZARD_M and not _swimming:
++			a.alert_flee(car)
++			return
++	if swims_off and a._flee_timer <= 0.0:
++		swims_off = false
++	if not swims_off and kind != &"" and not BeachLife.allowed(kind, GameSession.time_hours, BeachLife.is_wet_weather()):
++		_pack_up(a)
++
++
++func _stay(a: PedestrianAgent, dt: float) -> void:
++	_left -= dt
++	a._flee_timer = maxf(0.0, a._flee_timer - dt) if _swimming else a._flee_timer
++	match kind:
++		&"swim":
++			_swim_about(a, dt)
++		&"stroll", &"jog":
++			_along_the_sea(a, dt)
++		&"toss":
++			_catch(a, dt)
++		_:
++			BodyMotion.advance(a._visual, dt)
++			_clip_left -= dt
++			if _clip_left <= 0.0:
++				_play(a, 0.7, 0.0)
++	if _left <= 0.0 and a._beach == self and step == Step.STAY:
++		_next(a)
++
++
++func _arrive(a: PedestrianAgent, at_once: bool) -> void:
++	step = Step.STAY
++	var was := a._visual.global_transform
++	a.rotation.y = yaw
++	if kind in [&"stroll", &"jog"]:
++		_shore_i = float(BeachLife.places[place]["shore"])
++		_heading = 1.0 if a.rng.randf() < 0.5 else -1.0
++		return
++	if kind == &"swim":
++		_goal = at
++		_play(a, 0.0 if at_once else 0.5, a.rng.randf())
++		_swimming = true
++		_float(a, a.global_position, 0.0)
++		return
++	a.global_position = at if kind != &"lounger" else at + Basis(Vector3.UP, yaw) * LOUNGER_LIFT
++	_every = 0.0
++	_check = 0.0 if at_once else 1.2 # the way down is smooth even far off
++	if kind == &"guard" or kind == &"wade" or not lies():
++		_play(a, 0.0 if at_once else 0.5, a.rng.randf() if at_once else 0.0)
++	else:
++		_low_body(a, true)
++		if kind == &"towel" or kind == &"sit" and place % 3 == 0:
++			_lay_towel(a)
++		if at_once or not DOWN_BY.has(kind):
++			_play(a, 0.0 if at_once else 0.7, a.rng.randf() if at_once else 0.0)
++		else:
++			step = Step.DOWN
++			BodyMotion.play(a._visual, DOWN_BY[kind], 0.4, 1.0, 0.0)
++	if not at_once: # the last step and turn are the body's, not a jump
++		BodyMotion.carry(a._visual, a._visual.global_transform.affine_inverse() * was)
++		BodyMotion.advance(a._visual, 0.0)
++	a.velocity = Vector3.ZERO
++
++
++## The next clip of this activity.
++func _play(a: PedestrianAgent, blend: float, from: float) -> void:
++	var list: Array = CLIPS.get(kind, [&"look_around"])
++	if kind == &"swim":
++		list = [&"swim_crawl", &"swim_breast", &"swim_breast", &"swim_back"]
++	elif kind == &"towel" and _clip != &"":
++		list = [_clip] # they don't change sides without getting up
++	elif kind == &"talk":
++		list = [&"listen", &"listen", &"laugh"] if _mate_talks() else [&"talk", &"talk_m"]
++	elif kind == &"toss":
++		list = [&"toss_a" if BeachLife.places[place]["mate"] > place else &"toss_b"]
++	_clip = list[a.rng.randi() % list.size()]
++	_clip_left = BodyMotion.length(_clip) * (1.0 if BodyMotion.length(_clip) > 6.0 else ceilf(a.rng.randf_range(5.0, 11.0) / BodyMotion.length(_clip)))
++	if _clip in [&"photo"]:
++		a._set_phone_visible(true)
++	elif kind == &"photo":
++		a._set_phone_visible(false)
++	if BodyMotion.playing(a._visual) != _clip:
++		_lift_from = _lift
++	BodyMotion.play(a._visual, _clip, blend, a.rng.randf_range(0.92, 1.08), from)
++
++
++func _mate(a_place: int) -> PedestrianAgent:
++	var m := int(BeachLife.places[a_place]["mate"])
++	if m < 0 or int(BeachLife.places[m]["by"]) <= 1:
++		return null
++	return instance_from_id(int(BeachLife.places[m]["by"])) as PedestrianAgent
++
++
++func _mate_talks() -> bool:
++	var m := _mate(place)
++	return m != null and m._beach != null and m._beach._clip in [&"talk", &"talk_m"]
++
++
++# --- moving -------------------------------------------------------------------------------------
++
++## Walks, wades or swims toward `to`. True once there.
++func _travel(a: PedestrianAgent, to: Vector3, mps: float, dt: float) -> bool:
++	var way := Vector3(to.x - a.global_position.x, 0.0, to.z - a.global_position.z)
++	var left := way.length()
++	if left < maxf(0.25, mps * dt):
++		return true
++	way /= left
++	a.rotation.y = lerp_angle(a.rotation.y, atan2(way.x, way.z), minf(1.0, TURN * dt))
++	_move(a, way * mps, dt)
++	return false
++
++
++func _move(a: PedestrianAgent, vel: Vector3, dt: float) -> void:
++	var p := a.global_position + vel * dt
++	var deep := BeachLife.SEA_Y - BeachLife.ground(p)
++	var was := _swimming
++	var old := a.global_transform
++	_swimming = deep > WADE_DEEP_M + (0.0 if _swimming else 0.08)
++	if _swimming:
++		if not was: # from the feet on the ground to a body that hangs from the surface
++			_lift = a.global_position.y - (BeachLife.SEA_Y - FLOAT_M)
++		if not SWIM_MPS.has(_clip):
++			_stroke(a, &"swim_crawl", 0.5, 1.0)
++		_float(a, p, dt)
++		return
++	if BodyMotion.playing(a._visual) != &"":
++		BodyMotion.stop(a._visual)
++		_clip = &""
++	var slow := 1.0 - 0.55 * clampf(deep / WADE_DEEP_M, 0.0, 1.0) # water holds the legs back
++	p = a.global_position + vel * slow * dt
++	p.y = BeachLife.ground(p) + 0.02
++	var travel := Vector2(p.x - a.global_position.x, p.z - a.global_position.z).length()
++	a.global_position = p
++	a.velocity = vel * slow
++	_speed = travel / maxf(dt, 0.001)
++	var stride := 2.65 if _speed > 2.4 else 1.62
++	a._phase = fposmod(a._phase + TAU * travel / stride, TAU)
++	Human.animate_pedestrian(a._visual, a._phase, _speed, false, dt)
++	a.hold.apply(a, dt)
++	if was:
++		BodyMotion.carry(a._visual, a.global_transform.affine_inverse() * old)
++	BodyMotion.ease_back(a._visual, dt)
++
++
++## In the water the body hangs from the surface, and the waves carry it.
++func _float(a: PedestrianAgent, p: Vector3, dt: float) -> void:
++	var top := BeachLife.SEA_Y
++	if _far < 60.0:
++		var wavy := WorldRegistry.get_water_height_at(Vector3(p.x, -0.3, p.z))
++		top = wavy if is_finite(wavy) else top
++	a.global_position = Vector3(p.x, top - FLOAT_M, p.z)
++	BodyMotion.advance(a._visual, dt)
++	_lift = lerpf(_lift_from, FLOAT_M + BodyMotion.float_height(a._visual, _clip), BodyMotion.blend(a._visual))
++	a._visual.position.y = _lift
++
++
++## Another stroke. The height in the water changes with the pose, not before it.
++func _stroke(a: PedestrianAgent, clip: StringName, blend: float, rate: float, from := -1.0) -> void:
++	_clip = clip
++	if BodyMotion.playing(a._visual) != clip:
++		_lift_from = _lift
++	BodyMotion.play(a._visual, clip, blend, rate, from)
++
++
++func _swim_about(a: PedestrianAgent, dt: float) -> void:
++	_swimming = true
++	var mps := float(SWIM_MPS.get(_clip, 0.9)) * (1.6 if swims_off else 1.0)
++	_clip_left -= dt
++	var way := Vector3(_goal.x - a.global_position.x, 0.0, _goal.z - a.global_position.z)
++	if swims_off:
++		way = a.global_position - a._flee_from
++		way.y = 0.0
++		if BeachLife.ground(a.global_position + way.normalized() * 6.0) > -1.4:
++			way = way.slide(BeachLife.shore[int(BeachLife.places[place]["shore"])]["out"])
++		if _clip != &"swim_crawl":
++			_stroke(a, &"swim_crawl", 0.3, 1.5)
++	elif way.length() < 1.5 or _clip_left <= 0.0:
++		# To the other end of the lane, another stroke, or a rest where they are.
++		var out: Vector3 = BeachLife.shore[int(BeachLife.places[place]["shore"])]["out"]
++		if a.rng.randf() < 0.35 and _clip != &"swim_tread":
++			_stroke(a, &"swim_tread", 0.6, 1.2)
++			_clip_left = a.rng.randf_range(5.0, 12.0)
++		else:
++			_heading = -_heading
++			_goal = at + out.cross(Vector3.UP) * _heading * a.rng.randf_range(5.0, 11.0) + out * a.rng.randf_range(-0.5, 2.5)
++			_play(a, 0.6, 0.0)
++			_clip_left = 30.0
++		way = _goal - a.global_position
++	var vel := Vector3.ZERO
++	if _clip != &"swim_tread" and way.length_squared() > 0.01:
++		var turn := atan2(way.x, way.z)
++		a.rotation.y = rotate_toward(a.rotation.y, turn, (2.6 if swims_off else 1.1) * dt)
++		vel = Vector3(sin(a.rotation.y), 0.0, cos(a.rotation.y)) * mps
++	var p := a.global_position + vel * dt
++	if BeachLife.ground(p) > -1.25:
++		_goal = at # never into the shallows on their belly
++		p = a.global_position
++	a.velocity = vel
++	_float(a, p, dt)
++
++
++## Along the water's edge, on the wet sand, and back again at the end.
++func _along_the_sea(a: PedestrianAgent, dt: float) -> void:
++	var mps := JOG_MPS if kind == &"jog" else STROLL_MPS
++	var friend := _mate(place) if kind == &"stroll" and int(BeachLife.places[place]["mate"]) < place else null
++	if friend != null and friend._beach != null and friend._beach.kind == &"stroll" and friend._beach.step == Step.STAY and friend.global_position.distance_to(a.global_position) < 9.0:
++		# Side by side with whoever they came with.
++		var side := friend.global_position + friend.global_basis.x * 0.8 * friend._beach._heading
++		var gap := Vector3(side.x - a.global_position.x, 0.0, side.z - a.global_position.z)
++		a.rotation.y = lerp_angle(a.rotation.y, friend.rotation.y, minf(1.0, TURN * dt))
++		_move(a, gap.limit_length(mps * 1.5 * dt) / maxf(dt, 0.001), dt)
++		return
++	var last := BeachLife.shore.size() - 1
++	var next := clampi(roundi(_shore_i + _heading), 0, last)
++	var s: Dictionary = BeachLife.shore[next]
++	var back := 0.9 + 0.5 * sin(next * 0.7 + place)
++	var to: Vector3 = (s["wet"] as Vector3) - (s["out"] as Vector3) * back
++	if _travel(a, to, mps, dt) or next == roundi(_shore_i):
++		_shore_i = next
++		if next <= 1 or next >= last - 1 or not BeachLife._fits(&"stroll", BeachLife.shore[clampi(next + int(_heading) * 2, 0, last)]["wet"]):
++			_heading = -_heading
++
++
++# --- the ball -----------------------------------------------------------------------------------
++
++func _catch(a: PedestrianAgent, dt: float) -> void:
++	var m := _mate(place)
++	var both := m != null and m._beach != null and m._beach.kind == &"toss" and m._beach.step == Step.STAY
++	if not both:
++		if _clip in [&"toss_a", &"toss_b"] or _clip_left <= 0.0:
++			_clip = &"look_around"
++			_clip_left = BodyMotion.length(_clip)
++			BodyMotion.play(a._visual, _clip, 0.6, 1.0, 0.0)
++		_clip_left -= dt
++		BodyMotion.advance(a._visual, dt)
++		if _ball != null:
++			_ball.visible = false
++		return
++	var first := place < int(BeachLife.places[place]["mate"])
++	var mine := &"toss_a" if first else &"toss_b"
++	var length := BodyMotion.length(mine)
++	var t := fposmod(PedReactions.now_s() + place * 3.7, length) # one clock for both
++	if _clip != mine:
++		_clip = mine
++		BodyMotion.play(a._visual, mine, 0.6, 0.0, t / length)
++	BodyMotion.show_at(a._visual, t / length, dt)
++	if first:
++		_throw(a, m, t)
++
++
++func _throw(a: PedestrianAgent, b: PedestrianAgent, t: float) -> void:
++	if _ball == null:
++		if _ball_mesh == null:
++			_ball_mesh = SphereMesh.new()
++			_ball_mesh.radius = 0.105
++			_ball_mesh.height = 0.21
++			_ball_mesh.radial_segments = 14
++			_ball_mesh.rings = 7
++			var m := StandardMaterial3D.new()
++			m.albedo_color = Color(0.96, 0.82, 0.30)
++			m.roughness = 0.6
++			_ball_mesh.material = m
++		_ball = MeshInstance3D.new()
++		_ball.mesh = _ball_mesh
++		_ball.visibility_range_end = 70.0
++		a.get_parent().add_child(_ball)
++	_ball.visible = true
++	var hands: Array[Vector3] = [_hands(a), _hands(b)]
++	var holder := 1
++	for th: Array in THROWS:
++		if t >= float(th[0]) and t < float(th[2]):
++			var k := (t - float(th[0])) / (float(th[2]) - float(th[0]))
++			var p := hands[int(th[1])].lerp(hands[1 - int(th[1])], k)
++			_ball.global_position = p + Vector3.UP * (sin(k * PI) * 0.35)
++			return
++		if t >= float(th[2]):
++			holder = 1 - int(th[1])
++	_ball.global_position = hands[holder]
++
++
++static func _hands(a: PedestrianAgent) -> Vector3:
++	var rig: Dictionary = a._visual.get_meta("_body_motion", {})
++	if rig.is_empty():
++		return a.global_position + Vector3.UP * 1.1
++	var sk: Skeleton3D = rig["sk"]
++	var bones: PackedInt32Array = rig["bones"]
++	var l := sk.get_bone_global_pose(bones[9])
++	var r := sk.get_bone_global_pose(bones[13])
++	var palm_l := l.origin + (l.origin - sk.get_bone_global_pose(bones[8]).origin).normalized() * 0.10
++	var palm_r := r.origin + (r.origin - sk.get_bone_global_pose(bones[12]).origin).normalized() * 0.10
++	# In both hands when they are together, in the right one while throwing.
++	return sk.global_transform * palm_r.lerp((palm_l + palm_r) * 0.5, clampf(1.6 - palm_l.distance_to(palm_r) * 3.0, 0.0, 1.0))
++
++
++# --- leaving ------------------------------------------------------------------------------------
++
++## Something happened (a shot, a shove, a storm): PedestrianAgent ended whatever they were doing.
++func disturb(a: PedestrianAgent) -> void:
++	if a._beach != self:
++		return
++	if _swimming:
++		swims_off = a._flee_timer > 0.0
++		return
++	if step == Step.UP:
++		return
++	_hurry = true
++	if lies() and a._visual != null:
++		_get_up(a)
++	else:
++		_let_go(a)
++
++
++func _get_up(a: PedestrianAgent) -> void:
++	step = Step.UP
++	_every = 0.0
++	var clip: StringName = &"front_rise" if _clip == &"sun_front" else UP_BY.get(kind, &"sit_rise")
++	var from := 0.3 if clip == &"sun_rise" and _hurry else (0.2 if clip == &"front_rise" and _hurry else 0.0)
++	_clip = clip
++	if not BodyMotion.play(a._visual, clip, 0.25, HURRY if _hurry else 1.0, from):
++		_on_feet(a)
++
++
++## The getting-up clip ends a step away and facing another way: the walker is put there.
++func _on_feet(a: PedestrianAgent) -> void:
++	var old := a.global_transform
++	var end := BodyMotion.clip_end(_clip)
++	var p: Vector3 = old * (Vector3(end.x, 0.0, end.y) * BodyMotion.leg_length(a._visual))
++	p.y = BeachLife.ground(p) + 0.02
++	a.rotation.y += end.z
++	a.global_position = p
++	BodyMotion.stop(a._visual)
++	BodyMotion.carry(a._visual, a.global_transform.affine_inverse() * old)
++	Human.animate_pedestrian(a._visual, a._phase, 0.0, false, 0.0)
++	BodyMotion.ease_back(a._visual, 0.0)
++	a.reset_physics_interpolation()
++	_low_body(a, false)
++	_clear_things()
++	if _hurry or a._flee_timer > 0.0 or a._memory_active():
++		_let_go(a)
++	elif kind != &"" and not BeachLife.allowed(kind, GameSession.time_hours, BeachLife.is_wet_weather()):
++		_walk_off(a)
++	elif not _go_on(a):
++		_walk_off(a)
++
++
++func _next(a: PedestrianAgent) -> void:
++	if kind == &"guard":
++		_left = 600.0
++		return
++	if lies():
++		_hurry = false
++		_get_up(a)
++	elif not _go_on(a):
++		var secs: Vector2 = STAY_S.get(kind, STAY_ELSE)
++		_left = a.rng.randf_range(secs.x, secs.y)
++
++
++## Something else to do close by.
++func _go_on(a: PedestrianAgent) -> bool:
++	for _try in 3:
++		var weights := BeachLife.mix(GameSession.time_hours, BeachLife.is_wet_weather())
++		var kinds := weights.keys()
++		var want: StringName = kinds[a.rng.randi() % kinds.size()]
++		if want == kind or want in [&"toss", &"talk", &"dance"]:
++			continue
++		var i := BeachLife.find(want, a.global_position, 1.5, GO_ON_M, Vector3.ZERO, a.rng)
++		if i < 0:
++			continue
++		_free_place()
++		_take(i)
++		BeachLife.places[i]["by"] = a.get_instance_id()
++		_clip = &""
++		_clear_things()
++		a._set_phone_visible(false)
++		_goal = at
++		if DOWN_BY.has(kind): # they stop where the way down begins, not on top of the towel
++			var from := BodyMotion.clip_start(DOWN_BY[kind])
++			_goal = at + Basis(Vector3.UP, yaw) * (Vector3(from.x, 0.0, from.y) * BodyMotion.leg_length(a._visual))
++		var secs: Vector2 = STAY_S.get(kind, STAY_ELSE)
++		_left = a.rng.randf_range(secs.x, secs.y)
++		step = Step.GO
++		return true
++	return false
++
++
++## Rain, or getting late: up, and off the sand.
++func _pack_up(a: PedestrianAgent) -> void:
++	if lies():
++		_hurry = false
++		_get_up(a)
++	else:
++		_walk_off(a)
++
++
++func _walk_off(a: PedestrianAgent) -> void:
++	_free_place()
++	_clear_things()
++	a._set_phone_visible(false)
++	kind = &""
++	step = Step.AWAY
++	var road := WorldRegistry.nearest_sidewalk(a.global_position, 130.0)
++	_goal = road["point"] if not road.is_empty() else a.global_position * Vector3(0.92, 1.0, 0.92)
++
++
++## An ordinary walker again.
++func _let_go(a: PedestrianAgent) -> void:
++	_free_place()
++	_clear_things()
++	_low_body(a, false)
++	if a._visual != null:
++		BodyMotion.stop(a._visual)
++	a._beach = null
++	a._home = a.global_position
++	a._target = a.global_position
++	a._rest_settled = false
++
++
++## The walker goes back to the pool: everything off at once.
++func drop(a: PedestrianAgent) -> void:
++	_let_go(a)
++	if a._visual != null:
++		BodyMotion.forget(a._visual)
++
++
++func _free_place() -> void:
++	if place >= 0 and place < BeachLife.places.size():
++		BeachLife.places[place]["by"] = 0
++	place = -1
++
++
++func _clear_things() -> void:
++	for n: MeshInstance3D in [_towel, _ball]:
++		if n != null and is_instance_valid(n):
++			n.queue_free()
++	_towel = null
++	_ball = null
++
++
++## Lying down, the body is no pillar to bump into.
++func _low_body(a: PedestrianAgent, low: bool) -> void:
++	if a._col == null:
++		return
++	var cap := a._col.shape as CapsuleShape3D
++	cap.height = LOW_BODY_M if low else 1.8
++	a._col.position.y = cap.height * 0.5
++
++
++func _lay_towel(a: PedestrianAgent) -> void:
++	if _towel_meshes.is_empty():
++		for c in TOWEL_COLORS:
++			_towel_meshes.append(_towel_mesh(c))
++	_towel = MeshInstance3D.new()
++	_towel.mesh = _towel_meshes[place % _towel_meshes.size()]
++	_towel.visibility_range_end = 60.0
++	_towel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	a.get_parent().add_child(_towel)
++	# Flat on the sand as it lies here, not level.
++	var b := Basis(Vector3.UP, yaw)
++	var up := Vector3(BeachLife.ground(at - Vector3.RIGHT) - BeachLife.ground(at + Vector3.RIGHT), 2.0, BeachLife.ground(at - Vector3.BACK) - BeachLife.ground(at + Vector3.BACK)).normalized()
++	var x := b.z.cross(-up).normalized()
++	var back := 0.12 if kind == &"towel" else 0.35
++	_towel.global_transform = Transform3D(Basis(x, up, x.cross(up)), at + up * 0.025 + b.z * back)
++
++
++## 0.9 by 1.9 m with stripes across the ends: colours in the corners, no picture.
++static func _towel_mesh(c: Color) -> ArrayMesh:
++	var st := SurfaceTool.new()
++	st.begin(Mesh.PRIMITIVE_TRIANGLES)
++	var cream := Color(0.94, 0.92, 0.86)
++	var cuts := [-0.95, -0.80, -0.72, -0.62, -0.54, 0.54, 0.62, 0.72, 0.80, 0.95]
++	for i in cuts.size() - 1:
++		var tone := c if i % 2 == 0 else cream
++		var z0: float = cuts[i]
++		var z1: float = cuts[i + 1]
++		for v: Vector3 in [Vector3(-0.45, 0, z0), Vector3(0.45, 0, z0), Vector3(0.45, 0, z1), Vector3(-0.45, 0, z0), Vector3(0.45, 0, z1), Vector3(-0.45, 0, z1)]:
++			st.set_color(tone.srgb_to_linear())
++			st.set_normal(Vector3.UP)
++			st.add_vertex(v)
++	var m := StandardMaterial3D.new()
++	m.vertex_color_use_as_albedo = true
++	m.roughness = 0.95
++	m.cull_mode = BaseMaterial3D.CULL_DISABLED
++	st.set_material(m)
++	return st.commit()
+diff --git a/core/ai/beach_activity.gd.uid b/core/ai/beach_activity.gd.uid
+new file mode 100644
+index 0000000..cfde431
+--- /dev/null
++++ b/core/ai/beach_activity.gd.uid
+@@ -0,0 +1 @@
++uid://ockau7uxedma
+diff --git a/core/ai/beach_life.gd b/core/ai/beach_life.gd
+new file mode 100644
+index 0000000..086fd3d
+--- /dev/null
++++ b/core/ai/beach_life.gd
+@@ -0,0 +1,390 @@
++class_name BeachLife
++extends RefCounted
++## Who does what on South Beach, and where (BEACH1). The places come from what is really there: the
++## loungers and the lifeguard towers the decorator put down, and the shoreline as the sand lies.
++## Nobody is added: PedestrianManager.fill() turns part of the ordinary crowd into beachgoers.
++## What a person then does is a BeachActivity.
++
++const DISTRICT := "marina_beach"
++const SHORE_FROM := 0.45 # radians round the island's middle: the decorator's golden shore
++const SHORE_TO := 1.38
++const SHORE_STEP_M := 4.0
++const WET_Y := 0.28 # the wet sand, a hand above the sea
++const KNEE_Y := -0.42
++const SWIM_Y := -1.5
++const SEA_Y := 0.0
++const KEEP_M := 85.0 # people on the beach stay put when the player turns round
++const SHARE := 0.9 # of the crowd at noon
++const POP_M := 42.0 # nobody appears nearer than this in plain sight
++const HAZARD_M := 24.0
++const CLEAR := [ # nobody settles here: the jetty's foot and pier, and the boats at the dock
++	[Vector2(475.0, 716.0), Vector2(5.0, 34.0)], [Vector2(475.0, 757.0), Vector2(30.0, 18.0)],
++]
++const LYING: Array[StringName] = [&"lounger", &"towel"]
++const IN_WATER: Array[StringName] = [&"swim", &"wade"]
++## Share of each thing to do, by the time of day.
++const MORNING := {&"jog": 0.22, &"stroll": 0.30, &"yoga": 0.18, &"sit": 0.12, &"swim": 0.12, &"photo": 0.06}
++const DAY := {&"lounger": 0.24, &"towel": 0.16, &"sit": 0.14, &"swim": 0.14, &"wade": 0.09, &"toss": 0.08, &"talk": 0.06, &"stroll": 0.06, &"photo": 0.03}
++const EVENING := {&"sit": 0.26, &"stroll": 0.24, &"photo": 0.14, &"talk": 0.10, &"toss": 0.08, &"wade": 0.06, &"swim": 0.05, &"dance": 0.07}
++const NIGHT := {&"stroll": 0.7, &"sit": 0.15, &"talk": 0.15}
++const RAIN := {&"stroll": 1.0}
++
++static var places: Array[Dictionary] = []
++static var shore: Array[Dictionary] = [] # wet, knee, swim (points) and out (toward the sea)
++static var _loungers: Array[Transform3D] = []
++static var _towers: Array[Transform3D] = []
++static var _height := Callable()
++static var _cars: Array[Vector3] = []
++static var _cars_at := -1.0
++
++
++## The decorator starts over (a new game, another graphics level).
++static func clear() -> void:
++	places.clear()
++	shore.clear()
++	_loungers.clear()
++	_towers.clear()
++
++
++static func note(asset: String, tf: Transform3D) -> void:
++	if asset == "beach_lounger":
++		_loungers.append(tf)
++	elif asset == "lifeguard_tower":
++		_towers.append(tf)
++
++
++static func ground(p: Vector3) -> float:
++	return float(_height.call(p.x, p.z)) if _height.is_valid() else WorldRegistry.get_terrain_height(p.x, p.z)
++
++
++## Lays out the places once the props stand. height: the terrain, as a Callable (x, z).
++static func prepare(height: Callable) -> void:
++	_height = height
++	places.clear()
++	shore.clear()
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 41017
++	var ang := SHORE_FROM
++	var r := 980.0
++	while ang <= SHORE_TO:
++		var out := Vector3(cos(ang), 0.0, sin(ang))
++		r = _reach(out, WET_Y, minf(980.0, r + 40.0))
++		var wet := _on(out * r)
++		shore.append({"wet": wet, "knee": _on(out * _seaward(out, KNEE_Y, r)), "swim": _on(out * _seaward(out, SWIM_Y, r)), "out": out})
++		ang += SHORE_STEP_M / maxf(r, 400.0)
++	for i in _loungers.size():
++		_loungers[i].origin.y = ground(_loungers[i].origin) - 0.02 # as WorldBiomeDecorator seats them
++	for tf in _loungers:
++		_add(&"lounger", tf.origin, _yaw(tf.basis.z) + PI) # the head end is away from the sea
++	for tf in _towers:
++		for local: Vector3 in [Vector3(-0.9, 2.4, 1.35), Vector3(0.95, 2.4, 1.3)]:
++			places.append({"kind": &"guard", "at": tf * local, "yaw": _yaw(tf.basis.z), "by": 0, "mate": -1, "shore": -1})
++	for i in shore.size():
++		var s: Dictionary = shore[i]
++		var wet: Vector3 = s["wet"]
++		var out: Vector3 = s["out"]
++		var along := out.cross(Vector3.UP)
++		var to_sea := _yaw(out)
++		if i % 3 == 0:
++			var p := wet - out * rng.randf_range(7.0, 15.0) + along * rng.randf_range(-1.2, 1.2)
++			var turn := to_sea + PI + rng.randf_range(-0.35, 0.35)
++			_pair(&"towel", p, turn, p + along * 1.5, turn + rng.randf_range(-0.15, 0.15), i) if rng.randf() < 0.45 else _add(&"towel", p, turn, i)
++		if i % 4 == 1:
++			var p := wet - out * rng.randf_range(2.6, 6.5)
++			_pair(&"sit", p, to_sea + 0.12, p + along * 1.05, to_sea - 0.12, i)
++		if i % 7 == 3:
++			var p := wet - out * rng.randf_range(3.2, 5.5)
++			_pair(&"toss", p, _yaw(along), p + along * 3.62, _yaw(-along), i)
++		if i % 6 == 2:
++			var p := wet - out * rng.randf_range(5.0, 16.0)
++			_pair(&"talk", p, _yaw(along), p + along * 1.15, _yaw(-along), i)
++		if i % 9 == 4:
++			_add(&"yoga", wet - out * rng.randf_range(5.0, 11.0), to_sea + rng.randf_range(-0.2, 0.2), i)
++		if i % 5 == 0:
++			_add(&"wade", (s["knee"] as Vector3) + along * rng.randf_range(-1.5, 1.5), to_sea + rng.randf_range(-0.8, 0.8), i)
++		if i % 6 == 5:
++			_add(&"photo", wet - out * rng.randf_range(0.5, 2.0), to_sea, i)
++		if i % 8 == 6:
++			_pair(&"dance", wet - out * 5.0, _yaw(along), wet - out * 5.0 + along * 1.7, _yaw(-along), i)
++		if i % 5 == 3:
++			_add(&"swim", (s["swim"] as Vector3) + out * rng.randf_range(1.0, 13.0), _yaw(along), i)
++		if i % 6 == 0:
++			_pair(&"stroll", wet - out * 0.8, _yaw(along), wet - out * 1.7, _yaw(along), i)
++		if i % 9 == 7:
++			_add(&"jog", wet - out * 1.6, _yaw(along), i)
++
++
++static func _on(p: Vector3) -> Vector3:
++	return Vector3(p.x, float(_height.call(p.x, p.z)), p.z)
++
++
++## How far out along `out` the sand still stands above y, searched inward from `from`.
++static func _reach(out: Vector3, y: float, from: float) -> float:
++	var d := from
++	while d > 560.0 and float(_height.call(out.x * d, out.z * d)) < y:
++		d -= 3.0
++	while d < from and float(_height.call(out.x * (d + 0.5), out.z * (d + 0.5))) >= y:
++		d += 0.5
++	return d
++
++
++static func _seaward(out: Vector3, y: float, from: float) -> float:
++	var d := from
++	while d < from + 90.0 and float(_height.call(out.x * d, out.z * d)) > y:
++		d += 0.5
++	return d
++
++
++static func _yaw(dir: Vector3) -> float:
++	return atan2(dir.x, dir.z)
++
++
++static func _fits(kind: StringName, p: Vector3) -> bool:
++	for c: Array in CLEAR:
++		var d := (Vector2(p.x, p.z) - (c[0] as Vector2)).abs()
++		if d.x < (c[1] as Vector2).x and d.y < (c[1] as Vector2).y:
++			return false
++	if WorldRegistry.is_point_on_road(p, 4.0):
++		return false
++	if kind in IN_WATER or kind == &"lounger":
++		return true
++	var y := float(_height.call(p.x, p.z))
++	if y < 0.1 or y > 2.6:
++		return false
++	for tf in _loungers:
++		if Vector2(tf.origin.x - p.x, tf.origin.z - p.z).length_squared() < 5.5:
++			return false
++	for tf in _towers:
++		if Vector2(tf.origin.x - p.x, tf.origin.z - p.z).length_squared() < 30.0:
++			return false
++	for q: Dictionary in places:
++		if q["kind"] in [&"towel", &"sit", &"toss", &"talk", &"yoga"] and (q["at"] as Vector3).distance_squared_to(p) < 3.6:
++			return false
++	return true
++
++
++static func _add(kind: StringName, p: Vector3, yaw: float, at_shore := -1) -> bool:
++	if not _fits(kind, p):
++		return false
++	places.append({"kind": kind, "at": p if kind == &"lounger" else _on(p), "yaw": yaw, "by": 0, "mate": -1, "shore": at_shore})
++	return true
++
++
++## Two people together: both places or neither.
++static func _pair(kind: StringName, a: Vector3, yaw_a: float, b: Vector3, yaw_b: float, at_shore: int) -> void:
++	if not _fits(kind, a) or not _fits(kind, b):
++		return
++	var i := places.size()
++	places.append({"kind": kind, "at": _on(a), "yaw": yaw_a, "by": 0, "mate": i + 1, "shore": at_shore})
++	places.append({"kind": kind, "at": _on(b), "yaw": yaw_b, "by": 0, "mate": i, "shore": at_shore})
++
++
++static func is_wet_weather() -> bool:
++	return GameSession.weather in ["rain", "storm", "thunderstorm"]
++
++
++## What people come for now.
++static func mix(hour: float, wet: bool) -> Dictionary:
++	if wet:
++		return RAIN
++	if hour >= 6.0 and hour < 9.5:
++		return MORNING
++	if hour >= 9.5 and hour < 17.0:
++		return DAY
++	if hour >= 17.0 and hour < 20.5:
++		return EVENING
++	return NIGHT
++
++
++## How much of the crowd is on the sand.
++static func share(hour: float, wet: bool) -> float:
++	if wet:
++		return SHARE * 0.12
++	if hour >= 10.0 and hour < 17.0:
++		return SHARE
++	if hour >= 6.0 and hour < 10.0:
++		return SHARE * lerpf(0.35, 1.0, (hour - 6.0) / 4.0)
++	if hour >= 17.0 and hour < 20.5:
++		return SHARE * 0.65
++	return SHARE * 0.2
++
++
++## Whether somebody may still be doing this: nobody lies out at night or in the rain.
++static func allowed(kind: StringName, hour: float, wet: bool) -> bool:
++	if kind == &"guard":
++		return not wet and hour >= 8.5 and hour < 18.5
++	if kind in LYING:
++		return not wet and hour >= 9.0 and hour < 18.0
++	return not wet and (mix(hour, wet).has(kind) or hour < 17.0 and hour >= 6.0) or kind in [&"stroll", &"jog"] or not wet and mix(hour, wet).has(kind)
++
++
++static func near(focus: Vector3, reach: float) -> bool:
++	for s: Dictionary in shore:
++		if (s["wet"] as Vector3).distance_squared_to(focus) < reach * reach:
++			return true
++	return false
++
++
++static func free_place(i: int) -> bool:
++	return int(places[i]["by"]) == 0
++
++
++## A free place for this kind at the right distance, or -1. Pairs fill up before new ones start.
++static func find(kind: StringName, focus: Vector3, lo: float, hi: float, look: Vector3, rng: RandomNumberGenerator) -> int:
++	var open: Array[int] = []
++	for i in places.size():
++		var p: Dictionary = places[i]
++		if p["kind"] != kind or int(p["by"]) != 0:
++			continue
++		var to: Vector3 = (p["at"] as Vector3) - focus
++		to.y = 0.0
++		var d := to.length()
++		if d < lo or d > hi or look != Vector3.ZERO and d < POP_M and to.dot(look) > 0.2 * d:
++			continue
++		if int(p["mate"]) >= 0 and not free_place(int(p["mate"])):
++			return i
++		open.append(i)
++	# People settle where people are: of a few places the one nearest to somebody else's.
++	var best := -1
++	var best_d := INF
++	for _i in mini(4, open.size()):
++		var i := open[rng.randi() % open.size()]
++		var d := 900.0
++		for q: Dictionary in places:
++			if int(q["by"]) != 0 and q["kind"] != &"jog":
++				d = minf(d, (q["at"] as Vector3).distance_squared_to(places[i]["at"]))
++		if d < best_d:
++			best = i
++			best_d = d
++	return best
++
++
++## The next thing to do near `focus`, or null.
++static func plan(focus: Vector3, lo: float, hi: float, look: Vector3, rng: RandomNumberGenerator) -> BeachActivity:
++	var hour := GameSession.time_hours
++	var wet := is_wet_weather()
++	if allowed(&"guard", hour, wet):
++		for i in places.size():
++			var p: Dictionary = places[i]
++			if p["kind"] != &"guard" or int(p["by"]) != 0 or i > 0 and places[i - 1]["kind"] == &"guard" and (places[i - 1]["at"] as Vector3).distance_to(p["at"]) < 3.0:
++				continue # one lifeguard a tower: the second spot is for changing over
++			var d := (p["at"] as Vector3).distance_to(focus)
++			if d > lo and d < hi:
++				return BeachActivity.at_place(i)
++	# Whoever stands alone at a place for two gets company first.
++	for i in places.size():
++		var p: Dictionary = places[i]
++		if int(p["mate"]) >= 0 and int(p["by"]) == 0 and not free_place(int(p["mate"])) and p["kind"] in [&"toss", &"talk", &"dance"]:
++			var d := (p["at"] as Vector3).distance_to(focus)
++			if d < hi and d > lo * 0.8:
++				return BeachActivity.at_place(i)
++	# What is missing most comes next, so that five people are as mixed as twenty-five.
++	var weights := mix(hour, wet)
++	var doing := {}
++	var all := 1.0
++	for p: Dictionary in places:
++		if int(p["by"]) != 0 and weights.has(p["kind"]):
++			doing[p["kind"]] = float(doing.get(p["kind"], 0.0)) + 1.0
++			all += 1.0
++	var lack := {}
++	for kind: StringName in weights:
++		lack[kind] = float(weights[kind]) * (all + rng.randf()) - float(doing.get(kind, 0.0))
++	var order := lack.keys()
++	order.sort_custom(func(a: StringName, b: StringName) -> bool: return lack[a] > lack[b])
++	for kind: StringName in order:
++		var i := find(kind, focus, lo, hi if kind != &"swim" else hi + 20.0, look, rng) # they are far out, and seen from far
++		if i >= 0:
++			return BeachActivity.at_place(i)
++	return null
++
++
++## Places beachgoers from the crowd round the player. Returns how many came.
++static func fill(mgr: PedestrianManager, focus: Vector3, lo: float, low_quality: bool, target: int) -> int:
++	if shore.is_empty() or not near(focus, 100.0 if not low_quality else 75.0):
++		return 0
++	var hi := 78.0 if low_quality else 105.0
++	if GameSession.active_pawn is PlayerController: # on foot the few there are stay in sight
++		hi = 50.0 if low_quality else 62.0
++	var here := 0
++	var walkers: Array[PedestrianAgent] = []
++	for p in mgr._peds:
++		if is_instance_valid(p):
++			if p._beach != null:
++				here += 1
++			elif p.is_civilian:
++				walkers.append(p)
++	var want := roundi(target * share(GameSession.time_hours, is_wet_weather()))
++	var cam := mgr.get_viewport().get_camera_3d() if mgr.get_viewport() != null else null
++	var look := -cam.global_basis.z if cam != null else Vector3.ZERO
++	look.y = 0.0
++	look = look.normalized() if look.length_squared() > 0.001 else Vector3.ZERO
++	var came := 0
++	while here < want and came < 3:
++		if mgr._peds.size() >= target:
++			var spare := _far_walker(walkers, focus, look)
++			if spare == null:
++				break
++			walkers.erase(spare)
++			mgr._release_ped(spare)
++		var pooled := mgr._pool.pooled_count() > 0
++		var act := plan(focus, lo, hi, look, mgr.beach_rng)
++		if act == null:
++			break
++		var ped := mgr._pool.acquire() as PedestrianAgent
++		if ped == null:
++			break
++		var out := mgr._bodies_out()
++		mgr._peds.append(ped)
++		act.start(ped, body_for(act.kind, ped, out))
++		ped.set_ai_lod(1 if act.at.distance_to(focus) >= (52.0 if low_quality else 90.0) else 0)
++		here += 1
++		came += 1
++		if not pooled: # a new person is built: one at a time
++			break
++	return came
++
++
++## Somebody on the pavement who isn't missed when the beach needs them.
++static func _far_walker(walkers: Array[PedestrianAgent], focus: Vector3, look: Vector3) -> PedestrianAgent:
++	var best: PedestrianAgent = null
++	var best_d := 45.0
++	for p in walkers:
++		var to := p.global_position - focus
++		to.y = 0.0
++		var d := to.length()
++		if d > best_d and p.memory.role == &"" and not p.on_crossing() and (d > 70.0 or to.dot(look) < 0.3 * d):
++			best = p
++			best_d = d
++	return best
++
++
++## A body that suits what they do: swimwear to lie, swim and play, lifeguards on the towers.
++static func body_for(kind: StringName, ped: PedestrianAgent, out: Array[String]) -> String:
++	if not PeopleCast.available():
++		return "ubc"
++	if kind == &"guard":
++		return "lifeguard_man" if out.count("lifeguard_man") <= out.count("lifeguard_woman") else "lifeguard_woman"
++	var any := kind in [&"stroll", &"talk", &"photo", &"jog"]
++	var best := ""
++	var fewest := 999
++	var start := ped.rng.randi()
++	var pool := PeopleCast.walkers(DISTRICT)
++	for i in pool.size():
++		var k := pool[(start + i) % pool.size()]
++		if (any or bool((PeopleCast.WHO[k] as Dictionary).get("swim", false))) and out.count(k) < fewest:
++			fewest = out.count(k)
++			best = k
++	return best
++
++
++## Cars and bikes driving on the sand, looked up four times a second for everybody.
++static func cars_on_sand() -> Array[Vector3]:
++	var now := PedReactions.now_s()
++	if now - _cars_at < 0.25 and now >= _cars_at:
++		return _cars
++	_cars_at = now
++	_cars.clear()
++	for v: Node3D in WorldRegistry.active_vehicles:
++		if is_instance_valid(v) and not (v is WatercraftVehicle) and v.global_position.y < 6.0 and PedestrianAgent._read_vehicle_velocity(v).length() > 3.0 and near(v.global_position, 34.0) and not WorldRegistry.is_point_on_road(v.global_position, 1.0):
++			_cars.append(v.global_position)
++	return _cars
+diff --git a/core/ai/beach_life.gd.uid b/core/ai/beach_life.gd.uid
+new file mode 100644
+index 0000000..ee5d2a0
+--- /dev/null
++++ b/core/ai/beach_life.gd.uid
+@@ -0,0 +1 @@
++uid://bgdypc86p8div
+diff --git a/core/ai/pedestrian_agent.gd b/core/ai/pedestrian_agent.gd
+index ffd995f..da8784a 100644
+--- a/core/ai/pedestrian_agent.gd
++++ b/core/ai/pedestrian_agent.gd
+@@ -100,6 +100,7 @@ var crossings_done := 0 # tests read this
+ ## Who this walker is today (RoutinePlanner role) and what they are doing.
+ var role: StringName = &"commuter"
+ var _activity: PedActivity = null
++var _beach: BeachActivity = null # lying in the sun, swimming, a game of catch: it has the body
+ var _dog: PedDog = null
+ ## Task 3: what this walker remembers of a threat, and how they tend to react.
+ var memory := PedMemory.new()
+@@ -242,6 +243,8 @@ func set_ai_lod(tier: int) -> void:
+ 
+ 
+ func reset_pooled_state() -> void:
++	if _beach != null:
++		_beach.drop(self)
+ 	_end_crossing()
+ 	_end_activity()
+ 	# Recycled while calling: the call still goes through (driving off must not cancel it).
+@@ -348,6 +351,8 @@ func stop_call() -> void:
+ 
+ 
+ func _end_activity() -> void:
++	if _beach != null:
++		_beach.disturb(self)
+ 	if _activity != null:
+ 		_activity.finish(self)
+ 	_activity = null
+@@ -844,6 +849,8 @@ func _physics_process(delta: float) -> void:
+ 	if _ai_lod == 0 and _col != null and _col.disabled:
+ 		return
+ 	_anim_elapsed_total += delta
++	if _beach != null and _beach.run(self, delta):
++		return
+ 
+ 	if _ai_lod == 1:
+ 		_lod_accum += delta
+diff --git a/core/ai/pedestrian_manager.gd b/core/ai/pedestrian_manager.gd
+index bd4671d..6c951c4 100644
+--- a/core/ai/pedestrian_manager.gd
++++ b/core/ai/pedestrian_manager.gd
+@@ -75,6 +75,7 @@ const FLYOVER_MIN_MPS := 15.0
+ var _flyover_timer := 0.0
+ var flyover_scares := 0 # tests read this
+ var _hurry := 1.0
++var beach_rng := RandomNumberGenerator.new()
+ var _pool: NodePool = null
+ var _factory_idx: int = 0
+ var _timer: float = 0.0
+@@ -492,6 +493,8 @@ func _update_lod() -> void:
+ static func _behind_and_calm(p: PedestrianAgent, focus: Vector3, look: Vector3, d2: float) -> bool:
+ 	if d2 < RECYCLE_BEHIND_M * RECYCLE_BEHIND_M or not p.is_civilian:
+ 		return false
++	if p._beach != null and d2 < BeachLife.KEEP_M * BeachLife.KEEP_M:
++		return false
+ 	var to := p.global_position - focus
+ 	to.y = 0.0
+ 	if to.normalized().dot(look) > RECYCLE_BEHIND_DOT:
+@@ -515,7 +518,7 @@ func _sync_population() -> void:
+ 	for p in _peds:
+ 		if is_instance_valid(p):
+ 			p.hurry = _hurry
+-			PedUpkeep.set_umbrella(p, _raining)
++			PedUpkeep.set_umbrella(p, _raining and (p._beach == null or p._beach.on_foot()))
+ 	if _storm >= PedUpkeep.STORM_SHELTER:
+ 		send_to_shelter()
+ 
+@@ -537,7 +540,8 @@ func _sync_population() -> void:
+ 		if is_instance_valid(p) and _pool != null:
+ 			_pool.release(p)
+ 
+-	if _peds.size() >= target_count or _pool == null:
++	var on_sand := BeachLife.fill(self, focus, min_spawn, is_low, target_count) if _pool != null else 0
++	if _peds.size() >= target_count or _pool == null or on_sand > 0:
+ 		return
+ 
+ 	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
+diff --git a/core/world/island_terrain_3d.gd b/core/world/island_terrain_3d.gd
+index 46f49a6..790593d 100644
+--- a/core/world/island_terrain_3d.gd
++++ b/core/world/island_terrain_3d.gd
+@@ -1,6 +1,9 @@
+ @tool
+ class_name IslandTerrain3D
+ extends Node3D
++
++## The roads are cut in and the ground is final, a moment after everything else was built.
++signal ground_settled
+ ## Deterministic 2.4 km x 2.4 km island terrain built from an 8x8 grid of 300m
+ ## indexed ArrayMesh chunks + matching Jolt HeightMapShape3D colliders on Layer 1.
+ ## Features dramatic RDR2/GTA 6-inspired inland relief (rolling foothills, ridged peaks,
+@@ -96,6 +99,7 @@ const ROADSIDE_PADS := [
+ 	[225.0, -430.0, 18.0, 22.0],
+ ]
+ 
++var _drawn := {} # corners of the squares asked for so far, see drawn_height
+ var _noise: FastNoiseLite
+ var _ridge_noise: FastNoiseLite
+ var _detail_noise: FastNoiseLite
+@@ -257,6 +261,32 @@ func sample_height(x: float, z: float) -> float:
+ 		h = _apply_road_carve(x, z, h)
+ 	return h
+ 
++## The ground as it is drawn and walked on: flat triangles between corners 7 to 21 m apart, which run
++## up to 19 cm off sample_height on the beach. For what has to sit on the sand, people and beach things.
++func drawn_height(x: float, z: float) -> float:
++	var cx := clampi(int(floor((x + HALF_SIZE) / CHUNK_WORLD_SIZE)), 0, CHUNKS_PER_AXIS - 1)
++	var cz := clampi(int(floor((z + HALF_SIZE) / CHUNK_WORLD_SIZE)), 0, CHUNKS_PER_AXIS - 1)
++	var n := _get_chunk_subdiv(cx, cz)
++	var step := CHUNK_WORLD_SIZE / float(n)
++	var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
++	var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
++	var ix := clampi(int((x - x0) / step), 0, n - 1)
++	var iz := clampi(int((z - z0) / step), 0, n - 1)
++	var key := Vector4i(cx, cz, ix, iz)
++	var at: Variant = _drawn.get(key)
++	if at == null:
++		var ax := x0 + ix * step
++		var az := z0 + iz * step
++		at = Vector4(sample_height(ax, az), sample_height(ax + step, az), sample_height(ax, az + step), sample_height(ax + step, az + step))
++		_drawn[key] = at
++	var c: Vector4 = at
++	var u := (x - x0) / step - ix
++	var v := (z - z0) / step - iz
++	if u + v <= 1.0:
++		return c.x + u * (c.y - c.x) + v * (c.z - c.x)
++	return c.w + (1.0 - u) * (c.z - c.w) + (1.0 - v) * (c.y - c.w)
++
++
+ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
+ 	var cx := int(floor(x / ROAD_GRID_CELL))
+ 	var cz := int(floor(z / ROAD_GRID_CELL))
+@@ -325,6 +355,7 @@ func _carve_from_sibling_roads() -> void:
+ 			splines.append(ch)
+ 	if not splines.is_empty():
+ 		carve_road_corridors(splines, _roadside_lot_pads(parent))
++	ground_settled.emit()
+ 
+ ## Each roadside stop's forecourt as a flat carve [a, b, half_width]: a segment along the
+ ## apron's long axis whose trench covers its 24 x 18 m, set so the ground sits just under the
+@@ -536,6 +567,7 @@ func _is_low_quality() -> bool:
+ 	return false
+ 
+ func _build_chunk(cx: int, cz: int, x0: float, z0: float, subdiv: int, mat: Material) -> void:
++	_drawn.clear()
+ 	var step := CHUNK_WORLD_SIZE / float(subdiv)
+ 	var verts_per_side := subdiv + 1
+ 	var st := SurfaceTool.new()
+diff --git a/core/world/world_biome_decorator.gd b/core/world/world_biome_decorator.gd
+index e1518e4..4d8e5b1 100644
+--- a/core/world/world_biome_decorator.gd
++++ b/core/world/world_biome_decorator.gd
+@@ -90,6 +90,8 @@ var _cand_energy := PackedFloat32Array()
+ var _cand_rev: int = -1
+ var _cand_age: float = 0.0
+ const SEED_SUPPRESS_RADIUS := 40.0 # drop a synthetic seed when a real pole is this close
++const SEATED := {"beach_lounger": 0.02, "beach_umbrella": 0.08} # beach things that follow the drawn sand, and how deep they stand in it
++var _seated: Array[Dictionary] = []
+ var _terrain: IslandTerrain3D = null
+ var _world_ref: Node = null
+ var _atmo_ref: Node = null
+@@ -126,6 +128,10 @@ func _sample_y(x: float, z: float) -> float:
+ 		return _terrain.sample_height(x, z)
+ 	return 1.5
+ 
++## Where the drawn sand is, for things that would show a gap under them.
++func _drawn_y(x: float, z: float) -> float:
++	return _terrain.drawn_height(x, z) if _terrain != null else _sample_y(x, z)
++
+ func _is_slope_flat(x: float, z: float, min_ny: float = 0.80) -> bool:
+ 	var hl := _sample_y(x - 1.5, z)
+ 	var hr := _sample_y(x + 1.5, z)
+@@ -204,6 +210,7 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
+ 	# Dropped here, not where spots are picked, so every other plant keeps its place.
+ 	if _on_roadside_lot(world_tf.origin.x, world_tf.origin.z, 2.0) or RoadSigns.near_post(world_tf.origin.x, world_tf.origin.z):
+ 		return
++	BeachLife.note(asset_name, world_tf)
+ 	var eff_cull := cull_dist
+ 	if _low_quality:
+ 		if LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name):
+@@ -239,15 +246,38 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
+ 		var near_d := float(sm.get("near_dist", 0.0))
+ 		var far_m: Mesh = sm.get("far_mesh", null) as Mesh
+ 		if near_d > 0.01 and far_m != null and near_d < eff_cull:
+-			_push_bucket(cell, cell_sz, mesh, mat, near_d, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0)
++			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, mesh, mat, near_d, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0))
+ 			var far_mat: Material = _get_boulder_mat() if is_boulder else (sm.get("far_material", mat) as Material)
+ 			var far_tf: Transform3D = sm.get("far_local_tf", sm["local_tf"]) as Transform3D
+-			_push_bucket(cell, cell_sz, far_m, far_mat, eff_cull, cs, tintable, world_tf * far_tf, tint, near_d)
++			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, far_m, far_mat, eff_cull, cs, tintable, world_tf * far_tf, tint, near_d))
+ 		else:
+-			_push_bucket(cell, cell_sz, mesh, mat, eff_cull, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0)
++			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, mesh, mat, eff_cull, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0))
++
++
++func _seat(asset: String, world_tf: Transform3D, bucket: Dictionary) -> void:
++	if SEATED.has(asset):
++		var tfs: Array[Transform3D] = bucket["transforms"]
++		_seated.append({"asset": asset, "bucket": bucket, "i": tfs.size() - 1, "at": world_tf.origin})
++
++
++## The loungers and umbrellas stood where sample_height says, up to a third of a metre above or in the
++## sand once the roads were cut in. This puts them, and the places for people, on the drawn sand.
++func _seat_beach() -> void:
++	for seat: Dictionary in _seated:
++		var mm: MultiMesh = (seat["bucket"] as Dictionary).get("mm")
++		if mm == null:
++			continue
++		var at: Vector3 = seat["at"]
++		var tfs: Array[Transform3D] = seat["bucket"]["transforms"]
++		var tf := tfs[seat["i"]]
++		tf.origin.y += _drawn_y(at.x, at.z) - SEATED[seat["asset"]] - at.y
++		seat["now"] = tf # tests read this
++		tf.origin -= seat["bucket"]["origin"]
++		mm.set_instance_transform(seat["i"], tf)
++	BeachLife.prepare(_drawn_y)
+ 
+ 
+-func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cull_dist: float, cs: int, tintable: bool, tf: Transform3D, tint: Color, vis_begin: float) -> void:
++func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cull_dist: float, cs: int, tintable: bool, tf: Transform3D, tint: Color, vis_begin: float) -> Dictionary:
+ 	var mid := mat.get_instance_id() if mat != null else 0
+ 	var key := "%d_%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(vis_begin)), int(round(cull_dist)), cs]
+ 	if not _buckets.has(key):
+@@ -266,6 +296,7 @@ func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cul
+ 	var b: Dictionary = _buckets[key]
+ 	(b["transforms"] as Array[Transform3D]).append(tf)
+ 	(b["colors"] as Array[Color]).append(tint if tintable else Color.WHITE)
++	return b
+ 
+ func _ensure_driftwood_asset() -> void:
+ 	if _driftwood_mesh != null:
+@@ -365,6 +396,8 @@ func rebuild() -> void:
+ 	rng.seed = 90210
+ 
+ 	_ensure_driftwood_asset()
++	BeachLife.clear()
++	_seated.clear()
+ 	_populate_vice_beach_and_coast(rng)
+ 	_populate_highlands_and_wilderness(rng)
+ 	_populate_riverbanks_and_road_corridors(rng)
+@@ -374,6 +407,9 @@ func rebuild() -> void:
+ 	_seed_to = _lamp_positions.size()
+ 	_cand_rev = -1
+ 	_commit_batches()
++	_seat_beach()
++	if _terrain != null and not _terrain.ground_settled.is_connected(_seat_beach):
++		_terrain.ground_settled.connect(_seat_beach)
+ 
+ func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
+ 	# 1) Curving coastal palm groves + dune grass + scrub + driftwood + cliff boulder outcrops
+@@ -700,6 +736,8 @@ func _commit_batches() -> void:
+ 			mm.set_instance_transform(i, tf)
+ 			if mm.use_colors:
+ 				mm.set_instance_color(i, cols[i])
++		b["mm"] = mm
++		b["origin"] = origin
+ 		var mmi := MultiMeshInstance3D.new()
+ 		mmi.name = "BiomeMM_" + key
+ 		mmi.multimesh = mm
+diff --git a/core/world/world_prop_assets.gd b/core/world/world_prop_assets.gd
+index 8c49189..a1725ac 100644
+--- a/core/world/world_prop_assets.gd
++++ b/core/world/world_prop_assets.gd
+@@ -391,7 +391,7 @@ const COASTAL_PROP_MAP := {
+ 	"city_bench_concrete": ["coastal", "Teak-bench", -PI * 0.5, {}, 40.0],
+ 	"streetlamp_modern": ["coastal", "Street-lamp", PI, {"LampHead": ["Luminaire | cast housing"], "LampLens": ["Lamp lens"]}, 50.0],
+ 	"beach_umbrella": ["coastal", "Beach-umbrella", 0.0, {"UmbrellaCanopy": ["UmbrellaCanopy"]}, 45.0],
+-	"beach_lounger": ["coastal", "Lounger", 0.0, {}, 35.0],
++	"beach_lounger": ["coastal", "Lounger", 0.0, {}, 0.0], # people lie on them: never the 71-triangle far one, whose distance counts from the batch's middle
+ 	"lifeguard_tower": ["coastal", "Lifeguard-tower", 0.0, {}, 75.0],
+ 	"alpine_pine_tree": ["vegetation", "Alpine-pine", 0.0, {"Foliage": ["Alpine-pineFoliage"], "Trunk": ["Alpine-pineTrunk"]}, 45.0],
+ 	"urban_tree_broadleaf": ["vegetation", "Broadleaf-oak", 0.0, {"Foliage": ["Broadleaf-oakFoliage"], "Trunk": ["Broadleaf-oakTrunk"]}, 45.0],
+diff --git a/scripts/body_motion.gd b/scripts/body_motion.gd
+index 7608647..2aeec38 100644
+--- a/scripts/body_motion.gd
++++ b/scripts/body_motion.gd
+@@ -78,6 +78,55 @@ static func climb_way(clip: StringName, at: float) -> Vector2:
+ 	return Vector2(float(a[0]), float(a[1])).lerp(Vector2(float(b[0]), float(b[1])), f - int(f))
+ 
+ 
++## Where the hips are at the first or last moment of a clip (x and z in leg lengths) and which way
++## the body then faces (radians): Vector3(x, z, turn). For moves that end a step away.
++static func clip_start(clip: StringName) -> Vector3:
++	return _clip_edge(clip, 0)
++
++
++static func clip_end(clip: StringName) -> Vector3:
++	return _clip_edge(clip, int(((data()["clips"] as Dictionary).get(String(clip), {}) as Dictionary).get("keys", 1)) - 1)
++
++
++static func _clip_edge(clip: StringName, key: int) -> Vector3:
++	var c: Dictionary = (data()["clips"] as Dictionary).get(String(clip), {})
++	if c.is_empty():
++		return Vector3.ZERO
++	var tag := "edge%d" % key
++	if not c.has(tag):
++		var hips := Marshalls.base64_to_raw(String(c["hips"]))
++		var turns := Marshalls.base64_to_raw(String(c["turns"]))
++		var o: int = key * (data()["segments"] as Array).size() * 8
++		var f := Quaternion(turns.decode_s16(o), turns.decode_s16(o + 2), turns.decode_s16(o + 4), turns.decode_s16(o + 6)).normalized() * Vector3.BACK
++		c[tag] = Vector3(hips.decode_s16(key * 6) / 4095.0, hips.decode_s16(key * 6 + 4) / 4095.0, atan2(f.x, f.z))
++	return c[tag]
++
++
++## The node was moved while the body eases from its last pose: `x` takes the old place to the new
++## one, so that the body itself stays where it is.
++static func carry(node: Node3D, x: Transform3D) -> void:
++	var rig: Dictionary = node.get_meta("_body_motion", {})
++	if rig.is_empty() or not rig.has("from"):
++		return
++	var place: Transform3D = rig["place"]
++	var from: Array[Quaternion] = rig["from"]
++	var p := place.basis.orthonormalized().get_rotation_quaternion()
++	from[0] = p * x.basis.orthonormalized().get_rotation_quaternion() * p.inverse() * from[0]
++	rig["from_hip"] = place * (x * (place.affine_inverse() * (rig["from_hip"] as Vector3)))
++
++
++## 0 to 1: how far the body has come from its last pose into the clip that plays.
++static func blend(node: Node3D) -> float:
++	var rig: Dictionary = node.get_meta("_body_motion", {})
++	return 1.0 if rig.is_empty() or float(rig["fade_left"]) <= 0.0 else smoothstep(0.0, 1.0, 1.0 - float(rig["fade_left"]) / maxf(0.001, float(rig["fade"])))
++
++
++## Drops an unfinished ease: the next pose starts clean.
++static func forget(node: Node3D) -> void:
++	if node.has_meta("_body_motion"):
++		(node.get_meta("_body_motion") as Dictionary)["release"] = 0.0
++
++
+ ## Takes the body over. offset: where in the clip to start, 0 to 1 (below 0 keeps the place when the
+ ## clip already plays). False when the body or the clip isn't there; the caller then keeps the walk.
+ static func play(node: Node3D, clip: StringName, blend := 0.35, speed := 1.0, offset := -1.0) -> bool:
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 5e3dd73..7f25b22 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -33,6 +33,7 @@ movement_audit	area	foot cars people	Walking, all five vehicles, cars hitting pe
+ interact_button_audit	area	foot city	One press does what you stand at: the counter for a customer, the robbery only at the till
+ locomotion_audit	area	foot people	Your walk: feet on kerbs and slopes, no sliding
+ swim_audit	area	foot sea people	Your swimming: strokes, treading water, dive, wading, climbing out
++beach_life_audit	area	people sea	People at the beach: who does what by hour and weather, catch, swimmers, up and run, back to the pool
+ crouch_pose_audit	area	foot	Crouching looks like crouching
+ people_look_audit	area	people	Walkers settle into a pose, beachwear stays at the beach
+ people_cast_audit	area	people police voice	Six different street cops in one uniform, who walks where, loaded before you play (needs the real art)
+diff --git a/tests/beach_life_audit.gd b/tests/beach_life_audit.gd
+new file mode 100644
+index 0000000..39edda9
+--- /dev/null
++++ b/tests/beach_life_audit.gd
+@@ -0,0 +1,458 @@
++extends Node3D
++## Beach life (BEACH1): people on the sand and in the water do what people at a beach do, by the time
++## of day and the weather, and still react like walkers. The beach is a round island built in code,
++## with four umbrellas' worth of loungers and one lifeguard tower; the crowd is the real manager's.
++## Prints `PASS beach_life_audit: N checks` and exits 0, or `FAIL` lines and exits 1.
++
++const DT := 1.0 / 60.0
++const R := 870.0 # the sea meets the sand here, so the jetty stands on it as in the game
++const ANG := 0.80
++
++var _checks := 0
++var _fails := 0
++var _mgr: PedestrianManager
++var _pawn: Node3D
++var _seen := {}
++var _worst_jump := 0.0
++var _jumper := ""
++var _last := {}
++
++
++func _check(ok: bool, what: String) -> void:
++	_checks += 1
++	if not ok:
++		_fails += 1
++		print("FAIL beach_life_audit: ", what)
++
++
++func _sand(x: float, z: float) -> float:
++	return clampf(0.28 + (R - Vector2(x, z).length()) * 0.085, -8.0, 0.9)
++
++
++func _dir(a: float) -> Vector3:
++	return Vector3(cos(a), 0.0, sin(a))
++
++
++func _ready() -> void:
++	Engine.physics_ticks_per_second = 240
++	Engine.time_scale = 4.0
++	Engine.max_physics_steps_per_frame = 32
++	seed(7)
++	var sea := WaterVolume3D.new()
++	sea.volume_size = Vector3(2400.0, 30.0, 2400.0)
++	sea.render_surface = false
++	add_child(sea)
++	WorldRegistry.districts = [{"id": "marina_beach", "center": _dir(ANG) * 700.0, "radius": 260.0}]
++	BeachLife.clear()
++	for i in 8:
++		var a := ANG - 0.05 + i * 0.012
++		var p := _dir(a) * (R - 16.0)
++		BeachLife.note("beach_lounger", Transform3D(Basis(Vector3.UP, atan2(_dir(a).x, _dir(a).z)), Vector3(p.x, _sand(p.x, p.z), p.z)))
++	var t := _dir(ANG + 0.09) * (R - 16.0)
++	BeachLife.note("lifeguard_tower", Transform3D(Basis(Vector3.UP, atan2(_dir(ANG).x, _dir(ANG).z)), Vector3(t.x, _sand(t.x, t.z), t.z)))
++	BeachLife.prepare(_sand)
++	_pawn = Node3D.new()
++	add_child(_pawn)
++	_pawn.global_position = _dir(ANG) * (R - 40.0) + Vector3.UP
++	GameSession.active_pawn = _pawn
++	GameSession.started = true
++	GameSession.paused = false
++	GameSession.weather = "clear"
++	GameSession.time_hours = 13.0
++	SettingsManager.pedestrian_density = 1.0
++	_mgr = PedestrianManager.new()
++	add_child(_mgr)
++	_mgr.set_process(false)
++
++	_audit_places()
++	await _audit_noon()
++	await _audit_doing()
++	await _audit_changes()
++	await _audit_catch()
++	await _audit_shot()
++	await _audit_car()
++	await _audit_night()
++	await _audit_rain()
++	await _audit_leaving()
++	await _audit_ground()
++
++	GameSession.started = false
++	GameSession.set_active_pawn(null)
++	BeachLife.clear()
++	print("PASS beach_life_audit: %d checks" % _checks if _fails == 0 else "FAIL beach_life_audit: %d of %d checks failed" % [_fails, _checks])
++	get_tree().quit(0 if _fails == 0 else 1)
++
++
++func _tick(n: int) -> void:
++	for _i in n:
++		await get_tree().physics_frame
++
++
++func _crowd(rounds := 14) -> void:
++	for _i in rounds:
++		_mgr._sync_population()
++		await _tick(3)
++
++
++func _empty() -> void:
++	for p in _mgr._peds.duplicate():
++		_mgr._release_ped(p)
++	_last.clear()
++
++
++func _beachgoers() -> Array[PedestrianAgent]:
++	var out: Array[PedestrianAgent] = []
++	for p in _mgr._peds:
++		if is_instance_valid(p) and p._beach != null:
++			out.append(p)
++	return out
++
++
++func _bone(p: PedestrianAgent, seg: String) -> Vector3:
++	var sk := p._visual.get_meta("skel") as Skeleton3D
++	return sk.global_transform * sk.get_bone_global_pose(BodyMotion._bone(sk, seg)).origin
++
++
++func _upright(p: PedestrianAgent) -> float:
++	return rad_to_deg(asin(clampf((_bone(p, "neck_01") - _bone(p, "pelvis")).normalized().y, -1.0, 1.0)))
++
++
++## One person at one place, at once.
++func _put(kind: StringName, which := 0) -> PedestrianAgent:
++	for i in BeachLife.places.size():
++		if BeachLife.places[i]["kind"] == kind and BeachLife.free_place(i) and (BeachLife.places[i]["at"] as Vector3).distance_to(_pawn.global_position) < 90.0:
++			if which > 0:
++				which -= 1
++				continue
++			return _at(i)
++	return null
++
++
++func _at(i: int) -> PedestrianAgent:
++	var act := BeachActivity.at_place(i)
++	var ped := _mgr._pool.acquire() as PedestrianAgent
++	_mgr._peds.append(ped)
++	act.start(ped, BeachLife.body_for(act.kind, ped, _mgr._bodies_out()))
++	return ped
++
++
++func _audit_places() -> void:
++	var kinds := {}
++	var wrong := 0
++	for p: Dictionary in BeachLife.places:
++		var at: Vector3 = p["at"]
++		kinds[p["kind"]] = int(kinds.get(p["kind"], 0)) + 1
++		var y := _sand(at.x, at.z)
++		if p["kind"] == &"swim":
++			wrong += int(y > -1.3)
++		elif p["kind"] == &"wade":
++			wrong += int(y > -0.1 or y < -0.8)
++		else:
++			wrong += int(y < 0.05)
++			for c: Array in BeachLife.CLEAR:
++				var d := (Vector2(at.x, at.z) - (c[0] as Vector2)).abs()
++				wrong += int(d.x < (c[1] as Vector2).x and d.y < (c[1] as Vector2).y)
++	print("MEASURE places ", kinds)
++	_check(kinds.size() >= 12 and int(kinds.get(&"lounger", 0)) == 8 and int(kinds.get(&"guard", 0)) == 2, "places are missing: %s" % kinds)
++	_check(wrong == 0, "%d places lie in the water, on dry land or in front of the jetty" % wrong)
++
++
++func _audit_noon() -> void:
++	# The crowd is complete before anybody goes to the beach: walkers on the promenade, far off.
++	var crowd := roundi(PedestrianManager.MAX_PEDS * _mgr.density_scale(_pawn.global_position))
++	for i in crowd:
++		var w := _mgr._pool.acquire() as PedestrianAgent
++		w.reset_for_spawn(_pawn.global_position - _dir(ANG) * 55.0 + _dir(ANG).cross(Vector3.UP) * (i - crowd * 0.5) * 2.0)
++		_mgr._peds.append(w)
++	await _crowd(20)
++	var here := _beachgoers()
++	var doing := {}
++	var bodies := {}
++	for p in here:
++		doing[p._beach.kind] = int(doing.get(p._beach.kind, 0)) + 1
++		bodies[p.model_kind] = int(bodies.get(p.model_kind, 0)) + 1
++	print("MEASURE noon: %d on the beach of a crowd of %d: %s" % [here.size(), crowd, doing])
++	_check(_mgr._peds.size() <= crowd, "the beach adds people: %d where the crowd is %d" % [_mgr._peds.size(), crowd])
++	_check(here.size() >= int(crowd * 0.6), "only %d of %d are on the beach at noon" % [here.size(), crowd])
++	_check(doing.size() >= 5, "at noon they do only %d different things" % doing.size())
++	_check(int(doing.get(&"guard", 0)) == 1, "%d lifeguards on one tower" % int(doing.get(&"guard", 0)))
++	_check(int(doing.get(&"lounger", 0)) + int(doing.get(&"towel", 0)) >= 3, "hardly anybody lies in the sun at noon")
++	if PeopleCast.available():
++		for p in here:
++			var who: Dictionary = PeopleCast.WHO.get(p.model_kind, {})
++			if p._beach.kind in [&"lounger", &"towel", &"swim", &"wade", &"toss"]:
++				_check(bool(who.get("swim", false)), "%s does '%s' without swimwear" % [p.model_kind, p._beach.kind])
++		_check(bodies.size() >= mini(here.size() - 4, 10), "%d people share %d bodies" % [here.size(), bodies.size()])
++	var near_clip := 0
++	for p in here:
++		near_clip += int(p.global_position.distance_to(_pawn.global_position) < 27.9)
++	_check(near_clip == 0, "%d people appeared right beside the player" % near_clip)
++	_empty()
++
++
++func _audit_doing() -> void:
++	for want: Array in [[&"lounger", 0.45, 0.85, 20.0, 70.0], [&"towel", 0.05, 0.32, -20.0, 25.0], [&"sit", 0.03, 0.30, 30.0, 90.0], [&"yoga", 0.2, 1.1, -90.0, 90.0], [&"talk", 0.75, 1.05, 70.0, 90.0], [&"photo", 0.75, 1.05, 70.0, 90.0]]:
++		for n in 3:
++			var p := _put(want[0], n)
++			if p == null:
++				_check(n > 0, "no place for '%s'" % want[0])
++				continue
++			await _tick(30)
++			var hips := _bone(p, "pelvis").y - _sand(p.global_position.x, p.global_position.z)
++			var up := _upright(p)
++			_check(hips > float(want[1]) and hips < float(want[2]), "'%s' (%s): the hips are %.2f m over the sand" % [want[0], p._beach._clip, hips])
++			_check(up >= float(want[3]) and up <= float(want[4]), "'%s' (%s): the back is %.0f degrees up" % [want[0], p._beach._clip, up])
++			if want[0] in [&"lounger", &"towel", &"sit"]:
++				_check(p._beach._every >= 0.09, "somebody lying still is looked at %.0f times a second" % (1.0 / maxf(p._beach._every, 0.001)))
++				_check((p._col.shape as CapsuleShape3D).height < 1.0, "somebody lying down is a pillar to bump into")
++			if want[0] == &"lounger":
++				var foot := BeachLife._loungers[0].basis.z
++				_check((_bone(p, "head") - _bone(p, "pelvis")).dot(foot) < 0.0, "on the lounger the head is at the foot end")
++			if want[0] == &"sit":
++				_check(p.global_basis.z.dot(_dir(ANG)) > 0.7, "they sit with their back to the sea")
++	var g := _put(&"guard")
++	await _tick(20)
++	_check(g != null and g.global_position.y > 2.0 and g.global_basis.z.dot(_dir(ANG)) > 0.7, "the lifeguard isn't on the tower, looking out to sea")
++	var w := _put(&"wade")
++	await _tick(20)
++	var deep := -_sand(w.global_position.x, w.global_position.z)
++	_check(deep > 0.1 and deep < 0.8 and _upright(w) > 60.0, "wading: %.2f m deep, back %.0f degrees up" % [deep, _upright(w)])
++	var s := _put(&"swim")
++	s._beach._left = 999.0
++	var out: Vector3 = BeachLife.shore[int(BeachLife.places[s._beach.place]["shore"])]["out"]
++	var far := 0.0
++	var from := s.global_position
++	var low := INF
++	var high := -INF
++	var shallow := 0
++	for i in 60 * 40:
++		await _tick(1)
++		if i == 60 * 20: # toward the beach: they turn round where it gets shallow
++			s._beach._goal = s.global_position - out * 40.0
++			s._beach._clip_left = 30.0
++			s._beach._stroke(s, &"swim_crawl", 0.6, 1.0)
++		far = maxf(far, s.global_position.distance_to(from))
++		var hips := _bone(s, "pelvis").y
++		if BodyMotion.blend(s._visual) >= 1.0:
++			var under := float(BodyMotion.HIPS_UNDER_M[s._beach._clip])
++			low = minf(low, hips + under)
++			high = maxf(high, hips + under)
++		shallow += int(-_sand(s.global_position.x, s.global_position.z) < 1.0)
++	print("MEASURE a swimmer in 40 s: %.1f m away at most, hips %.2f to %.2f m from where they float" % [far, low, high])
++	_check(far > 4.0 and far < 45.0, "a swimmer goes %.1f m from the start" % far)
++	_check(high < 0.12 and low > -0.12 and shallow == 0, "a swimmer's hips are %.2f to %.2f m from where they float, %d ticks in the shallows" % [low, high, shallow])
++	_empty()
++
++
++## From one thing to the next: no jumps, nobody standing in deep water, nobody left lying about.
++func _audit_changes() -> void:
++	var people: Array[PedestrianAgent] = []
++	for kind: StringName in [&"lounger", &"towel", &"sit", &"wade", &"swim", &"stroll", &"jog", &"yoga", &"photo"]:
++		var p := _put(kind)
++		p._beach._left = 0.5
++		people.append(p)
++	var did := {}
++	var drowned := 0
++	for i in 60 * 100:
++		await _tick(1)
++		if i % 1200 == 1199:
++			for p in people:
++				if p._beach != null and p._beach.step == BeachActivity.Step.STAY:
++					p._beach._left = 0.0
++		for p in people:
++			if p._beach == null:
++				continue
++			did["%s %d" % [p._beach.kind, p._beach.step]] = true
++			var hips := _bone(p, "pelvis")
++			if _last.has(p):
++				var jump := hips.distance_to(_last[p]) - p.velocity.length() * (p._beach._every + DT) * 1.6
++				if jump > _worst_jump:
++					_worst_jump = jump
++					_jumper = "%s step %d %s" % [p._beach.kind, p._beach.step, p._beach._clip]
++			_last[p] = hips
++			drowned += int(-_sand(p.global_position.x, p.global_position.z) > 1.25 and _upright(p) > 60.0 and p._beach._clip != &"swim_tread" and BodyMotion.playing(p._visual) == &"")
++	print("MEASURE 100 s of beach life: %d different moments, the biggest jump of a body %.2f m (%s)" % [did.size(), _worst_jump, _jumper])
++	_check(did.size() >= 14, "people hardly change what they do (%d moments: %s)" % [did.size(), did.keys()])
++	_check(did.keys().any(func(k: String) -> bool: return k.ends_with(" 1")) and did.keys().any(func(k: String) -> bool: return k.ends_with(" 3")), "nobody lies down or gets up")
++	_check(_worst_jump < 0.20, "a body jumps %.2f m in one tick (%s)" % [_worst_jump, _jumper])
++	_check(drowned == 0, "somebody stands in deep water for %d ticks" % drowned)
++	_empty()
++
++
++func _audit_catch() -> void:
++	var i := -1
++	for k in BeachLife.places.size():
++		if BeachLife.places[k]["kind"] == &"toss" and (BeachLife.places[k]["at"] as Vector3).distance_to(_pawn.global_position) < 70.0:
++			i = k
++			break
++	var stood := _pawn.global_position
++	_pawn.global_position = BeachLife.places[i]["at"] - _dir(ANG) * 12.0 + Vector3.UP # close by they move every tick
++	var a := _at(i)
++	await _tick(60)
++	_check(a._beach._ball == null or not a._beach._ball.visible, "somebody plays catch alone")
++	var b := _at(int(BeachLife.places[i]["mate"]))
++	await _tick(60)
++	var ball: MeshInstance3D = a._beach._ball if a._beach._ball != null else b._beach._ball
++	_check(ball != null and ball.visible, "two people play catch without a ball")
++	if ball == null:
++		return
++	var at_a := 0
++	var at_b := 0
++	var step := 0.0
++	var last := ball.global_position
++	for _k in 60 * 15:
++		await _tick(1)
++		at_a += int(ball.global_position.distance_to(_bone(a, "hand_r")) < 0.45)
++		at_b += int(ball.global_position.distance_to(_bone(b, "hand_r")) < 0.45)
++		step = maxf(step, ball.global_position.distance_to(last))
++		last = ball.global_position
++	print("MEASURE catch: ball in the hands for %.1f s and %.1f s of 15, fastest %.1f m/s, %.1f m apart" % [at_a * DT, at_b * DT, step / DT, a.global_position.distance_to(b.global_position)])
++	_check(at_a > 90 and at_b > 90, "the ball never stays in both pairs of hands (%d and %d ticks)" % [at_a, at_b])
++	_check(step / DT < 25.0, "the ball jumps (%.0f m/s)" % (step / DT))
++	_pawn.global_position = stood
++	_check(a.global_basis.z.dot((b.global_position - a.global_position).normalized()) > 0.8, "they don't face each other")
++	_empty()
++
++
++func _audit_shot() -> void:
++	var people: Array[PedestrianAgent] = []
++	for kind: StringName in [&"lounger", &"towel", &"sit", &"yoga", &"talk", &"stroll", &"wade"]:
++		people.append(_put(kind))
++	var s := _put(&"swim")
++	await _tick(30)
++	var from := {}
++	for p in people:
++		from[p] = p.global_position
++	var shot := Vector3.ZERO
++	for p in people:
++		shot += p.global_position / people.size()
++	for p in people + ([s] as Array[PedestrianAgent]):
++		PedReactions.start(p, &"flee", _pawn, p.global_position - _dir(ANG).cross(Vector3.UP) * 6.0, &"gunshot")
++	await _tick(60 * 3)
++	var lying := 0
++	for p in people:
++		lying += int(_upright(p) < 45.0)
++	_check(lying == 0, "3 s after a shot %d people still lie there" % lying)
++	_check(s._beach != null and s._beach._swimming, "a frightened swimmer leaves the water by magic")
++	for p in people:
++		_check(p._beach == null and p._flee_timer > 0.0, "somebody at '%s' doesn't run" % (p._beach.kind if p._beach != null else &"?"))
++		_check((p._col.shape as CapsuleShape3D).height > 1.7, "somebody runs with the body of a lying person")
++	_empty()
++
++
++func _audit_car() -> void:
++	var p := _put(&"towel", 3)
++	var out := _put(&"towel", 9)
++	await _tick(40)
++	var car := RigidBody3D.new()
++	car.gravity_scale = 0.0
++	car.collision_layer = 0
++	car.collision_mask = 0
++	add_child(car)
++	car.global_position = p.global_position + _dir(ANG).cross(Vector3.UP) * 20.0 + Vector3.UP * 0.6
++	car.linear_velocity = -_dir(ANG).cross(Vector3.UP) * 6.0
++	WorldRegistry.active_vehicles.append(car)
++	await _tick(60)
++	_check(p._beach == null or p._beach.step == BeachActivity.Step.UP, "a car comes across the sand and nobody gets up")
++	_check(out.global_position.distance_to(car.global_position) < 40.0 or out._beach != null, "a car far off sends everybody running")
++	WorldRegistry.active_vehicles.erase(car)
++	car.queue_free()
++	_empty()
++
++
++func _audit_night() -> void:
++	await _crowd()
++	GameSession.time_hours = 23.0
++	await _tick(60 * 14)
++	var wrong := {}
++	for p in _beachgoers():
++		if p._beach.kind in [&"lounger", &"towel", &"guard", &"swim", &"wade"] and p._beach.step != BeachActivity.Step.AWAY:
++			wrong[p._beach.kind] = int(wrong.get(p._beach.kind, 0)) + 1
++	_check(wrong.is_empty(), "at 11 PM there are still people at %s" % wrong)
++	_empty()
++	await _crowd()
++	var here := _beachgoers()
++	for p in here:
++		_check(p._beach.kind in [&"stroll", &"sit", &"talk"], "at 11 PM somebody comes to '%s'" % p._beach.kind)
++	_check(here.size() <= 8, "%d people on the beach at 11 PM" % here.size())
++	GameSession.time_hours = 13.0
++	_empty()
++
++
++func _audit_rain() -> void:
++	await _crowd()
++	var before := _beachgoers().size()
++	GameSession.weather = "rain"
++	await _tick(60 * 14)
++	var down := 0
++	for p in _beachgoers():
++		down += int(p._beach.lies() or p._beach.kind == &"guard" or p._beach._swimming and p._beach.step == BeachActivity.Step.STAY)
++	print("MEASURE rain: %d people were there, %d still lie or swim after 14 s" % [before, down])
++	_check(before > 5 and down == 0, "in the rain %d of %d stay where they were" % [down, before])
++	_empty()
++	await _crowd()
++	for p in _beachgoers():
++		_check(p._beach.kind == &"stroll", "in the rain somebody comes to '%s'" % p._beach.kind)
++	GameSession.weather = "clear"
++	_empty()
++
++
++## Back to the pool: the place is free again, the towel and the ball are gone, the body stands.
++func _audit_leaving() -> void:
++	await _crowd()
++	var n := _mgr.get_child_count()
++	_empty()
++	await _tick(4)
++	var taken := 0
++	for p: Dictionary in BeachLife.places:
++		taken += int(int(p["by"]) != 0)
++	_check(taken == 0, "%d places stay taken after everybody left" % taken)
++	var left := 0
++	for c in _mgr.get_children():
++		left += int(c is MeshInstance3D)
++	_check(left == 0 and n > 0, "%d towels or balls lie about" % left)
++	var w := _mgr._pool.acquire() as PedestrianAgent
++	w.reset_for_spawn(_dir(ANG) * (R - 40.0) + Vector3.UP * 0.9)
++	await _tick(30)
++	_check(w._beach == null and _upright(w) > 70.0 and (w._col.shape as CapsuleShape3D).height > 1.7, "a walker from the pool still behaves like a sunbather")
++	_mgr._pool.release(w)
++
++
++## The game's own ground: the roads are cut in after the beach was laid out, with finer squares. The
++## places, the loungers and the umbrellas must stand on the ground as it is then.
++func _audit_ground() -> void:
++	var world := Node3D.new()
++	var t := IslandTerrain3D.new()
++	t.name = "IslandTerrain3D"
++	world.add_child(t)
++	add_child(world)
++	var deco := WorldBiomeDecorator.new()
++	world.add_child(deco)
++	await _tick(2)
++	var at := _dir(0.75) * 700.0
++	t.carve_road_corridors([], [[at + Vector3.UP * 2.0, at + Vector3(30.0, 2.0, 0.0), 6.0]])
++	t.ground_settled.emit()
++	await _tick(4)
++	var worst := 0.0
++	var by_eye := 0.0
++	var n := 0
++	for p: Dictionary in BeachLife.places:
++		if p["kind"] == &"guard":
++			continue
++		var from := Vector3(p["at"].x, 40.0, p["at"].z)
++		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 80.0, PhysicsLayers.TERRAIN))
++		if hit.is_empty():
++			continue
++		n += 1
++		worst = maxf(worst, absf(p["at"].y - hit["position"].y))
++		by_eye = maxf(by_eye, absf(t.sample_height(p["at"].x, p["at"].z) - hit["position"].y))
++	print("MEASURE %d places: %.3f m off the sand at most (sample_height %.2f m)" % [n, worst, by_eye])
++	_check(n > 200 and worst < 0.03, "people hover or sink: %.2f m off the sand" % worst)
++	var moved := 0
++	var off := 0.0
++	for seat: Dictionary in deco._seated:
++		if seat["asset"] == "beach_lounger" and seat.has("now"):
++			moved += 1
++			off = maxf(off, absf((seat["now"] as Transform3D).origin.y + 0.02 - t.drawn_height(seat["at"].x, seat["at"].z)))
++	_check(moved == 0 and not ResourceLoader.exists("res://assets/coastal_models/coastal/Lounger.glb") or moved >= 20 and off < 0.01, "%d loungers follow the sand, %.2f m off it" % [moved, off])
++	world.queue_free()
+diff --git a/tests/beach_life_audit.tscn b/tests/beach_life_audit.tscn
+new file mode 100644
+index 0000000..f12d0ac
+--- /dev/null
++++ b/tests/beach_life_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://tests/beach_life_audit.gd" id="1"]
++
++[node name="BeachLifeAudit" type="Node3D"]
++script = ExtResource("1")

@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 17, 2026-12-23 09:50Z (**new: A4, the light cars once more, after the voices' first take. SND-A1 is done, thank you**). **Order now:** 1. D3, D2 and D6 are done, thank you; AUD1 passed too. The DX12 session has no job now; the next is the city batch's Low run (C2), after Will's yes to the pictures. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. Later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
+Lead dev's file. Version 18, 2026-12-23 10:20Z (**new: A4, the light cars once more, after the voices' first take. SND-A1 is done, thank you**). **Order now:** 1. D3, D2 and D6 are done, thank you; AUD1 passed too. The DX12 session has no job now; the next is the city batch's Low run (C2), after Will's yes to the pictures. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. Later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
 **New: every speed run uses full traffic.** Until now `fps_gate` used Will's own traffic setting, 5%, which is one car. The newest `tests/fps_gate.gd` on `main` forces 100% and prints the number of cars at each spot; take it from there for D6. His settings file is never touched.
 The light cars were made again since D3 started (T1 is new, with T2 and T4): what you measured counts for the drawing jobs, not for the looks.
 Older notes: (**D6 is the first two things that go into the game, with Will's yes. SND-D and V2 are for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
@@ -39,7 +39,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 |---|---|---|---|---|
 | D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
 | TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
-| D7 | DX12 session | **Waits for two things: Will's yes to the pictures of the three areas, and the file `B2-city.patch` on `main`.** The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
+| D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the voices to finish.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
 | D6 | DX12 session | **Done 09:37Z, passed.** Both are on `main` | done | he said yes |
 | A4 | PC agent | The light copies of Will's cars again, with the newest maker. After V1's first take | about 10 min, keeps the processor busy, not timed | no, it only reads the game folder |
@@ -132,13 +132,28 @@ Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft
 
 ### D7. The city batch, before it goes on `main` (DX12 session, waits)
 
-Don't start before the lead dev writes "D7 go" in the line at the top. Batch 2 is one file this time, `docs/superpowers/patches/B2-city.patch`: walls, shop fronts, Manhattan, South Beach, Palm Beach, brighter lamps, wet kerbs, whole shop fronts at any distance.
+**Don't start before the lead dev writes "D7 go" in the line at the top.** Batch 2 is one file this time, `docs/superpowers/patches/B2-city.patch`: walls and shop fronts, Manhattan, South Beach, Palm Beach, fire escapes and clay roofs, brighter lamps, wet kerbs, shop fronts whole at any distance, the better button at shop counters, walkers who don't run back through traffic. Only the throwaway copy, never the game folder.
 
-1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file. The new art files are in Drive, `Neon-theft-auto-reviews\B2-art\`; the list of what goes where comes with "D7 go". Import once.
-2. `.\tools\check.cmd -Area city,graphics` and `-Scene res://tests/coastal_models_audit.tscn`.
-3. **One Low run, calm,** nothing else on the machine: `fps_gate` as in D6, full traffic. Pass: 58 or more on average, 20 ms or less for the slowest 5%, all four spots. Also write down picture memory and all memory.
-4. **Pictures, Low and Medium,** real art: `close_road` and the bank at 1 PM and 9:30 PM (the bank's front must be whole from across the street), and each of the three areas at the spots the lead dev adds with "D7 go", at 1 PM, 6:18 PM and 9:30 PM. One wet kerb at night.
-5. One minute by hand: drive from Downtown to South Beach on Low. Say if a wall flickers, a piece pops in close by, or the game stutters. In the Corner Market, with the pad if one is connected: at the counter's shop side the button must offer browsing, at the till the robbery (INT1).
+1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file.
+2. Seven art files from `docs/superpowers/patches/art/b2/` in `origin/main` (pictures: `git show` through `cmd /c`, never PowerShell's own `>`):
+
+| File there | Goes to, in the throwaway copy |
+|---|---|
+| `shop_boards.png`, `shop_letters.png`, `blade_signs.png` | `assets\textures\signs\` |
+| `city_bits.glb` | `assets\props_world\` |
+| `city_bits_albedo.png`, `city_bits_normal.png`, `city_bits_orm.png` | `assets\textures\city_bits\`, named `albedo.png`, `normal.png`, `orm.png` |
+
+   Import once. The `.import` files come with the patch and must stay as they are.
+3. `.\tools\check.cmd -Area city,graphics`, then `-Scene` for `coastal_models_audit`, `interact_button_audit`, `pedestrian_crossing_audit`.
+4. **One Low run, calm,** nothing else on the machine: `fps_gate` as in D6, full traffic. Pass: 58 or more on average, 20 ms or less for the slowest 5%, all four spots. Write down picture memory and all memory too, and any frame over 33 ms.
+5. **Pictures** with the real art, on Low and on Medium, with `tests/look_shot.tscn`. Set `$env:SNAP_DIR`, `$env:LOOK_QUALITY` and this, for each hour 13.0, 18.3 and 21.5 (write the hour where HH stands):
+
+```
+$env:LOOK_SHOTS = "midtown|-86.5,1.7,-368.5|-76.2,7,-387.9|66|HH|clear|0;midtown_2|1.7,1.7,-464.5|16,8,-448|66|HH|clear|0;downtown|33,1.7,-9.5|52,12,-18|66|HH|clear|0;downtown_2|-38,1.7,98.5|-58,9,99|66|HH|clear|0;palm_beach|-597,1.7,-49|-609,3.6,-37|66|HH|clear|0;south_beach|487,1.7,445|475,5.5,458|66|HH|clear|0;south_beach_2|476,1.7,524|467,6,536|66|HH|clear|0"
+```
+
+   If a wall fills a picture, step back and take it again. Then the bank from across the street with `look_review` (`close_road` at 1 PM and 9:30 PM): its front must be whole. And one wet kerb at 9:30 PM.
+6. Two minutes by hand on Low: drive from Downtown to South Beach. Say if a wall flickers, a piece pops in close by, or the game stutters. Then the Corner Market, with the pad if one is connected: on the shop side of the counter the button must offer browsing, at the till the robbery.
 
 Proof: the `FPS_GATE` lines, the test results, the pictures in `Neon-theft-auto-reviews\D7\`. Then "D7 passed" or what failed. The lead dev puts it on `main`.
 

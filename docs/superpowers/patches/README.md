@@ -1,6 +1,6 @@
 # Patches waiting to go into the game
 
-Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-23 10:14Z. The waiting patches apply together in the order of the batches (`look-plan/work/lead/stack.sh`) and run as one game, except S6, which needs the finished S4b, and FISH1, which came in after that run.
+Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-23 10:25Z. **Batch 2 is packed as one file, `B2-city.patch`** (INT1, W1, S1d, S3, S4, S1b, S4b, S6 and the import settings of its pictures; art in `art/b2/`). Every cloud test passes with it. It waits for Will's yes to the pictures of the three areas and one Low run (PC job D7). The others apply on top, in the order of `look-plan/work/lead/stack.sh`.
 
 | Patch | What the player sees | Own tests | Will saw a picture | Low run on his PC |
 |---|---|---|---|---|
@@ -18,7 +18,8 @@ Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-
 | T5 | A real burnout: gas and brake together, smoke, and tyres that spin a moment when you let go. Every other start as before | its own test passes (its builder); read by the lead dev | he drives it first | batch 7 |
 | UI3 | Funny names for all 35 cars, bikes, boats and planes, with a line under each | pass; read by the lead dev | this morning | batch 5 |
 | SWIM1 | The player swims with recorded strokes: treading, breaststroke, crawl, a climb out of the water (1.15 s instead of about 0.3) | pass; read by the lead dev | picture still to come | batch 7 |
-| S6 | Water tanks, fire escapes, Deco fins, arches, clay roofs | waits for S4b | this morning | with batch 2 |
+| S4b, S6 | Manhattan, South Beach, Palm Beach: walls, shop fronts, paving; water tanks, fire escapes, Deco fins, arches, clay roofs | pass, together too | this morning | with batch 2 |
+| SIGN2, SND7, BEACH1 | New shop names on the map and in messages; swimming strokes heard; people who act like they're at the beach | new, not read yet by the lead dev | no | their batches |
 | FISH1 | Fishing at the jetty | new, not read yet | no | after BOAT1 |
 | SIGN1 | 22 shop signs, 22 road signs, 24 billboards (paper, old paper, digital) | pass alone; read by the lead dev | this morning | batch 5 |
 | BOAT1 | Knot My Boat at the jetty | pass alone; read by the lead dev | he has it, his answer decides | batch 8 |
