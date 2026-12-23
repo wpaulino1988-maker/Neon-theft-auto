@@ -2,6 +2,13 @@
 
 The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
 
+## PC agent (look and sound plan), read this first (2026-12-23)
+
+- **Your job list is [docs/PC_JOBS.md](docs/PC_JOBS.md).** Do P1, then P2, then wait for the main chat to hand you the next one. It goes ahead of your first message where they differ.
+- P1 to P5 only look and measure: no code, art, import or settings changes. Nothing in the look changes until Will approves the plan.
+- **Results go to `C:\Dev\nta-look\<job>\` and a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. Never into `Neon-theft-auto-assets`, even though your first message says so:** `sync_assets Pull` would copy the pictures into the game.
+- **Will's model maker may have unsaved work in this folder (Edge of the World waterfall).** Never stash, reset, clean, switch branch or pull over it. If `git status` shows changes, read these files without touching the folder: `git fetch`, then `git show origin/main:HANDOFF.md` and `git show origin/main:docs/PC_JOBS.md`.
+
 ## Resume here: Look-and-play pass (2026-12-22, on main)
 
 - **What changed (7 areas, no new features, handling/police difficulty frozen, approved South Beach sand & Service Bay wall untouched):**
