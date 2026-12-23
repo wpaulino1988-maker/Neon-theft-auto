@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 1, 2026-12-23 07:25Z. In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent, handed out one at a time by the main chat, in this order. Each job stands on its own.
+Lead dev's file. Version 2, 2026-12-23 07:35Z. In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), handed out one at a time by the main chat, in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -9,6 +9,7 @@ Jobs P1 to P5 only look and measure, so they may run before Will approves the pl
 - **Will's model maker (another AI tool) is at work on the Edge of the World waterfall and may have unsaved changes in this folder.** Never stash, reset, switch branch, clean or overwrite. Run `git status -sb` and `git log -1 --oneline` first and write both down. Pull only when the folder has no changes and the maker isn't running; otherwise measure what is there and say so.
 - One Godot at a time, no Godot editor open, laptop on its charger, nothing heavy running. If the maker is running Godot or Blender, don't take timings: tell the main chat and do a job that needs no timing.
 - Never close Will's programs. Ask him.
+- Python 3.15.3 works only by its full path (under `AppData\Roaming\uv\python`); Pillow and ffmpeg are not installed. Make the .jpg copies with PowerShell's System.Drawing or with Godot, and install nothing.
 - Use the `.cmd` tools. Set the engine first: `$env:GODOT = (Resolve-Path '.\.godot\bin\Godot_v4.7.2-stable_win64_console.exe').Path`
 - P1 to P5 change nothing: no commits, no imports, no settings, no asset files. If a run touches `assets\*.import`, put only those files back with `git checkout -- <that file>`, after checking the maker didn't change them.
 - Results go in `C:\Dev\nta-look\<job>\`, then a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. **Not** into `Neon-theft-auto-assets`: `sync_assets Pull` would copy pictures from there into the game.
@@ -74,9 +75,9 @@ $env:LOOK_SHOTS = $shots -join ';'
 
 Proof: `LOOK_REVIEW PASS` four times and `LOOK_SHOT PASS` twice, all PNGs present, `review.json` and `run.log` copied too. If a close-up looks at the inside of a wall, keep it, say which, and move the eye 3 m towards the road for one extra picture named `<name>_b`.
 
-### P3. Speed today
+### P3. Speed today (owner: "Game quality with DX12 fix")
 
-Close-ups cost nothing here; numbers do, so the PC must be quiet. Run each of the first three twice, alternating.
+The PC must be quiet: no other Godot or Blender, and the PC agent waits until this is done. Run each of the first three twice, alternating.
 
 1. `.\tools\fps_gate.cmd -Quality low`
 2. `.\tools\fps_gate.cmd -Quality medium`

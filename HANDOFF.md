@@ -4,7 +4,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## PC agent (look and sound plan), read this first (2026-12-23)
 
-- **Your job list is [docs/PC_JOBS.md](docs/PC_JOBS.md).** Do P1, then P2, then wait for the main chat to hand you the next one. It goes ahead of your first message where they differ.
+- **Your job list is [docs/PC_JOBS.md](docs/PC_JOBS.md).** Do P1, then P2, then wait for the main chat to hand you the next one (P3 belongs to "Game quality with DX12 fix"). It goes ahead of your first message where they differ.
 - P1 to P5 only look and measure: no code, art, import or settings changes. Nothing in the look changes until Will approves the plan.
 - **Results go to `C:\Dev\nta-look\<job>\` and a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. Never into `Neon-theft-auto-assets`, even though your first message says so:** `sync_assets Pull` would copy the pictures into the game.
 - **Will's model maker may have unsaved work in this folder (Edge of the World waterfall).** Never stash, reset, clean, switch branch or pull over it. If `git status` shows changes, read these files without touching the folder: `git fetch`, then `git show origin/main:HANDOFF.md` and `git show origin/main:docs/PC_JOBS.md`.
@@ -152,14 +152,27 @@ The one status note. It assumes you know nothing about the project. Read it top 
      - **PC confirmed both at 6a39dce (Medium, same views): the sand reads as pale dry sand and the Service Bay wall as painted metal. Will, 2026-12-22: "both look good". Leave them as they are.**
 5. Tonight Will judges: night brightness, the police getaway, crouch, bike turn-in (lead dev's pick: leave it).
 
-## 0. Who's working on what (2026-12-22)
+## 0. Who's working on what (2026-12-23)
 
-- **PC session (Will's PC, from 2026-12-22 evening; Will: "move one of the agents like leaddev to the PC now that I'm home"):** how vehicles drive (steering, grip, braking, reversing, bikes, pad input), the driving camera, the boats (the 10 m speedboat included), `core/demo/` and the demo's look. Tuning with Will in the real window; the feel numbers are listed under "Resume here (lead dev)".
-- **Lead dev (cloud), support only:** pulls each PC push, runs the checks that cover it plus the demo checks, and reports only what broke. Doesn't edit the files above; anything it would fix there goes in section 8 for the PC session.
-- **NPC agent (cloud):** demo gameplay tests (getting wanted, the chase on the route, the ways out) and any police fix they need; then the road surface (gaps, steps, seams, bad junctions, props in the road), including the Lookout forecourt bank steps and the big gaps listed in section 8. Road faults found by others go in section 8 with coordinates.
-- **PC session, also:** the speedboat model (`assets/vehicles/boats/speedboat/body.glb`, not in Git), the walker art (crouch, phone, bench, umbrella) and the look rechecks. Night brightness, the police getaway and crouch are Will's to judge tonight.
+One worker per area. Nobody edits a file in another worker's row, not even for a small fix: write it in section 8 and its owner takes it.
 
-Rules: one owner for each job. Pull and read this list before starting anything. A bug found in someone else's area goes to its owner, not fixed by you. New jobs are given out by the coordinating chat, which updates the owners here. Each session removes its own line when done.
+| Worker | Where | Its area now | Files only it edits |
+| --- | --- | --- | --- |
+| Will's model maker | PC | The Edge of the World waterfall (Will, 2:10 AM: "That's it") | `modules/edge/`, `core/world/edge_*.gd`, `shaders/edge_waterfall.gdshader`, `assets/props_world/edge_set/` |
+| "Game quality with DX12 fix" | PC | Finish and push its open edits (tree leaves, wet roads, police loading, two tests), then owner of speed: P3 in docs/PC_JOBS.md and where Downtown's time goes on Medium | The six files it has open (`git status` shows them), `tests/fps_gate.gd`, `tools/fps_*`, `modules/vfx/shader_prewarmer.gd` |
+| PC agent | PC | Looks only: P1, P2, P4, P5 in docs/PC_JOBS.md. No code, art or settings | none |
+| Lead dev (cloud) | cloud | The look and sound plan, the job lists, this table | `docs/PC_JOBS.md`, `docs/superpowers/plans/2026-12-23-look-and-sound.md`, sections 0 and 7 of this file |
+| Models, Textures and lighting, Sound helpers | cloud | Lists for the plan. Nothing on `main` except the sound list and sound tools, by the Sound helper | `docs/SOUND_LIST.md`, `tools/install_*audio.py` (Sound) |
+| Older lead dev, NPC agent, older PC session | idle | Nothing until the main chat hands it out | none |
+
+**Three workers share `C:\Dev\Neon-theft-auto`, so:**
+
+- Commit your own files by name (`git add -- <file>`). Never `git add -A`, `git commit -a`, stash, reset, clean, or `git checkout` on a file that isn't yours.
+- Pull only when `git status` is clean. Otherwise `git fetch` and read with `git show origin/main:<file>`.
+- One Godot at a time. Say in your chat before a speed test starts and when it ends; nobody else runs Godot or Blender in between.
+- New look or art work waits for Will's yes to the look and sound plan.
+
+Rules: pull and read this table before starting anything. A bug found in someone else's area goes to its owner. New jobs are given out by the main chat, which tells the lead dev, who updates this table.
 
 ## 1. Orientation
 
