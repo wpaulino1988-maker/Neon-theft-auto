@@ -1,0 +1,448 @@
+diff --git a/core/vehicles/car_spec_and_mod_helper.gd b/core/vehicles/car_spec_and_mod_helper.gd
+index ae82a78..58c3783 100644
+--- a/core/vehicles/car_spec_and_mod_helper.gd
++++ b/core/vehicles/car_spec_and_mod_helper.gd
+@@ -377,7 +377,7 @@ static func apply_mod_state(car: CarVehicle, state: Dictionary) -> void:
+ 		if new_hex != car.paint_hex or force_paint:
+ 			car.paint_hex = new_hex
+ 			car.custom_painted = true
+-			apply_paint_tint(car._visual, car.paint_hex)
++			paint_car(car, car.paint_hex)
+ 	if state.has("wheel_pack_id"):
+ 		car.wheel_pack_id = str(state["wheel_pack_id"])
+ 	if state.has("wheel_pack_glb"):
+@@ -423,10 +423,42 @@ static func apply_mod_state(car: CarVehicle, state: Dictionary) -> void:
+ 	sync_underglow(car)
+ 
+ 
+-static func apply_paint_tint(visual: Node3D, hex_val: int) -> void:
++## The materials that are a car's paint, by name, so a new colour leaves chrome, lamps and rims
++## alone. A car that isn't here is painted the old way: everything solid that isn't dark.
++const PAINT_MATERIALS := {
++	"audi_r8_v10": ["Car Paint"],
++	"bmw_e34": ["body_paint"],
++	"bmw_e36_m3": ["CarPaint"],
++	"lamborghini_countach": ["Material.012"],
++	"mclaren_f1_1993": ["McLaren_F1_1993_By_Alex_Ka.002"],
++	"porsche_911_930": ["paint"],
++	"porsche_911_carrera_4s": ["paint"],
++	"toyota_ae86": ["Primary"],
++	"toyota_celica": ["Paint", "Car_Paint"],
++}
++
++## Rims that come in the car's own paint.
++const RIM_MATERIALS := {"audi_r8_v10": ["Car Paint.001"]}
++
++## The whole car in a new colour: its body, and its rims where they are painted like it.
++static func paint_car(car: CarVehicle, hex_val: int) -> void:
++	apply_paint_tint(car._visual, hex_val, car.model_id)
++	if RIM_MATERIALS.has(car.model_id):
++		for w: Wheel in [car.front_left_wheel, car.front_right_wheel, car.rear_left_wheel, car.rear_right_wheel]:
++			if w != null:
++				_tint(w.wheel_node, hex_val, RIM_MATERIALS[car.model_id])
++
++
++static func apply_paint_tint(visual: Node3D, hex_val: int, model_id := "") -> void:
++	_tint(visual, hex_val, PAINT_MATERIALS.get(model_id, []))
++
++
++## With no names: everything solid that isn't dark.
++static func _tint(visual: Node3D, hex_val: int, names: Array) -> void:
+ 	if visual == null:
+ 		return
+ 	var col := Build.hex(hex_val)
++	var painted := {} # material before: the same in the new colour, so parts that shared one still do
+ 	for ch: Node in visual.find_children("*", "MeshInstance3D", true, false):
+ 		var mi := ch as MeshInstance3D
+ 		if mi.mesh == null:
+@@ -435,13 +467,18 @@ static func apply_paint_tint(visual: Node3D, hex_val: int) -> void:
+ 			var mat := mi.get_active_material(surf_idx)
+ 			if mat is StandardMaterial3D:
+ 				var sm := mat as StandardMaterial3D
+-				if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+-					continue
+-				if sm.albedo_color.get_luminance() < 0.14:
++				if names.is_empty():
++					if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
++						continue
++					if sm.albedo_color.get_luminance() < 0.14:
++						continue
++				elif not sm.resource_name in names:
+ 					continue
+-				var dup := sm.duplicate() as StandardMaterial3D
+-				dup.albedo_color = col
+-				mi.set_surface_override_material(surf_idx, dup)
++				if not painted.has(sm):
++					var dup := sm.duplicate() as StandardMaterial3D
++					dup.albedo_color = col
++					painted[sm] = dup
++				mi.set_surface_override_material(surf_idx, painted[sm])
+ 
+ 
+ static func sync_underglow(car: CarVehicle) -> void:
+diff --git a/core/vehicles/car_vehicle.gd b/core/vehicles/car_vehicle.gd
+index 964d6b5..0f2abfd 100644
+--- a/core/vehicles/car_vehicle.gd
++++ b/core/vehicles/car_vehicle.gd
+@@ -429,7 +429,7 @@ func apply_mod_state(state: Dictionary) -> void:
+ 	CarSpecAndModHelper.apply_mod_state(self, state)
+ 
+ func _apply_paint_tint(hex_val: int) -> void:
+-	CarSpecAndModHelper.apply_paint_tint(_visual, hex_val)
++	CarSpecAndModHelper.paint_car(self, hex_val)
+ 
+ func _sync_underglow() -> void:
+ 	CarSpecAndModHelper.sync_underglow(self)
+diff --git a/core/vehicles/traffic_car_library.gd b/core/vehicles/traffic_car_library.gd
+index 6d91191..baa4a4c 100644
+--- a/core/vehicles/traffic_car_library.gd
++++ b/core/vehicles/traffic_car_library.gd
+@@ -19,6 +19,8 @@ const WARM_IDLE_S := 10.0
+ const KEEP_OUT: Array[String] = ["toyota_hilux", "bmw_m3_e30", "tesla_model_3", "mercedes_maybach_2022"]
+ ## These keep the colours in their picture.
+ const OWN_COLOURS: Array[String] = ["town_bus", "gmc_motorhome"]
++## The full model's paint is a picture in this colour, so the light copy is never another one.
++const OWN_PAINT: Array[String] = ["oldsmobile_cutlass_71"]
+ ## The paint each full model comes with, for pictures side by side.
+ const FACTORY_PAINT := {"bmw_e34": 0x000000, "bmw_e36_m3": 0xffffff, "oldsmobile_cutlass_71": 0x29496e, "porsche_911_carrera_4s": 0xa7a7a7}
+ 
+@@ -85,8 +87,17 @@ static func build_wheel(model_id: String, slot: Variant, face_plus_x: bool) -> N
+ 	return hub
+ 
+ 
++## The colour this car really wears on the street when it is given this one.
++static func street_paint(model_id: String, paint_hex: int) -> int:
++	return int(FACTORY_PAINT[model_id]) if model_id in OWN_PAINT else paint_hex
++
++
++static func takes_paint(model_id: String) -> bool:
++	return not (model_id in OWN_PAINT or model_id in OWN_COLOURS)
++
++
+ static func set_paint(visual: Node3D, model_id: String, paint_hex: int) -> void:
+-	var col := Build.hex(paint_hex).srgb_to_linear() # a per-car shader value isn't converted for us
++	var col := Build.hex(street_paint(model_id, paint_hex)).srgb_to_linear() # a per-car shader value isn't converted for us
+ 	for m in _meshes(visual):
+ 		m.set_instance_shader_parameter(&"paint", Vector3(col.r, col.g, col.b))
+ 		m.set_instance_shader_parameter(&"has_paint", 0.0 if model_id in OWN_COLOURS else 1.0)
+diff --git a/core/vehicles/vehicle_spawner.gd b/core/vehicles/vehicle_spawner.gd
+index 8bf40bb..4f1baab 100644
+--- a/core/vehicles/vehicle_spawner.gd
++++ b/core/vehicles/vehicle_spawner.gd
+@@ -164,10 +164,14 @@ static func convert_agent_to_car(src: Node3D, actor: Node3D, dname: String, mid:
+ 	car.display_name = dname
+ 	car.model_id = mid
+ 	car.style = style_s
+-	if paint >= 0:
++	# A light copy wore this colour on the street, so the full model gets it too.
++	var wore_it: bool = src.get("_light_copy") == true and TrafficCarLibrary.takes_paint(mid)
++	if paint >= 0 and (wore_it or src.get("_light_copy") != true):
+ 		car.paint_hex = paint
+ 	car.set_meta("carjacked_temp", true)
+ 	target_parent.add_child(car)
++	if paint >= 0 and wore_it:
++		car._apply_paint_tint(paint)
+ 	car.global_transform = tf * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+ 	car.linear_velocity = Vector3.ZERO
+ 	car.angular_velocity = Vector3.ZERO
+diff --git a/modules/traffic/traffic_director.gd b/modules/traffic/traffic_director.gd
+index 6ebf4ee..ed86506 100644
+--- a/modules/traffic/traffic_director.gd
++++ b/modules/traffic/traffic_director.gd
+@@ -25,7 +25,11 @@ const MODEL_POOL: Array[String] = [
+ 	"mclaren_f1_1993", "porsche_911_930",
+ ]
+ const STYLES: Array[String] = ["sedan", "coupe", "sports"]
+-const PAINTS: Array[int] = [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0x475569, 0xe2e8f0, 0x7c3aed, 0x0f172a]
++## Paint and how many cars in a hundred wear it, close to a real American street.
++const PAINTS := {
++	0xe4e5e6: 25, 0x0d0e11: 20, 0x4a4e54: 18, 0xa6aaaf: 12, # white, black, grey, silver
++	0x1d3c78: 9, 0x9c1a1c: 8, 0xb3a386: 3, 0x23482f: 3, 0xc2551b: 2, # blue, red, beige, green, orange
++}
+ ## Sprint 07 time-based density: share of the traffic setting that drives at full night
+ ## (pedestrians use 0.45). Day and dusk blend by WorldAtmosphere.get_world_night().
+ const NIGHT_TRAFFIC_DENSITY := 0.55
+@@ -104,6 +108,15 @@ static func classify_traffic_entry(entry: Dictionary) -> String:
+ 		return "exotic"
+ 	return "passenger"
+ 
++## The paint of the i-th car. Any hundred in a row hold every colour's share, and two in a row differ.
++static func street_colour(i: int) -> int:
++	var left := posmod(i * 37, 100)
++	for hex: int in PAINTS:
++		left -= int(PAINTS[hex])
++		if left < 0:
++			return hex
++	return 0xe4e5e6
++
+ static func _style_for_category(tcat: String, idx: int) -> String:
+ 	if tcat == "exotic":
+ 		return "sports"
+@@ -241,7 +254,7 @@ func _create_agent() -> Node:
+ 		agent.model_id = MODEL_POOL[_factory_idx % MODEL_POOL.size()]
+ 		agent.style = STYLES[_factory_idx % STYLES.size()]
+ 		agent.display_name = "Traffic " + agent.style.capitalize()
+-	agent.paint_hex = PAINTS[_factory_idx % PAINTS.size()]
++	agent.paint_hex = TrafficDirector.street_colour(_factory_idx)
+ 	agent._pooled = true
+ 	agent.set("ray_phase_offset", float(_factory_idx % 6) * (0.1 / 6.0))
+ 	_factory_idx += 1
+diff --git a/tests/car_paint_audit.gd b/tests/car_paint_audit.gd
+new file mode 100644
+index 0000000..efc49f9
+--- /dev/null
++++ b/tests/car_paint_audit.gd
+@@ -0,0 +1,212 @@
++extends Node3D
++## A car keeps its colour when you get in: the full model takes the paint its light copy wore on the
++## street, on its paint and nowhere else. Runs without art; with the art it also checks that every
++## name in the paint table is really in that car's model. Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 21
++const RED := 0xdc2626
++const BLACK := 0x101216
++
++var _failures := 0
++var _checks := 0
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	_check_tint()
++	_check_street_paint()
++	await _check_stolen()
++	_check_table()
++	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
++	print("CAR_PAINT_AUDIT: %d checks, %d failures" % [_checks, _failures])
++	await get_tree().process_frame
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++## Only the paint changes: not the chrome, the tyres, the lamps or the glass.
++func _check_tint() -> void:
++	var car := _body("bmw_e34", Color.BLACK)
++	CarSpecAndModHelper.apply_paint_tint(car, RED, "bmw_e34")
++	_check(_colour(car, 0).is_equal_approx(Build.hex(RED)) and _colour(car, 4).is_equal_approx(Build.hex(RED)), "a black car can be painted red")
++	_check(_colour(car, 1) == Color.SILVER and _colour(car, 2) == Color(0.9, 0.2, 0.2), "chrome and tail lamps keep their colour")
++	_check(car.get_child(0).get_child(0).get_active_material(0) == car.get_child(0).get_child(1).get_active_material(0), "all its paint shares one material")
++	CarSpecAndModHelper.apply_paint_tint(car, BLACK, "bmw_e34")
++	CarSpecAndModHelper.apply_paint_tint(car, 0xe7e7e7, "bmw_e34")
++	_check(_colour(car, 0).is_equal_approx(Build.hex(0xe7e7e7)), "and be painted again, after black too")
++	car.free()
++	var other := _body("no_such_car", Color.WHITE)
++	CarSpecAndModHelper.apply_paint_tint(other, RED, "no_such_car")
++	_check(_colour(other, 0).is_equal_approx(Build.hex(RED)) and _colour(other, 1).is_equal_approx(Build.hex(RED)), "a car that isn't in the table is painted as before")
++	other.free()
++
++
++## What the street gives each car.
++func _check_street_paint() -> void:
++	_check(TrafficCarLibrary.street_paint("bmw_e34", RED) == RED, "most cars come in any colour")
++	_check(TrafficCarLibrary.street_paint("oldsmobile_cutlass_71", RED) == TrafficCarLibrary.FACTORY_PAINT["oldsmobile_cutlass_71"], "the Cutlass's paint is a picture: it stays blue")
++	var count := {}
++	for i in 2000:
++		var hex := TrafficDirector.street_colour(i)
++		count[hex] = int(count.get(hex, 0)) + 1
++	var plain := 0
++	for hex: int in count:
++		var c := Build.hex(hex)
++		if maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < 0.12:
++			plain += count[hex]
++	_check(count.size() >= 9, "nine colours or more on the street, got %d" % count.size())
++	_check(absf(plain / 2000.0 - 0.75) < 0.03, "three in four are white, black, grey or silver, as on a real street (%.0f%%)" % (plain / 20.0))
++	var alike := 0
++	for i in 2000:
++		alike += 1 if TrafficDirector.street_colour(i) == TrafficDirector.street_colour(i + 1) else 0
++	_check(alike < 500, "neighbours seldom match (%d of 2000)" % alike)
++
++
++## Getting into a traffic car: the car you drive has the colour you saw.
++func _check_stolen() -> void:
++	var pic := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
++	var box := BoxMesh.new()
++	for id: String in ["bmw_e34", "town_bus", "oldsmobile_cutlass_71"]:
++		var had := TrafficCarLibrary.has(id)
++		if not had:
++			TrafficCarLibrary.register_for_test(id, box, box, pic, pic)
++		var car := await _steal(id, RED)
++		if id == "bmw_e34":
++			_check(car != null and car.paint_hex == RED, "the stolen car knows its colour")
++			_check(car != null and not car.custom_painted, "but doesn't count as a custom paint job, which walkers admire")
++			_check(car != null and _wears(car, RED), "its full model wears it")
++			if car != null:
++				car.take_damage(10000.0)
++				car.repair_full()
++				_check(_wears(car, RED), "and still does after a wreck and a repair")
++		else:
++			_check(car != null and car.paint_hex != RED, "%s keeps the colours in its picture, also when saved" % id)
++		if car != null:
++			car.queue_free()
++		if not had:
++			TrafficCarLibrary.forget_for_test(id)
++	# The Audi's rims are in the car's own paint.
++	var had_r8 := TrafficCarLibrary.has("audi_r8_v10")
++	if not had_r8:
++		TrafficCarLibrary.register_for_test("audi_r8_v10", box, box, pic, pic)
++	var r8 := await _steal("audi_r8_v10", RED)
++	var rims := 0
++	var red_rims := 0
++	for w: Node in r8.find_children("*", "RayCast3D", true, false):
++		for m: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
++			for s in m.mesh.get_surface_count():
++				var mat := m.get_active_material(s) as BaseMaterial3D
++				if mat != null and mat.resource_name == "Car Paint.001":
++					rims += 1
++					red_rims += 1 if mat.albedo_color.is_equal_approx(Build.hex(RED)) else 0
++	print("Audi rims here: %d" % rims)
++	_check(red_rims == rims, "the Audi's rims change with its paint (%d of %d)" % [red_rims, rims])
++	r8.queue_free()
++	if not had_r8:
++		TrafficCarLibrary.forget_for_test("audi_r8_v10")
++	TrafficCarLibrary.enabled = false
++	var old := await _steal("bmw_e34", RED)
++	_check(old != null and (old.get_node_or_null("BodyVisual") == null or not _wears(old, RED)), "a traffic car that wore the full model keeps that model's own paint")
++	if old != null:
++		old.queue_free()
++	TrafficCarLibrary.enabled = true
++
++
++func _steal(id: String, hex: int) -> CarVehicle:
++	var agent := TrafficAgent3D.new()
++	agent.model_id = id
++	agent.paint_hex = hex
++	add_child(agent)
++	agent.set_physics_process(false)
++	var before := get_children()
++	VehicleSpawner.convert_agent_to_car(agent, null, "Test", id, "sedan", hex, 0)
++	await get_tree().process_frame
++	agent.queue_free()
++	for n in get_children():
++		if n is CarVehicle and not n in before:
++			(n as CarVehicle).freeze = true
++			return n as CarVehicle
++	return null
++
++
++## Every painted name in the table is in the model, where the model is here.
++func _check_table() -> void:
++	var bad := PackedStringArray()
++	var seen := 0
++	for id: String in CarSpecAndModHelper.PAINT_MATERIALS:
++		var glb := str(VehicleVisuals.load_vehicle_entry(id).get("body_glb", ""))
++		if glb == "" or not FileAccess.file_exists(glb): # its import record is in Git, the model isn't
++			continue
++		seen += 1
++		var body := (load(glb) as PackedScene).instantiate()
++		var names := {}
++		for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
++			for s in m.mesh.get_surface_count():
++				var mat := m.get_active_material(s)
++				if mat != null:
++					names[mat.resource_name] = true
++		body.free()
++		for want: String in CarSpecAndModHelper.PAINT_MATERIALS[id]:
++			if not names.has(want):
++				bad.append("%s has no '%s'" % [id, want])
++	print("car models here: %d of %d" % [seen, CarSpecAndModHelper.PAINT_MATERIALS.size()])
++	_check(bad.is_empty(), "paint names: %s" % "; ".join(bad))
++	var without := PackedStringArray()
++	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
++		var id := str(entry.get("id", ""))
++		if TrafficDirector.classify_traffic_entry(entry) == "" or id in TrafficCarLibrary.OWN_COLOURS or TrafficCarLibrary.street_paint(id, RED) != RED:
++			continue
++		if not CarSpecAndModHelper.PAINT_MATERIALS.has(id):
++			without.append(id)
++	_check(without.is_empty(), "traffic cars without paint names: %s" % ", ".join(without))
++
++
++func _wears(car: CarVehicle, hex: int) -> bool:
++	var body := car.get_node_or_null("BodyVisual") as Node3D
++	if body == null:
++		return car.paint_hex == hex # built in code with its colour
++	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
++		for s in m.mesh.get_surface_count():
++			var mat := m.get_active_material(s) as BaseMaterial3D
++			if mat != null and mat.albedo_color.is_equal_approx(Build.hex(hex)):
++				return true
++	return false
++
++
++## A made up car: paint, chrome, a tail lamp, a tyre, and paint again on another part.
++func _body(id: String, paint: Color) -> Node3D:
++	var root := Node3D.new()
++	var holder := Node3D.new()
++	root.add_child(holder)
++	var name_of_paint: String = CarSpecAndModHelper.PAINT_MATERIALS[id][0] if CarSpecAndModHelper.PAINT_MATERIALS.has(id) else "whatever"
++	var skin := _mat(name_of_paint, paint)
++	var parts: Array[Array] = [[skin, _mat("chrome", Color.SILVER)], [skin]]
++	parts[0].append(_mat("tail_lamp", Color(0.9, 0.2, 0.2)))
++	parts[0].append(_mat("tyre", Color(0.05, 0.05, 0.05)))
++	for mats: Array in parts:
++		var mesh := ArrayMesh.new()
++		for mat: Material in mats:
++			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
++			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
++		var m := MeshInstance3D.new()
++		m.mesh = mesh
++		holder.add_child(m)
++	return root
++
++
++func _mat(title: String, col: Color) -> StandardMaterial3D:
++	var m := StandardMaterial3D.new()
++	m.resource_name = title
++	m.albedo_color = col
++	return m
++
++
++## Surfaces 0 to 3 are the first part's, 4 is the second part's paint.
++func _colour(root: Node3D, surface: int) -> Color:
++	var m := root.get_child(0).get_child(1 if surface == 4 else 0) as MeshInstance3D
++	return (m.get_active_material(surface % 4) as BaseMaterial3D).albedo_color
+diff --git a/tests/car_paint_audit.gd.uid b/tests/car_paint_audit.gd.uid
+new file mode 100644
+index 0000000..7a41596
+--- /dev/null
++++ b/tests/car_paint_audit.gd.uid
+@@ -0,0 +1 @@
++uid://hut27a6ffng4
+diff --git a/tests/car_paint_audit.tscn b/tests/car_paint_audit.tscn
+new file mode 100644
+index 0000000..bf77c50
+--- /dev/null
++++ b/tests/car_paint_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/car_paint_audit.gd" id="1"]
++
++[node name="CarPaintAudit" type="Node3D"]
++script = ExtResource("1")
+diff --git a/tests/light_car_picture.gd b/tests/light_car_picture.gd
+index d071a59..e8b633f 100644
+--- a/tests/light_car_picture.gd
++++ b/tests/light_car_picture.gd
+@@ -3,7 +3,7 @@ extends Node3D
+ ## right, from the same spot, at three distances, front and back, saved as PNG files. Run it in a window:
+ ##   godot --path . res://tests/light_car_picture.tscn
+ ## Settings from the environment: LC_CARS (comma list, default every car with a light copy),
+-## LC_OUT (folder, default user://light_cars), LC_NIGHT=1. Prints the draw calls of each side.
++## LC_OUT (folder, default user://light_cars), LC_NIGHT=1, LC_PAINT=9c1a1c (both in this colour). Prints the draw calls of each side.
+ 
+ const DISTANCES := [3.0, 8.0, 25.0]
+ const VIEWS := {"front": 0.62, "back": PI - 0.62}
+@@ -38,6 +38,8 @@ func _shoot(id: String, out: String) -> void:
+ 	var full := Node3D.new()
+ 	add_child(full)
+ 	VehicleVisuals.attach_static_visuals(full, id)
++	if OS.get_environment("LC_PAINT") != "" and TrafficCarLibrary.takes_paint(id):
++		CarSpecAndModHelper.apply_paint_tint(full, _own_paint(id), id)
+ 	var today := await _draws() - base
+ 	var copy := Node3D.new()
+ 	add_child(copy)

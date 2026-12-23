@@ -1,3 +1,54 @@
+diff --git a/assets/vehicles/traffic/audi_r8_v10.glb.import b/assets/vehicles/traffic/audi_r8_v10.glb.import
+new file mode 100644
+index 0000000..a379998
+--- /dev/null
++++ b/assets/vehicles/traffic/audi_r8_v10.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://b06uu40rfkjvj"
++path="res://.godot/imported/audi_r8_v10.glb-0a5cd2505759d8cfe4558882c9b887ae.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/audi_r8_v10.glb"
++dest_files=["res://.godot/imported/audi_r8_v10.glb-0a5cd2505759d8cfe4558882c9b887ae.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/audi_r8_v10_albedo.png.import b/assets/vehicles/traffic/audi_r8_v10_albedo.png.import
 new file mode 100644
 index 0000000..1c45b89
@@ -45,6 +96,57 @@ index 0000000..1c45b89
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/audi_r8_v10_far.glb.import b/assets/vehicles/traffic/audi_r8_v10_far.glb.import
+new file mode 100644
+index 0000000..d323ebc
+--- /dev/null
++++ b/assets/vehicles/traffic/audi_r8_v10_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://dtg7q2qwisogy"
++path="res://.godot/imported/audi_r8_v10_far.glb-e4fc98321006a5beb5f2da8bdc8bbac2.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/audi_r8_v10_far.glb"
++dest_files=["res://.godot/imported/audi_r8_v10_far.glb-e4fc98321006a5beb5f2da8bdc8bbac2.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/audi_r8_v10_orm.png.import b/assets/vehicles/traffic/audi_r8_v10_orm.png.import
 new file mode 100644
 index 0000000..dec4bf1
@@ -92,6 +194,159 @@ index 0000000..dec4bf1
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/audi_r8_v10_wheel.glb.import b/assets/vehicles/traffic/audi_r8_v10_wheel.glb.import
+new file mode 100644
+index 0000000..2fcd0bd
+--- /dev/null
++++ b/assets/vehicles/traffic/audi_r8_v10_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://b7j5sldlb4ske"
++path="res://.godot/imported/audi_r8_v10_wheel.glb-cb328211f7581a996908695f456735e8.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/audi_r8_v10_wheel.glb"
++dest_files=["res://.godot/imported/audi_r8_v10_wheel.glb-cb328211f7581a996908695f456735e8.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/audi_r8_v10_wheel_far.glb.import b/assets/vehicles/traffic/audi_r8_v10_wheel_far.glb.import
+new file mode 100644
+index 0000000..9eccdb4
+--- /dev/null
++++ b/assets/vehicles/traffic/audi_r8_v10_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bmltfqfvrv3p7"
++path="res://.godot/imported/audi_r8_v10_wheel_far.glb-c01f60bf55f58464709d2730d581f8e9.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/audi_r8_v10_wheel_far.glb"
++dest_files=["res://.godot/imported/audi_r8_v10_wheel_far.glb-c01f60bf55f58464709d2730d581f8e9.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/bmw_e34.glb.import b/assets/vehicles/traffic/bmw_e34.glb.import
+new file mode 100644
+index 0000000..9ec2511
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e34.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://c75vjhulo87l3"
++path="res://.godot/imported/bmw_e34.glb-d14d25822cce38bac02d5f1d83578784.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e34.glb"
++dest_files=["res://.godot/imported/bmw_e34.glb-d14d25822cce38bac02d5f1d83578784.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/bmw_e34_albedo.png.import b/assets/vehicles/traffic/bmw_e34_albedo.png.import
 new file mode 100644
 index 0000000..0abbe80
@@ -123,6 +378,104 @@ index 0000000..0abbe80
 +compress/rdo_quality_loss=0.0
 +compress/hdr_compression=1
 +compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e34_far.glb.import b/assets/vehicles/traffic/bmw_e34_far.glb.import
+new file mode 100644
+index 0000000..d2c1a60
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e34_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://dsdwx50casbfh"
++path="res://.godot/imported/bmw_e34_far.glb-5ab51b3022af4cb91e41e5e702f66d67.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e34_far.glb"
++dest_files=["res://.godot/imported/bmw_e34_far.glb-5ab51b3022af4cb91e41e5e702f66d67.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/bmw_e34_normal.png.import b/assets/vehicles/traffic/bmw_e34_normal.png.import
+new file mode 100644
+index 0000000..10d4163
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e34_normal.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://3tcb4q4kudqe"
++path.s3tc="res://.godot/imported/bmw_e34_normal.png-b254f2922132950892493c6922cc61ca.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e34_normal.png"
++dest_files=["res://.godot/imported/bmw_e34_normal.png-b254f2922132950892493c6922cc61ca.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=1
 +compress/channel_pack=0
 +mipmaps/generate=true
 +mipmaps/limit=-1
@@ -186,6 +539,159 @@ index 0000000..e7eaac7
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e34_wheel.glb.import b/assets/vehicles/traffic/bmw_e34_wheel.glb.import
+new file mode 100644
+index 0000000..573111b
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e34_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bepoxfq6n1nn3"
++path="res://.godot/imported/bmw_e34_wheel.glb-3658d2fe8a15a064c1e33f4aed6e2760.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e34_wheel.glb"
++dest_files=["res://.godot/imported/bmw_e34_wheel.glb-3658d2fe8a15a064c1e33f4aed6e2760.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/bmw_e34_wheel_far.glb.import b/assets/vehicles/traffic/bmw_e34_wheel_far.glb.import
+new file mode 100644
+index 0000000..fff9823
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e34_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://dp2loru0bbg03"
++path="res://.godot/imported/bmw_e34_wheel_far.glb-d4580329ee4591aa9259bda61509efa7.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e34_wheel_far.glb"
++dest_files=["res://.godot/imported/bmw_e34_wheel_far.glb-d4580329ee4591aa9259bda61509efa7.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/bmw_e36_m3.glb.import b/assets/vehicles/traffic/bmw_e36_m3.glb.import
+new file mode 100644
+index 0000000..60ad33e
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e36_m3.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bb2g6iw76td11"
++path="res://.godot/imported/bmw_e36_m3.glb-11a501bb3f32c6c00e5f6a5547ab2d92.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e36_m3.glb"
++dest_files=["res://.godot/imported/bmw_e36_m3.glb-11a501bb3f32c6c00e5f6a5547ab2d92.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/bmw_e36_m3_albedo.png.import b/assets/vehicles/traffic/bmw_e36_m3_albedo.png.import
 new file mode 100644
 index 0000000..d52d46a
@@ -217,6 +723,104 @@ index 0000000..d52d46a
 +compress/rdo_quality_loss=0.0
 +compress/hdr_compression=1
 +compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e36_m3_far.glb.import b/assets/vehicles/traffic/bmw_e36_m3_far.glb.import
+new file mode 100644
+index 0000000..54a6119
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e36_m3_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://dlct7mjte1d3n"
++path="res://.godot/imported/bmw_e36_m3_far.glb-3cdb6e53fbaa431eaa3250cf523caa68.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e36_m3_far.glb"
++dest_files=["res://.godot/imported/bmw_e36_m3_far.glb-3cdb6e53fbaa431eaa3250cf523caa68.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/bmw_e36_m3_normal.png.import b/assets/vehicles/traffic/bmw_e36_m3_normal.png.import
+new file mode 100644
+index 0000000..387cd72
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e36_m3_normal.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://tltm3wflpbgq"
++path.s3tc="res://.godot/imported/bmw_e36_m3_normal.png-7af6bfa6968f461e250a1c9c03aeb31a.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e36_m3_normal.png"
++dest_files=["res://.godot/imported/bmw_e36_m3_normal.png-7af6bfa6968f461e250a1c9c03aeb31a.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=1
 +compress/channel_pack=0
 +mipmaps/generate=true
 +mipmaps/limit=-1
@@ -280,6 +884,159 @@ index 0000000..314e1ac
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/bmw_e36_m3_wheel.glb.import b/assets/vehicles/traffic/bmw_e36_m3_wheel.glb.import
+new file mode 100644
+index 0000000..446d99a
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e36_m3_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://c1iaqcn4bsup8"
++path="res://.godot/imported/bmw_e36_m3_wheel.glb-1419762d99266b434a940a04060d0207.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e36_m3_wheel.glb"
++dest_files=["res://.godot/imported/bmw_e36_m3_wheel.glb-1419762d99266b434a940a04060d0207.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/bmw_e36_m3_wheel_far.glb.import b/assets/vehicles/traffic/bmw_e36_m3_wheel_far.glb.import
+new file mode 100644
+index 0000000..18ba2a8
+--- /dev/null
++++ b/assets/vehicles/traffic/bmw_e36_m3_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://df1m0vi1x3w0h"
++path="res://.godot/imported/bmw_e36_m3_wheel_far.glb-3e36d284fdabd23a821df977c6d1cfc3.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/bmw_e36_m3_wheel_far.glb"
++dest_files=["res://.godot/imported/bmw_e36_m3_wheel_far.glb-3e36d284fdabd23a821df977c6d1cfc3.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/gmc_motorhome.glb.import b/assets/vehicles/traffic/gmc_motorhome.glb.import
+new file mode 100644
+index 0000000..edc2917
+--- /dev/null
++++ b/assets/vehicles/traffic/gmc_motorhome.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://cqnauw7bhnkl0"
++path="res://.godot/imported/gmc_motorhome.glb-1759359e6995d8c216c0ea09fd9a7554.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/gmc_motorhome.glb"
++dest_files=["res://.godot/imported/gmc_motorhome.glb-1759359e6995d8c216c0ea09fd9a7554.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/gmc_motorhome_albedo.png.import b/assets/vehicles/traffic/gmc_motorhome_albedo.png.import
 new file mode 100644
 index 0000000..1231e22
@@ -327,6 +1084,57 @@ index 0000000..1231e22
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/gmc_motorhome_far.glb.import b/assets/vehicles/traffic/gmc_motorhome_far.glb.import
+new file mode 100644
+index 0000000..cf36884
+--- /dev/null
++++ b/assets/vehicles/traffic/gmc_motorhome_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://cku1at8tgo51y"
++path="res://.godot/imported/gmc_motorhome_far.glb-1048de02088f9659ab04c5a4814ec49d.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/gmc_motorhome_far.glb"
++dest_files=["res://.godot/imported/gmc_motorhome_far.glb-1048de02088f9659ab04c5a4814ec49d.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/gmc_motorhome_orm.png.import b/assets/vehicles/traffic/gmc_motorhome_orm.png.import
 new file mode 100644
 index 0000000..f291393
@@ -374,6 +1182,159 @@ index 0000000..f291393
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/gmc_motorhome_wheel.glb.import b/assets/vehicles/traffic/gmc_motorhome_wheel.glb.import
+new file mode 100644
+index 0000000..eddd7b9
+--- /dev/null
++++ b/assets/vehicles/traffic/gmc_motorhome_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://uesgcygg7sss"
++path="res://.godot/imported/gmc_motorhome_wheel.glb-c7519f3d51fd0444983f1fe9c0321009.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/gmc_motorhome_wheel.glb"
++dest_files=["res://.godot/imported/gmc_motorhome_wheel.glb-c7519f3d51fd0444983f1fe9c0321009.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/gmc_motorhome_wheel_far.glb.import b/assets/vehicles/traffic/gmc_motorhome_wheel_far.glb.import
+new file mode 100644
+index 0000000..7abd7bc
+--- /dev/null
++++ b/assets/vehicles/traffic/gmc_motorhome_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://blckqohjrsbgp"
++path="res://.godot/imported/gmc_motorhome_wheel_far.glb-ea5f5094807c06f2514ce1aad0d79741.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/gmc_motorhome_wheel_far.glb"
++dest_files=["res://.godot/imported/gmc_motorhome_wheel_far.glb-ea5f5094807c06f2514ce1aad0d79741.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/lamborghini_countach.glb.import b/assets/vehicles/traffic/lamborghini_countach.glb.import
+new file mode 100644
+index 0000000..bb4a291
+--- /dev/null
++++ b/assets/vehicles/traffic/lamborghini_countach.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://wv3c8qfrbi2o"
++path="res://.godot/imported/lamborghini_countach.glb-371d065e9684531a3b2e041ca992e7aa.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/lamborghini_countach.glb"
++dest_files=["res://.godot/imported/lamborghini_countach.glb-371d065e9684531a3b2e041ca992e7aa.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/lamborghini_countach_albedo.png.import b/assets/vehicles/traffic/lamborghini_countach_albedo.png.import
 new file mode 100644
 index 0000000..d483381
@@ -421,6 +1382,57 @@ index 0000000..d483381
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/lamborghini_countach_far.glb.import b/assets/vehicles/traffic/lamborghini_countach_far.glb.import
+new file mode 100644
+index 0000000..a9902b8
+--- /dev/null
++++ b/assets/vehicles/traffic/lamborghini_countach_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bw08kknsbu1l7"
++path="res://.godot/imported/lamborghini_countach_far.glb-77e7fa8f73e8b462e1bac33bc002a689.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/lamborghini_countach_far.glb"
++dest_files=["res://.godot/imported/lamborghini_countach_far.glb-77e7fa8f73e8b462e1bac33bc002a689.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/lamborghini_countach_orm.png.import b/assets/vehicles/traffic/lamborghini_countach_orm.png.import
 new file mode 100644
 index 0000000..8772b42
@@ -468,6 +1480,159 @@ index 0000000..8772b42
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/lamborghini_countach_wheel.glb.import b/assets/vehicles/traffic/lamborghini_countach_wheel.glb.import
+new file mode 100644
+index 0000000..db143ee
+--- /dev/null
++++ b/assets/vehicles/traffic/lamborghini_countach_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bwxep87ajhsdl"
++path="res://.godot/imported/lamborghini_countach_wheel.glb-809b6f7c418dabc1530addefebd3fd24.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/lamborghini_countach_wheel.glb"
++dest_files=["res://.godot/imported/lamborghini_countach_wheel.glb-809b6f7c418dabc1530addefebd3fd24.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/lamborghini_countach_wheel_far.glb.import b/assets/vehicles/traffic/lamborghini_countach_wheel_far.glb.import
+new file mode 100644
+index 0000000..c5da65f
+--- /dev/null
++++ b/assets/vehicles/traffic/lamborghini_countach_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://jjsnm0rje0t5"
++path="res://.godot/imported/lamborghini_countach_wheel_far.glb-6beb8e2f5caa66268bd582b579951874.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/lamborghini_countach_wheel_far.glb"
++dest_files=["res://.godot/imported/lamborghini_countach_wheel_far.glb-6beb8e2f5caa66268bd582b579951874.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/mclaren_f1_1993.glb.import b/assets/vehicles/traffic/mclaren_f1_1993.glb.import
+new file mode 100644
+index 0000000..3644b68
+--- /dev/null
++++ b/assets/vehicles/traffic/mclaren_f1_1993.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://cfykk6eqketro"
++path="res://.godot/imported/mclaren_f1_1993.glb-8f88e747fa8928eae59b9c3a34606814.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mclaren_f1_1993.glb"
++dest_files=["res://.godot/imported/mclaren_f1_1993.glb-8f88e747fa8928eae59b9c3a34606814.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/mclaren_f1_1993_albedo.png.import b/assets/vehicles/traffic/mclaren_f1_1993_albedo.png.import
 new file mode 100644
 index 0000000..bf9110e
@@ -515,6 +1680,57 @@ index 0000000..bf9110e
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/mclaren_f1_1993_far.glb.import b/assets/vehicles/traffic/mclaren_f1_1993_far.glb.import
+new file mode 100644
+index 0000000..824090d
+--- /dev/null
++++ b/assets/vehicles/traffic/mclaren_f1_1993_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://brc4tcevwk3mo"
++path="res://.godot/imported/mclaren_f1_1993_far.glb-d690a95e05131ea54d0983f015f59bd8.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mclaren_f1_1993_far.glb"
++dest_files=["res://.godot/imported/mclaren_f1_1993_far.glb-d690a95e05131ea54d0983f015f59bd8.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/mclaren_f1_1993_orm.png.import b/assets/vehicles/traffic/mclaren_f1_1993_orm.png.import
 new file mode 100644
 index 0000000..2eb933a
@@ -562,6 +1778,108 @@ index 0000000..2eb933a
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/mclaren_f1_1993_wheel.glb.import b/assets/vehicles/traffic/mclaren_f1_1993_wheel.glb.import
+new file mode 100644
+index 0000000..f404bc8
+--- /dev/null
++++ b/assets/vehicles/traffic/mclaren_f1_1993_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://0lwm2rvyeq6x"
++path="res://.godot/imported/mclaren_f1_1993_wheel.glb-cad4cbf672774f1ba2093419e5aeaa82.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mclaren_f1_1993_wheel.glb"
++dest_files=["res://.godot/imported/mclaren_f1_1993_wheel.glb-cad4cbf672774f1ba2093419e5aeaa82.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/mclaren_f1_1993_wheel_far.glb.import b/assets/vehicles/traffic/mclaren_f1_1993_wheel_far.glb.import
+new file mode 100644
+index 0000000..ecd1679
+--- /dev/null
++++ b/assets/vehicles/traffic/mclaren_f1_1993_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bwx18bmytsdsb"
++path="res://.godot/imported/mclaren_f1_1993_wheel_far.glb-84551d184aabc1d6a748f0dbb0276c9d.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/mclaren_f1_1993_wheel_far.glb"
++dest_files=["res://.godot/imported/mclaren_f1_1993_wheel_far.glb-84551d184aabc1d6a748f0dbb0276c9d.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/mercedes_maybach_2022_albedo.png.import b/assets/vehicles/traffic/mercedes_maybach_2022_albedo.png.import
 new file mode 100644
 index 0000000..25ece4d
@@ -606,6 +1924,57 @@ index 0000000..e833eaa
 +mipmaps/generate=true
 +process/fix_alpha_border=false
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71.glb.import b/assets/vehicles/traffic/oldsmobile_cutlass_71.glb.import
+new file mode 100644
+index 0000000..e25e397
+--- /dev/null
++++ b/assets/vehicles/traffic/oldsmobile_cutlass_71.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://d2vtbwv7j0bju"
++path="res://.godot/imported/oldsmobile_cutlass_71.glb-1a1efdce4667f326b7e422bbcd9f4ced.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/oldsmobile_cutlass_71.glb"
++dest_files=["res://.godot/imported/oldsmobile_cutlass_71.glb-1a1efdce4667f326b7e422bbcd9f4ced.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71_albedo.png.import b/assets/vehicles/traffic/oldsmobile_cutlass_71_albedo.png.import
 new file mode 100644
 index 0000000..3d60d32
@@ -637,6 +2006,104 @@ index 0000000..3d60d32
 +compress/rdo_quality_loss=0.0
 +compress/hdr_compression=1
 +compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71_far.glb.import b/assets/vehicles/traffic/oldsmobile_cutlass_71_far.glb.import
+new file mode 100644
+index 0000000..5d12b9b
+--- /dev/null
++++ b/assets/vehicles/traffic/oldsmobile_cutlass_71_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bmxrccgioer5w"
++path="res://.godot/imported/oldsmobile_cutlass_71_far.glb-39016a2aefd8aacd60f7bda6b868f642.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/oldsmobile_cutlass_71_far.glb"
++dest_files=["res://.godot/imported/oldsmobile_cutlass_71_far.glb-39016a2aefd8aacd60f7bda6b868f642.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71_normal.png.import b/assets/vehicles/traffic/oldsmobile_cutlass_71_normal.png.import
+new file mode 100644
+index 0000000..5c09877
+--- /dev/null
++++ b/assets/vehicles/traffic/oldsmobile_cutlass_71_normal.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://sogsmjhngh37"
++path.s3tc="res://.godot/imported/oldsmobile_cutlass_71_normal.png-47427aafc221d8f0b83cbaafd1c2c756.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/oldsmobile_cutlass_71_normal.png"
++dest_files=["res://.godot/imported/oldsmobile_cutlass_71_normal.png-47427aafc221d8f0b83cbaafd1c2c756.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=1
 +compress/channel_pack=0
 +mipmaps/generate=true
 +mipmaps/limit=-1
@@ -700,6 +2167,108 @@ index 0000000..e3a557b
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71_wheel.glb.import b/assets/vehicles/traffic/oldsmobile_cutlass_71_wheel.glb.import
+new file mode 100644
+index 0000000..7423803
+--- /dev/null
++++ b/assets/vehicles/traffic/oldsmobile_cutlass_71_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://brs3vv0iq50vy"
++path="res://.godot/imported/oldsmobile_cutlass_71_wheel.glb-4a9fdad717e6f2576cf856c618ecdbcb.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/oldsmobile_cutlass_71_wheel.glb"
++dest_files=["res://.godot/imported/oldsmobile_cutlass_71_wheel.glb-4a9fdad717e6f2576cf856c618ecdbcb.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/oldsmobile_cutlass_71_wheel_far.glb.import b/assets/vehicles/traffic/oldsmobile_cutlass_71_wheel_far.glb.import
+new file mode 100644
+index 0000000..e8cb620
+--- /dev/null
++++ b/assets/vehicles/traffic/oldsmobile_cutlass_71_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bkb6xj56hh02"
++path="res://.godot/imported/oldsmobile_cutlass_71_wheel_far.glb-51573b2c034f3086c1ad41a17c060d7f.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/oldsmobile_cutlass_71_wheel_far.glb"
++dest_files=["res://.godot/imported/oldsmobile_cutlass_71_wheel_far.glb-51573b2c034f3086c1ad41a17c060d7f.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/porsche_911_930_albedo.png.import b/assets/vehicles/traffic/porsche_911_930_albedo.png.import
 new file mode 100644
 index 0000000..9349ea7
@@ -744,6 +2313,57 @@ index 0000000..53c4ce5
 +mipmaps/generate=true
 +process/fix_alpha_border=false
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s.glb.import b/assets/vehicles/traffic/porsche_911_carrera_4s.glb.import
+new file mode 100644
+index 0000000..376b284
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_carrera_4s.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://batw2dsxgssxy"
++path="res://.godot/imported/porsche_911_carrera_4s.glb-94ab13668406d64b0947ed56e4eb58e4.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_carrera_4s.glb"
++dest_files=["res://.godot/imported/porsche_911_carrera_4s.glb-94ab13668406d64b0947ed56e4eb58e4.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s_albedo.png.import b/assets/vehicles/traffic/porsche_911_carrera_4s_albedo.png.import
 new file mode 100644
 index 0000000..314f1c3
@@ -775,6 +2395,104 @@ index 0000000..314f1c3
 +compress/rdo_quality_loss=0.0
 +compress/hdr_compression=1
 +compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=false
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s_far.glb.import b/assets/vehicles/traffic/porsche_911_carrera_4s_far.glb.import
+new file mode 100644
+index 0000000..cd37ff3
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_carrera_4s_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://cgs37yx5rjv0j"
++path="res://.godot/imported/porsche_911_carrera_4s_far.glb-c554402431595ad637fd0e2d08715d07.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_carrera_4s_far.glb"
++dest_files=["res://.godot/imported/porsche_911_carrera_4s_far.glb-c554402431595ad637fd0e2d08715d07.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s_normal.png.import b/assets/vehicles/traffic/porsche_911_carrera_4s_normal.png.import
+new file mode 100644
+index 0000000..ebda780
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_carrera_4s_normal.png.import
+@@ -0,0 +1,41 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://gcraxmwmlr80"
++path.s3tc="res://.godot/imported/porsche_911_carrera_4s_normal.png-b1825e2dfa3575d40ea780a6506b489e.s3tc.ctex"
++metadata={
++"imported_formats": ["s3tc_bptc"],
++"vram_texture": true
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_carrera_4s_normal.png"
++dest_files=["res://.godot/imported/porsche_911_carrera_4s_normal.png-b1825e2dfa3575d40ea780a6506b489e.s3tc.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=1
 +compress/channel_pack=0
 +mipmaps/generate=true
 +mipmaps/limit=-1
@@ -838,6 +2556,353 @@ index 0000000..32ec34a
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s_wheel.glb.import b/assets/vehicles/traffic/porsche_911_carrera_4s_wheel.glb.import
+new file mode 100644
+index 0000000..9461263
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_carrera_4s_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://dd1c53afxw4an"
++path="res://.godot/imported/porsche_911_carrera_4s_wheel.glb-71c52c4ee3e568ff49be45668ae368a6.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_carrera_4s_wheel.glb"
++dest_files=["res://.godot/imported/porsche_911_carrera_4s_wheel.glb-71c52c4ee3e568ff49be45668ae368a6.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/porsche_911_carrera_4s_wheel_far.glb.import b/assets/vehicles/traffic/porsche_911_carrera_4s_wheel_far.glb.import
+new file mode 100644
+index 0000000..8d36697
+--- /dev/null
++++ b/assets/vehicles/traffic/porsche_911_carrera_4s_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://cpi320boug4xj"
++path="res://.godot/imported/porsche_911_carrera_4s_wheel_far.glb-79a2b85e3d9cca45c865abc02139bff3.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/porsche_911_carrera_4s_wheel_far.glb"
++dest_files=["res://.godot/imported/porsche_911_carrera_4s_wheel_far.glb-79a2b85e3d9cca45c865abc02139bff3.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/tesla_model_3.glb.import b/assets/vehicles/traffic/tesla_model_3.glb.import
+new file mode 100644
+index 0000000..70ca34d
+--- /dev/null
++++ b/assets/vehicles/traffic/tesla_model_3.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://0lgvimhxocq5"
++path="res://.godot/imported/tesla_model_3.glb-b63692ffab04caec63759b894cafb88c.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/tesla_model_3.glb"
++dest_files=["res://.godot/imported/tesla_model_3.glb-b63692ffab04caec63759b894cafb88c.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/tesla_model_3_albedo.png.import b/assets/vehicles/traffic/tesla_model_3_albedo.png.import
+new file mode 100644
+index 0000000..b1eb28f
+--- /dev/null
++++ b/assets/vehicles/traffic/tesla_model_3_albedo.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ju88lyrn55v3"
++path="res://.godot/imported/tesla_model_3_albedo.png-d7867db6b4425a759ebc789695f26e2e.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/tesla_model_3_albedo.png"
++dest_files=["res://.godot/imported/tesla_model_3_albedo.png-d7867db6b4425a759ebc789695f26e2e.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/vehicles/traffic/tesla_model_3_far.glb.import b/assets/vehicles/traffic/tesla_model_3_far.glb.import
+new file mode 100644
+index 0000000..cb468c9
+--- /dev/null
++++ b/assets/vehicles/traffic/tesla_model_3_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bp13xv807dgcb"
++path="res://.godot/imported/tesla_model_3_far.glb-02bac81f92fb4c91aed32a8b2969f9a2.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/tesla_model_3_far.glb"
++dest_files=["res://.godot/imported/tesla_model_3_far.glb-02bac81f92fb4c91aed32a8b2969f9a2.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/tesla_model_3_orm.png.import b/assets/vehicles/traffic/tesla_model_3_orm.png.import
+new file mode 100644
+index 0000000..7234fb5
+--- /dev/null
++++ b/assets/vehicles/traffic/tesla_model_3_orm.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://bsfgbu7bi1xrt"
++path="res://.godot/imported/tesla_model_3_orm.png-eb877354f49e949d589dcad528384eac.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/tesla_model_3_orm.png"
++dest_files=["res://.godot/imported/tesla_model_3_orm.png-eb877354f49e949d589dcad528384eac.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/vehicles/traffic/town_bus.glb.import b/assets/vehicles/traffic/town_bus.glb.import
+new file mode 100644
+index 0000000..8263b99
+--- /dev/null
++++ b/assets/vehicles/traffic/town_bus.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://pedlgy1ek6iv"
++path="res://.godot/imported/town_bus.glb-23bc06ed958062b9ba5582143e5eb018.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/town_bus.glb"
++dest_files=["res://.godot/imported/town_bus.glb-23bc06ed958062b9ba5582143e5eb018.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/town_bus_albedo.png.import b/assets/vehicles/traffic/town_bus_albedo.png.import
 new file mode 100644
 index 0000000..0f6765e
@@ -885,6 +2950,57 @@ index 0000000..0f6765e
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/town_bus_far.glb.import b/assets/vehicles/traffic/town_bus_far.glb.import
+new file mode 100644
+index 0000000..a2db044
+--- /dev/null
++++ b/assets/vehicles/traffic/town_bus_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://upw6o4a3r3ij"
++path="res://.godot/imported/town_bus_far.glb-9d9f2de077c4c5b7ec9fac545774a5b1.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/town_bus_far.glb"
++dest_files=["res://.godot/imported/town_bus_far.glb-9d9f2de077c4c5b7ec9fac545774a5b1.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/town_bus_orm.png.import b/assets/vehicles/traffic/town_bus_orm.png.import
 new file mode 100644
 index 0000000..d48e2d5
@@ -932,6 +3048,108 @@ index 0000000..d48e2d5
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/town_bus_wheel.glb.import b/assets/vehicles/traffic/town_bus_wheel.glb.import
+new file mode 100644
+index 0000000..f7ff2ec
+--- /dev/null
++++ b/assets/vehicles/traffic/town_bus_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bsoeb33r3k0t3"
++path="res://.godot/imported/town_bus_wheel.glb-5a18e46d3ef2519d821ab3d89277bdc1.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/town_bus_wheel.glb"
++dest_files=["res://.godot/imported/town_bus_wheel.glb-5a18e46d3ef2519d821ab3d89277bdc1.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/town_bus_wheel_far.glb.import b/assets/vehicles/traffic/town_bus_wheel_far.glb.import
+new file mode 100644
+index 0000000..23fe4e7
+--- /dev/null
++++ b/assets/vehicles/traffic/town_bus_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://bywt1i8u03036"
++path="res://.godot/imported/town_bus_wheel_far.glb-ca23423b22c185d20eab24aa384316be.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/town_bus_wheel_far.glb"
++dest_files=["res://.godot/imported/town_bus_wheel_far.glb-ca23423b22c185d20eab24aa384316be.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/toyota_ae86_albedo.png.import b/assets/vehicles/traffic/toyota_ae86_albedo.png.import
 new file mode 100644
 index 0000000..db41370
@@ -976,6 +3194,57 @@ index 0000000..164f260
 +mipmaps/generate=true
 +process/fix_alpha_border=false
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/toyota_celica.glb.import b/assets/vehicles/traffic/toyota_celica.glb.import
+new file mode 100644
+index 0000000..7261917
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_celica.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://dkjv2umodhgf0"
++path="res://.godot/imported/toyota_celica.glb-88ac430c4829db46b188bd291089892e.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_celica.glb"
++dest_files=["res://.godot/imported/toyota_celica.glb-88ac430c4829db46b188bd291089892e.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/toyota_celica_albedo.png.import b/assets/vehicles/traffic/toyota_celica_albedo.png.import
 new file mode 100644
 index 0000000..ab15ae1
@@ -1023,6 +3292,57 @@ index 0000000..ab15ae1
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/toyota_celica_far.glb.import b/assets/vehicles/traffic/toyota_celica_far.glb.import
+new file mode 100644
+index 0000000..06d299f
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_celica_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://dywx2gddaqinp"
++path="res://.godot/imported/toyota_celica_far.glb-55f0a103a81e9b3c5b98dfc5b1be8a02.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_celica_far.glb"
++dest_files=["res://.godot/imported/toyota_celica_far.glb-55f0a103a81e9b3c5b98dfc5b1be8a02.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/assets/vehicles/traffic/toyota_celica_orm.png.import b/assets/vehicles/traffic/toyota_celica_orm.png.import
 new file mode 100644
 index 0000000..cf67807
@@ -1070,12 +3390,114 @@ index 0000000..cf67807
 +process/hdr_clamp_exposure=false
 +process/size_limit=0
 +detect_3d/compress_to=0
+diff --git a/assets/vehicles/traffic/toyota_celica_wheel.glb.import b/assets/vehicles/traffic/toyota_celica_wheel.glb.import
+new file mode 100644
+index 0000000..9dd28f3
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_celica_wheel.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://cdguyntad1twq"
++path="res://.godot/imported/toyota_celica_wheel.glb-09510e408f813650013d9f545df7af5c.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_celica_wheel.glb"
++dest_files=["res://.godot/imported/toyota_celica_wheel.glb-09510e408f813650013d9f545df7af5c.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/vehicles/traffic/toyota_celica_wheel_far.glb.import b/assets/vehicles/traffic/toyota_celica_wheel_far.glb.import
+new file mode 100644
+index 0000000..6415801
+--- /dev/null
++++ b/assets/vehicles/traffic/toyota_celica_wheel_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://valmoo7h14dv"
++path="res://.godot/imported/toyota_celica_wheel_far.glb-460869fc0be318827ddb8f9a273fef61.scn"
++
++[deps]
++
++source_file="res://assets/vehicles/traffic/toyota_celica_wheel_far.glb"
++dest_files=["res://.godot/imported/toyota_celica_wheel_far.glb-460869fc0be318827ddb8f9a273fef61.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
 diff --git a/core/vehicles/traffic_car_library.gd b/core/vehicles/traffic_car_library.gd
 new file mode 100644
-index 0000000..d04e5c8
+index 0000000..6d91191
 --- /dev/null
 +++ b/core/vehicles/traffic_car_library.gd
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,314 @@
 +class_name TrafficCarLibrary
 +extends Object
 +## Light copies of the game's own cars for traffic and parked cars: outside only, dark windows,
@@ -1092,18 +3514,20 @@ index 0000000..d04e5c8
 +## doesn't freeze the picture while it loads.
 +const WARM_M := 10.0
 +const WARM_KEEP := 2
++const WARM_IDLE_S := 10.0
 +## Models with known faults: they stay out of traffic even with a light copy (Will decides).
-+const KEEP_OUT: Array[String] = ["toyota_hilux", "bmw_m3_e30", "tesla_model_3"]
++const KEEP_OUT: Array[String] = ["toyota_hilux", "bmw_m3_e30", "tesla_model_3", "mercedes_maybach_2022"]
 +## These keep the colours in their picture.
 +const OWN_COLOURS: Array[String] = ["town_bus", "gmc_motorhome"]
 +## The paint each full model comes with, for pictures side by side.
-+const FACTORY_PAINT := {"bmw_e34": 0x0a0a0c, "toyota_celica": 0xb01818, "lamborghini_countach": 0xc8102e}
++const FACTORY_PAINT := {"bmw_e34": 0x000000, "bmw_e36_m3": 0xffffff, "oldsmobile_cutlass_71": 0x29496e, "porsche_911_carrera_4s": 0xa7a7a7}
 +
 +static var enabled := true
 +static var _parts: Dictionary = {}   # id -> {body, body_far, wheel, wheel_far: Mesh, mat: ShaderMaterial}
 +static var _missing: Dictionary = {} # id -> true
-+static var _warm: Dictionary = {}    # id -> paths of its full model, being read or kept
-+static var _warm_kept: Dictionary = {} # path -> PackedScene
++static var _warm: Dictionary = {}    # id -> {path of its full model: PackedScene, or null while it is read}
++static var _warm_idle_s := 0.0
++static var warm_paths_for_test := {}
 +
 +
 +static func has(model_id: String) -> bool:
@@ -1127,8 +3551,7 @@ index 0000000..d04e5c8
 +	body.name = "Body"
 +	body.rotation.y = PI if _turned(model_id) else 0.0
 +	root.add_child(body)
-+	_add_mesh(body, p["body"], p["mat"], 0.0, NEAR_M, true)
-+	_add_mesh(body, p["body_far"], p["mat"], NEAR_M, FAR_LOW_M if VehicleVisuals.is_low_quality() else FAR_M, true)
++	_add_pair(body, p["body"], p["body_far"], p["mat"], FAR_LOW_M if VehicleVisuals.is_low_quality() else FAR_M, true)
 +	if p["wheel"] != null:
 +		var turn := -1.0 if _turned(model_id) else 1.0
 +		var sockets := _sockets(model_id)
@@ -1136,7 +3559,7 @@ index 0000000..d04e5c8
 +			var g: Array = (sockets[slot] as Dictionary).get("godot_pos", [0.0, 0.35, 0.0])
 +			var hub := build_wheel(model_id, slot, turn * float(g[0]) > 0.0)
 +			hub.name = "Wheel_" + str(slot)
-+			hub.position = Vector3(turn * float(g[0]), float(g[1]), turn * float(g[2]))
++			hub.position = Vector3(turn * float(g[0]), float(g[1]) - _wheel_shrinks(sockets, slot), turn * float(g[2]))
 +			root.add_child(hub)
 +	root.rotation.y = PI if faces_minus_z else 0.0
 +	set_paint(root, model_id, paint_hex)
@@ -1148,23 +3571,22 @@ index 0000000..d04e5c8
 +	var hub := Node3D.new()
 +	var p: Dictionary = _parts[model_id]
 +	var sockets := _sockets(model_id)
-+	# The picture and shape come from the first slot's own wheel: its face points away from the car.
-+	var first: Dictionary = sockets.values()[0]
-+	var own: Dictionary = sockets.get(slot, first)
-+	var made_plus_x := float((first.get("godot_pos", [1.0]) as Array)[0]) > 0.0
-+	var tall := (p["wheel"] as Mesh).get_aabb().size.y
-+	var base := 2.0 * float(first.get("radius_m", 0.35)) / maxf(tall, 0.1)
-+	var size := base * float(own.get("radius_m", 0.35)) / float(first.get("radius_m", 0.35))
-+	var wide := base * float(own.get("width_m", 0.25)) / float(first.get("width_m", 0.25))
++	# Shape and picture are the left back wheel's own: its face points away from the car.
++	var made := _made_from(sockets)
++	var own: Dictionary = sockets.get(slot, made)
++	var made_plus_x := float((made.get("godot_pos", [1.0]) as Array)[0]) > 0.0
++	var made_r := float(made.get("radius_m", 0.35))
++	var made_w := float(made.get("width_m", 0.25))
++	var base := 2.0 * made_r / maxf((p["wheel"] as Mesh).get_aabb().size.y, 0.1)
++	var size := base * (float(own.get("radius_m", 0.35)) - _wheel_shrinks(sockets, slot)) / made_r
++	var wide := base * (1.0 if _is_steered(own, made) else float(own.get("width_m", 0.25)) / made_w)
 +	var seat := Basis(Vector3.UP, 0.0 if made_plus_x == face_plus_x else PI) * Basis.from_scale(Vector3(wide, size, size))
-+	var low := VehicleVisuals.is_low_quality()
-+	_add_mesh(hub, p["wheel"], p["mat"], 0.0, NEAR_M, false, seat)
-+	_add_mesh(hub, p["wheel_far"], p["mat"], NEAR_M, WHEEL_FAR_LOW_M if low else WHEEL_FAR_M, false, seat)
++	_add_pair(hub, p["wheel"], p["wheel_far"], p["mat"], WHEEL_FAR_LOW_M if VehicleVisuals.is_low_quality() else WHEEL_FAR_M, false, seat)
 +	return hub
 +
 +
 +static func set_paint(visual: Node3D, model_id: String, paint_hex: int) -> void:
-+	var col := Build.hex(paint_hex)
++	var col := Build.hex(paint_hex).srgb_to_linear() # a per-car shader value isn't converted for us
 +	for m in _meshes(visual):
 +		m.set_instance_shader_parameter(&"paint", Vector3(col.r, col.g, col.b))
 +		m.set_instance_shader_parameter(&"has_paint", 0.0 if model_id in OWN_COLOURS else 1.0)
@@ -1185,34 +3607,76 @@ index 0000000..d04e5c8
 +			hub.rotation.x = fposmod(hub.rotation.x + metres / maxf(hub.position.y, 0.2), TAU)
 +
 +
-+## Starts reading a car's full model in the background and keeps the last WARM_KEEP of them.
-+static func warm_full_model(model_id: String) -> void:
-+	if _warm.has(model_id):
-+		_keep_warm(model_id)
++## One step of reading ahead, called about four times a second with the nearest light car's model
++## ("" when none is near). Reads one model at a time in the background, never waits for it, keeps
++## the last WARM_KEEP, and lets go of them when no light car has been near for WARM_IDLE_S.
++static func warm_nearest(model_id: String, step_s: float) -> void:
++	var busy := false
++	for id: String in _warm:
++		busy = _still_reading(id) or busy
++	if model_id == "":
++		_warm_idle_s += step_s
++		if _warm_idle_s >= WARM_IDLE_S:
++			_let_go(0)
 +		return
-+	var paths: Array[String] = [str(VehicleVisuals.load_vehicle_entry(model_id).get("body_glb", ""))]
++	_warm_idle_s = 0.0
++	if _warm.has(model_id) or busy:
++		return
++	var kept := {}
++	for path in _full_model_paths(model_id):
++		kept[path] = null
++		if ResourceLoader.load_threaded_request(path) != OK:
++			kept.erase(path)
++	_warm[model_id] = kept
++	_let_go(WARM_KEEP)
++
++
++## The models read ahead or being read now.
++static func warming() -> Array:
++	return _warm.keys()
++
++
++static func is_warm(model_id: String) -> bool:
++	return _warm.has(model_id) and not _still_reading(model_id)
++
++
++## Takes over what has been read. True while something of this model is still being read.
++static func _still_reading(model_id: String) -> bool:
++	var kept: Dictionary = _warm[model_id]
++	var waiting := false
++	for path: String in kept:
++		if kept[path] != null:
++			continue
++		match ResourceLoader.load_threaded_get_status(path):
++			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
++				waiting = true
++			ResourceLoader.THREAD_LOAD_LOADED:
++				kept[path] = ResourceLoader.load_threaded_get(path)
++			_:
++				kept[path] = false # can't be read: getting in reports it as before
++	return waiting
++
++
++## Drops the oldest models until this many are left, but never one that is still being read.
++static func _let_go(keep: int) -> void:
++	for id: String in _warm.keys():
++		if _warm.size() <= keep:
++			return
++		if not _still_reading(id):
++			_warm.erase(id)
++
++
++static func _full_model_paths(model_id: String) -> Array[String]:
++	var paths: Array[String] = []
++	if warm_paths_for_test.has(model_id):
++		paths.assign(warm_paths_for_test[model_id])
++		return paths
++	paths.append(str(VehicleVisuals.load_vehicle_entry(model_id).get("body_glb", "")))
 +	for s: Variant in _sockets(model_id).values():
 +		var w := str((s as Dictionary).get("stock_glb", ""))
 +		if not w in paths:
 +			paths.append(w)
-+	paths = paths.filter(func(x: String) -> bool: return x != "" and ResourceLoader.exists(x))
-+	_warm[model_id] = paths
-+	for path in paths:
-+		ResourceLoader.load_threaded_request(path)
-+	while _warm.size() > WARM_KEEP:
-+		var oldest: String = _warm.keys()[0]
-+		for path: String in _warm[oldest]:
-+			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-+				ResourceLoader.load_threaded_get(path)
-+			_warm_kept.erase(path)
-+		_warm.erase(oldest)
-+
-+
-+## Holds on to what the background read has finished, so it isn't thrown away again.
-+static func _keep_warm(model_id: String) -> void:
-+	for path: String in _warm[model_id]:
-+		if not _warm_kept.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-+			_warm_kept[path] = ResourceLoader.load_threaded_get(path)
++	return paths.filter(func(x: String) -> bool: return x != "" and ResourceLoader.exists(x))
 +
 +
 +## Loads every light car's files now, so none loads while driving. Call it behind a loading screen.
@@ -1224,9 +3688,22 @@ index 0000000..d04e5c8
 +	return n
 +
 +
-+static func register_for_test(id: String, body: Mesh, wheel: Mesh, albedo: Texture2D, orm: Texture2D) -> void:
++static func register_for_test(id: String, body: Mesh, wheel: Mesh, albedo: Texture2D, orm: Texture2D, body_far: Mesh = null, wheel_far: Mesh = null) -> void:
 +	_missing.erase(id)
-+	_parts[id] = {"body": body, "body_far": body, "wheel": wheel, "wheel_far": wheel, "mat": _material(id, albedo, orm)}
++	_parts[id] = {
++		"body": body, "body_far": body_far if body_far != null else body,
++		"wheel": wheel, "wheel_far": wheel_far if wheel_far != null else wheel,
++		"mat": _material(id, albedo, orm),
++	}
++
++
++## Whether this car's files have been looked for since the start.
++static func was_read(id: String) -> bool:
++	return _parts.has(id) or _missing.has(id)
++
++
++static func body_mesh(id: String) -> Mesh:
++	return _parts[id]["body"] if has(id) else null
 +
 +
 +static func forget_for_test(id: String) -> void:
@@ -1237,6 +3714,23 @@ index 0000000..d04e5c8
 +static func _sockets(model_id: String) -> Dictionary:
 +	var sockets: Variant = VehicleVisuals.load_vehicle_entry(model_id).get("wheel_sockets", {})
 +	return sockets if sockets is Dictionary else {}
++
++
++## The wheel make_traffic_cars.py takes: a back one, because some front ones are modelled turned.
++static func _made_from(sockets: Dictionary) -> Dictionary:
++	return sockets.get("RL", sockets.values()[0])
++
++
++## A front wheel modelled turned: the size in the catalog is that of the box around it.
++static func _is_steered(own: Dictionary, made: Dictionary) -> bool:
++	return float(own.get("width_m", 0.25)) > 1.4 * float(made.get("width_m", 0.25))
++
++
++## How much a turned wheel's radius in the catalog is over its real one, in metres.
++static func _wheel_shrinks(sockets: Dictionary, slot: Variant) -> float:
++	var own: Dictionary = sockets.get(slot, {})
++	var made := _made_from(sockets)
++	return maxf(0.0, float(own.get("radius_m", 0.35)) - float(made.get("radius_m", 0.35))) if _is_steered(own, made) else 0.0
 +
 +
 +static func _turned(model_id: String) -> bool:
@@ -1261,16 +3755,20 @@ index 0000000..d04e5c8
 +	_parts[id] = {
 +		"body": body, "body_far": far,
 +		"wheel": _mesh_of(base + "_wheel.glb"), "wheel_far": _mesh_of(base + "_wheel_far.glb"),
-+		"mat": _material(id, load(base + "_albedo.png") as Texture2D, load(base + "_orm.png") as Texture2D),
++		"mat": _material(id, load(base + "_albedo.png") as Texture2D, load(base + "_orm.png") as Texture2D,
++			load(base + "_normal.png") as Texture2D if ResourceLoader.exists(base + "_normal.png") else null),
 +	}
 +	return _parts[id]
 +
 +
-+static func _material(id: String, albedo: Texture2D, orm: Texture2D) -> ShaderMaterial:
++static func _material(id: String, albedo: Texture2D, orm: Texture2D, normal: Texture2D = null) -> ShaderMaterial:
 +	var m := ShaderMaterial.new()
 +	m.shader = load("res://shaders/traffic_car.gdshader") as Shader
 +	m.set_shader_parameter(&"albedo_tex", albedo)
 +	m.set_shader_parameter(&"orm_tex", orm)
++	if normal != null:
++		m.set_shader_parameter(&"normal_tex", normal)
++		m.set_shader_parameter(&"has_normal", true)
 +	m.set_shader_parameter(&"nose_sign", -1.0 if _turned(id) else 1.0)
 +	return m
 +
@@ -1290,18 +3788,23 @@ index 0000000..d04e5c8
 +	return found
 +
 +
-+static func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, from_m: float, to_m: float, shadow: bool, seat := Basis.IDENTITY) -> void:
-+	if mesh == null:
++## The near mesh, then the far one from NEAR_M on. Godot measures the distance from the middle of a
++## mesh's box, so the far one gets the near one's box: otherwise neither shows for a moment.
++static func _add_pair(parent: Node3D, near: Mesh, far: Mesh, mat: Material, to_m: float, shadow: bool, seat := Basis.IDENTITY) -> void:
++	if near == null or far == null:
 +		return
-+	var m := MeshInstance3D.new()
-+	m.mesh = mesh
-+	m.basis = seat
-+	m.material_override = mat
-+	m.visibility_range_begin = from_m
-+	m.visibility_range_end = to_m
-+	m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-+	parent.add_child(m)
++	for is_far: bool in [false, true]:
++		var m := MeshInstance3D.new()
++		m.mesh = far if is_far else near
++		m.basis = seat
++		m.material_override = mat
++		m.visibility_range_begin = NEAR_M if is_far else 0.0
++		m.visibility_range_end = to_m if is_far else NEAR_M
++		m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
++		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++		if is_far:
++			m.custom_aabb = near.get_aabb()
++		parent.add_child(m)
 +
 +
 +static func _meshes(root: Node) -> Array[MeshInstance3D]:
@@ -1316,8 +3819,21 @@ index 0000000..09644a7
 +++ b/core/vehicles/traffic_car_library.gd.uid
 @@ -0,0 +1 @@
 +uid://pnbbpe6cn4i4
+diff --git a/core/vehicles/vehicle_visuals.gd b/core/vehicles/vehicle_visuals.gd
+index c488ac0..d76ec25 100644
+--- a/core/vehicles/vehicle_visuals.gd
++++ b/core/vehicles/vehicle_visuals.gd
+@@ -23,6 +23,8 @@ const BACKWARDS_MODELS := [
+ 	# lamborghini_countach removed 2026-12-20: the same check found its red lamps at the front
+ 	# while it was listed here, so its GLB already faces +Z.
+ 	"audi_r8_v10",
++	# added 2026-12-23: their GLBs face -Z too, seen side by side with the other cars.
++	"oldsmobile_cutlass_71", "porsche_911_930",
+ 	"scooter",
+ ]
+ 
 diff --git a/modules/traffic/traffic_agent_3d.gd b/modules/traffic/traffic_agent_3d.gd
-index cdb5490..3d539d2 100644
+index cdb5490..fe09b90 100644
 --- a/modules/traffic/traffic_agent_3d.gd
 +++ b/modules/traffic/traffic_agent_3d.gd
 @@ -72,6 +72,7 @@ var _body_half_len: float = 2.15
@@ -1345,7 +3861,7 @@ index cdb5490..3d539d2 100644
  		_used_glb = _visual != null
  	if _visual == null:
  		_visual = CarMesh.build(paint_hex, style)
-@@ -275,11 +283,20 @@ func reset_for_graph_edge(
+@@ -275,11 +283,25 @@ func reset_for_graph_edge(
  ## Headlights at the high-beam flash level, or at the normal level for day or night. The
  ## beam's energy is set even while it is hidden so it never comes back at flash level.
  func _apply_headlight_level(flash_on: bool) -> void:
@@ -1363,10 +3879,15 @@ index cdb5490..3d539d2 100644
 +	var rear := 3.2 if _braking_lights_on else (0.9 if _night_lights_on else 0.0)
 +	TrafficCarLibrary.set_lights(_visual, front, rear)
 +
++## A light copy's wheels turn with the road, while it is near enough to see.
++func _roll_wheels(dt: float, speed: float) -> void:
++	if _light_copy and speed > 0.1 and _ai_lod == 0:
++		TrafficCarLibrary.spin_wheels(_visual, speed * dt)
++
  func set_night_lights(on: bool) -> void:
  	if _night_lights_on == on:
  		return
-@@ -303,6 +320,7 @@ func _set_brake_lights(on: bool) -> void:
+@@ -303,6 +325,7 @@ func _set_brake_lights(on: bool) -> void:
  	_sync_taillight_emission()
  
  func _sync_taillight_emission() -> void:
@@ -1374,17 +3895,16 @@ index cdb5490..3d539d2 100644
  	if _taillight_mat == null:
  		return
  	if _braking_lights_on:
-@@ -486,6 +504,8 @@ func _physics_process(delta: float) -> void:
+@@ -486,6 +509,7 @@ func _physics_process(delta: float) -> void:
  	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
  	move_and_slide()
  	_has_lane_contact = true
-+	if _light_copy and _speed > 0.1 and _ai_lod == 0:
-+		TrafficCarLibrary.spin_wheels(_visual, _speed * dt)
++	_roll_wheels(dt, _speed)
  
  	# Graceful yield/freeze on collision impact with player or active player vehicle
  	var active_pawn: Node = GameSession.active_pawn
 diff --git a/modules/traffic/traffic_director.gd b/modules/traffic/traffic_director.gd
-index 6caa245..69893d4 100644
+index 6caa245..6ebf4ee 100644
 --- a/modules/traffic/traffic_director.gd
 +++ b/modules/traffic/traffic_director.gd
 @@ -90,7 +90,10 @@ static func classify_traffic_entry(entry: Dictionary) -> String:
@@ -1399,16 +3919,18 @@ index 6caa245..69893d4 100644
  		return ""
  	if int(entry.get("tri_count", 999999)) > TrafficCar.MAX_TRAFFIC_TRIS:
  		return ""
-@@ -213,7 +216,7 @@ func _ready() -> void:
+@@ -212,8 +215,9 @@ func _ready() -> void:
+ # The E34 loads 52 meshes on first use. Keep its resources resident for
  # the director's lifetime without instantiating a hidden car.
  func _load_traffic_scenes() -> void:
++	TrafficCarLibrary.preload_all()
  	var entry := VehicleVisuals.load_vehicle_entry("bmw_e34")
 -	if classify_traffic_entry(entry).is_empty():
 +	if classify_traffic_entry(entry).is_empty() or TrafficCarLibrary.has("bmw_e34"):
  		return
  	var paths: Array[String] = [entry.get("body_glb", "")]
  	for socket: Dictionary in entry.get("wheel_sockets", {}).values():
-@@ -259,7 +262,7 @@ func _on_agent_acquire(n: Node) -> void:
+@@ -259,7 +263,7 @@ func _on_agent_acquire(n: Node) -> void:
  	var geos: Array[GeometryInstance3D] = []
  	for ch: Node in n.find_children("*", "GeometryInstance3D", true, false):
  		var g := ch as GeometryInstance3D
@@ -1417,37 +3939,50 @@ index 6caa245..69893d4 100644
  			geos.append(g)
  			if _is_low_quality:
  				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-@@ -360,6 +363,7 @@ func _step_awareness() -> void:
+@@ -360,6 +364,7 @@ func _step_awareness() -> void:
  	if PedestrianManager.behaviour_on:
  		swerve_check(pawn, _active)
  	var plane_low := PedestrianManager.low_flyover(pawn)
-+	var walker := pawn if pawn is PlayerController else null
++	TrafficCarLibrary.warm_nearest(TrafficDirector.nearest_light_car(pawn.global_position, _active) if pawn is PlayerController else "", AWARE_INTERVAL_S)
  	_bikes.clear()
  	for v in WorldRegistry.active_vehicles:
  		if is_instance_valid(v) and v is BikeVehicle:
-@@ -369,6 +373,9 @@ func _step_awareness() -> void:
- 			continue
- 		var car := n as TrafficCar
- 		car.bike_ahead = _bike_to_watch(car)
-+		if walker != null and car.get("_light_copy") == true \
-+				and car.global_position.distance_squared_to(walker.global_position) <= TrafficCarLibrary.WARM_M * TrafficCarLibrary.WARM_M:
-+			TrafficCarLibrary.warm_full_model(car.model_id)
- 		if plane_low and car.global_position.distance_squared_to(pawn.global_position) <= FLYOVER_SLOW_RADIUS_M * FLYOVER_SLOW_RADIUS_M:
+@@ -373,6 +378,19 @@ func _step_awareness() -> void:
  			car.slow_for_flyover()
  			flyover_slows += 1
+ 
++## The model of the nearest light car within reach of someone on foot, "" when there is none.
++static func nearest_light_car(at: Vector3, cars: Array) -> String:
++	var best := ""
++	var best_d2 := TrafficCarLibrary.WARM_M * TrafficCarLibrary.WARM_M
++	for c: Variant in cars:
++		if not is_instance_valid(c) or not (c is TrafficCar) or (c as Node).get("_light_copy") != true:
++			continue
++		var d2 := (c as TrafficCar).global_position.distance_squared_to(at)
++		if d2 <= best_d2:
++			best_d2 = d2
++			best = (c as TrafficCar).model_id
++	return best
++
+ ## The nearest bike in front of this car, one in its way before one that is only close by.
+ func _bike_to_watch(car: TrafficCar) -> BikeVehicle:
+ 	var best: BikeVehicle = null
 diff --git a/shaders/traffic_car.gdshader b/shaders/traffic_car.gdshader
 new file mode 100644
-index 0000000..eb0ed6a
+index 0000000..1bd0aba
 --- /dev/null
 +++ b/shaders/traffic_car.gdshader
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,37 @@
 +shader_type spatial;
 +render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 +// One material for a whole light traffic or parked car (TrafficCarLibrary).
-+// albedo_tex.a: 1 is ordinary, 0.5 marks a lamp. orm_tex: r paint, g roughness, b metal.
++// albedo_tex.a: 1 is ordinary, 0.75 window glass, 0.5 a lamp. orm_tex: r paint, g roughness, b metal.
++// On paint, albedo_tex holds the car's own light and dark (0.8 is plain) and the colour comes from the car.
 +
 +uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 +uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
++uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_disable;
++uniform bool has_normal = false;
 +uniform float nose_sign = 1.0; // +1 when the model's nose points to +Z
 +instance uniform vec3 paint : source_color = vec3(0.55, 0.57, 0.60);
 +instance uniform float has_paint = 1.0; // 0 keeps the colour in the picture (bus, motorhome)
@@ -1461,14 +3996,17 @@ index 0000000..eb0ed6a
 +void fragment() {
 +	vec4 a = texture(albedo_tex, UV);
 +	vec3 orm = texture(orm_tex, UV).rgb;
-+	float painted = orm.r * has_paint;
-+	float lamp = clamp((1.0 - a.a) * 2.0, 0.0, 1.0);
-+	ALBEDO = mix(a.rgb, paint, painted);
++	float lamp = smoothstep(0.70, 0.55, a.a);
++	float glass = smoothstep(0.06, 0.02, abs(a.a - 0.75));
++	ALBEDO = mix(a.rgb, paint * a.rgb * 1.25, orm.r * has_paint);
 +	ROUGHNESS = orm.g;
 +	METALLIC = orm.b;
-+	SPECULAR = 0.5;
-+	CLEARCOAT = painted;
-+	CLEARCOAT_ROUGHNESS = 0.06;
++	SPECULAR = 0.5 - 0.18 * glass; // see-through glass shines less than solid glass would
++	if (has_normal) {
++		NORMAL_MAP = texture(normal_tex, UV).rgb;
++	}
++	// The lamp's own picture shows through its light.
++	lamp *= 0.35 + 1.3 * max(a.r, max(a.g, a.b));
 +	vec3 glow = mix(vec3(1.0, 0.08, 0.05) * lamps.y, vec3(1.0, 0.94, 0.82) * lamps.x, v_front);
 +	EMISSION = glow * lamp;
 +}
@@ -1481,18 +4019,19 @@ index 0000000..98dac53
 +uid://c0jlb53kbhpsv
 diff --git a/tests/light_car_picture.gd b/tests/light_car_picture.gd
 new file mode 100644
-index 0000000..9753fc0
+index 0000000..d071a59
 --- /dev/null
 +++ b/tests/light_car_picture.gd
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,128 @@
 +extends Node3D
 +## Picture tool, not a check: today's car on the left, its light copy (TrafficCarLibrary) on the
-+## right, from three distances, by day and by night, saved as PNG files. Run it in a window:
++## right, from the same spot, at three distances, front and back, saved as PNG files. Run it in a window:
 +##   godot --path . res://tests/light_car_picture.tscn
 +## Settings from the environment: LC_CARS (comma list, default every car with a light copy),
 +## LC_OUT (folder, default user://light_cars), LC_NIGHT=1. Prints the draw calls of each side.
 +
-+const DISTANCES := [3.6, 8.0, 25.0]
++const DISTANCES := [3.0, 8.0, 25.0]
++const VIEWS := {"front": 0.62, "back": PI - 0.62}
 +
 +var _cam: Camera3D
 +var _sun: DirectionalLight3D
@@ -1521,37 +4060,45 @@ index 0000000..9753fc0
 +
 +func _shoot(id: String, out: String) -> void:
 +	var base := await _draws()
-+	var left := Node3D.new()
-+	add_child(left)
-+	VehicleVisuals.attach_static_visuals(left, id)
-+	left.rotation.y = 0.7
-+	var after_left := await _draws()
-+	var right := Node3D.new()
-+	add_child(right)
-+	right.rotation.y = 0.7
++	var full := Node3D.new()
++	add_child(full)
++	VehicleVisuals.attach_static_visuals(full, id)
++	var today := await _draws() - base
++	var copy := Node3D.new()
++	add_child(copy)
 +	var light := TrafficCarLibrary.build(id, _own_paint(id))
 +	if light == null:
 +		print("LIGHT_CAR_PICTURE: %s has no light copy" % id)
-+		left.queue_free()
++		full.queue_free()
++		copy.queue_free()
 +		return
-+	right.add_child(light)
++	copy.add_child(light)
 +	if OS.get_environment("LC_NIGHT") == "1":
 +		TrafficCarLibrary.set_lights(light, 2.4, 0.9)
-+	var long := float((VehicleVisuals.load_vehicle_entry(id).get("godot_size_m", [2.0, 1.3, 4.5]) as Array)[2])
-+	left.position.x = -long * 0.5
-+	right.position.x = long * 0.5
-+	for d: float in DISTANCES:
-+		var back := d + long * 0.35
-+		_cam.position = Vector3(0.0, 1.5 + d * 0.03, back)
-+		_cam.fov = clampf(rad_to_deg(2.0 * atan(long * 0.52 / back)), 12.0, 50.0)
-+		_cam.look_at(Vector3(0.0, 0.6, 0.0))
-+		await _draws()
-+		get_viewport().get_texture().get_image().save_png("%s/%s_%dm.png" % [out, id, roundi(d)])
-+	left.visible = false
-+	var only_right := await _draws()
-+	print("LIGHT_CAR_PICTURE: %s today %d draws, light copy %d (with their shadows)" % [id, after_left - base, only_right - base])
-+	left.queue_free()
-+	right.queue_free()
++	full.visible = false
++	var after := await _draws() - base
++	print("LIGHT_CAR_PICTURE: %s today %d draws, light copy %d (with their shadows)" % [id, today, after])
++	var size := VehicleVisuals.load_vehicle_entry(id).get("godot_size_m", [2.0, 1.3, 4.5]) as Array
++	var long := float(size[2])
++	for side: String in VIEWS:
++		for d: float in DISTANCES:
++			var turn: float = VIEWS[side]
++			var back := d + long * 0.5
++			_cam.position = Vector3(0.0, 1.55 + d * 0.03, back)
++			_cam.fov = clampf(rad_to_deg(2.0 * atan(long * 0.40 / back)), 5.0, 60.0)
++			_cam.look_at(Vector3(0.0, float(size[1]) * 0.45, 0.0))
++			var pair := Image.create_empty(1600, 700, false, Image.FORMAT_RGB8)
++			for car: Node3D in [full, copy]:
++				full.visible = car == full
++				copy.visible = car == copy
++				car.rotation.y = turn
++				await _draws()
++				var shot := get_viewport().get_texture().get_image()
++				shot.convert(Image.FORMAT_RGB8)
++				pair.blit_rect(shot, Rect2i(400, 0, 798, 700), Vector2i(0 if car == full else 802, 0))
++			pair.save_png("%s/%s_%s_%dm.png" % [out, id, side, roundi(d)])
++	full.queue_free()
++	copy.queue_free()
 +
 +
 +## The colour the full model has now, so both sides wear the same paint.
@@ -1570,7 +4117,7 @@ index 0000000..9753fc0
 +	_sun = DirectionalLight3D.new()
 +	_sun.rotation_degrees = Vector3(-38.0, 40.0, 0.0)
 +	_sun.shadow_enabled = true
-+	_sun.light_energy = 0.08 if night else 1.6
++	_sun.light_energy = 0.25 if night else 1.6
 +	_sun.light_color = Color(0.6, 0.7, 1.0) if night else Color(1.0, 0.9, 0.76)
 +	add_child(_sun)
 +	_env = Environment.new()
@@ -1604,6 +4151,13 @@ index 0000000..9753fc0
 +	_cam.position = Vector3(0.0, 1.6, 9.0)
 +	_cam.look_at(Vector3(0.0, 0.6, 0.0))
 +	_cam.make_current()
+diff --git a/tests/light_car_picture.gd.uid b/tests/light_car_picture.gd.uid
+new file mode 100644
+index 0000000..a5ccb82
+--- /dev/null
++++ b/tests/light_car_picture.gd.uid
+@@ -0,0 +1 @@
++uid://dbe7qnnta3pbb
 diff --git a/tests/light_car_picture.tscn b/tests/light_car_picture.tscn
 new file mode 100644
 index 0000000..a989a41
@@ -1618,17 +4172,17 @@ index 0000000..a989a41
 +script = ExtResource("1")
 diff --git a/tests/traffic_light_car_audit.gd b/tests/traffic_light_car_audit.gd
 new file mode 100644
-index 0000000..d850f9c
+index 0000000..af10c1e
 --- /dev/null
 +++ b/tests/traffic_light_car_audit.gd
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,406 @@
 +extends Node3D
 +## Headless checks for the light copies of the cars (TrafficCarLibrary, Task 2.1 of the look plan):
 +## a car without its files looks as before; with them it gets one body, four wheels in the right
 +## places, its nose the right way, its own paint, and front and rear lamps that answer apart.
 +## Runs without art: two cars get a box made here. Failures print "Assertion failed: ...".
 +
-+const EXPECTED_CHECKS := 21
++const EXPECTED_CHECKS := 49
 +const FRONT_PLUS := "bmw_e36_m3"   # its model's nose points to +Z
 +const FRONT_MINUS := "bmw_e34"     # on BACKWARDS_MODELS: its model's nose points to -Z
 +
@@ -1647,7 +4201,7 @@ index 0000000..d850f9c
 +	for id: String in ["no_such_car", ""]:
 +		_check(not TrafficCarLibrary.has(id) and TrafficCarLibrary.build(id, 0xffffff) == null, "no files, no light copy (%s)" % id)
 +	var heavy := VehicleVisuals.load_vehicle_entry("toyota_celica")
-+	var faulty := VehicleVisuals.load_vehicle_entry("toyota_hilux")
++	var faulty := {}
 +	if not TrafficCarLibrary.has("toyota_celica"):
 +		_check(TrafficDirector.classify_traffic_entry(heavy) == "", "a heavy car without a light copy stays out of traffic")
 +	else:
@@ -1656,16 +4210,25 @@ index 0000000..d850f9c
 +	var pic := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
 +	var body := BoxMesh.new()
 +	body.size = Vector3(1.8, 1.2, 4.4)
-+	for id: String in [FRONT_PLUS, FRONT_MINUS, "toyota_celica", "toyota_hilux"]:
-+		TrafficCarLibrary.register_for_test(id, body, _wheel_mesh(), pic, pic)
++	# The far copies sit off to one side of the near ones, as a cut down mesh always does a little.
++	var body_far := _box_at(Vector3(1.6, 1.0, 3.8), Vector3(0.0, 0.1, 0.6))
++	var wheel_far := _box_at(Vector3(0.2, 0.6, 0.6), Vector3(0.05, 0.02, 0.0))
++	for id: String in [FRONT_PLUS, FRONT_MINUS, "toyota_celica", "toyota_hilux", "mercedes_maybach_2022"]:
++		TrafficCarLibrary.register_for_test(id, body, _wheel_mesh(), pic, pic, body_far, wheel_far)
 +	_check(TrafficDirector.classify_traffic_entry(heavy) == "passenger", "with its light copy the Celica may drive")
-+	_check(TrafficDirector.classify_traffic_entry(faulty) == "", "the Hilux stays out even with one")
++	for id: String in ["toyota_hilux", "mercedes_maybach_2022"]:
++		faulty = VehicleVisuals.load_vehicle_entry(id)
++		_check(TrafficDirector.classify_traffic_entry(faulty) == "", "%s stays out until its body is repaired" % id)
 +	TrafficCarLibrary.enabled = false
 +	_check(not TrafficCarLibrary.has(FRONT_PLUS) and TrafficDirector.classify_traffic_entry(heavy) == "", "switched off: as before")
 +	TrafficCarLibrary.enabled = true
 +
 +	for id: String in [FRONT_PLUS, FRONT_MINUS]:
 +		_check_car(id)
++		_check_near_and_far(id, body_far, wheel_far)
++	_check_steered_wheels()
++	_check_eight_alike()
++	_check_backwards()
 +
 +	var agent := TrafficAgent3D.new()
 +	agent.model_id = FRONT_MINUS
@@ -1681,15 +4244,20 @@ index 0000000..d850f9c
 +	agent.set_night_lights(true)
 +	_check(_lamps(skin).x > 1.0 and _lamps(skin).y > 0.0 and _lamps(skin).y < 2.0, "at night both glow, the rear softly")
 +	var paint: Vector3 = skin.get_instance_shader_parameter(&"paint")
-+	_check(paint.x > 0.6 and paint.y < 0.3, "the car has its own red paint")
++	var red := Color8(0xdc, 0x26, 0x26).srgb_to_linear()
++	_check(paint.distance_to(Vector3(red.r, red.g, red.b)) < 0.01, "the car has its own red paint, not a pale one")
 +	agent.detach_visual()
 +	await get_tree().process_frame
 +	agent.ensure_visual_attached()
 +	_check(_lamps(agent._visual.get_child(0).get_child(0) as MeshInstance3D).x > 1.0, "a car dressed again at night has its lamps on")
 +	agent.queue_free()
 +
-+	for id: String in [FRONT_PLUS, FRONT_MINUS, "toyota_celica", "toyota_hilux"]:
++	await _check_on_the_road()
++	await _check_warming()
++	_check_preload()
++	for id: String in [FRONT_PLUS, FRONT_MINUS, "toyota_celica", "toyota_hilux", "mercedes_maybach_2022"]:
 +		TrafficCarLibrary.forget_for_test(id)
++	_check_files()
 +	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
 +	print("TRAFFIC_LIGHT_CAR_AUDIT: %d checks, %d failures" % [_checks, _failures])
 +	await get_tree().process_frame
@@ -1720,6 +4288,286 @@ index 0000000..d850f9c
 +	var after: Vector3 = (visual.get_child(1) as Node3D).global_basis * Vector3.UP
 +	_check((after - before).z > 0.0, "%s: driving forward turns the top of the wheel forward" % id)
 +	visual.queue_free()
++
++
++## Near and far copies swap at one distance with no gap: Godot measures from the middle of each
++## mesh's box, so both must have the same one.
++func _check_near_and_far(id: String, body_far: Mesh, wheel_far: Mesh) -> void:
++	var visual := TrafficCarLibrary.build(id, 0x2563eb)
++	add_child(visual)
++	for part: Array in [[visual.get_child(0), body_far, "body"], [visual.get_child(1), wheel_far, "wheel"]]:
++		var near := (part[0] as Node3D).get_child(0) as MeshInstance3D
++		var far := (part[0] as Node3D).get_child(1) as MeshInstance3D
++		_check(far != null and far.mesh == part[1] and far.mesh != near.mesh, "%s: from afar the %s is the small one" % [id, part[2]])
++		_check(far != null and near.visibility_range_begin == 0.0 and near.visibility_range_end == far.visibility_range_begin \
++				and far.visibility_range_end > near.visibility_range_end * 2.0 \
++				and _middle(near).distance_to(_middle(far)) < 0.001, "%s: the %s never vanishes between near and far" % [id, part[2]])
++	visual.queue_free()
++
++
++## The McLaren's own front wheels are modelled turned, so their sizes in the catalog are those of a
++## turned wheel. The light copy's wheels all come from a straight back one.
++func _check_steered_wheels() -> void:
++	const ID := "mclaren_f1_1993"
++	var had := TrafficCarLibrary.has(ID)
++	if not had:
++		var pic := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
++		TrafficCarLibrary.register_for_test(ID, BoxMesh.new(), _wheel_mesh(), pic, pic)
++	var visual := TrafficCarLibrary.build(ID, 0xffffff)
++	var sockets: Dictionary = VehicleVisuals.load_vehicle_entry(ID)["wheel_sockets"]
++	var back: Dictionary = sockets["RL"]
++	var bad := PackedStringArray()
++	for slot: String in sockets:
++		var hub := visual.get_node("Wheel_" + slot) as Node3D
++		var tyre := hub.get_child(0) as MeshInstance3D
++		var box := tyre.transform * tyre.mesh.get_aabb()
++		var road := float(sockets[slot]["godot_pos"][1]) - float(sockets[slot]["radius_m"])
++		if absf(box.size.y - 2.0 * float(back["radius_m"])) > 0.02 or box.size.x > 1.2 * float(back["width_m"]) \
++				or absf(hub.position.y + box.position.y - road) > 0.02:
++			bad.append("%s %.2f high, %.2f wide, %.2f over the road" % [slot, box.size.y, box.size.x, hub.position.y + box.position.y - road])
++	_check(bad.is_empty(), "the McLaren's front wheels are as straight and round as its back ones: %s" % "; ".join(bad))
++	visual.free()
++	if not had:
++		TrafficCarLibrary.forget_for_test(ID)
++
++
++## Cars of one kind are drawn together only while they share mesh and material, whatever their paint.
++func _check_eight_alike() -> void:
++	var seen := {}
++	var after_two := 0
++	for i in 8:
++		var v := TrafficCarLibrary.build(FRONT_PLUS, [0xdc2626, 0x2563eb, 0xffffff][i % 3])
++		add_child(v)
++		for m: MeshInstance3D in v.find_children("*", "MeshInstance3D", true, false):
++			for s in m.mesh.get_surface_count():
++				seen["%s/%d/%s" % [m.mesh.get_rid(), s, m.get_active_material(s).get_rid()]] = true
++		if i == 1:
++			after_two = seen.size()
++		v.queue_free()
++	_check(after_two == 4 and seen.size() == after_two, "eight cars of a kind draw no more parts than two (%d, %d)" % [after_two, seen.size()])
++
++
++## These bodies were made nose to -Z: missing on the list, they drive tail first in traffic.
++func _check_backwards() -> void:
++	for id: String in ["oldsmobile_cutlass_71", "porsche_911_930"]:
++		_check(id in VehicleVisuals.BACKWARDS_MODELS, "%s drives nose first" % id)
++
++
++## A real car on a real road, for half a second: it drives and its wheels turn. Then someone on foot
++## beside it, and the director's own scan: that car's full model is read ahead.
++func _check_on_the_road() -> void:
++	var started_was := GameSession.started
++	GameSession.started = true
++	var road := StaticBody3D.new()
++	road.collision_layer = PhysicsLayers.WORLD_SOLID
++	var shape := CollisionShape3D.new()
++	var slab := BoxShape3D.new()
++	slab.size = Vector3(40.0, 1.0, 200.0)
++	shape.shape = slab
++	shape.position.y = -0.5
++	road.add_child(shape)
++	add_child(road)
++	var agent := TrafficAgent3D.new()
++	agent.model_id = FRONT_PLUS
++	add_child(agent)
++	agent.reset_for_lane(PackedVector3Array([Vector3(0, 0, -50), Vector3(0, 0, 0), Vector3(0, 0, 50)]), false, 14.0, 1, Vector3(0.0, 0.04, -40.0))
++	var hub := agent._visual.get_child(1) as Node3D
++	var turned := 0.0
++	var was := hub.rotation.x
++	for i in 30:
++		await get_tree().physics_frame
++		turned += absf(angle_difference(was, hub.rotation.x))
++		was = hub.rotation.x
++	var gone := agent.global_position.z + 40.0
++	_check(gone > 0.5 and absf(turned - gone / hub.position.y) < 0.35 * turned, "the wheels turn as far as the car drives (%.1f m, %.1f rad)" % [gone, turned])
++
++	agent.set_physics_process(false)
++	var d := TrafficDirector.new()
++	d.pool_size = 1
++	add_child(d)
++	d.set_process(false)
++	d._active.append(agent)
++	var player := PlayerController.new()
++	add_child(player)
++	player.set_physics_process(false)
++	player.global_position = agent.global_position + Vector3(4.0, 0.0, 0.0)
++	var pawn_was: Node3D = GameSession.active_pawn
++	GameSession.active_pawn = player
++	_save_scene("user://warm_a.tscn", 10)
++	TrafficCarLibrary.warm_paths_for_test = {FRONT_PLUS: ["user://warm_a.tscn"]}
++	d._step_awareness()
++	_check(FRONT_PLUS in TrafficCarLibrary.warming(), "walking up to a car starts reading its full model")
++	GameSession.active_pawn = null
++	for i in ceili(TrafficCarLibrary.WARM_IDLE_S / TrafficDirector.AWARE_INTERVAL_S) + 1:
++		d._step_awareness()
++		if i % 10 == 0:
++			await get_tree().process_frame
++	_check(TrafficCarLibrary.warming().is_empty(), "and walking off lets go of it")
++	TrafficCarLibrary.warm_paths_for_test = {}
++	GameSession.active_pawn = pawn_was
++	GameSession.started = started_was
++	d._active.clear()
++	d.free()
++	player.queue_free()
++	agent.queue_free()
++	road.queue_free()
++
++
++## Getting in must not freeze the game: the nearest car's full model is read ahead, one at a time,
++## and a read that is still going is never waited for.
++func _check_warming() -> void:
++	var slow := "user://warm_slow.tscn"
++	var quick: Array[String] = ["user://warm_a.tscn", "user://warm_b.tscn", "user://warm_c.tscn"]
++	_save_scene(slow, 1500000)
++	for path in quick:
++		_save_scene(path, 10)
++	TrafficCarLibrary.warm_paths_for_test = {"slow": [slow], "a": [quick[0]], "b": [quick[1]], "c": [quick[2]]}
++	TrafficCarLibrary.warm_nearest("slow", 0.25)
++	var t0 := Time.get_ticks_usec()
++	for id: String in ["a", "b", "c", "a", "b", "c"]:
++		TrafficCarLibrary.warm_nearest(id, 0.25)
++	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
++	_check(ResourceLoader.load_threaded_get_status(slow) == ResourceLoader.THREAD_LOAD_IN_PROGRESS, "the slow model is still being read (or this check proves nothing)")
++	_check(ms < 10.0, "walking past more cars never waits for a model (%.1f ms)" % ms)
++	_check(TrafficCarLibrary.is_warm("slow") == false and "slow" in TrafficCarLibrary.warming(), "a model still being read is kept")
++	for i in 1200:
++		if TrafficCarLibrary.is_warm("slow"):
++			break
++		await get_tree().process_frame
++		TrafficCarLibrary.warm_nearest("slow", 0.0)
++	_check(TrafficCarLibrary.is_warm("slow") and ResourceLoader.has_cached(slow), "and is held in memory once it is read")
++	for id: String in ["a", "b", "c"]:
++		for i in 60:
++			TrafficCarLibrary.warm_nearest(id, 0.0)
++			if TrafficCarLibrary.is_warm(id):
++				break
++			await get_tree().process_frame
++	_check(TrafficCarLibrary.is_warm("c") and not TrafficCarLibrary.is_warm("slow") and TrafficCarLibrary.warming().size() <= TrafficCarLibrary.WARM_KEEP, "only the last few stay in memory")
++	TrafficCarLibrary.warm_nearest("", TrafficCarLibrary.WARM_IDLE_S * 0.5)
++	_check(TrafficCarLibrary.is_warm("c"), "a short walk away keeps them")
++	TrafficCarLibrary.warm_nearest("", TrafficCarLibrary.WARM_IDLE_S)
++	_check(TrafficCarLibrary.warming().is_empty() and not ResourceLoader.has_cached(quick[2]), "with no car near for a while they are let go")
++	TrafficCarLibrary.warm_paths_for_test = {}
++
++	# The scan asks for the nearest car only.
++	var player := Vector3(500.0, 0.0, 0.0)
++	var cars: Array[TrafficAgent3D] = []
++	for x: float in [508.0, 503.0, 506.0, 540.0]:
++		var c := TrafficAgent3D.new()
++		c.model_id = FRONT_PLUS if x == 503.0 else FRONT_MINUS
++		add_child(c)
++		c.set_physics_process(false)
++		c.global_position = Vector3(x, 0.0, 0.0)
++		cars.append(c)
++	var near := TrafficDirector.nearest_light_car(player, cars)
++	_check(near == FRONT_PLUS, "the scan warms the nearest car, got '%s'" % near)
++	_check(TrafficDirector.nearest_light_car(player + Vector3(0.0, 0.0, 200.0), cars) == "", "and none when none is near")
++	for c in cars:
++		c.queue_free()
++
++
++## With traffic on, every light copy is read behind the loading screen, not while driving.
++func _check_preload() -> void:
++	var ids: Array[String] = []
++	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
++		if str(entry.get("vehicle_class", "")) == "car":
++			ids.append(str(entry.get("id", "")))
++	for on: bool in [false, true]:
++		for id in ids:
++			TrafficCarLibrary.forget_for_test(id)
++		var was := SettingsManager.traffic_density
++		SettingsManager.traffic_density = 1.0 if on else 0.0
++		var d := TrafficDirector.new()
++		d.pool_size = 2
++		add_child(d)
++		d.set_process(false)
++		var known := 0
++		for id in ids:
++			known += 1 if TrafficCarLibrary.was_read(id) else 0
++		SettingsManager.traffic_density = was
++		d.free()
++		if on:
++			_check(known == ids.size(), "traffic on: all light copies are read at the start (%d of %d)" % [known, ids.size()])
++		else:
++			_check(known < ids.size(), "traffic off: they are not all read")
++
++
++## The files themselves, where they are present: lamps at both ends, and nowhere near enough of the
++## picture marked as lamp to make the whole car glow.
++func _check_files() -> void:
++	var bad := PackedStringArray()
++	var seen := 0
++	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
++		var id := str(entry.get("id", ""))
++		if str(entry.get("vehicle_class", "")) != "car" or id in TrafficCarLibrary.KEEP_OUT or not TrafficCarLibrary.has(id):
++			continue
++		seen += 1
++		var fault := lamp_fault(id)
++		if fault != "":
++			bad.append("%s: %s" % [id, fault])
++	print("light copies with files here: %d" % seen)
++	_check(bad.is_empty(), "lamps: %s" % "; ".join(bad))
++
++
++const LAMP_MAX_SHARE := 0.05
++
++## What is wrong with a car's lamps, "" when nothing is. Goes over the car's skin, not the picture:
++## most of a picture is lamps and badges, because plain paint needs only a few of its pixels.
++static func lamp_fault(id: String) -> String:
++	var img := (load(TrafficCarLibrary.DIR + id + "_albedo.png") as Texture2D).get_image()
++	if img.is_compressed():
++		img.decompress()
++	var a := TrafficCarLibrary.body_mesh(id).surface_get_arrays(0)
++	var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
++	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
++	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
++	var nose := -1.0 if id in VehicleVisuals.BACKWARDS_MODELS else 1.0
++	var last := img.get_size() - Vector2i.ONE
++	var skin := 0.0
++	var lamp := {true: 0.0, false: 0.0} # front, rear
++	for t in range(0, idx.size(), 3):
++		var i := idx[t]
++		var j := idx[t + 1]
++		var k := idx[t + 2]
++		var area := (pos[j] - pos[i]).cross(pos[k] - pos[i]).length() * 0.5
++		skin += area
++		for w: Vector3 in [Vector3(0.34, 0.33, 0.33), Vector3(0.6, 0.2, 0.2), Vector3(0.2, 0.6, 0.2), Vector3(0.2, 0.2, 0.6)]:
++			var at := uv[i] * w.x + uv[j] * w.y + uv[k] * w.z
++			if img.get_pixelv(Vector2i(at * Vector2(img.get_size())).clamp(Vector2i.ZERO, last)).a < 0.625:
++				lamp[(pos[i].z * nose) > 0.0] += area * 0.25
++	var share: float = (lamp[true] + lamp[false]) / maxf(skin, 0.001)
++	print("%s: %.1f m2 of skin, lamps front %.3f m2, rear %.3f m2 (%.1f%%)" % [id, skin, lamp[true], lamp[false], share * 100.0])
++	if share > LAMP_MAX_SHARE:
++		return "%.0f%% of the car is lamp" % (share * 100.0)
++	if lamp[true] < 0.005 or lamp[false] < 0.005:
++		return "lamps missing at the %s" % ("front" if lamp[true] < 0.005 else "back")
++	return ""
++
++
++func _save_scene(path: String, numbers: int) -> void:
++	var n := Node3D.new()
++	var many := PackedFloat32Array()
++	many.resize(numbers)
++	for i in range(0, numbers, 7):
++		many[i] = 0.123456 * float(i)
++	n.set_meta("numbers", many)
++	var ps := PackedScene.new()
++	ps.pack(n)
++	ResourceSaver.save(ps, path)
++	n.free()
++
++
++func _middle(m: MeshInstance3D) -> Vector3:
++	var box := m.custom_aabb if m.custom_aabb.has_volume() else m.mesh.get_aabb()
++	return m.global_transform * box.get_center()
++
++
++func _box_at(size: Vector3, at: Vector3) -> Mesh:
++	var st := SurfaceTool.new()
++	var box := BoxMesh.new()
++	box.size = size
++	st.append_from(box, 0, Transform3D(Basis.IDENTITY, at))
++	return st.commit()
 +
 +
 +## A wheel whose rim side sticks out further, on the side the car's first wheel slot has it.
@@ -1753,3 +4601,1538 @@ index 0000000..29e8e0c
 +
 +[node name="TrafficLightCarAudit" type="Node3D"]
 +script = ExtResource("1")
+diff --git a/tools/blender/make_traffic_cars.py b/tools/blender/make_traffic_cars.py
+index 68eedb9..62186a0 100644
+--- a/tools/blender/make_traffic_cars.py
++++ b/tools/blender/make_traffic_cars.py
+@@ -1,485 +1,1077 @@
+-"""Makes a light "traffic version" of a car: one mesh, one material, one 1K picture set.
++"""Makes a light "traffic copy" of a car: one mesh, one material, one small picture set.
+ 
+-One car:   blender -b --factory-startup -P tools/blender/make_traffic_cars.py -- <body.glb> <wheel.glb or -> <out_dir> <name> [near_tris] [far_tris] [tex]
++One car:   blender -b --factory-startup -P tools/blender/make_traffic_cars.py -- <body.glb> <wheel.glb or -> <out_dir> <name>
+ All cars:  blender -b --factory-startup -P tools/blender/make_traffic_cars.py -- --all <game folder> <out_dir>
+ (In the cloud, `python3 tools/blender/make_traffic_cars.py ...` does the same with the bpy package.)
+ 
+ It only reads the car files and writes to <out_dir>. Per car: <name>.glb, <name>_far.glb, <name>_wheel.glb,
+-<name>_wheel_far.glb, <name>_albedo.png, <name>_orm.png. All four shapes share the two pictures.
+-
+-What it does, in order:
+- 1. joins the whole body, drops every face nobody can see from outside (seats, engine, floor),
+- 2. cuts the triangles (near and far version),
+- 3. bakes colour, roughness, metal and lights from the old 15-57 materials into one picture set,
+- 4. marks the paint in the second picture's red, so the game can give each car its own colour.
+-Windows become dark solid glass: no see-through pass, and nobody notices the empty driver's seat.
++<name>_wheel_far.glb, <name>_albedo.png, <name>_orm.png and, for cars that need it, <name>_normal.png.
++All four shapes share the pictures.
++
++Nothing is baked, so nothing smears:
++ 1. every face nobody can see from outside goes (seats, engine, floor). Windows become dark solid glass.
++ 2. the outside keeps its own shape and shading. Only small hidden detail (brakes, grille bars, badges) is cut first.
++ 3. each plain-coloured material becomes one square of colour in the picture, so its edges stay as sharp as the
++    shape itself. Only materials with a real picture (lamps, plates, badges, tyres) take room in it.
++ 4. the paint is marked in the second picture's red, so the game can give each car its own colour.
+ """
+-import bpy, sys, os, math, time
++import copy
++import json
++import math
++import os
++import struct
++import sys
++import time
++
++import bpy
++import numpy as np
+ from mathutils import Vector
+ from mathutils.bvhtree import BVHTree
+ 
+ ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+-if "--all" in ARGV:
+-    import json, subprocess
+-    game, out = [x for x in ARGV if not x.startswith("--")][:2]
++
++NEAR_TRIS, FAR_TRIS = 20000, 5000
++WHEEL_NEAR, WHEEL_FAR = 2600, 420
++GRID = 8                    # one plain colour is an 8 x 8 pixel square
++GLASS = ("glass", "window", "windshield", "windscreen", "vidro", "kaca", "windo_")
++PAINT = ("paint", "primary", "bodycolor", "body_color")
++LAMP = ("light", "lamp", "led", "lens", "signal", "blinker")
++NOT_PAINT = ("disk", "wheel", "brake", "caliper")
++BRAKE = ("disk_brake", "brakedisk", "caliper", "supra_disc")
++# Cars whose paint isn't named: the materials that are the paint, looked up by hand.
++PAINT_BY_CAR = {
++    "lamborghini_countach": ("Material.012",),
++    "mclaren_f1_1993": ("McLaren_F1_1993_By_Alex_Ka.002",),
++    "town_bus": (),
++    "gmc_motorhome": (),
++}
++GLASS_BY_CAR = {"lamborghini_countach": ("Material.004", "Material.008")}
++LAMP_BY_CAR = {"bmw_e34": ("alum",), "toyota_celica": ("detail_glass_red", "detail_glass_clear", "textured_reflector"),
++               "mercedes_maybach_2022": ("Material_2125663092", "Material_2125663093")}
++# Headlamps that share a material with other parts: material, then left-right, up and front-back limits in metres.
++LAMP_BOX = {
++    "porsche_911_carrera_4s": [("silver", (0.55, 0.85), (0.55, 0.74), (1.2, 9.0))],
++    "audi_r8_v10": [("Clear Glass", (0.4, 1.0), (0.3, 0.80), (-9.0, -1.2)), ("Clear Glass", (0.4, 1.0), (0.3, 0.82), (1.5, 9.0))],
++    "toyota_celica": [("glass", (0.3, 0.85), (0.5, 0.80), (-9.0, -1.4))],
++    "town_bus": [("glass", (0.55, 1.0), (0.65, 0.95), (5.4, 9.0)), ("chrome", (0.55, 1.0), (0.65, 0.95), (5.4, 9.0)),
++                 ("standard111", (0.7, 0.95), (1.0, 1.3), (-9.0, -5.0)), ("standard1111", (0.7, 0.95), (1.0, 1.3), (-9.0, -5.0))],
++}
++NOT_LAMP = {"audi_r8_v10": ("Headlight Chrome", "Headlight chrome", "Taillight Chrome")}
++KEEP_LENS_Z = {"oldsmobile_cutlass_71": (-9.0, 0.0)}  # nothing worth seeing under these clear lenses
++# How much of its own paint colour a car shows when something darker lies over it.
++PAINT_SHADE = {"porsche_911_carrera_4s": 0.62}
++# Clear shells over the paint or the lamps: what lies under them is what you see.
++DROP_BY_CAR = {"porsche_911_carrera_4s": ("coat",), "bmw_e34": ("Material.001",),
++               "mclaren_f1_1993": ("headlightglass.002",), "toyota_celica": ("lights_glass",)}
++DROP_NODES = {"mclaren_f1_1993": ("Object_50", "Object_51")}  # VehicleVisuals.BODY_DUPLICATE_NODES
++ATLAS = {"oldsmobile_cutlass_71": (2048, 1024), "gmc_motorhome": (2048, 1024)}                  # name -> (width, height) where 1024 x 1024 isn't enough
++# A side that is broken in the model is made again from the other one: from here to here along the car.
++MIRROR = {"porsche_911_carrera_4s": (1.55, 9.0)}  # its left front corner has torn panels
++# Rims in the car's own paint.
++WHEEL_PAINT = {"audi_r8_v10": ("Car Paint.001",)}
++T0 = time.time()
++
++
++def log(*x):
++    print("[%5.1fs]" % (time.time() - T0), *x, flush=True)
++
++
++# --- reading a .glb the way the game does ------------------------------------------------------
++COMP = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
++WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
++
++
++class Glb:
++    def __init__(self, path):
++        with open(path, "rb") as fh:
++            d = fh.read()
++        n = struct.unpack("<I", d[12:16])[0]
++        self.j = json.loads(d[20:20 + n])
++        self.b = d[20 + n + 8:]
++
++    def acc(self, i):
++        a = self.j["accessors"][i]
++        w, dt = WIDTH[a["type"]], np.dtype(COMP[a["componentType"]])
++        if "bufferView" not in a:
++            return np.zeros((a["count"], w), np.float32)
++        bv = self.j["bufferViews"][a["bufferView"]]
++        off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
++        stride = bv.get("byteStride", 0) or w * dt.itemsize
++        raw = np.frombuffer(self.b, np.uint8, count=stride * (a["count"] - 1) + w * dt.itemsize, offset=off)
++        rows = np.lib.stride_tricks.as_strided(raw, (a["count"], w * dt.itemsize), (stride, 1))
++        out = np.frombuffer(rows.tobytes(), dt).reshape(-1, w)
++        if a.get("normalized") and dt.kind in "iu":
++            out = out.astype(np.float32) / np.iinfo(dt).max
++        return out
++
++    def image(self, i, cache={}):
++        """Rows top to bottom, 0 to 1, as stored (colour pictures still in sRGB)."""
++        key = (id(self), i)
++        if key not in cache:
++            im = self.j["images"][i]
++            bv = self.j["bufferViews"][im["bufferView"]]
++            data = self.b[bv.get("byteOffset", 0):bv.get("byteOffset", 0) + bv["byteLength"]]
++            tmp = os.path.join(bpy.app.tempdir or "/tmp", "tcar_img_%d_%d" % (os.getpid(), len(cache)))
++            with open(tmp, "wb") as fh:
++                fh.write(data)
++            img = bpy.data.images.load(tmp)
++            img.colorspace_settings.name = "Non-Color"
++            w, h = img.size
++            px = np.empty(w * h * 4, np.float32)
++            img.pixels.foreach_get(px)
++            has_alpha = img.channels in (2, 4)
++            bpy.data.images.remove(img)
++            os.remove(tmp)
++            px = px.reshape(h, w, 4)[::-1].copy()
++            if not has_alpha:
++                px[..., 3] = 1.0
++            cache[key] = px
++        return cache[key]
++
++
++def node_matrix(n):
++    if "matrix" in n:
++        return np.array(n["matrix"], float).reshape(4, 4).T
++    m = np.eye(4)
++    x, y, z, w = n.get("rotation", [0, 0, 0, 1])
++    r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
++                  [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
++                  [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
++    m[:3, :3] = r * np.array(n.get("scale", [1, 1, 1]))
++    m[:3, 3] = n.get("translation", [0, 0, 0])
++    return m
++
++
++class Mat:
++    """What the game knows of one material."""
++
++    def __init__(self, glb, m, car, where):
++        q = m.get("pbrMetallicRoughness", {})
++        self.name = m.get("name", "-")
++        self.glb = glb
++        self.color = np.array(q.get("baseColorFactor", [1, 1, 1, 1]), float)  # linear
++        self.rough = float(q.get("roughnessFactor", 1.0))
++        self.metal = float(q.get("metallicFactor", 1.0))
++        self.blend = m.get("alphaMode", "OPAQUE") != "OPAQUE"
++        if not self.blend:
++            self.color[3] = 1.0
++        self.uvmove = (0.0, 0.0, 1.0, 1.0)
++        self.img = {}
++        for k, t in (("col", q.get("baseColorTexture")), ("mr", q.get("metallicRoughnessTexture")), ("nrm", m.get("normalTexture"))):
++            if t is not None:
++                tex = glb.j["textures"][t["index"]]
++                src = tex.get("source", tex.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))
++                if src is None:
++                    continue
++                self.img[k] = src
++                if k == "col" or "col" not in self.img:
++                    x = t.get("extensions", {}).get("KHR_texture_transform", {})
++                    self.uvmove = tuple(x.get("offset", [0, 0])) + tuple(x.get("scale", [1, 1]))
++        em = m.get("emissiveTexture")
++        if em is not None and glb.j["textures"][em["index"]].get("source") != self.img.get("col"):
++            self.img["em"] = glb.j["textures"][em["index"]].get("source")  # shows which parts of the picture are lamps
++        if m.get("extensions", {}).get("KHR_materials_transmission", {}).get("transmissionFactor", 0) > 0.5 and "col" not in self.img:
++            self.blend, self.color[3] = True, min(self.color[3], 0.6)
++        n = self.name.lower()
++        self.kind = "other"
++        alpha = self.color[3]
++        lamp_name = any(k in n for k in LAMP) and "interior" not in n and "black" not in n
++        if self.name in DROP_BY_CAR.get(car, ()):
++            self.kind = "drop"
++        elif self.name in LAMP_BY_CAR.get(car, ()):
++            lamp_name = True
++        elif self.name in GLASS_BY_CAR.get(car, ()):
++            self.kind = "glass"
++        elif any(k in n for k in GLASS) and not lamp_name and "detail" not in n and "headlight" not in n:
++            self.kind = "glass"
++        elif self.blend and lamp_name and "col" in self.img:
++            self.kind = "lens"       # its clear parts go: the lamp under them is what you see. Amber and red stay.
++        elif self.blend and alpha < 0.5:
++            self.kind = "drop"
++        elif self.blend and alpha < 0.95 and not lamp_name and "logo" not in n and "col" not in self.img:
++            self.kind = "glass"
++        elif car in PAINT_BY_CAR:
++            if self.name in PAINT_BY_CAR[car]:
++                self.kind = "paint"
++        elif any(k in n for k in PAINT) and not any(k in n for k in NOT_PAINT):
++            self.kind = "paint"
++        glow = np.array(m.get("emissiveFactor", [0, 0, 0]), float) * m.get("extensions", {}).get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1.0)
++        if self.name in NOT_LAMP.get(car, ()):
++            lamp_name = False
++        if glow.max() > 0.3 and "emissiveTexture" not in m and self.kind == "other":
++            lamp_name = True
++            self.color[:3] = np.maximum(self.color[:3], np.clip(glow, 0, 0.9))
++        self.lamp = lamp_name and self.kind in ("other", "lens")
++        self.brake = any(k in n for k in BRAKE)
++        self.where = where
++
++    def average(self):
++        """Colour (linear rgb), alpha, rough, metal over the whole picture."""
++        c, a, r, m = self.color[:3].copy(), self.color[3], self.rough, self.metal
++        if "col" in self.img:
++            px = self.glb.image(self.img["col"])
++            w = np.maximum(px[..., 3:4], 1e-3) if self.blend else np.ones_like(px[..., 3:4])
++            c = c * ((to_linear(px[..., :3]) * w).sum((0, 1)) / w.sum())
++            if self.blend:
++                a *= float(px[..., 3].mean())
++        if "mr" in self.img:
++            px = self.glb.image(self.img["mr"])
++            r *= float(px[..., 1].mean())
++            m *= float(px[..., 2].mean())
++        return c, a, r, m
++
++
++def to_linear(c):
++    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
++
++
++def to_srgb(c):
++    c = np.clip(c, 0, 1)
++    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
++
++
++class Soup:
++    """Triangles with their own corners: P, N, U per vertex, T vertex numbers, M material per triangle."""
++
++    def __init__(self, P, N, U, T, M):
++        self.P, self.N, self.U, self.T, self.M = P, N, U, T, M
++
++    def pick(self, mask):
++        return Soup(self.P, self.N, self.U, self.T[mask], self.M[mask])
++
++
++def load(path, car, mats, where):
++    g = Glb(path)
++    first = len(mats)
++    for m in g.j.get("materials", []):
++        mats.append(Mat(g, m, car, where))
++    mats.append(Mat(g, {"name": "none", "pbrMetallicRoughness": {"metallicFactor": 0.0}}, car, where))
++    none = len(mats) - 1
++    P, N, U, T, M = [], [], [], [], []
++    count = 0
++    skip = DROP_NODES.get(car, ()) if where == "body" else ()
++
++    def walk(i, parent):
++        nonlocal count
++        n = g.j["nodes"][i]
++        if n.get("name", "").replace(".", "_") in skip:
++            return
++        mw = parent @ node_matrix(n)
++        if "mesh" in n:
++            nm = np.linalg.inv(mw[:3, :3]).T
++            for q in g.j["meshes"][n["mesh"]]["primitives"]:
++                at = q["attributes"]
++                p = g.acc(at["POSITION"]).astype(float) @ mw[:3, :3].T + mw[:3, 3]
++                t = g.acc(q["indices"]).reshape(-1, 3).astype(np.int64)
++                if np.linalg.det(mw[:3, :3]) < 0:
++                    t = t[:, ::-1]
++                nn = g.acc(at["NORMAL"]).astype(float) @ nm.T if "NORMAL" in at else np.zeros_like(p)
++                nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
++                mi = first + q["material"] if "material" in q else none
++                key = "TEXCOORD_0"  # the game's importer reads the first set, whatever the file asks for
++                u = g.acc(at[key]).astype(float) if key in at else np.zeros((len(p), 2))
++                ox, oy, sx, sy = mats[mi].uvmove
++                P.append(p); N.append(nn); U.append(u * (sx, sy) + (ox, oy)); T.append(t + count)
++                M.append(np.full(len(t), mi))
++                count += len(p)
++        for c in n.get("children", []):
++            walk(c, mw)
++
++    for r in g.j["scenes"][g.j.get("scene", 0)]["nodes"]:
++        walk(r, np.eye(4))
++    return Soup(np.concatenate(P), np.concatenate(N), np.concatenate(U), np.concatenate(T), np.concatenate(M))
++
++
++def without_clear_covers(s, mats, tall, long, car=""):
++    """Drops the clear parts of lamp lenses, and window glass that is really a lamp cover: small, low, at an end."""
++    keep = np.ones(len(s.T), bool)
++    for m in np.unique(s.M):
++        if mats[m].kind == "lens":
++            ix = np.nonzero(s.M == m)[0]
++            px = mats[m].glb.image(mats[m].img["col"])
++            h, w = px.shape[:2]
++            uv = np.mod(s.U[s.T[ix]].mean(1), 1.0)
++            c = px[(uv[:, 1] * h).astype(int) % h, (uv[:, 0] * w).astype(int) % w]
++            zmin, zmax = KEEP_LENS_Z.get(car, (9.0, 9.0))
++            z = s.P[s.T[ix]].mean(1)[:, 2]
++            clear = ((z < zmin) | (z > zmax)) & ((c[:, :3].max(1) - c[:, :3].min(1)) < 0.25) & (c[:, 3] * mats[m].color[3] < 0.6)
++            keep[ix[clear]] = False
++            mats[m].kind, mats[m].color[3] = "other", max(mats[m].color[3], 0.9)
++            log("  lens", mats[m].name, "clear", int(clear.sum()), "coloured", int((~clear).sum()))
++    pc = patches(s)
++    mid = s.P[s.T].mean(1)
++    for m in np.unique(s.M):
++        if mats[m].kind != "glass" or mats[m].color[3] > 0.8 or mats[m].img:
++            continue
++        ix = np.nonzero(s.M == m)[0]
++        for p in np.unique(pc[ix]):
++            k = ix[pc[ix] == p]
++            v = s.P[s.T[k].ravel()]
++            c = mid[k].mean(0)
++            if (v.max(0) - v.min(0)).max() < 0.95 and v[:, 1].max() < 0.72 * tall and abs(c[2]) > 0.3 * long:
++                keep[k] = False
++        if not keep[ix].all():
++            log("  lamp covers taken off:", mats[m].name, int((~keep[ix]).sum()))
++    return s.pick(keep)
++
++
++def mirror(s, mats, car):
++    """Swaps the left side of one stretch of the car for the right side turned over. Plates and badges stay."""
++    z0, z1 = MIRROR[car]
++    mid = s.P[s.T].mean(1)
++    here = (mid[:, 2] > z0) & (mid[:, 2] < z1) & np.array(["col" not in m.img for m in mats])[s.M]
++    keep, take = ~(here & (mid[:, 0] < 0)), here & (mid[:, 0] > 0)
++    flip = np.array([-1.0, 1.0, 1.0])
++    n = len(s.P)
++    log("  left side made from the right:", int((~keep).sum()), "faces out,", int(take.sum()), "in")
++    return Soup(np.vstack([s.P, s.P * flip]), np.vstack([s.N, s.N * flip]), np.vstack([s.U, s.U]),
++                np.vstack([s.T[keep], s.T[take][:, ::-1] + n]), np.concatenate([s.M[keep], s.M[take]]))
++
++
++def split_lamps(s, mats, car):
++    """Gives the faces inside a LAMP_BOX their own copy of the material, marked as a lamp."""
++    mid = s.P[s.T].mean(1)
++    M = s.M.copy()
++    for name, xs, ys, zs in LAMP_BOX.get(car, ()):
++        for m in [i for i in np.unique(s.M) if mats[i].name == name]:
++            inside = (s.M == m) & (np.abs(mid[:, 0]) > xs[0]) & (np.abs(mid[:, 0]) < xs[1]) & (mid[:, 1] > ys[0]) \
++                & (mid[:, 1] < ys[1]) & (mid[:, 2] > zs[0]) & (mid[:, 2] < zs[1])
++            c = copy.copy(mats[m])
++            c.lamp, c.name, c.kind = True, name + " lamp", "other"
++            mats.append(c)
++            M[inside] = len(mats) - 1
++            log("  lamp faces:", name, int(inside.sum()))
++    return Soup(s.P, s.N, s.U, s.T, M)
++
++
++def tri_normals(s):
++    a, b, c = s.P[s.T[:, 0]], s.P[s.T[:, 1]], s.P[s.T[:, 2]]
++    n = np.cross(b - a, c - a)
++    ln = np.linalg.norm(n, axis=1)
++    return n / np.maximum(ln, 1e-12)[:, None], ln * 0.5
++
++
++def bvh_of(s):
++    used, inv = np.unique(s.T, return_inverse=True)
++    return BVHTree.FromPolygons([tuple(p) for p in s.P[used]], [tuple(t) for t in inv.reshape(-1, 3).tolist()])
++
++
++SPOTS = np.array([(1, 1, 1), (2.4, .3, .3), (.3, 2.4, .3), (.3, .3, 2.4), (1.4, 1.4, .2), (.2, 1.4, 1.4), (1.4, .2, 1.4)]) / 3.0
++
++
++def visible(s, dirs):
++    """True for each triangle that some straight line from outside reaches."""
++    tree = bvh_of(s)
++    nrm, area = tri_normals(s)
++    seen = np.zeros(len(s.T), bool)
++    corners = s.P[s.T]
++    for k in range(len(s.T)):
++        if area[k] < 1e-10:
++            continue
++        n = Vector(nrm[k])
++        pts = np.einsum("ij,jk->ik", SPOTS if area[k] > 1.5e-4 else SPOTS[:1], corners[k])
++        for p in pts:
++            p = Vector(p)
++            for d in dirs:
++                side = n.dot(d)
++                if abs(side) < 0.05:
++                    continue
++                if tree.ray_cast(p + d * 0.003 + n * (0.001 if side > 0 else -0.001), d, 30.0)[0] is None:
++                    seen[k] = True
++                    break
++            if seen[k]:
++                break
++    return seen
++
++
++def sphere(count, keep):
++    out = []
++    for i in range(count):
++        y = 1.0 - 2.0 * (i + 0.5) / count
++        r = math.sqrt(max(0.0, 1.0 - y * y))
++        d = Vector((r * math.cos(i * 2.399963), y, r * math.sin(i * 2.399963)))
++        if keep(d):
++            out.append(d)
++    return out
++
++
++# --- fewer triangles, same shading -------------------------------------------------------------
++def patches(s):
++    """Triangles that share corners share smooth shading and one piece of picture: number those pieces."""
++    parent = np.arange(len(s.P))
++
++    def find(x):
++        while parent[x] != x:
++            parent[x] = parent[parent[x]]
++            x = parent[x]
++        return x
++    for a, b, c in s.T.tolist():
++        ra, rb, rc = find(a), find(b), find(c)
++        parent[rb] = ra
++        parent[find(rc)] = ra
++    roots = np.array([find(a) for a in s.T[:, 0].tolist()])
++    return np.unique(roots, return_inverse=True)[1]
++
++
++def reduce(s, target):
++    """Blender's edge collapse on the bare shape, then every new corner takes its shading and picture place
++    from the same smooth piece of the old shape. That keeps panels flat and panel edges sharp."""
++    if len(s.T) <= target or len(s.T) == 0:
++        return s
++    key = np.concatenate([np.round(s.P[s.T.ravel()] / 2e-5), np.repeat(s.M, 3)[:, None]], axis=1)
++    uniq, where, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
++    inv = inv.reshape(-1, 3)
++    pts = s.P[s.T.ravel()][where]
++    ok = (inv[:, 0] != inv[:, 1]) & (inv[:, 1] != inv[:, 2]) & (inv[:, 0] != inv[:, 2])
++    me = bpy.data.meshes.new("cut")
++    me.from_pydata(pts.tolist(), [], inv[ok].tolist())
++    me.polygons.foreach_set("material_index", (s.M[ok] - s.M.min()).astype(np.int32))
++    for _ in range(int(s.M.max() - s.M.min()) + 1):
++        me.materials.append(None)
++    me.validate()
++    ob = bpy.data.objects.new("cut", me)
++    bpy.context.collection.objects.link(ob)
++    mod = ob.modifiers.new("cut", "DECIMATE")
++    mod.ratio = target / len(me.polygons)
++    mod.use_collapse_triangulate = True
++    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
++    out = ev.to_mesh()
++    out.calc_loop_triangles()
++    P = np.empty(len(out.vertices) * 3, np.float32); out.vertices.foreach_get("co", P); P = P.reshape(-1, 3).astype(float)
++    T = np.empty(len(out.loop_triangles) * 3, np.int32); out.loop_triangles.foreach_get("vertices", T); T = T.reshape(-1, 3)
++    M = np.empty(len(out.loop_triangles), np.int32); out.loop_triangles.foreach_get("material_index", M); M = M + s.M.min()
++    ev.to_mesh_clear()
++    bpy.data.objects.remove(ob)
++    bpy.data.meshes.remove(me)
++
++    src_n, _ = tri_normals(s)
++    piece = patches(s)
++    by_mat = {m: np.nonzero(s.M == m)[0] for m in np.unique(s.M)}
++    trees = {m: bvh_of(s.pick(ix)) for m, ix in by_mat.items()}
++    by_piece = {}
++    for k, p in enumerate(piece.tolist()):
++        by_piece.setdefault(p, []).append(k)
++    ptree = {}
++    face = Soup(P, P, P, T, M)
++    fn, _ = tri_normals(face)
++    NP, NN, NU, NT, NM = [], [], [], [], []
++    for k in range(len(T)):
++        m = int(M[k])
++        c = P[T[k]]
++        mid = Vector(c.mean(0))
++        near = trees[m].find_nearest(mid)
++        if near[0] is None:
++            continue
++        best, score = near[2], -9.0
++        for hit in trees[m].find_nearest_range(mid, max(near[3] * 1.5, 0.004))[:40]:
++            v = float(src_n[by_mat[m][hit[2]]] @ fn[k]) - hit[3] * 40.0
++            if v > score:
++                best, score = hit[2], v
++        p = int(piece[by_mat[m][best]])
++        if p not in ptree:
++            ix = np.array(by_piece[p])
++            ptree[p] = (bvh_of(s.pick(ix)), ix)
++        tree, ix = ptree[p]
++        base = len(NP)
++        for q in c:
++            loc, _, hit, _ = tree.find_nearest(Vector(q))
++            tri = s.T[ix[hit]]
++            a, b, d = s.P[tri[0]], s.P[tri[1]], s.P[tri[2]]
++            e0, e1, e2 = b - a, d - a, np.array(loc) - a
++            d00, d01, d11, d20, d21 = e0 @ e0, e0 @ e1, e1 @ e1, e2 @ e0, e2 @ e1
++            den = d00 * d11 - d01 * d01
++            if abs(den) < 1e-18:
++                w = np.array([1.0, 0, 0])
++            else:
++                y = (d11 * d20 - d01 * d21) / den
++                z = (d00 * d21 - d01 * d20) / den
++                w = np.clip([1 - y - z, y, z], 0, 1)
++                w /= w.sum()
++            nv = w @ s.N[tri]
++            nl = np.linalg.norm(nv)
++            NP.append(q); NN.append(nv / nl if nl > 1e-6 else fn[k]); NU.append(w @ s.U[tri])
++        NT.append((base, base + 1, base + 2)); NM.append(m)
++    return weld(Soup(np.array(NP), np.array(NN), np.array(NU), np.array(NT), np.array(NM)))
++
++
++def weld(s):
++    """Joins corners that are the same in every way."""
++    c = s.T.ravel()
++    key = np.concatenate([np.round(s.P[c] / 1e-5), np.round(s.N[c] / 0.004), np.round(s.U[c] / 1e-5), np.repeat(s.M, 3)[:, None]], axis=1)
++    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
++    return Soup(s.P[c][first], s.N[c][first], s.U[c][first], inv.reshape(-1, 3), s.M)
++
++
++def join(parts):
++    parts = [p for p in parts if len(p.T)]
++    off, T = 0, []
++    for p in parts:
++        T.append(p.T + off)
++        off += len(p.P)
++    return Soup(np.concatenate([p.P for p in parts]), np.concatenate([p.N for p in parts]), np.concatenate([p.U for p in parts]),
++                np.concatenate(T), np.concatenate([p.M for p in parts]))
++
++
++def compact(s):
++    used, inv = np.unique(s.T, return_inverse=True)
++    return Soup(s.P[used], s.N[used], s.U[used], inv.reshape(-1, 3), s.M)
++
++
++def drop_small(s, size):
++    """Without the pieces too small to see from afar."""
++    pc = patches(s)
++    keep = np.ones(len(s.T), bool)
++    lo = np.full((pc.max() + 1, 3), 1e9); hi = -lo
++    for c in range(3):
++        np.minimum.at(lo, pc, s.P[s.T[:, c]]); np.maximum.at(hi, pc, s.P[s.T[:, c]])
++    return s.pick(keep & ((hi - lo).max(1)[pc] > size))
++
++
++def shares(s, mats, target):
++    """Triangles per material: more for what covers more of the car, so a fine mesh can't starve the grille."""
++    _, ar = tri_normals(s)
++    ms = np.unique(s.M)
++    have = np.array([(s.M == m).sum() for m in ms], float)
++    area = np.array([ar[s.M == m].sum() for m in ms])
++    weight = np.sqrt(np.maximum(area, 1e-4) * have) * np.array([2.5 if mats[m].kind in ("paint", "glass") else 0.12 if mats[m].brake else 1.0 for m in ms])
++    lo, hi = 0.0, 1e7
++    for _ in range(60):
++        d = (lo + hi) / 2
++        if np.minimum(have, weight * d).sum() > target:
++            hi = d
++        else:
++            lo = d
++    return {int(m): int(max(12, x)) for m, x in zip(ms, np.minimum(have, weight * lo))}
++
++
++def body_cut(s, mats, target):
++    want = shares(s, mats, target)
++    return join([reduce(s.pick(s.M == m), n) for m, n in want.items()])
++
++
++# --- the pictures ------------------------------------------------------------------------------
++def shrink(px, w, h):
++    """Exact box average of an (H, W, C) picture down to h x w."""
++    for axis, n in ((0, h), (1, w)):
++        size = px.shape[axis]
++        if n == size:
++            continue
++        cs = np.concatenate([np.zeros_like(np.take(px, [0], axis)), np.cumsum(px, axis=axis, dtype=np.float64)], axis=axis)
++        e = np.linspace(0, size, n + 1)
++        i = np.minimum(e.astype(int), size - 1)
++        f = (e - i).reshape((-1, 1, 1) if axis == 0 else (1, -1, 1))
++        at = np.take(cs, i, axis) * (1 - f) + np.take(cs, i + 1, axis) * f
++        px = np.diff(at, axis=axis) * (n / size)
++    return px
++
++
++class Region:
++    """A piece of one material's picture that some visible face uses."""
++    PAD = 4
++    shade = 1.0
++
++    def __init__(self, mat_ids, box, density, area):
++        self.mats, self.box, self.density, self.area = mat_ids, box, density, area  # box in picture units: u0 v0 u1 v1
++        self.weight = 1.0
++
++    def pixels(self, mats, under, dominant, pieces=()):
++        """colour (linear 3), lamp, paint, rough, metal, normal xy for the box plus a margin."""
++        m = mats[self.mats[0]]
++        sizes = [m.glb.image(i).shape[:2] for i in m.img.values()]
++        H, W = max(x[0] for x in sizes), max(x[1] for x in sizes)
++        x0, y0 = math.floor(self.box[0] * W), math.floor(self.box[1] * H)
++        x1, y1 = max(math.ceil(self.box[2] * W), x0 + 1), max(math.ceil(self.box[3] * H), y0 + 1)
++        self.src = (x0, y0, x1, y1, W, H)
++        mx, my = self.PAD * (x1 - x0) / self.w, self.PAD * (y1 - y0) / self.h
++        # sample exactly the padded box
++        W2, H2 = self.w + 2 * self.PAD, self.h + 2 * self.PAD
++        cx = x0 - mx + (np.arange(W2 * 4) + 0.5) / (W2 * 4) * (x1 - x0 + 2 * mx)
++        cy = y0 - my + (np.arange(H2 * 4) + 0.5) / (H2 * 4) * (y1 - y0 + 2 * my)
++
++        def take(which):
++            px = m.glb.image(m.img[which])
++            h, w = px.shape[:2]
++            fx, fy = cx * w / W - 0.5, cy * h / H - 0.5
++            ix, iy = np.floor(fx).astype(int), np.floor(fy).astype(int)
++            tx, ty = (fx - ix)[None, :, None], (fy - iy)[:, None, None]
++            g = lambda yy, xx: px[np.mod(yy, h)][:, np.mod(xx, w)]
++            return (g(iy, ix) * (1 - tx) + g(iy, ix + 1) * tx) * (1 - ty) + (g(iy + 1, ix) * (1 - tx) + g(iy + 1, ix + 1) * tx) * ty
++
++        shape = (H2 * 4, W2 * 4)
++        out = np.zeros(shape + (9,))
++        col = np.ones(shape + (4,)) * m.color
++        if "col" in m.img:
++            px = take("col")
++            col[..., :3] *= to_linear(px[..., :3])
++            if m.blend:
++                col[..., 3] *= px[..., 3]
++        rough, metal = np.full(shape, m.rough), np.full(shape, m.metal)
++        if "mr" in m.img:
++            px = take("mr")
++            rough, metal = rough * px[..., 1], metal * px[..., 2]
++        paint = np.zeros(shape)
++        rgb = col[..., :3]
++        if any(mats[i].kind == "paint" for i in self.mats):
++            dom = dominant
++            lum = np.array([0.2126, 0.7152, 0.0722])
++            tone = lambda c: c / np.maximum(c.sum(-1, keepdims=True), 1e-4)
++            far = np.abs(tone(rgb) - tone(dom)).sum(-1)
++            shade = (rgb @ lum) / max(dom @ lum, 1e-4)
++            paint = np.clip((0.22 - far) / 0.08, 0, 1) * np.clip((2.2 - shade) / 0.4, 0, 1) * np.clip((shade - 0.18) / 0.15, 0, 1)
++            paint *= np.clip((0.6 - metal) / 0.2, 0, 1) if metal.std() > 0.05 else 1.0
++            rgb = rgb * (1 - paint[..., None]) + (0.8 * np.clip(shade, 0, 1.25))[..., None] * paint[..., None]
++        if m.blend:
++            a = np.clip(col[..., 3], 0, 1)[..., None]
++            uc, ur, um, up = under
++            low = np.ones(shape + (6,)) * np.concatenate([np.full(3, 0.8 * self.shade) if up else uc, [ur, um, float(up)]])
++            for (u0, v0, u1, v1), (pc, pr, pm, pp) in pieces:
++                yy = slice(*np.searchsorted(cy, (v0 * H - 1, v1 * H + 1)))
++                xx = slice(*np.searchsorted(cx, (u0 * W - 1, u1 * W + 1)))
++                low[yy, xx] = np.concatenate([np.full(3, 0.8 * self.shade) if pp else pc, [pr, pm, float(pp)]])
++            if m.lamp:  # coloured glass colours what shines through it
++                peak = rgb.max(-1, keepdims=True)
++                tint = np.where(peak - rgb.min(-1, keepdims=True) > 0.25 * peak, rgb / np.maximum(peak, 1e-3), 1.0)
++                low[..., :3] *= tint
++            rgb = rgb * a + low[..., :3] * (1 - a)
++            rough = rough * a[..., 0] + low[..., 3] * (1 - a[..., 0])
++            metal = metal * a[..., 0] + low[..., 4] * (1 - a[..., 0])
++            paint = paint * a[..., 0] + low[..., 5] * (1 - a[..., 0])
++        out[..., :3] = rgb
++        if "em" in m.img:
++            out[..., 3] = np.clip(take("em")[..., :3].max(-1) * 1.6 - 0.2, 0, 1)
++        out[..., 3] = out[..., 3] if "em" in m.img else 1.0 if m.lamp else 0.5 if m.kind == "glass" else 0.0
++        out[..., 4], out[..., 5], out[..., 6] = paint, rough, metal
++        if "nrm" in m.img:
++            out[..., 7:9] = take("nrm")[..., :2] * 2 - 1
++        return shrink(out, W2, H2)
++
++
++def dominant_colour(s, mats, m):
++    """The colour most of a painted material's faces wear."""
++    mat = mats[m]
++    if "col" not in mat.img:
++        return mat.color[:3]
++    px = mat.glb.image(mat.img["col"])
++    q = s.pick(s.M == m)
++    _, ar = tri_normals(q)
++    uv = np.mod(q.U[q.T].mean(1), 1.0)
++    h, w = px.shape[:2]
++    c = to_linear(px[(uv[:, 1] * h).astype(int) % h, (uv[:, 0] * w).astype(int) % w, :3]) * mat.color[:3]
++    order = np.argsort(c.sum(1))
++    cum = np.cumsum(ar[order])
++    vals = np.round(to_srgb(c) * 12).astype(int)
++    keys, inv = np.unique(vals, axis=0, return_inverse=True)
++    wts = np.bincount(inv.ravel(), ar)
++    pick = inv.ravel() == wts.argmax()
++    return (c[pick] * ar[pick, None]).sum(0) / ar[pick].sum()
++
++
++def what_is_under(shell, mats):
++    """For each see-through picture (badge, sticker, lens): colour, rough, metal and paint of what it lies on."""
++    out, pieces = {}, {}
++    tree = bvh_of(shell)
++    nrm, area = tri_normals(shell)
++    pc = patches(shell)
++
++    def look(b):
++        c, _, r, me = mats[b].average()
++        return (c, r, me, mats[b].kind == "paint")
++    for m in np.unique(shell.M):
++        if not (mats[m].blend and mats[m].img):
++            continue
++        votes, piece_votes = {}, {}
++        ix = np.nonzero(shell.M == m)[0]
++        for k in ix[np.argsort(-area[ix])][:1500]:
++            mid = Vector(shell.P[shell.T[k]].mean(0))
++            for sgn in (-1, 1):
++                d, start, reach = Vector(nrm[k]) * sgn, mid, 0.06
++                for _ in range(6):
++                    hit = tree.ray_cast(start + d * 1e-4, d, reach)
++                    if hit[0] is None:
++                        break
++                    hm = int(shell.M[hit[2]])
++                    if hm != m:
++                        votes[hm] = votes.get(hm, 0.0) + area[k]
++                        pv = piece_votes.setdefault(int(pc[k]), {})
++                        pv[hm] = pv.get(hm, 0.0) + area[k]
++                        break
++                    start = hit[0]
++        if mats[m].lamp:         # a lamp's glass lies on its own reflector, never on paint
++            votes = {k: v for k, v in votes.items() if mats[k].kind == "other"}
++        best = max(votes, key=votes.get) if votes else None
++        if mats[m].lamp:  # noqa: a reflector
++            out[m] = (np.full(3, 0.35), 0.25, 0.5, False)
++        elif mats[m].kind == "glass" or best is None:
++            out[m] = (np.array([0.012, 0.014, 0.017]), 0.08, 0.0, False)
++        else:
++            out[m] = look(best)
++            for p, v in piece_votes.items():
++                b = max(v, key=v.get)
++                if b != best:
++                    q = shell.U[shell.T[ix[pc[ix] == p]].ravel()]
++                    pieces.setdefault(int(m), []).append((tuple(q.min(0)) + tuple(q.max(0)), look(b)))
++        log("  under", mats[m].name, "->", mats[best].name if best is not None else "nothing", "paint" if out[m][3] else np.round(out[m][0], 2), "and %d pieces on something else" % len(pieces.get(int(m), [])))
++    return out, pieces
++
++
++def find_regions(s, mats):
++    """Which materials need a picture, and which piece of it. Moves tiled pieces back into the first tile."""
++    U = s.U
++    pc = patches(s)
++    _, area = tri_normals(s)
++    regions, flat = [], set()
++    for m in np.unique(s.M):
++        if not mats[m].img or ("col" not in mats[m].img and "mr" not in mats[m].img and not mats[m].lamp):
++            flat.add(int(m))
++            continue
++        if "col" in mats[m].img:
++            px = mats[m].glb.image(mats[m].img["col"])
++            if px[..., :3].std((0, 1)).max() < 0.02 and px[..., 3].std() < 0.02:
++                flat.add(int(m))  # one plain colour stored as a picture
++                continue
++        elif mats[m].kind == "paint" or not mats[m].lamp:
++            flat.add(int(m))      # fine speckle in the paint's gloss
++            continue
++        ix = np.nonzero(s.M == m)[0]
++        ok = True
++        lo, hi = np.full(2, 9e9), np.full(2, -9e9)
++        for p in np.unique(pc[ix]):
++            v = np.unique(s.T[ix[pc[ix] == p]])
++            a, b = U[v].min(0), U[v].max(0)
++            if (b - a).max() > 3.02:
++                ok = False
++                break
++            shift = np.floor(a + 1e-4)
++            if (b - shift).max() > 1.02 and (b - a).max() <= 1.0:
++                shift = np.floor((a + b) / 2)
++            U[v] -= shift
++            lo, hi = np.minimum(lo, a - shift), np.maximum(hi, b - shift)
++        if not ok:
++            flat.add(int(m))
++            log("  tiled, so plain colour:", mats[m].name)
++            continue
++        W = max(mats[m].glb.image(i).shape[1] for i in mats[m].img.values())
++        H = max(mats[m].glb.image(i).shape[0] for i in mats[m].img.values())
++        uv = U[s.T[ix]]
++        e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
++        pxa = (np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) * 0.5 * W * H)
++        big = area[ix] > 1e-8
++        dens = math.sqrt(max(pxa[big].sum(), 1e-6) / max(area[ix][big].sum(), 1e-6))
++        regions.append(Region([int(m)], (lo[0], lo[1], hi[0], hi[1]), dens, area[ix].sum()))
++    # Materials that share a picture share a piece when their pieces overlap.
++    done = False
++    while not done:
++        done = True
++        for i in range(len(regions)):
++            for k in range(i + 1, len(regions)):
++                a, b = regions[i], regions[k]
++                ma, mb = mats[a.mats[0]], mats[b.mats[0]]
++                if ma.glb is not mb.glb or ma.img != mb.img or ma.blend != mb.blend or ma.lamp != mb.lamp \
++                        or np.abs(ma.color - mb.color).max() > 0.01 or abs(ma.rough - mb.rough) > 0.01 or abs(ma.metal - mb.metal) > 0.01:
++                    continue
++                u = (min(a.box[0], b.box[0]), min(a.box[1], b.box[1]), max(a.box[2], b.box[2]), max(a.box[3], b.box[3]))
++                size = lambda x: (x[2] - x[0]) * (x[3] - x[1])
++                if size(u) <= 1.15 * (size(a.box) + size(b.box)):
++                    regions[i] = Region(a.mats + b.mats, u, max(a.density, b.density), a.area + b.area)
++                    del regions[k]
++                    done = False
++                    break
++            if not done:
++                break
++    return regions, flat
++
++
++def pack(sizes, W, H, top):
++    """Skyline packing. Returns places, or None when it doesn't fit."""
++    sky = [(0, top, W)]
++    out = [None] * len(sizes)
++    for i in sorted(range(len(sizes)), key=lambda k: (-sizes[k][1], -sizes[k][0])):
++        w, h = sizes[i]
++        best = None
++        for a in range(len(sky)):
++            x, y, width = sky[a][0], 0, 0
++            if x + w > W:
++                break
++            b = a
++            while width < w:
++                y = max(y, sky[b][1])
++                width += sky[b][2] - (0 if b > a else 0)
++                b += 1
++            if y + h <= H and (best is None or y + h < best[0]):
++                best = (y + h, x, y)
++        if best is None:
++            return None
++        _, x, y = best
++        out[i] = (x, y)
++        new = []
++        for sx, sy, sw in sky:
++            if sx + sw <= x or sx >= x + w:
++                new.append((sx, sy, sw))
++                continue
++            if sx < x:
++                new.append((sx, sy, x - sx))
++            if sx + sw > x + w:
++                new.append((x + w, sy, sx + sw - x - w))
++        new.append((x, y + h, w))
++        sky = sorted(new)
++    return out
++
++
++def make_pictures(shell, wheel, mats, name):
++    """Lays out the pictures and rewrites every corner's picture place. Returns albedo, orm, normal (or None)."""
++    W, H = ATLAS.get(name, (1024, 1024))
++    Region.shade = PAINT_SHADE.get(name, 1.0)
++    whole = join([shell, wheel]) if wheel is not None else shell
++    regions, flat = find_regions(whole, mats)
++    under, pieces = what_is_under(whole, mats)
++    if wheel is not None:
++        n = len(shell.P)
++        shell.U[:] = whole.U[:n]
++        wheel.U[:] = whole.U[n:n + len(wheel.P)]
++    cells = sorted(flat)
++    rows = math.ceil(len(cells) / (W // GRID))
++    top = max(1, rows) * GRID + GRID // 2
++
++    for r in regions:  # nobody reads the underside
++        if all(any(k in mats[m].name.lower() for k in ("interior", "engine", "bottom", "undercarriage", "suport", "seat")) for m in r.mats):
++            r.weight = 0.25
++
++    def sizes(d):
++        out = []
++        for r in regions:
++            m = mats[r.mats[0]]
++            w0 = (r.box[2] - r.box[0]) * max(m.glb.image(i).shape[1] for i in m.img.values())
++            h0 = (r.box[3] - r.box[1]) * max(m.glb.image(i).shape[0] for i in m.img.values())
++            # A plate is read from close by and a door isn't: small things get more picture for their size.
++            s = min(1.0, d * max(r.area, 0.01) ** -0.25 * r.weight / max(r.density, 1e-3))
++            r.w, r.h = min(W - 2 * Region.PAD, max(4, round(w0 * s))), min(H - top - 2 * Region.PAD, max(4, round(h0 * s)))
++            out.append((r.w + 2 * Region.PAD, r.h + 2 * Region.PAD))
++        return out
++    lo, hi = 5.0, 6000.0
++    if regions:
++        if pack(sizes(hi), W, H, top) is not None:
++            lo = hi
++        for _ in range(18):
++            mid = math.sqrt(lo * hi)
++            if pack(sizes(mid), W, H, top) is not None:
++                lo = mid
++            else:
++                hi = mid
++        spots = pack(sizes(lo), W, H, top)
++        log("pictures: %d pieces in %dx%d: %s" % (len(regions), W, H, ", ".join("%s %dx%d" % (mats[r.mats[0]].name, r.w, r.h) for r in regions)))
++    alb = np.zeros((H, W, 4)); alb[..., 3] = 1.0
++    orm = np.zeros((H, W, 3)); orm[..., 1] = 0.6
++    nor = np.zeros((H, W, 2))
++    bumpy = False
++    place = {}
++    for i, m in enumerate(cells):
++        c, a, r, me = mats[m].average()
++        k = mats[m].kind
++        lum = 0.8 * PAINT_SHADE.get(name, 1.0) if k == "paint" else None
++        if k == "glass":
++            c, r, me = np.minimum(c * a, 0.012) + np.array([0.003, 0.0035, 0.0045]), min(max(r, 0.04), 0.25), 0.0
++        elif mats[m].blend and a < 0.95:
++            c = c * a + 0.05 * (1 - a)
++        x, y = (i % (W // GRID)) * GRID, (i // (W // GRID)) * GRID
++        alb[y:y + GRID, x:x + GRID, :3] = to_srgb(np.full(3, lum) if lum else c)
++        alb[y:y + GRID, x:x + GRID, 3] = 0.5 if mats[m].lamp else 0.75 if k == "glass" else 1.0
++        orm[y:y + GRID, x:x + GRID] = (1.0 if k == "paint" else 0.0, r, me)
++        place[m] = ((x + GRID / 2) / W, (y + GRID / 2) / H)
++    moves = {}
++    for r, spot in zip(regions, spots if regions else []):
++        paints = [m for m in r.mats if mats[m].kind == "paint"]
++        dom = dominant_colour(whole, mats, paints[0]) if paints else None
++        px = r.pixels(mats, under.get(r.mats[0], (np.zeros(3) + 0.02, 0.5, 0.0, False)), dom, pieces.get(r.mats[0], ()))
++        x, y = spot
++        h, w = px.shape[:2]
++        alb[y:y + h, x:x + w, :3] = to_srgb(px[..., :3])
++        alb[y:y + h, x:x + w, 3] = 1.0 - 0.5 * px[..., 3]
++        orm[y:y + h, x:x + w] = px[..., 4:7]
++        nor[y:y + h, x:x + w] = px[..., 7:9]
++        bumpy = bumpy or np.abs(px[..., 7:9]).max() > 0.12
++        x0, y0, x1, y1, sw, sh = r.src
++        for m in r.mats:
++            moves[m] = (x + Region.PAD, y + Region.PAD, r.w / (x1 - x0), r.h / (y1 - y0), x0, y0, sw, sh)
++    for s in [q for q in (shell, wheel) if q is not None]:
++        vm = np.zeros(len(s.P), int)
++        vm[s.T.ravel()] = np.repeat(s.M, 3)
++        for m in np.unique(s.M):
++            v = vm == m
++            if m in place:
++                s.U[v] = place[m]
++            else:
++                px, py, kx, ky, x0, y0, sw, sh = moves[m]
++                s.U[v] = np.stack([(px + (s.U[v, 0] * sw - x0) * kx) / W, (py + (s.U[v, 1] * sh - y0) * ky) / H], 1)
++    return alb, orm, (nor if bumpy else None)
++
++
++def save_png(path, px, srgb):
++    h, w = px.shape[:2]
++    full = np.ones((h, w, 4), np.float32)
++    full[..., :px.shape[2]] = np.clip(px, 0, 1)
++    img = bpy.data.images.new("out", w, h, alpha=True)
++    img.colorspace_settings.name = "sRGB" if srgb else "Non-Color"
++    img.alpha_mode = "CHANNEL_PACKED"
++    img.pixels.foreach_set(full[::-1].ravel())
++    img.filepath_raw = path
++    img.file_format = "PNG"
++    img.save()
++    bpy.data.images.remove(img)
++
++
++def tangents(s):
++    """For the normal picture. Plain colours get any direction along the surface, never an empty one."""
++    a, b, c = s.T[:, 0], s.T[:, 1], s.T[:, 2]
++    e1, e2 = s.P[b] - s.P[a], s.P[c] - s.P[a]
++    d1, d2 = s.U[b] - s.U[a], s.U[c] - s.U[a]
++    det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]
++    r = np.where(np.abs(det) > 1e-14, 1.0 / np.where(np.abs(det) > 1e-14, det, 1), 0.0)[:, None]
++    tu, tv = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) * r, (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) * r
++    tu /= np.maximum(np.linalg.norm(tu, axis=1, keepdims=True), 1e-9)
++    tv /= np.maximum(np.linalg.norm(tv, axis=1, keepdims=True), 1e-9)
++    A, B = np.zeros_like(s.P), np.zeros_like(s.P)
++    for v in (a, b, c):
++        np.add.at(A, v, tu); np.add.at(B, v, tv)
++    A -= s.N * (A * s.N).sum(1, keepdims=True)
++    ln = np.linalg.norm(A, axis=1, keepdims=True)
++    any_dir = np.cross(s.N, np.where(np.abs(s.N[:, 1:2]) < 0.9, [[0.0, 1.0, 0.0]], [[1.0, 0.0, 0.0]]))
++    any_dir /= np.maximum(np.linalg.norm(any_dir, axis=1, keepdims=True), 1e-9)
++    A = np.where(ln > 1e-6, A / np.maximum(ln, 1e-9), any_dir)
++    w = np.where((np.cross(s.N, A) * B).sum(1) < 0, -1.0, 1.0)
++    return np.concatenate([A, w[:, None]], 1)
++
++
++def write_glb(path, s):
++    s = compact(s)
++    blobs, views, accs = [], [], []
++
++    def add(arr, kind, target, comp):
++        raw = arr.tobytes()
++        raw += b"\0" * (-len(raw) % 4)
++        views.append({"buffer": 0, "byteOffset": sum(len(b) for b in blobs), "byteLength": len(raw), "target": target})
++        blobs.append(raw)
++        a = {"bufferView": len(views) - 1, "componentType": comp, "count": len(arr) if kind != "SCALAR" else arr.size, "type": kind}
++        if kind == "VEC3" and len(accs) == 0:
++            a["min"], a["max"] = arr.min(0).tolist(), arr.max(0).tolist()
++        accs.append(a)
++        return len(accs) - 1
++    at = {"POSITION": add(s.P.astype("<f4"), "VEC3", 34962, 5126), "NORMAL": add(s.N.astype("<f4"), "VEC3", 34962, 5126)}
++    at["TANGENT"] = add(tangents(s).astype("<f4"), "VEC4", 34962, 5126)
++    at["TEXCOORD_0"] = add(s.U.astype("<f4"), "VEC2", 34962, 5126)
++    ix = add(s.T.astype("<u4").reshape(-1), "SCALAR", 34963, 5125)
++    name = os.path.splitext(os.path.basename(path))[0]
++    j = {"asset": {"version": "2.0", "generator": "make_traffic_cars.py"}, "scene": 0, "scenes": [{"nodes": [0]}],
++         "nodes": [{"name": name, "mesh": 0}], "meshes": [{"name": name, "primitives": [{"attributes": at, "indices": ix}]}],
++         "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": sum(len(b) for b in blobs)}]}
++    js = json.dumps(j, separators=(",", ":")).encode()
++    js += b" " * (-len(js) % 4)
++    body = b"".join(blobs)
++    with open(path, "wb") as fh:
++        fh.write(struct.pack("<4sII", b"glTF", 2, 28 + len(js) + len(body)) + struct.pack("<I4s", len(js), b"JSON") + js
++                 + struct.pack("<I4s", len(body), b"BIN\0") + body)
++    log(os.path.basename(path), "%d triangles, %d corners" % (len(s.T), len(s.P)))
++
++
++# --- one car -----------------------------------------------------------------------------------
++def make(src, wheel_src, out, name):
++    bpy.ops.wm.read_factory_settings(use_empty=True)
++    os.makedirs(out, exist_ok=True)
++    mats = []
++    body = load(src, name, mats, "body")
++    body = body.pick(np.array([m.kind != "drop" for m in mats])[body.M])
++    log(name, "today:", len(body.T), "triangles,", len(np.unique(body.M)), "materials")
++    if name in MIRROR:
++        body = mirror(body, mats, name)
++    size = body.P[np.unique(body.T)]
++    body = without_clear_covers(body, mats, size[:, 1].max(), size[:, 2].max() - size[:, 2].min(), name)
++    body = split_lamps(body, mats, name)
++    seen = visible(body, sphere(56, lambda d: d.y > -0.35))
++    shell = weld(body.pick(seen))
++    log("seen from outside:", len(shell.T))
++    if "--list" in ARGV:
++        _, ar = tri_normals(shell)
++        for m in sorted(np.unique(shell.M), key=lambda k: -ar[shell.M == k].sum()):
++            c, a, r, me = mats[m].average()
++            print("  %6.2f m2 %6d t  %-30s %-6s%s colour %s a%.2f r%.2f m%.2f %s" % (ar[shell.M == m].sum(), (shell.M == m).sum(), mats[m].name[:30],
++                  mats[m].kind, " LAMP" if mats[m].lamp else "", np.round(to_srgb(c), 2), a, r, me, "+".join(mats[m].img)))
++        return
++    wheel = None
++    if wheel_src != "-" and os.path.exists(wheel_src):
++        wheel = load(wheel_src, name, mats, "wheel")
++        wheel = wheel.pick(np.array([m.kind != "drop" for m in mats])[wheel.M])
++        used = np.unique(wheel.T)
++        wheel.P = wheel.P - (wheel.P[used].min(0) + wheel.P[used].max(0)) / 2  # hub at the origin, like the game
++        # Its face points away from the car: which side that is comes from the side with more relief seen.
++        wheel = weld(wheel.pick(visible(wheel, sphere(56, lambda d: True))))
++        log("wheel:", len(wheel.T), "triangles seen")
++        for m in mats:
++            if m.where == "wheel":
++                m.kind, m.lamp = ("paint" if m.name in WHEEL_PAINT.get(name, ()) else "other"), False
++    painted = [(ar, m) for m in np.unique(shell.M) if mats[m].kind == "paint" for ar in [tri_normals(shell.pick(shell.M == m))[1].sum()]]
++    if painted:
++        c = to_srgb(dominant_colour(shell, mats, max(painted)[1]))
++        log("FACTORY PAINT 0x%02x%02x%02x" % tuple(int(round(x * 255)) for x in c), "materials", [mats[m].name for _, m in sorted(painted)[::-1]])
++    near = body_cut(shell, mats, NEAR_TRIS)
++    far = body_cut(drop_small(shell, 0.05), mats, FAR_TRIS)
++    log("body cut to", len(near.T), "and", len(far.T))
++    wn = body_cut(wheel, mats, WHEEL_NEAR) if wheel is not None else None
++    wf = body_cut(drop_small(wheel, 0.05), mats, WHEEL_FAR) if wheel is not None else None
++    # One layout for all four shapes: it is worked out on the near ones, the far ones follow.
++    b2, w2 = join([near, far]), (join([wn, wf]) if wheel is not None else None)
++    alb, orm, nor = make_pictures(b2, w2, mats, name)
++    split = lambda s, a: (Soup(s.P, s.N, s.U, s.T[:len(a.T)], s.M[:len(a.T)]), Soup(s.P, s.N, s.U, s.T[len(a.T):], s.M[len(a.T):]))
++    near, far = split(b2, near)
++    write_glb(os.path.join(out, name + ".glb"), near)
++    write_glb(os.path.join(out, name + "_far.glb"), far)
++    if w2 is not None:
++        wn, wf = split(w2, wn)
++        write_glb(os.path.join(out, name + "_wheel.glb"), wn)
++        write_glb(os.path.join(out, name + "_wheel_far.glb"), wf)
++    save_png(os.path.join(out, name + "_albedo.png"), alb, True)
++    save_png(os.path.join(out, name + "_orm.png"), orm, False)
++    npath = os.path.join(out, name + "_normal.png")
++    if nor is not None:
++        z = np.sqrt(np.clip(1 - (nor ** 2).sum(-1), 0, 1))
++        save_png(npath, np.dstack([nor * 0.5 + 0.5, z * 0.5 + 0.5]), False)
++    elif os.path.exists(npath):
++        os.remove(npath)
++    log("CAR DONE", name)
++
++
++def make_all(game, out):
++    import subprocess
+     with open(os.path.join(game, "assets", "vehicles", "vehicle_catalog.json"), encoding="utf-8") as fh:
+         cat = json.load(fh)
+     cars = cat.get("vehicles", cat)
+     cars = cars if isinstance(cars, list) else [dict(v, id=k) for k, v in cars.items()]
+     disk = lambda p: os.path.join(game, *p.replace("res://", "").split("/"))
+     made, missing = [], []
++    os.makedirs(out, exist_ok=True)
+     for car in cars:
+         if car.get("vehicle_class") != "car" or car["id"] == "police_crown_vic":
+             continue
+-        body, sock = disk(car["body_glb"]), next(iter(car.get("wheel_sockets", {}).values()), {})
++        # A back wheel: some front ones are kept turned as if steering, and would wobble.
++        socks = car.get("wheel_sockets", {})
++        body, sock = disk(car["body_glb"]), socks.get("RL") or next(iter(socks.values()), {})
+         wheel = disk(sock["stock_glb"]) if sock.get("stock_glb") else "-"
+         if not os.path.exists(body):
+             missing.append(car["id"])
+             continue
+         tail = [body, wheel, out, car["id"]]
+-        if bpy.app.binary_path:
+-            cmd = [bpy.app.binary_path, "-b", "--factory-startup", "-P", os.path.abspath(__file__), "--"] + tail
+-        else:
+-            cmd = [sys.executable, os.path.abspath(__file__)] + tail
+-        os.makedirs(out, exist_ok=True)
++        cmd = ([bpy.app.binary_path, "-b", "--factory-startup", "-P", os.path.abspath(__file__), "--"] if bpy.app.binary_path
++               else [sys.executable, os.path.abspath(__file__)]) + tail
+         with open(os.path.join(out, car["id"] + ".log"), "w") as lf:
+             ok = subprocess.call(cmd, stdout=lf, stderr=subprocess.STDOUT) == 0
+-        ok = ok and os.path.exists(os.path.join(out, car["id"] + "_orm.png"))
++        with open(os.path.join(out, car["id"] + ".log")) as lf:
++            ok = ok and "CAR DONE" in lf.read()
+         made.append((car["id"], ok))
+         print("CAR", car["id"], "ok" if ok else "FAILED, see its .log", flush=True)
+     print("TRAFFIC CARS: %d made, %d failed, no file for %s" % (sum(1 for m in made if m[1]), sum(1 for m in made if not m[1]), missing or "none"))
+-    sys.exit(0)
+-a = [x for x in ARGV if not x.startswith("--")]
+-SRC, WHEEL, OUT, NAME = a[0], a[1], a[2], a[3]
+-NEAR = int(a[4]) if len(a) > 4 else 12000
+-FAR = int(a[5]) if len(a) > 5 else 4000
+-TEX = int(a[6]) if len(a) > 6 else 1024
+-WHEEL_NEAR, WHEEL_FAR, WHEEL_AT = 1400, 300, 50.0  # the wheel is baked 50 m to the side, then cut loose
+-GLASS = ("glass", "window", "windshield", "windscreen", "vidro", "kaca")
+-PAINT = ("paint", "primary", "bodycolor", "body_color")
+-NOT_PAINT = ("disk", "wheel", "brake", "caliper")
+-# Cars whose paint isn't named: the material that is the paint, looked up by hand.
+-PAINT_BY_CAR = {
+-    "lamborghini_countach": ("Material.012",),
+-    "mclaren_f1_1993": ("McLaren_F1_1993_By_Alex_Ka.002", "McLAREN_sidelogo.002"),
+-    "town_bus": (),
+-    "gmc_motorhome": (),
+-}
+-GLASS_BY_CAR = {"mclaren_f1_1993": ("windo_F.002",)}
+-# Clear-coat shells drawn over the paint: the game's paint already has a clear coat.
+-DROP_BY_CAR = {"porsche_911_carrera_4s": ("coat",)}
+-t0 = time.time()
+ 
+ 
+-def log(*x):
+-    print("[%5.1fs]" % (time.time() - t0), *x, flush=True)
+-
+-
+-bpy.ops.wm.read_factory_settings(use_empty=True)
+-
+-
+-def load_joined(path, centre=False):
+-    before = set(bpy.data.objects)
+-    bpy.ops.import_scene.gltf(filepath=path)
+-    new = [o for o in bpy.data.objects if o not in before]
+-    ms = [o for o in new if o.type == "MESH"]
+-    bpy.ops.object.select_all(action="DESELECT")
+-    for o in ms:
+-        o.select_set(True)
+-    bpy.context.view_layer.objects.active = ms[0]
+-    bpy.ops.object.make_single_user(object=True, obdata=True)
+-    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+-    if len(ms) > 1:
+-        bpy.ops.object.join()
+-    ob = bpy.context.view_layer.objects.active
+-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+-    gone = [o.name for o in bpy.data.objects if o not in before and o != ob]
+-    for n in gone:
+-        bpy.data.objects.remove(bpy.data.objects[n])
+-    if centre:  # same rule as the game's _center_wheel_mesh: hub at the origin
+-        xs = [v.co.x for v in ob.data.vertices]; ys = [v.co.y for v in ob.data.vertices]; zs = [v.co.z for v in ob.data.vertices]
+-        mid = Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (min(zs) + max(zs)) / 2))
+-        for v in ob.data.vertices:
+-            v.co -= mid
+-            v.co.x += WHEEL_AT
+-    return ob
+-
+-
+-hi = load_joined(SRC)
+-HAS_WHEEL = WHEEL != "-" and os.path.exists(WHEEL)
+-if HAS_WHEEL:
+-    wh = load_joined(WHEEL, True)
+-    bpy.ops.object.select_all(action="DESELECT")
+-    wh.select_set(True)
+-    hi.select_set(True)
+-    bpy.context.view_layer.objects.active = hi
+-    bpy.ops.object.join()
+-hi.data.calc_loop_triangles()
+-log("source tris", len(hi.data.loop_triangles), "materials", len(hi.data.materials))
+-
+-
+-# --- what each old material is -------------------------------------------------------------
+-def principled(m):
+-    if m is None or m.node_tree is None:
+-        return None
+-    return next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+-
+-
+-kind = []
+-area = [0.0] * max(1, len(hi.data.materials))
+-for p in hi.data.polygons:
+-    area[p.material_index] += p.area
+-for i, m in enumerate(hi.data.materials):
+-    n = (m.name if m else "").lower()
+-    b = principled(m)
+-    alpha = b.inputs["Alpha"].default_value if b else 1.0
+-    seethrough = b is not None and (alpha < 0.95 or len(b.inputs["Alpha"].links) > 0)
+-    if m is not None and m.name in DROP_BY_CAR.get(NAME, ()):
+-        kind.append("drop")
+-    elif m is not None and m.name in GLASS_BY_CAR.get(NAME, ()):
+-        kind.append("glass")
+-    elif any(k in n for k in GLASS) and "light" not in n and "detail" not in n:
+-        kind.append("glass")
+-    elif seethrough and "light" not in n and "logo" not in n and alpha < 0.95:
+-        kind.append("glass")
+-    elif m is not None and m.name in PAINT_BY_CAR.get(NAME, ()):
+-        kind.append("paint")
+-    elif NAME not in PAINT_BY_CAR and any(k in n for k in PAINT) and not any(k in n for k in NOT_PAINT):
+-        kind.append("paint")
++if __name__ == "__main__":
++    args = [x for x in ARGV if not x.startswith("--")]
++    if "--all" in ARGV:
++        make_all(args[0], args[1])
+     else:
+-        kind.append("other")
+-log("glass:", [m.name for m, k in zip(hi.data.materials, kind) if k == "glass"], "paint:", [m.name for m, k in zip(hi.data.materials, kind) if k == "paint"])
+-
+-if "drop" in kind:
+-    import bmesh
+-    bm = bmesh.new()
+-    bm.from_mesh(hi.data)
+-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if kind[f.material_index] == "drop"], context="FACES")
+-    bm.to_mesh(hi.data)
+-    bm.free()
+-
+-# --- drop faces nobody can see from outside -------------------------------------------------
+-me = hi.data
+-bvh = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [p.vertices[:] for p in me.polygons], epsilon=0.0)
+-dirs = []
+-for i in range(48):
+-    z = 1.0 - 2.0 * (i + 0.5) / 48.0
+-    r = math.sqrt(max(0.0, 1.0 - z * z))
+-    th = i * 2.399963
+-    d = Vector((r * math.cos(th), r * math.sin(th), z))
+-    if d.z > -0.35:  # nobody looks from under the road
+-        dirs.append(d)
+-keep = [False] * len(me.polygons)
+-for p in me.polygons:
+-    c = p.center
+-    n = p.normal
+-    for d in dirs:
+-        side = 1.0 if n.dot(d) > 0 else -1.0
+-        if abs(n.dot(d)) < 0.05:
+-            continue
+-        hit = bvh.ray_cast(c + d * 0.004 + n * (0.002 * side), d, 30.0)
+-        if hit[0] is None:
+-            keep[p.index] = True
+-            break
+-log("seen from outside:", sum(keep), "of", len(keep))
+-seen = {}
+-for p in me.polygons:
+-    if keep[p.index] and p.center.x < WHEEL_AT * 0.5:
+-        seen[p.material_index] = seen.get(p.material_index, 0.0) + p.area
+-for i, v in sorted(seen.items(), key=lambda x: -x[1])[:6]:
+-    m = hi.data.materials[i]
+-    b = principled(m)
+-    log("  outside %5.2f m2 %-28s %-6s %s %s" % (v, m.name if m else "-", kind[i], [round(x, 2) for x in b.inputs["Base Color"].default_value[:3]] if b else "", "picture" if b and b.inputs["Base Color"].links else ""))
+-if "--list" in ARGV:
+-    sys.exit(0)
+-
+-lo = hi.copy()
+-lo.data = hi.data.copy()
+-lo.name = NAME
+-bpy.context.collection.objects.link(lo)
+-import bmesh
+-bm = bmesh.new()
+-bm.from_mesh(lo.data)
+-bm.faces.ensure_lookup_table()
+-bmesh.ops.delete(bm, geom=[bm.faces[i] for i, k in enumerate(keep) if not k], context="FACES")
+-bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0008)
+-loose = [v for v in bm.verts if not v.link_faces]
+-bmesh.ops.delete(bm, geom=loose, context="VERTS")
+-bmesh.ops.triangulate(bm, faces=bm.faces)
+-bm.to_mesh(lo.data)
+-bm.free()
+-
+-
+-def tris(o):
+-    o.data.calc_loop_triangles()
+-    return len(o.data.loop_triangles)
+-
+-
+-def keep_shading(o):
+-    """Gives the cut mesh the smooth shading of the uncut one, so panels stay flat and curves round."""
+-    bpy.context.view_layer.objects.active = o
+-    m = o.modifiers.new("shade", "DATA_TRANSFER")
+-    m.object = shell
+-    m.use_loop_data = True
+-    m.data_types_loops = {"CUSTOM_NORMAL"}
+-    m.loop_mapping = "POLYINTERP_NEAREST"
+-    bpy.ops.object.modifier_apply(modifier=m.name)
+-
+-
+-def cut(o, target):
+-    have = tris(o)
+-    if have <= target:
+-        return
+-    bpy.context.view_layer.objects.active = o
+-    m = o.modifiers.new("cut", "DECIMATE")
+-    m.ratio = target / have
+-    m.use_collapse_triangulate = True
+-    bpy.ops.object.modifier_apply(modifier=m.name)
+-
+-
+-bpy.ops.object.select_all(action="DESELECT")
+-lo.select_set(True)
+-bpy.context.view_layer.objects.active = lo
+-log("shell tris", tris(lo))
+-bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38))
+-for m in list(lo.modifiers):
+-    bpy.ops.object.modifier_apply(modifier=m.name)
+-shell = lo.copy()
+-shell.data = lo.data.copy()
+-bpy.context.collection.objects.link(shell)
+-shell.hide_render = True
+-if "--share" in ARGV:
+-    print("DIM", [round(x, 2) for x in lo.dimensions], "faces by kind", {k: sum(1 for p in lo.data.polygons if kind[p.material_index] == k) for k in set(kind)})
+-
+-
+-def cut_body(o, target):
+-    """Paint and glass are what you see, so they keep up to 6 in 10 of the triangles."""
+-    halves = []
+-    for front in (True, False):
+-        c = o.copy()
+-        c.data = o.data.copy()
+-        bpy.context.collection.objects.link(c)
+-        b = bmesh.new()
+-        b.from_mesh(c.data)
+-        bad = [f for f in b.faces if (kind[f.material_index] in ("paint", "glass")) != front]
+-        bmesh.ops.delete(b, geom=bad, context="FACES")
+-        b.to_mesh(c.data)
+-        b.free()
+-        halves.append(c)
+-    front, rest = halves
+-    if tris(front) == 0 or tris(rest) == 0:
+-        for h in halves:
+-            bpy.data.objects.remove(h)
+-        cut(o, target)
+-        return o
+-    share = max(min(tris(front), int(target * 0.6)), target - tris(rest))
+-    cut(front, share)
+-    cut(rest, target - share)
+-    bpy.data.objects.remove(o)
+-    bpy.ops.object.select_all(action="DESELECT")
+-    rest.select_set(True)
+-    front.select_set(True)
+-    bpy.context.view_layer.objects.active = front
+-    bpy.ops.object.join()
+-    return front
+-
+-
+-def part(o, wheel):
+-    """Copy of o holding only the wheel, or only the body."""
+-    c = o.copy()
+-    c.data = o.data.copy()
+-    bpy.context.collection.objects.link(c)
+-    b = bmesh.new()
+-    b.from_mesh(c.data)
+-    bad = [v for v in b.verts if (v.co.x > WHEEL_AT * 0.5) != wheel]
+-    bmesh.ops.delete(b, geom=bad, context="VERTS")
+-    b.to_mesh(c.data)
+-    b.free()
+-    return c
+-
+-
+-if HAS_WHEEL:
+-    body, wheel = part(lo, False), part(lo, True)
+-    bpy.data.objects.remove(lo)
+-    body = cut_body(body, NEAR)
+-    cut(wheel, WHEEL_NEAR)
+-    log("near tris: body", tris(body), "wheel", tris(wheel))
+-    bpy.ops.object.select_all(action="DESELECT")
+-    wheel.select_set(True)
+-    body.select_set(True)
+-    bpy.context.view_layer.objects.active = body
+-    bpy.ops.object.join()
+-    lo = body
+-    lo.name = NAME
+-else:
+-    lo = cut_body(lo, NEAR)
+-    lo.name = NAME
+-    log("near tris", tris(lo))
+-
+-# --- one unwrap --------------------------------------------------------------------------
+-while lo.data.uv_layers:
+-    lo.data.uv_layers.remove(lo.data.uv_layers[0])
+-lo.data.uv_layers.new(name="UVMap")
+-bpy.ops.object.mode_set(mode="EDIT")
+-bpy.ops.mesh.select_all(action="SELECT")
+-bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.004, area_weight=0.2)
+-bpy.ops.object.mode_set(mode="OBJECT")
+-log("unwrapped")
+-
+-# --- bake ----------------------------------------------------------------------------------
+-scn = bpy.context.scene
+-scn.render.engine = "CYCLES"
+-scn.cycles.device = "CPU"
+-scn.cycles.samples = 4
+-scn.cycles.use_denoising = False
+-scn.render.bake.use_selected_to_active = True
+-scn.render.bake.cage_extrusion = 0.02
+-scn.render.bake.max_ray_distance = 0.05
+-scn.render.bake.margin = 16
+-
+-saved = {}
+-
+-
+-def set_emit(mode):
+-    """Rewires every old material so it shines the value we want to keep."""
+-    for i, m in enumerate(hi.data.materials):
+-        if m is None:
+-            continue
+-        nt = m.node_tree
+-        b = principled(m)
+-        out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None) or nt.nodes.new("ShaderNodeOutputMaterial")
+-        e = nt.nodes.get("BakeEmit") or nt.nodes.new("ShaderNodeEmission")
+-        e.name = "BakeEmit"
+-        for l in list(e.inputs["Color"].links):
+-            nt.links.remove(l)
+-        k = kind[i]
+-        n = m.name.lower()
+-        if mode == "color":
+-            if k == "glass":
+-                e.inputs["Color"].default_value = (0.012, 0.014, 0.017, 1)
+-            elif k == "paint":
+-                e.inputs["Color"].default_value = (0.8, 0.8, 0.8, 1)
+-            elif b is not None:
+-                s = b.inputs["Base Color"]
+-                e.inputs["Color"].default_value = s.default_value
+-                if s.links:
+-                    nt.links.new(s.links[0].from_socket, e.inputs["Color"])
+-        elif mode == "orm":  # r = paint, g = roughness, b = metal
+-            if k == "glass":
+-                e.inputs["Color"].default_value = (0.0, 0.06, 0.0, 1)
+-            elif k == "paint":
+-                e.inputs["Color"].default_value = (1.0, 0.28, 0.0, 1)
+-            elif b is None:
+-                e.inputs["Color"].default_value = (0.0, 0.6, 0.0, 1)
+-            else:
+-                cc = nt.nodes.get("BakeOrm") or nt.nodes.new("ShaderNodeCombineColor")
+-                cc.name = "BakeOrm"
+-                cc.inputs[0].default_value = 0.0
+-                for slot, name in ((1, "Roughness"), (2, "Metallic")):
+-                    src = b.inputs[name]
+-                    cc.inputs[slot].default_value = src.default_value
+-                    if src.links:
+-                        nt.links.new(src.links[0].from_socket, cc.inputs[slot])
+-                nt.links.new(cc.outputs[0], e.inputs["Color"])
+-        else:  # lights
+-            v = 1.0 if k == "other" and any(w in n for w in ("light", "lamp", "led", "lens")) and "interior" not in n else 0.0
+-            e.inputs["Color"].default_value = (v, v, v, 1)
+-        nt.links.new(e.outputs[0], out.inputs["Surface"])
+-
+-
+-bakemat = bpy.data.materials.new(NAME + "_car")
+-if "--share" in ARGV:
+-    print("AFTER", {k: sum(1 for p in lo.data.polygons if kind[p.material_index] == k) for k in set(kind)}, [round(x, 2) for x in lo.dimensions])
+-lo.data.materials.clear()
+-lo.data.materials.append(bakemat)
+-attr = lo.data.attributes.new("kind", "INT", "FACE")
+-for p in lo.data.polygons:
+-    attr.data[p.index].value = p.material_index
+-    p.material_index = 0
+-imgs = {}
+-
+-
+-def bake(mode, srgb):
+-    img = bpy.data.images.new(NAME + "_" + mode, TEX, TEX, alpha=False, float_buffer=False)
+-    img.colorspace_settings.name = "sRGB" if srgb else "Non-Color"
+-    nt = bakemat.node_tree
+-    node = nt.nodes.new("ShaderNodeTexImage")
+-    node.image = img
+-    nt.nodes.active = node
+-    set_emit(mode)
+-    bpy.ops.object.select_all(action="DESELECT")
+-    hi.select_set(True)
+-    lo.select_set(True)
+-    bpy.context.view_layer.objects.active = lo
+-    bpy.ops.object.bake(type="EMIT")
+-    imgs[mode] = img
+-    log("baked", mode)
+-
+-
+-bake("color", True)
+-bake("orm", False)
+-bake("lights", False)
+-import numpy as np
+-col = np.empty(TEX * TEX * 4, dtype=np.float32)
+-msk = np.empty(TEX * TEX * 4, dtype=np.float32)
+-imgs["color"].pixels.foreach_get(col)
+-imgs["lights"].pixels.foreach_get(msk)
+-os.makedirs(OUT, exist_ok=True)
+-final = bpy.data.images.new(NAME + "_albedo", TEX, TEX, alpha=True)
+-final.colorspace_settings.name = "sRGB"
+-c = col.reshape(-1, 4)
+-# Half see-through marks a light. Never 0: Godot's import repaints the colour of fully clear pixels.
+-c[:, 3] = 1.0 - 0.5 * np.clip(msk.reshape(-1, 4)[:, 0], 0.0, 1.0)
+-final.alpha_mode = "CHANNEL_PACKED"
+-final.pixels.foreach_set(c.ravel())
+-final.filepath_raw = os.path.join(OUT, NAME + "_albedo.png")
+-final.file_format = "PNG"
+-final.save()
+-imgs["orm"].filepath_raw = os.path.join(OUT, NAME + "_orm.png")
+-imgs["orm"].file_format = "PNG"
+-imgs["orm"].save()
+-
+-# --- far version shares the pictures --------------------------------------------------------
+-def finish(o, fname, move=0.0):
+-    o.data.materials.clear()
+-    bpy.ops.object.select_all(action="DESELECT")
+-    o.select_set(True)
+-    bpy.context.view_layer.objects.active = o
+-    for p in o.data.polygons:
+-        p.use_smooth = True
+-    keep_shading(o)
+-    if move:
+-        for v in o.data.vertices:
+-            v.co.x -= move
+-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, fname), use_selection=True, export_materials="NONE", export_yup=True, export_tangents=False)
+-    log(fname, "tris", tris(o))
+-
+-
+-body = part(lo, False)
+-body.name = NAME
+-fb = body.copy()
+-fb.data = body.data.copy()
+-fb.name = NAME + "_far"
+-bpy.context.collection.objects.link(fb)
+-for p in fb.data.polygons:  # cut_body goes by the old material numbers
+-    p.material_index = 0
+-fb.data.materials.clear()
+-for m in hi.data.materials:
+-    fb.data.materials.append(m)
+-for p in fb.data.polygons:
+-    p.material_index = fb.data.attributes["kind"].data[p.index].value
+-fb = cut_body(fb, FAR)
+-fb.name = NAME + "_far"
+-finish(body, NAME + ".glb")
+-finish(fb, NAME + "_far.glb")
+-if HAS_WHEEL:
+-    w = part(lo, True)
+-    w.name = NAME + "_wheel"
+-    fw = w.copy()
+-    fw.data = w.data.copy()
+-    fw.name = NAME + "_wheel_far"
+-    bpy.context.collection.objects.link(fw)
+-    cut(fw, WHEEL_FAR)
+-    finish(w, NAME + "_wheel.glb", WHEEL_AT)
+-    finish(fw, NAME + "_wheel_far.glb", WHEEL_AT)
+-log("done")
++        make(*args[:4])

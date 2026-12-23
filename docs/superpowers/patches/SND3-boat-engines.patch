@@ -1,5 +1,5 @@
 diff --git a/core/autoload/audio_manager.gd b/core/autoload/audio_manager.gd
-index 3426eac..3aee1c2 100644
+index 3426eac..47709d7 100644
 --- a/core/autoload/audio_manager.gd
 +++ b/core/autoload/audio_manager.gd
 @@ -21,6 +21,7 @@ var _weather_fading_out: AudioStreamPlayer = null
@@ -10,12 +10,11 @@ index 3426eac..3aee1c2 100644
  var _engine_profile: String = ""
  var _cabin_muffle_active: bool = false
  var _cabin_lpf_bus_indices: Array[int] = []
-@@ -66,6 +67,13 @@ func _ready() -> void:
+@@ -66,11 +67,18 @@ func _ready() -> void:
  	_turbo_player.volume_db = -40.0
  	add_child(_turbo_player)
  
 +	boat_audio = BoatAudio.new()
-+	boat_audio.stand_ins = _vehicle_loops
 +	add_child(boat_audio)
 +	for profile: String in BoatAudio.VOICES:
 +		var voice := str(BoatAudio.VOICES[profile]["file"])
@@ -24,54 +23,95 @@ index 3426eac..3aee1c2 100644
  	_weather_player = AudioStreamPlayer.new()
  	_weather_player.bus = &"Ambient"
  	_weather_player.volume_db = -22.0
-@@ -493,6 +501,11 @@ func set_cabin_muffle(enabled: bool) -> void:
+ 	add_child(_weather_player)
+ 
++	GameSession.pause_changed.connect(_on_pause_changed)
+ 	SettingsManager._apply_audio()
+ 	# The one-frame startup check exits before the mixer can release looping streams.
+ 	if OS.get_environment("DEMO_STAGE") == "check":
+@@ -493,12 +501,16 @@ func set_cabin_muffle(enabled: bool) -> void:
  			AudioServer.set_bus_effect_enabled(bidx, eidx, enabled)
  
  func set_vehicle_engine(active: bool, profile: String = "car_stock", speed_frac: float = 0.0, turbo_level: float = 0.0) -> void:
-+	if boat_audio != null and (_muted or not active or not BoatAudio.VOICES.has(profile)):
-+		boat_audio.stop()
 +	if active and BoatAudio.VOICES.has(profile):
-+		set_boat_engine(profile, speed_frac, speed_frac * 20.0, false, get_process_delta_time())
++		# One call for a boat nobody steers: straight to the revs asked for.
++		if boat_audio.has_voice(profile):
++			boat_audio.snap(profile, speed_frac)
++		set_boat_engine(profile, speed_frac, speed_frac * 22.0, 22.0, false, get_process_delta_time())
 +		return
++	if boat_audio != null:
++		boat_audio.stop()
  	if _muted or not active:
- 		if _engine_player != null and _engine_player.playing:
- 			_engine_player.stop()
-@@ -571,6 +584,14 @@ func set_vehicle_engine(active: bool, profile: String = "car_stock", speed_frac:
+-		if _engine_player != null and _engine_player.playing:
+-			_engine_player.stop()
+-		if _turbo_player != null and _turbo_player.playing:
+-			_turbo_player.stop()
+-		_engine_profile = ""
++		_stop_engine_loops()
+ 		return
+ 	var key: String = profile if _vehicle_loops.has(profile) else "car_stock"
+ 	if _engine_profile != key:
+@@ -571,6 +583,30 @@ func set_vehicle_engine(active: bool, profile: String = "car_stock", speed_frac:
  		elif _turbo_player.playing:
  			_turbo_player.stop()
  
-+## The boat you drive, once a tick: what the engine is asked for (0 to 1), the speed in m/s, and
-+## whether the propeller is out of the water.
-+func set_boat_engine(profile: String, wanted: float, speed: float, prop_out: bool, dt: float) -> void:
++## The boat you drive, once a tick: what the engine is asked for (0 to 1), the speed and top speed
++## in m/s, and whether the propeller is out of the water.
++func set_boat_engine(profile: String, wanted: float, speed: float, top: float, prop_out: bool, dt: float) -> void:
++	if not boat_audio.has_voice(profile): # its recording isn't installed: the loop it always had
++		set_vehicle_engine(true, str(BoatAudio.VOICES[profile]["stand_in"]), clampf(speed / maxf(22.0, top), 0.1, 1.0))
++		return
 +	if _engine_profile != "":
-+		set_vehicle_engine(false)
++		_stop_engine_loops()
 +	if not _muted:
 +		boat_audio.update(profile, wanted, speed, prop_out, dt)
++
++func _stop_engine_loops() -> void:
++	if _engine_player != null and _engine_player.playing:
++		_engine_player.stop()
++	if _turbo_player != null and _turbo_player.playing:
++		_turbo_player.stop()
++	_engine_profile = ""
++
++## Engines hold their note while the game is paused and go on from there.
++func _on_pause_changed(paused: bool) -> void:
++	_engine_player.stream_paused = paused
++	_turbo_player.stream_paused = paused
++	boat_audio.hold(paused)
 +
  func play_turbo_bov(pitch: float = 1.0) -> void:
  	if _muted or not _vehicle_oneshots.has("turbo_bov"):
  		return
-@@ -597,6 +618,7 @@ func set_muted(m: bool) -> void:
+@@ -597,6 +633,7 @@ func set_muted(m: bool) -> void:
  		if _weather_player != null:
  			_weather_player.stop()
  		_engine_player.stop()
-+		boat_audio.stop()
++		boat_audio.silence()
  		if _turbo_player != null:
  			_turbo_player.stop()
  
 diff --git a/core/vehicles/watercraft_vehicle.gd b/core/vehicles/watercraft_vehicle.gd
-index a843626..901be21 100644
+index a843626..60f01cc 100644
 --- a/core/vehicles/watercraft_vehicle.gd
 +++ b/core/vehicles/watercraft_vehicle.gd
-@@ -43,6 +43,7 @@ var _moor_heading := Vector3.FORWARD
+@@ -43,6 +43,8 @@ var _moor_heading := Vector3.FORWARD
  ## Task 1.10: hull points sitting on the bottom (a beach, a ramp, the sea bed), bow and stern.
  var _aground_bow := 0
  var _aground_stern := 0
 +var _prop_out := false # both stern points are clear of the water
++var _start_due := false # someone got in: the engine starts with the first tick of driving
  var _prev_hspeed := 0.0
  var _last_steer := 0.0
  
-@@ -244,6 +245,7 @@ func _physics_process(_delta: float) -> void:
+@@ -214,6 +216,7 @@ func enter_seat(actor: Node3D) -> void:
+ 	freeze = false
+ 	can_sleep = false
+ 	sleeping = false
++	_start_due = true
+ 
+ func exit_seat(_actor: Node3D) -> Vector3:
+ 	driver = null
+@@ -244,6 +247,7 @@ func _physics_process(_delta: float) -> void:
  		return
  
  	var surf_y: float = WorldRegistry.get_water_level_at(global_position)
@@ -79,7 +119,7 @@ index a843626..901be21 100644
  	if is_finite(surf_y):
  		var draft := 0.25 if craft_kind != "submarine" else _sub_depth
  		var target_y := surf_y - draft
-@@ -282,6 +284,7 @@ func _apply_hull_forces(draft: float) -> void:
+@@ -282,6 +286,7 @@ func _apply_hull_forces(draft: float) -> void:
  	var per := mass / 4.0
  	_aground_bow = 0
  	_aground_stern = 0
@@ -87,7 +127,7 @@ index a843626..901be21 100644
  	var space := get_world_3d().direct_space_state
  	for lp: Vector3 in HullForces.float_points(_size_m):
  		var wp := global_transform * lp
-@@ -290,6 +293,7 @@ func _apply_hull_forces(draft: float) -> void:
+@@ -290,6 +295,7 @@ func _apply_hull_forces(draft: float) -> void:
  			continue
  		var keel_y := wp.y - (b * Vector3(0.0, lp.y, 0.0)).y
  		var d := (wy - draft) - keel_y
@@ -95,25 +135,29 @@ index a843626..901be21 100644
  		# Aground: the bottom is right under the keel here (Task 1.10).
  		var keel := Vector3(wp.x, keel_y, wp.z)
  		var gq := PhysicsRayQueryParameters3D.create(keel + Vector3.UP * 0.4, keel + Vector3.DOWN * HullForces.AGROUND_PROBE_M, PhysicsLayers.WORLD_SOLID)
-@@ -317,6 +321,7 @@ func _apply_hull_forces(draft: float) -> void:
+@@ -317,6 +323,7 @@ func _apply_hull_forces(draft: float) -> void:
  					_aground_bow += 1
  				else:
  					_aground_stern += 1
-+	_prop_out = not stern_wet
++	_prop_out = not stern_wet and craft_kind != "submarine"
  	var v_local := b.inverse() * linear_velocity
  	var v_water := v_local # speed through the water, which moves near the edge of the world
  	var sea := WorldRegistry.get_water_surface_at(global_position).get("volume") as WaterVolume3D
-@@ -354,7 +359,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+@@ -354,7 +361,12 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
  	if GameSession.paused or not GameSession.started or driver == null or wrecked or falling:
  		return
  	var profile := HullForces.drive_profile(model_id, craft_kind)
 -	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id, craft_kind), clampf(linear_velocity.length() / maxf(22.0, float(profile["top"])), 0.1, 1.0), 0.0)
 +	var speed_now := linear_velocity.length()
-+	AudioManager.set_boat_engine(audio_profile_for(model_id, craft_kind), BoatAudio.demand(cmd.throttle, speed_now / float(profile["top"])), speed_now, _prop_out, delta)
++	var voice := audio_profile_for(model_id, craft_kind)
++	AudioManager.set_boat_engine(voice, BoatAudio.demand(cmd.throttle, speed_now / float(profile["top"])), speed_now, float(profile["top"]), _prop_out, delta)
++	if _start_due:
++		_start_due = false
++		AudioManager.boat_audio.play_start(voice)
  	if not is_finite(WorldRegistry.get_water_level_at(global_position)):
  		return
  
-@@ -385,11 +391,16 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
+@@ -385,11 +397,16 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
  ## Engine sound profile (Will's per-vehicle audio v3). The Mini-Sub is a craft_kind, not a
  ## catalog model, so it is matched by kind.
  static func audio_profile_for(id: String, kind: String) -> String:
@@ -137,17 +181,18 @@ index a843626..901be21 100644
  ## A berth is on offer: the prompt shows and Square / E docks instead of interacting.
 diff --git a/modules/audio/boat_audio.gd b/modules/audio/boat_audio.gd
 new file mode 100644
-index 0000000..b8a3ac9
+index 0000000..d25d58d
 --- /dev/null
 +++ b/modules/audio/boat_audio.gd
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,203 @@
 +class_name BoatAudio
 +extends Node
 +## The boat you drive: an idle recording that blends into a full-speed one as the engine winds up,
 +## the water along the hull, the slap when it lands, and the engine racing for a moment while the
 +## propeller is out of the water, as on a real offshore boat. Files are in assets/audio/vehicles
 +## (<voice>_loop, <voice>_idle_loop) and assets/audio/sfx (boat_wash_loop, hull_slap, speedboat_start).
-+## A boat without its file keeps the loop it had. AudioManager owns this; driving is not touched.
++## A boat without its file never gets here: AudioManager plays its old loop (stand_in) as before.
++## Driving is not touched.
 +
 +## Lowest pitch of the full-speed recording, its level at rest and flat out, how much water is heard.
 +const VOICES := {
@@ -158,19 +203,17 @@ index 0000000..b8a3ac9
 +	"boat_rowboat": {"file": "rowboat", "stand_in": "boat_quiet", "low": 0.85, "db": Vector2(-60.0, -13.0), "wash": 0.4},
 +	"boat_minisub": {"file": "minisub", "stand_in": "boat_quiet", "low": 0.75, "db": Vector2(-28.0, -16.0), "wash": 0.0},
 +}
-+const STAND_IN_PITCH := Vector2(0.78, 1.5)
 +const WIND_UP := 1.6 # revs a second
 +const WIND_DOWN := 1.1
 +const RACE := 1.22 # the propeller has nothing to push
 +const SILENT_DB := -60.0
 +
-+var stand_ins := {} # AudioManager's loops by profile
-+
 +var _streams := {} # profile -> [full speed, idle]
 +var _run: AudioStreamPlayer
 +var _idle: AudioStreamPlayer
 +var _wash: AudioStreamPlayer
-+var _shot: AudioStreamPlayer
++var _slap: AudioStreamPlayer
++var _start: AudioStreamPlayer
 +var _slaps: Array = []
 +var _starts: Array = []
 +var _counts := {}
@@ -183,7 +226,8 @@ index 0000000..b8a3ac9
 +	_run = _make_player("Run")
 +	_idle = _make_player("Idle")
 +	_wash = _make_player("Wash")
-+	_shot = _make_player("Shot")
++	_slap = _make_player("Slap")
++	_start = _make_player("Start")
 +	var wash := SfxFiles.load_bank("boat_wash_loop", true)
 +	set_extras(wash[0] if not wash.is_empty() else null, SfxFiles.load_bank("hull_slap"), SfxFiles.load_bank("speedboat_start"))
 +
@@ -201,6 +245,11 @@ index 0000000..b8a3ac9
 +	_streams[profile] = [run, idle]
 +	if _profile == profile:
 +		stop()
++
++
++## Whether this boat's own recording is installed.
++func has_voice(profile: String) -> bool:
++	return (_streams.get(profile, [null]) as Array)[0] != null
 +
 +
 +func set_extras(wash: AudioStream, slaps: Array, starts: Array) -> void:
@@ -237,7 +286,7 @@ index 0000000..b8a3ac9
 +	return gas * (0.55 + 0.45 * sqrt(way)) + (1.0 - gas) * 0.25 * way
 +
 +
-+static func mix(profile: String, engine_revs: float, speed: float, has_idle: bool) -> Dictionary:
++static func mix(profile: String, engine_revs: float, speed: float, has_idle := true) -> Dictionary:
 +	var v: Dictionary = VOICES[profile]
 +	var r := clampf(engine_revs, 0.0, 1.0)
 +	var run := smoothstep(0.1, 0.5, engine_revs) if has_idle else 1.0
@@ -252,15 +301,7 @@ index 0000000..b8a3ac9
 +
 +
 +func update(profile: String, wanted: float, speed: float, prop_out: bool, dt: float) -> void:
-+	var own: Array = _streams.get(profile, [null, null])
-+	var has_own := own[0] != null
-+	if _profile != profile:
-+		stop()
-+		_profile = profile
-+		_run.stream = own[0] if has_own else stand_ins.get(VOICES[profile]["stand_in"])
-+		_idle.stream = own[1] if has_own else null
-+		if profile == "boat_speedboat":
-+			_play_shot("start", _starts, -9.0)
++	_take(profile)
 +	var target := RACE if prop_out and wanted > 0.3 else wanted
 +	var rate := WIND_UP * (3.0 if prop_out else 1.0) if target > _revs else WIND_DOWN
 +	_revs = move_toward(_revs, target, rate * dt)
@@ -268,10 +309,10 @@ index 0000000..b8a3ac9
 +		_air += dt
 +	else:
 +		if _air > 0.2 and speed > 3.0:
-+			_play_shot("slap", _slaps, lerpf(-12.0, -4.0, clampf(_air, 0.0, 1.0)))
++			_play_shot("slap", _slap, _slaps, lerpf(-12.0, -4.0, clampf(_air, 0.0, 1.0)))
 +		_air = 0.0
 +	var m := mix(profile, _revs, speed, _idle.stream != null)
-+	_set_player(_run, float(m["run"]), float(m["db"]), float(m["run_pitch"]) if has_own else lerpf(STAND_IN_PITCH.x, STAND_IN_PITCH.y, _revs))
++	_set_player(_run, float(m["run"]), float(m["db"]), float(m["run_pitch"]))
 +	_set_player(_idle, float(m["idle"]), float(m["db"]), float(m["idle_pitch"]))
 +	_set_player(_wash, 0.0 if prop_out else float(m["wash"]), -11.0, lerpf(0.9, 1.15, clampf(speed / 40.0, 0.0, 1.0)))
 +
@@ -285,19 +326,59 @@ index 0000000..b8a3ac9
 +		p.play()
 +
 +
-+func _play_shot(key: String, bank: Array, db: float) -> void:
++## The driver gets in: the engine starts.
++func play_start(profile: String) -> void:
++	if profile == "boat_speedboat":
++		_play_shot("start", _start, _starts, -9.0)
++
++
++## Straight to these revs, for a boat nobody steers (the fall off the edge of the world).
++func snap(profile: String, engine_revs: float) -> void:
++	_take(profile)
++	_revs = engine_revs
++
++
++func _take(profile: String) -> void:
++	if _profile == profile:
++		return
++	stop()
++	_profile = profile
++	_run.stream = _streams[profile][0]
++	_idle.stream = _streams[profile][1]
++
++
++## Holds everything where it is while the game is paused.
++func hold(held: bool) -> void:
++	for p: AudioStreamPlayer in _players():
++		p.stream_paused = held
++
++
++func is_held() -> bool:
++	return _run.stream_paused
++
++
++func _players() -> Array[AudioStreamPlayer]:
++	return [_run, _idle, _wash, _slap, _start]
++
++
++func _play_shot(key: String, p: AudioStreamPlayer, bank: Array, db: float) -> void:
 +	if bank.is_empty():
 +		return
 +	_counts[key] = shots_played(key) + 1
-+	_shot.stream = bank[randi() % bank.size()] as AudioStream
-+	_shot.volume_db = db
-+	_shot.pitch_scale = randf_range(0.94, 1.06)
-+	_shot.play()
++	p.stream = bank[randi() % bank.size()] as AudioStream
++	p.volume_db = db
++	p.pitch_scale = randf_range(0.94, 1.06)
++	p.play()
++
++
++## Silent at once; the engine keeps its revs, so it is where it was when the sound comes back.
++func silence() -> void:
++	for p: AudioStreamPlayer in _players():
++		p.stop()
 +
 +
 +func stop() -> void:
-+	for p: AudioStreamPlayer in [_run, _idle, _wash, _shot]:
-+		p.stop()
++	silence()
 +	_profile = ""
 +	_revs = 0.0
 +	_air = 0.0
@@ -305,9 +386,8 @@ index 0000000..b8a3ac9
 +
 +func _exit_tree() -> void:
 +	stop()
-+	for p: AudioStreamPlayer in [_run, _idle, _wash, _shot]:
++	for p: AudioStreamPlayer in _players():
 +		p.stream = null
-+	stand_ins = {}
 diff --git a/modules/audio/boat_audio.gd.uid b/modules/audio/boat_audio.gd.uid
 new file mode 100644
 index 0000000..053509b
@@ -317,17 +397,17 @@ index 0000000..053509b
 +uid://bphmhd1bb7lci
 diff --git a/tests/boat_audio_audit.gd b/tests/boat_audio_audit.gd
 new file mode 100644
-index 0000000..6b180b5
+index 0000000..f125a26
 --- /dev/null
 +++ b/tests/boat_audio_audit.gd
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,200 @@
 +extends Node3D
 +## Each boat has its own engine (patch SND3): idle blends into full speed with the throttle, the
 +## engine races for a moment when the propeller leaves the water, the hull slaps down and the water
 +## runs along it. Checked as numbers, then on a real speedboat in a flat test sea. Recordings are
 +## stood in for by short test tones. Failures print "Assertion failed: ...".
 +
-+const EXPECTED_CHECKS := 26
++const EXPECTED_CHECKS := 37
 +const OWN := {
 +	"boat_speedboat": "speedboat", "boat_jetski": "jetski", "boat_skiff": "skiff",
 +	"boat_trawler": "trawler", "boat_rowboat": "rowboat", "boat_minisub": "minisub",
@@ -382,15 +462,15 @@ index 0000000..6b180b5
 +
 +
 +func _audit_mix() -> void:
-+	var idle := BoatAudio.mix("boat_speedboat", 0.0, 0.0, true)
-+	var half := BoatAudio.mix("boat_speedboat", 0.3, 8.0, true)
-+	var full := BoatAudio.mix("boat_speedboat", 1.0, 44.0, true)
++	var idle := BoatAudio.mix("boat_speedboat", 0.0, 0.0)
++	var half := BoatAudio.mix("boat_speedboat", 0.3, 8.0)
++	var full := BoatAudio.mix("boat_speedboat", 1.0, 44.0)
 +	_check(idle["idle"] > 0.9 and idle["run"] < 0.05, "standing still it idles")
 +	_check(full["run"] > 0.95 and full["idle"] < 0.05, "flat out only the full-speed recording plays")
 +	_check(half["run"] > 0.1 and half["idle"] > 0.1 and absf(half["run"] ** 2 + half["idle"] ** 2 - 1.0) < 0.05, "in between they blend with no dip")
 +	_check(full["db"] > idle["db"] + 5.0, "flat out is much louder than idling")
 +	_check(absf(full["run_pitch"] - 1.0) < 0.05, "at full speed the recording plays as it was recorded")
-+	_check(BoatAudio.mix("boat_speedboat", 1.2, 44.0, true)["run_pitch"] > 1.1, "a racing propeller lifts the note")
++	_check(BoatAudio.mix("boat_speedboat", 1.2, 44.0)["run_pitch"] > 1.1, "a racing propeller lifts the note")
 +	_check(float(full["wash"]) > 0.6 and float(idle["wash"]) < 0.05, "the water rushes along a fast hull, not a still one")
 +	var alone := BoatAudio.mix("boat_trawler", 0.0, 0.0, false)
 +	_check(alone["run"] > 0.95 and alone["idle"] < 0.05, "a boat without an idle recording idles on its engine loop")
@@ -399,30 +479,62 @@ index 0000000..6b180b5
 +
 +func _audit_player() -> void:
 +	var boat: BoatAudio = AudioManager.boat_audio
++	var engine: AudioStreamPlayer = AudioManager.get("_engine_player")
 +	_check(boat != null, "the sound manager has the boat sounds")
 +	# Without the new files each boat keeps the sound it has today.
 +	for p: String in OWN:
 +		boat.set_streams(p, null, null)
-+	AudioManager.set_boat_engine("boat_skiff", 0.8, 12.0, false, 0.1)
++	# Loudness and pitch as they were: speed over the old top, at least a tenth.
 +	var loops: Dictionary = AudioManager.get("_vehicle_loops")
-+	_check(boat.is_playing() and boat.run_stream() == loops["boat_outboard"], "no file yet: the skiff keeps today's outboard")
++	for was: Array in [["boat_skiff", "boat_outboard", 20.0, 20.0], ["boat_trawler", "boat_diesel", 10.0, 10.0], ["boat_rowboat", "boat_quiet", 0.0, 20.0]]:
++		AudioManager.set_boat_engine(was[0], 1.0, was[2], was[3], false, 0.1)
++		var got := [engine.stream, engine.volume_db, engine.pitch_scale]
++		AudioManager.set_vehicle_engine(true, was[1], clampf(was[2] / 22.0, 0.1, 1.0), 0.0)
++		_check(not boat.is_playing() and got == [loops[was[1]], engine.volume_db, engine.pitch_scale], "no file yet: %s sounds as it does today" % was[0])
 +	var skiff := _tone(true)
 +	boat.set_streams("boat_skiff", skiff, _tone(true))
-+	AudioManager.set_boat_engine("boat_skiff", 0.8, 12.0, false, 0.1)
++	AudioManager.set_boat_engine("boat_skiff", 0.8, 12.0, 20.0, false, 0.1)
 +	_check(boat.run_stream() == skiff, "with its file it plays its own")
-+	var engine: AudioStreamPlayer = AudioManager.get("_engine_player")
 +	_check(not engine.playing, "a boat never plays the car engine under its own")
 +	AudioManager.set_vehicle_engine(true, "car_stock", 0.5, 0.0)
 +	_check(engine.playing and not boat.is_playing(), "from a boat into a car: the boat is gone")
 +	AudioManager.set_vehicle_engine(true, "boat_skiff", 1.0, 0.0)
-+	_check(boat.is_playing() and not engine.playing, "the old call still works for a boat (the fall off the edge uses it)")
++	_check(boat.is_playing() and not engine.playing and boat.revs() > 0.95, "one old call sends a boat to full revs at once (the fall off the edge) (%.2f)" % boat.revs())
 +	AudioManager.set_vehicle_engine(false)
-+	_check(not boat.is_playing(), "stepping off ends it")
-+	AudioManager.set_boat_engine("boat_skiff", 0.8, 12.0, false, 0.1)
++	_check(_sounding(boat) == 0, "stepping off ends it")
++	boat.set_extras(_tone(true), [_tone(false)], [_tone(false)])
++	for i in 60:
++		AudioManager.set_boat_engine("boat_skiff", 0.8, 12.0, 20.0, false, 0.1)
++	_check(_sounding(boat) == 3, "engine, idle and water run together (%d)" % _sounding(boat))
++	var mixed := BoatAudio.mix("boat_skiff", 0.8, 12.0)
++	_check(absf(_volume(boat, "Run") - float(mixed["db"])) < 0.2 and _volume(boat, "Idle") < -45.0 and _volume(boat, "Wash") < -8.0 and _volume(boat, "Wash") > -30.0,
++		"at the levels the mix asks for (%.1f, %.1f, %.1f)" % [_volume(boat, "Run"), _volume(boat, "Idle"), _volume(boat, "Wash")])
 +	AudioManager.set_muted(true)
-+	_check(not boat.is_playing(), "muting ends it")
++	_check(_sounding(boat) == 0, "muting ends it")
 +	AudioManager.set_muted(false)
++	AudioManager.set_boat_engine("boat_skiff", 0.8, 12.0, 20.0, false, 0.1)
++	_check(boat.revs() > 0.7, "after unmuting the engine is where it was, not back at idle (%.2f)" % boat.revs())
++	GameSession.set_paused(true)
++	_check(boat.is_held() and _sounding(boat) == 0, "a paused game holds the boat")
++	GameSession.set_paused(false)
++	_check(not boat.is_held() and _sounding(boat) == 3, "and lets it go on after")
++	AudioManager.set_vehicle_engine(true, "car_stock", 0.5, 0.0)
++	GameSession.set_paused(true)
++	_check(engine.stream_paused, "a paused game holds a car's engine too")
++	GameSession.set_paused(false)
++	_check(engine.playing, "which goes on after")
 +	await get_tree().process_frame
++
++
++func _sounding(boat: BoatAudio) -> int:
++	var n := 0
++	for ch: Node in boat.get_children():
++		n += int((ch as AudioStreamPlayer).playing)
++	return n
++
++
++func _volume(boat: BoatAudio, player: String) -> float:
++	return (boat.get_node(player) as AudioStreamPlayer).volume_db
 +
 +
 +func _drive(b: WatercraftVehicle, throttle: float, ticks: int) -> float:
@@ -467,9 +579,27 @@ index 0000000..6b180b5
 +	_check(top > 1.08, "out of the water the engine races (%.2f)" % top)
 +	await _drive(b, 1.0, 150)
 +	_check(boat.revs() < 1.03 and boat.shots_played("slap") >= 1 and boat.shots_played("slap") <= 3, "it lands with a slap and settles (%d, %.2f)" % [boat.shots_played("slap"), boat.revs()])
++	AudioManager.set_muted(true)
++	await _drive(b, 1.0, 5)
++	AudioManager.set_muted(false)
++	b.set_falling(true) # over the edge of the world and back
++	AudioManager.set_vehicle_engine(true, "boat_speedboat", 1.0, 0.0)
++	AudioManager.set_vehicle_engine(false)
++	b.set_falling(false)
++	await _drive(b, 1.0, 5)
++	_check(boat.shots_played("start") == 1, "still the one engine start since getting in (%d)" % boat.shots_played("start"))
 +	b.exit_seat(d)
-+	_check(not boat.is_playing(), "getting off stops the engine")
++	_check(_sounding(boat) == 0, "getting off stops all of it")
 +	b.queue_free()
++	await get_tree().physics_frame
++	var sub := WatercraftVehicle.new()
++	sub.craft_kind = "submarine"
++	add_child(sub)
++	sub.enter_seat(d)
++	top = await _drive(sub, 1.0, 300)
++	_check(top <= 1.0, "the Mini-Sub's propeller stays in the water at the surface (%.2f)" % top)
++	sub.exit_seat(d)
++	sub.queue_free()
 +	await get_tree().physics_frame
 diff --git a/tests/boat_audio_audit.gd.uid b/tests/boat_audio_audit.gd.uid
 new file mode 100644

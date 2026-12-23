@@ -1,5 +1,5 @@
 diff --git a/modules/audio/surface_tire_audio.gd b/modules/audio/surface_tire_audio.gd
-index 0894767..7d52a47 100644
+index 0894767..41458a3 100644
 --- a/modules/audio/surface_tire_audio.gd
 +++ b/modules/audio/surface_tire_audio.gd
 @@ -23,6 +23,7 @@ var _gravel_tire_player: AudioStreamPlayer = null
@@ -28,7 +28,7 @@ index 0894767..7d52a47 100644
 -	if target == null:
 +	if target == null or GameSession.paused:
  		_stop_all_loops()
-+		slide_audio.quiet(dt)
++		slide_audio.quiet(dt, target == null)
  		_has_prev_pos = false
  		return
  
@@ -43,10 +43,10 @@ index 0894767..7d52a47 100644
  		var t := clampf(speed / 35.0, 0.0, 1.0)
 diff --git a/modules/audio/tire_slide_audio.gd b/modules/audio/tire_slide_audio.gd
 new file mode 100644
-index 0000000..ef3f521
+index 0000000..e96c40a
 --- /dev/null
 +++ b/modules/audio/tire_slide_audio.gd
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,261 @@
 +class_name TireSlideAudio
 +extends Node
 +## Tyres sliding: the squeal of a drift, locked wheels under the handbrake, wheels spinning on the
@@ -62,9 +62,9 @@ index 0000000..ef3f521
 +
 +const SCRUB_FROM := 2.4 # m/s sideways: where the tyre smoke starts too (VehicleWheelVFX)
 +const SCRUB_FULL := 9.0
-+const LOCK_FROM := 1.8
-+const LOCK_FULL := 8.0
-+const BRAKE_LOCK := 2.4 # ordinary braking runs the tyres about 1.6 m/s slower than the road
++const LOCK_FROM := 0.8 # counted only while the handbrake is pulled
++const LOCK_FULL := 5.0
++const BRAKE_LOCK := 2.4 # braking from a normal speed runs the tyres about 1.6 m/s slower than the road
 +const MIN_SLIDE_SPEED := 4.0
 +const FLOOR_DB := -60.0
 +const QUIET_DB := -26.0
@@ -81,7 +81,8 @@ index 0000000..ef3f521
 +var _slide_time := 0.0
 +var _slide_armed := true
 +var _spin_calm := 1.0 # seconds since the wheels last spun
-+var _brake_cd := 0.0
++var _brake_armed := true
++var _loose := 0.0 # seconds the handbrake has been pulled without a skid
 +
 +
 +func _ready() -> void:
@@ -162,7 +163,8 @@ index 0000000..ef3f521
 +	var slide := smoothstep(SCRUB_FROM, SCRUB_FULL, scrub) if speed > MIN_SLIDE_SPEED else 0.0
 +	# Tyres always run a little faster than the road under power, more so at speed.
 +	var rolling := clampf(speed / 8.0, 0.0, 1.0)
-+	var spinning := smoothstep(lerpf(1.2, 2.6, rolling), lerpf(3.8, 7.0, rolling), spin)
++	var usual := lerpf(1.2, 2.6, rolling) + 0.12 * maxf(0.0, speed - 8.0)
++	var spinning := smoothstep(usual, usual + lerpf(2.6, 4.4, rolling), spin)
 +	if bool(slip["handbrake"]) and speed < MIN_SLIDE_SPEED:
 +		spinning = smoothstep(0.7, 2.6, spin) # held on the brake with the gas down: a burnout
 +	var locked := 0.0
@@ -199,6 +201,9 @@ index 0000000..ef3f521
 +func update(pawn: Node3D, surface: String, wetness: float, speed: float, dt: float) -> void:
 +	var slip := read_slip(pawn)
 +	var m := mix(slip, surface, wetness, speed)
++	if surface == "": # in the air
++		for key: String in SHOTS:
++			_fade_shot(key, dt)
 +	_play_moments(slip, m, speed, dt)
 +	# The handbrake's own skid covers the first moments of its slide.
 +	var duck := 0.45 if is_shot_playing("handbrake") else 1.0
@@ -206,16 +211,19 @@ index 0000000..ef3f521
 +		_drive_bed(key, float(m[key]) * duck, m, dt)
 +
 +
-+## No vehicle, paused or in the air: whatever still plays fades out.
-+func quiet(dt: float) -> void:
++## No vehicle, or a paused game: whatever still plays fades out. After a pause the same slide goes
++## on; without a vehicle the next slide is a new one.
++func quiet(dt: float, forget := true) -> void:
 +	for key: String in BEDS:
 +		_drive_bed(key, 0.0, {}, dt)
 +	for key: String in SHOTS:
 +		_fade_shot(key, dt)
-+	_slide_time = 0.0
-+	_slide_armed = true
-+	_spin_calm = 1.0
-+	_was_pulled = false
++	if forget:
++		_slide_time = 0.0
++		_slide_armed = true
++		_spin_calm = 1.0
++		_was_pulled = false
++		_brake_armed = true
 +
 +
 +func _play_moments(slip: Dictionary, m: Dictionary, speed: float, dt: float) -> void:
@@ -230,6 +238,9 @@ index 0000000..ef3f521
 +		_play_shot("handbrake", lerpf(0.45, 1.0, clampf(speed / 25.0, 0.0, 1.0)))
 +	elif not pulled:
 +		_was_pulled = false
++	# A long recording ends with the skid itself: the lever let go, the car standing or in the air.
++	_loose = 0.0 if pulled and float(m["handbrake"]) > 0.02 else _loose + dt
++	if _loose > 0.12 or not pulled:
 +		_fade_shot("handbrake", dt)
 +	# A slide: the tyres let go, hold, and grip again.
 +	if slide > 0.2:
@@ -244,15 +255,20 @@ index 0000000..ef3f521
 +		_slide_time = 0.0
 +		_slide_armed = true
 +	# Wheels hunt for grip in a burnout, so only a second's rest makes the next one a new one.
-+	if spin > 0.25 and _spin_calm >= 1.0 and dry:
++	if spin > 0.25 and _spin_calm >= 1.0 and dry and speed < 8.0:
 +		_play_shot("burnout_start", clampf(spin + 0.3, 0.0, 1.0))
 +	if spin > 0.25:
 +		_spin_calm = 0.0
 +	_spin_calm += dt
-+	_brake_cd = maxf(0.0, _brake_cd - dt)
-+	if _brake_cd <= 0.0 and dry and not pulled and speed > 8.0 and float(slip["braking"]) > 0.8 and float(slip["lock"]) > BRAKE_LOCK:
-+		_brake_cd = 1.4
++	# One skid for each press of the brake.
++	var braking := float(slip["braking"])
++	if _brake_armed and dry and not pulled and speed > 8.0 and braking > 0.8 and float(slip["lock"]) > BRAKE_LOCK:
++		_brake_armed = false
 +		_play_shot("brake_skid", 0.6)
++	elif braking < 0.3:
++		_brake_armed = true
++	if braking < 0.3 or speed < 1.5:
++		_fade_shot("brake_skid", dt)
 +
 +
 +func _drive_bed(key: String, target: float, m: Dictionary, dt: float) -> void:
@@ -301,16 +317,16 @@ index 0000000..3db99c6
 +uid://djqiwinqaojld
 diff --git a/tests/tire_slide_audit.gd b/tests/tire_slide_audit.gd
 new file mode 100644
-index 0000000..1a6e459
+index 0000000..67cc163
 --- /dev/null
 +++ b/tests/tire_slide_audit.gd
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,258 @@
 +extends Node3D
 +## Tyre sound for drifting, the handbrake and burnouts (patch SND2). The mix is checked as numbers,
 +## then heard through real cars driven with the pad's own input. Recordings are stood in for by
 +## short test tones, so it runs without the sound files. Failures print "Assertion failed: ...".
 +
-+const EXPECTED_CHECKS := 33
++const EXPECTED_CHECKS := 42
 +const DRY := 0.0
 +const WET := 0.9
 +
@@ -377,9 +393,9 @@ index 0000000..1a6e459
 +	_check(_loudest(TireSlideAudio.mix(_slip(12.0, 9.0, 9.0, true), "", DRY, 30.0)) == "", "no ground under the tyres, no sound")
 +
 +
-+## Loops go on, the short sounds end by themselves, like the recordings.
-+func _tone(looped: bool) -> AudioStreamWAV:
-+	var tone := ProceduralAudioSynth.drone([220.0], 0.5, 0.1)
++## Loops go on, the short sounds end by themselves. The skids are long, as real recordings can be.
++func _tone(looped: bool, sec := 0.2) -> AudioStreamWAV:
++	var tone := ProceduralAudioSynth.drone([220.0], sec, 0.1)
 +	if not looped:
 +		tone.loop_mode = AudioStreamWAV.LOOP_DISABLED
 +	return tone
@@ -396,7 +412,7 @@ index 0000000..1a6e459
 +	ground.collision_layer = PhysicsLayers.STATIC
 +	var cs := CollisionShape3D.new()
 +	var bs := BoxShape3D.new()
-+	bs.size = Vector3(1200.0, 1.0, 1200.0)
++	bs.size = Vector3(12000.0, 1.0, 12000.0)
 +	cs.shape = bs
 +	ground.add_child(cs)
 +	add_child(ground)
@@ -458,14 +474,18 @@ index 0000000..1a6e459
 +	_check(_playing(slide) == 0, "without the recordings a slide stays silent")
 +	for k: String in TireSlideAudio.BEDS + TireSlideAudio.SHOTS:
 +		var looped := k in TireSlideAudio.BEDS
-+		slide.set_bank(k, [_tone(looped), _tone(looped)])
++		var sec := 30.0 if k in ["handbrake", "brake_skid"] else 0.2
++		slide.set_bank(k, [_tone(looped, sec), _tone(looped, sec)])
 +	await _run(v, slide, -1.0, 0.0, false, 150)
 +	slide.reset_counts()
 +	var p := await _run(v, slide, 0.7, 0.0, false, 150)
 +	_check(float(p["drift_loop_01"]) + float(p["drift_loop_02"]) < 0.02, "driving straight: no squeal")
 +	p = await _run(v, slide, 0.3, 0.25, false, 90)
 +	_check(float(p["drift_loop_01"]) < 0.05 and slide.shots_played("drift_start") == 0, "an ordinary bend: no squeal (%.2f)" % float(p["drift_loop_01"]))
-+	await _run(v, slide, 1.0, 0.0, false, 120)
++	slide.reset_counts()
++	p = await _run(v, slide, 1.0, 0.0, false, 300)
++	_check(slide.shots_played("burnout_start") == 0 and float(p["burnout_loop"]) < 0.1, "flat out through the gears: no burnout at speed (%d, %.2f)" % [slide.shots_played("burnout_start"), float(p["burnout_loop"])])
++	await _run(v, slide, -1.0, 0.0, false, 60)
 +	slide.reset_counts()
 +	p = await _run(v, slide, 0.0, 1.0, true, 70)
 +	_check(maxf(float(p["drift_loop_01"]), float(p["drift_loop_02"])) > 0.3, "a handbrake turn squeals")
@@ -476,24 +496,63 @@ index 0000000..1a6e459
 +	_check(slide.level("drift_loop_01") < 0.02 and slide.level("drift_loop_02") < 0.02, "straight again: the squeal has died away")
 +	_check(slide.shots_played("drift_end") == 1, "the tyres gripping again is heard once (%d)" % slide.shots_played("drift_end"))
 +	await _run(v, slide, 0.0, 0.0, false, 30)
++	OS.delay_msec(300) # the short tones end in real time, however fast the test runs
++	await get_tree().physics_frame
 +	_check(_playing(slide) == 0, "nothing keeps running after the slide")
-+	# Power slide without the handbrake: the tyres letting go, then the drift.
-+	await _run(v, slide, 1.0, 0.0, false, 150)
++	# A power slide without the handbrake: the tyres let go once, then the drift holds.
++	await _run(v, slide, 1.0, 0.0, false, 300)
 +	slide.reset_counts()
-+	await _run(v, slide, 0.0, 1.0, true, 14)
 +	p = await _run(v, slide, 1.0, 1.0, false, 60)
-+	_check(slide.shots_played("drift_start") <= 1, "the tyres letting go is not repeated in one drift (%d)" % slide.shots_played("drift_start"))
++	_check(slide.shots_played("drift_start") == 1 and slide.shots_played("handbrake") == 0, "the tyres letting go is heard once in a drift (%d)" % slide.shots_played("drift_start"))
++	# Hard on the brakes: one skid for each stop, none for gentle braking, gone when it stands.
++	await _run(v, slide, 1.0, 0.0, false, 300)
++	slide.reset_counts()
++	await _run(v, slide, -0.4, 0.0, false, 40)
++	_check(slide.shots_played("brake_skid") == 0, "gentle braking is silent (%d)" % slide.shots_played("brake_skid"))
++	await _run(v, slide, 1.0, 0.0, false, 200)
++	for i in 400:
++		await _run(v, slide, -1.0, 0.0, false, 1)
++		if v.linear_velocity.length() < 1.0:
++			break
++	_check(slide.shots_played("brake_skid") == 1, "a full stop skids once (%d)" % slide.shots_played("brake_skid"))
++	await _run(v, slide, 0.0, 0.0, false, 20)
++	_check(not slide.is_shot_playing("brake_skid"), "the brake skid ends with the stop")
++	# The handbrake held until the car stands, then held over a jump.
++	await _run(v, slide, 1.0, 0.0, false, 200)
++	await _run(v, slide, 0.0, 0.0, true, 25)
++	_check(slide.is_shot_playing("handbrake"), "the handbrake skids")
++	for i in 400:
++		await _run(v, slide, 0.0, 0.0, true, 1)
++		if v.linear_velocity.length() < 0.5:
++			break
++	await _run(v, slide, 0.0, 0.0, true, 20)
++	_check(not slide.is_shot_playing("handbrake"), "held until it stands: the skid ends with the slide")
++	await _run(v, slide, 1.0, 0.0, false, 200)
++	await _run(v, slide, 0.0, 0.3, true, 25)
++	var was_on := slide.is_shot_playing("handbrake")
++	v.global_position.y += 8.0
++	await _run(v, slide, 0.0, 0.0, true, 25)
++	_check(was_on and _playing(slide) == 0, "in the air the tyres are silent")
++	await _run(v, slide, 0.0, 0.0, false, 150)
 +	atmo.wetness = WET
 +	await _run(v, slide, 1.0, 0.0, false, 150)
 +	p = await _run(v, slide, 0.0, 1.0, true, 60)
 +	_check(float(p["drift_wet_loop"]) > 0.25 and float(p["drift_loop_02"]) < 0.15, "the same turn in the rain hisses")
 +	atmo.wetness = DRY
-+	await _run(v, slide, -1.0, 0.0, false, 120)
++	await _run(v, slide, 1.0, 0.0, false, 200)
++	slide.reset_counts()
++	await _run(v, slide, 0.0, 1.0, true, 30)
++	was_on = _playing(slide) > 1
 +	GameSession.paused = true
 +	for i in 30:
 +		await get_tree().physics_frame
-+	_check(_playing(slide) == 0, "a paused game is silent")
++	_check(was_on and _playing(slide) == 0, "a game paused in the middle of a slide is silent")
 +	GameSession.paused = false
++	await _run(v, slide, 0.0, 1.0, true, 5)
++	_check(slide.shots_played("handbrake") == 1, "going on after a pause is not a new pull of the handbrake (%d)" % slide.shots_played("handbrake"))
++	await _run(v, slide, 1.0, 0.0, false, 200)
++	await _run(v, slide, 0.0, 1.0, true, 30)
++	_check(_playing(slide) > 1, "sliding again")
 +	tires._vehicle = null
 +	v.queue_free()
 +	for i in 40:

@@ -97,7 +97,7 @@ What is most likely to go wrong for a player, though no old test would catch it:
 | 5 | Contact shading, glow, offices behind the glass, car paint, street reflections, a sharper picture | Uses the room the target cards have; Low only gets what costs nothing | Waits for this plan's yes |
 | 6 | Four damaged cars repaired, roof units, props, animals | Fewer draws for the cars | Waits for this plan's yes |
 | 7 | Real recordings everywhere, a voice for everyone | None expected | Sounds and voice clips approved |
-| 8 | A boat and tackle shop at the jetty; fishing at the edge of the world | One building, nothing runs when nobody is near | He asked for it at 3:55 AM; he sees a one page plan first |
+| 8 | "Knot My Boat" at the jetty, fishing there and at the edge of the world, five secret sets, six toys | One building, nothing runs when nobody is near | His yes: 3:55 to 4:14 AM. Last in the order |
 
 Stages 1 and 2 are first because Will picked them. They are also a good start for speed on Low: cars are the heaviest thing on the street. The new wall shader hardly matters for speed: the PC measured the old way of reading pictures at only about 0.25 ms Downtown. It stays because it is what makes slab joints, dirt and deep windows possible.
 
@@ -519,16 +519,19 @@ Will, 3:55 AM: "we need to make a shop where boats are call it a boat and tackle
 - [ ] **Step 2: Test:** berths, pier, demo end (475, 743), road and the beach's water's edge stay free; the door can be reached on foot and from a boat's berth; the worker has their own body and voice; everything it sells works through systems the game has (boats, repair, colour), with the same prices and no new money; a save made inside loads inside; at most 12 draws seen from the jetty.
 - [ ] **Step 3:** outside first, in South Beach's look with its own road sign, picture for Will, then the inside. Patch `BOAT1-shop.patch`.
 
-### Task 8.2: fishing at the edge of the world
+### Task 8.2: fishing, five secret sets, six toys
 
-- [ ] Waits for two things: Will's yes to the one page plan, and Antigravity's "ready" for the waterfall, because the shop there is its area. The plan says how it plays with the controller, what can be caught and what's funny about it, how it ends when a boat, a cop or the current comes, and which movements and sounds it needs. Then its own steps are written here. Patch `FISH1-fishing.patch`.
+Will said yes to all three (3:58 to 4:14 AM). Details with numbers: `look-plan/boat-shop.md`, `boat-shop-sets.md`, `boat-shop-toys.md` (1, 2, 3, 6, 7, 8; the chicken becomes the boat's nitrous). Odd catches are things already in the game, made odd.
+
+- [ ] Order: jetty fishing (`FISH1`), fishing at the edge (`FISH2`), then one patch per set (`SETS1-<name>`) and per toy (`TOY1-<name>`), each complete by itself with its own test, off switch and picture.
+- [ ] Tests that belong to every one of them: works with the controller alone; saved once and not found twice; a chase, rain, night or getting into a boat in the middle ends it cleanly; a free upgrade uses the upgrade system the game has and leaves every car without its set exactly as it drives today.
 
 ---
 
 ## How it goes into the game
 
 1. The PC's own three commits go up first (`1cc1280` waterfall, `a65b6bf` trees, wet roads, police loading, `bc08284` sky). Then the lead dev refits all patches once.
-2. Then the patches, in this order, each its own commit: S1 (with S1b and S1c), S3, S4, S6, S7, T1 with T2, T4, T3, SND1, SND2, SND3, SND5, COP1, P1, BEACH1, SWIM1, P2, P3, UI1, SIGN1, SIGN2, SIGN3, SHOP1, S2, S5, G1, the repaired cars, SIGN4, BOAT1, the rest of Stages 5 and 6, FISH1. `docs/superpowers/patches/README.md` has the state of each.
+2. Then the patches, in this order, each its own commit: S1 (with S1b and S1c), S3, S4, S6, S7, T1 with T2, T4, T3, SND1, SND2, SND3, SND5, COP1, P1, BEACH1, SWIM1, P2, P3, UI1, SIGN1, SIGN2, SIGN3, SHOP1, S2, S5, G1, the repaired cars, SIGN4, the rest of Stages 5 and 6, then BOAT1, FISH1, FISH2, the sets and the toys. `docs/superpowers/patches/README.md` has the state of each.
 3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the Low speed run of its batch, and Will's yes to the picture.
 4. The lead dev stacks all patches on a fresh copy every time one is added and runs the checks on the whole pile, so they never meet for the first time on `main`.
 5. One stage a day at most reaches `main`, so if something feels wrong to Will we know which.
@@ -566,4 +569,3 @@ Each with my pick. Nothing waits on them except where it says so.
 10. **Copy the 403 art files that exist only on his PC to his Drive.** Pick: yes.
 11. **Car names in the menus:** keep the real ones or make them parodies like the signs? The badges on the models are covered either way. For a private game both are fine; for sharing it, parodies are safer. Pick: parodies before anyone else plays.
 12. **New players with an RTX 3060, 4060 or 5060 start on High** instead of Medium (Task 5.1). Pick: yes.
-13. **The boat and tackle shop "Knot My Boat":** a yes to its one page plan when that is there. Fishing starts after it.

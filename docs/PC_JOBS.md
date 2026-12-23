@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 11, 2026-12-23 09:10Z (V2 is new: one more voice after V1. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 12, 2026-12-23 09:20Z (SND-D and V2 are new, both for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -37,6 +37,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
 | TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
+| SND-D | PC agent | After SND-A: 29 real recordings for the boat shop and fishing, about 20 MB. Download only | a few minutes, not timed | no, no account |
 | V2 | PC agent | Straight after V1: one more voice, for the woman who runs the new boat shop. No download | about 15 min, not timed | no, same program and model as V1 |
 | D3 | DX12 session | The light traffic cars: one Low run and pictures side by side | about 15 min | no |
 | D2 | DX12 session | What freezes the chase | about 10 min | no |
@@ -99,6 +100,15 @@ About 220 small files, 200 MB. No account, nothing to install, never the game fo
 3. If it stops halfway, run the same line again: it skips what it has. If a site refuses, the script leaves that site alone; do the same.
 
 It reads each page's licence before downloading and skips the file if the licence changed. Proof: the last line says `SOUNDS: 21x here, x missing`, and `Neon-theft-auto-reviews\audio\` holds `sounds_01.zip` onward and `report.txt`. S132 and S137 have no free copy and are listed as missing.
+
+### SND-D. Fetch the boat shop's recordings (PC agent, small, after SND-A has finished)
+
+29 files (shop and fishing), about 20 MB, a few minutes. Download only: no account, no payment, nothing to install, no game file touched.
+
+1. Take `tools/sounds/sound_sources_boat_shop.tsv` out of `origin/main` into `C:\Dev\nta-look\sounds\`.
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\nta-look\sounds\get_sounds.ps1 -List C:\Dev\nta-look\sounds\sound_sources_boat_shop.tsv -DriveOut "G:\My Drive\Neon-theft-auto-reviews\audio\boat-shop"`
+
+The separate Drive folder matters: without it the zips of SND-A would be replaced. Proof: the last line says `SOUNDS: 29 here, 0 missing`, and that folder holds `sounds_01.zip` and `report.txt`.
 
 ### V1. The new voices (PC agent)
 

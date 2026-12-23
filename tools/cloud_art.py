@@ -11,7 +11,7 @@ there (Will's PC). The stand-ins are ignored by Git like all art. Tests of the a
 
 Usage: python3 tools/cloud_art.py [--remove]   (from the repo root, before the first --import)
 """
-import json, os, random, struct, sys, zlib
+import base64, json, os, random, struct, sys, zlib
 
 MARK = ".cloud_art.json"  # what this script made, so --remove takes away only that
 BOXES = {  # path: size in metres
@@ -20,6 +20,13 @@ BOXES = {  # path: size in metres
 	"assets/immersion/vending.glb": (1.0, 1.9, 0.9),
 }
 REAL = ["assets/vehicles", "assets/props_world", "assets/characters"]
+
+JPEG = base64.b64decode(  # 8 x 8 grey
+	"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8yb"
+	"qmx5moq6T/wAALCAAIAAgBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIh"
+	"MUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhI"
+	"WGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AJ6/"
+	"/9k=")
 
 
 def png(size=4, grey=150):
@@ -140,7 +147,7 @@ def main():
 				write(os.path.join(r, g["buffers"][0]["uri"]).replace(os.sep, "/"), body_bin(g))
 				for im in g.get("images", []):
 					if "uri" in im:
-						write(os.path.join(r, im["uri"]).replace(os.sep, "/"), png())
+						write(os.path.join(r, im["uri"]).replace(os.sep, "/"), png() if im["uri"].endswith(".png") else JPEG)
 	for p, s in BOXES.items():
 		write(p, box_glb(*s))
 	json.dump(made, open(MARK, "w"))
