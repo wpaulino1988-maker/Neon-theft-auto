@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 12, 2026-12-23 09:20Z (SND-D and V2 are new, both for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 13, 2026-12-23 09:25Z (**D6 is new and next for the DX12 session:** the first two things that go into the game, with Will's yes. SND-D and V2 are for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -37,6 +37,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
 | TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
+| D6 | DX12 session | **Next, right after what's running.** New menus and brighter streets on today's `main`: one Low run, a few pictures. Will said yes to both at 4:17 AM; they go on `main` when this passes | about 10 min | he said yes |
 | SND-D | PC agent | After SND-A: 29 real recordings for the boat shop and fishing, about 20 MB. Download only | a few minutes, not timed | no, no account |
 | V2 | PC agent | Straight after V1: one more voice, for the woman who runs the new boat shop. No download | about 15 min, not timed | no, same program and model as V1 |
 | D3 | DX12 session | The light traffic cars: one Low run and pictures side by side | about 15 min | no |
@@ -100,6 +101,19 @@ About 220 small files, 200 MB. No account, nothing to install, never the game fo
 3. If it stops halfway, run the same line again: it skips what it has. If a site refuses, the script leaves that site alone; do the same.
 
 It reads each page's licence before downloading and skips the file if the licence changed. Proof: the last line says `SOUNDS: 21x here, x missing`, and `Neon-theft-auto-reviews\audio\` holds `sounds_01.zip` onward and `report.txt`. S132 and S137 have no free copy and are listed as missing.
+
+### D6. New menus and brighter streets, before they go on `main` (DX12 session, next)
+
+Will, 4:17 AM: "Yes to all", to the new menus and the brighter streets. This is the one check in between.
+
+1. Bring the throwaway copy to today's `main` (`4a9f1d3` or newer): copy code, scenes, shaders and tests over, leave its `assets` folder alone. Take the older patches off.
+2. From `origin/main`, `docs/superpowers/patches/`, in this order with `git apply --3way`: `S1-ground-tone.patch`, `UI1-menus.patch`, `S1c-low-fronts-and-picture-tool.patch`. Nothing else. Import once.
+3. `tools\check.cmd`, then `tools\check.cmd -Scene res://tests/menu_look_audit.tscn` and `-Scene res://tests/coastal_models_audit.tscn`.
+4. **One Low run, calm.** Pass: 58 or more on average and 20 ms or less for the slowest 5%, all four spots.
+5. **Pictures** with the real art, on Low and on Medium: the pause menu open at the plaza at 9:30 PM, settings, the map, the speed shop menu (`tests/ui_shot.tscn` takes them: set `SNAP_DIR` to the folder and `UI_BACK` to one of D5's plaza pictures), and `plaza_start` and `close_road` at 1 PM and 6:18 PM.
+6. **Two minutes by hand,** with a pad if one is connected, otherwise the keyboard: pause, walk through every page, change the graphics quality and back, close, open the map, close. Say if anything sticks, jumps or can't be reached.
+
+Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft-auto-reviews\D6\`, one line on step 6. Then say **"D6 passed"** or what failed. Don't push it yourself: the lead dev puts both on `main`.
 
 ### SND-D. Fetch the boat shop's recordings (PC agent, small, after SND-A has finished)
 
