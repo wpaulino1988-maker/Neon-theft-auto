@@ -1,10 +1,9 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 24, 2026-12-23 11:31Z. The newest one is always on `main`. Each job stands on its own.
+Lead dev's file. Version 25, 2026-12-23 11:56Z. The newest one is always on `main`. Each job stands on its own.
 
 **Now: one session on the PC, the speed session ("Game quality with DX12 fix"). Will, 6:27 AM: three agents in total.** It takes every open job below, also where a job still says PC agent. The PC agent has finished its list (SAFE1, CAR-A, V1, V2, A4, SND-E), thank you, and stands down: it looks at this page no more.
-1. **D7 waits.** Nothing until this line says **D7 go**. Will said yes at 6:32 AM. It only needs a repaired `B2-city.patch`: as it lies here, feet sink into the new paving beside roads. The new one comes under the same name.
-   **D8 follows in the same sitting** if D7 passes.
+1. **D7 go**, as soon as the game is closed and nothing else runs. Will said yes to the pictures at 6:32 AM. `B2-city.patch` is new since 7 AM: the paving is solid now and slopes down to the roads. **Then D8 in the same sitting,** if D7 passes.
 2. **CAR-B** (a minute of copying) together with D7, not before. If the PC agent did it already, skip it.
 3. **CRED1** later, when there's usage to spare. No batch waits for it.
 No looking at this page in between: Will or the main chat says when.
@@ -50,7 +49,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | CRED1 | Speed session | **Later.** Write down where Will's downloaded models came from and who made them. Reads only | about 3 minutes, not timed | no |
 | SAFE1 | PC agent | Done 6:18 AM: all 13 pictures the same in all three places | | |
 | CAR-A | PC agent | Done 6:18 AM: all four originals are 4 to 17 times bigger than the game's files | | |
-| D7 | DX12 session | **Waits only for the repaired `B2-city.patch`.** Will said yes to the pictures. Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min | he said yes at 6:32 AM |
+| D7 | Speed session | **Go.** Will said yes to the pictures. Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min | he said yes at 6:32 AM |
 | V1 | PC agent | Done 6:18 AM: 86 recordings, both takes of all 43 | | Will listens |
 | A4 | PC agent | Done 5:19 AM: 16 made, 0 failed. They're made once more in batch 3, with our own badges and the four repaired cars | | |
 | SND-E | PC agent | Done 6:18 AM: 7 of 7 | | |
@@ -270,9 +269,9 @@ Will, 4:17 AM: "Yes to all", to the new menus and the brighter streets. This is 
 
 Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft-auto-reviews\D6\`, one line on step 6. Then say **"D6 passed"** or what failed. Don't push it yourself: the lead dev puts both on `main`.
 
-### D7. The city batch, before it goes on `main` (speed session, waits)
+### D7. The city batch, before it goes on `main` (speed session)
 
-**Don't start before the lead dev writes "D7 go" in the line at the top.** Batch 2 is one file this time, `docs/superpowers/patches/B2-city.patch`: walls and shop fronts, Manhattan, South Beach, Palm Beach, fire escapes and clay roofs, brighter lamps, wet kerbs, shop fronts whole at any distance, the better button at shop counters, walkers who don't run back through traffic. Only the throwaway copy, never the game folder.
+Batch 2 is one file this time, `docs/superpowers/patches/B2-city.patch`: walls and shop fronts, Manhattan, South Beach, Palm Beach, fire escapes and clay roofs, brighter lamps, wet kerbs, shop fronts whole at any distance, the better button at shop counters, walkers who don't run back through traffic. Only the throwaway copy, never the game folder.
 
 1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file. It also points the player's model at its own picture folder, so he must wear his clothes and not be white: look at him first.
 2. Seven art files from `docs/superpowers/patches/art/b2/` in `origin/main` (pictures: `git show` through `cmd /c`, never PowerShell's own `>`):
@@ -284,8 +283,8 @@ Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft
 | `city_bits_albedo.png`, `city_bits_normal.png`, `city_bits_orm.png` | `assets\textures\city_bits\`, named `albedo.png`, `normal.png`, `orm.png` |
 
    Import once. The `.import` files come with the patch and must stay as they are.
-3. `.\tools\check.cmd -Area city,graphics`, then `-Scene` for `coastal_models_audit`, `interact_button_audit`, `pedestrian_crossing_audit`.
-4. **One Low run, calm,** nothing else on the machine: `fps_gate` as in D6, full traffic. Pass: 58 or more on average, 20 ms or less for the slowest 5%, all four spots. Write down picture memory and all memory too, and any frame over 33 ms.
+3. `.\tools\check.cmd -Area city,graphics`, then `-Scene` for `interact_button_audit`, `pedestrian_crossing_audit` and the five that need the real art and could not run in the cloud: `coastal_models_audit`, `solid_scenery_audit`, `solid_scenery_low_audit`, `street_furniture_audit`, `roadside_look_audit`.
+4. **One Low run, calm,** nothing else on the machine: `fps_gate` as in D6, full traffic. Pass: 58 or more on average, 20 ms or less for the slowest 5%, all four spots. Write down picture memory and all memory too, any frame over 33 ms, **and how long the game takes to load, before and after this patch:** the paving's new edges are about 1,800 more solid pieces (800 on Low) and cost 0.3 to 0.6 s of loading in the cloud.
 5. **Pictures** with the real art, on Low and on Medium, with `tests/look_shot.tscn`. Set `$env:SNAP_DIR`, `$env:LOOK_QUALITY` and this, for each hour 13.0, 18.3 and 21.5 (write the hour where HH stands):
 
 ```

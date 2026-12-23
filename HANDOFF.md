@@ -14,7 +14,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - S1 (`core/world/surface_tone.gd`: real brightness for road, pavement and grass, softer shade from 5 to 7 PM), UI1 (`core/ui/neon/`: one look for all nine menu screens, the theme file is made by `tools/ui/build_theme.tscn`) and S1c (bank and car wash fronts whole on Low). Will's yes: 4:17 AM ET.
 - Proof: 60 FPS on Low at all four spots on his laptop, slowest 5% at 17.8 ms or better; every menu page walked with the keyboard in the real game; 90 tests in the cloud. Not tried yet: the menus with the PS4 pad.
 - Known: pavement right under a lamp is about 8% dimmer at night than before; S1b (brighter lamps, his yes 4:30 AM) lifts it and comes with batch 2.
-- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** Batch 2 (the city) is `docs/superpowers/patches/B2-city.patch`; it waits for Will's yes to the pictures of the three areas and one Low run (PC job D7).
+- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** Batch 2 (the city) is `docs/superpowers/patches/B2-city.patch`; Will said yes at 6:32 AM; it waits for one Low run (PC job D7), then batch 3, the cars, in the same sitting (D8, also his yes).
 
 ## Resume here: Edge of the World — Waterfall & Ocean Lip Overhaul (2026-12-23, on main)
 

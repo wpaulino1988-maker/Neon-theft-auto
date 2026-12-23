@@ -828,10 +828,10 @@ index 2973ea5..a6f64fc 100644
  var _headlight_spot: SpotLight3D = null
  var _headlights_lit: bool = false
 diff --git a/core/world/building_architect.gd b/core/world/building_architect.gd
-index 1989274..b5afcc0 100644
+index 1989274..97ae458 100644
 --- a/core/world/building_architect.gd
 +++ b/core/world/building_architect.gd
-@@ -15,8 +15,140 @@ var _colliders: Array[Dictionary] = [] # {center: Vector3, size: Vector3, rot_y:
+@@ -15,8 +15,147 @@ var _colliders: Array[Dictionary] = [] # {center: Vector3, size: Vector3, rot_y:
  var _occluder_boxes: Array[Dictionary] = [] # {center: Vector3, size: Vector3, rot_y: float}
  var _chunk_size: float = 0.0
  
@@ -904,19 +904,26 @@ index 1989274..b5afcc0 100644
 +## Street and house doors of a face: x = middle in metres from its left corner, y = half the opening.
 +static func doors_of(s: int, width: float, height: float, kind: int, face: int) -> PackedVector2Array:
 +	var out := PackedVector2Array()
-+	if DistrictLook.has_shops(kind, height):
++	var villa := kind == DistrictLook.PALM and is_villa(s)
++	if DistrictLook.has_shops(kind, height) and not villa:
 +		var row := DistrictLook.shop_row(width, kind)
 +		for bay: int in int(row.x):
 +			var shop := shop_at(s, face, bay, int(row.x), kind)
 +			var mid := 0.6 + row.y * (float(bay) + 0.5)
 +			if shop["entrance"]:
 +				out.append(Vector2(mid, 1.15))
++			elif kind == DistrictLook.PALM:
++				out.append(Vector2(mid, 0.62)) # in the middle of its arch
 +			else:
 +				out.append(Vector2(mid + float(int(shop["door"]) - 1) * (shop_half(row.y, kind) - 0.72), 0.62))
-+	elif height < 11.0 and (kind < DistrictLook.DECO or face == (s & 3)):
++	elif (height < 11.0 or villa) and (kind < DistrictLook.DECO or face == (s & 3)):
 +		var row := DistrictLook.window_row(kind, width)
 +		out.append(Vector2(0.9 + row.y * (floorf(row.x * 0.5) + 0.5), 0.6))
 +	return out
++
++## One Palm Beach house in three stays a villa, with no shops, however tall it is.
++static func is_villa(s: int) -> bool:
++	return (s >> 2) % 3 == 0
 +
 +## Shops in a front of this width: x = how many, y = metres each.
 +static func shop_row(width: float, kind := 0) -> Vector2:
@@ -972,7 +979,7 @@ index 1989274..b5afcc0 100644
  
  static func _get_quality_name() -> String:
  	if Engine.is_editor_hint():
-@@ -150,6 +282,8 @@ static func _get_style_mat(bucket_style: String) -> Material:
+@@ -150,6 +289,8 @@ static func _get_style_mat(bucket_style: String) -> Material:
  				"res://assets/textures/architecture/RoofingTiles010_1K-JPG_NormalGL.jpg",
  				"res://assets/textures/architecture/RoofingTiles010_1K-JPG_Roughness.jpg", 0.42, 0.80, low_q)
  			m = sm
@@ -981,7 +988,7 @@ index 1989274..b5afcc0 100644
  		"neon_trim":
  			var sh := Shader.new()
  			sh.code = """shader_type spatial;
-@@ -170,10 +304,92 @@ void fragment() {
+@@ -170,10 +311,92 @@ void fragment() {
  		if not ["concrete", "brick", "stucco", "industrial", "roof"].has(style):
  			sm = sm.duplicate() as StandardMaterial3D
  		sm.vertex_color_use_as_albedo = true
@@ -1047,7 +1054,7 @@ index 1989274..b5afcc0 100644
 +		var l := c.srgb_to_linear()
 +		paints.append(Vector4(l.r, l.g, l.b, 1.0))
 +	fm.set_shader_parameter("shop_paint", paints)
-+	var boards := Build._load_tex(BOARDS_PATH)
++	var boards := Build._load_tex(Build.sign_sheet(BOARDS_PATH, _get_quality_name()))
 +	fm.set_shader_parameter("has_boards", boards != null)
 +	fm.set_shader_parameter("shop_boards", boards)
 +	var letters := Build._load_tex(LETTERS_PATH)
@@ -1075,7 +1082,7 @@ index 1989274..b5afcc0 100644
  static func _harmonize_facade_tint(style: String, tint: Color, h_idx: int) -> Color:
  	match style:
  		"glass":
-@@ -264,6 +480,7 @@ func clear() -> void:
+@@ -264,6 +487,7 @@ func clear() -> void:
  	_prop_buckets.clear()
  	_colliders.clear()
  	_occluder_boxes.clear()
@@ -1083,7 +1090,7 @@ index 1989274..b5afcc0 100644
  	_chunk_size = 0.0
  	for ch in get_children():
  		ch.queue_free()
-@@ -284,7 +501,7 @@ func _get_chunk_origin(cx: int, cz: int, chunk_sz: float, low_q: bool) -> Vector
+@@ -284,7 +508,7 @@ func _get_chunk_origin(cx: int, cz: int, chunk_sz: float, low_q: bool) -> Vector
  	return Vector3((float(cx) + 0.5) * chunk_sz, 0.0, (float(cz) + 0.5) * chunk_sz)
  
  func add_building(pos: Vector3, width: float, depth: float, height: float,
@@ -1092,7 +1099,7 @@ index 1989274..b5afcc0 100644
  	var chunk_sz := _get_chunk_size()
  	var cell := _get_chunk_cell(pos, chunk_sz, chunk_sz >= LOW_QUALITY_CHUNK_SIZE)
  	var cx := cell.x
-@@ -293,6 +510,9 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -293,6 +517,9 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  	var b_hash := int(absf(pos.x * 7.3 + pos.z * 13.7 + height * 3.1)) % 4
  
  	var facade_tint := _harmonize_facade_tint(style, tint, p_hash)
@@ -1102,7 +1109,7 @@ index 1989274..b5afcc0 100644
  	var trim_pal := _trim_palette_for(style, facade_tint, p_hash)
  	var coping_col: Color = trim_pal["coping"]
  	var podium_col: Color = trim_pal["podium"]
-@@ -305,15 +525,40 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -305,15 +532,40 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  	var base_center := pos + Vector3(0.0, height * 0.5, 0.0)
  	var base_basis := Basis(Vector3.UP, rot_y)
  	var base_tf := Transform3D(base_basis, base_center).scaled_local(Vector3(width, height, depth))
@@ -1113,8 +1120,8 @@ index 1989274..b5afcc0 100644
 +	if look != &"": # the two lowest bits say which face looks at the street
 +		f_seed = (f_seed & 60) | front_of(pos, width, depth, rot_y)
 +	var has_shops: bool = fronts and shops and kind != 3 and DistrictLook.has_shops(kind, height) and width >= 6.0 and depth >= 6.0
-+	if kind == DistrictLook.PALM and (f_seed >> 2) % 3 == 0:
-+		has_shops = false # one in three stays a villa
++	if kind == DistrictLook.PALM and is_villa(f_seed):
++		has_shops = false
 +	if look_kind >= 0 and fronts:
 +		facade_tint = _coat_for(kind, pos, p_hash).srgb_to_linear()
 +	var dressed := look_kind >= 0 and _dresses(look)
@@ -1146,7 +1153,7 @@ index 1989274..b5afcc0 100644
  		var win_bot := 4.2 if height >= 11.0 else 1.2
  		var win_h := height - win_bot - 0.9
  		if win_h >= 2.6:
-@@ -358,24 +603,31 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -358,24 +610,31 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  				_push_box(cx, cz, "concrete:trim", band_tf, podium_col)
  				sy += 14.0
  				s_idx += 1
@@ -1183,7 +1190,7 @@ index 1989274..b5afcc0 100644
  			for sx: float in [-1.0, 1.0]:
  				var m_off := base_basis * Vector3(sx * (width * 0.5 + 0.16), 0.0, 0.0)
  				_push_box(cx, cz, "concrete:trim", Transform3D(base_basis, Vector3(pos.x, fin_y, pos.z) + m_off).scaled_local(Vector3(0.52, fin_h, 0.75)), fin_col)
-@@ -387,25 +639,46 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -387,25 +646,47 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  		Color(1.0, 0.64, 0.12),   # warm amber
  		Color(0.24, 0.52, 1.0),   # electric blue
  	]
@@ -1223,6 +1230,9 @@ index 1989274..b5afcc0 100644
 +		cap_overhang = 0.0 # CityBits hangs its cornices and eaves here
  	var cap_tf := Transform3D(base_basis, pos + Vector3(0.0, height + cap_h * 0.5, 0.0)).scaled_local(Vector3(width + cap_overhang, cap_h, depth + cap_overhang))
 -	_push_box(cx, cz, "roof:trim", cap_tf, coping_col)
+-	var total_h := height + cap_h
+-	if width >= 8.0 and depth >= 8.0 and height >= 10.0:
+-		var deck_tf := Transform3D(base_basis, pos + Vector3(0.0, total_h + 0.02, 0.0)).scaled_local(Vector3(width - 0.5, 0.04, depth - 0.5))
 +	if round_:
 +		for slim: Vector3 in [Vector3(width - 2.0 * DistrictLook.CORNER, cap_h, depth), Vector3(width, cap_h, depth - 2.0 * DistrictLook.CORNER)]:
 +			_push_box(cx, cz, "facade", Transform3D(base_basis, cap_tf.origin).scaled_local(slim), Color(coping_col, facade_code(DistrictLook.TRIM, 0, true)))
@@ -1230,14 +1240,14 @@ index 1989274..b5afcc0 100644
 +		_push_box(cx, cz, "facade", cap_tf, Color(coping_col, facade_code(DistrictLook.TRIM, 0, true)))
 +	elif kind != DistrictLook.PALM or not dressed:
 +		_push_box(cx, cz, "roof:trim", cap_tf, coping_col)
- 	var total_h := height + cap_h
- 	if width >= 8.0 and depth >= 8.0 and height >= 10.0:
--		var deck_tf := Transform3D(base_basis, pos + Vector3(0.0, total_h + 0.02, 0.0)).scaled_local(Vector3(width - 0.5, 0.04, depth - 0.5))
++	var clay := dressed and kind == DistrictLook.PALM # a hipped roof stands here: no flat one through it
++	var total_h := height + (0.05 if clay else cap_h)
++	if width >= 8.0 and depth >= 8.0 and height >= 10.0 and not clay:
 +		var deck_tf := Transform3D(base_basis, pos + Vector3(0.0, total_h + 0.02, 0.0)).scaled_local(Vector3(width - (1.1 if round_ else 0.5), 0.04, depth - (1.1 if round_ else 0.5)))
  		_push_box(cx, cz, "roof:trim", deck_tf, deck_col)
  
  	# Stepped skyscraper setbacks, penthouses, HVAC units, and antenna spires
-@@ -418,7 +691,10 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -418,7 +699,10 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  		var crown_center := pos + Vector3(0.0, total_h + crown_h * 0.5, 0.0)
  		var crown_size := Vector3(width * crown_scale, crown_h, depth * crown_scale)
  		var crown_tf := Transform3D(base_basis, crown_center).scaled_local(crown_size)
@@ -1249,7 +1259,7 @@ index 1989274..b5afcc0 100644
  		_colliders.append({
  			"center": crown_center,
  			"size": crown_size,
-@@ -435,8 +711,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -435,8 +719,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  		top_d = crown_size.z
  		top_y = pos.y + total_h + crown_h
  		var crown_cap_h := 0.44
@@ -1263,7 +1273,7 @@ index 1989274..b5afcc0 100644
  		top_y += crown_cap_h
  
  		# Second stepped setback tier on mega-towers
-@@ -445,7 +724,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -445,7 +732,11 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  			var tier_scale := 0.58 + float((p_hash >> 3) % 3) * 0.04
  			var tier_sz := Vector3(top_w * tier_scale, tier_h, top_d * tier_scale)
  			var tier_center := Vector3(pos.x, top_y + tier_h * 0.5, pos.z)
@@ -1276,7 +1286,7 @@ index 1989274..b5afcc0 100644
  			_colliders.append({"center": tier_center, "size": tier_sz, "rot_y": rot_y})
  			var tier_occ_h := tier_h + crown_cap_h + 0.2
  			_occluder_boxes.append({
-@@ -466,16 +749,17 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -466,16 +757,17 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  		var ph_sx := 1.0 if ((p_hash >> 2) & 1) == 0 else -1.0
  		var ph_sz := -1.0 if ((p_hash >> 4) & 1) == 0 else 1.0
  		var ph_pos := Vector3(pos.x, top_y + ph_h * 0.5, pos.z) + base_basis * Vector3(ph_sx * top_w * 0.14, 0.0, ph_sz * top_d * 0.14)
@@ -1297,7 +1307,7 @@ index 1989274..b5afcc0 100644
  		var hvac_sx := 1.0 if (p_hash & 1) == 0 else -1.0
  		var hvac_sz := -1.0 if ((p_hash >> 1) & 1) == 0 else 1.0
  		var hvac_h := 1.5 + float(b_hash) * 0.35
-@@ -483,7 +767,7 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -483,7 +775,7 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  		_push_box(cx, cz, "industrial:trim", hvac_tf, coping_col.darkened(0.22))
  
  	# Blender-sculpted rooftop details (HVAC units, classic cedar water towers, backlit billboards)
@@ -1306,7 +1316,7 @@ index 1989274..b5afcc0 100644
  		if top_w >= 8.0 and top_d >= 8.0:
  			var hvac_tf := Transform3D(base_basis, Vector3(pos.x, top_y, pos.z) + base_basis * Vector3(top_w * 0.20, 0.0, -top_d * 0.20))
  			_push_prop(cx, cz, "rooftop_hvac_unit", hvac_tf, -1)
-@@ -497,7 +781,7 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -497,7 +789,7 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  			_push_prop(cx, cz, "rooftop_billboard", bb_tf, b_hash)
  
  	# Batched neon crown band (1 wrap box instead of 4 strips -> saves 36 tris/neon building)
@@ -1315,7 +1325,7 @@ index 1989274..b5afcc0 100644
  		var crown_y := top_y - 0.20 if height >= 26.0 else pos.y + height - 0.16
  		var nw := top_w + 0.44 if height >= 26.0 else width + 0.58
  		var nd := top_d + 0.44 if height >= 26.0 else depth + 0.58
-@@ -514,11 +798,141 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
+@@ -514,11 +806,141 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
  				_push_box(cx, cz, "neon_trim", Transform3D(base_basis, c_pos).scaled_local(Vector3(0.22, v_h, 0.22)), accent_col)
  
  	# Exact-height Jolt static collider matching the visual footprint + roof cap
@@ -1462,7 +1472,7 @@ index 1989274..b5afcc0 100644
  
  func _push_prop(cx: int, cz: int, asset_name: String, world_tf: Transform3D, billboard_quad: int) -> void:
  	var submeshes := WorldPropAssets.get_submeshes(asset_name)
-@@ -556,6 +970,8 @@ func _push_box(cx: int, cz: int, style: String, world_tf: Transform3D, color: Co
+@@ -556,6 +978,8 @@ func _push_box(cx: int, cz: int, style: String, world_tf: Transform3D, color: Co
  	(b["colors"] as Array[Color]).append(color)
  
  func commit() -> void:
@@ -2251,26 +2261,28 @@ index 4a9345b..68c003c 100644
  	# camera spawned/teleported near eff_near can hide both LODs simultaneously; use 0.0
  	# for an exact gap-free handoff.
 diff --git a/core/world/district_chunk_3d.gd b/core/world/district_chunk_3d.gd
-index 90a3b65..26ddea6 100644
+index 90a3b65..c302666 100644
 --- a/core/world/district_chunk_3d.gd
 +++ b/core/world/district_chunk_3d.gd
-@@ -48,6 +48,7 @@ var _props_colliders: Array[CollisionShape3D] = []
+@@ -48,6 +48,8 @@ var _props_colliders: Array[CollisionShape3D] = []
  var _props_knockables: Array[KnockableProp3D] = []
  var _batch := DistrictBatchHelper.new()
  var _road_segments: Array[Dictionary] = []
++var paved_lie: Array[Vector3] = [] ## and how each lies: world height in its middle, rise per metre along x and z
 +var paved: Array[Rect2] = [] ## slabs of city paving already laid (DistrictPaving), in this district's own metres
  var _junction_positions: Array[Vector2] = []
  var _airfield_rects: Array[Rect2] = []
  var _arterials_applied: bool = false
-@@ -167,6 +168,7 @@ func rebuild() -> void:
+@@ -167,6 +169,8 @@ func rebuild() -> void:
  	_exclusions = exclusions
  
  	# 1) District cross-avenue roads + traffic lanes
 +	paved.clear()
++	paved_lie.clear()
  	_build_district_streets()
  
  	# 2) Procedural buildings via chunked BuildingArchitect
-@@ -185,6 +187,7 @@ func rebuild() -> void:
+@@ -185,6 +189,7 @@ func rebuild() -> void:
  		_populate_urban_buildings(arch, rng, exclusions)
  
  	arch.commit()
@@ -2278,7 +2290,7 @@ index 90a3b65..26ddea6 100644
  
  	if not Engine.is_editor_hint():
  		_spawn_static_kits(exclusions)
-@@ -398,6 +401,8 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
+@@ -398,6 +403,8 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
  	var placed: Array[Dictionary] = []
  	var placed_positions: Array[Vector3] = []
  	building_rects.clear()
@@ -2287,7 +2299,7 @@ index 90a3b65..26ddea6 100644
  	var min_dry_y := 0.85 if architectural_style in ["marina", "industrial"] else 1.2
  	var attempts := building_count * 10
  	for _i in attempts:
-@@ -509,7 +514,7 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
+@@ -509,7 +516,7 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
  		placed.append({"pos": pos, "r": half_extent})
  		placed_positions.append(pos)
  		building_rects.append(Rect2(pos.x - w * 0.5, pos.z - d * 0.5, w, d))
@@ -2434,10 +2446,10 @@ index 0000000..6df35b8
 +uid://tnwjnda83fs5
 diff --git a/core/world/district_paving.gd b/core/world/district_paving.gd
 new file mode 100644
-index 0000000..096179b
+index 0000000..573f8c8
 --- /dev/null
 +++ b/core/world/district_paving.gd
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,448 @@
 +class_name DistrictPaving
 +extends RefCounted
 +## City ground from the back of the pavement to the walls. The plaza used to be 18 m tiles, left out
@@ -2451,10 +2463,18 @@ index 0000000..096179b
 +const SURROUND := 14.0 # and this far round a building that stands beyond the plaza
 +const TOP := 0.06 # over the ground, like the plaza (DistrictServiceDressing.PLAZA_Y)
 +const THICK := 0.24
++const FLOOR := 0.45 # how deep the solid floor under the slabs is: flat, so road_clearance_audit knows it for no obstacle
 +const SLOPE := 0.12 # metres per metre: the ground beside a road falls about 5%, a hill takes no slabs
 +const EDGE := 2.6 # how wide the strip along a road is: wider than the teeth it covers
 +const LOW_EDGE := 4.8
 +const PIECE := 3.6
++const BITE := 0.12 # an edge strip starts this far in under the asphalt, level with it
++const WALK_APRON := 0.3 # beside a footpath the strip is only this wide past the gutter: up to its tiles
++const SKIRT := Vector2(1.9, 0.55) # any other open edge slopes down this far out and this far down, gentler than 1 in 3
++const NOTCH := 1.7 # a gap to the next piece narrower than this is filled level
++enum { OPEN_NOT, OPEN_NOTCH, OPEN_WIDE }
++const DEEPEST := 0.45 # where the ground will be cut away deeper than this beside a road, no slab
++const WALK := Vector2(2.2, 4.4) # the slab past the end of a footpath, up to where the next strip starts
 +const TERRACE := {"marina": 3.0, "estates": 2.6} # the coast: a terrace this far out from the walls
 +
 +
@@ -2462,16 +2482,37 @@ index 0000000..096179b
 +## rectangle; `height` gives the ground at a Vector2. Slabs under `min_y` or on uneven ground stay out.
 +static func plan(tile: Rect2, roads: Array[Dictionary], height: Callable, min_y: float, smallest: float, gap := ROAD_GAP) -> Array[Rect2]:
 +	var near: Array[Dictionary] = []
++	var cuts: Array[Dictionary] = []
 +	var mid := tile.get_center()
 +	for s: Dictionary in roads:
-+		if to_road([s], mid) < tile.size.length() * 0.5 + gap:
++		var off := to_road([s], mid) - tile.size.length() * 0.5
++		if off < gap:
 +			near.append(s)
++		if off < IslandTerrain3D.CARVE_TRENCH_PAD + IslandTerrain3D.CARVE_BLEND_WIDTH:
++			cuts.append(s)
 +	var out: Array[Rect2] = []
-+	_cut(tile, near, height, min_y, smallest, gap, out)
++	_cut(tile, near, cuts, height, min_y, smallest, gap, out)
 +	return out
 +
 +
-+static func _cut(tile: Rect2, near: Array[Dictionary], height: Callable, min_y: float, smallest: float, gap: float, out: Array[Rect2]) -> void:
++## How far the ground at a spot (natural height `y`) will be cut away for the roads: the districts are
++## built a moment before the terrain does it (IslandTerrain3D._apply_road_carve).
++static func cut_depth(roads: Array[Dictionary], at: Vector2, y: float) -> float:
++	var deep := 0.0
++	for s: Dictionary in roads:
++		if not s.has("ya"):
++			continue
++		var a: Vector2 = s["a"]
++		var ab: Vector2 = (s["b"] as Vector2) - a
++		var t := clampf((at - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
++		var off := at.distance_to(a + ab * t) - float(s["half_w"]) - IslandTerrain3D.CARVE_TRENCH_PAD
++		if off < IslandTerrain3D.CARVE_BLEND_WIDTH:
++			var floor_y := lerpf(s["ya"], s["yb"], t) - IslandTerrain3D.CARVE_DEPTH
++			deep = maxf(deep, (y - floor_y) * (1.0 - smoothstep(0.0, IslandTerrain3D.CARVE_BLEND_WIDTH, off)))
++	return deep
++
++
++static func _cut(tile: Rect2, near: Array[Dictionary], cuts: Array[Dictionary], height: Callable, min_y: float, smallest: float, gap: float, out: Array[Rect2]) -> void:
 +	var good := 0
 +	var lie := _lie(tile, height)
 +	var level := absf(lie.y) <= SLOPE and absf(lie.z) <= SLOPE
@@ -2480,13 +2521,13 @@ index 0000000..096179b
 +			var at := tile.position + tile.size * Vector2(ix, iz) * 0.5
 +			var y: float = height.call(at)
 +			var slab := lie.x + (ix - 1) * 0.5 * tile.size.x * lie.y + (iz - 1) * 0.5 * tile.size.y * lie.z
-+			if to_road(near, at) >= gap - 0.001 and level and absf(y - slab) <= TOP and y >= min_y:
++			if to_road(near, at) >= gap - 0.001 and level and absf(y - slab) <= TOP and y >= min_y and cut_depth(cuts, at, y) <= DEEPEST:
 +				good += 1
 +	if good == 9:
 +		out.append(tile)
 +	elif (good > 0 or not level) and minf(tile.size.x, tile.size.y) * 0.5 >= smallest - 0.001:
 +		for q: Vector2 in [Vector2.ZERO, Vector2(0.5, 0.0), Vector2(0.0, 0.5), Vector2(0.5, 0.5)]:
-+			_cut(Rect2(tile.position + tile.size * q, tile.size * 0.5), near, height, min_y, smallest, gap, out)
++			_cut(Rect2(tile.position + tile.size * q, tile.size * 0.5), near, cuts, height, min_y, smallest, gap, out)
 +
 +
 +## How the ground lies under a slab: its height in the middle, and its rise per metre along x and z.
@@ -2510,9 +2551,11 @@ index 0000000..096179b
 +
 +
 +## A straight kerb strip along both sides of the roads, wherever `is_paved` says that paving lies
-+## behind it: the square slabs end in teeth beside a road that doesn't run along them.
++## behind it: the square slabs end in teeth beside a road that doesn't run along them. It starts level
++## with the asphalt and ends level with the slabs, so there's no ditch between the two.
 +static func edge_strips(roads: Array[Dictionary], is_paved: Callable, height: Callable, min_y: float, gap: float, width := EDGE) -> Array[Transform3D]:
 +	var out: Array[Transform3D] = []
++	var index := RoadsNear.new(roads)
 +	for s: Dictionary in roads:
 +		var whole: Vector2 = (s["b"] as Vector2) - (s["a"] as Vector2)
 +		if whole.length() < 0.5:
@@ -2524,7 +2567,12 @@ index 0000000..096179b
 +			for i: int in pieces:
 +				var from: Vector2 = (s["a"] as Vector2) + along * (i + 0.5) + away * (float(s["half_w"]) + gap)
 +				if is_paved.call(from + away * (width + 0.6)):
-+					_strip(s, roads, from, along, away * width, height, min_y, gap, out)
++					var deep := width # and on to the slab, if that starts a little further back
++					while deep < width + 0.6 and not is_paved.call(from + away * (deep + 0.05)):
++						deep += 0.2
++					_strip(s, index.at(from), from, along, away * deep, height, min_y, gap, out)
++				elif is_paved.call(from + away * (width + 1.2)):
++					_strip(s, index.at(from), from, along, away * (width + 1.2), height, min_y, gap, out)
 +	return out
 +
 +
@@ -2538,10 +2586,20 @@ index 0000000..096179b
 +			if to_road(near, p + deep * w) < gap - 0.2 or float(height.call(p + deep * w)) < min_y:
 +				return
 +	var x := along * 1.03 # over the next one's end, so a bend leaves no gap
-+	var mid := from + deep * 0.5
 +	var front: float = height.call(from)
 +	var rear: float = height.call(from + deep)
++	if own.has("ya"):
++		var a: Vector2 = own["a"]
++		var ab: Vector2 = (own["b"] as Vector2) - a
++		var road := lerpf(own["ya"], own["yb"], clampf((from - a).dot(ab) / ab.length_squared(), 0.0, 1.0))
++		if absf(road - front) < DEEPEST:
++			from -= deep.normalized() * (gap + BITE)
++			deep += deep.normalized() * (gap + BITE)
++			front = road - TOP - 0.027 # 12 mm under the asphalt
++	var mid := from + deep * 0.5
 +	var right := Vector3(x.x, float(height.call(mid + x * 0.5)) - float(height.call(mid - x * 0.5)), x.y)
++	if own.has("ya"): # along the road it climbs as the road does
++		right.y = (float(own["yb"]) - float(own["ya"])) * x.length() / maxf((own["a"] as Vector2).distance_to(own["b"]), 0.01)
 +	var back := Vector3(deep.x, rear - front, deep.y)
 +	if back.cross(right).y < 0.0:
 +		right = -right
@@ -2554,6 +2612,17 @@ index 0000000..096179b
 +	for s: Dictionary in roads:
 +		best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, s["a"], s["b"])) - float(s["half_w"]))
 +	return best
++
++
++## The top of the paving at a spot (the district's own metres), or -INF where none lies.
++static func top_over(chunk: DistrictChunk3D, at: Vector2) -> float:
++	for i: int in chunk.paved.size():
++		var r := chunk.paved[i]
++		if r.has_point(at):
++			var lie := chunk.paved_lie[i]
++			var off := at - r.get_center()
++			return lie.x + lie.y * off.x + lie.z * off.y + TOP - chunk.global_position.y
++	return -INF
 +
 +
 +## Paves a rectangle of a district (its own metres). Returns how many slabs it took.
@@ -2570,9 +2639,20 @@ index 0000000..096179b
 +		if not chunk._is_clear_of_airfield(Vector3(mid.x - zero.x, 0.0, mid.y - zero.y), s.size.length() * 0.5 + 6.0):
 +			continue
 +		_lay(chunk, seat(s, ground), mat)
++		_floor(chunk, seat(s, ground))
 +		laid.append(Rect2(s.position - zero, s.size))
++		chunk.paved_lie.append(_lie(s, ground))
 +	chunk.paved.append_array(laid)
 +	return laid.size()
++
++
++## Solid ground under a slab. The districts are built before the terrain is cut away beside the roads,
++## and its mesh is coarse, so the ground you'd stand on is up to 0.4 m lower than the paving.
++static func _floor(chunk: DistrictChunk3D, seat_: Transform3D) -> void:
++	var size := seat_.basis.get_scale()
++	var flat := seat_.basis.orthonormalized()
++	var top := seat_.origin + flat.y * size.y * 0.5
++	chunk._push_batch_box_collider(Transform3D(flat, top - flat.y * FLOOR * 0.5 - chunk.global_position), Vector3(size.x, FLOOR, size.z))
 +
 +
 +static func _lay(chunk: DistrictChunk3D, seat_: Transform3D, mat: Material) -> void:
@@ -2594,27 +2674,230 @@ index 0000000..096179b
 +	var coast := TERRACE.has(style)
 +	for r: Rect2 in chunk.building_rects:
 +		fill(chunk, r.grow(reach), 0.85 if coast else 1.15, Build.terrace_mat(StringName(style)) if coast else Build.plaza_mat())
-+	if not coast and chunk.district_id != "downtown": # Downtown has raised pavements along its streets
-+		_edge(chunk)
++	_edge(chunk, coast)
 +
 +
-+static func _edge(chunk: DistrictChunk3D) -> void:
-+	var zero := Vector2(chunk.global_position.x, chunk.global_position.z)
-+	var is_paved := func(at: Vector2) -> bool:
-+		return chunk.paved.any(func(r: Rect2) -> bool: return r.has_point(at - zero)) and not _on_walk(chunk, at)
-+	var ground := func(at: Vector2) -> float: return chunk._sample_world_terrain_y(at.x, at.y)
-+	for t: Transform3D in edge_strips(chunk._road_segments, is_paved, ground, 1.15, STREET_GAP, LOW_EDGE if chunk._low_quality else EDGE):
-+		_lay(chunk, t, Build.plaza_mat())
++## The roads near a spot, quick to ask: a district knows several hundred pieces of road.
++class RoadsNear:
++	const CELL := 16.0
++	const REACH := 24.0 # a road whose edge is further off isn't in the answer
++	var _cells := {}
++	var _none: Array[Dictionary] = []
++
++	func _init(roads: Array[Dictionary]) -> void:
++		for s: Dictionary in roads:
++			var r := Rect2(s["a"], Vector2.ZERO).expand(s["b"]).grow(float(s["half_w"]) + REACH)
++			for x: int in range(floori(r.position.x / CELL), floori(r.end.x / CELL) + 1):
++				for y: int in range(floori(r.position.y / CELL), floori(r.end.y / CELL) + 1):
++					if not _cells.has(Vector2i(x, y)):
++						_cells[Vector2i(x, y)] = [] as Array[Dictionary]
++					(_cells[Vector2i(x, y)] as Array[Dictionary]).append(s)
++
++	func at(spot: Vector2) -> Array[Dictionary]:
++		return _cells.get(Vector2i((spot / CELL).floor()), _none)
 +
 +
-+## Whether one of the district's own footpaths runs within a strip's width: it is the edge there.
-+static func _on_walk(chunk: DistrictChunk3D, at: Vector2) -> bool:
-+	for path: PackedVector3Array in chunk.footpaths:
-+		for i: int in path.size() - 1:
-+			var a := Vector2(path[i].x, path[i].z)
-+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, Vector2(path[i + 1].x, path[i + 1].z))) < EDGE + 1.0:
++## A district's own footpaths, quick to ask: does one run near this spot? It is the paving's edge there.
++class Walks:
++	const CELL := 8.0
++	var _cells := {}
++
++	func _init(paths: Array[PackedVector3Array]) -> void:
++		for path: PackedVector3Array in paths:
++			for i: int in path.size() - 1:
++				var a := Vector2(path[i].x, path[i].z)
++				var b := Vector2(path[i + 1].x, path[i + 1].z)
++				var r := Rect2(a, Vector2.ZERO).expand(b).grow(LOW_EDGE + 1.0)
++				for x: int in range(floori(r.position.x / CELL), floori(r.end.x / CELL) + 1):
++					for y: int in range(floori(r.position.y / CELL), floori(r.end.y / CELL) + 1):
++						(_cells.get_or_add(Vector2i(x, y), []) as Array).append([a, b - a])
++
++	## `past_end`: also just beyond its end.
++	func near(at: Vector2, reach: float, past_end := true) -> bool:
++		for w: Array in _cells.get(Vector2i((at / CELL).floor()), []):
++			var ab: Vector2 = w[1]
++			var t := (at - (w[0] as Vector2)).dot(ab) / maxf(ab.length_squared(), 0.0001)
++			if (past_end or (t >= 0.0 and t <= 1.0)) and at.distance_to((w[0] as Vector2) + ab * clampf(t, 0.0, 1.0)) < reach:
 +				return true
-+	return false
++		return false
++
++
++## Everything the paving lies on, quick to ask: which spots does it cover?
++class Cover:
++	const CELL := 4.0
++	var _rects := {}
++	var _pieces := {}
++
++	func add(r: Rect2) -> void:
++		_put(_rects, r, r)
++
++	func add_piece(t: Transform3D) -> void:
++		var half := Vector2(absf(t.basis.x.x) + absf(t.basis.z.x), absf(t.basis.x.z) + absf(t.basis.z.z)) * 0.5
++		_put(_pieces, Rect2(Vector2(t.origin.x, t.origin.z) - half, half * 2.0), t.affine_inverse())
++
++	func _put(cells: Dictionary, r: Rect2, what: Variant) -> void:
++		for x: int in range(floori(r.position.x / CELL), floori(r.end.x / CELL) + 1):
++			for y: int in range(floori(r.position.y / CELL), floori(r.end.y / CELL) + 1):
++				(cells.get_or_add(Vector2i(x, y), []) as Array).append(what)
++
++	func slab_at(at: Vector2) -> bool:
++		for r: Rect2 in _rects.get(Vector2i((at / CELL).floor()), []):
++			if r.has_point(at):
++				return true
++		return false
++
++	func has(at: Vector2) -> bool:
++		if slab_at(at):
++			return true
++		for inv: Transform3D in _pieces.get(Vector2i((at / CELL).floor()), []):
++			var p := inv * Vector3(at.x, 0.0, at.y)
++			var up := inv.basis.y # straight up through the piece, however it leans
++			p -= up * (p.y / up.y)
++			if absf(p.x) <= 0.5 and absf(p.z) <= 0.5:
++				return true
++		return false
++
++
++## The paving's rim: strips up to the roads, and a slope down wherever else the ground will lie lower.
++static func _edge(chunk: DistrictChunk3D, coast: bool) -> void:
++	var zero := Vector2(chunk.global_position.x, chunk.global_position.z)
++	var roads := chunk._road_segments
++	var ground := func(at: Vector2) -> float: return chunk._sample_world_terrain_y(at.x, at.y)
++	var mat: Material = Build.terrace_mat(StringName(chunk.architectural_style)) if coast else Build.plaza_mat()
++	var index := RoadsNear.new(roads)
++	var walks := Walks.new(chunk.footpaths)
++	var cover := Cover.new()
++	for r: Rect2 in chunk.paved:
++		cover.add(Rect2(r.position + zero, r.size))
++	var pieces: Array[Transform3D] = []
++	if not coast:
++		var raised := chunk.district_id == "downtown" # its pavements have kerbs of their own
++		var wide := LOW_EDGE if chunk._low_quality else EDGE
++		pieces = edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and not walks.near(at, wide + 1.0), ground, 1.15, STREET_GAP, wide)
++		if chunk._low_quality: # nearer to a footpath than its wide strip fits
++			pieces.append_array(edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and walks.near(at, wide + 1.0) and not walks.near(at, EDGE + 1.0), ground, 1.15, STREET_GAP, EDGE))
++		pieces.append_array(walk_ends(chunk.footpaths, pieces, roads, ground, 1.15))
++		if not raised:
++			pieces.append_array(edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and walks.near(at, 1.2), ground, 1.15, STREET_GAP, WALK_APRON))
++		for t: Transform3D in pieces:
++			cover.add_piece(t)
++	var open := func(at: Vector2) -> bool: return not cover.has(at) and not walks.near(at, 1.2, false)
++	var cut_to := IslandTerrain3D.CARVE_TRENCH_PAD + IslandTerrain3D.CARVE_BLEND_WIDTH + 8.0 # and one cell of the terrain's mesh
++	var lower := func(at: Vector2, top: float) -> bool:
++		if absf(float(ground.call(at)) - top) > 0.02 or to_road(index.at(at), at) < cut_to:
++			return true
++		for way: Vector2 in [Vector2(7.0, 0.0), Vector2(-7.0, 0.0), Vector2(0.0, 7.0), Vector2(0.0, -7.0)]:
++			if absf(float(ground.call(at + way)) - top) > 0.08:
++				return true
++		return false
++	for t: Transform3D in pieces.duplicate():
++		pieces.append_array(end_skirts(t, open, lower))
++	for kind: int in [OPEN_NOTCH, OPEN_WIDE]: # the narrow gaps first: what is filled needs no slope
++		for i: int in chunk.paved.size():
++			var more := skirts(Rect2(chunk.paved[i].position + zero, chunk.paved[i].size), chunk.paved_lie[i], open, lower, kind)
++			pieces.append_array(more)
++			if kind == OPEN_NOTCH:
++				for t: Transform3D in more:
++					cover.add_piece(t)
++				for t: Transform3D in more:
++					pieces.append_array(end_skirts(t, open, lower))
++					var front := t * Vector3(0.0, 0.5, 0.5)
++					var way := Vector2(t.basis.z.x, t.basis.z.z).normalized()
++					for w: float in [-0.35, 0.0, 0.35]: # it may meet the next piece for a part of its width only
++						var at := Vector2(front.x, front.z) + Vector2(t.basis.x.x, t.basis.x.z) * w + way * 0.3
++						if open.call(at) and lower.call(at, front.y - TOP):
++							pieces.append(_skirt(front, t.basis.x, way, SKIRT))
++							break
++	for t: Transform3D in pieces:
++		_lay(chunk, t, mat)
++		_floor(chunk, t)
++
++
++## Sloping pieces along the open sides of a slab, where the ground beside it will be lower: cut away for
++## a road, or on a hillside, which the terrain's coarse mesh rounds off.
++static func skirts(r: Rect2, lie: Vector3, open: Callable, lower: Callable, kind: int) -> Array[Transform3D]:
++	var out: Array[Transform3D] = []
++	var hill := maxf(absf(lie.y), absf(lie.z)) > 0.02
++	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
++		var along := Vector2(absf(way.y), absf(way.x))
++		var side := r.size.dot(along)
++		var from := way * r.size * 0.5 - along * side * 0.5 # from the slab's middle
++		var n := maxi(2, roundi(side / 1.2))
++		var over := 0.15 * n / side # past the slab's corner; inside it a run goes on to the next sample
++		var run := 0
++		var was := OPEN_NOT
++		for i: int in n + 1:
++			var at := from + along * side * (i + 0.5) / n
++			var is_ := OPEN_NOT
++			if i < n:
++				var spot := r.get_center() + at
++				if open.call(spot + way * 0.3):
++					is_ = OPEN_WIDE if open.call(spot + way * NOTCH) else OPEN_NOTCH
++				elif open.call(spot + way * 0.08): # a crack
++					is_ = OPEN_NOTCH
++				if is_ == kind and not hill and not lower.call(spot + way * 0.9, lie.x + lie.y * at.x + lie.z * at.y):
++					is_ = OPEN_NOT
++			if is_ != kind:
++				is_ = OPEN_NOT
++			if is_ != was and run > 0:
++				var first := i - run - (0.5 if i > run else over)
++				var last := i + (0.5 if i < n else over)
++				var mid := from + along * side * (first + last) * 0.5 / n
++				var top := Vector3(r.get_center().x + mid.x, lie.x + lie.y * mid.x + lie.z * mid.y + TOP, r.get_center().y + mid.y)
++				out.append(_skirt(top, Vector3(along.x, lie.y * along.x + lie.z * along.y, along.y) * side * (last - first) / n, way, SKIRT if was == OPEN_WIDE else Vector2(NOTCH, 0.0)))
++				run = 0
++			run = run + 1 if is_ != OPEN_NOT else 0
++			was = is_
++	if kind != OPEN_WIDE:
++		return out
++	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: # a fan where two slopes leave a gap
++		var off := r.size * corner * 0.5
++		var spot := r.get_center() + off
++		var a := Vector2(corner.x, 0.0)
++		var b := Vector2(0.0, corner.y)
++		var y := lie.x + lie.y * off.x + lie.z * off.y
++		if open.call(spot + a * 0.3 - b * 0.2) and open.call(spot + b * 0.3 - a * 0.2) and open.call(spot + corner * 0.25) and open.call(spot + corner * 0.9) and lower.call(spot + corner * 0.6, y):
++			for turn: float in [PI / 6.0, PI / 3.0]:
++				var way := a * cos(turn) + b * sin(turn)
++				out.append(_skirt(Vector3(spot.x, y + TOP, spot.y), Vector3(-way.y, 0.0, way.x), way, SKIRT))
++	return out
++
++
++## The same past both ends of a kerb strip.
++static func end_skirts(strip: Transform3D, open: Callable, lower: Callable) -> Array[Transform3D]:
++	var out: Array[Transform3D] = []
++	for end: float in [-0.5, 0.5]:
++		var top := strip * Vector3(end, 0.5, 0.0)
++		var way := Vector2(strip.basis.x.x, strip.basis.x.z).normalized() * signf(end)
++		var at := Vector2(top.x, top.z)
++		if lower.call(at + way * 0.9, top.y - TOP) and open.call(at + way * 0.3):
++			out.append(_skirt(top, strip.basis.z, way, SKIRT))
++	return out
++
++
++static func _skirt(edge: Vector3, along: Vector3, way: Vector2, reach: Vector2) -> Transform3D:
++	var down := Vector3(way.x * reach.x, -reach.y, way.y * reach.x)
++	return _slab(Vector2(edge.x, edge.z) + way * reach.x * 0.5, edge.y - reach.y * 0.5, -along if down.cross(along).y < 0.0 else along, down, 0.0)
++
++
++## The strips keep clear of the footpaths, so between a path's end and a strip that goes on from there
++## (one of `strips`) there was a pit: a slab fills it.
++static func walk_ends(paths: Array[PackedVector3Array], strips: Array[Transform3D], roads: Array[Dictionary], height: Callable, min_y: float) -> Array[Transform3D]:
++	var out: Array[Transform3D] = []
++	for path: PackedVector3Array in paths:
++		for e: Array in [[path[0], path[1]], [path[-1], path[-2]]]:
++			var end := Vector2((e[0] as Vector3).x, (e[0] as Vector3).z)
++			var on := (end - Vector2((e[1] as Vector3).x, (e[1] as Vector3).z)).normalized() * WALK.y
++			var across := on.normalized().orthogonal() * WALK.x
++			var far := Vector3(end.x + on.x, 0.0, end.y + on.y)
++			var free := strips.any(func(t: Transform3D) -> bool:
++				var at := t.affine_inverse() * Vector3(far.x, t.origin.y, far.z)
++				return absf(at.x) <= 0.5 and absf(at.z) <= 0.5)
++			for p: Vector2 in [end + on, end + on + across * 0.5, end + on - across * 0.5, end + on * 0.5]:
++				free = free and to_road(roads, p) > STREET_GAP - 0.2 and float(height.call(p)) > min_y
++			if free:
++				_strip({}, [] as Array[Dictionary], end, across, on, height, min_y, STREET_GAP, out)
++	return out
 diff --git a/core/world/district_paving.gd.uid b/core/world/district_paving.gd.uid
 new file mode 100644
 index 0000000..27839aa
@@ -2623,10 +2906,31 @@ index 0000000..27839aa
 @@ -0,0 +1 @@
 +uid://cta7axfbqg0e6
 diff --git a/core/world/district_service_dressing.gd b/core/world/district_service_dressing.gd
-index 0ab0248..0b77e96 100644
+index 0ab0248..af5a2b8 100644
 --- a/core/world/district_service_dressing.gd
 +++ b/core/world/district_service_dressing.gd
-@@ -206,7 +206,7 @@ static func _build_pad(chunk: DistrictChunk3D, group: Dictionary) -> void:
+@@ -179,7 +179,7 @@ static func build_group(chunk: DistrictChunk3D, group: Dictionary) -> void:
+ 	_build_plates(chunk, group)
+ 	_build_wall_lamp(chunk, group)
+ 	for prop: Array in group["props"]:
+-		var pos := Vector3(float(prop[1]), float(prop[2]), float(prop[3]))
++		var pos := Vector3(float(prop[1]), _on_paving(chunk, float(prop[1]), float(prop[2]), float(prop[3])), float(prop[3]))
+ 		var tf := Transform3D(Basis(Vector3.UP, float(prop[4])), pos)
+ 		var asset := str(prop[0])
+ 		var cull := 180.0 if asset.contains("dumpster") else 110.0
+@@ -190,6 +190,11 @@ static func build_group(chunk: DistrictChunk3D, group: Dictionary) -> void:
+ 			chunk._push_batch_box_collider(Transform3D(Basis.IDENTITY, pos + Vector3.UP * col.y * 0.5), col)
+ 
+ 
++## What was set down on the low verge beside a street stands on the paving where that covers it now.
++static func _on_paving(chunk: DistrictChunk3D, x: float, y: float, z: float) -> float:
++	return maxf(y, DistrictPaving.top_over(chunk, Vector2(x, z))) if y < 0.0 else y
++
++
+ ## Solid pad under a cluster, top at the props' base, reaching below any carve.
+ static func _build_pad(chunk: DistrictChunk3D, group: Dictionary) -> void:
+ 	var kind := str(group.get("pad", ""))
+@@ -206,7 +211,7 @@ static func _build_pad(chunk: DistrictChunk3D, group: Dictionary) -> void:
  		hi = Vector2(maxf(hi.x, p.x + m.x), maxf(hi.y, p.y + m.y))
  	var parent: Node3D = chunk._sidewalks_root if is_instance_valid(chunk._sidewalks_root) else chunk._gen_root
  	# The plaza paving (same world-triplanar texture), a shade darker where bins stand.
@@ -2635,7 +2939,29 @@ index 0ab0248..0b77e96 100644
  			else Build.matte(Color(0.10, 0.10, 0.11), 0.92)
  	var depth := top - PAD_BOTTOM
  	var mid := (lo + hi) * 0.5
-@@ -333,6 +333,12 @@ static func _build_plates(chunk: DistrictChunk3D, group: Dictionary) -> void:
+@@ -250,9 +255,10 @@ static func _build_spoil(chunk: DistrictChunk3D, group: Dictionary) -> void:
+ 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ 		mi.visibility_range_end = 140.0
+ 		mi.add_to_group(&"phase1_dressing")
+-		mi.transform = Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), VERGE_Y, float(h[1])))
++		var foot := _on_paving(chunk, float(h[0]), VERGE_Y, float(h[1]))
++		mi.transform = Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), foot, float(h[1])))
+ 		parent.add_child(mi)
+-		chunk._push_batch_box_collider(Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), VERGE_Y + height * 0.35, float(h[1]))),
++		chunk._push_batch_box_collider(Transform3D(Basis(Vector3.UP, float(h[5])), Vector3(float(h[0]), foot + height * 0.35, float(h[1]))),
+ 				Vector3(width * 0.8, height * 0.7, length * 0.8))
+ 		i += 1
+ 
+@@ -319,7 +325,7 @@ static func _build_plates(chunk: DistrictChunk3D, group: Dictionary) -> void:
+ 		_plate_mat = Build.pbr("Concrete034", Color(0.20, 0.20, 0.21), 0.6, 0.55, 0.65)
+ 	var parent: Node3D = chunk._sidewalks_root if is_instance_valid(chunk._sidewalks_root) else chunk._gen_root
+ 	for pl: Array in plates:
+-		var body := Build.add_solid_box(parent, Vector3(1.0, 0.05, 2.4), Vector3(float(pl[0]), VERGE_Y + 0.02, float(pl[1])), _plate_mat,
++		var body := Build.add_solid_box(parent, Vector3(1.0, 0.05, 2.4), Vector3(float(pl[0]), _on_paving(chunk, float(pl[0]), VERGE_Y, float(pl[1])) + 0.02, float(pl[1])), _plate_mat,
+ 				2, Vector3(0.0, rad_to_deg(float(pl[2])), 0.0))
+ 		for ch: Node in body.get_children():
+ 			if ch is GeometryInstance3D:
+@@ -333,6 +339,12 @@ static func _build_plates(chunk: DistrictChunk3D, group: Dictionary) -> void:
  ## 45 m so only nearby ones cost anything.
  const LAMP_H := 3.0
  const LAMP_ENERGY := 6.0
@@ -2648,7 +2974,7 @@ index 0ab0248..0b77e96 100644
  static var _lamp_housing_mat: StandardMaterial3D = null
  static var _lamp_lens_mat: Material = null
  
-@@ -360,7 +366,7 @@ static func _build_wall_lamp(chunk: DistrictChunk3D, group: Dictionary) -> void:
+@@ -360,7 +372,7 @@ static func _build_wall_lamp(chunk: DistrictChunk3D, group: Dictionary) -> void:
  	at.y = base_y + LAMP_H
  	if _lamp_housing_mat == null:
  		_lamp_housing_mat = Build.metal(Color(0.16, 0.17, 0.18), 0.55, 0.5)
@@ -2658,10 +2984,19 @@ index 0ab0248..0b77e96 100644
  	var root := Node3D.new()
  	root.name = "ServiceWallLamp"
 diff --git a/core/world/district_street_builder.gd b/core/world/district_street_builder.gd
-index 25e5667..395c972 100644
+index 25e5667..c392000 100644
 --- a/core/world/district_street_builder.gd
 +++ b/core/world/district_street_builder.gd
-@@ -288,6 +288,11 @@ static func _bed_footpaths(chunk: DistrictChunk3D) -> void:
+@@ -276,7 +276,7 @@ static func _emit_sidewalk_corner(chunk: DistrictChunk3D, strip: SidewalkStrip,
+ ## ground people and cars were really on. Each path gets a solid bed at its own height: a level
+ ## verge from the asphalt to the path, and a bank from the path down to the ground behind it.
+ static func _bed_footpaths(chunk: DistrictChunk3D) -> void:
+-	var strip := SidewalkStrip.new(chunk, [strip_verge(), null, strip_verge()])
++	var strip := SidewalkStrip.new(chunk, [path_verge(chunk.architectural_style), null, strip_verge()])
+ 	var laid: Array[PackedVector3Array] = chunk.footpaths.duplicate()
+ 	chunk.footpaths.clear()
+ 	for path: PackedVector3Array in laid:
+@@ -288,6 +288,16 @@ static func _bed_footpaths(chunk: DistrictChunk3D) -> void:
  	strip.commit(chunk._gen_root, "FootpathBed")
  
  
@@ -2670,10 +3005,15 @@ index 25e5667..395c972 100644
 +	return Build.plaza_mat() if district_id == "downtown" else strip_verge()
 +
 +
++## Between a footpath and the asphalt: paving where the city's paving lies behind it, else a verge.
++static func path_verge(style: String) -> Material:
++	return Build.plaza_mat() if DistrictPaving.reach_of(style) >= DistrictPaving.SURROUND else strip_verge()
++
++
  static func strip_verge() -> Material:
  	return Build.terrain_mat()
  
-@@ -426,32 +431,25 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
+@@ -426,32 +436,25 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
  	# RoadSpline3D corridors, airfield runway/taxiway, beaches, and water.
  	if chunk.architectural_style in ["downtown", "midtown", "neon", "civic"]:
  		var plaza_mat := Build.plaza_mat()
@@ -2712,7 +3052,7 @@ index 25e5667..395c972 100644
  					t_z += tile_sz
  			t_x += tile_sz
  
-@@ -467,8 +465,8 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
+@@ -467,8 +470,8 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
  		chunk._sidewalks_root = Node3D.new()
  		chunk._sidewalks_root.name = "_Sidewalks"
  		chunk._gen_root.add_child(chunk._sidewalks_root)
@@ -2919,13 +3259,18 @@ index 45c2b93..86833ac 100644
  	var arrays: Array = mesh.surface_get_arrays(0)
  	var fmt := 0
 diff --git a/scripts/build.gd b/scripts/build.gd
-index 6ae4fca..df222bd 100644
+index 6ae4fca..9e5ceef 100644
 --- a/scripts/build.gd
 +++ b/scripts/build.gd
-@@ -92,6 +92,12 @@ static func arch_glass(tint := Color(0.28, 0.38, 0.48), warm := Color(1.0, 0.88,
+@@ -92,6 +92,17 @@ static func arch_glass(tint := Color(0.28, 0.38, 0.48), warm := Color(1.0, 0.88,
  	_surface_cache[key] = fallback
  	return fallback
  
++## The sheet of signs a level reads: the 4K one on High and Ultra High, where it is there.
++static func sign_sheet(path: String, quality: String, exists: Callable = ResourceLoader.exists) -> String:
++	var big := path.get_basename() + "_4k.png"
++	return big if quality in ["high", "ultra_high"] and exists.call(big) else path
++
 +## The road's photo and the tone that brings it to SurfaceTone.ROAD, always together.
 +static func give_road_photo(sm: ShaderMaterial, alb: Texture2D) -> void:
 +	sm.set_shader_parameter("has_albedo", true)
@@ -2935,7 +3280,7 @@ index 6ae4fca..df222bd 100644
  static func road_mat() -> Material:
  	if _surface_cache.has("road_mat"):
  		return _surface_cache["road_mat"] as Material
-@@ -102,9 +108,7 @@ static func road_mat() -> Material:
+@@ -102,9 +113,7 @@ static func road_mat() -> Material:
  		if alb == null:
  			alb = _load_tex("res://assets/textures/road.png")
  		if alb != null:
@@ -2946,7 +3291,7 @@ index 6ae4fca..df222bd 100644
  		var nrm := _load_tex("res://assets/textures/roads/asphalt_worn/normal.png")
  		if nrm != null:
  			sm.set_shader_parameter("has_normal", true)
-@@ -142,17 +146,14 @@ static func junction_road_mat() -> Material:
+@@ -142,17 +151,14 @@ static func junction_road_mat() -> Material:
  	_surface_cache["junction_road_mat"] = base
  	return base
  
@@ -2969,7 +3314,7 @@ index 6ae4fca..df222bd 100644
  
  static func set_world_wetness(wetness: float) -> void:
  	_world_wetness = clampf(wetness, 0.0, 1.0)
-@@ -170,23 +171,30 @@ static func set_world_wetness(wetness: float) -> void:
+@@ -170,23 +176,30 @@ static func set_world_wetness(wetness: float) -> void:
  			(tm as ShaderMaterial).set_shader_parameter("wetness", _world_wetness)
  	for suffix: String in ["tri", "true", "false"]:
  		var dkey: String = "district_road_mat:" + suffix
@@ -3007,7 +3352,7 @@ index 6ae4fca..df222bd 100644
  	var m := mat(Color(0.11, 0.12, 0.14), 0.76, 0.0)
  	var alb := _load_tex("res://assets/textures/roads/asphalt_worn/albedo.png")
  	if alb == null:
-@@ -207,9 +215,10 @@ static func district_road_mat() -> StandardMaterial3D:
+@@ -207,9 +220,10 @@ static func district_road_mat() -> StandardMaterial3D:
  	m.uv1_scale = Vector3.ONE * 0.28
  	m.uv1_triplanar_sharpness = 4.0
  	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -3021,7 +3366,7 @@ index 6ae4fca..df222bd 100644
  
  static func _is_low_quality() -> bool:
  	if Engine.is_editor_hint():
-@@ -221,10 +230,10 @@ static func _is_low_quality() -> bool:
+@@ -221,10 +235,10 @@ static func _is_low_quality() -> bool:
  			return str(sm.call("get_effective_quality")) == "low"
  	return false
  
@@ -3034,7 +3379,7 @@ index 6ae4fca..df222bd 100644
  	var m := mat(Color(0.62, 0.63, 0.64), 0.88, 0.0)
  	var alb := _load_tex("res://assets/textures/roads/concrete_sidewalk/albedo.png")
  	if alb == null:
-@@ -245,19 +254,60 @@ static func footpath_mat() -> StandardMaterial3D:
+@@ -245,19 +259,60 @@ static func footpath_mat() -> StandardMaterial3D:
  	m.uv1_scale = Vector3.ONE * 0.32
  	m.uv1_triplanar_sharpness = 4.0
  	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -3101,7 +3446,7 @@ index 6ae4fca..df222bd 100644
  static func water_mat(color := Color(0.05, 0.28, 0.44, 0.88)) -> Material:
  	var key := "water:" + str(color.to_rgba32())
  	if _surface_cache.has(key):
-@@ -429,10 +479,11 @@ static func arch_pbr(folder: String, tint := Color.WHITE, scale_m := 0.4, rough
+@@ -429,10 +484,11 @@ static func arch_pbr(folder: String, tint := Color.WHITE, scale_m := 0.4, rough
  	_surface_cache[key] = material
  	return material
  
@@ -3114,7 +3459,7 @@ index 6ae4fca..df222bd 100644
  		"industrial", "metal":
  			return painted_sheet(color)
  		"industrial_painted":
-@@ -442,11 +493,18 @@ static func facade(color: Color, style := "stucco") -> Material:
+@@ -442,11 +498,18 @@ static func facade(color: Color, style := "stucco") -> Material:
  			# Bay, PC look reviews 2026-12-22), and bare metal reflected a dim dusk sky.
  			return painted_sheet(color)
  		"stucco":
@@ -3136,7 +3481,7 @@ index 6ae4fca..df222bd 100644
  
  ## The corrugated metal's normal and roughness maps with no albedo photo: a painted sheet wall.
  static func painted_sheet(color: Color) -> StandardMaterial3D:
-@@ -662,6 +720,8 @@ static func _collect_mergeable(mi: MeshInstance3D, inv: Transform3D, groups: Dic
+@@ -662,6 +725,8 @@ static func _collect_mergeable(mi: MeshInstance3D, inv: Transform3D, groups: Dic
  	(groups[key]["items"] as Array).append([mesh, 0, inv * mi.global_transform, mi.get_instance_id()])
  
  static func _merge_safe_material(mat: Material) -> bool:
@@ -5380,7 +5725,7 @@ index 0000000..cc083df
 @@ -0,0 +1 @@
 +uid://sokhfe1enbth
 diff --git a/tests/audits.tsv b/tests/audits.tsv
-index eaa5172..7b03e46 100644
+index eaa5172..fc1779e 100644
 --- a/tests/audits.tsv
 +++ b/tests/audits.tsv
 @@ -27,6 +27,7 @@ flight_feel_audit	area	planes	Planes climb, dive and stall
@@ -5391,7 +5736,17 @@ index eaa5172..7b03e46 100644
  locomotion_audit	area	foot people	Your walk: feet on kerbs and slopes, no sliding
  crouch_pose_audit	area	foot	Crouching looks like crouching
  people_look_audit	area	people	Walkers settle into a pose, beachwear stays at the beach
-@@ -92,3 +93,7 @@ demo_slice_audit	area	demo	The demo starts and its goals tick off
+@@ -84,6 +85,9 @@ visual_audit	area	graphics city cars police	One long run through the whole game:
+ perf_audit	main	*	Memory and the city's size
+ fps_gate_rules_audit	area	tools	The speed test follows your law
+ hud_layout_audit	area	menus	Nothing on the screen covers something else
++sidewalk_level_low_audit	area	city roads	The same on Low: footpaths, paving and its edges on the laptop level
++paving_drive_low_audit	area	city roads cars	The same drive on Low
++paving_drive_audit	area	city roads cars	Cars roll from the road onto the paving without a ditch or a jolt
+ menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting
+ shop_labels_audit	area	menus	Shop categories read as proper names
+ save_load_audit	area	saves	Saving and loading puts you back where you were
+@@ -92,3 +96,7 @@ demo_slice_audit	area	demo	The demo starts and its goals tick off
  demo_wanted_audit	main	demo police	A seen carjack gives one star
  demo_escape_audit	main	demo police	The three ways to lose the police
  demo_chase_audit	main	demo police	A whole chase down the demo route
@@ -5935,10 +6290,10 @@ index 48c3658..ae2273c 100644
 +				_failures.append("%s uses a file outside its own folder: %s" % [path, hit.get_string(1)])
 diff --git a/tests/district_look_audit.gd b/tests/district_look_audit.gd
 new file mode 100644
-index 0000000..38c8bc4
+index 0000000..39ebb91
 --- /dev/null
 +++ b/tests/district_look_audit.gd
-@@ -0,0 +1,619 @@
+@@ -0,0 +1,641 @@
 +extends Node3D
 +## The look of each area (Will, 2026-12-23: Manhattan, South Beach, Palm Beach; DistrictLook).
 +## (a) one table: every wall kind has its sizes, colours and sixteen sign boards;
@@ -5954,7 +6309,7 @@ index 0000000..38c8bc4
 +##     after dark, and Low draws them flat.
 +## Failures print "Assertion failed: ...".
 +
-+const EXPECTED_CHECKS := 113
++const EXPECTED_CHECKS := 116
 +const LOOKS: Array = [ # look, style, width, depth, height, kind
 +	[&"downtown", "concrete", 18.0, 16.0, 44.0, DistrictLook.LIMESTONE], [&"downtown", "glass", 18.0, 16.0, 50.0, DistrictLook.PODIUM],
 +	[&"midtown", "brick", 17.0, 16.0, 22.0, DistrictLook.TENEMENT], [&"midtown", "concrete", 15.0, 16.0, 30.0, DistrictLook.IRON],
@@ -6127,7 +6482,8 @@ index 0000000..38c8bc4
 +						if d.x - d.y < edge or d.x + d.y > width - 0.3:
 +							hit += 1
 +						edge = d.x + d.y
-+					if doors.size() != int(row.x):
++					var shops: bool = kind != DistrictLook.PALM or not BuildingArchitect.is_villa(s)
++					if doors.size() != (int(row.x) if shops else (1 if face == (s & 3) else 0)):
 +						hit += 1
 +	_check(loose == 0, "%d rows of shops or windows don't fill their front" % loose)
 +	_check(twins == 0, "%d neighbours share a sign board" % twins)
@@ -6148,6 +6504,18 @@ index 0000000..38c8bc4
 +	for face: int in 4:
 +		villa += BuildingArchitect.doors_of(6, 15.0, 7.2, DistrictLook.PALM, face).size() * (1 if face == 2 else 10)
 +	_check(villa == 1, "a villa has one front door, on the street side (%d)" % villa)
++	# Palm Beach's shop doors are in the middle of their arch, and the villa in three without shops has none.
++	var off := 0
++	for s: int in 64:
++		for face: int in 4:
++			var row := BuildingArchitect.shop_row(15.0, DistrictLook.PALM)
++			var doors := BuildingArchitect.doors_of(s, 15.0, 12.0, DistrictLook.PALM, face)
++			if (s >> 2) % 3 == 0:
++				off += 0 if doors.size() == (1 if face == (s & 3) else 0) else 1
++				continue
++			for i: int in doors.size():
++				off += 0 if absf(doors[i].x - 0.6 - row.y * (float(i) + 0.5)) < 0.01 else 1
++	_check(off == 0, "Palm Beach: %d doors are not where the front draws them" % off)
 +	for l: Array in LOOKS:
 +		if l[5] == DistrictLook.PODIUM:
 +			continue
@@ -6364,6 +6732,9 @@ index 0000000..38c8bc4
 +	# Round the buildings: the city its own paving, the coast a terrace in its own stone.
 +	_check(DistrictPaving.reach_of("downtown") > 5.0 and DistrictPaving.reach_of("midtown") > 5.0 and DistrictPaving.reach_of("suburbs") == 0.0, "towers stand on city paving, houses in the suburbs keep their lawn")
 +	_check(DistrictStreetBuilder.pavement_bank("downtown") == Build.plaza_mat() and DistrictStreetBuilder.pavement_bank("civic_arts") == Build.terrain_mat(), "Downtown's raised pavement slopes down in stone to the paving behind it, not in grass")
++	if not ["midtown", "neon", "civic"].all(func(style: String) -> bool: return DistrictStreetBuilder.path_verge(style) == Build.plaza_mat()) or DistrictStreetBuilder.path_verge("suburbs") != Build.terrain_mat():
++		_failures += 1
++		push_error("Assertion failed: district_look_audit: on city paving no strip of lawn runs between the footpath and the road; in the suburbs one does")
 +	Build.set_world_wetness(0.0)
 +	for look: StringName in [&"marina", &"estates"]:
 +		_check(DistrictPaving.reach_of(String(look)) >= 2.0 and DistrictPaving.reach_of(String(look)) <= 4.0, "%s: a terrace a few steps deep" % look)
@@ -6386,6 +6757,12 @@ index 0000000..38c8bc4
 +
 +
 +func _audit_materials() -> void:
++	var small := "res://assets/textures/signs/shop_boards.png"
++	var big := "res://assets/textures/signs/shop_boards_4k.png"
++	var both := func(_path: String) -> bool: return true
++	var only_small := func(path: String) -> bool: return path == small
++	_check(Build.sign_sheet(small, "high", both) == big and Build.sign_sheet(small, "ultra_high", both) == big, "High and Ultra read the 4K signs")
++	_check(Build.sign_sheet(small, "low", both) == small and Build.sign_sheet(small, "medium", both) == small and Build.sign_sheet(small, "high", only_small) == small, "Low and Medium keep the small ones, and so does a copy without the big sheet")
 +	for q: String in ["medium", "low"]:
 +		SettingsManager.graphics_quality = q
 +		BuildingArchitect._mat_cache.clear()
@@ -7229,6 +7606,127 @@ index 0000000..33d55fc
 +
 +[node name="InteractButtonAudit" type="Node3D"]
 +script = ExtResource("1")
+diff --git a/tests/paving_drive_audit.gd b/tests/paving_drive_audit.gd
+new file mode 100644
+index 0000000..f9ef1fa
+--- /dev/null
++++ b/tests/paving_drive_audit.gd
+@@ -0,0 +1,78 @@
++extends Node
++## Headless audit: two cars roll off an avenue onto the paving, square and at a slant, slowly and briskly.
++## A slow one must get there without stopping and a brisk one without a jolt (lead dev, 2026-12-23: where the
++## paving ended beside a road there was a ditch that caught both).
++
++const SPOTS: Array[Array] = [[Vector3(83.0, 2.2, 55.9), Vector3(-1, 0, 0)], [Vector3(-53.7, 2.2, 92.0), Vector3(0, 0, 1)], [Vector3(83.0, 2.2, 66.0), Vector3(-1, 0, -1)]]
++const CARS: Array[String] = ["bmw_e34", "toyota_hilux"]
++const MAX_JOLT := 1.5 # m/s up or down between two physics steps
++const FRAMES := 150
++
++var _checks := 0
++var _failures := 0
++
++
++func _ready() -> void:
++	GameSession.started = true
++	add_child((load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate())
++	for i in 20:
++		await get_tree().physics_frame
++	for key: String in CARS:
++		for kmh: float in [15.0, 40.0]:
++			await _drive(key, kmh)
++	print("%s %s: %s" % ["PASS" if _failures == 0 else "FAIL", scene_file_path.get_file().get_basename(),
++			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _check(ok: bool, msg: String) -> void:
++	_checks += 1
++	if not ok:
++		_failures += 1
++		push_error("Assertion failed: paving_drive_audit: " + msg)
++
++
++## One car at each spot at the same time.
++func _drive(key: String, kmh: float) -> void:
++	var cars: Array[RigidBody3D] = []
++	for s: Array in SPOTS:
++		var way := (s[1] as Vector3).normalized()
++		var v := VehicleSpawner.spawn(self, key, s[0], atan2(way.x, way.z)) as RigidBody3D
++		_check(v != null, "%s stands on the avenue" % key)
++		if v == null:
++			return
++		var seat := Node3D.new()
++		add_child(seat)
++		v.call("enter_seat", seat)
++		cars.append(v)
++	for i in 40:
++		await get_tree().physics_frame
++	var slowest: Array[float] = []
++	var jolt: Array[float] = []
++	var last: Array[float] = []
++	for i: int in cars.size():
++		var way := (SPOTS[i][1] as Vector3).normalized()
++		if (-cars[i].global_transform.basis.z).dot(way) < 0.0:
++			cars[i].rotate_y(PI)
++		cars[i].linear_velocity = way * kmh / 3.6
++		slowest.append(INF)
++		jolt.append(0.0)
++		last.append(0.0)
++	var pedals := PawnInput.new()
++	for f: int in FRAMES:
++		for i: int in cars.size():
++			pedals.reset()
++			pedals.throttle = 0.5 if cars[i].linear_velocity.length() * 3.6 < kmh else 0.0
++			cars[i].call("apply_pawn_input", pedals, 1.0 / 60.0)
++		await get_tree().physics_frame
++		for i: int in cars.size():
++			slowest[i] = minf(slowest[i], cars[i].linear_velocity.length() * 3.6)
++			jolt[i] = maxf(jolt[i], absf(cars[i].linear_velocity.y - last[i]))
++			last[i] = cars[i].linear_velocity.y
++	for i: int in cars.size():
++		var went := cars[i].global_position.distance_to(SPOTS[i][0])
++		print("[DRIVE] %s at %d km/h from %s: went %.1f m, slowest %.0f km/h, jolt %.1f m/s" % [key, kmh, SPOTS[i][0], went, slowest[i], jolt[i]])
++		_check(slowest[i] > kmh * 0.6 and went > kmh / 3.6 * 2.0, "%s at %d km/h rolls onto the paving at %s without stopping (%.0f km/h, %.1f m)" % [key, kmh, SPOTS[i][0], slowest[i], went])
++		_check(jolt[i] <= MAX_JOLT, "%s at %d km/h isn't thrown about at %s (%.1f m/s)" % [key, kmh, SPOTS[i][0], jolt[i]])
++		cars[i].queue_free()
++	await get_tree().physics_frame
+diff --git a/tests/paving_drive_audit.tscn b/tests/paving_drive_audit.tscn
+new file mode 100644
+index 0000000..a001b3e
+--- /dev/null
++++ b/tests/paving_drive_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://tests/paving_drive_audit.gd" id="1"]
++
++[node name="PavingDriveAudit" type="Node"]
++script = ExtResource("1")
+diff --git a/tests/paving_drive_low_audit.gd b/tests/paving_drive_low_audit.gd
+new file mode 100644
+index 0000000..351fe18
+--- /dev/null
++++ b/tests/paving_drive_low_audit.gd
+@@ -0,0 +1,7 @@
++extends "res://tests/paving_drive_audit.gd"
++## The same on Low, the level for the laptop: bigger slabs and wider strips.
++
++
++func _ready() -> void:
++	SettingsManager.graphics_quality = "low"
++	super()
+diff --git a/tests/paving_drive_low_audit.tscn b/tests/paving_drive_low_audit.tscn
+new file mode 100644
+index 0000000..e66d3b2
+--- /dev/null
++++ b/tests/paving_drive_low_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://tests/paving_drive_low_audit.gd" id="1"]
++
++[node name="PavingDriveAudit" type="Node"]
++script = ExtResource("1")
 diff --git a/tests/pedestrian_crossing_audit.gd b/tests/pedestrian_crossing_audit.gd
 index ef75364..aff5379 100644
 --- a/tests/pedestrian_crossing_audit.gd
@@ -7294,6 +7792,147 @@ index ef75364..aff5379 100644
  ## A walker on a sidewalk spot around node, seeded so runs repeat.
  func _spawn_near(mgr: PedestrianManager, node: RoadGraph.RoadNode, i: int, seed: int) -> PedestrianAgent:
  	for attempt in 24:
+diff --git a/tests/sidewalk_level_audit.gd b/tests/sidewalk_level_audit.gd
+index ab38650..9bf3d7e 100644
+--- a/tests/sidewalk_level_audit.gd
++++ b/tests/sidewalk_level_audit.gd
+@@ -6,6 +6,8 @@ extends Node
+ ##  2 LEVEL   each painted footpath lies on solid ground (within 8 cm), so nobody wades in it.
+ ##  3 WALKS   no wall over 0.25 m and no ditch over 0.25 m deep across or along any footpath,
+ ##            from the asphalt over the walk to the ground behind it.
++##    PAVING  the paving round the buildings is a floor (within 10 cm), and the dug-up street
++##            Downtown stands on it.
+ ##  4 ROADS   the same scan along both edges of every road on the island.
+ ##
+ ## A "wall" is a rise of more than 0.25 m within 0.1 m, which no slope the player or a car can
+@@ -17,6 +19,7 @@ extends Node
+ 
+ const MAX_STEP := 0.25
+ const LAT_STEP := 0.1
++const EDGE_STEP := 0.15      # over a quarter of a metre: steeper than 3 in 5 is a step to a wheel
+ const GAP_REACH := 1.5       # a dip wider than this from rim to rim is a slope, not a gap
+ const LEVEL_TOL := 0.08      # 0.15 where a path's end runs under a junction's asphalt
+ 
+@@ -48,11 +51,16 @@ func _ready() -> void:
+ 	for dc in _districts:
+ 		if dc.district_id == "downtown":
+ 			_check_arms(dc)
++			if not dc._low_quality: # Low has no road works
++				_check_worksite(dc)
++		if not dc.paved.is_empty():
++			_check_paving(dc)
++			_check_edges(dc)
+ 		if not dc.footpaths.is_empty():
+ 			_check_level(dc)
+ 			_check_walks(dc)
+ 	_check_roads(world)
+-	print("%s sidewalk_level_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
++	print("%s %s: %s" % ["PASS" if _failures == 0 else "FAIL", scene_file_path.get_file().get_basename(),
+ 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
+ 	get_tree().quit(1 if _failures > 0 else 0)
+ 
+@@ -75,6 +83,76 @@ func _report(group: String, found: Array[Array], samples: int, known := 0, worst
+ 	_check(found.is_empty() or absf(float(found[0][0])) <= worst, "%s: a step over %.2f m" % [group, worst])
+ 
+ 
++# The paving round the buildings is a floor: the ground under it is cut away beside a road, and nobody wades there.
++func _check_paving(dc: DistrictChunk3D) -> void:
++	var zero := Vector2(dc.global_position.x, dc.global_position.z)
++	var bad: Array[Array] = []
++	var n := 0
++	for r: Rect2 in dc.paved:
++		for i: int in 5:
++			var at := r.position + r.size * (Vector2(0.5, 0.5) if i == 4 else Vector2(0.06 + 0.88 * (i % 2), 0.06 + 0.88 * (i / 2)))
++			var top := DistrictPaving.top_over(dc, at) + dc.global_position.y
++			var from := Vector3(at.x + zero.x, top + 0.3, at.y + zero.y)
++			var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.0))
++			n += 1
++			var sunk: float = top - (hit["position"] as Vector3).y if not hit.is_empty() else 3.0
++			if sunk > 0.10:
++				bad.append([-sunk, from, "ground under the paving"])
++	_report("PAVING " + dc.district_id, bad, n)
++
++
++# Where the paving stops, the ground goes on without a step: a car that rolls off or onto it meets a slope.
++func _check_edges(dc: DistrictChunk3D) -> void:
++	var zero := Vector2(dc.global_position.x, dc.global_position.z)
++	var bad: Array[Array] = []
++	var n := 0
++	for r: Rect2 in dc.paved:
++		var c := r.get_center()
++		for side: Array in [[Vector2(r.position.x, c.y), Vector2.LEFT], [Vector2(r.end.x, c.y), Vector2.RIGHT], [Vector2(c.x, r.position.y), Vector2.UP], [Vector2(c.x, r.end.y), Vector2.DOWN]]:
++			var edge: Vector2 = side[0]
++			var out: Vector2 = side[1]
++			var along := out.orthogonal() * (r.size.x if out.x == 0.0 else r.size.y) * 0.3
++			for at: Vector2 in [edge, edge + along, edge - along]:
++				if dc.paved.any(func(q: Rect2) -> bool: return q.grow(0.02).has_point(at + out * 0.35)):
++					continue
++				var y := NAN
++				var worst := 0.0
++				var top := DistrictPaving.top_over(dc, at - out * 0.15) + dc.global_position.y
++				for i: int in 9: # from just inside to 2 m out
++					var p := at + out * (0.25 * i - 0.15) + zero
++					var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, top + 8.0, p.y), Vector3(p.x, top - 3.0, p.y), PhysicsLayers.WORLD_SOLID))
++					var now := (hit["position"] as Vector3).y if not hit.is_empty() else NAN
++					if is_nan(now) or (now > top + 0.6 and (is_nan(y) or now - y > 0.4)):
++						break # a wall, a tree or an awning stands here
++					if not is_nan(y) and absf(now - y) > absf(worst):
++						worst = now - y
++					y = now
++				n += 1
++				if absf(worst) > EDGE_STEP:
++					bad.append([worst, Vector3(at.x + zero.x, y, at.y + zero.y), "at the paving's edge, road %.1f m away" % DistrictPaving.to_road(dc._road_segments, at + zero)])
++	_report("EDGES of the paving, " + dc.district_id, bad, n)
++
++
++# The dug trench beside the south arm: its earth heaps and steel plates stand on the paving, not in it.
++func _check_worksite(dc: DistrictChunk3D) -> void:
++	var bad: Array[Array] = []
++	var seen := 0
++	for n: Node in get_tree().get_nodes_in_group(&"phase1_dressing"):
++		var mi := n as MeshInstance3D
++		if mi == null or not dc.is_ancestor_of(mi):
++			continue
++		var at := dc.to_local(mi.global_position)
++		if absf(at.x - 12.0) > 2.0 or absf(at.z + 33.0) > 4.0:
++			continue
++		seen += 1
++		var foot := at.y if mi.mesh is ArrayMesh else at.y - 0.025
++		var off := foot - DistrictPaving.top_over(dc, Vector2(at.x, at.z))
++		if absf(off) > 0.05:
++			bad.append([off, mi.global_position, "heap" if mi.mesh is ArrayMesh else "plate"])
++	_report("WORKSITE on the paving", bad, seen)
++	_check(seen >= 5, "three heaps and two plates at the trench, found %d" % seen)
++
++
+ # --- 1 ARMS ---------------------------------------------------------------------------
+ 
+ func _check_arms(dc: DistrictChunk3D) -> void:
+diff --git a/tests/sidewalk_level_low_audit.gd b/tests/sidewalk_level_low_audit.gd
+new file mode 100644
+index 0000000..c9cbd0d
+--- /dev/null
++++ b/tests/sidewalk_level_low_audit.gd
+@@ -0,0 +1,7 @@
++extends "res://tests/sidewalk_level_audit.gd"
++## The same on Low, the level for the laptop: bigger slabs and wider strips.
++
++
++func _ready() -> void:
++	SettingsManager.graphics_quality = "low"
++	super()
+diff --git a/tests/sidewalk_level_low_audit.tscn b/tests/sidewalk_level_low_audit.tscn
+new file mode 100644
+index 0000000..0a693f9
+--- /dev/null
++++ b/tests/sidewalk_level_low_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene load_steps=2 format=3]
++
++[ext_resource type="Script" path="res://tests/sidewalk_level_low_audit.gd" id="1"]
++
++[node name="SidewalkLevelAudit" type="Node"]
++script = ExtResource("1")
 diff --git a/tests/surface_box_audit.gd b/tests/surface_box_audit.gd
 new file mode 100644
 index 0000000..c6a7f04
