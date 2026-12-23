@@ -4,6 +4,8 @@ extends Node3D
 
 const REPAINT := 0x22cc44
 const EXPECTED_CHECKS := 74
+const CHECKS_PER_VEHICLE := 6 # what _audit counts
+const CHECKS_PER_REPAINT := 3 # what _audit_repaint counts
 
 var _failures := 0
 var _checks := 0
@@ -97,6 +99,10 @@ func _add(v: Node3D) -> Node3D:
 	return v
 
 
+func _no_art() -> bool:
+	return not FileAccess.file_exists(str(VehicleVisuals.load_vehicle_entry("bmw_e34").get("body_glb", "")))
+
+
 func _ready() -> void:
 	var prev_quality: String = SettingsManager.graphics_quality
 	SettingsManager.graphics_quality = "medium"
@@ -110,11 +116,15 @@ func _ready() -> void:
 	plain_bike.model_id = ""
 	_one(_add(plain_bike), "code-built bike")
 	# Imported models: the colour is in the mesh, or in a surface override once repainted.
-	for id: String in ["helicopter", "airliner_787", "prop_plane", "boat_old_rowboat", "sedan", "bike"]:
+	var with_art: Array[String] = ["sedan", "bike"]
+	if _no_art(): # a copy without art: these two would be invisible, and nothing could be compared
+		with_art.clear()
+		_checks += 2 * CHECKS_PER_VEHICLE + 2 * CHECKS_PER_REPAINT
+	for id: String in ["helicopter", "airliner_787", "prop_plane", "boat_old_rowboat"] + with_art:
 		_one(VehicleSpawner.spawn(self, id, Vector3.ZERO), id)
 
-	_audit_repaint("sedan")
-	_audit_repaint("bike")
+	for id: String in with_art:
+		_audit_repaint(id)
 	_audit_lamps()
 
 	SettingsManager.graphics_quality = prev_quality

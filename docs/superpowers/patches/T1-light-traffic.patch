@@ -4017,6 +4017,18 @@ index 0000000..98dac53
 +++ b/shaders/traffic_car.gdshader.uid
 @@ -0,0 +1 @@
 +uid://c0jlb53kbhpsv
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 6b83464..7988d25 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -51,6 +51,7 @@ traffic_blocked_audit	area	traffic	Traffic finds a way round a wreck
+ traffic_night_audit	area	traffic	Fewer cars at night, none vanish in view
+ traffic_parked_audit	area	traffic cars	Nobody drives into parked cars
+ traffic_temperament_audit	area	traffic people	Hotheads honk, patient drivers wait
++traffic_light_car_audit	area	traffic cars graphics	Light copies of the cars: right place, paint, lamps, wheels, no freeze, no gap
+ road_clearance_audit	area	roads city nature	No wall, prop or tree stands on a road
+ road_drop_rail_audit	area	roads	Guard rails at every drop
+ road_graph_audit	area	roads traffic	Every place can be reached by road
 diff --git a/tests/light_car_picture.gd b/tests/light_car_picture.gd
 new file mode 100644
 index 0000000..d071a59
@@ -4172,7 +4184,7 @@ index 0000000..a989a41
 +script = ExtResource("1")
 diff --git a/tests/traffic_light_car_audit.gd b/tests/traffic_light_car_audit.gd
 new file mode 100644
-index 0000000..af10c1e
+index 0000000..7ab474d
 --- /dev/null
 +++ b/tests/traffic_light_car_audit.gd
 @@ -0,0 +1,406 @@
@@ -4259,7 +4271,7 @@ index 0000000..af10c1e
 +		TrafficCarLibrary.forget_for_test(id)
 +	_check_files()
 +	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
-+	print("TRAFFIC_LIGHT_CAR_AUDIT: %d checks, %d failures" % [_checks, _failures])
++	print("PASS traffic_light_car_audit: %d checks" % _checks if _failures == 0 else "FAIL traffic_light_car_audit: %d of %d" % [_failures, _checks])
 +	await get_tree().process_frame
 +	get_tree().quit(1 if _failures > 0 else 0)
 +

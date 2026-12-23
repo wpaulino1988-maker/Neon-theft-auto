@@ -118,7 +118,9 @@ func _audit_fleet() -> void:
 			if child is CollisionShape3D and child.shape != null and not child.disabled:
 				solid = true
 		assert(solid and vehicle.get("collision_layer") == PhysicsLayers.VEHICLE, "Missing vehicle collision: " + id)
-		assert(not vehicle.find_children("*", "MeshInstance3D", true, false).is_empty(), "Missing vehicle visual: " + id)
+		var body := str(VehicleVisuals.load_vehicle_entry(id).get("body_glb", ""))
+		var art := body.is_empty() or FileAccess.file_exists(body) # not in Git: a copy without it can't tell
+		assert(not art or not vehicle.find_children("*", "MeshInstance3D", true, false).is_empty(), "Missing vehicle visual: " + id)
 		if vehicle is PlaneVehicle or vehicle is HelicopterVehicle:
 			assert(is_equal_approx(float(vehicle.get("_yaw")), PI * 0.5), "Heading reset: " + id)
 		if vehicle is PlaneVehicle:

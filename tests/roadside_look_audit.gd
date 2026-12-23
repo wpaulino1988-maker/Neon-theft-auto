@@ -5,6 +5,7 @@ extends Node
 ## - Salt-Spray Auto Wash read as a blank white box from the south, and its sign was hard to
 ##   read: the one sign faced one side only.
 
+const NeedArt := preload("res://tests/need_art.gd")
 var _failures := 0
 var _checks := 0
 
@@ -24,6 +25,8 @@ func _stop(kind: int, p_name: String) -> HeroRoadsideStop:
 
 
 func _ready() -> void:
+	if NeedArt.skip(self, "roadside_look_audit", "res://assets/coastal_models/coastal/Teak-bench.glb"):
+		return
 	var pit := _stop(HeroRoadsideStop.StopKind.PIT_STOP, "Crossroads Service Bay")
 	var wash := _stop(HeroRoadsideStop.StopKind.CAR_WASH, "Salt-Spray Auto Wash")
 	for i in 5:

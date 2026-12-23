@@ -531,7 +531,18 @@ Will said yes to all three (3:58 to 4:14 AM). Details with numbers: `look-plan/b
 ## How it goes into the game
 
 1. The PC's own three commits go up first (`1cc1280` waterfall, `a65b6bf` trees, wet roads, police loading, `bc08284` sky). Then the lead dev refits all patches once.
-2. Then the patches, in this order, each its own commit: S1 (with S1b and S1c), S3, S4, S6, S7, T1 with T2, T4, T3, SND1, SND2, SND3, SND5, COP1, P1, BEACH1, SWIM1, P2, P3, UI1, SIGN1, SIGN2, SIGN3, SHOP1, S2, S5, G1, the repaired cars, SIGN4, the rest of Stages 5 and 6, then BOAT1, FISH1, FISH2, the sets and the toys. `docs/superpowers/patches/README.md` has the state of each.
+2. Then the patches, one batch at a time, each patch its own commit. **One batch, one Low run with a full road, one look by Will, then the next** (checked as a whole 2026-12-23 09:30Z: his laptop is the bottleneck, not the building):
+   - **Batch 1:** S1, S1c, UI1 (his yes is there, job D6).
+   - **Batch 2, the city:** S3, S4, S1b, S6, S7.
+   - **Batch 3, the road:** T1 with T2, T4, T3. Low must hold 60 with ten cars on the road.
+   - **Batch 4, people:** COP1, P1, P2. Low loads their pictures at half size: at full size 40 new people are 230 MB, and Low has 30 for all of them.
+   - **Batch 5, signs:** SIGN1, SIGN4 (the dumpster and its truck, moved up: it shows a real company today), SIGN2, SIGN3, UI2, UI3.
+   - **Batch 6, sound and voices:** SND1, SND2, SND3, SND5, the recordings, SND6, VOICE1.
+   - **Batch 7, movement:** BEACH1, SWIM1, P3, T5.
+   - **Batch 8, shops:** SHOP1 (City pieces builder, after S7), BOAT1, FISH1, FISH2. The sets and toys after he has played those.
+   - **Batch 9:** S2, S5, G1, the repaired cars, the rest of Stages 5 and 6, after his yes.
+
+   `docs/superpowers/patches/README.md` has the state of each. Sounds may jump the queue: they cost no pictures and no frames.
 3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the Low speed run of its batch, and Will's yes to the picture.
 4. The lead dev stacks all patches on a fresh copy every time one is added and runs the checks on the whole pile, so they never meet for the first time on `main`.
 5. One stage a day at most reaches `main`, so if something feels wrong to Will we know which.
@@ -564,3 +575,5 @@ Rules when fetching: read the licence on the file's own page that day, save page
 3. **A free Sketchfab account** for four or five better props. Only he can open it. Pick: later.
 4. **One agent at a time on the look of the game.** Pick: everything goes through the lead dev's order.
 5. **The body you play as.** Its source and licence were never written down. Pick: a new body before anyone else plays.
+6. **Traffic setting.** His own slider stands at 5%, one car. Pick: 35%, as in the demo, set once when batch 3 goes in.
+7. **Eight art files** differ between his PC and Drive. Pick: the PC's count, the Drive ones are kept beside them.

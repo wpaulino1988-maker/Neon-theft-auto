@@ -172,7 +172,7 @@ func _test_scenery() -> void:
 	var full := EdgeScenery.new()
 	add_child(full)
 	await _frames(2)
-	if ResourceLoader.exists(EdgeModels.DIR + "Waterfall-sector.glb"):
+	if FileAccess.file_exists(EdgeModels.DIR + "Waterfall-sector.glb"):
 		var meshes := {}
 		for n in full.find_children("*", "MeshInstance3D", true, false):
 			meshes[(n as MeshInstance3D).mesh] = true
@@ -256,7 +256,7 @@ func _looked() -> void:
 
 ## Task 6: perf_audit's triangle limit. The scenery is off where it can't be seen, and only there.
 func _test_sight() -> void:
-	if not ResourceLoader.exists(EdgeModels.DIR + "Waterfall-sector.glb"):
+	if not FileAccess.file_exists(EdgeModels.DIR + "Waterfall-sector.glb"):
 		return
 	var scenery := EdgeScenery.new()
 	add_child(scenery)
@@ -388,7 +388,7 @@ func _test_stage() -> void:
 		for d: float in [0.0, 60.0, 150.0, 300.0]:
 			stage.update(at + Vector3.DOWN * d, at + Vector3(0.0, 5.0 - d, -12.0), d, smoothstep(20.0, 95.0, d))
 			await _frames(1)
-		if from == EdgeModels.DIR and ResourceLoader.exists(from + "Atlas-turtle-far.glb"):
+		if from == EdgeModels.DIR and FileAccess.file_exists(from + "Atlas-turtle-far.glb"):
 			var turtle := stage.find_child("Atlas-turtle-far", true, false) as Node3D
 			for part: String in ["Body", "Eye-L", "Eye-R", "Flipper-FL", "Flipper-FR", "Flipper-HL", "Flipper-HR"]:
 				_check(turtle != null and turtle.has_node(part), "the turtle has its %s" % part)

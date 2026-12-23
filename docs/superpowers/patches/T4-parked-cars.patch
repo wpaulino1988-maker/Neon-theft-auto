@@ -1,0 +1,1030 @@
+diff --git a/core/main.gd b/core/main.gd
+index 01b6b04..88937c1 100644
+--- a/core/main.gd
++++ b/core/main.gd
+@@ -172,10 +172,8 @@ func _spawn_starter_fleet() -> void:
+ 	# +/-3.6 m) and a southbound car drove into the McLaren (camera test, 2026-12-20).
+ 	VehicleSpawner.spawn(vehicles_root, "mclaren_f1_1993", Vector3(6.2, 1.75, 16.0), PI)
+ 	VehicleSpawner.spawn(vehicles_root, "motorcycle_street", Vector3(-6.4, 1.75, 16.0), PI)
+-	# 1b. Everyday cars parked in Downtown's metered bays, free to steal.
+-	var downtown := world.get_node_or_null("Districts/DistrictDowntown") as Node3D if world != null else null
+-	for car: Array in DistrictStreetBuilder.pilot_parked_cars(downtown) + DowntownBlockDresser.parked_cars(downtown as DistrictChunk3D):
+-		VehicleSpawner.spawn(vehicles_root, str(car[0]), car[1] as Vector3, float(car[2]))
++	# 1b. Everyday cars parked in Downtown's metered bays and along the way to South Beach, free to steal.
++	ParkedCarSpots.park_cars(vehicles_root, world)
+ 	# 2. Watercraft moored at the South Beach jetty (Will's decision 9, 2026-12-20). They first sat
+ 	# on the dry beach, then in open water with no dock (getting out put you in the sea); now
+ 	# they lie along the floating dock, starboard side in, so getting out lands on the dock.
+diff --git a/core/vehicles/car_spec_and_mod_helper.gd b/core/vehicles/car_spec_and_mod_helper.gd
+index 58c3783..cf16d9b 100644
+--- a/core/vehicles/car_spec_and_mod_helper.gd
++++ b/core/vehicles/car_spec_and_mod_helper.gd
+@@ -383,6 +383,7 @@ static func apply_mod_state(car: CarVehicle, state: Dictionary) -> void:
+ 	if state.has("wheel_pack_glb"):
+ 		var new_glb: String = str(state["wheel_pack_glb"])
+ 		if new_glb != car.wheel_pack_glb and car.model_id != "" and car.get_node_or_null("BodyVisual") != null:
++			ParkedLightCar.wear_full_model(car) # a light copy has no other wheels
+ 			car.wheel_pack_glb = new_glb
+ 			VehicleVisuals.apply_wheel_pack(car, car.model_id, car.wheel_pack_glb)
+ 		else:
+@@ -442,6 +443,9 @@ const RIM_MATERIALS := {"audi_r8_v10": ["Car Paint.001"]}
+ 
+ ## The whole car in a new colour: its body, and its rims where they are painted like it.
+ static func paint_car(car: CarVehicle, hex_val: int) -> void:
++	if car.wears_light:
++		TrafficCarLibrary.set_paint(car, car.model_id, hex_val)
++		return
+ 	apply_paint_tint(car._visual, hex_val, car.model_id)
+ 	if RIM_MATERIALS.has(car.model_id):
+ 		for w: Wheel in [car.front_left_wheel, car.front_right_wheel, car.rear_left_wheel, car.rear_right_wheel]:
+diff --git a/core/vehicles/car_vehicle.gd b/core/vehicles/car_vehicle.gd
+index 0f2abfd..4dd5097 100644
+--- a/core/vehicles/car_vehicle.gd
++++ b/core/vehicles/car_vehicle.gd
+@@ -25,6 +25,10 @@ const WET_TRACTION_SCALE := CarSpecAndModHelper.WET_TRACTION_SCALE
+ const EXOTIC_IDS := CarSpecAndModHelper.EXOTIC_IDS
+ const GOVERNOR_FADE_START := CarSpecAndModHelper.GOVERNOR_FADE_START
+ const GOVERNOR_FADE_END := CarSpecAndModHelper.GOVERNOR_FADE_END
++## Below this a parked car has stopped (0.3 m/s, squared), going by its speed evened out over a few
++## steps. Its locked tyres push it back and forth by up to 0.4 m/s from step to step, so judged by a
++## single step it never slept and crept off at 4 to 6 m a minute.
++const PARKED_STILL_V2 := 0.09
+ 
+ @export var display_name := "Sports Coupe"
+ @export var model_id := ""
+@@ -45,6 +49,8 @@ var max_hp := 1000.0
+ var hp := 1000.0
+ var wrecked := false
+ var custom_painted := false
++var wears_light := false # stands there in its light copy until someone gets in (ParkedLightCar)
++var _resting := false
+ 
+ var _visual: Node3D = null
+ var _size_m := Vector3(2.05, 1.15, 4.35)
+@@ -97,6 +103,7 @@ var _prev_throttle_in: float = 0.0
+ var _backfire_cd: float = 0.0
+ var _backfire_flash_t: float = 0.0
+ var _park_settle_t: float = 0.0
++var _even_v := Vector3.ZERO
+ var _atmosphere: Node = null
+ var _atmo_searched: bool = false
+ var _wetness_accum: float = 0.0
+@@ -331,7 +338,8 @@ func _build_chassis_and_wheels() -> void:
+ 		var sz: Array = entry.get("godot_size_m", [2.05, 1.15, 4.35])
+ 		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+ 		_apply_catalog_physics(entry)
+-		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb):
++		wears_light = wears_light and TrafficCarLibrary.may_drive(model_id)
++		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb, wears_light, paint_hex):
+ 			_visual = get_node_or_null("BodyVisual")
+ 			_apply_real_specs()
+ 			_apply_wheel_ray_lift()
+@@ -476,6 +484,9 @@ func _forget_last_speed() -> void:
+ func enter_seat(actor: Node3D) -> void:
+ 	if wrecked:
+ 		return
++	if wears_light:
++		ParkedLightCar.wear_full_model(self)
++		VehicleVisuals.set_player_detail(self, true)
+ 	driver = actor
+ 	_park_settle_t = 0.0
+ 	can_sleep = false
+@@ -569,6 +580,10 @@ func get_telemetry() -> Dictionary:
+ 	}
+ 
+ func _physics_process(delta: float) -> void:
++	if _resting:
++		if sleeping and driver == null:
++			return
++		ParkedLightCar.wake(self)
+ 	if GameSession.paused or not GameSession.started:
+ 		_forget_last_speed() # bodies keep moving while a menu is open: what they lose is no crash
+ 		return
+@@ -599,6 +614,7 @@ func _physics_process(delta: float) -> void:
+ 	if parked:
+ 		if sleeping:
+ 			_set_npc_sensor_active(false)
++			ParkedLightCar.rest(self)
+ 			return
+ 		_set_npc_sensor_active(true)
+ 		throttle_input = 0.0
+@@ -642,7 +658,8 @@ func _physics_process(delta: float) -> void:
+ 
+ 	# Put settled parked cars to sleep to save CPU (never freeze a bottomed-out car)
+ 	if (driver == null or wrecked) and not controls_locked:
+-		if linear_velocity.length_squared() < 0.004 and angular_velocity.length_squared() < 0.004 and _can_auto_sleep():
++		_even_v = _even_v.lerp(linear_velocity, 0.2)
++		if _even_v.length_squared() < PARKED_STILL_V2 and angular_velocity.length_squared() < 0.004 and _can_auto_sleep():
+ 			_park_settle_t += delta
+ 			if _park_settle_t >= 1.2:
+ 				linear_velocity = Vector3.ZERO
+diff --git a/core/vehicles/parked_light_car.gd b/core/vehicles/parked_light_car.gd
+new file mode 100644
+index 0000000..f255a4e
+--- /dev/null
++++ b/core/vehicles/parked_light_car.gd
+@@ -0,0 +1,40 @@
++class_name ParkedLightCar
++extends Object
++## A parked car is an ordinary car in its light copy (TrafficCarLibrary): it is driven, hit, wrecked,
++## saved and towed like any other. The full model goes on when someone gets in. While it is at rest
++## its four wheels stop feeling for the ground and turning, which is all a parked car would cost.
++
++
++## The full model, in the same paint, on the same wheels. Does nothing for a car that wears it.
++static func wear_full_model(car: CarVehicle) -> void:
++	if not car.wears_light:
++		return
++	car.wears_light = false
++	if car._visual != null:
++		car.remove_child(car._visual)
++		car._visual.queue_free()
++	car._visual = VehicleVisuals.attach_gevp_body(car, car.model_id)
++	car._lean_base_set = false
++	for w in car.wheel_array:
++		if is_instance_valid(w) and w.wheel_node != null:
++			VehicleVisuals.wear_stock_wheel(w, car.model_id)
++	if TrafficCarLibrary.takes_paint(car.model_id):
++		car._apply_paint_tint(car.paint_hex)
++
++
++## At rest: the wheels stop looking for the ground and turning.
++static func rest(car: CarVehicle) -> void:
++	car._resting = true
++	_set_wheels(car, false)
++
++
++static func wake(car: CarVehicle) -> void:
++	car._resting = false
++	_set_wheels(car, true)
++
++
++static func _set_wheels(car: CarVehicle, on: bool) -> void:
++	for w in car.wheel_array:
++		if is_instance_valid(w):
++			w.enabled = on
++			w.set_process(on)
+diff --git a/core/vehicles/parked_light_car.gd.uid b/core/vehicles/parked_light_car.gd.uid
+new file mode 100644
+index 0000000..bf77239
+--- /dev/null
++++ b/core/vehicles/parked_light_car.gd.uid
+@@ -0,0 +1 @@
++uid://cc8lfvylfqqst
+diff --git a/core/vehicles/traffic_car_library.gd b/core/vehicles/traffic_car_library.gd
+index baa4a4c..2504eaf 100644
+--- a/core/vehicles/traffic_car_library.gd
++++ b/core/vehicles/traffic_car_library.gd
+@@ -44,6 +44,22 @@ static func may_drive(model_id: String) -> bool:
+ ## Node "BodyVisual": child 0 is the body, then one node per wheel, in the catalog's order. The nose
+ ## points to +Z like VehicleVisuals.attach_static_visuals, or to -Z for a car the player can drive.
+ static func build(model_id: String, paint_hex: int, faces_minus_z := false) -> Node3D:
++	var root := build_body(model_id, paint_hex, faces_minus_z)
++	if root != null and _parts[model_id]["wheel"] != null:
++		var turn := -1.0 if _turned(model_id) else 1.0
++		var sockets := _sockets(model_id)
++		for slot: Variant in sockets:
++			var g: Array = (sockets[slot] as Dictionary).get("godot_pos", [0.0, 0.35, 0.0])
++			var hub := build_wheel(model_id, slot, turn * float(g[0]) > 0.0)
++			hub.name = "Wheel_" + str(slot)
++			hub.position = Vector3(turn * float(g[0]), float(g[1]) - _wheel_shrinks(sockets, slot), turn * float(g[2]))
++			root.add_child(hub)
++		set_paint(root, model_id, paint_hex)
++	return root
++
++
++## The same without wheels.
++static func build_body(model_id: String, paint_hex: int, faces_minus_z := false) -> Node3D:
+ 	if not has(model_id):
+ 		return null
+ 	var p: Dictionary = _parts[model_id]
+@@ -54,20 +70,22 @@ static func build(model_id: String, paint_hex: int, faces_minus_z := false) -> N
+ 	body.rotation.y = PI if _turned(model_id) else 0.0
+ 	root.add_child(body)
+ 	_add_pair(body, p["body"], p["body_far"], p["mat"], FAR_LOW_M if VehicleVisuals.is_low_quality() else FAR_M, true)
+-	if p["wheel"] != null:
+-		var turn := -1.0 if _turned(model_id) else 1.0
+-		var sockets := _sockets(model_id)
+-		for slot: Variant in sockets:
+-			var g: Array = (sockets[slot] as Dictionary).get("godot_pos", [0.0, 0.35, 0.0])
+-			var hub := build_wheel(model_id, slot, turn * float(g[0]) > 0.0)
+-			hub.name = "Wheel_" + str(slot)
+-			hub.position = Vector3(turn * float(g[0]), float(g[1]) - _wheel_shrinks(sockets, slot), turn * float(g[2]))
+-			root.add_child(hub)
+ 	root.rotation.y = PI if faces_minus_z else 0.0
+ 	set_paint(root, model_id, paint_hex)
+ 	return root
+ 
+ 
++## A wheel for a hub of a car that can be driven: its tyre stands where the full model's does.
++static func build_hub_wheel(model_id: String, slot: String, paint_hex: int, face_plus_x: bool) -> Node3D:
++	if not has(model_id) or _parts[model_id]["wheel"] == null:
++		return Node3D.new()
++	var wheel := build_wheel(model_id, slot, face_plus_x)
++	wheel.name = "WheelMesh"
++	wheel.position.y = -_wheel_shrinks(_sockets(model_id), slot)
++	set_paint(wheel, model_id, paint_hex)
++	return wheel
++
++
+ ## One wheel for this catalog slot: a hub that spins about X, with the rim's face towards +X or -X.
+ static func build_wheel(model_id: String, slot: Variant, face_plus_x: bool) -> Node3D:
+ 	var hub := Node3D.new()
+diff --git a/core/vehicles/vehicle_spawner.gd b/core/vehicles/vehicle_spawner.gd
+index 4f1baab..95c28c1 100644
+--- a/core/vehicles/vehicle_spawner.gd
++++ b/core/vehicles/vehicle_spawner.gd
+@@ -97,6 +97,23 @@ static func spawn(parent: Node, vehicle_key: String, world_pos: Vector3, yaw :=
+ 		cv.sync_physics_origin()
+ 	return v
+ 
++## A car standing at the kerb, in its light copy where it has one and in this paint. It is an ordinary
++## car in every other way.
++static func spawn_parked(parent: Node, model_id: String, world_pos: Vector3, yaw: float, paint_hex: int) -> CarVehicle:
++	var entry := VehicleVisuals.load_vehicle_entry(model_id)
++	var car := CarVehicle.new()
++	car.display_name = str(entry.get("display_name", "Metro Sedan"))
++	car.model_id = model_id
++	car.style = str(entry.get("category", "sedan"))
++	if TrafficCarLibrary.may_drive(model_id) and TrafficCarLibrary.takes_paint(model_id):
++		car.paint_hex = paint_hex
++	car.wears_light = true
++	car.rotation.y = yaw + PI
++	parent.add_child(car)
++	car.global_position = world_pos
++	car.sync_physics_origin()
++	return car
++
+ static func find_safe_exit(veh: Node3D, lat: float, roof_y: float, origin_y := 1.0, lat_y := 0.8) -> Vector3:
+ 	var origin := veh.global_position + Vector3(0.0, origin_y, 0.0)
+ 	var space := veh.get_world_3d().direct_space_state
+diff --git a/core/vehicles/vehicle_visuals.gd b/core/vehicles/vehicle_visuals.gd
+index d76ec25..f639e11 100644
+--- a/core/vehicles/vehicle_visuals.gd
++++ b/core/vehicles/vehicle_visuals.gd
+@@ -416,24 +416,61 @@ static func attach_body_and_wheels(vehicle: VehicleBody3D, model_id: String, whe
+ 	return wheels
+ 
+ 
+-static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, wheel_pack_glb := "") -> bool:
+-	var entry := load_vehicle_entry(model_id)
+-	if entry.is_empty() or _should_skip_poly(entry):
+-		return false
+-
+-	# GEVP forward is -Z. Normal catalog cars face +Z, so flip_180 rotates them to -Z.
+-	# BACKWARDS_MODELS already face -Z in their GLB, so flip_180 is false for them.
+-	var flip_180 := not (model_id in BACKWARDS_MODELS)
+-	var body := instantiate_glb(str(entry.get("body_glb", "")))
++## The full body of a car the player can drive, facing -Z, or null when its model isn't here.
++static func attach_gevp_body(vehicle: Node3D, model_id: String) -> Node3D:
++	var body := instantiate_glb(str(load_vehicle_entry(model_id).get("body_glb", "")))
+ 	if body != null:
+ 		body.name = "BodyVisual"
+-		if flip_180:
++		if not (model_id in BACKWARDS_MODELS):
+ 			body.rotation.y = PI
+ 		_strip_body_artifacts(body, model_id)
+ 		cull_low_quality_submeshes(body, model_id)
+ 		apply_lod_culling(body, body_lod_dist(210.0), true)
+ 		_merge_same_material_meshes(body)
+ 		vehicle.add_child(body)
++	return body
++
++
++## The full stock wheel on a wheel that wore its light copy.
++static func wear_stock_wheel(w: GevpWheel, model_id: String) -> void:
++	for ch: Node in w.wheel_node.get_children():
++		w.wheel_node.remove_child(ch)
++		ch.queue_free()
++	var sockets: Dictionary = load_vehicle_entry(model_id).get("wheel_sockets", {})
++	var socket: Dictionary = sockets.get(str(w.get_meta(&"catalog_slot", "")), {})
++	_attach_wheel_mesh(w.wheel_node, _stock_wheel(str(socket.get("stock_glb", "")), bool(w.get_meta(&"flip_180", false))))
++
++
++static func _stock_wheel(glb: String, flip_180: bool) -> Node3D:
++	var mesh := instantiate_glb(glb)
++	if mesh != null and flip_180:
++		mesh.rotation.y = PI
++	return mesh
++
++
++static func _attach_wheel_mesh(hub: Node3D, wheel_mesh: Node3D) -> void:
++	if wheel_mesh == null:
++		return
++	wheel_mesh.name = "WheelMesh"
++	_center_wheel_mesh(wheel_mesh)
++	_cull_low_quality_wheel_submeshes(wheel_mesh)
++	apply_lod_culling(wheel_mesh, wheel_lod_dist(110.0), false)
++	hub.add_child(wheel_mesh)
++
++
++## `light` dresses the car in its light copy (ParkedLightCar); everything else about it is the same.
++static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, wheel_pack_glb := "", light := false, paint_hex := 0xffffff) -> bool:
++	var entry := load_vehicle_entry(model_id)
++	if entry.is_empty() or _should_skip_poly(entry):
++		return false
++
++	# GEVP forward is -Z. Normal catalog cars face +Z, so flip_180 rotates them to -Z.
++	# BACKWARDS_MODELS already face -Z in their GLB, so flip_180 is false for them.
++	var flip_180 := not (model_id in BACKWARDS_MODELS)
++	if light:
++		vehicle.add_child(TrafficCarLibrary.build_body(model_id, paint_hex, true))
++	else:
++		attach_gevp_body(vehicle, model_id)
+ 
+ 	var sockets_raw: Variant = entry.get("wheel_sockets", {})
+ 	if not (sockets_raw is Dictionary):
+@@ -523,10 +560,10 @@ static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String,
+ 		w.wheel_node = hub
+ 
+ 		var wheel_mesh: Node3D = null
+-		if wheel_pack_glb == "":
+-			wheel_mesh = instantiate_glb(str(item["stock_glb"]))
+-			if wheel_mesh != null and flip_180:
+-				wheel_mesh.rotation.y = PI
++		if light:
++			hub.add_child(TrafficCarLibrary.build_hub_wheel(model_id, str(item["slot"]), paint_hex, not is_left))
++		elif wheel_pack_glb == "":
++			wheel_mesh = _stock_wheel(str(item["stock_glb"]), flip_180)
+ 		else:
+ 			wheel_mesh = instantiate_glb(wheel_pack_glb)
+ 			if wheel_mesh != null:
+@@ -536,12 +573,7 @@ static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String,
+ 				wheel_mesh.scale = Vector3(width / pack_w, radius / 0.5, radius / 0.5)
+ 				if is_left:
+ 					wheel_mesh.rotation.y = PI
+-		if wheel_mesh != null:
+-			wheel_mesh.name = "WheelMesh"
+-			_center_wheel_mesh(wheel_mesh)
+-			_cull_low_quality_wheel_submeshes(wheel_mesh)
+-			apply_lod_culling(wheel_mesh, wheel_lod_dist(110.0), false)
+-			hub.add_child(wheel_mesh)
++		_attach_wheel_mesh(hub, wheel_mesh)
+ 
+ 		vehicle.add_child(w)
+ 		match cname:
+diff --git a/core/world/district_street_builder.gd b/core/world/district_street_builder.gd
+index 14a446b..211037b 100644
+--- a/core/world/district_street_builder.gd
++++ b/core/world/district_street_builder.gd
+@@ -572,6 +572,7 @@ const WALK_BACK := 10.05
+ const PAVED_TOP := 0.24
+ const BAY_START := 24.5
+ const BAY_LEN := 6.5
++const PILOT_BAYS := 3
+ ## Stealable cars parked in the pilot bays: [preset, bay index]. One bay stays open so the
+ ## street doesn't look staged. Traffic keeps right, so the -Z side faces -X.
+ const PILOT_PARKED := [["sedan", 0], ["suv", 2]]
+@@ -660,7 +661,7 @@ static func build_pilot_block(chunk: DistrictChunk3D) -> void:
+ 	var no_mats: Array[Material] = []
+ 	var bay_out := 5.3
+ 	var bay_mid := (bay_out + 7.46) * 0.5
+-	for i: int in 4:
++	for i: int in PILOT_BAYS + 1:
+ 		var t := BAY_START + float(i) * BAY_LEN
+ 		chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(t, 0.152, side * bay_mid)).scaled_local(Vector3(0.12, 0.018, 7.46 - bay_out)), no_mats, paint, 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+ 		chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, Vector3(t, 0.152, side * (bay_out + 0.06))).scaled_local(Vector3(0.9, 0.018, 0.12)), no_mats, paint, 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+diff --git a/core/world/downtown_block_dresser.gd b/core/world/downtown_block_dresser.gd
+index 444c99b..b634675 100644
+--- a/core/world/downtown_block_dresser.gd
++++ b/core/world/downtown_block_dresser.gd
+@@ -67,16 +67,37 @@ static func parked_cars(chunk: DistrictChunk3D) -> Array[Array]:
+ 		for f: Dictionary in block.get("frontages", []):
+ 			for bay: Dictionary in f.get("bays", []):
+ 				for car: Array in bay.get("cars", []):
+-					var t := float(bay["start"]) + (float(car[1]) + 0.5) * float(bay["len"])
+-					var p := _at(f, t, CAR_LATERAL)
+-					p.y = _road_top(chunk, p) + 0.105
+-					# Traffic keeps right: +Z side runs +X, +X side runs -Z.
+-					var side := float(f["side"])
+-					var yaw := side * PI * 0.5 if str(f["axis"]) == "x" else (PI if side > 0.0 else 0.0)
+-					out.append([str(car[0]), chunk.global_transform * p, yaw + chunk.global_rotation.y])
++					out.append([str(car[0])] + _bay_place(chunk, f, bay, int(car[1])))
+ 	return out
+ 
+ 
++## World-space [position, yaw] for each metered bay: the pilot block's three, then the layouts' in order.
++static func metered_bays(chunk: DistrictChunk3D) -> Array[Array]:
++	var out: Array[Array] = []
++	for i in DistrictStreetBuilder.PILOT_BAYS:
++		var t := DistrictStreetBuilder.BAY_START + (float(i) + 0.5) * DistrictStreetBuilder.BAY_LEN
++		out.append([chunk.global_transform * Vector3(t, 0.25, -CAR_LATERAL), -PI * 0.5 + chunk.global_rotation.y])
++	for block: Dictionary in layouts():
++		for f: Dictionary in block.get("frontages", []):
++			for bay: Dictionary in f.get("bays", []):
++				if str(bay.get("kind", "meter")) != "meter":
++					continue
++				for i in int(bay["count"]):
++					out.append(_bay_place(chunk, f, bay, i))
++	return out
++
++
++## Where a car stands in this bay and which way it faces: traffic keeps right, so the +Z side runs +X
++## and the +X side runs -Z.
++static func _bay_place(chunk: DistrictChunk3D, f: Dictionary, bay: Dictionary, index: int) -> Array:
++	var t := float(bay["start"]) + (float(index) + 0.5) * float(bay["len"])
++	var p := _at(f, t, CAR_LATERAL)
++	p.y = _road_top(chunk, p) + 0.105
++	var side := float(f["side"])
++	var yaw := side * PI * 0.5 if str(f["axis"]) == "x" else (PI if side > 0.0 else 0.0)
++	return [chunk.global_transform * p, yaw + chunk.global_rotation.y]
++
++
+ static func _at(f: Dictionary, t: float, lateral: float) -> Vector3:
+ 	var along := float(f["dir"]) * t
+ 	var across := float(f["side"]) * lateral
+diff --git a/core/world/parked_car_spots.gd b/core/world/parked_car_spots.gd
+new file mode 100644
+index 0000000..612cc03
+--- /dev/null
++++ b/core/world/parked_car_spots.gd
+@@ -0,0 +1,101 @@
++class_name ParkedCarSpots
++extends Object
++## Every car that stands parked in the city, written down one by one: Downtown's metered bays and four
++## more places along the way to South Beach. main.gd puts them there at the start as ordinary cars in
++## their light copy (VehicleSpawner.spawn_parked). tests/parked_spots_audit checks each place.
++
++## One car per metered bay, in the order of DowntownBlockDresser.metered_bays(). "" stays open, so the
++## street doesn't look staged. The pickup has no light copy yet and stands in its full model.
++const DOWNTOWN: Array[String] = [
++	"bmw_e36_m3", "", "toyota_hilux",                                       # the block east of the plaza
++	"oldsmobile_cutlass_71", "bmw_e34", "toyota_celica", "bmw_e36_m3",      # by the bank
++	"porsche_911_carrera_4s", "toyota_celica", "",                          # north-east
++	"toyota_ae86", "porsche_911_carrera_4s", "bmw_e34",                     # by the speed shop
++	"bmw_e36_m3", "toyota_celica", "audi_r8_v10", "oldsmobile_cutlass_71",  # by the garage
++	"bmw_e34", "", "toyota_ae86",                                           # south-east
++]
++
++## Beside a roadside stop, seen from its front door: x to the side, z out to the road, and "in" for
++## nose to the shop or "out" for nose to the road.
++const STOPS := {
++	"stop_store_pawn": [
++		["oldsmobile_cutlass_71", -9.5, 4.8, "in"], ["bmw_e34", -10.3, -2.0, "out"],
++		["toyota_celica", 10.4, 1.5, "in"], ["toyota_ae86", 10.4, -5.0, "in"],
++	],
++	"stop_pit_junction": [
++		["bmw_e36_m3", -10.2, 5.0, "in"], ["porsche_911_930", -6.6, 5.2, "in"],
++		["toyota_celica", -10.2, -1.5, "out"], ["oldsmobile_cutlass_71", 10.0, -1.5, "in"],
++	],
++	"stop_wash_bayfront": [
++		["porsche_911_carrera_4s", -10.0, 2.6, "in"], ["bmw_e36_m3", -10.0, -3.4, "in"], ["audi_r8_v10", 9.9, 1.6, "out"],
++	],
++}
++
++## Along a kerb, nose the way the traffic goes: model, place, yaw.
++const KERBS := {
++	&"harbor": [
++		["bmw_e34", Vector3(-5.7, 1.2, 300.0), 0.04], ["toyota_ae86", Vector3(-5.2, 1.2, 313.0), 0.04],
++		["bmw_e36_m3", Vector3(-4.5, 1.2, 331.0), 0.04],
++		["toyota_celica", Vector3(14.6, 1.2, 306.0), PI + 0.04], ["oldsmobile_cutlass_71", Vector3(15.2, 1.2, 320.0), PI + 0.04],
++	],
++	&"south_beach": [
++		["porsche_911_930", Vector3(456.5, 1.2, 514.1), -PI * 0.5], ["bmw_e36_m3", Vector3(463.0, 1.2, 514.1), -PI * 0.5],
++		["lamborghini_countach", Vector3(475.5, 1.2, 514.1), -PI * 0.5],
++		["oldsmobile_cutlass_71", Vector3(455.0, 1.2, 526.1), PI * 0.5], ["toyota_celica", Vector3(461.5, 1.2, 526.1), PI * 0.5],
++		["porsche_911_930", Vector3(474.5, 1.2, 526.1), PI * 0.5], ["bmw_e34", Vector3(481.0, 1.2, 526.1), PI * 0.5],
++	],
++}
++
++## How many stand there on Low, spread over all the places.
++const LOW_COUNT := 12
++
++## Off: the eight cars of before, in Downtown only.
++static var enabled := true
++
++
++## Parks the cars at the start of a game.
++static func park_cars(parent: Node, world: Node) -> void:
++	if not enabled:
++		var chunk := world.get_node_or_null("Districts/DistrictDowntown") as DistrictChunk3D if world != null else null
++		for car: Array in DistrictStreetBuilder.pilot_parked_cars(chunk) + DowntownBlockDresser.parked_cars(chunk):
++			VehicleSpawner.spawn(parent, str(car[0]), car[1] as Vector3, float(car[2]))
++		return
++	var spots := for_quality(all(world), VehicleVisuals.is_low_quality())
++	for i in spots.size():
++		var s := spots[i]
++		VehicleSpawner.spawn_parked(parent, s["model"], s["pos"], s["yaw"], TrafficDirector.street_colour(i + 50))
++
++
++static func for_quality(spots: Array[Dictionary], low: bool) -> Array[Dictionary]:
++	if not low or spots.size() <= LOW_COUNT:
++		return spots
++	var out: Array[Dictionary] = []
++	for i in LOW_COUNT:
++		out.append(spots[roundi(float(i) * (spots.size() - 1) / (LOW_COUNT - 1))])
++	return out
++
++
++## [{model, pos, yaw, area}], world positions a little over the ground. `yaw` is VehicleSpawner's.
++static func all(world: Node) -> Array[Dictionary]:
++	var out: Array[Dictionary] = []
++	if world == null:
++		return out
++	var downtown := world.get_node_or_null("Districts/DistrictDowntown") as DistrictChunk3D
++	if downtown != null:
++		var bays := DowntownBlockDresser.metered_bays(downtown)
++		for i in mini(bays.size(), DOWNTOWN.size()):
++			if DOWNTOWN[i] != "":
++				out.append({"model": DOWNTOWN[i], "pos": bays[i][0], "yaw": bays[i][1], "area": &"downtown"})
++	for id: String in STOPS:
++		var stop := world.get_node_or_null("_RoadsideStops/Stop_" + id) as Node3D
++		if stop == null:
++			continue
++		for car: Array in STOPS[id]:
++			out.append({
++				"model": car[0], "pos": stop.global_transform * Vector3(float(car[1]), 0.25, float(car[2])),
++				"yaw": stop.global_rotation.y + (0.0 if str(car[3]) == "out" else PI), "area": StringName(id),
++			})
++	for area: StringName in KERBS:
++		for car: Array in KERBS[area]:
++			out.append({"model": car[0], "pos": car[1], "yaw": car[2], "area": area})
++	return out
+diff --git a/core/world/parked_car_spots.gd.uid b/core/world/parked_car_spots.gd.uid
+new file mode 100644
+index 0000000..4675821
+--- /dev/null
++++ b/core/world/parked_car_spots.gd.uid
+@@ -0,0 +1 @@
++uid://cwj0cuut18sdb
+diff --git a/modules/traffic/traffic_director.gd b/modules/traffic/traffic_director.gd
+index ed86506..6b9b432 100644
+--- a/modules/traffic/traffic_director.gd
++++ b/modules/traffic/traffic_director.gd
+@@ -377,7 +377,7 @@ func _step_awareness() -> void:
+ 	if PedestrianManager.behaviour_on:
+ 		swerve_check(pawn, _active)
+ 	var plane_low := PedestrianManager.low_flyover(pawn)
+-	TrafficCarLibrary.warm_nearest(TrafficDirector.nearest_light_car(pawn.global_position, _active) if pawn is PlayerController else "", AWARE_INTERVAL_S)
++	TrafficCarLibrary.warm_nearest(TrafficDirector.nearest_light_car(pawn.global_position, WorldRegistry.active_vehicles) if pawn is PlayerController else "", AWARE_INTERVAL_S)
+ 	_bikes.clear()
+ 	for v in WorldRegistry.active_vehicles:
+ 		if is_instance_valid(v) and v is BikeVehicle:
+@@ -391,17 +391,17 @@ func _step_awareness() -> void:
+ 			car.slow_for_flyover()
+ 			flyover_slows += 1
+ 
+-## The model of the nearest light car within reach of someone on foot, "" when there is none.
++## The model of the nearest light car, driving or parked, within reach of someone on foot, "" when there is none.
+ static func nearest_light_car(at: Vector3, cars: Array) -> String:
+ 	var best := ""
+ 	var best_d2 := TrafficCarLibrary.WARM_M * TrafficCarLibrary.WARM_M
+ 	for c: Variant in cars:
+-		if not is_instance_valid(c) or not (c is TrafficCar) or (c as Node).get("_light_copy") != true:
++		if not is_instance_valid(c) or not ((c as Node).get("_light_copy") == true or (c as Node).get("wears_light") == true):
+ 			continue
+-		var d2 := (c as TrafficCar).global_position.distance_squared_to(at)
++		var d2 := (c as Node3D).global_position.distance_squared_to(at)
+ 		if d2 <= best_d2:
+ 			best_d2 = d2
+-			best = (c as TrafficCar).model_id
++			best = str((c as Node).get("model_id"))
+ 	return best
+ 
+ ## The nearest bike in front of this car, one in its way before one that is only close by.
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 7e95ad1..b8e0a25 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -53,6 +53,8 @@ traffic_night_audit	area	traffic	Fewer cars at night, none vanish in view
+ traffic_parked_audit	area	traffic cars	Nobody drives into parked cars
+ traffic_temperament_audit	area	traffic people	Hotheads honk, patient drivers wait
+ traffic_light_car_audit	area	traffic cars graphics	Light copies of the cars: right place, paint, lamps, wheels, no freeze, no gap
++parked_cars_audit	area	traffic cars	A parked car: light until you get in, at rest it costs nothing, stays where it was left
++parked_spots_audit	area	traffic city roads	All 40 parked cars stand clear of lanes, doors, crossings and each other
+ road_clearance_audit	area	roads city nature	No wall, prop or tree stands on a road
+ road_drop_rail_audit	area	roads	Guard rails at every drop
+ road_graph_audit	area	roads traffic	Every place can be reached by road
+diff --git a/tests/parked_cars_audit.gd b/tests/parked_cars_audit.gd
+new file mode 100644
+index 0000000..f8bcfbc
+--- /dev/null
++++ b/tests/parked_cars_audit.gd
+@@ -0,0 +1,188 @@
++extends Node3D
++## Parked cars (Task 2.4 of the look plan): ordinary cars in their light copy until someone gets in,
++## at rest without costing anything. Runs without art: two cars get a box made here. The places they
++## stand in are checked by tests/parked_spots_audit. Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 32
++const RED := 0x9c1a1c
++const IDS: Array[String] = ["bmw_e36_m3", "bmw_e34"] # nose to +Z in its model, and to -Z
++
++var _failures := 0
++var _checks := 0
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	GameSession.started = true
++	GameSession.paused = false
++	var pic := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
++	var made: Array[String] = []
++	for id in IDS:
++		if not TrafficCarLibrary.has(id):
++			var body := BoxMesh.new()
++			body.size = Vector3(1.7, 1.2, 4.4)
++			TrafficCarLibrary.register_for_test(id, body, BoxMesh.new(), pic, pic)
++			made.append(id)
++	_floor()
++	for i in IDS.size():
++		await _check_car(IDS[i], Vector3(12.0 * i, 0.3, 0.0))
++	await _check_wreck()
++	_check_without_copy()
++	for id in made:
++		TrafficCarLibrary.forget_for_test(id)
++	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
++	print("PASS parked_cars_audit: %d checks" % _checks if _failures == 0 else "FAIL parked_cars_audit: %d of %d" % [_failures, _checks])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _check_car(id: String, at: Vector3) -> void:
++	var car := VehicleSpawner.spawn_parked(self, id, at, PI * 0.5, RED)
++	_check(car.wears_light and _light_parts(car) == 10, "%s: stands there in its light copy, body and four wheels near and far (%d parts)" % [id, _light_parts(car)])
++	var glb := str(VehicleVisuals.load_vehicle_entry(id)["body_glb"])
++	_check(not ResourceLoader.has_cached(glb), "%s: its full model isn't read for it" % id)
++	var body := car.get_node("BodyVisual/Body") as Node3D
++	var nose := body.global_basis.z * (-1.0 if id in VehicleVisuals.BACKWARDS_MODELS else 1.0)
++	_check(nose.dot(-car.global_basis.z) > 0.99, "%s: its nose is at the front" % id)
++	_check(_shown_paint(car).distance_to(_linear(RED)) < 0.01, "%s: it has the paint it was given" % id)
++
++	for i in 240:
++		await get_tree().physics_frame
++		if car.sleeping and i > 60:
++			break
++	await get_tree().physics_frame
++	await get_tree().physics_frame
++	var stood := car.global_position
++	_check(Vector2(stood.x - at.x, stood.z - at.z).length() < 0.25, "%s: it doesn't creep off on its own while it settles (%.2f m)" % [id, Vector2(stood.x - at.x, stood.z - at.z).length()])
++	var busy := 0
++	for w in car.wheel_array:
++		busy += 1 if w.enabled or w.is_processing() else 0
++	_check(car.sleeping and busy == 0, "%s: at rest its wheels cost nothing (asleep %s, %d wheels busy)" % [id, car.sleeping, busy])
++	var low := INF
++	for w in car.wheel_array:
++		for m: MeshInstance3D in w.find_children("*", "MeshInstance3D", true, false):
++			low = minf(low, (m.global_transform * m.mesh.get_aabb()).position.y)
++	_check(absf(low) < 0.06, "%s: its tyres touch the road (%.2f m)" % [id, low])
++
++	# Someone on foot comes near: its full model is read ahead, like a traffic car's.
++	_check(TrafficDirector.nearest_light_car(car.global_position + Vector3(5.0, 0.0, 0.0), [car]) == id, "%s: walking up to it warms its full model" % id)
++
++	# A hard hit moves it.
++	var before := car.global_position
++	var ram := RigidBody3D.new()
++	ram.mass = 1400.0
++	ram.gravity_scale = 0.0
++	ram.collision_layer = PhysicsLayers.VEHICLE
++	ram.collision_mask = PhysicsLayers.VEHICLE_MASK
++	var cs := CollisionShape3D.new()
++	var box := BoxShape3D.new()
++	box.size = Vector3(1.8, 0.8, 2.0)
++	cs.shape = box
++	ram.add_child(cs)
++	add_child(ram)
++	ram.global_position = car.global_position + Vector3(0.0, 0.8, 4.0)
++	ram.linear_velocity = Vector3(0.0, 0.0, -15.0)
++	for i in 60:
++		await get_tree().physics_frame
++	ram.queue_free()
++	var moved := car.global_position.distance_to(before)
++	var awake := 0
++	for w in car.wheel_array:
++		awake += 1 if w.enabled and w.is_processing() else 0
++	_check(moved > 0.5 and (car.sleeping or awake == 4), "%s: a car driving into it moves it (%.1f m, %d wheels working)" % [id, moved, awake])
++	for i in 200:
++		await get_tree().physics_frame
++
++	# Getting in.
++	var seat := Node3D.new()
++	add_child(seat)
++	var pos := car.global_position
++	var hp := car.hp
++	car.enter_seat(seat)
++	_check(not car.wears_light and _light_parts(car) == 0, "%s: getting in puts the full model on" % id)
++	_check(car.global_position.distance_to(pos) < 0.02 and car.hp == hp and car.model_id == id and car.paint_hex == RED, "%s: same place, health, model and colour" % id)
++	if FileAccess.file_exists(glb):
++		_check(car.has_node("BodyVisual") and car._visual == car.get_node("BodyVisual") and _full_paint(car), "%s: and the full model wears that colour" % id)
++	else:
++		_check(true, "no full model here")
++	await get_tree().physics_frame
++	await get_tree().physics_frame
++	awake = 0
++	for w in car.wheel_array:
++		awake += 1 if w.enabled and w.is_processing() and w.wheel_node != null else 0
++	_check(awake == 4, "%s: its wheels work (%d)" % [id, awake])
++	car.exit_seat(seat)
++	pos = car.global_position
++	for i in 420:
++		await get_tree().physics_frame
++	_check(car.sleeping and car.global_position.distance_to(pos) < 0.25, "%s: getting out, it stays where you left it (%.2f m, asleep %s)" % [id, car.global_position.distance_to(pos), car.sleeping])
++	seat.queue_free()
++	car.queue_free()
++
++
++func _check_wreck() -> void:
++	var car := VehicleSpawner.spawn_parked(self, IDS[0], Vector3(0.0, 0.3, 20.0), 0.0, RED)
++	for i in 100:
++		await get_tree().physics_frame
++	car.take_damage(car.hp + 1.0)
++	await get_tree().physics_frame
++	var black := 0
++	for m: MeshInstance3D in car._visual.find_children("*", "MeshInstance3D", true, false):
++		black += 1 if m.material_override == VehicleSpawner._scorched_mat else 0
++	_check(car.wrecked and black == 2, "shot to pieces it burns out black, as today")
++	car.repair_full()
++	_check(car.wears_light and _shown_paint(car).distance_to(_linear(RED)) < 0.01 \
++			and ((car._visual as Node3D).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_override is ShaderMaterial, "and a repair brings its paint back")
++	car.queue_free()
++
++
++func _check_without_copy() -> void:
++	TrafficCarLibrary.enabled = false
++	var car := VehicleSpawner.spawn_parked(self, IDS[0], Vector3(0.0, 0.3, 40.0), 0.0, RED)
++	TrafficCarLibrary.enabled = true
++	_check(not car.wears_light, "a car without a light copy stands there in its full model, as today")
++	car.free()
++
++
++## Meshes that belong to a light copy.
++func _light_parts(car: Node3D) -> int:
++	var n := 0
++	for m: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
++		n += 1 if m.material_override is ShaderMaterial else 0
++	return n
++
++
++func _shown_paint(car: Node3D) -> Vector3:
++	return (car.get_node("BodyVisual/Body").get_child(0) as MeshInstance3D).get_instance_shader_parameter(&"paint")
++
++
++func _linear(hex: int) -> Vector3:
++	var c := Build.hex(hex).srgb_to_linear()
++	return Vector3(c.r, c.g, c.b)
++
++
++func _full_paint(car: CarVehicle) -> bool:
++	for m: MeshInstance3D in car._visual.find_children("*", "MeshInstance3D", true, false):
++		for s in m.mesh.get_surface_count():
++			var mat := m.get_active_material(s) as BaseMaterial3D
++			if mat != null and mat.albedo_color.is_equal_approx(Build.hex(RED)):
++				return true
++	return false
++
++
++func _floor() -> void:
++	var b := StaticBody3D.new()
++	b.collision_layer = PhysicsLayers.WORLD_SOLID
++	b.add_to_group(&"Road")
++	var c := CollisionShape3D.new()
++	var s := BoxShape3D.new()
++	s.size = Vector3(200.0, 1.0, 200.0)
++	c.shape = s
++	c.position.y = -0.5
++	b.add_child(c)
++	add_child(b)
+diff --git a/tests/parked_cars_audit.gd.uid b/tests/parked_cars_audit.gd.uid
+new file mode 100644
+index 0000000..8361fe9
+--- /dev/null
++++ b/tests/parked_cars_audit.gd.uid
+@@ -0,0 +1 @@
++uid://8am3l6010dfv
+diff --git a/tests/parked_cars_audit.tscn b/tests/parked_cars_audit.tscn
+new file mode 100644
+index 0000000..509cdae
+--- /dev/null
++++ b/tests/parked_cars_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/parked_cars_audit.gd" id="1"]
++
++[node name="ParkedCarsAudit" type="Node3D"]
++script = ExtResource("1")
+diff --git a/tests/parked_spots_audit.gd b/tests/parked_spots_audit.gd
+new file mode 100644
+index 0000000..a04f9a3
+--- /dev/null
++++ b/tests/parked_spots_audit.gd
+@@ -0,0 +1,195 @@
++extends Node3D
++## Where the parked cars stand (ParkedCarSpots, Task 2.4 of the look plan), in the real city: out of
++## the way of traffic, on paved, level ground, touching nothing, clear of doors, shop counters and
++## crossings. Failures print "Assertion failed: ...".
++
++const WHEELS: Array[Vector2] = [Vector2(-0.78, -1.35), Vector2(0.78, -1.35), Vector2(-0.78, 1.35), Vector2(0.78, 1.35)]
++const HALF := Vector2(0.98, 2.35)       # half a car, across and along
++const LANE_M := 1.45                    # its side to the middle of a lane: 2.45 m from its own middle
++const LEVEL_M := 0.12
++const WALK_M := 0.4                     # its side to the line walkers follow
++const KERB_M := 2.8                     # on a road only along the kerb: this much of its edge
++const DOOR_M := 1.5
++const CROSSING_M := 6.0
++
++var _failures := 0
++var _checks := 0
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
++	add_child(main)
++	for i in 20:
++		await get_tree().physics_frame
++	var rules := SpotRules.new(self)
++	var spots := ParkedCarSpots.all(main.world)
++	var areas := {}
++	var bad := PackedStringArray()
++	var own: Array[RID] = []
++	for v: Node3D in WorldRegistry.active_vehicles:
++		if v is CollisionObject3D:
++			own.append((v as CollisionObject3D).get_rid())
++	for i in spots.size():
++		var s: Dictionary = spots[i]
++		areas[s["area"]] = int(areas.get(s["area"], 0)) + 1
++		var fault := rules.fault(s["pos"], float(s["yaw"]))
++		if fault != "":
++			bad.append("%s %d %s: %s" % [s["area"], i, str((s["pos"] as Vector3).snappedf(0.1)), fault])
++		for j in i:
++			if (spots[j]["pos"] as Vector3).distance_to(s["pos"]) < 2.6:
++				bad.append("%d and %d stand in each other" % [j, i])
++	print("parked car spots: ", areas)
++	_check(spots.size() >= 35 and spots.size() <= 45, "35 to 45 parked cars, got %d" % spots.size())
++	_check(int(areas.get(&"downtown", 0)) == 17, "17 of Downtown's 20 bays are taken, got %d" % int(areas.get(&"downtown", 0)))
++	_check(areas.size() >= 5, "they stand in five places along the route, got %d" % areas.size())
++	for b in bad:
++		print("  bad spot: ", b)
++	_check(bad.is_empty(), "%d bad spots" % bad.size())
++	var kinds := {}
++	for s in spots:
++		kinds[s["model"]] = int(kinds.get(s["model"], 0)) + 1
++	print("models: ", kinds)
++	_check(kinds.size() >= 6, "six kinds of car or more, got %d" % kinds.size())
++	_check(kinds.values().max() <= spots.size() / 4, "no kind is more than a quarter of them")
++	await _check_they_stay(spots)
++	var low := ParkedCarSpots.for_quality(spots, true)
++	var low_areas := {}
++	for s in low:
++		low_areas[s["area"]] = true
++	_check(low.size() == ParkedCarSpots.LOW_COUNT and low_areas.size() == areas.size() and ParkedCarSpots.for_quality(spots, false).size() == spots.size(), "Low parks %d of them, some in every place" % ParkedCarSpots.LOW_COUNT)
++	print("PASS parked_spots_audit: %d checks" % _checks if _failures == 0 else "FAIL parked_spots_audit: %d of %d" % [_failures, _checks])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++## With the game running for ten seconds every one of them is still where it was put, fast asleep.
++func _check_they_stay(spots: Array[Dictionary]) -> void:
++	GameSession.started = true
++	GameSession.paused = false
++	SettingsManager.traffic_density = 0.0
++	var cars: Array[CarVehicle] = []
++	for v: Node3D in WorldRegistry.active_vehicles:
++		if v is CarVehicle:
++			cars.append(v as CarVehicle)
++	for i in 600:
++		await get_tree().physics_frame
++	var found := 0
++	var awake := 0
++	var off := PackedStringArray()
++	for s in spots:
++		var at: Vector3 = s["pos"]
++		for c in cars:
++			var d := Vector2(c.global_position.x - at.x, c.global_position.z - at.z).length()
++			if d < 2.5 and c.model_id == s["model"]:
++				found += 1
++				if not (c.sleeping and c._resting):
++					awake += 1
++					print("  still moving: %s, %.2f m/s, springs %s" % [c.model_id, c.linear_velocity.length(), str(c.wheel_array.map(func(w: Wheel) -> float: return snappedf(w.spring_current_length, 0.001)))])
++				if d > 0.3:
++					off.append("%s %.2f m" % [s["area"], d])
++				break
++	_check(found == spots.size(), "all %d stand in the city, found %d" % [spots.size(), found])
++	_check(awake == 0, "all are at rest after ten seconds, %d still moving" % awake)
++	_check(off.is_empty(), "none crept off: %s" % ", ".join(off))
++
++
++## The rules for one spot, with the city's lanes, crossings and doors looked up once.
++class SpotRules:
++	var space: PhysicsDirectSpaceState3D
++	var lanes: Array[PackedVector3Array] = []
++	var walks: Array[PackedVector3Array] = []
++	var middles: Array[Array] = []          # a road's middle line and half its width
++	var crossings: Array[Vector3] = []
++	var doors: Array[Vector3] = []
++	var vehicles: Array[RID] = []
++
++	func _init(at: Node3D) -> void:
++		space = at.get_world_3d().direct_space_state
++		var g := WorldRegistry.road_graph as RoadGraph
++		for e: RoadGraph.RoadEdge in g.edges.values():
++			for side: Array[PackedVector3Array] in [e.fwd_lanes, e.rev_lanes]:
++				if not side.is_empty():
++					lanes.append(side[0]) # the lane traffic drives in (TrafficDirector.get_edge_lane)
++			middles.append([e.centerline, e.total_width * 0.5])
++			for walk: PackedVector3Array in [e.left_sidewalk, e.right_sidewalk]:
++				if WorldRegistry.is_urban_walk_area(walk[walk.size() / 2]) if walk.size() > 1 else false:
++					walks.append(walk)
++		for n: RoadGraph.RoadNode in g.nodes.values():
++			for cw: Dictionary in n.crosswalk_segments:
++				crossings.append(((cw["a"] as Vector3) + (cw["b"] as Vector3)) * 0.5)
++				crossings.append(cw["a"])
++				crossings.append(cw["b"])
++		for n: Node in at.get_tree().root.find_children("*", "Interactable3D", true, false):
++			doors.append((n as Node3D).global_position)
++
++	func fault(pos: Vector3, yaw: float) -> String:
++		var tf := Transform3D(Basis(Vector3.UP, yaw), pos)
++		var inv := tf.affine_inverse()
++		var lane := _nearest(inv, pos, lanes)
++		if lane < LANE_M:
++			return "%.2f m from a lane" % lane
++		if _nearest(inv, pos, walks) < WALK_M:
++			return "on the pavement people walk on"
++		for m in middles:
++			var one: Array[PackedVector3Array] = [m[0]]
++			if _nearest(inv, pos, one) < float(m[1]) - KERB_M:
++				return "in the middle of the road"
++		for c in crossings:
++			if _outside(inv * c) < CROSSING_M and absf(c.y - pos.y) < 4.0:
++				return "%.1f m from a crossing" % _outside(inv * c)
++		for d in doors:
++			if absf(d.y - pos.y) < 3.0 and _outside(inv * d) < DOOR_M:
++				return "%.1f m from a door or counter" % _outside(inv * d)
++		var ys: Array[float] = []
++		for w in WHEELS:
++			var p := tf * Vector3(w.x, 1.2, w.y)
++			var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 3.0, PhysicsLayers.WORLD_SOLID)
++			var hit := space.intersect_ray(q)
++			if hit.is_empty():
++				return "no ground under a wheel"
++			if (hit["collider"] as CollisionObject3D).collision_layer & PhysicsLayers.TERRAIN:
++				return "a wheel on the grass"
++			ys.append((hit["position"] as Vector3).y)
++		if ys.max() - ys.min() > LEVEL_M:
++			return "ground %.2f m uneven" % (ys.max() - ys.min())
++		if absf(pos.y - ys.max()) > 0.35:
++			return "%.2f m over the ground" % (pos.y - ys.max())
++		var box := BoxShape3D.new()
++		box.size = Vector3(HALF.x * 2.0, 1.1, HALF.y * 2.0)
++		var sq := PhysicsShapeQueryParameters3D.new()
++		sq.shape = box
++		sq.transform = Transform3D(tf.basis, Vector3(pos.x, ys.max() + 0.3 + 0.55, pos.z))
++		sq.collision_mask = PhysicsLayers.WORLD_SOLID | PhysicsLayers.PROP
++		var hits := space.intersect_shape(sq, 2)
++		if not hits.is_empty():
++			return "stands in %s" % str((hits[0]["collider"] as Node).get_path()).get_slice("/Districts/", 1).right(60)
++		return ""
++
++	## Metres from a point to the car's outline, 0 inside it.
++	func _outside(local: Vector3) -> float:
++		return Vector2(maxf(absf(local.x) - HALF.x, 0.0), maxf(absf(local.z) - HALF.y, 0.0)).length()
++
++	func _nearest(inv: Transform3D, pos: Vector3, lines: Array[PackedVector3Array]) -> float:
++		var best := INF
++		for line in lines:
++			for i in line.size() - 1:
++				if absf(line[i].y - pos.y) > 4.0 or _flat(line[i], line[i + 1], pos) > 12.0:
++					continue
++				best = minf(best, _to_car(inv, line[i], line[i + 1]))
++		return best
++
++	func _flat(a: Vector3, b: Vector3, p: Vector3) -> float:
++		return Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_to(Vector2(p.x, p.z))
++
++	func _to_car(inv: Transform3D, a: Vector3, b: Vector3) -> float:
++		var best := INF
++		var n := maxi(1, ceili(a.distance_to(b) / 0.5))
++		for i in n + 1:
++			best = minf(best, _outside(inv * a.lerp(b, float(i) / n)))
++		return best
+diff --git a/tests/parked_spots_audit.gd.uid b/tests/parked_spots_audit.gd.uid
+new file mode 100644
+index 0000000..1c99911
+--- /dev/null
++++ b/tests/parked_spots_audit.gd.uid
+@@ -0,0 +1 @@
++uid://dllnje51vgaby
+diff --git a/tests/parked_spots_audit.tscn b/tests/parked_spots_audit.tscn
+new file mode 100644
+index 0000000..fc45f8e
+--- /dev/null
++++ b/tests/parked_spots_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/parked_spots_audit.gd" id="1"]
++
++[node name="ParkedSpotsAudit" type="Node3D"]
++script = ExtResource("1")

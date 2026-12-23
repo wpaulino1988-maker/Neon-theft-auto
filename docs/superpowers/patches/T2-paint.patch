@@ -187,9 +187,21 @@ index 6ebf4ee..ed86506 100644
  	agent._pooled = true
  	agent.set("ray_phase_offset", float(_factory_idx % 6) * (0.1 / 6.0))
  	_factory_idx += 1
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 7988d25..7e95ad1 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -15,6 +15,7 @@ crash_damage_audit	area	cars	Crashes cost the right amount of health
+ damage_visuals_audit	area	cars	Smoke, bent wheels, damage you can see
+ jump_audit	area	cars	Ramps and jumps fly as they should
+ repair_colour_audit	area	cars	A repair brings back the right colours
++car_paint_audit	area	cars traffic	New paint goes on the paint only, and a stolen car keeps its street colour
+ wreck_tow_audit	area	cars traffic	Wrecks stay in sight and are towed later
+ water_spray_audit	area	cars sea	Wheels throw up water
+ haptics_audit	area	cars menus	The pad's rumble
 diff --git a/tests/car_paint_audit.gd b/tests/car_paint_audit.gd
 new file mode 100644
-index 0000000..efc49f9
+index 0000000..9ae17d8
 --- /dev/null
 +++ b/tests/car_paint_audit.gd
 @@ -0,0 +1,212 @@
@@ -219,7 +231,7 @@ index 0000000..efc49f9
 +	await _check_stolen()
 +	_check_table()
 +	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
-+	print("CAR_PAINT_AUDIT: %d checks, %d failures" % [_checks, _failures])
++	print("PASS car_paint_audit: %d checks" % _checks if _failures == 0 else "FAIL car_paint_audit: %d of %d" % [_failures, _checks])
 +	await get_tree().process_frame
 +	get_tree().quit(1 if _failures > 0 else 0)
 +

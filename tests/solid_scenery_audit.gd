@@ -3,6 +3,7 @@ extends Node
 ## stands on a road, the race track, a parked vehicle or a shop, and the chase camera ignores
 ## trunks (it would jump forward each time a tree passed behind the player).
 
+const NeedArt := preload("res://tests/need_art.gd")
 const TREES: Array[String] = ["palm_tree_curved", "palm_tree_tall", "alpine_pine_tree", "urban_tree_broadleaf"]
 const ROCKS: Array[String] = ["coastal_boulder_a", "coastal_boulder_b"]
 const TRACK_HALF_W := 9.0
@@ -30,6 +31,8 @@ func _audit_name() -> String:
 
 
 func _ready() -> void:
+	if NeedArt.skip(self, _audit_name(), "res://assets/props_world/coastal_boulder_a.glb"):
+		return
 	_prepare()
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(_main)

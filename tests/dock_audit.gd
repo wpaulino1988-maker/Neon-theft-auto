@@ -131,6 +131,14 @@ func _ready() -> void:
 	c.queue_free()
 	await get_tree().physics_frame
 
+	# --- An offer where docking works, or the three "no offer" checks below prove nothing ---
+	var near := _boat("speedboat", Vector3(0.0, 0.0, 25.0), PI)
+	for i in 30:
+		await _tick(near, false)
+	_check(near.dock_offered(), "docking is offered 25 m in front of a free berth")
+	near.queue_free()
+	await get_tree().physics_frame
+
 	# --- No offer from too far, from behind the dock, or at a taken berth ---
 	var far := _boat("speedboat", Vector3(0.0, 0.0, 60.0), PI)
 	for i in 30:

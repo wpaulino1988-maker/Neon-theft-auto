@@ -5,7 +5,9 @@ extends Node
 ## at each after a 5 s warm-up. Without the shop's model file there is no deck: that spot is skipped.
 ##
 ## Settings are forced, never read from or saved to the player's settings.json,
-## so two checkouts measure exactly the same thing. User args (after "--"):
+## so two checkouts measure exactly the same thing. Traffic is forced to 100% as well: until
+## 2026-12-23 the player's own slider was used, and Will's stands at 5% (one car), so every
+## result before that day is from nearly empty streets. User args (after "--"):
 ##   --gate-quality=low|medium|high|ultra_high|own   default low (own = the player's saved settings)
 ##   --gate-res=1600x900                  default 1600x900 (ignored for own)
 ##   --gate-police=calm|chase|live        default calm
@@ -132,6 +134,7 @@ func _ready() -> void:
 		# In memory only: save_settings() is never called, so settings.json is untouched.
 		SettingsManager.graphics_quality = quality if quality in ["low", "medium", "high", "ultra_high"] else "low"
 		SettingsManager.window_mode = "windowed"
+		SettingsManager.traffic_density = 1.0
 		SettingsManager.apply_all()
 		DisplayServer.window_set_size(res)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -468,6 +471,10 @@ func _report_spot() -> void:
 	var n := _frames.size()
 	if n == 0:
 		return
+	var director := get_tree().get_first_node_in_group(&"traffic_director")
+	print("FPS_GATE traffic %s: %d cars on the road, setting %d%%" % [_spot_name(),
+		int((director.call("get_pool_stats") as Dictionary).get("active", 0)) if director != null else 0,
+		roundi(SettingsManager.traffic_density * 100.0)])
 	var total := 0.0
 	var over17 := 0
 	var over33 := 0

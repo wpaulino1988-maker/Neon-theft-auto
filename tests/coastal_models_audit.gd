@@ -4,6 +4,8 @@ extends Node
 ## (Trunk StandardMaterial3D + Foliage ShaderMaterial), moving-part preservation, police light bar
 ## deduplication, modular dock counts, traffic-light 3-lens switching, and watercraft axes/LODs.
 
+const NeedArt := preload("res://tests/need_art.gd")
+
 var _checks := 0
 var _fails: Array[String] = []
 
@@ -16,6 +18,8 @@ func _check(cond: bool, msg: String) -> void:
 
 
 func _ready() -> void:
+	if NeedArt.skip(self, "coastal_models_audit", "res://assets/coastal_models/coastal/Teak-bench.glb"):
+		return
 	_check(CoastalModelLibrary.ENABLED, "CoastalModelLibrary.ENABLED must be true")
 	_check_all_38_models_load()
 	_check_tree_shaders()

@@ -33,6 +33,7 @@ extends Node
 ## It injects one deliberately bad new-kit prop per check into the non-Low pass and
 ## passes only if ROAD, LANE, SPACING, CROSSING, HEIGHT and WALL each report a VIOLATION.
 
+const NeedArt := preload("res://tests/need_art.gd")
 const KERB_CLEAR_M := 0.3
 const LANE_MIN_FREE_M := 1.5
 const WALK_W := 3.6            # DistrictStreetBuilder downtown walk_w
@@ -109,6 +110,8 @@ const SELFTEST_PROPS := [
 
 
 func _ready() -> void:
+	if NeedArt.skip(self, "street_furniture_audit", "res://assets/props_world/streetlamp_modern.glb"):
+		return
 	var world_scene := load("res://scenes/world/base_island_world.tscn") as PackedScene
 	assert(world_scene != null, "Failed to load base_island_world.tscn")
 	var world := world_scene.instantiate()

@@ -27511,7 +27511,7 @@ index 61ea291..b5d1d46 100644
  	_bark_line_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
  	bark_col.add_child(_bark_line_label)
 diff --git a/project.godot b/project.godot
-index 6216077..1b789bb 100644
+index 9f3cde8..df527af 100644
 --- a/project.godot
 +++ b/project.godot
 @@ -62,6 +62,10 @@ enabled=PackedStringArray()
@@ -27525,6 +27525,18 @@ index 6216077..1b789bb 100644
  [rendering]
  
  rendering_device/driver.windows="d3d12"
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 6b83464..6f21a73 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -83,6 +83,7 @@ visual_audit	area	graphics city cars police	One long run through the whole game:
+ perf_audit	main	*	Memory and the city's size
+ fps_gate_rules_audit	area	tools	The speed test follows your law
+ hud_layout_audit	area	menus	Nothing on the screen covers something else
++menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting
+ shop_labels_audit	area	menus	Shop categories read as proper names
+ save_load_audit	area	saves	Saving and loading puts you back where you were
+ player_economy_audit	area	saves	A broken save never eats your money
 diff --git a/tests/graphics_preset_audit.gd b/tests/graphics_preset_audit.gd
 index 5f44900..7d071fc 100644
 --- a/tests/graphics_preset_audit.gd

@@ -150,7 +150,7 @@ func _check_audio_manager() -> void:
 func _check_recordings() -> int:
 	var any := false
 	for stem: String in RECORDINGS:
-		if ResourceLoader.exists("res://assets/audio/vehicles/%s.ogg" % stem):
+		if FileAccess.file_exists("res://assets/audio/vehicles/%s.ogg" % stem): # ResourceLoader says yes to a bare .import file
 			any = true
 			break
 	if not any:

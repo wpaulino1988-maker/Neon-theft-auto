@@ -1,6 +1,9 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 13, 2026-12-23 09:25Z (**D6 is new and next for the DX12 session:** the first two things that go into the game, with Will's yes. SND-D and V2 are for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 14, 2026-12-23 09:30Z. **Order now:** 1. the DX12 session finishes the D3 run it has started, then does D6 (10 minutes) and writes `FREE`. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. D2 (what freezes the chase) and later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
+**New: every speed run uses full traffic.** Until now `fps_gate` used Will's own traffic setting, 5%, which is one car. The newest `tests/fps_gate.gd` on `main` forces 100% and prints the number of cars at each spot; take it from there for D6. His settings file is never touched.
+The light cars were made again since D3 started (T1 is new, with T2 and T4): what you measured counts for the drawing jobs, not for the looks.
+Older notes: (**D6 is the first two things that go into the game, with Will's yes. SND-D and V2 are for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job

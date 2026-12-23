@@ -73,6 +73,11 @@ func _one(size: Vector2i, convo: bool) -> void:
 		if side.is_visible_in_tree() and not side.is_in_group(HudStack.GROUP_TOP) and not side.is_in_group(HudStack.GROUP_BOTTOM) and side.get_parent() == hud.get_child(0):
 			pieces.append(side)
 	var goals := demo.find_child("DemoGoals", true, false) as Control
+	_check(goals != null and goals.is_visible_in_tree(), "%s: the demo's goals are on the screen" % size)
+	var voice_on := 0
+	for v in voice.find_children("*", "Control", true, false):
+		voice_on += int((v as Control).is_visible_in_tree() and (v is Label or v is RichTextLabel) and not str(v.get("text")).is_empty())
+	_check(voice_on >= (2 if convo else 1), "%s: the voice panel shows its words (%d)" % [size, voice_on])
 	if goals != null and goals.is_visible_in_tree():
 		pieces.append(goals)
 	var overlaps: Array[String] = []
