@@ -595,18 +595,31 @@ index 7e95ad1..b8e0a25 100644
  road_clearance_audit	area	roads city nature	No wall, prop or tree stands on a road
  road_drop_rail_audit	area	roads	Guard rails at every drop
  road_graph_audit	area	roads traffic	Every place can be reached by road
+diff --git a/tests/movement_audit.gd b/tests/movement_audit.gd
+index 110fa94..e04606f 100644
+--- a/tests/movement_audit.gd
++++ b/tests/movement_audit.gd
+@@ -263,7 +263,7 @@ func _audit_gate1_parked_car_steering() -> void:
+ 	ped._target = Vector3(0.0, 0.1, 50.0)
+ 	ped._home = Vector3(0.0, 0.1, 50.0)
+ 	var max_lat: float = 0.0
+-	for _i: int in 140:
++	for _i: int in 200: # the car stays where it is now instead of creeping towards the walker
+ 		await get_tree().physics_frame
+ 		max_lat = maxf(max_lat, absf(ped.global_position.x))
+ 
 diff --git a/tests/parked_cars_audit.gd b/tests/parked_cars_audit.gd
 new file mode 100644
-index 0000000..f8bcfbc
+index 0000000..5c2d268
 --- /dev/null
 +++ b/tests/parked_cars_audit.gd
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,200 @@
 +extends Node3D
 +## Parked cars (Task 2.4 of the look plan): ordinary cars in their light copy until someone gets in,
 +## at rest without costing anything. Runs without art: two cars get a box made here. The places they
 +## stand in are checked by tests/parked_spots_audit. Failures print "Assertion failed: ...".
 +
-+const EXPECTED_CHECKS := 32
++const EXPECTED_CHECKS := 34
 +const RED := 0x9c1a1c
 +const IDS: Array[String] = ["bmw_e36_m3", "bmw_e34"] # nose to +Z in its model, and to -Z
 +
@@ -636,6 +649,7 @@ index 0000000..f8bcfbc
 +	for i in IDS.size():
 +		await _check_car(IDS[i], Vector3(12.0 * i, 0.3, 0.0))
 +	await _check_wreck()
++	_check_mods()
 +	_check_without_copy()
 +	for id in made:
 +		TrafficCarLibrary.forget_for_test(id)
@@ -744,6 +758,17 @@ index 0000000..f8bcfbc
 +	car.queue_free()
 +
 +
++## Sprayed or given other wheels while it stands there in its light copy (a saved car, the speed shop).
++func _check_mods() -> void:
++	const BLUE := 0x1d3c78
++	var car := VehicleSpawner.spawn_parked(self, IDS[0], Vector3(0.0, 0.3, 60.0), 0.0, RED)
++	CarSpecAndModHelper.paint_car(car, BLUE)
++	_check(car.wears_light and _shown_paint(car).distance_to(_linear(BLUE)) < 0.01, "new paint shows on the light copy")
++	CarSpecAndModHelper.apply_mod_state(car, {"wheel_pack_glb": "res://some/other/wheels.glb"})
++	_check(not car.wears_light and _light_parts(car) == 0, "other wheels put the full model on")
++	car.free()
++
++
 +func _check_without_copy() -> void:
 +	TrafficCarLibrary.enabled = false
 +	var car := VehicleSpawner.spawn_parked(self, IDS[0], Vector3(0.0, 0.3, 40.0), 0.0, RED)
@@ -810,10 +835,10 @@ index 0000000..509cdae
 +script = ExtResource("1")
 diff --git a/tests/parked_spots_audit.gd b/tests/parked_spots_audit.gd
 new file mode 100644
-index 0000000..a04f9a3
+index 0000000..2e9e38e
 --- /dev/null
 +++ b/tests/parked_spots_audit.gd
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,212 @@
 +extends Node3D
 +## Where the parked cars stand (ParkedCarSpots, Task 2.4 of the look plan), in the real city: out of
 +## the way of traffic, on paved, level ground, touching nothing, clear of doors, shop counters and
@@ -856,6 +881,8 @@ index 0000000..a04f9a3
 +		var s: Dictionary = spots[i]
 +		areas[s["area"]] = int(areas.get(s["area"], 0)) + 1
 +		var fault := rules.fault(s["pos"], float(s["yaw"]))
++		if fault == "" and ParkedCarSpots.KERBS.has(s["area"]) and not rules.with_the_traffic(s["pos"], float(s["yaw"])):
++			fault = "nose against the traffic"
 +		if fault != "":
 +			bad.append("%s %d %s: %s" % [s["area"], i, str((s["pos"] as Vector3).snappedf(0.1)), fault])
 +		for j in i:
@@ -919,6 +946,7 @@ index 0000000..a04f9a3
 +class SpotRules:
 +	var space: PhysicsDirectSpaceState3D
 +	var lanes: Array[PackedVector3Array] = []
++	var ways: Array[PackedVector3Array] = [] # the same lanes, each in the order it is driven
 +	var walks: Array[PackedVector3Array] = []
 +	var middles: Array[Array] = []          # a road's middle line and half its width
 +	var crossings: Array[Vector3] = []
@@ -932,6 +960,8 @@ index 0000000..a04f9a3
 +			for side: Array[PackedVector3Array] in [e.fwd_lanes, e.rev_lanes]:
 +				if not side.is_empty():
 +					lanes.append(side[0]) # the lane traffic drives in (TrafficDirector.get_edge_lane)
++			for dir: int in [1, -1]:
++				ways.append(TrafficDirector.get_edge_lane(e, dir))
 +			middles.append([e.centerline, e.total_width * 0.5])
 +			for walk: PackedVector3Array in [e.left_sidewalk, e.right_sidewalk]:
 +				if WorldRegistry.is_urban_walk_area(walk[walk.size() / 2]) if walk.size() > 1 else false:
@@ -986,6 +1016,18 @@ index 0000000..a04f9a3
 +		if not hits.is_empty():
 +			return "stands in %s" % str((hits[0]["collider"] as Node).get_path()).get_slice("/Districts/", 1).right(60)
 +		return ""
++
++	## At a kerb a car faces the way the nearest lane goes.
++	func with_the_traffic(pos: Vector3, yaw: float) -> bool:
++		var best := INF
++		var way := Vector2.ZERO
++		for line in ways:
++			for i in line.size() - 1:
++				var d := _flat(line[i], line[i + 1], pos)
++				if absf(line[i].y - pos.y) < 4.0 and d < best:
++					best = d
++					way = Vector2(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z).normalized()
++		return way.dot(Vector2(sin(yaw), cos(yaw))) > 0.9
 +
 +	## Metres from a point to the car's outline, 0 inside it.
 +	func _outside(local: Vector3) -> float:

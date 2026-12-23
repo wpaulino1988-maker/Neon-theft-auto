@@ -78,6 +78,7 @@ radio_audit	area	sound voice	Radio stations and their lines
 voice_npc_audit	area	voice	Voice chat is off until you turn it on
 weather_perf_audit	area	weather graphics	Rain and fog per graphics level
 weather_transition_audit	area	weather graphics	Weather changes gently
+surface_tone_audit	area	graphics roads	Roads, pavements and grass have their real brightness by day, dusk and night
 graphics_preset_audit	area	graphics	What each graphics level switches on
 visual_audit	area	graphics city cars police	One long run through the whole game: drive, shop, shoot, chase, race, save
 perf_audit	main	*	Memory and the city's size

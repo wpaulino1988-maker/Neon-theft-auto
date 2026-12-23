@@ -1,0 +1,2282 @@
+diff --git a/assets/props_world/boat_shop.glb.import b/assets/props_world/boat_shop.glb.import
+new file mode 100644
+index 0000000..8373612
+--- /dev/null
++++ b/assets/props_world/boat_shop.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://ce2h064d3h0yk"
++path="res://.godot/imported/boat_shop.glb-3c64ed46d379a78c4edb9dcbc5540d59.scn"
++
++[deps]
++
++source_file="res://assets/props_world/boat_shop.glb"
++dest_files=["res://.godot/imported/boat_shop.glb-3c64ed46d379a78c4edb9dcbc5540d59.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/props_world/boat_shop_far.glb.import b/assets/props_world/boat_shop_far.glb.import
+new file mode 100644
+index 0000000..f9fddf5
+--- /dev/null
++++ b/assets/props_world/boat_shop_far.glb.import
+@@ -0,0 +1,45 @@
++[remap]
++
++importer="scene"
++importer_version=1
++type="PackedScene"
++uid="uid://du7fha73ltsjg"
++path="res://.godot/imported/boat_shop_far.glb-887eb35ed034640a9499f97322dc6601.scn"
++
++[deps]
++
++source_file="res://assets/props_world/boat_shop_far.glb"
++dest_files=["res://.godot/imported/boat_shop_far.glb-887eb35ed034640a9499f97322dc6601.scn"]
++
++[params]
++
++nodes/root_type=""
++nodes/root_name=""
++nodes/root_script=null
++mesh_library/use_node_names_as_mesh_names=false
++array_mesh/deduplicate_surfaces=true
++nodes/apply_root_scale=true
++nodes/root_scale=1.0
++nodes/import_as_skeleton_bones=false
++nodes/use_name_suffixes=true
++nodes/use_node_type_suffixes=true
++meshes/ensure_tangents=true
++meshes/generate_lods=true
++meshes/create_shadow_meshes=true
++meshes/light_baking=1
++meshes/lightmap_texel_size=0.2
++meshes/force_disable_compression=false
++skins/use_named_skins=true
++animation/import=true
++animation/fps=30
++animation/trimming=false
++animation/remove_immutable_tracks=true
++animation/import_rest_as_RESET=false
++import_script/path=""
++materials/extract=0
++materials/extract_format=0
++materials/extract_path=""
++_subresources={}
++gltf/naming_version=2
++gltf/embedded_image_handling=1
++gltf/texture_map_mode=1
+diff --git a/assets/textures/boat_shop/boat_shop_signs.png.import b/assets/textures/boat_shop/boat_shop_signs.png.import
+new file mode 100644
+index 0000000..54e3914
+--- /dev/null
++++ b/assets/textures/boat_shop/boat_shop_signs.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://c2fkmfy18eku"
++path="res://.godot/imported/boat_shop_signs.png-69187b7701b6843b838b7550dd2db292.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/textures/boat_shop/boat_shop_signs.png"
++dest_files=["res://.godot/imported/boat_shop_signs.png-69187b7701b6843b838b7550dd2db292.ctex"]
++
++[params]
++
++compress/mode=2
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/core/ai/staff_manager.gd b/core/ai/staff_manager.gd
+index 6154e36..c7db0b6 100644
+--- a/core/ai/staff_manager.gd
++++ b/core/ai/staff_manager.gd
+@@ -17,6 +17,7 @@ const ROLE_MECHANIC := &"mechanic"
+ const ROLE_SERGEANT := &"desk_sergeant"
+ const ROLE_OFFICER := &"precinct_officer"
+ const ROLE_CLERK := &"counter_clerk"
++const ROLE_STEVE := &"boat_shop_keeper" # Just Steve at Knot My Boat, a woman of about 60 (Will, 2026-12-23)
+ const ROLE_DOCK_WORKER := &"dock_worker"
+ const ROLE_FISHER := &"fisherman"
+ 
+@@ -32,7 +33,7 @@ const LINE_RANGE_M := 20.0
+ ## Voice roles (docs/VOICE_NPC_CONTRACT.md) for each staff role.
+ const VOICE_ROLES := {
+ 	ROLE_CARGO: "cargo_contact", ROLE_MECHANIC: "mechanic", ROLE_SERGEANT: "desk_sergeant",
+-	ROLE_OFFICER: "precinct_officer", ROLE_CLERK: "store_clerk",
++	ROLE_OFFICER: "precinct_officer", ROLE_CLERK: "store_clerk", ROLE_STEVE: "store_clerk",
+ 	ROLE_DOCK_WORKER: "dock_worker", ROLE_FISHER: "fisherman",
+ }
+ 
+@@ -43,6 +44,7 @@ const LOOKS := {
+ 	ROLE_SERGEANT: {"kind": "guard_suit", "group": &"police_staff"},
+ 	ROLE_OFFICER: {"kind": "guard_suit", "group": &"police_staff"},
+ 	ROLE_CLERK: {"kind": "ubc", "shirt": 0xb3262e, "pants": 0x23232b, "female_chance": 0.5},
++	ROLE_STEVE: {"kind": "ubc", "shirt": 0x8d9a7c, "pants": 0x6b6350, "hat": 0xd8705c, "hair": 0xb9b4ac, "skins": [0x8d5524], "female_chance": 1.0},
+ 	ROLE_DOCK_WORKER: {"kind": "ubc", "shirt": 0xe8701c, "pants": 0x2a3550, "hat": 0xd9c21a, "female_chance": 0.25, "prop": "boxes"},
+ 	ROLE_FISHER: {"kind": "ubc", "shirt": 0x5d6b3a, "pants": 0x3b3a36, "hat": 0x2f4a5e, "female_chance": 0.3, "prop": "rod",
+ 		"base_motion": StaffMotions.LEAN},
+@@ -159,7 +161,7 @@ func build_posts() -> void:
+ 			_add_post(ROLE_MECHANIC, place, near.global_position if near != null else ppos, ppos)
+ 		elif cat == "shop" or cat == "gas":
+ 			var counter := _nearest_interactable(interactables, ppos, CLERK_ACTIONS, 25.0)
+-			_add_post(ROLE_CLERK, place, counter.global_position if counter != null else ppos, ppos)
++			_add_post(ROLE_STEVE if id == BoatShopModule.SHOP_ID else ROLE_CLERK, place, counter.global_position if counter != null else ppos, ppos)
+ 		elif cat == "police":
+ 			var desk := _nearest_interactable(interactables, ppos, ["precinct_desk"], 25.0)
+ 			_add_post(ROLE_SERGEANT, place, desk.global_position if desk != null else ppos, ppos)
+@@ -227,7 +229,7 @@ static func post_kind(p: Dictionary) -> StringName:
+ 	var role: StringName = p.get("role", &"")
+ 	if role == ROLE_MECHANIC:
+ 		return ShopHours.SPEED_SHOP
+-	if role == ROLE_CLERK:
++	if role == ROLE_CLERK or role == ROLE_STEVE:
+ 		return ShopHours.kind_for(str(p.get("shop_id", "")), "shop")
+ 	return ShopHours.ALWAYS
+ 
+@@ -262,7 +264,7 @@ func _add_post(role: StringName, place: String, want: Vector3, anchor: Vector3,
+ 		push_warning("StaffManager: no room for %s at %s" % [role, place])
+ 		return
+ 	var face := want - spot
+-	if role in [ROLE_FISHER, ROLE_DOCK_WORKER]:
++	if role in [ROLE_FISHER, ROLE_DOCK_WORKER, ROLE_STEVE]:
+ 		face = anchor - want
+ 	face.y = 0.0
+ 	var yaw := atan2(face.x, face.z) if face.length_squared() > 0.04 else randf() * TAU
+diff --git a/core/autoload/settings_manager.gd b/core/autoload/settings_manager.gd
+index 58341ac..f46c612 100644
+--- a/core/autoload/settings_manager.gd
++++ b/core/autoload/settings_manager.gd
+@@ -39,6 +39,7 @@ var module_combat: bool = true
+ var module_police: bool = true
+ var module_racing: bool = true
+ var module_flight_suit: bool = true
++var module_boat_shop: bool = true # Knot My Boat at the South Beach jetty
+ # Voice chat with NPCs runs a local AI on the CPU and needs a ~1.4 GB one-time download,
+ # so it is opt-in: off until the player turns it on and accepts the download.
+ var module_voice_npc: bool = false
+@@ -125,6 +126,7 @@ func to_dict() -> Dictionary:
+ 		"module_police": module_police,
+ 		"module_racing": module_racing,
+ 		"module_flight_suit": module_flight_suit,
++		"module_boat_shop": module_boat_shop,
+ 		"module_voice_npc": module_voice_npc,
+ 		"voice_models_download_accepted": voice_models_download_accepted,
+ 	}
+@@ -168,5 +170,6 @@ func apply_dict(pd: Dictionary) -> void:
+ 	module_police = GraphicsPresetRules.read_bool(pd, "module_police", module_police)
+ 	module_racing = GraphicsPresetRules.read_bool(pd, "module_racing", module_racing)
+ 	module_flight_suit = GraphicsPresetRules.read_bool(pd, "module_flight_suit", module_flight_suit)
++	module_boat_shop = GraphicsPresetRules.read_bool(pd, "module_boat_shop", module_boat_shop)
+ 	module_voice_npc = GraphicsPresetRules.read_bool(pd, "module_voice_npc", module_voice_npc)
+ 	voice_models_download_accepted = GraphicsPresetRules.read_bool(pd, "voice_models_download_accepted", voice_models_download_accepted)
+diff --git a/core/main.gd b/core/main.gd
+index 01b6b04..a7421fc 100644
+--- a/core/main.gd
++++ b/core/main.gd
+@@ -181,6 +181,7 @@ func _spawn_starter_fleet() -> void:
+ 	# they lie along the floating dock, starboard side in, so getting out lands on the dock.
+ 	var jetty := SouthBeachJetty.new()
+ 	(world if world != null else self).add_child(jetty)
++	HeroBoatShop.install(world if world != null else self, modules_root)
+ 	(world if world != null else self).add_child(EdgeScenery.new())
+ 	for i in SouthBeachJetty.BERTHS.size():
+ 		VehicleSpawner.spawn(vehicles_root, str(SouthBeachJetty.BERTHS[i][0]), SouthBeachJetty.berth_position(i), SouthBeachJetty.BERTH_YAW)
+diff --git a/core/player/player_controller.gd b/core/player/player_controller.gd
+index 1b1daf7..ebfd2f4 100644
+--- a/core/player/player_controller.gd
++++ b/core/player/player_controller.gd
+@@ -701,6 +701,22 @@ static func nearest_vehicle(from: Vector3) -> Node3D:
+ 			best = v
+ 	return best
+ 
++## Of everything in reach, the thing you stand nearest to. The engine gives them in no order, so at a
++## counter the till could win from the front and one press robbed the shop (Knot My Boat, 2026-12-23).
++static func nearest_interactable(hits: Array[Dictionary], from: Vector3) -> Interactable3D:
++	var best: Interactable3D = null
++	var best_d := INF
++	for h in hits:
++		var col := h.get("collider") as Interactable3D
++		if col == null or not col.enabled:
++			continue
++		var d := Vector2(col.global_position.x - from.x, col.global_position.z - from.z).length()
++		if d < best_d:
++			best_d = d
++			best = col
++	return best
++
++
+ func _scan_interactions() -> void:
+ 	_nearby_interactable = null
+ 	_nearby_vehicle = null
+@@ -718,15 +734,11 @@ func _scan_interactions() -> void:
+ 	if _foot_inter_q != null:
+ 		var space := get_world_3d().direct_space_state
+ 		_foot_inter_q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, 1.0, 0.0))
+-		var hits := space.intersect_shape(_foot_inter_q, 4)
+-		for h in hits:
+-			var col: Variant = h.get("collider")
+-			if col is Interactable3D and (col as Interactable3D).enabled:
+-				_nearby_interactable = col as Interactable3D
+-				var key_lbl: String = InputManager.action_label("interact")
+-				var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
+-				new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
+-				break
++		_nearby_interactable = nearest_interactable(space.intersect_shape(_foot_inter_q, 8), global_position)
++		if _nearby_interactable != null:
++			var key_lbl: String = InputManager.action_label("interact")
++			var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
++			new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
+ 
+ 	if new_prompt != _active_prompt:
+ 		_active_prompt = new_prompt
+diff --git a/core/world/interactable_3d.gd b/core/world/interactable_3d.gd
+index 15ad2d9..621f2d0 100644
+--- a/core/world/interactable_3d.gd
++++ b/core/world/interactable_3d.gd
+@@ -17,6 +17,7 @@ const ACT_ROB_REGISTER: StringName = &"rob_register"
+ const ACT_PIT_SERVICE: StringName = &"pit_service"
+ const ACT_GAS_PUMP: StringName = &"gas_pump"
+ const ACT_CAR_WASH: StringName = &"car_wash"
++const ACT_BOAT_SHOP: StringName = &"boat_shop" # Knot My Boat, handled by BoatShopModule
+ 
+ @export var prompt_text := "Interact"
+ @export var action_id := "generic"
+@@ -53,7 +54,7 @@ func can_interact(_actor: Node3D) -> bool:
+ 	return enabled
+ 
+ ## Actions that need someone at the counter: nothing happens while the place is closed.
+-const STAFFED_ACTIONS: Array[StringName] = [ACT_ROB_REGISTER, ACT_SHOP_BROWSE, ACT_DINER_EAT, ACT_PIT_SERVICE]
++const STAFFED_ACTIONS: Array[StringName] = [ACT_ROB_REGISTER, ACT_SHOP_BROWSE, ACT_DINER_EAT, ACT_PIT_SERVICE, ACT_BOAT_SHOP]
+ var _shop_kind: StringName = &""
+ 
+ func _closed_now() -> bool:
+diff --git a/modules/boat_shop/boat_shop_menu.gd b/modules/boat_shop/boat_shop_menu.gd
+new file mode 100644
+index 0000000..cd4404a
+--- /dev/null
++++ b/modules/boat_shop/boat_shop_menu.gd
+@@ -0,0 +1,122 @@
++class_name BoatShopMenu
++extends CanvasLayer
++## Just Steve's board: what's wrong with your boats and what it costs. Works like the other shop
++## menus (base theme, UiNav for the pad, Circle or Esc leaves).
++
++const MODAL := "boat_shop"
++
++var _shop: BoatShopModule = null
++var _panel: PanelContainer
++var _line: Label
++var _cash: Label
++var _list: VBoxContainer
++var _leave: Button
++
++
++func _ready() -> void:
++	layer = 26
++	visible = false
++	var root := Control.new()
++	root.set_anchors_preset(Control.PRESET_FULL_RECT)
++	var theme_res := load("res://core/ui/theme/base_theme.tres") as Theme
++	if theme_res != null:
++		root.theme = theme_res
++	add_child(root)
++	_panel = PanelContainer.new()
++	_panel.set_anchors_preset(Control.PRESET_CENTER)
++	_panel.offset_left = -380
++	_panel.offset_right = 380
++	_panel.offset_top = -210
++	_panel.offset_bottom = 210
++	root.add_child(_panel)
++	var margin := MarginContainer.new()
++	for side: String in ["left", "right", "top", "bottom"]:
++		margin.add_theme_constant_override("margin_" + side, 22)
++	_panel.add_child(margin)
++	var box := VBoxContainer.new()
++	box.add_theme_constant_override("separation", 12)
++	margin.add_child(box)
++	box.add_child(_label("KNOT MY BOAT", 30, Color(0.96, 0.50, 0.40)))
++	_line = _label("", 18, Color(0.93, 0.90, 0.82))
++	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++	box.add_child(_line)
++	_list = VBoxContainer.new()
++	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
++	_list.add_theme_constant_override("separation", 8)
++	box.add_child(_list)
++	_cash = _label("", 16, Color(0.62, 0.86, 0.78))
++	box.add_child(_cash)
++	_leave = Button.new()
++	_leave.text = "Leave"
++	if _leave.pressed.connect(close_shop) != OK:
++		push_warning("BoatShopMenu: failed to connect the leave button")
++	box.add_child(_leave)
++
++
++func _label(text: String, size_px: int, color: Color) -> Label:
++	var l := Label.new()
++	l.text = text
++	l.add_theme_font_size_override("font_size", size_px)
++	l.add_theme_color_override("font_color", color)
++	return l
++
++
++func open_shop(shop: BoatShopModule) -> void:
++	_shop = shop
++	visible = true
++	GameSession.open_modal(MODAL)
++	refresh(-1)
++
++
++func close_shop() -> void:
++	visible = false
++	GameSession.close_modal(MODAL)
++
++
++func _unhandled_input(event: InputEvent) -> void:
++	if visible and event.is_action_pressed("ui_cancel"):
++		close_shop()
++		get_viewport().set_input_as_handled()
++
++
++## Builds the rows again; the pad stays on the row it was on.
++func refresh(keep_row: int) -> void:
++	for c in _list.get_children():
++		_list.remove_child(c)
++		c.queue_free()
++	_line.text = "Steve: \"%s\"" % _shop.line
++	_cash.text = "Your cash: %s" % GameSession.format_money(GameSession.cash)
++	var rows := _shop.rows()
++	for i in rows.size():
++		_list.add_child(_row(rows[i], i))
++	UiNav.apply(_panel)
++	if keep_row >= 0 and keep_row < _list.get_child_count():
++		var again := _list.get_child(keep_row).get_node_or_null("Do") as Button
++		if again != null and not again.disabled:
++			again.grab_focus()
++
++
++func _row(row: Dictionary, i: int) -> Control:
++	var line := HBoxContainer.new()
++	line.add_theme_constant_override("separation", 14)
++	var who := _label(str(row["name"]), 18, Color(0.97, 0.95, 0.88))
++	who.custom_minimum_size = Vector2(190, 0)
++	line.add_child(who)
++	var state := _label(str(row["state"]), 16, Color(0.78, 0.80, 0.78))
++	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
++	line.add_child(state)
++	var action := str(row["action"])
++	if action != "":
++		var b := Button.new()
++		b.name = "Do"
++		b.custom_minimum_size = Vector2(210, 0)
++		b.text = "%s (%s)" % ["Fix it" if action == "fix" else "Bring it back", GameSession.format_money(int(row["price"]))]
++		if b.pressed.connect(_on_do.bind(row, i)) != OK:
++			push_warning("BoatShopMenu: failed to connect a row")
++		line.add_child(b)
++	return line
++
++
++func _on_do(row: Dictionary, i: int) -> void:
++	_shop.do_row(row)
++	refresh(i)
+diff --git a/modules/boat_shop/boat_shop_menu.gd.uid b/modules/boat_shop/boat_shop_menu.gd.uid
+new file mode 100644
+index 0000000..2ea4b03
+--- /dev/null
++++ b/modules/boat_shop/boat_shop_menu.gd.uid
+@@ -0,0 +1 @@
++uid://d3vqmrojedfsl
+diff --git a/modules/boat_shop/boat_shop_module.gd b/modules/boat_shop/boat_shop_module.gd
+new file mode 100644
+index 0000000..13016df
+--- /dev/null
++++ b/modules/boat_shop/boat_shop_module.gd
+@@ -0,0 +1,224 @@
++class_name BoatShopModule
++extends Node
++## What Just Steve does at Knot My Boat (see HeroBoatShop): fixes a boat that lies at the South
++## Beach jetty and fetches back the jetty's own boats when they're lost. She asks no questions, so
++## unlike the speed shops she serves you with the police on your tail.
++## Nothing runs until somebody talks to her. Off switch: SettingsManager.module_boat_shop.
++
++const SHOP_ID := "hero_boat_shop"
++const ACTION: StringName = &"boat_shop"
++const FIX_PRICE := 75 # Will can change both
++const FETCH_PRICE := 50
++const JETTY_REACH_M := 60.0 # she works on boats this close to the dock
++const AT_BERTH_M := 14.0 # nearer than this to its own berth a boat isn't lost
++const FETCHED_HEALTH := 0.5 # a boat raised from the sea bed comes back half fixed
++
++const HELLO: Array[String] = [
++	"What do you need the anchor for? No. Don't tell me.",
++	"Morning. Or evening. I don't ask.",
++	"If it floats, I fix it. If it doesn't, I fix it slower.",
++	"You look like somebody who lost a boat. They all do.",
++	"Bait's fresh. Well. Bait's bait.",
++]
++const HELLO_WANTED: Array[String] = [
++	"Sirens? I don't hear any sirens.",
++	"I haven't seen you. I'm not seeing you now.",
++]
++const SAY_FIXED: Array[String] = [
++	"Those were little round holes. I didn't ask.",
++	"Good as new. New was a while ago.",
++]
++const SAY_FETCHED: Array[String] = [
++	"Found it. Don't ask me where, I won't ask you why.",
++	"It was exactly where you left it. Under water.",
++]
++const SAY_BROKE := "I take cash. That isn't enough cash."
++const SAY_BLOCKED := "Something's lying in its spot. Move that first."
++const SAY_DRIVEN := "There's somebody sitting in it. Even I noticed that."
++
++var line := "" # what she said last
++## One entry per berth: {key, name, pos, boat}. The boat is the one that lay there at the start.
++var berths: Array[Dictionary] = []
++var _menu: BoatShopMenu = null
++var _vehicles_root: Node = null
++
++
++func _ready() -> void:
++	GameSession.register_module("boat_shop", self)
++	if GameSession.interaction_triggered.connect(_on_interaction) != OK:
++		push_warning("BoatShopModule: failed to connect interaction_triggered")
++	_menu = BoatShopMenu.new()
++	_menu.name = "BoatShopMenu"
++	add_child(_menu)
++	learn_berths.call_deferred()
++
++
++func _on_interaction(_actor: Node3D, _interactable: Node3D, action_id: StringName) -> void:
++	if action_id == ACTION:
++		open_shop()
++
++
++func open_shop() -> void:
++	var pol := GameSession.get_module("police")
++	var lines := HELLO_WANTED if pol != null and int(pol.get("wanted_stars")) > 0 else HELLO
++	line = lines[randi() % lines.size()]
++	_menu.open_shop(self)
++
++
++## Remembers which boat belongs to which berth: the one lying there when the game starts.
++func learn_berths() -> void:
++	berths.clear()
++	for i in SouthBeachJetty.BERTHS.size():
++		var key := str(SouthBeachJetty.BERTHS[i][0])
++		var pos := SouthBeachJetty.berth_position(i)
++		var boat := _nearest_boat(pos, AT_BERTH_M, key)
++		var shown := boat.display_name if boat != null else key.capitalize()
++		berths.append({"key": key, "name": shown, "pos": pos, "boat": boat})
++		if boat != null and _vehicles_root == null:
++			_vehicles_root = boat.get_parent()
++
++
++static func boat_key(b: WatercraftVehicle) -> String:
++	return b.model_id if b.model_id != "" else b.craft_kind
++
++
++func _boats() -> Array[WatercraftVehicle]:
++	var out: Array[WatercraftVehicle] = []
++	for v: Variant in WorldRegistry.active_vehicles:
++		if is_instance_valid(v) and v is WatercraftVehicle and not (v as Node).is_queued_for_deletion():
++			out.append(v as WatercraftVehicle)
++	return out
++
++
++func _nearest_boat(pos: Vector3, reach: float, key := "") -> WatercraftVehicle:
++	var best: WatercraftVehicle = null
++	var best_d := reach
++	for b in _boats():
++		var d := _flat(b.global_position, pos)
++		if d < best_d and (key == "" or boat_key(b) == key):
++			best_d = d
++			best = b
++	return best
++
++
++static func _flat(a: Vector3, b: Vector3) -> float:
++	return Vector2(a.x - b.x, a.z - b.z).length()
++
++
++static func jetty_middle() -> Vector3:
++	return Vector3(SouthBeachJetty.PIER_X, 0.0, SouthBeachJetty.DOCK_Z1)
++
++
++## The board in the shop: a row per jetty boat, then any other hurt boat lying at the jetty.
++## Each: {name, state, action: "" | "fix" | "fetch", price, boat, berth}
++func rows() -> Array[Dictionary]:
++	var out: Array[Dictionary] = []
++	var own: Array[WatercraftVehicle] = []
++	for i in berths.size():
++		var e := berths[i]
++		var boat := e["boat"] as WatercraftVehicle if is_instance_valid(e["boat"]) else null
++		var row := {"name": e["name"], "berth": i, "boat": boat, "action": "", "price": 0, "state": "At the dock, not a scratch"}
++		if boat == null or boat.is_queued_for_deletion():
++			row["boat"] = null
++			row["state"] = "At the bottom of the sea"
++			row["action"] = "fetch"
++		else:
++			own.append(boat)
++			var near := _flat(boat.global_position, jetty_middle()) <= JETTY_REACH_M
++			var hurt := boat.wrecked or boat.hp < boat.max_hp - 0.5
++			if near and hurt:
++				row["state"] = "Sunk at the dock" if boat.wrecked else "%d%% of a boat" % roundi(boat.hp / boat.max_hp * 100.0)
++				row["action"] = "fix"
++			elif near and _flat(boat.global_position, e["pos"]) > AT_BERTH_M:
++				row["state"] = "Tied up a bit further along"
++			elif not near:
++				row["state"] = "Wrecked, %s" % _far(boat) if boat.wrecked else "Left %s" % _far(boat)
++				row["action"] = "fetch"
++		row["price"] = _price(row["action"])
++		out.append(row)
++	for b in _boats():
++		if not b in own and _flat(b.global_position, jetty_middle()) <= JETTY_REACH_M and (b.wrecked or b.hp < b.max_hp - 0.5):
++			out.append({"name": b.display_name, "berth": -1, "boat": b, "action": "fix", "price": _price("fix"), "state": "Sunk at the dock" if b.wrecked else "%d%% of a boat" % roundi(b.hp / b.max_hp * 100.0)})
++	return out
++
++
++func _far(b: WatercraftVehicle) -> String:
++	var d := _flat(b.global_position, jetty_middle())
++	return "%d m away" % (roundi(d / 10.0) * 10) if d < 1000.0 else "%.1f km away" % (d / 1000.0)
++
++
++func _price(action: String) -> int:
++	if action == "":
++		return 0
++	var base := FIX_PRICE if action == "fix" else FETCH_PRICE
++	var voice := GameSession.get_module("voice_npc")
++	if voice == null or not voice.has_method("get_negotiated_discount_mult"):
++		return base
++	return int(round(float(base) * float(voice.call("get_negotiated_discount_mult", SHOP_ID))))
++
++
++## Does what a row offers. True when it's done and paid; money moves only then.
++func do_row(row: Dictionary) -> bool:
++	match str(row.get("action", "")):
++		"fix":
++			return _fix(row["boat"])
++		"fetch":
++			return _fetch(int(row["berth"]))
++	return false
++
++
++func _fix(boat: Variant) -> bool:
++	if not is_instance_valid(boat):
++		return false
++	if not _pay(_price("fix")):
++		return false
++	(boat as WatercraftVehicle).repair_full()
++	line = SAY_FIXED[randi() % SAY_FIXED.size()]
++	return true
++
++
++func _fetch(i: int) -> bool:
++	if i < 0 or i >= berths.size():
++		return false
++	var e := berths[i]
++	var boat := e["boat"] as WatercraftVehicle if is_instance_valid(e["boat"]) else null
++	if boat != null and boat.driver != null:
++		line = SAY_DRIVEN
++		return false
++	if not _berth_free(i, boat):
++		line = SAY_BLOCKED
++		return false
++	if not _pay(_price("fetch")):
++		return false
++	var health := boat.hp / boat.max_hp if boat != null and not boat.wrecked else FETCHED_HEALTH
++	if boat != null:
++		boat.queue_free()
++	var root := _vehicles_root if is_instance_valid(_vehicles_root) else get_parent()
++	var fresh := VehicleSpawner.spawn(root, str(e["key"]), e["pos"], SouthBeachJetty.BERTH_YAW) as WatercraftVehicle
++	e["boat"] = fresh
++	if fresh != null and health < 0.999:
++		fresh.take_damage(fresh.max_hp * (1.0 - health))
++	line = SAY_FETCHED[randi() % SAY_FETCHED.size()]
++	return true
++
++
++## Nothing in the berth: no other boat, no swimmer.
++func _berth_free(i: int, own: WatercraftVehicle) -> bool:
++	var b: Array = SouthBeachJetty.BERTHS[i]
++	var box := BoxShape3D.new()
++	box.size = Vector3(float(b[3]) * 2.0 + 0.3, 3.0, float(b[2]) * 2.0 + 0.3)
++	var q := PhysicsShapeQueryParameters3D.new()
++	q.shape = box
++	q.transform = Transform3D(Basis(Vector3.UP, SouthBeachJetty.BERTH_YAW), (berths[i]["pos"] as Vector3) + Vector3.UP * 0.6)
++	q.collision_mask = PhysicsLayers.VEHICLE | PhysicsLayers.PLAYER | PhysicsLayers.NPC
++	if own != null:
++		q.exclude = [own.get_rid()]
++	return get_viewport().world_3d.direct_space_state.intersect_shape(q, 1).is_empty()
++
++
++func _pay(price: int) -> bool:
++	if GameSession.spend_cash(price):
++		AudioManager.play_sfx("coin", -2.0, 1.0)
++		return true
++	line = SAY_BROKE
++	return false
+diff --git a/modules/boat_shop/boat_shop_module.gd.uid b/modules/boat_shop/boat_shop_module.gd.uid
+new file mode 100644
+index 0000000..7d533b3
+--- /dev/null
++++ b/modules/boat_shop/boat_shop_module.gd.uid
+@@ -0,0 +1 @@
++uid://dfvngrdu8jquo
+diff --git a/modules/voice_npc/voice_intent_rules.gd b/modules/voice_npc/voice_intent_rules.gd
+index 106d1e3..adb79e5 100644
+--- a/modules/voice_npc/voice_intent_rules.gd
++++ b/modules/voice_npc/voice_intent_rules.gd
+@@ -26,7 +26,7 @@ static func compute_allowed_intents(mod: VoiceNpcModule) -> PackedStringArray:
+ 
+ ## Shops that charge money. Clerks elsewhere (diners, gas, pit stops) have nothing to discount,
+ ## so they never promise one.
+-const PRICED_SHOPS: Array[String] = ["speed_shop_", "hero_gun_store_"]
++const PRICED_SHOPS: Array[String] = ["speed_shop_", "hero_gun_store_", "hero_boat_shop"]
+ 
+ static func sells_goods(shop_id: String) -> bool:
+ 	return PRICED_SHOPS.any(func(p: String) -> bool: return shop_id.begins_with(p))
+diff --git a/prefabs/buildings/hero_boat_shop.gd b/prefabs/buildings/hero_boat_shop.gd
+new file mode 100644
+index 0000000..2cc07cc
+--- /dev/null
++++ b/prefabs/buildings/hero_boat_shop.gd
+@@ -0,0 +1,300 @@
++@tool
++class_name HeroBoatShop
++extends HeroBuildingBase
++## Knot My Boat ("Bait, tackle, no questions asked."): the bait shack on the sand beside the South
++## Beach jetty (Will, 2026-12-23: "we need to make a shop where boats are", his name for it). Run by
++## Just Steve. Will made nothing of it by hand: tools/models/make_boat_shop.py makes the model.
++##
++## Everything here is in the building's own metres: front towards +Z, the deck's top at DECK_TOP. The
++## model isn't in Git; without it plain boxes of the same size stand in, so tests run anywhere.
++## One draw per kind of surface: at most 6 up close, 4 from afar.
++
++const WORLD_POS := Vector3(464.0, 0.70, 702.0) # on the sand, west of the pier, clear of road and berths
++const WORLD_YAW := PI # the front looks at the coastal road
++const GROUP := &"boat_shop"
++
++const NEAR_GLB := "res://assets/props_world/boat_shop.glb"
++const FAR_GLB := "res://assets/props_world/boat_shop_far.glb"
++const SIGNS_PNG := "res://assets/textures/boat_shop/boat_shop_signs.png"
++const WOOD := "res://assets/textures/landmarks/wood_weathered_"
++
++const NEAR_M := 55.0 # the near model gives way to the far one
++const NEAR_M_LOW := 25.0
++const FAR_M := 420.0
++const GOODS_M := 30.0
++const ROOM_DAY := 1.2
++const ROOM_NIGHT := 4.0
++const NIGHT_LIGHT_M := 70.0 # the porch lamp is off beyond this
++
++const DECK_TOP := 0.30
++const DECK := Rect2(-8.0, -5.0, 13.1, 11.4) # x, z
++const HX := 4.5
++const HZ := 3.5
++const WALL_H := 3.0
++const WALL_T := 0.16
++## Openings as [from, to, sill, head] along each wall.
++const DOOR := [-1.25, 1.25, 0.0, 2.45]
++const HATCH := [-3.75, -2.0, 1.05, 2.15]
++const PORTHOLE := [2.25, 3.35, 1.05, 2.15]
++const SIDE_DOOR := [-0.6, 1.2, 0.0, 2.4]
++const SEA_WINDOW := [-2.6, 1.6, 0.95, 2.3]
++const STEVE := Vector3(-1.9, DECK_TOP, -2.45) # behind her counter
++const COUNTER_FRONT := Vector3(-1.9, DECK_TOP + 1.0, -0.55)
++const AT_HATCH := Vector3(-2.88, DECK_TOP + 1.0, 4.3)
++
++var _porch_light: OmniLight3D = null
++var _goods: Array[GeometryInstance3D] = []
++var model_loaded := false
++
++
++func _init() -> void:
++	building_name = "Knot My Boat"
++	poi_id = "hero_boat_shop"
++	poi_category = "shop"
++	poi_color = Color(0.55, 0.86, 0.78)
++
++
++func _ready() -> void:
++	add_to_group(GROUP)
++	super._ready()
++
++
++## Puts the shop and its service in the game, or nothing at all when it's switched off.
++static func install(world: Node, modules_root: Node) -> HeroBoatShop:
++	if not SettingsManager.module_boat_shop:
++		return null
++	var shop := HeroBoatShop.new()
++	shop.name = "KnotMyBoat"
++	shop.position = WORLD_POS
++	shop.rotation.y = WORLD_YAW
++	world.add_child(shop)
++	if modules_root != null and modules_root.get_node_or_null("BoatShopModule") == null:
++		var service := BoatShopModule.new()
++		service.name = "BoatShopModule"
++		modules_root.add_child(service)
++	return shop
++
++
++## Our draws are already one per surface, so there is nothing to merge.
++func _merge_static_meshes_enabled() -> bool:
++	return false
++
++
++func _build_structure(root: Node3D) -> void:
++	_goods.clear()
++	_build_solids(root)
++	model_loaded = _build_model(root)
++	if not model_loaded:
++		_build_stand_in(root)
++	_add_interior_light(root, Vector3(0.0, DECK_TOP + 2.35, -0.3), Color(1.0, 0.84, 0.58), ROOM_DAY, 7.5)
++	_porch_light = OmniLight3D.new()
++	_porch_light.name = "PorchLight"
++	_porch_light.position = Vector3(0.0, DECK_TOP + 2.1, HZ + 2.9)
++	_porch_light.light_color = Color(1.0, 0.80, 0.52)
++	_porch_light.light_energy = 2.6
++	_porch_light.omni_range = 9.0
++	_porch_light.shadow_enabled = false
++	_porch_light.visible = false
++	root.add_child(_porch_light)
++	_counter(root, "ShopCounter", COUNTER_FRONT, 1.7)
++	_counter(root, "ShopHatch", AT_HATCH, 1.5)
++	var till := Interactable3D.new()
++	till.name = "Interact_rob_register"
++	till.prompt_text = "Rob the Till"
++	till.action_id = "rob_register"
++	till.trigger_radius = 1.0
++	till.position = STEVE + Vector3.UP
++	root.add_child(till)
++
++
++func _counter(root: Node3D, node_name: String, pos: Vector3, radius: float) -> void:
++	var inter := Interactable3D.new()
++	inter.name = node_name
++	inter.prompt_text = "Talk to Just Steve"
++	inter.action_id = "boat_shop"
++	inter.trigger_radius = radius
++	inter.position = pos
++	root.add_child(inter)
++
++
++# --- What you bump into ----------------------------------------------------------------------
++
++func _solid(root: Node3D, size: Vector3, at: Vector3, rot_deg := Vector3.ZERO) -> void:
++	var body := Build.static_box_body(size, at, PhysicsLayers.STATIC)
++	body.rotation_degrees = rot_deg
++	body.add_to_group(GROUP)
++	root.add_child(body)
++
++
++func _build_solids(root: Node3D) -> void:
++	var dc := DECK.get_center()
++	_solid(root, Vector3(DECK.size.x, 0.5, DECK.size.y), Vector3(dc.x, DECK_TOP - 0.25, dc.y))
++	# The ramp reaches 0.35 m into the sand, so there's no lip where the beach is uneven.
++	var run := 1.95
++	var drop := 0.35
++	var slope := atan2(drop, run)
++	_solid(root, Vector3(3.2, 0.2, Vector2(run, drop).length()),
++		Vector3(0.0, DECK_TOP - drop * 0.5 - 0.1 * cos(slope), DECK.end.y + run * 0.5 - 0.1 * sin(slope)), Vector3(rad_to_deg(slope), 0.0, 0.0))
++	_wall(root, Vector3(0.0, DECK_TOP, HZ), 0.0, HX, [DOOR, HATCH, PORTHOLE])
++	_wall(root, Vector3(0.0, DECK_TOP, -HZ), PI, HX, [SEA_WINDOW])
++	_wall(root, Vector3(-HX, DECK_TOP, 0.0), -PI * 0.5, HZ, [SIDE_DOOR])
++	_wall(root, Vector3(HX, DECK_TOP, 0.0), PI * 0.5, HZ, [])
++	# Glass stops a body, not a look.
++	_solid(root, Vector3(4.2, 1.35, 0.06), Vector3(0.5, DECK_TOP + 1.62, -HZ))
++	_solid(root, Vector3(1.1, 1.1, 0.06), Vector3(2.8, DECK_TOP + 1.6, HZ))
++	_solid(root, Vector3(9.7, 0.16, 7.9), Vector3(0.0, DECK_TOP + WALL_H + 0.14, -0.15), Vector3(-4.6, 0.0, 0.0))
++	_solid(root, Vector3(9.4, 1.95, 0.2), Vector3(0.0, DECK_TOP + 3.6, HZ + 0.13)) # stepped front
++	_solid(root, Vector3(4.7, 0.75, 1.5), Vector3(0.15, DECK_TOP + 5.2, HZ + 0.02), Vector3(0.0, -7.0, 6.5)) # the boat up there
++	_solid(root, Vector3(9.3, 0.08, 2.5), Vector3(0.0, DECK_TOP + 2.42, HZ + 1.42), Vector3(7.5, 0.0, 0.0))
++	for x: float in [-4.4, -1.75, 1.75, 4.4]:
++		_solid(root, Vector3(0.14, 2.3, 0.14), Vector3(x, DECK_TOP + 1.15, HZ + 2.45))
++	# Rope rail along the sea side and the side away from the pier.
++	_solid(root, Vector3(DECK.size.x, 1.05, 0.12), Vector3(dc.x, DECK_TOP + 0.52, DECK.position.y + 0.15))
++	_solid(root, Vector3(0.12, 1.05, DECK.size.y), Vector3(DECK.end.x - 0.15, DECK_TOP + 0.52, dc.y))
++	# Things that stand about: tanks, ice, traps, motor, bench, rods, blackboard, kayaks.
++	_solid(root, Vector3(2.4, 0.7, 1.2), Vector3(-6.6, DECK_TOP + 0.35, -4.0))
++	_solid(root, Vector3(0.79, 0.92, 1.54), Vector3(-5.25, DECK_TOP + 0.46, 2.6))
++	_solid(root, Vector3(1.9, 1.05, 1.5), Vector3(-6.9, DECK_TOP + 0.52, 4.3))
++	_solid(root, Vector3(0.6, 1.3, 0.8), Vector3(-7.35, DECK_TOP + 0.65, 0.6))
++	_solid(root, Vector3(1.7, 0.48, 0.5), Vector3(3.0, DECK_TOP + 0.24, HZ + 0.48))
++	_solid(root, Vector3(0.56, 0.7, 0.56), Vector3(-1.62, DECK_TOP + 0.35, HZ + 1.15))
++	_solid(root, Vector3(0.7, 1.0, 0.45), Vector3(1.9, DECK_TOP + 0.5, HZ + 2.75))
++	_solid(root, Vector3(0.45, 1.8, 3.4), Vector3(HX + 0.42, DECK_TOP + 0.9, -0.2))
++	# Inside: counter, table, shelves, rods, fridge.
++	_solid(root, Vector3(3.4, 1.05, 0.75), Vector3(-1.9, DECK_TOP + 0.52, -1.55))
++	_solid(root, Vector3(1.95, 0.8, 1.05), Vector3(1.6, DECK_TOP + 0.4, 0.15))
++	_solid(root, Vector3(3.6, 0.95, 0.4), Vector3(0.9 + 0.15, DECK_TOP + 0.47, -HZ + 0.3))
++	_solid(root, Vector3(0.3, 2.2, 3.7), Vector3(HX - 0.2, DECK_TOP + 1.1, -0.6))
++	_solid(root, Vector3(0.95, 1.9, 0.6), Vector3(3.75 - 0.05, DECK_TOP + 0.95, -2.85))
++
++
++## A wall with openings: solid beside, under and over each.
++func _wall(root: Node3D, foot: Vector3, yaw: float, half: float, holes: Array) -> void:
++	var b := Basis(Vector3.UP, yaw)
++	var x := -half
++	var sorted := holes.duplicate()
++	sorted.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
++	for h: Array in sorted:
++		_wall_piece(root, foot, b, yaw, x, float(h[0]), 0.0, WALL_H)
++		_wall_piece(root, foot, b, yaw, float(h[0]), float(h[1]), 0.0, float(h[2]))
++		_wall_piece(root, foot, b, yaw, float(h[0]), float(h[1]), float(h[3]), WALL_H)
++		x = float(h[1])
++	_wall_piece(root, foot, b, yaw, x, half, 0.0, WALL_H)
++
++
++func _wall_piece(root: Node3D, foot: Vector3, b: Basis, yaw: float, x0: float, x1: float, y0: float, y1: float) -> void:
++	if x1 - x0 < 0.05 or y1 - y0 < 0.05:
++		return
++	_solid(root, Vector3(x1 - x0, y1 - y0, WALL_T), foot + b * Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, 0.0), Vector3(0.0, rad_to_deg(yaw), 0.0))
++
++
++# --- What you see ----------------------------------------------------------------------------
++
++func _is_low() -> bool:
++	return Build._is_low_quality()
++
++
++func _build_model(root: Node3D) -> bool:
++	if not ResourceLoader.exists(NEAR_GLB) or not ResourceLoader.exists(FAR_GLB):
++		return false
++	var near := _instance(NEAR_GLB)
++	var far := _instance(FAR_GLB)
++	if near == null or far == null:
++		return false
++	var low := _is_low()
++	var split := NEAR_M_LOW if low else NEAR_M
++	var mats := _materials(low)
++	for part in _parts(near):
++		if part.name == "Goods":
++			if low:
++				part.queue_free()
++				continue
++			_goods.append(part)
++		_dress(part, mats, 0.0, minf(split, GOODS_M) if part.name == "Goods" else split)
++		if part.name in [&"Glass", &"Sign", &"Goods"]:
++			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	for part in _parts(far):
++		_dress(part, mats, split, FAR_M)
++		if part.name == "Sign":
++			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	root.add_child(near)
++	root.add_child(far)
++	return true
++
++
++func _instance(path: String) -> Node3D:
++	var scene := load(path) as PackedScene
++	return scene.instantiate() as Node3D if scene != null else null
++
++
++func _parts(model: Node3D) -> Array[MeshInstance3D]:
++	var out: Array[MeshInstance3D] = []
++	for n in model.find_children("*", "MeshInstance3D", true, false):
++		out.append(n as MeshInstance3D)
++	return out
++
++
++## Every part measures its distance from the same box, so near and far change over together.
++func _dress(part: MeshInstance3D, mats: Dictionary, from_m: float, to_m: float) -> void:
++	part.material_override = mats.get(String(part.name).get_slice("_", 0), null)
++	part.custom_aabb = AABB(Vector3(-8.2, -1.2, -5.2), Vector3(13.6, 8.0, 13.6))
++	part.visibility_range_begin = from_m
++	part.visibility_range_end = to_m
++
++
++func _materials(low: bool) -> Dictionary:
++	var wood := ShaderMaterial.new()
++	wood.shader = load("res://shaders/boat_shop_wood.gdshader")
++	for slot: Array in [["wood_albedo", "albedo.png"], ["wood_rough", "roughness.png"], ["wood_normal", "normal.png"]]:
++		if low and slot[0] == "wood_normal":
++			continue
++		wood.set_shader_parameter(slot[0], Build._load_tex(WOOD + str(slot[1])))
++	wood.set_shader_parameter("detail", not low)
++	var tin := wood.duplicate() as ShaderMaterial
++	tin.set_shader_parameter("tin", true)
++	var goods := ShaderMaterial.new()
++	goods.shader = load("res://shaders/boat_shop_goods.gdshader")
++	var sign_mat := ShaderMaterial.new()
++	sign_mat.shader = load("res://shaders/boat_shop_sign.gdshader")
++	sign_mat.set_shader_parameter("board", Build._load_tex(SIGNS_PNG))
++	var glass := ShaderMaterial.new()
++	glass.shader = load("res://shaders/boat_shop_glass.gdshader")
++	return {"Wood": wood, "Tin": tin, "Plain": goods, "Goods": goods, "Sign": sign_mat, "Glass": glass}
++
++
++## Boxes of the same size, for a computer without the model.
++func _build_stand_in(root: Node3D) -> void:
++	var mint := Build.matte(Color(0.58, 0.80, 0.73), 0.7)
++	var bare := Build.landmark_mat("wood", Color(0.52, 0.44, 0.34), 0.9)
++	var coral := Build.matte(Color(0.90, 0.46, 0.38), 0.7)
++	var dc := DECK.get_center()
++	Build.put_box(root, Vector3(DECK.size.x, 0.2, DECK.size.y), Vector3(dc.x, DECK_TOP - 0.1, dc.y), bare)
++	Build.put_box(root, Vector3(3.2, 0.06, 2.0), Vector3(0.0, DECK_TOP - 0.2, DECK.end.y + 0.95), bare).rotation.x = 0.18
++	for side: Array in [[Vector3(0.0, 0.0, -HZ), 0.0, HX * 2.0], [Vector3(HX, 0.0, 0.0), PI * 0.5, HZ * 2.0]]:
++		Build.put_box(root, Vector3(float(side[2]), WALL_H, 0.12), side[0] + Vector3.UP * (DECK_TOP + WALL_H * 0.5), mint).rotation.y = float(side[1])
++	for x: float in [-2.9, 2.9]:
++		Build.put_box(root, Vector3(3.2, WALL_H, 0.12), Vector3(x, DECK_TOP + WALL_H * 0.5, HZ), mint)
++	Build.put_box(root, Vector3(9.7, 0.12, 7.9), Vector3(0.0, DECK_TOP + WALL_H + 0.14, -0.15), bare)
++	Build.put_box(root, Vector3(9.4, 1.95, 0.14), Vector3(0.0, DECK_TOP + 3.6, HZ + 0.13), mint)
++	Build.put_box(root, Vector3(9.3, 0.08, 2.5), Vector3(0.0, DECK_TOP + 2.42, HZ + 1.42), coral)
++	Build.put_box(root, Vector3(3.4, 1.05, 0.75), Vector3(-1.9, DECK_TOP + 0.52, -1.55), coral)
++	Build.put_box(root, Vector3(4.6, 0.7, 1.4), Vector3(0.15, DECK_TOP + 5.2, HZ), bare)
++	_add_sign(root, "KNOT MY BOAT", Vector3(0.0, DECK_TOP + 3.6, HZ + 0.3), 0.0, Color(0.95, 0.45, 0.36), 0.024)
++
++
++# --- Night -----------------------------------------------------------------------------------
++
++## The base class asks every half second: the lamps follow dusk, and the porch lamp never burns far away.
++func _update_interior_lights(focus: Vector3) -> void:
++	super._update_interior_lights(focus)
++	var sky := get_tree().get_first_node_in_group(&"world_atmosphere")
++	set_night(float(sky.call("get_world_night")) if sky != null and sky.has_method("get_world_night") else 0.0,
++		global_position.distance_squared_to(focus) < NIGHT_LIGHT_M * NIGHT_LIGHT_M)
++
++
++func set_night(night: float, near: bool) -> void:
++	for l in _interior_lights:
++		if is_instance_valid(l):
++			l.light_energy = lerpf(ROOM_DAY, ROOM_NIGHT, night)
++	if _porch_light != null and is_instance_valid(_porch_light):
++		_porch_light.visible = near and night > 0.45 and not _is_low()
+diff --git a/prefabs/buildings/hero_boat_shop.gd.uid b/prefabs/buildings/hero_boat_shop.gd.uid
+new file mode 100644
+index 0000000..cad290a
+--- /dev/null
++++ b/prefabs/buildings/hero_boat_shop.gd.uid
+@@ -0,0 +1 @@
++uid://nvg6v745s1a4
+diff --git a/shaders/boat_shop_glass.gdshader b/shaders/boat_shop_glass.gdshader
+new file mode 100644
+index 0000000..63aa941
+--- /dev/null
++++ b/shaders/boat_shop_glass.gdshader
+@@ -0,0 +1,12 @@
++shader_type spatial;
++render_mode cull_disabled, depth_draw_never;
++// Window panes, and the fly screens in the doors (UV above 5).
++
++void fragment() {
++	bool screen = UV.x > 5.0;
++	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
++	ALBEDO = screen ? vec3(0.05, 0.055, 0.05) : vec3(0.10, 0.16, 0.17);
++	ROUGHNESS = screen ? 0.9 : 0.06;
++	SPECULAR = screen ? 0.1 : 0.6;
++	ALPHA = screen ? 0.42 : 0.16 + 0.5 * rim;
++}
+diff --git a/shaders/boat_shop_glass.gdshader.uid b/shaders/boat_shop_glass.gdshader.uid
+new file mode 100644
+index 0000000..b7a702e
+--- /dev/null
++++ b/shaders/boat_shop_glass.gdshader.uid
+@@ -0,0 +1 @@
++uid://b64hx8qnt6xen
+diff --git a/shaders/boat_shop_goods.gdshader b/shaders/boat_shop_goods.gdshader
+new file mode 100644
+index 0000000..182984e
+--- /dev/null
++++ b/shaders/boat_shop_goods.gdshader
+@@ -0,0 +1,19 @@
++shader_type spatial;
++// Rope, floats, plastic, metal and bulbs of Knot My Boat in one draw: COLOR.rgb is the colour (sRGB),
++// UV.x roughness, UV.y metallic. COLOR.a below 1 is a lamp that comes on at night.
++global uniform float world_night;
++uniform float lamp_energy = 7.0;
++
++varying vec3 tint;
++
++void vertex() {
++	tint = pow(COLOR.rgb, vec3(2.2));
++}
++
++void fragment() {
++	ALBEDO = tint;
++	ROUGHNESS = UV.x;
++	METALLIC = UV.y;
++	SPECULAR = 0.4;
++	EMISSION = tint * (1.0 - COLOR.a) * mix(0.12, lamp_energy, world_night);
++}
+diff --git a/shaders/boat_shop_goods.gdshader.uid b/shaders/boat_shop_goods.gdshader.uid
+new file mode 100644
+index 0000000..ece03a2
+--- /dev/null
++++ b/shaders/boat_shop_goods.gdshader.uid
+@@ -0,0 +1 @@
++uid://b7w17b2gw4isw
+diff --git a/shaders/boat_shop_sign.gdshader b/shaders/boat_shop_sign.gdshader
+new file mode 100644
+index 0000000..fd2118d
+--- /dev/null
++++ b/shaders/boat_shop_sign.gdshader
+@@ -0,0 +1,16 @@
++shader_type spatial;
++// Boards with writing. Alpha 1 is paint, 0.5 a neon tube that comes on at night (as on the shop boards).
++uniform sampler2D board : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
++uniform float tube_energy = 4.5;
++uniform float lit = 0.45; // the board's own little lamps, so it reads from the road at night
++global uniform float world_night;
++
++void fragment() {
++	vec4 c = texture(board, UV);
++	float tube = clamp((1.0 - c.a) * 2.0, 0.0, 1.0);
++	ALBEDO = c.rgb * mix(1.0, 0.6, tube);
++	ROUGHNESS = 0.7;
++	// A lit tube is far more colourful than its glass by day.
++	vec3 gas = max(mix(vec3(dot(c.rgb, vec3(0.333))), c.rgb, 2.6), vec3(0.0));
++	EMISSION = world_night * (c.rgb * lit + gas * tube * tube_energy);
++}
+diff --git a/shaders/boat_shop_sign.gdshader.uid b/shaders/boat_shop_sign.gdshader.uid
+new file mode 100644
+index 0000000..42317bd
+--- /dev/null
++++ b/shaders/boat_shop_sign.gdshader.uid
+@@ -0,0 +1 @@
++uid://cc8cmj8xocvko
+diff --git a/shaders/boat_shop_wood.gdshader b/shaders/boat_shop_wood.gdshader
+new file mode 100644
+index 0000000..1e584dd
+--- /dev/null
++++ b/shaders/boat_shop_wood.gdshader
+@@ -0,0 +1,55 @@
++shader_type spatial;
++render_mode cull_back;
++// Painted boards and tin of Knot My Boat. The mesh carries the paint: COLOR.rgb is the paint (sRGB),
++// COLOR.a how much of it is left (0 is bare wood). Uses the game's own wood photo, no new pictures.
++
++uniform sampler2D wood_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
++uniform sampler2D wood_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
++uniform sampler2D wood_rough : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
++uniform bool tin = false;
++uniform bool detail = true; // off on Low: no relief picture
++global uniform float world_night;
++
++varying vec3 paint;
++
++void vertex() {
++	paint = pow(COLOR.rgb, vec3(2.2));
++}
++
++float hash(vec2 p) {
++	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
++}
++
++float blot(vec2 p) {
++	vec2 i = floor(p);
++	vec2 f = fract(p);
++	f = f * f * (3.0 - 2.0 * f);
++	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
++}
++
++void fragment() {
++	// The photo is dark (its middle tone is 0.048), so only its grain is used and the mesh gives the colour.
++	float grain = dot(texture(wood_albedo, UV).rgb, vec3(0.35, 0.45, 0.2)) / 0.048;
++	float left = COLOR.a;
++	if (tin) {
++		float worn = blot(UV * vec2(5.0, 2.2)) * 0.62 + blot(UV * 23.0) * 0.38;
++		float rust = smoothstep(-0.06, 0.12, worn - 0.34 - left * 0.52);
++		vec3 rusty = mix(vec3(0.15, 0.052, 0.020), vec3(0.34, 0.14, 0.05), blot(UV * 41.0));
++		ALBEDO = mix(paint * (0.90 + 0.10 * grain), rusty, rust);
++		ROUGHNESS = mix(0.46, 0.92, rust);
++		METALLIC = mix(0.30, 0.0, max(rust, left));
++	} else {
++		// Chips run along the board, and the raised grain loses its paint first.
++		float chip = blot(UV * vec2(38.0, 5.0)) * 0.58 + blot(UV * vec2(120.0, 17.0)) * 0.42 + (1.0 - grain) * 0.10;
++		float hold = smoothstep(-0.03, 0.05, left * 0.98 - chip) * step(0.02, left);
++		vec3 bare = (left < 0.3 ? paint * 0.62 : vec3(0.23, 0.195, 0.16)) * (0.35 + 0.65 * grain);
++		vec3 coat = paint * (0.84 + 0.16 * grain);
++		ALBEDO = mix(bare, coat, hold);
++		ROUGHNESS = mix(texture(wood_rough, UV).r, 0.60, hold * 0.8);
++		if (detail) {
++			NORMAL_MAP = texture(wood_normal, UV).rgb;
++			NORMAL_MAP_DEPTH = mix(0.9, 0.5, hold);
++		}
++	}
++	SPECULAR = 0.35;
++}
+diff --git a/shaders/boat_shop_wood.gdshader.uid b/shaders/boat_shop_wood.gdshader.uid
+new file mode 100644
+index 0000000..f3bf7be
+--- /dev/null
++++ b/shaders/boat_shop_wood.gdshader.uid
+@@ -0,0 +1 @@
++uid://vu3236xs2i3r
+diff --git a/tests/audits.tsv b/tests/audits.tsv
+index 6b83464..2f8f342 100644
+--- a/tests/audits.tsv
++++ b/tests/audits.tsv
+@@ -4,6 +4,7 @@ compile_audit	always	*	Every script and scene loads
+ systems_audit	always	*	The game starts with modules on or off; getting in and out of all five kinds of vehicle
+ boat_board_audit	area	boats	You can board a boat from where you really stand on the dock
+ boat_feel_audit	area	boats	Boats turn, lift their bow and ride waves like boats
++boat_shop_audit	area	boats city	Knot My Boat: you can walk in, Steve is there, fixing and fetching boats costs what the board says
+ dock_audit	area	boats	Holding Square docks the boat without hitting the dock
+ water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far out
+ edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill
+diff --git a/tests/boat_shop_audit.gd b/tests/boat_shop_audit.gd
+new file mode 100644
+index 0000000..767c825
+--- /dev/null
++++ b/tests/boat_shop_audit.gd
+@@ -0,0 +1,299 @@
++extends Node3D
++## Knot My Boat in the real world, without the drawn city's art: the shop stands clear of the road,
++## the jetty and the boats; you can walk from the road up the ramp to the counter, to the hatch, out
++## of the side door and behind the till; Just Steve is at her counter in opening hours and only then;
++## fixing and fetching boats costs what the board says, only when it's done, and never drops a boat on
++## another one or takes one from under somebody. Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 42 # without the last one, which counts them
++const STEP_M := 0.30
++
++var _failures := 0
++var _checks := 0
++var _space: PhysicsDirectSpaceState3D
++var _shop: HeroBoatShop
++var _service: BoatShopModule
++var _boats: Array[WatercraftVehicle] = []
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	var prev_hour: float = GameSession.time_hours
++	var prev_started: bool = GameSession.started
++	var prev_cash: int = GameSession.cash
++	GameSession.started = true
++	GameSession.time_hours = 12.0
++	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate()
++	add_child(world)
++	var modules := Node.new()
++	add_child(modules)
++	SettingsManager.module_boat_shop = false
++	_check(HeroBoatShop.install(world, modules) == null and modules.get_child_count() == 0, "switched off, the shop is still there")
++	SettingsManager.module_boat_shop = true
++	add_child(SouthBeachJetty.new())
++	_shop = HeroBoatShop.install(world, modules)
++	_check(_shop != null, "the shop isn't there")
++	_check(FileAccess.get_file_as_string("res://core/main.gd").contains("HeroBoatShop.install("), "the game never puts the shop in the world")
++	for i in SouthBeachJetty.BERTHS.size():
++		_boats.append(VehicleSpawner.spawn(self, str(SouthBeachJetty.BERTHS[i][0]), SouthBeachJetty.berth_position(i), SouthBeachJetty.BERTH_YAW) as WatercraftVehicle)
++	_service = modules.get_node_or_null("BoatShopModule") as BoatShopModule
++	for i in 5:
++		await get_tree().physics_frame
++	_space = get_world_3d().direct_space_state
++	_audit_place()
++	_audit_walk()
++	await _audit_steve()
++	await _audit_hours()
++	await _audit_fix()
++	await _audit_fetch()
++	_audit_draws()
++	GameSession.time_hours = prev_hour
++	GameSession.started = prev_started
++	GameSession.cash = prev_cash
++	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
++	print("PASS boat_shop_audit: %d checks" % _checks if _failures == 0 else "FAIL boat_shop_audit: %d of %d" % [_failures, _checks])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++# --- Where it stands -------------------------------------------------------------------------
++
++func _bodies() -> Array[StaticBody3D]:
++	var out: Array[StaticBody3D] = []
++	for n in _shop.find_children("*", "StaticBody3D", true, false):
++		out.append(n as StaticBody3D)
++	return out
++
++
++func _audit_place() -> void:
++	var on_road := 0
++	var touching := 0
++	var touched := ""
++	var in_sea := 0
++	for body in _bodies():
++		var cs := body.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
++		var half := (cs.shape as BoxShape3D).size * 0.5
++		for c: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
++			if WorldRegistry.is_point_on_road(cs.global_transform * (half * c), 0.5):
++				on_road += 1
++		var q := PhysicsShapeQueryParameters3D.new()
++		q.shape = cs.shape
++		q.transform = cs.global_transform
++		q.collision_mask = PhysicsLayers.STATIC | PhysicsLayers.VEHICLE
++		for hit in _space.intersect_shape(q, 16):
++			# The ramp runs into the road's sandy shoulder on purpose; the road itself is checked above.
++			if not (hit["collider"] as Node).is_in_group(HeroBoatShop.GROUP) and (hit["collider"] as Node).name != &"RoadCollider":
++				touching += 1
++				touched = str((hit["collider"] as Node).get_path()).right(60) + " at " + str((hit["collider"] as Node3D).global_position)
++	for c: Vector2 in [HeroBoatShop.DECK.position, HeroBoatShop.DECK.end, Vector2(HeroBoatShop.DECK.position.x, HeroBoatShop.DECK.end.y), Vector2(HeroBoatShop.DECK.end.x, HeroBoatShop.DECK.position.y)]:
++		var p := _shop.to_global(Vector3(c.x, 0.0, c.y))
++		if WorldRegistry.get_terrain_height(p.x, p.z) < 0.3:
++			in_sea += 1
++	_check(on_road == 0, "%d corners of the shop stand on the road" % on_road)
++	_check(touching == 0, "the shop runs into %d other solid things: %s" % [touching, touched])
++	_check(in_sea == 0, "%d corners of the deck stand in the sea" % in_sea)
++	var front := _shop.global_basis.z
++	_check(front.z < -0.99, "the front doesn't look at the road")
++	var reach := INF
++	for b in SouthBeachJetty.BERTHS.size():
++		reach = minf(reach, BoatShopModule._flat(SouthBeachJetty.berth_position(b), _shop.global_position))
++	_check(reach > 25.0 and reach < 70.0, "the shop is %.0f m from the nearest berth" % reach)
++
++
++## Walks in the building's own metres with a body as wide as the player. Returns what went wrong.
++func _walk(points: Array, step := STEP_M) -> String:
++	var cap := CapsuleShape3D.new()
++	cap.radius = 0.32
++	cap.height = 1.3
++	var q := PhysicsShapeQueryParameters3D.new()
++	q.shape = cap
++	q.collision_mask = PhysicsLayers.WORLD_SOLID
++	var last_y := NAN
++	for i in points.size() - 1:
++		var a := points[i] as Vector2
++		var b := points[i + 1] as Vector2
++		var n := maxi(1, ceili(a.distance_to(b) / 0.2))
++		for k in n + 1:
++			var at := a.lerp(b, float(k) / float(n))
++			var p := _shop.to_global(Vector3(at.x, 0.0, at.y))
++			var from := (_shop.global_position.y + 1.4) if is_nan(last_y) else last_y + 1.0
++			var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, from, p.z), Vector3(p.x, from - 4.0, p.z), PhysicsLayers.WORLD_SOLID))
++			if hit.is_empty():
++				return "no floor at %.1f, %.1f" % [at.x, at.y]
++			var y: float = (hit["position"] as Vector3).y
++			if not is_nan(last_y) and absf(y - last_y) > step:
++				return "a step of %.2f m at %.1f, %.1f" % [y - last_y, at.x, at.y]
++			last_y = y
++			q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y + STEP_M + 0.65, p.z))
++			var bump := _space.intersect_shape(q, 1)
++			if not bump.is_empty():
++				return "something in the way at %.1f, %.1f" % [at.x, at.y]
++	return ""
++
++
++func _audit_walk() -> void:
++	var road := Vector2(0.0, 10.2) # 0.3 m off the coastal road
++	var counter := Vector2(HeroBoatShop.COUNTER_FRONT.x, HeroBoatShop.COUNTER_FRONT.z)
++	var r := _walk([road, Vector2(0.0, 7.0), Vector2(0.0, 1.6), counter], 0.10) # up the ramp, no step to stumble over
++	_check(r == "", "from the road to the counter: " + r)
++	r = _walk([road, Vector2(0.0, 7.0), Vector2(0.0, 5.35), Vector2(-2.88, 5.35), Vector2(HeroBoatShop.AT_HATCH.x, HeroBoatShop.AT_HATCH.z)])
++	_check(r == "", "from the road to the hatch: " + r)
++	r = _walk([counter, Vector2(-2.6, 0.4), Vector2(-5.0, 0.35), Vector2(-6.2, -1.2), Vector2(-8.6, -1.2)])
++	_check(r == "", "out of the side door and down to the sand: " + r)
++	r = _walk([counter, Vector2(0.2, -0.6), Vector2(0.2, -2.45), Vector2(HeroBoatShop.STEVE.x, HeroBoatShop.STEVE.z)])
++	_check(r == "", "round the counter to the till: " + r)
++	_check(_walk([Vector2(0.0, 0.0), Vector2(3.0, 5.0)]) != "", "you can walk through the front wall")
++	_check(_walk([Vector2(0.5, 0.0), Vector2(0.5, -4.5)]) != "", "you can walk through the sea window")
++
++
++# --- Just Steve ------------------------------------------------------------------------------
++
++func _audit_steve() -> void:
++	var pawn := Node3D.new()
++	add_child(pawn)
++	pawn.global_position = Vector3(5000.0, 0.0, 5000.0)
++	var prev: Node3D = GameSession.active_pawn
++	GameSession.active_pawn = pawn
++	var staff := StaffManager.new()
++	add_child(staff)
++	await staff.posts_ready
++	var post := {}
++	var n := 0
++	for p: Dictionary in staff.posts:
++		if str(p["shop_id"]) == BoatShopModule.SHOP_ID:
++			post = p
++			n += 1
++	_check(n == 1, "%d people have a post at the shop" % n)
++	if n != 1:
++		post = {"pos": Vector3.ZERO, "yaw": 0.0, "role": &"", "npc": null}
++	var want := _shop.to_global(HeroBoatShop.STEVE)
++	_check((post["pos"] as Vector3).distance_to(want) < 1.1, "Steve stands %.1f m from her place behind the counter" % (post["pos"] as Vector3).distance_to(want))
++	var look := Vector3(sin(float(post["yaw"])), 0.0, cos(float(post["yaw"])))
++	_check(look.dot((_shop.global_position - want).normalized()) > 0.7, "Steve looks at the wall")
++	_check(float((StaffManager.LOOKS[StaffManager.ROLE_STEVE] as Dictionary)["female_chance"]) == 1.0, "Steve isn't always a woman")
++	_check(staff.post_live_at_hour(post, false) and not staff.post_open_at(StaffManager.post_kind(post), 23.0), "Steve doesn't keep the shop's hours")
++	pawn.global_position = want + Vector3(0.0, 0.0, -20.0)
++	for i in 60:
++		await get_tree().process_frame
++	_check(post["npc"] != null, "nobody at the counter with the player 20 m away")
++	GameSession.active_pawn = prev
++	staff.queue_free()
++	pawn.queue_free()
++
++
++func _find(node_name: String) -> Interactable3D:
++	return _shop.find_child(node_name, true, false) as Interactable3D
++
++
++## What the player's button would do from here, asked the way PlayerController asks.
++func _in_reach(at: Vector3) -> Interactable3D:
++	var q := PhysicsShapeQueryParameters3D.new()
++	var ball := SphereShape3D.new()
++	ball.radius = 2.6
++	q.shape = ball
++	q.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, _shop.global_position.y + 1.3, at.z))
++	q.collision_mask = PhysicsLayers.INTERACTABLE
++	q.collide_with_areas = true
++	q.collide_with_bodies = false
++	return PlayerController.nearest_interactable(_space.intersect_shape(q, 8), at)
++
++
++func _action(i: Interactable3D) -> String:
++	return "nothing" if i == null else i.name
++
++
++func _audit_hours() -> void:
++	var counter := _find("ShopCounter")
++	var hatch := _find("ShopHatch")
++	var till := _find("Interact_rob_register")
++	_check(counter != null and hatch != null and till != null, "counter, hatch or till is missing")
++	var here := _shop.to_global(HeroBoatShop.COUNTER_FRONT)
++	_check(_in_reach(here) == counter, "in front of the counter the button does '%s'" % _action(_in_reach(here)))
++	_check(_in_reach(_shop.to_global(HeroBoatShop.AT_HATCH)) == hatch, "at the hatch the button does '%s'" % _action(_in_reach(_shop.to_global(HeroBoatShop.AT_HATCH))))
++	_check(_in_reach(_shop.to_global(HeroBoatShop.STEVE)) == till, "behind the counter the button does '%s'" % _action(_in_reach(_shop.to_global(HeroBoatShop.STEVE))))
++	GameSession.time_hours = 23.0
++	_check("Closed" in counter.get_prompt(null), "the shop never closes")
++	counter.trigger(null)
++	_check(not GameSession.is_modal_open("boat_shop"), "the board opens in the middle of the night")
++	GameSession.time_hours = 12.0
++	hatch.trigger(null)
++	_check(GameSession.is_modal_open("boat_shop"), "the board doesn't open at noon")
++	_check(_service.line != "", "Steve says nothing")
++	(_service.get_node("BoatShopMenu") as BoatShopMenu).close_shop()
++	_check(not GameSession.is_modal_open("boat_shop"), "the board doesn't close")
++	await get_tree().process_frame
++
++
++# --- What she does for money -----------------------------------------------------------------
++
++func _row(i: int) -> Dictionary:
++	return _service.rows()[i]
++
++
++func _audit_fix() -> void:
++	_check(_service.berths.size() == 3 and _row(0)["action"] == "" and _row(1)["action"] == "" and _row(2)["action"] == "", "whole boats at their berths have something to pay for")
++	_boats[0].take_damage(300.0)
++	GameSession.cash = 10
++	var ok := _service.do_row(_row(0))
++	_check(not ok and GameSession.cash == 10 and _boats[0].hp < _boats[0].max_hp, "a boat was fixed without money")
++	GameSession.cash = 1000
++	_check(_row(0)["action"] == "fix" and int(_row(0)["price"]) == BoatShopModule.FIX_PRICE, "a hurt boat at the dock can't be fixed")
++	ok = _service.do_row(_row(0))
++	_check(ok and _boats[0].hp == _boats[0].max_hp and GameSession.cash == 1000 - BoatShopModule.FIX_PRICE, "fixing: done %s, health %.0f, cash left %d" % [ok, _boats[0].hp, GameSession.cash])
++	_check(VoiceIntentRules.sells_goods(BoatShopModule.SHOP_ID), "Steve can't give the discount every other shop can")
++	await get_tree().physics_frame
++
++
++func _audit_fetch() -> void:
++	var berth := SouthBeachJetty.berth_position(1)
++	GameSession.cash = 1000
++	_boats[1].global_position = berth + Vector3(-400.0, 0.0, 300.0)
++	for i in 3:
++		await get_tree().physics_frame
++	_check(_row(1)["action"] == "fetch", "a boat 500 m out can't be fetched")
++	# Somebody sits in it.
++	var sailor := Node3D.new()
++	add_child(sailor)
++	_boats[1].driver = sailor
++	_check(not _service.do_row(_row(1)) and GameSession.cash == 1000, "a boat was taken from under its driver")
++	_boats[1].driver = null
++	# Something lies in its berth.
++	var other := VehicleSpawner.spawn(self, "jetski", berth, 0.0) as WatercraftVehicle
++	for i in 3:
++		await get_tree().physics_frame
++	_check(not _service.do_row(_row(1)) and GameSession.cash == 1000, "a boat was dropped on another one")
++	other.free()
++	for i in 3:
++		await get_tree().physics_frame
++	_check(_service.do_row(_row(1)) and GameSession.cash == 1000 - BoatShopModule.FETCH_PRICE, "fetching a boat failed or cost %d" % (1000 - GameSession.cash))
++	for i in 60:
++		await get_tree().physics_frame
++	var back := _service.berths[1]["boat"] as WatercraftVehicle
++	_check(is_instance_valid(back) and BoatShopModule._flat(back.global_position, berth) < 3.0 and BoatShopModule.boat_key(back) == "boat_fishing", "the skiff isn't back at its berth")
++	# Gone for good: towed or over the edge.
++	_boats[2].free()
++	await get_tree().physics_frame
++	_check(_row(2)["action"] == "fetch" and _service.do_row(_row(2)), "a boat that's gone can't be fetched")
++	await get_tree().physics_frame
++	var raised := _service.berths[2]["boat"] as WatercraftVehicle
++	_check(raised != null and raised.hp < raised.max_hp * 0.6 and not raised.wrecked, "a raised boat should come back half fixed, or fixing is never worth it")
++
++
++func _audit_draws() -> void:
++	var meshes := _shop.find_children("*", "MeshInstance3D", true, false)
++	if not _shop.model_loaded:
++		_check(meshes.size() <= 20, "%d stand-in boxes" % meshes.size())
++		return
++	var near := 0
++	var far := 0
++	for m: MeshInstance3D in meshes:
++		if m.visibility_range_begin < 1.0:
++			near += 1
++		if m.visibility_range_end > 100.0:
++			far += 1
++	_check(near <= 6 and far <= 4, "the shop takes %d draws up close and %d from afar" % [near, far])
+diff --git a/tests/boat_shop_audit.gd.uid b/tests/boat_shop_audit.gd.uid
+new file mode 100644
+index 0000000..dea4bf7
+--- /dev/null
++++ b/tests/boat_shop_audit.gd.uid
+@@ -0,0 +1 @@
++uid://2hfywbocr5cd
+diff --git a/tests/boat_shop_audit.tscn b/tests/boat_shop_audit.tscn
+new file mode 100644
+index 0000000..18e02ec
+--- /dev/null
++++ b/tests/boat_shop_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/boat_shop_audit.gd" id="1"]
++
++[node name="BoatShopAudit" type="Node3D"]
++script = ExtResource("1")
+diff --git a/tools/models/make_boat_shop.py b/tools/models/make_boat_shop.py
+new file mode 100644
+index 0000000..c300834
+--- /dev/null
++++ b/tools/models/make_boat_shop.py
+@@ -0,0 +1,623 @@
++"""Knot My Boat, the bait shack beside the South Beach jetty: makes its model from code.
++
++Our own design (2026-12-23). Needs Python and numpy, nothing else:
++    python tools/models/make_boat_shop.py assets/props_world
++writes boat_shop.glb (near) and boat_shop_far.glb. Same input, same files.
++
++Metres, Y up, front towards +Z, y 0 is the sand, the deck's top is at 0.3.
++One mesh per kind of surface, so the whole shop is a handful of draws:
++  Wood   painted or bare boards. UV: the game's own wood photo, each board on one plank of it.
++         Vertex colour: the paint (sRGB); alpha: how much paint is left (0 is bare wood).
++  Tin    the corrugated roofs. Vertex colour as Wood.
++  Plain  rope, floats, plastic, metal. UV: roughness, metallic. Alpha: 1 plain, 0 glows at night.
++  Sign   boards with writing on boat_shop_signs.png.
++  Goods  small things on shelves and hooks, as Plain. Low leaves this mesh out.
++  Glass  window panes.
++"""
++import json, struct, sys
++from math import cos, pi, sin, sqrt, tau
++from pathlib import Path
++import numpy as np
++
++MINT = (164, 214, 190); MINT_DK = (92, 160, 146); CORAL = (232, 118, 96); WHITE = (238, 233, 220)
++YELLOW = (236, 190, 92); NAVY = (44, 74, 98); BARE = (150, 138, 122); ROPE = (196, 168, 122)
++STEEL = (150, 156, 160); BLACK = (34, 36, 40); WARM = (255, 206, 128)
++TILE = 1.6  # metres of board per repeat of the wood photo
++PLANKS = [(.012, .165), (.182, .37), (.387, .525), (.537, .683), (.697, .838), (.852, .99)]
++FLOOR = 0.3
++rng = np.random.default_rng(20261223)
++PLAIN = 'Plain'  # small goods go to 'Goods', which Low leaves out
++V3 = lambda *a: np.array(a, float)
++
++
++class Mesh:
++    def __init__(self): self.p, self.n, self.uv, self.c, self.i = [], [], [], [], []
++
++    def tri_grid(self, P, N, UV, C, quads):
++        b = len(self.p)
++        self.p += [tuple(x) for x in P]; self.n += [tuple(x) for x in N]
++        self.uv += [tuple(x) for x in UV]; self.c += [tuple(x) for x in C]
++        for q in quads:
++            self.i += [b + q[0], b + q[1], b + q[2]]
++            if len(q) == 4: self.i += [b + q[0], b + q[2], b + q[3]]
++
++
++M = {}
++def mesh(k): return M.setdefault(k, Mesh())
++def col(c, a=1.0): return (c[0] / 255, c[1] / 255, c[2] / 255, a)
++def shade(c, f): return tuple(min(255, max(0, x * f)) for x in c)
++def unit(v): return v / max(np.linalg.norm(v), 1e-9)
++def rot(axis, deg):
++    a = np.radians(deg); c, s = cos(a), sin(a)
++    return np.array({'x': [[1, 0, 0], [0, c, -s], [0, s, c]], 'y': [[c, 0, s], [0, 1, 0], [-s, 0, c]], 'z': [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[axis], float)
++I3 = np.eye(3)
++
++
++def quad(k, a, b, c, d, uv, colr):
++    """Corners counter-clockwise seen from outside."""
++    n = unit(np.cross(b - a, d - a))
++    mesh(k).tri_grid([a, b, c, d], [n] * 4, uv, [colr] * 4 if not isinstance(colr, list) else colr, [(0, 1, 2, 3)])
++
++
++def board(c, L, W, T, paint, left=.8, R=I3, ends=True, back=True, k='Wood'):
++    """A board: L along R's x, W along R's y, T along R's z, its middle at c."""
++    x, y, z = R[:, 0] * L / 2, R[:, 1] * W / 2, R[:, 2] * T / 2
++    u0, u1 = PLANKS[rng.integers(6)]; v0 = rng.random(); v1 = v0 + L / TILE
++    if rng.random() < .5: u0, u1 = u1, u0
++    f = col(shade(paint, rng.uniform(.93, 1.06)), left * rng.uniform(.9, 1.0) if left > 0 else 0)
++    e = u0 + (u1 - u0) * min(1, T / max(W, .01))
++    face = lambda a, b, cc, d, uv: quad(k, a, b, cc, d, uv, f)
++    face(c - x - y + z, c + x - y + z, c + x + y + z, c - x + y + z, [(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
++    if back: face(c + x - y - z, c - x - y - z, c - x + y - z, c + x + y - z, [(u0, v1), (u0, v0), (u1, v0), (u1, v1)])
++    face(c - x + y + z, c + x + y + z, c + x + y - z, c - x + y - z, [(u0, v0), (u0, v1), (e, v1), (e, v0)])
++    face(c - x - y - z, c + x - y - z, c + x - y + z, c - x - y + z, [(u0, v0), (u0, v1), (e, v1), (e, v0)])
++    if ends:
++        q = [(u0, v0), (e, v0), (e, v0 + W / TILE), (u0, v0 + W / TILE)]
++        face(c + x - y + z, c + x - y - z, c + x + y - z, c + x + y + z, q)
++        face(c - x - y - z, c - x - y + z, c - x + y + z, c - x + y - z, q)
++
++
++UPR = rot('z', 90)  # a board standing up, face to +Z
++def upright(c, H, W, T, paint, left=.8, yaw=0, **kw): board(c, H, W, T, paint, left, rot('y', yaw) @ UPR, **kw)
++
++
++def pbox(c, size, colr, R=I3, rough=.6, metal=0., glow=0., bevel=.012):
++    """A plain box with cut edges, so it catches the light."""
++    h = np.array(size, float) / 2; b = min(bevel, h.min() * .6); C = col(colr, 1 - glow); uv = (rough, metal)
++    sg = [(i, j, l) for i in (-1, 1) for j in (-1, 1) for l in (-1, 1)]
++    P, N, F = [], [], []
++    idx = {}
++    for s in sg:
++        for ax in range(3):
++            v = np.array([s[q] * (h[q] if q == ax else h[q] - b) for q in range(3)]); n = np.zeros(3); n[ax] = s[ax]
++            idx[(s, ax)] = len(P); P.append(R @ v + c); N.append(R @ n)
++    def add(ids):
++        p = [P[i] for i in ids]; n = np.cross(p[1] - p[0], p[2] - p[0]); m = sum(p) / len(p) - c
++        F.append(ids if n @ m > 0 else ids[::-1])
++    for ax in range(3):
++        a, d = [q for q in range(3) if q != ax]
++        for s0 in (-1, 1):
++            def sgn(i, j):
++                t = [0, 0, 0]; t[ax] = s0; t[a] = i; t[d] = j; return tuple(t)
++            add([idx[(sgn(i, j), ax)] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
++    for ax in range(3):  # edges along ax
++        a, d = [q for q in range(3) if q != ax]
++        for i in (-1, 1):
++            for j in (-1, 1):
++                def sgn(t0):
++                    t = [0, 0, 0]; t[ax] = t0; t[a] = i; t[d] = j; return tuple(t)
++                add([idx[(sgn(-1), a)], idx[(sgn(1), a)], idx[(sgn(1), d)], idx[(sgn(-1), d)]])
++    for s in sg: add([idx[(s, 0)], idx[(s, 1)], idx[(s, 2)]])
++    mesh(PLAIN).tri_grid(P, N, [uv] * len(P), [C] * len(P), F)
++
++
++def lathe(c, prof, n, colr, R=I3, rough=.6, metal=0., glow=0., cols=None, caps=True):
++    """prof: (radius, height) from bottom to top along R's y."""
++    prof = [(max(r, 1e-4), y) for r, y in prof]; m = mesh(PLAIN); P, N, C, F = [], [], [], []
++    for j in range(len(prof) - 1):
++        (r0, y0), (r1, y1) = prof[j], prof[j + 1]; b = len(P); d = unit(V3(y1 - y0, r0 - r1, 0))
++        cc = col(cols[j] if cols else colr, 1 - glow)
++        for (r, y) in ((r0, y0), (r1, y1)):
++            for i in range(n + 1):
++                a = tau * i / n; P.append(R @ V3(r * cos(a), y, r * sin(a)) + c); N.append(R @ V3(d[0] * cos(a), d[1], d[0] * sin(a))); C.append(cc)
++        for i in range(n): F.append((b + i, b + n + 1 + i, b + n + 2 + i, b + i + 1))
++    if caps:
++        for (r, y), s, cc in ((prof[0], -1, cols[0] if cols else colr), (prof[-1], 1, cols[-1] if cols else colr)):
++            if r < .004: continue
++            b = len(P); P.append(R @ V3(0, y, 0) + c); N.append(R @ V3(0, s, 0)); C.append(col(cc, 1 - glow))
++            for i in range(n + 1):
++                a = tau * i / n; P.append(R @ V3(r * cos(a), y, r * sin(a)) + c); N.append(R @ V3(0, s, 0)); C.append(col(cc, 1 - glow))
++            for i in range(n): F.append((b, b + 2 + i, b + 1 + i) if s > 0 else (b, b + 1 + i, b + 2 + i))
++    m.tri_grid(P, N, [(rough, metal)] * len(P), C, F)
++
++
++def tube(pts, r, colr, n=8, closed=False, rough=.85, metal=0., glow=0., strands=0, cap=True):
++    """A tube along pts. strands > 0 twists that many strands into a rope."""
++    pts = [np.array(p, float) for p in pts]; m = len(pts); P, N, C, F = [], [], [], []
++    tan = [unit(pts[(i + 1) % m] - pts[i - 1]) if closed or 0 < i < m - 1 else unit(pts[min(i + 1, m - 1)] - pts[max(i - 1, 0)]) for i in range(m)]
++    u = unit(np.cross(tan[0], V3(0, 1, 0) if abs(tan[0][1]) < .9 else V3(1, 0, 0))); frames = []; run = 0.
++    for i in range(m):
++        u = unit(u - tan[i] * (u @ tan[i])); frames.append((u, np.cross(tan[i], u)))
++    twist_fix = 0.
++    if closed:
++        ue = unit(frames[-1][0] - tan[0] * (frames[-1][0] @ tan[0])); twist_fix = np.arctan2(ue @ frames[0][1], ue @ frames[0][0])
++    for i in range(m):
++        u, v = frames[i]; tw = -twist_fix * i / m if closed else 0.
++        if i: run += np.linalg.norm(pts[i] - pts[i - 1])
++        for j in range(n):
++            a = tau * j / n + tw; bump = 1.
++            if strands:
++                ph = strands * (tau * j / n) - run / r * .9; bump = 1 + .16 * cos(ph)
++            d = cos(a) * u + sin(a) * v; P.append(pts[i] + d * r * bump); N.append(d)
++            C.append(col(shade(colr, 1.0 if not strands else .80 + .25 * (bump - .84) / .32), 1 - glow))
++    rings = m if closed else m - 1
++    for i in range(rings):
++        a, b = i * n, ((i + 1) % m) * n
++        for j in range(n): F.append((a + j, a + (j + 1) % n, b + (j + 1) % n, b + j))
++    if not closed and cap:
++        for e, s in ((0, -1), (m - 1, 1)):
++            ids = [e * n + j for j in range(n)]; F.append(tuple(ids[::-1][:4]) if s < 0 else tuple(ids[:4]))
++            if n > 4: F.append(tuple([ids[0]] + ids[3:6][::1]) if s > 0 else tuple(([ids[0]] + ids[3:6])[::-1]))
++    mesh(PLAIN).tri_grid(P, N, [(rough, metal)] * len(P), C, F)
++
++
++def rope(pts, r, step=None, colr=ROPE, n=9, closed=False):
++    """Even steps along a path of points, laid as three-strand rope."""
++    pts = [np.array(p, float) for p in pts]
++    if closed: pts = pts + [pts[0]]
++    d = np.r_[0, np.cumsum([np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])])]
++    k = max(3, int(d[-1] / (step or r * 1.7))); A = np.array(pts)
++    s = np.linspace(0, d[-1], k + 1)[:-1 if closed else None]
++    tube(np.stack([np.interp(s, d, A[:, q]) for q in range(3)], 1), r, colr, n, closed, strands=3)
++
++
++def sag(a, b, drop, k=10):
++    a, b = np.array(a, float), np.array(b, float)
++    return [a + (b - a) * t + V3(0, -drop * 4 * t * (1 - t), 0) for t in np.linspace(0, 1, k + 1)]
++
++
++SHEET = (2048, 1024)
++SIGNS = {'main': (0, 0, 2048, 512), 'notmine': (0, 512, 768, 160), 'bait': (768, 512, 512, 256), 'chalk': (1280, 512, 384, 512),
++         'wall': (1664, 512, 384, 384), 'ice': (0, 672, 384, 192), 'hours': (384, 672, 384, 192), 'service': (0, 864, 768, 160), 'open': (768, 768, 512, 128), 'finds': (768, 896, 512, 128), 'steve': (1664, 896, 384, 128)}
++def sign(name, c, w, h, R=I3, bend=0.):
++    x0, y0, sw, sh = SIGNS[name]; e = 2
++    u0, u1, v0, v1 = (x0 + e) / SHEET[0], (x0 + sw - e) / SHEET[0], (y0 + e) / SHEET[1], (y0 + sh - e) / SHEET[1]
++    x, y = R[:, 0] * w / 2, R[:, 1] * h / 2
++    quad('Sign', c - x - y, c + x - y, c + x + y, c - x + y, [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], (1, 1, 1, 1))
++
++
++# --- the shop ---------------------------------------------------------------------------------
++HX, HZ, WALL_H, TH = 4.5, 3.5, 3.0, .10   # half width, half depth, wall height above the deck, wall thickness
++DECK = (-8.0, 5.1, -5.0, 6.4)
++DOOR = (-1.25, 1.25, 0.0, 2.45); HATCH = (-3.75, -2.0, 1.05, 2.15); PORT = (2.25, 3.35, 1.05, 2.15)
++SIDE = (-0.6, 1.2, 0.0, 2.4)                # the way in from the pier, on the -X wall: z from, z to
++BACK = (-1.6, 2.6, .95, 2.3)                # the sea window
++
++
++def clapboard(width, holes, R, o, paint, height=WALL_H, expo=.165):
++    """Siding on a wall: o is the wall's middle at the foot, R's x runs along it and z points out."""
++    rows = int(np.ceil(height / expo))
++    for r in range(rows):
++        y0 = r * expo; h = min(expo, height - y0); ym = y0 + h / 2; spans = [(-width / 2, width / 2)]
++        for hx0, hx1, hy0, hy1 in holes:
++            if y0 + h > hy0 + .01 and y0 < hy1 - .01:
++                spans = [s for a, b in spans for s in ((a, min(b, hx0)), (max(a, hx1), b)) if s[1] - s[0] > .02]
++        for a, b in spans:
++            cuts = [a]
++            while cuts[-1] < b - 1.6: cuts.append(cuts[-1] + rng.uniform(1.9, 3.8))
++            cuts = [x for x in cuts if x < b - .3] + [b]
++            for s, e in zip(cuts, cuts[1:]):
++                dirt = 1 - .16 * max(0, 1 - y0 / .7); left = .86 - .22 * max(0, 1 - y0 / .9) + rng.uniform(-.12, .06)
++                tilt = R @ rot('x', -5.5)
++                board(o + R @ V3((s + e) / 2, ym, TH / 2 + .012), e - s - .004, h + .018, .016, shade(paint, dirt), left, tilt, ends=False, back=False)
++
++
++def inner(width, holes, R, o, height=WALL_H):
++    n = int(width / .2); w = width / n
++    for i in range(n):
++        x = -width / 2 + (i + .5) * w; sp = [(0., height)]
++        for hx0, hx1, hy0, hy1 in holes:
++            if hx0 - .02 < x < hx1 + .02: sp = [s for a, b in sp for s in ((a, min(b, hy0)), (max(a, hy1), b)) if s[1] - s[0] > .02]
++        for a, b in sp:
++            upright(o + R @ V3(x, (a + b) / 2, -TH / 2 - .01), b - a, w - .004, .02, WHITE, .9, 0, ends=False, back=False) if False else \
++                board(o + R @ V3(x, (a + b) / 2, -TH / 2 - .01), b - a, w - .004, .02, (222, 222, 208), .88, R @ rot('y', 180) @ UPR, ends=False, back=False)
++
++
++def frame(h, R, o, paint, w=.12, sill=True, depth=.17):
++    x0, x1, y0, y1 = h; zc = 0.
++    for x in (x0 - w / 2 + .02, x1 + w / 2 - .02): board(o + R @ V3(x, (y0 + y1) / 2, zc), y1 - y0 + .02, w, TH + .09, paint, .85, R @ UPR)
++    board(o + R @ V3((x0 + x1) / 2, y1 + w / 2 - .02, zc), x1 - x0 + 2 * w + .1, w, TH + .11, paint, .85, R)
++    if sill: board(o + R @ V3((x0 + x1) / 2, y0 - .03, .04), x1 - x0 + 2 * w + .08, .06, TH + depth, paint, .8, R)
++
++
++def tin(c, wx, wz, slope, paint, left=.8, pitch=.15, rows=3, far=False):
++    """A corrugated roof, its middle at c, falling towards +Z by slope degrees."""
++    R = rot('x', slope); n = 2 if far else int(wx / pitch) * 4; P, N, UV, C = [], [], [], []
++    for j in range(rows + 1):
++        for i in range(n + 1):
++            x = -wx / 2 + wx * i / n; ph = tau * x / pitch; y = 0 if far else .018 * cos(ph); dy = 0 if far else -.018 * sin(ph) * tau / pitch
++            z = -wz / 2 + wz * j / rows; P.append(R @ V3(x, y, z) + c); N.append(R @ unit(V3(-dy, 1, 0))); UV.append((x / 1.6, z / 1.6))
++            C.append(col(paint, left * (1 - .35 * (j == rows))))
++    q = [(j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1) for j in range(rows) for i in range(n)]
++    mesh('Tin').tri_grid(P, N, UV, C, q)
++    low = [np.array(p) - R @ V3(0, .012, 0) for p in P]
++    mesh('Tin').tri_grid(low, [-np.array(x) for x in N], UV, [(.45, .44, .42, .25)] * len(P), [t[::-1] for t in q])
++
++
++def hull_pts(t, s, side, L=4.6, B=.82, D=.62):
++    """t 0 at the stern, 1 at the bow; s 0 at the keel, 1 at the rail."""
++    full = (sin(pi * min(1, (t * .78 + .26))) ** .72) if t < .999 else 0
++    b = B * max(full, 0) * (1 if t < .55 else (1 - ((t - .55) / .45) ** 2.6))
++    x = side * b * (s ** .62); y = D * s ** 1.55 + .30 * max(0, t - .45) ** 2 * 1.4 + .10 * max(0, .3 - t) + .22 * s * max(0, t - .5) ** 2 * 2
++    return V3((t - .5) * L + .28 * s * max(0, t - .75) * 2, y, x)
++
++
++def rowboat(c, R, far=False):
++    """An old clinker boat, bow towards R's x."""
++    nt, ns = (8, 3) if far else (22, 7)
++    ts = np.linspace(0, 1, nt + 1)
++    for side in (1, -1):
++        for k in range(ns):
++            s0, s1 = k / ns, (k + 1) / ns; paint, left = ((178, 62, 48), .72) if s1 < .45 else ((MINT_DK, .75) if k == ns - 1 else (WHITE, .78))
++            for a, b in zip(ts, ts[1:]):
++                p = [hull_pts(a, s0, side), hull_pts(b, s0, side), hull_pts(b, s1, side), hull_pts(a, s1, side)]
++                if not far and k: 
++                    for q in (0, 1): p[q] = p[q] + V3(0, -.012, side * .014)
++                w = [R @ x + c for x in p]; u0, u1 = PLANKS[k % 6]; uv = [(u0, a * 2.9), (u0, b * 2.9), (u1, b * 2.9), (u1, a * 2.9)]
++                cc = col(shade(paint, 1 - .1 * (k % 2)), left)
++                if side > 0: quad('Wood', w[0], w[1], w[2], w[3], uv, cc)
++                else: quad('Wood', w[1], w[0], w[3], w[2], [uv[1], uv[0], uv[3], uv[2]], cc)
++                if not far:  # the inside
++                    g = [R @ (x * V3(1, 1, .955) + V3(0, .02, 0)) + c for x in p]; ci = col(BARE, .12)
++                    if side > 0: quad('Wood', g[1], g[0], g[3], g[2], [uv[1], uv[0], uv[3], uv[2]], ci)
++                    else: quad('Wood', g[0], g[1], g[2], g[3], uv, ci)
++    # transom
++    ring = [hull_pts(0, s, 1) for s in np.linspace(0, 1, 7)] + [hull_pts(0, s, -1) for s in np.linspace(1, 0, 7)[:-1]]
++    w = [R @ p + c for p in ring]; n = R @ V3(-1, 0, 0); m = sum(w) / len(w)
++    mesh('Wood').tri_grid([m] + w, [n] * (len(w) + 1), [(.1, .5)] + [(.1 + .06 * sin(i), .5 + .1 * cos(i)) for i in range(len(w))], [col(WHITE, .7)] * (len(w) + 1), [(0, i + 1, (i + 1) % len(w) + 1) for i in range(len(w))])
++    if far: return
++    for side in (1, -1): tube([R @ (hull_pts(t, 1, side) + V3(0, .01, 0)) + c for t in ts], .028, (120, 84, 52), 6, rough=.6)
++    keel = [R @ (hull_pts(t, 0, 1) + V3(0, -.03, 0)) + c for t in ts] + [R @ (hull_pts(1, s, 1) + V3(.02, 0, 0)) + c for s in np.linspace(.15, 1.05, 7)]
++    tube(keel, .035, (110, 78, 50), 6, rough=.7)
++    for t in (.16, .42, .66):
++        a, b = hull_pts(t, .72, 1), hull_pts(t, .72, -1); board(R @ ((a + b) / 2) + c, np.linalg.norm(a - b), .24, .035, BARE, .2, R @ rot('y', 90) @ rot('x', -90))
++
++
++def knot(c, scale, r, R=I3):
++    """One enormous knot (a trefoil laid flat, both ends hanging)."""
++    P = [R @ (V3(sin(t) + 2 * sin(2 * t), cos(t) - 2 * cos(2 * t), -1.15 * sin(3 * t)) * scale) + c for t in np.linspace(0, tau, 120, endpoint=False)]
++    rope(P, r, r * 1.1, n=12, closed=True)
++
++
++def build_near():
++    y = FLOOR
++    # posts and deck
++    for x in np.linspace(DECK[0] + .35, DECK[1] - .35, 7):
++        for z in np.linspace(DECK[2] + .35, DECK[3] - .35, 6):
++            lathe(V3(x, 0, z), [(.13, -1.1), (.12, .18)], 8, (104, 90, 74), rough=.95, caps=False)
++    z = DECK[2]; w = .145
++    while z < DECK[3] - .01:
++        x = DECK[0]
++        cuts = [x] + sorted(rng.uniform(DECK[0] + 2, DECK[1] - 2, 2).tolist()) + [DECK[1]]
++        if cuts[2] - cuts[1] < .5: del cuts[2]
++        for a, b in zip(cuts, cuts[1:]):
++            board(V3((a + b) / 2, y - .022 + rng.uniform(-.003, .003), z + w / 2), b - a - .006, w - .008, .044, shade((176, 164, 146), rng.uniform(.86, 1.1)), 0, rot('x', -90), back=False)
++        z += w
++    for (a, b, zz) in ((DECK[0], DECK[1], DECK[3]), (DECK[0], DECK[1], DECK[2])):
++        board(V3((a + b) / 2, y - .13, zz + (.02 if zz > 0 else -.02)), b - a, .2, .05, BARE, 0)
++    for xx in (DECK[0], DECK[1]): board(V3(xx + (.02 if xx > 0 else -.02), y - .13, (DECK[2] + DECK[3]) / 2), DECK[3] - DECK[2], .2, .05, BARE, 0, rot('y', 90))
++    # front ramp, 3.2 m wide
++    run, ang = 1.7, -np.degrees(np.arctan2(.30, 1.7))
++    for i in range(11):
++        t = (i + .5) / 11; board(V3(0, y - .02 - .30 * t, DECK[3] + run * t), 3.2, .148, .04, (170, 158, 140), 0, rot('x', -90 - ang), back=False)
++    # walls
++    F, B, Lw, Rw = I3, rot('y', 180), rot('y', -90), rot('y', 90)
++    oF, oB, oL, oR = V3(0, y, HZ), V3(0, y, -HZ), V3(-HX, y, 0), V3(HX, y, 0)
++    flip = lambda h: (-h[1], -h[0], h[2], h[3])
++    walls = [(2 * HX, [DOOR, HATCH, PORT], F, oF), (2 * HX, [flip(BACK)], B, oB), (2 * HZ, [SIDE], Lw, oL), (2 * HZ, [], Rw, oR)]
++    for wd, holes, R, o in walls:
++        clapboard(wd, holes, R, o, MINT); inner(wd, holes, R, o)
++    frame(DOOR, F, oF, CORAL, .16, False); frame(HATCH, F, oF, CORAL); frame(SIDE, Lw, oL, CORAL, .15, False); frame(flip(BACK), B, oB, CORAL)
++    for sx in (-1, 1):
++        for sz in (-1, 1):
++            upright(V3(sx * (HX + .035), y + WALL_H / 2, sz * (HZ - .02)), WALL_H, .15, .03, WHITE, .85, 90 * sx); upright(V3(sx * (HX - .02), y + WALL_H / 2, sz * (HZ + .075)), WALL_H, .15, .03, WHITE, .85, 0 if sz > 0 else 180)
++    # the porthole: a square plate with a round window in a rope ring
++    pc = V3((PORT[0] + PORT[1]) / 2, y + (PORT[2] + PORT[3]) / 2, HZ + .075); r0, half = .47, .62; n = 32
++    P, UV, Q = [], [], []
++    for i in range(n + 1):
++        a = tau * i / n + pi / 4; d = V3(cos(a), sin(a), 0); k = half / max(abs(d[0]), abs(d[1]))
++        for r in (r0, k): P.append(pc + d * r); UV.append((.05 + .1 * (d[0] * r + .6), (d[1] * r) / TILE))
++    mesh('Wood').tri_grid(P, [(0, 0, 1)] * len(P), UV, [col(WHITE, .85)] * len(P), [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)])
++    rope([pc + V3(cos(a) * .52, sin(a) * .52, .03) for a in np.linspace(0, tau, 40, endpoint=False)], .045, closed=True)
++    ring = [pc + V3(cos(a) * r0, sin(a) * r0, -.05) for a in np.linspace(0, tau, n, endpoint=False)]
++    mesh('Glass').tri_grid([pc + V3(0, 0, -.05)] + ring, [(0, 0, 1)] * (n + 1), [(0, 0)] * (n + 1), [(1, 1, 1, 1)] * (n + 1), [(0, i + 1, (i + 1) % n + 1) for i in range(n)])
++    for a in (0, 90): board(pc + V3(0, 0, -.03), .94, .035, .03, WHITE, .9, rot('z', a))
++    # sea window: glass and bars
++    bx0, bx1, by0, by1 = BACK; g = [V3(bx1, y + by0, -HZ), V3(bx0, y + by0, -HZ), V3(bx0, y + by1, -HZ), V3(bx1, y + by1, -HZ)]
++    quad('Glass', *g, [(0, 0), (1, 0), (1, 1), (0, 1)], (1, 1, 1, 1))
++    for x in np.linspace(bx0, bx1, 5)[1:-1]: upright(V3(x, y + (by0 + by1) / 2, -HZ), by1 - by0, .05, .05, WHITE, .88)
++    # hatch shutter propped open, and a shelf under it
++    hx = (HATCH[0] + HATCH[1]) / 2; hw = HATCH[1] - HATCH[0]; R = rot('x', -62)
++    for i in range(6): board(V3(hx, y + HATCH[3] + .03, HZ + .1) + R @ V3(0, -(i + .5) * .185, 0), hw + .06, .178, .03, YELLOW, .82, R)
++    for sx in (-1, 1): tube([V3(hx + sx * hw * .46, y + HATCH[2] + .02, HZ + .08), V3(hx + sx * hw * .46, y + 1.72, HZ + .92)], .014, STEEL, 6, rough=.4, metal=.8)
++    board(V3(hx, y + HATCH[2] - .05, HZ + .26), hw + .3, .42, .045, WHITE, .75, rot('x', -90))
++    # the screen doors, folded back against the wall
++    for sx in (-1, 1):
++        dc = V3(sx * (DOOR[1] + .60), y + 1.2, HZ + .17)
++        if sx < 0: dc[0] = -1.62
++        w = 1.08 if sx > 0 else .62
++        for x in (-w / 2 + .05, w / 2 - .05): upright(dc + V3(x, 0, 0), 2.36, .1, .04, CORAL, .8)
++        for yy in (-1.13, -.35, 1.13): board(dc + V3(0, yy, 0), w - .1, .1, .038, CORAL, .8)
++        a = dc + V3(-w / 2 + .1, -1.1, 0); b = dc + V3(w / 2 - .1, 1.1, 0)
++        quad('Glass', V3(a[0], a[1], a[2]), V3(b[0], a[1], a[2]), V3(b[0], b[1], a[2]), V3(a[0], b[1], a[2]), [(9, 9)] * 4, (1, 1, 1, .5))
++    # roof and ceiling
++    slope = 4.6
++    tin(V3(0, y + WALL_H + .12, -.42), 2 * HX + .34, 2 * HZ + .74, -slope, (196, 192, 184), .35)
++    for x in np.linspace(-HX + .3, HX - .3, 9): board(V3(x, y + WALL_H - .02, -.1), 2 * HZ, .13, .06, BARE, 0, rot('y', 90) @ rot('z', -slope))
++    # stepped front: three steps, a white cap on each
++    base = y + 2.62
++    for hw2, y0, y1 in ((4.72, base, base + .98), (3.72, base + .98, base + 1.52), (2.72, base + 1.52, base + 1.92)):
++        x = -hw2
++        while x < hw2 - .01:
++            w = min(.19, hw2 - x)
++            for zz, yaw in ((HZ + .19, 0), (HZ + .07, 180)): upright(V3(x + w / 2, (y0 + y1) / 2, zz), y1 - y0, w - .003, .022, MINT, .84, yaw, ends=False, back=False)
++            x += w
++        for sx in (-1, 1): board(V3(sx * hw2, (y0 + y1) / 2, HZ + .13), y1 - y0, .16, .03, WHITE, .85, rot('y', 90) @ UPR)
++        board(V3(0, y1 + .03, HZ + .13), 2 * hw2 + .12, .24, .06, WHITE, .86, rot('x', -90))
++    for k, yy in enumerate((.20, .40, .60)):
++        for sx in (-1, 1): board(V3(sx * 3.92, base + yy, HZ + .215), 1.5, .075, .03, CORAL, .85)
++    # the sign, front and back
++    sign('main', V3(0, base + .86, HZ + .262), 6.0, 1.5)
++    for yy in (base + .86 - .79, base + .86 + .79): board(V3(0, yy, HZ + .245), 6.16, .08, .07, CORAL, .85)
++    for sx in (-1, 1): board(V3(sx * 3.04, base + .86, HZ + .245), 1.5, .08, .07, CORAL, .85, UPR)
++    sign('main', V3(0, base + 1.26, HZ + .045), 5.0, 1.25, rot('y', 180))
++    # porch roof on four posts
++    tin(V3(0, y + 2.42, HZ + 1.42), 9.3, 2.5, 7.5, CORAL, .82)
++    for x in (-4.4, -1.75, 1.75, 4.4):
++        upright(V3(x, y + 1.12, HZ + 2.45), 2.25, .13, .13, WHITE, .82)
++        for s in (-1, 1): board(V3(x + s * .24, y + 2.02, HZ + 2.45), .62, .07, .06, WHITE, .82, rot('z', -s * 45 if s > 0 else 45)) if abs(x + s * .5) < 4.6 else None
++    board(V3(0, y + 2.26, HZ + 2.45), 9.0, .16, .1, WHITE, .84)
++    for x in np.linspace(-4.4, 4.4, 9): board(V3(x, y + 2.37, HZ + 1.4), 2.45, .09, .05, BARE, 0, rot('y', 90) @ rot('z', 7.5))
++    # bulbs along the porch
++    for i, p in enumerate(sag((-4.5, y + 2.16, HZ + 2.56), (0, y + 2.16, HZ + 2.56), .16, 9) + sag((0, y + 2.16, HZ + 2.56), (4.5, y + 2.16, HZ + 2.56), .16, 9)[1:]):
++        lathe(p + V3(0, -.09, 0), [(.004, -.045), (.03, -.02), (.034, .01), (.016, .05)], 8, WARM, glow=1, rough=.2, caps=False); lathe(p + V3(0, -.03, 0), [(.018, -.01), (.018, .03)], 6, BLACK)
++    for a in (-4.5, 0): tube(sag((a, y + 2.17, HZ + 2.56), (a + 4.5, y + 2.17, HZ + 2.56), .16, 9), .007, BLACK, 4)
++    # the boat on top, a bit crooked, and far too much rope
++    bc = V3(.15, base + 2.28, HZ + .02); bR = rot('y', -7) @ rot('z', 6.5)
++    rowboat(bc, bR)
++    sign('notmine', bc + bR @ V3(1.0, .56, .735), 1.25, .26, bR @ rot('y', 11.5) @ rot('x', -19))
++    for x, tilt in ((-1.0, 8), (1.0, -8)):
++        for zz in (-.42, .42): board(bc + V3(x, -.20, zz), .62, .1, .09, BARE, 0, UPR)
++        board(bc + V3(x, -.02, 0), 1.2, .12, .09, BARE, 0, rot('y', 90))
++    for x, jit in ((-1.55, .05), (-1.42, -.04), (-1.28, .06), (-.55, 0), (-.42, .08), (.18, -.05), (.33, .05), (.48, -.02), (1.15, .07), (1.62, 0), (1.75, .06)):
++        t = .5 + x / 4.6; loop = [bR @ (hull_pts(t, s, 1) + V3(jit * s, 0, .035)) + bc for s in np.linspace(1, .05, 9)] + [bR @ (hull_pts(t, s, -1) + V3(-jit * s, 0, -.035)) + bc for s in np.linspace(.05, 1, 9)]
++        loop.append((loop[0] + loop[-1]) / 2 + V3(0, .05 + abs(jit), 0)); rope(loop, .03, .07, closed=True, n=6)
++    for x, tx in ((-1.9, -4.35), (-1.45, -3.4), (-.5, -2.2), (.5, 1.6), (1.4, 3.3), (1.9, 4.35)):  # lines down to the front
++        a = bR @ (hull_pts(.5 + x / 4.6, .85, 1) + V3(0, 0, .04)) + bc; b = V3(tx, base + (.98 if abs(tx) > 3.8 else 1.54 if abs(tx) > 2.7 else 1.95), HZ + .27)
++        rope([a, (a + b) / 2 + V3(0, -.05, .05), b], .024, .05, n=6); lathe(b, [(.05, -.03), (.05, .03)], 8, STEEL, rough=.4, metal=.8)
++    knot(bc + V3(-.25, .22, .96), .155, .078, rot('z', 8))
++    for s in (-1, 1): rope([bc + V3(-.25 + s * .12, -.1, 1.02), bc + V3(-.25 + s * .2, -.38, .98), bc + V3(-.25 + s * .17, -.66 - .1 * s, .86)], .06, .075, n=9)
++    rope([bc + V3(-.25 + .34 * cos(a), .56 + .1 * sin(a * 3), .55 + .1 * sin(a)) for a in np.linspace(0, tau * 3, 40)], .03, .055, n=6)
++    # neon fish chasing a hook, over the hatch
++    fc = V3(-2.9, y + 2.60 - .30, HZ + .20); fish = [(cos(a) * .42, sin(a) * .17 * (1 - .25 * cos(a))) for a in np.linspace(.32, tau - .32, 26)]
++    # (hangs under the porch roof, seen from the ramp)
++    # floats, life rings, oars, net on the pier side; traps, tanks, ice
++    outside(y); inside(y)
++
++
++FLOATS = [CORAL, WHITE, YELLOW, MINT_DK, NAVY, (214, 72, 60)]
++def buoy(c, s=1., a=0, R=I3):
++    k1, k2 = FLOATS[a % 6], FLOATS[(a * 5 + 2) % 6]; prof = [(.02, -.26), (.085, -.2), (.105, -.08), (.105, .02), (.105, .1), (.07, .2), (.02, .23)]
++    lathe(c, [(r * s, h * s) for r, h in prof], 10, k1, R, .75, cols=[k1, k1, k2, WHITE, k1, k1]); lathe(c, [(.014 * s, .2 * s), (.014 * s, .42 * s)], 6, (170, 140, 100), R)
++    rope([c + R @ V3(0, .4 * s, 0), c + R @ V3(.02, .5 * s, -.02), c + R @ V3(0, .62 * s, -.03)], .009, .03, n=5)
++
++
++def ring_buoy(c, r, R=I3):
++    P = [c + R @ V3(cos(a) * r, sin(a) * r, 0) for a in np.linspace(0, tau, 24, endpoint=False)]; tube(P, r * .24, WHITE, 10, True, .55)
++    for k in range(4):
++        a0 = k * pi / 2 + .5; tube([c + R @ V3(cos(a) * r, sin(a) * r, 0) for a in np.linspace(a0, a0 + .45, 6)], r * .25, CORAL, 10, rough=.55, cap=False)
++    rope([c + R @ (V3(cos(a), sin(a), 0) * r * (1.32 + .08 * cos(4 * a - 2))) for a in np.linspace(0, tau, 36, endpoint=False)], .012, .035, n=5, closed=True)
++
++
++def trap(c, R=I3):
++    """A slatted crab trap."""
++    L, W, H = .82, .52, .36
++    for i in range(6):
++        t = -W / 2 + W * (i + .5) / 6; board(c + R @ V3(0, H, t), L, .05, .016, BARE, 0, R @ rot('x', -90)); board(c + R @ V3(0, .01, t), L, .05, .016, BARE, 0, R @ rot('x', -90))
++    for s in (-1, 1):
++        for i in range(4): board(c + R @ V3(0, .05 + i * .09, s * W / 2), L, .045, .016, BARE, 0, R)
++        for x in (-L / 2, 0, L / 2): board(c + R @ V3(x, H / 2, s * (W / 2 - .02)), H, .04, .03, BARE, 0, R @ UPR)
++        for i in range(5): tube([c + R @ V3(s * L / 2, .02, -W / 2 + W * (i + .5) / 5), c + R @ V3(s * L / 2, H - .02, -W / 2 + W * (i + .5) / 5)], .006, (60, 92, 84), 4)
++        for i in range(3): tube([c + R @ V3(s * L / 2, .09 + .09 * i, -W / 2), c + R @ V3(s * L / 2, .09 + .09 * i, W / 2)], .006, (60, 92, 84), 4)
++
++
++def coil(c, r, thick, turns=3, layers=3, colr=ROPE):
++    P = [c + V3(cos(a) * (r - thick * .1 * (a / tau % 1)), thick * (.8 + a / tau * 1.55), sin(a) * r) for a in np.linspace(0, tau * turns, turns * 18)]
++    rope(P, thick, thick * 2.2, colr, 6)
++
++
++def goods(on):
++    global PLAIN
++    PLAIN = 'Goods' if on else 'Plain'
++
++
++def outside(y):
++    # pier-side wall: floats in rows, oars, two life rings
++    x = -HX - .13
++    for i, z in enumerate(np.linspace(-3.2, -1.0, 8)): buoy(V3(x, y + (1.75 if i % 2 else 2.05) + .06 * sin(i * 3), z), 1.05, i)
++    for i, z in enumerate(np.linspace(-2.95, -1.25, 6)): buoy(V3(x, y + 1.18 + .08 * sin(i * 2.2), z), 1.0, i + 3)
++    tube([V3(x, y + 2.68, -3.35), V3(x, y + 2.68, -.85)], .02, (120, 90, 60), 6)
++    ring_buoy(V3(x - .02, y + 1.75, 2.35), .34, rot('y', -90))
++    for s in (-1, 1):
++        a, b = V3(x - .03 - .02 * s, y + .55, 2.35 - s * .95), V3(x - .03 - .02 * s, y + 2.75, 2.35 + s * .75)
++        tube([a, b], .022, (176, 128, 78), 6, rough=.6); d = unit(b - a); board(a - d * .22, .62, .15, .02, CORAL, .8, np.stack([d, np.cross(V3(-1, 0, 0), d), V3(-1, 0, 0)], 1))
++    # side deck: bait tanks with a bubbling pipe, ice chest, crab traps, rope, barrel of rods
++    for i, (cx, cz) in enumerate(((-7.2, -3.9), (-5.95, -4.05))):
++        lathe(V3(cx, y, cz), [(.50, 0), (.54, .1), (.54, .62), (.57, .64), (.57, .7), (.50, .7), (.50, .60)], 22, (70, 120, 150), rough=.45, caps=False); lathe(V3(cx, y, cz), [(.50, .59), (.50, .6)], 22, (60, 96, 96), rough=.05)
++        tube([V3(cx - .4, y + .02, cz - .5), V3(cx - .4, y + 1.0, cz - .5), V3(cx - .1, y + 1.05, cz - .1), V3(cx, y + .66, cz)], .025, WHITE, 6, rough=.4)
++    sign('bait', V3(-6.6, y + 1.32, -4.62), 1.1, .55, rot('y', 0)); 
++    for sx in (-.45, .45): upright(V3(-6.6 + sx, y + .8, -4.66), 1.6, .08, .05, BARE, 0)
++    board(V3(-6.6, y + 1.32, -4.65), 1.16, .62, .03, WHITE, .8)
++    c = V3(-5.25, y, 2.6); R = rot('y', -90)
++    pbox(c + V3(0, .42, 0), (.75, .84, 1.5), (228, 232, 230), rough=.35, bevel=.05); pbox(c + V3(0, .88, 0), (.79, .08, 1.54), (60, 110, 150), rough=.35, bevel=.03); sign('ice', c + V3(-.386, .46, 0), 1.1, .55, R)
++    for k, (tx, ty, tz, a) in enumerate(((-7.3, 0, 4.6, 5), (-7.35, .37, 4.55, -6), (-6.35, 0, 4.75, 12), (-7.25, .74, 4.6, 14), (-7.35, 0, 3.7, 85))): trap(V3(tx, y + ty, tz), rot('y', a))
++    goods(True); coil(V3(-6.3, y, 3.7), .27, .035, 5); coil(V3(3.7, y, 5.6), .30, .04, 4)
++    for i, (dx, dz) in enumerate(((-6.95, 5.4), (-6.6, 5.55), (-6.75, 5.2))): buoy(V3(dx, y + .12, dz), 1.1, i + 1, rot('z', 90) @ rot('x', 50 * i))
++    goods(False)
++    # kayaks on their sides against the far wall
++    for i, (kc, cc) in enumerate(((V3(HX + .42, y + .55, -.3), YELLOW), (V3(HX + .42, y + 1.35, -.15), (214, 72, 60)))):
++        P, N, C, F = [], [], [], []; n = 14; m = 12
++        for a in range(n + 1):
++            t = a / n; w = sin(pi * min(max(t, .001), .999)) ** .55
++            for b in range(m): ph = tau * b / m; P.append(kc + V3(.17 * w * sin(ph) * (1 if sin(ph) > 0 else .75), .33 * w * cos(ph), (t - .5) * 3.4)); N.append(unit(V3(sin(ph) * 1.6, cos(ph), (.5 - t) * .5))); C.append(col(cc))
++        F = [(a * m + b, (a + 1) * m + b, (a + 1) * m + (b + 1) % m, a * m + (b + 1) % m) for a in range(n) for b in range(m)]
++        mesh(PLAIN).tri_grid(P, N, [(.35, 0)] * len(P), C, F); lathe(kc + V3(.15, 0, 0), [(.21, -.01), (.23, .02), (.19, .03)], 16, BLACK, rot('z', -90) @ np.diag([1, 1, 2.0]))
++        for zz in (-1.0, 1.0): board(kc + V3(-.12, -.36, zz), .55, .06, .06, BARE, 0)
++    for zz in (-1.3, .7): upright(V3(HX + .68, y + .95, zz), 1.9, .08, .08, BARE, 0)
++    # outboard motor on a stand, pier side
++    c = V3(-7.35, y, .6)
++    for s in (-1, 1): board(c + V3(0, .38, s * .28), .95, .07, .07, BARE, 0, rot('z', 72 if s > 0 else 108)); board(c + V3(0, .38, s * .28), .95, .07, .07, BARE, 0, rot('z', 108 if s > 0 else 72))
++    board(c + V3(0, .78, 0), .8, .12, .06, BARE, 0, rot('y', 90)); pbox(c + V3(-.02, 1.08, 0), (.46, .46, .32), (240, 240, 236), rough=.3, bevel=.07); pbox(c + V3(-.02, 1.13, 0), (.47, .1, .33), CORAL, rough=.3, bevel=.02)
++    pbox(c + V3(.0, .62, 0), (.16, .62, .09), BLACK, rough=.4, bevel=.02); pbox(c + V3(-.05, .3, 0), (.36, .06, .1), BLACK, rough=.4); lathe(c + V3(-.2, .26, 0), [(.05, 0), (.05, .2), (.02, .3)], 10, BLACK, rot('z', 90))
++    for a in range(3):
++        R = rot('z', 90) @ rot('y', 120 * a); pbox(c + V3(-.36, .26, 0) + R @ V3(.1, 0, 0), (.15, .015, .08), STEEL, R @ rot('x', 25), .3, .8, bevel=.004)
++    # front porch: bench, barrel of rods, board on the ground
++    for zz in (.0, .16, .32): board(V3(3.0, y + .46, HZ + .32 + zz), 1.7, .13, .035, WHITE, .7, rot('x', -90))
++    for sx in (-.7, .7): upright(V3(3.0 + sx, y + .22, HZ + .48), .44, .4, .05, WHITE, .7, 90)
++    c = V3(-1.62, y, HZ + 1.15); prof = [(.22, 0), (.27, .16), (.29, .34), (.27, .52), (.22, .68)]
++    lathe(c, prof, 14, (128, 92, 60), rough=.8); [lathe(c, [(r + .006, h - .02), (r + .006, h + .02)], 14, STEEL, rough=.5, metal=.7, caps=False) for r, h in ((.255, .12), (.255, .56))]
++    for i in range(6):
++        a = tau * i / 6 + .3; b = c + V3(cos(a) * .12, .3, sin(a) * .12); t = c + V3(cos(a) * .42, 2.0, sin(a) * .32 - .05); d = t - b
++        tube([b + d * .0, b + d * .22], .016, (150, 110, 74), 6); tube([b + d * .22, b + d * .6, t], .007, FLOATS[i], 5, rough=.3); lathe(b + d * .2 + V3(cos(a) * .03, 0, sin(a) * .03), [(.03, -.03), (.035, 0), (.03, .03)], 8, BLACK, rot('x', 90), .3, .5)
++    c = V3(1.9, y, HZ + 2.75)
++    for s in (-1, 1): sign('chalk', c + V3(0, .5, s * .17), .62, .83, (I3 if s > 0 else rot('y', 180)) @ rot('x', -12))
++    for s in (-1, 1):
++        for sx in (-.33, .33): board(c + V3(sx, .5, s * .16), 1.06, .05, .035, BARE, 0, (I3 if s > 0 else rot('y', 180)) @ rot('x', -12) @ UPR)
++    sign('hours', V3(3.95, y + 1.62, HZ + .10), .76, .38)
++    sign('service', V3(hx_mid(), y + .72, HZ + .095), 1.7, .36)
++    # rope rail along the sea side and the far side
++    P = [V3(x, y, DECK[2] + .15) for x in np.linspace(DECK[0] + .15, DECK[1] - .15, 7)] + [V3(DECK[1] - .15, y, z) for z in np.linspace(DECK[2] + .15, DECK[3] - .15, 6)[1:]]
++    for i, p in enumerate(P):
++        upright(p + V3(0, .52, 0), 1.04, .1, .1, WHITE, .75); lathe(p, [(.075, 1.04), (.08, 1.07), (.05, 1.12), (.004, 1.14)], 8, WHITE, caps=False)
++        if i:
++            for h, d in ((.95, .12), (.52, .1)): rope(sag(P[i - 1] + V3(0, h, 0), p + V3(0, h, 0), d), .022, .075, n=5)
++    goods(True)  # a net over the rail, with floats
++    a, b = P[1], P[3]
++    for k in range(17):
++        t = k / 16; p = a + (b - a) * t; tube([p + V3(0, .93 - .08 * sin(pi * t * 2) ** 2, -.05), p + V3(.1, .5, -.14), p + V3(-.05, .12 + .05 * sin(k), -.1)], .005, (92, 128, 120), 3)
++        if k < 16:
++            q = a + (b - a) * (k + 1) / 16
++            for h in (.8, .62, .44, .26): tube([p + V3(0, h, -.1), q + V3(0, h - .03, -.1)], .005, (92, 128, 120), 3)
++    for k in range(6): buoy(a + (b - a) * (k + .5) / 6 + V3(0, .86, -.1), .5, k, rot('z', 90))
++
++
++def hx_mid(): return (HATCH[0] + HATCH[1]) / 2
++
++
++def rod(b, t, i):
++    d = t - b; tube([b, b + d * .2], .015, (150, 110, 74), 5); tube([b + d * .2, t], .006, FLOATS[i % 6], 4, rough=.3); lathe(b + d * .17, [(.028, -.025), (.032, 0), (.028, .025)], 8, BLACK, rot('z', 90), .3, .5)
++
++
++def inside(y):
++    goods(False)
++    # floor of the hut is the deck. Counter along the back left, Ty stands behind it.
++    cx, cz = -1.9, -1.55
++    for i in range(16): upright(V3(cx - 1.6 + .2 * i + .1, y + .5, cz + .32), 1.0, .194, .025, CORAL, .85, ends=False, back=False)
++    for i in range(4): upright(V3(cx + 1.6, y + .5, cz + .2 - .2 * i), 1.0, .194, .025, CORAL, .85, 90, ends=False, back=False)
++    for i in range(4): board(V3(cx, y + 1.03, cz + .27 - .18 * i), 3.4, .176, .05, (150, 108, 70), .15, rot('x', -90))
++    pbox(V3(cx + .9, y + 1.18, cz), (.42, .26, .4), (70, 76, 80), rough=.4, metal=.3, bevel=.03); pbox(V3(cx + .9, y + 1.36, cz - .08), (.4, .16, .2), (60, 66, 70), rot('x', -25), .4, .3); pbox(V3(cx + .9, y + 1.17, cz + .205), (.3, .05, .01), YELLOW, rough=.5)
++    lathe(V3(cx + .3, y + 1.055, cz + .05), [(.09, 0), (.1, .02), (.1, .2), (.07, .24), (.075, .26)], 12, (196, 214, 214), rough=.1); lathe(V3(cx - .2, y + 1.055, cz + .1), [(.05, 0), (.055, .12)], 10, CORAL)
++    goods(True)  # wall behind: pegboard with lures, shelves with boxes
++    for r in range(5):
++        for k in range(15):
++            p = V3(-4.1 + .19 * k, y + 1.25 + .24 * r, -HZ + .13 - .03); c = FLOATS[(k * 3 + r * 5) % 6]
++            if p[0] > -1.75: continue
++            pbox(p, (.11, .17, .008), (236, 230, 214), rough=.8, bevel=.002); lathe(p + V3(0, -.01, .015), [(.002, -.05), (.016, -.02), (.018, .01), (.004, .045)], 6, c, rough=.25, caps=False)
++    # rods along the right wall in a rack
++    for zz in (y + .35, y + 1.35): board(V3(HX - .16, zz, -.6), 3.6, .07, .1, (150, 108, 70), .1, rot('y', 90))
++    for i in range(16): rod(V3(HX - .2, y + .06, -2.3 + i * .225), V3(HX - .13, y + 2.35 + .12 * sin(i * 2.1), -2.3 + i * .225), i)
++    # shelves by the sea window: tackle boxes, tins, line
++    for h in (.35, .75):
++        board(V3(.9, y + h, -HZ + .28), 3.6, .36, .035, (150, 108, 70), .1, rot('x', -90))
++        for k in range(12):
++            c = FLOATS[(k * 7 + int(h * 10)) % 6]; x = -.75 + k * .3; s = .1 + .06 * ((k * 5) % 3)
++            (pbox(V3(x, y + h + .02 + s / 2, -HZ + .28), (.24, s, .2), c, rough=.45) if k % 3 else lathe(V3(x, y + h + .018, -HZ + .28), [(.06, 0), (.06, .13)], 12, c, rough=.35, metal=.4))
++    # middle of the floor: a table made of a hatch cover, rope, life jackets, buckets
++    for i in range(6): board(V3(1.6, y + .74, .15 + .17 * i - .42), 1.9, .165, .045, (160, 120, 80), .1, rot('x', -90))
++    for sx in (-.8, .8):
++        for sz in (-.35, .4): upright(V3(1.6 + sx, y + .36, .1 + sz), .72, .08, .08, BARE, 0)
++    coil(V3(1.0, y + .77, .1), .2, .025, 5); coil(V3(1.55, y + .77, .25), .18, .022, 6, (206, 86, 72)); coil(V3(1.6, y, .1), .3, .035, 4)
++    for k in range(4): pbox(V3(2.2, y + .81 + .075 * k, .05 + .02 * (k % 2)), (.46, .07, .36), CORAL if k % 2 else YELLOW, rot('y', 6 * k), .8, bevel=.03)
++    for k, (bx, bz) in enumerate(((3.5, 2.5), (3.15, 2.75), (3.6, 2.95))): lathe(V3(bx, y, bz), [(.12, 0), (.155, .3), (.165, .3), (.165, .32), (.15, .32), (.118, .03)], 14, (WHITE, (70, 120, 150), CORAL)[k], rough=.4, caps=False)
++    goods(False)  # the bait fridge: lit from inside
++    c = V3(3.75, y, -2.75); pbox(c + V3(0, .95, -.1), (.95, 1.9, .55), (236, 238, 234), rough=.35, bevel=.04); pbox(c + V3(0, 1.0, .17), (.8, 1.45, .02), (150, 210, 220), rough=.1, glow=.55, bevel=.005)
++    for k in range(4): 
++        for j in range(4): lathe(c + V3(-.28 + .19 * j, .42 + .34 * k, .2), [(.06, 0), (.065, .14), (.055, .15)], 8, FLOATS[(k + j * 2) % 6], rough=.4)
++    sign('open', c + V3(0, 1.83, .182), .8, .2)
++    # the wall of finds, on the pier side: twenty hooks, empty for now (FIND_HOOKS in hero_boat_shop.gd)
++    R = rot('y', 90); wc = V3(-HX + .10, y + 1.55, 2.42)
++    for i in range(9): board(wc + V3(0, -.8 + .2 * i, 0), 1.96, .194, .02, NAVY, .9, R)
++    sign('finds', wc + V3(.03, 1.02, 0), 1.3, .325, R)
++    for row in range(4):
++        for k in range(5): h = wc + R @ V3(-.76 + .38 * k, .62 - .42 * row, .02); tube([h, h + V3(.05, -.01, 0), h + V3(.07, .03, 0)], .006, STEEL, 5, rough=.3, metal=.8)
++    sign('wall', V3(3.95, y + 1.85, HZ - .10), .8, .8, rot('y', 180))
++    sign('steve', V3(-2.75, y + .74, -1.55 + .34), .72, .24)
++    for i, z in enumerate((-2.2, -.4, 1.4)): lathe(V3(0, y + 2.55, z), [(.02, .35), (.02, .2), (.14, .08), (.17, 0)], 14, MINT_DK, rough=.4, caps=False); lathe(V3(0, y + 2.52, z), [(.004, -.05), (.05, 0), (.03, .06)], 8, WARM, glow=1, caps=False)
++    for i, (x, z) in enumerate(((-3.2, .8), (-2.6, 1.3), (3.0, 1.6), (3.4, .9), (2.4, 2.3), (-3.6, 2.4))): buoy(V3(x, y + 2.35, z), .9, i + 2)
++    goods(True)  # net across the ceiling corner
++    for k in range(9): tube(sag((-HX + .1, y + 2.8, .2 + k * .35), (-1.4 - .1 * k, y + 2.85, HZ - .1), .35, 6), .005, (92, 128, 120), 3)
++    for k in range(7): tube(sag((-HX + .4 + k * .4, y + 2.75 - .1 * sin(k), 3.3), (-HX + .15 + k * .4, y + 2.72, .4 + .3 * k), .3, 6), .005, (92, 128, 120), 3)
++
++
++def build_far():
++    goods(False); y = FLOOR
++    def slab(c, s, paint, left, R=I3):
++        s = np.array(s, float); board(np.array(c, float), s[0], s[1], s[2], paint, left, R)
++    slab(((DECK[0] + DECK[1]) / 2, y - .1, (DECK[2] + DECK[3]) / 2), (DECK[1] - DECK[0], .2, DECK[3] - DECK[2]), (150, 138, 122), 0)
++    F, B, Lw, Rw = I3, rot('y', 180), rot('y', -90), rot('y', 90)
++    for R, o, w in ((F, V3(0, y, HZ), 2 * HX), (B, V3(0, y, -HZ), 2 * HX), (Lw, V3(-HX, y, 0), 2 * HZ), (Rw, V3(HX, y, 0), 2 * HZ)):
++        for k in range(3): board(o + R @ V3(0, WALL_H * (k + .5) / 3, .05), w + .1, WALL_H / 3, .03, shade(MINT, .92 + .04 * k), .82, R, ends=False, back=False)
++    for h, R, o in ((DOOR, F, V3(0, y, HZ)), (HATCH, F, V3(0, y, HZ)), (PORT, F, V3(0, y, HZ)), (SIDE, Lw, V3(-HX, y, 0)), ((-BACK[1], -BACK[0], BACK[2], BACK[3]), B, V3(0, y, -HZ))):
++        c = o + R @ V3((h[0] + h[1]) / 2, (h[2] + h[3]) / 2, .075); pbox(c, (h[1] - h[0], h[3] - h[2], .02), (58, 58, 56), R, .4, glow=0.0, bevel=.001)
++        board(o + R @ V3((h[0] + h[1]) / 2, h[3] + .05, .08), h[1] - h[0] + .3, .12, .05, CORAL, .85, R, ends=False, back=False)
++    tin(V3(0, y + WALL_H + .14, -.15), 2 * HX + .7, 2 * HZ + .9, -4.6, (196, 192, 184), .35, rows=1, far=True); tin(V3(0, y + 2.42, HZ + 1.42), 9.3, 2.5, 7.5, CORAL, .82, rows=1, far=True)
++    base = y + 2.62
++    for hw2, y0, y1 in ((4.72, base, base + .98), (3.72, base + .98, base + 1.52), (2.72, base + 1.52, base + 1.92)):
++        board(V3(0, (y0 + y1) / 2, HZ + .13), 2 * hw2, y1 - y0, .14, MINT, .84); board(V3(0, y1 + .03, HZ + .13), 2 * hw2 + .12, .24, .06, WHITE, .86, rot('x', -90))
++    for sx in (-1, 1): board(V3(sx * 3.92, base + .4, HZ + .21), 1.5, .3, .03, CORAL, .8)
++    sign('main', V3(0, base + .86, HZ + .262), 6.0, 1.5); sign('main', V3(0, base + 1.26, HZ + .045), 5.0, 1.25, rot('y', 180))
++    for x in (-4.4, -1.75, 1.75, 4.4): upright(V3(x, y + 1.12, HZ + 2.45), 2.25, .13, .13, WHITE, .82)
++    pbox(V3(0, y + 2.02, HZ + 2.56), (9.0, .05, .04), WARM, glow=.6, bevel=.004)
++    bc = V3(.15, base + 2.28, HZ + .02); bR = rot('y', -7) @ rot('z', 6.5); rowboat(bc, bR, True)
++    for x in (-1.4, -.5, .33, 1.65):
++        t = .5 + x / 4.6; tube([bR @ (hull_pts(t, s, 1) + V3(0, 0, .035)) + bc for s in (1, .5, .05)] + [bR @ (hull_pts(t, s, -1) + V3(0, 0, -.035)) + bc for s in (.5, 1)], .06, ROPE, 4, cap=False)
++    pbox(bc + V3(-.25, .22, .9), (.62, .62, .2), ROPE, rot('z', 45), .9, bevel=.12)
++    pbox(V3(-6.6, y + .35, -4), (2.3, .7, 1.1), (70, 120, 150)); pbox(V3(-5.25, y + .45, 2.6), (.79, .92, 1.54), (228, 232, 230)); pbox(V3(-7.1, y + .5, 4.6), (1.7, 1.0, .7), (130, 118, 100), rough=.9)
++    pbox(V3(HX + .42, y + .95, -.2), (.3, 1.4, 3.2), YELLOW, bevel=.12)
++    for i in range(7): pbox(V3(-HX - .14, y + 1.5 + .4 * (i % 2), -3.1 + .32 * i), (.18, .4, .2), FLOATS[i % 6], bevel=.05)
++
++
++def write_glb(path):
++    bufs, views, accs, meshes, nodes = [], [], [], [], []; off = 0
++    def add(a, target, typ, ct):
++        nonlocal off
++        b = a.tobytes(); b += b'\0' * (-len(b) % 4); bufs.append(b); views.append({'buffer': 0, 'byteOffset': off, 'byteLength': len(b), 'target': target}); off += len(b)
++        d = {'bufferView': len(views) - 1, 'componentType': ct, 'count': len(a), 'type': typ}
++        if typ == 'VEC3' and target == 34962: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
++        if ct == 5121: d['normalized'] = True
++        accs.append(d); return len(accs) - 1
++    names = [k for k in ('Wood', 'Tin', 'Plain', 'Goods', 'Sign', 'Glass') if k in M]; tris = {}
++    for n, k in enumerate(names):
++        m = M[k]; p, nn = np.array(m.p, '<f4'), np.array(m.n, '<f4'); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-6)
++        at = {'POSITION': add(p, 34962, 'VEC3', 5126), 'NORMAL': add(nn, 34962, 'VEC3', 5126), 'TEXCOORD_0': add(np.array(m.uv, '<f4'), 34962, 'VEC2', 5126), 'COLOR_0': add((np.clip(np.array(m.c), 0, 1) * 255).round().astype('u1'), 34962, 'VEC4', 5121)}
++        ix = add(np.array(m.i, '<u4'), 34963, 'SCALAR', 5125); meshes.append({'name': k, 'primitives': [{'attributes': at, 'indices': ix, 'material': n}]}); nodes.append({'name': k, 'mesh': n}); tris[k] = len(m.i) // 3
++    doc = {'asset': {'version': '2.0', 'generator': 'make_boat_shop.py'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'materials': [{'name': k} for k in names], 'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': off}]}
++    j = json.dumps(doc, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); b = b''.join(bufs)
++    Path(path).write_bytes(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(b)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(b), 0x004E4942) + b)
++    print(Path(path).name, sum(tris.values()), 'triangles', tris, len(j) + len(b) >> 10, 'KB')
++
++
++if __name__ == '__main__':
++    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
++    build_near(); write_glb(out / 'boat_shop.glb'); M.clear(); rng = np.random.default_rng(7)
++    build_far(); write_glb(out / 'boat_shop_far.glb')
+diff --git a/tools/models/make_boat_shop_signs.py b/tools/models/make_boat_shop_signs.py
+new file mode 100644
+index 0000000..48b4201
+--- /dev/null
++++ b/tools/models/make_boat_shop_signs.py
+@@ -0,0 +1,147 @@
++"""The writing for Knot My Boat: one picture, boat_shop_signs.png, 2048 x 1024.
++
++    python tools/models/make_boat_shop_signs.py <folder with the fonts> assets/textures/boat_shop
++Needs Pillow, numpy and scipy. Fonts (all free: SIL Open Font License, Permanent Marker is Apache 2.0):
++tilt-warp, lobster, barlow-condensed 600 and 800, permanent-marker, as <name>-latin-<weight>-normal.ttf.
++Alpha: 1 is plain paint, 0.5 is a neon tube (glows at night), never 0. All jokes and marks are our own.
++"""
++import sys
++from pathlib import Path
++import numpy as np
++from PIL import Image, ImageDraw, ImageFilter, ImageFont
++from scipy.ndimage import distance_transform_edt as edt, gaussian_filter as blur, zoom
++
++FONTS, OUT = Path(sys.argv[1]), Path(sys.argv[2])
++W, H = 2048, 1024
++rng = np.random.default_rng(5)
++F = {'warp': 'tilt-warp-latin-400', 'lob': 'lobster-latin-400', 'b6': 'barlow-condensed-latin-600', 'b8': 'barlow-condensed-latin-800', 'pen': 'permanent-marker-latin-400'}
++font = lambda k, s: ImageFont.truetype(str(FONTS / f'{F[k]}-normal.ttf'), s)
++CREAM, CORAL, MINT, NAVY, YEL = (244, 238, 222), (236, 104, 84), (142, 214, 196), (22, 50, 66), (240, 192, 92)
++sheet = np.zeros((H, W, 4), np.float32); sheet[..., 3] = 1
++LAYOUT = {'main': (0, 0, 2048, 512), 'notmine': (0, 512, 768, 160), 'bait': (768, 512, 512, 256), 'chalk': (1280, 512, 384, 512),
++          'wall': (1664, 512, 384, 384), 'ice': (0, 672, 384, 192), 'hours': (384, 672, 384, 192), 'service': (0, 864, 768, 160), 'open': (768, 768, 512, 128), 'finds': (768, 896, 512, 128), 'steve': (1664, 896, 384, 128)}
++S = 2  # drawn at twice the size
++
++
++def noise(h, w, sx, sy):
++    n = rng.standard_normal((max(2, h // sy + 3), max(2, w // sx + 3))); z = zoom(n, (h / (n.shape[0] - 2), w / (n.shape[1] - 2)), order=3)[:h, :w]
++    return z
++
++
++def boards(h, w, c, rows, wear=.5):
++    """Painted boards, laid flat, with grain, gaps and rubbed edges."""
++    img = np.ones((h, w, 3), np.float32) * np.array(c, np.float32) / 255
++    grain = blur(rng.standard_normal((h, w)), (.7, 26)); grain /= grain.std(); img *= (1 + .035 * grain)[..., None]
++    img *= (1 + .05 * noise(h, w, 260, 120))[..., None]
++    y = np.arange(h); d = np.full(h, 1e9)
++    for k in range(1, rows): d = np.minimum(d, abs(y - k * h / rows))
++    gap = np.clip(1 - d / (1.6 * S), 0, 1)[:, None]; edge = np.exp(-d / (7. * S))[:, None]
++    bare = np.array((.50, .43, .36)) * (1 + .12 * grain)[..., None]
++    chip = np.clip((noise(h, w, 46, 14) + .55 * noise(h, w, 9, 5) + 1.2 * edge - 2.35 + wear * .8) * 3, 0, 1)
++    return img, bare, chip, gap
++
++
++def text_mask(h, w, items):
++    im = Image.new('L', (w, h), 0); d = ImageDraw.Draw(im)
++    for s, k, size, x, y, anchor, *wide in items:
++        f = font(k, int(size * S))
++        if wide and f.getlength(s) > wide[0] * S: f = font(k, int(size * S * wide[0] * S / f.getlength(s)))
++        d.text((x * S, y * S), s, 255, f, anchor)
++    return np.asarray(im, np.float32) / 255
++
++
++def over(img, c, m): return img * (1 - m[..., None]) + np.array(c, np.float32) / (255 if max(c) > 1 else 1) * m[..., None]
++
++
++def put(name, img, glow=None):
++    x, y, w, h = LAYOUT[name]
++    a = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS); sheet[y:y + h, x:x + w, :3] = np.asarray(a, np.float32) / 255
++    if glow is not None:
++        g = np.asarray(Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS), np.float32) / 255; sheet[y:y + h, x:x + w, 3] = 1 - .5 * g
++
++
++def finish(img, bare, chip, gap, art_chip=1.):
++    img = img * (1 - chip[..., None] * art_chip) + bare * chip[..., None] * art_chip
++    return img * (1 - .8 * gap[..., None])
++
++
++def rope_fill(mask, across):
++    """Fills letters as if they were coiled out of rope: strands lie aslant along each stroke's edge."""
++    d = edt(mask > .5); gy, gx = np.gradient(blur(d, 3)); h, w = mask.shape; yy, xx = np.mgrid[:h, :w]; n = np.hypot(gx, gy) + 1e-3
++    band = d / across; k = np.floor(band); r = band - k                       # rope lies in rows, edge inwards
++    prof = np.sqrt(np.clip(1 - (2 * r - 1) ** 2, 0, 1)); tx, ty = -gy / n, gx / n
++    along = np.where(np.abs(tx) > np.abs(ty), xx, yy) * np.where(np.abs(tx) > np.abs(ty), np.sign(tx), np.sign(ty))
++    strand = .5 + .5 * np.cos(2 * np.pi * (along / (across * .95) + 1.1 * (r - .5) * (1 - 2 * (k % 2))))
++    lit = np.clip(.55 + .45 * (-(gx + 1.2 * gy) / n) * (1 - 2 * r), .2, 1.1)
++    fib = blur(rng.standard_normal((h, w)), (1.2, 1.2)); fib /= fib.std()
++    return np.array((.90, .75, .52)) * ((.30 + .70 * prof) * (.52 + .50 * strand ** .6) * lit * (1 + .05 * fib) * 1.55)[..., None]
++
++
++def main_sign():
++    x, y, w, h = LAYOUT['main']; w, h = w * S, h * S; img, bare, chip, gap = boards(h, w, NAVY, 4, .38)
++    # band and border
++    yy, xx = np.mgrid[:h, :w]; e = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy)) / S
++    img = over(img, CREAM, ((e > 13) & (e < 21)).astype(np.float32))
++    k = text_mask(h, w, [('KNOT', 'warp', 300, 96, 336, 'ls')]); m = text_mask(h, w, [('MY BOAT', 'warp', 262, 890, 326, 'ls')])
++    # fat letters: grow KNOT so it reads as rope
++    kd = edt(k < .5); kf = np.clip(9 * S - kd, 0, 1); shadow = lambda q, dx, dy: np.roll(np.roll(q, dy * S, 0), dx * S, 1)
++    img = over(img, (6, 20, 28), blur(shadow(kf, 6, 8), 3 * S) * .85); img = over(img, (6, 20, 28), shadow(m, 6, 7) * .9)
++    img = over(img, CORAL, m); inner = np.clip(edt(m > .5) / S - 5, 0, 1); img = over(img, (246, 138, 112), inner * np.clip(1.2 - yy / (h * .62), 0, 1) * .55)
++    # coral stripe wave under the words
++    wave = (np.abs(yy - (374 * S + 7 * S * np.sin(xx / (31. * S)))) < 5.5 * S) & (xx > 96 * S) & (xx < w - 96 * S)
++    img = over(img, MINT, wave.astype(np.float32))
++    t = text_mask(h, w, [('BAIT, TACKLE, NO QUESTIONS ASKED', 'b8', 82, 1024, 474, 'ms')]); img = over(img, CREAM, t)
++    img = finish(img, bare, chip, gap, .8); rf = rope_fill(kf, 20 * S); img = img * (1 - kf[..., None]) + rf * kf[..., None]
++    # the rope goes on from the K and the T, tied round the border
++    tube_im = Image.new('L', (w, h), 0); d = ImageDraw.Draw(tube_im)
++    # neon: a tube round MY BOAT and along the wave
++    do = edt(m < .5) / S; tube = np.clip(3.4 - np.abs(do - 11), 0, 1); wv = np.clip(3.2 - np.abs(yy - (374 * S + 7 * S * np.sin(xx / (31. * S)))) / S, 0, 1) * ((xx > 96 * S) & (xx < w - 96 * S))
++    ko = edt(kf < .5) / S; ktube = np.clip(3.4 - np.abs(ko - 9), 0, 1)
++    img = over(img, (255, 214, 196), tube); img = over(img, (206, 255, 240), wv); img = over(img, (255, 232, 176), ktube)
++    glow = np.maximum(np.maximum(tube, wv), ktube)
++    put('main', img, glow)
++
++
++def small(name, bg, rows, items, colours, wear=.45, extra=None):
++    x, y, w, h = LAYOUT[name]; w, h = w * S, h * S; img, bare, chip, gap = boards(h, w, bg, rows, wear); yy, xx = np.mgrid[:h, :w]
++    e = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy)) / S
++    if colours.get('border'): img = over(img, colours['border'], ((e > 7) & (e < 12)).astype(np.float32))
++    for it, c in zip(items, colours['text']): img = over(img, c, text_mask(h, w, [it]))
++    if extra is not None: img = extra(img, w, h)
++    put(name, finish(img, bare, chip, gap))
++
++
++def fish(img, w, h, cx, cy, L, c, eye=(20, 30, 36)):
++    im = Image.new('L', (w, h), 0); d = ImageDraw.Draw(im); L *= S; cx *= S; cy *= S
++    P = [(cx + L * .5 * np.cos(a), cy + L * .2 * np.sin(a) * (1 + .15 * np.cos(a))) for a in np.linspace(0, 2 * np.pi, 60)]; d.polygon(P, 255)
++    d.polygon([(cx - L * .42, cy), (cx - L * .72, cy - L * .2), (cx - L * .62, cy), (cx - L * .72, cy + L * .2)], 255); d.polygon([(cx - L * .1, cy - L * .17), (cx + L * .12, cy - L * .32), (cx + L * .2, cy - L * .15)], 255)
++    img = over(img, c, np.asarray(im, np.float32) / 255); im = Image.new('L', (w, h), 0); d = ImageDraw.Draw(im); r = L * .025
++    d.ellipse((cx + L * .3 - r, cy - L * .05 - r, cx + L * .3 + r, cy - L * .05 + r), 255); d.arc((cx + L * .3, cy - L * .02, cx + L * .5, cy + L * .12), 100, 200, 255, int(L * .015))
++    return over(img, eye, np.asarray(im, np.float32) / 255)
++
++
++main_sign()
++small('notmine', CREAM, 1, [('NOT MY BOAT EITHER', 'b8', 104, 384, 116, 'ms', 700)], {'text': [NAVY]}, .7)
++small('bait', YEL, 3, [('LIVE BAIT', 'b8', 128, 256, 126, 'ms', 440), ('mostly', 'pen', 54, 372, 204, 'ms')], {'text': [NAVY, CORAL], 'border': NAVY}, .5, lambda i, w, h: fish(i, w, h, 170, 186, 170, NAVY, YEL))
++small('ice', (196, 226, 236), 1, [('ICE', 'b8', 150, 192, 146, 'ms')], {'text': [(34, 92, 140)], 'border': (34, 92, 140)}, .1)
++small('hours', CREAM, 2, [('OPEN 8 TO 10', 'b8', 66, 192, 82, 'ms'), ("NOT HERE? I'M FISHING.", 'pen', 27, 192, 142, 'ms')], {'text': [NAVY, CORAL], 'border': NAVY}, .4)
++small('service', CORAL, 1, [('BOATS FIXED', 'b8', 104, 206, 112, 'ms', 316), ('BOATS FOUND', 'b8', 104, 562, 112, 'ms', 316)], {'text': [CREAM, CREAM], 'border': CREAM}, .45)
++small('open', (236, 246, 246), 1, [('BAIT. NOT LUNCH.', 'b8', 76, 256, 90, 'ms', 440)], {'text': [CORAL]}, -.6)
++small('finds', NAVY, 1, [('LOST IT? I FOUND IT.', 'b8', 70, 256, 86, 'ms', 440)], {'text': [CREAM], 'border': CREAM}, .4)
++small('steve', CREAM, 1, [('JUST STEVE', 'b8', 80, 192, 90, 'ms', 330)], {'text': [NAVY], 'border': CORAL}, .2)
++small('wall', NAVY, 4, [('THINGS', 'b8', 104, 192, 116, 'ms'), ("WE DON'T", 'b8', 88, 192, 206, 'ms'), ('ASK ABOUT', 'b8', 82, 192, 290, 'ms')], {'text': [CREAM, CORAL, CREAM], 'border': CREAM}, .4)
++
++
++def chalk():
++    x, y, w, h = LAYOUT['chalk']; w, h = w * S, h * S; img = np.ones((h, w, 3), np.float32) * np.array((.075, .10, .095)); smear = np.clip(noise(h, w, 170, 60) * .5 + .4, 0, 1); img += .05 * smear[..., None]
++    rows = [('TODAY', 74, 192, 92, CREAM, 'ms'), ('shrimp', 46, 40, 172, MINT, 'ls'), ('fresh', 46, 344, 172, CREAM, 'rs'), ('squid', 46, 40, 236, MINT, 'ls'), ('fresh', 46, 344, 236, CREAM, 'rs'),
++            ('worms', 46, 40, 300, MINT, 'ls'), ('maybe', 46, 344, 300, CREAM, 'rs'), ('advice', 46, 40, 364, MINT, 'ls'), ('free', 46, 344, 364, CREAM, 'rs'), ('questions', 46, 40, 428, MINT, 'ls'), ('no', 50, 344, 428, CORAL, 'rs')]
++    dust = np.clip(.78 + .3 * noise(h, w, 5, 5) + .2 * rng.standard_normal((h, w)), .25, 1)
++    for s, z, px, py, c, a in rows: img = over(img, c, text_mask(h, w, [(s, 'pen', z, px, py, a)]) * dust)
++    im = Image.new('L', (w, h), 0); d = ImageDraw.Draw(im); d.line([(60 * S, 108 * S), (326 * S, 104 * S)], 255, 4 * S); d.line([(236 * S, 446 * S), (352 * S, 440 * S)], 0, 1)
++    put('chalk', over(img, CORAL, np.asarray(im, np.float32) / 255 * dust))
++
++
++chalk()
++OUT.mkdir(parents=True, exist_ok=True); Image.fromarray((np.clip(sheet, 0, 1) * 255).round().astype(np.uint8), 'RGBA').save(OUT / 'boat_shop_signs.png', optimize=True)
++print('boat_shop_signs.png', (OUT / 'boat_shop_signs.png').stat().st_size >> 10, 'KB')

@@ -4184,7 +4184,7 @@ index 0000000..a989a41
 +script = ExtResource("1")
 diff --git a/tests/traffic_light_car_audit.gd b/tests/traffic_light_car_audit.gd
 new file mode 100644
-index 0000000..7ab474d
+index 0000000..f8d2ad5
 --- /dev/null
 +++ b/tests/traffic_light_car_audit.gd
 @@ -0,0 +1,406 @@
@@ -4322,12 +4322,14 @@ index 0000000..7ab474d
 +func _check_steered_wheels() -> void:
 +	const ID := "mclaren_f1_1993"
 +	var had := TrafficCarLibrary.has(ID)
-+	if not had:
-+		var pic := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
-+		TrafficCarLibrary.register_for_test(ID, BoxMesh.new(), _wheel_mesh(), pic, pic)
-+	var visual := TrafficCarLibrary.build(ID, 0xffffff)
 +	var sockets: Dictionary = VehicleVisuals.load_vehicle_entry(ID)["wheel_sockets"]
 +	var back: Dictionary = sockets["RL"]
++	if not had:
++		var pic := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8))
++		var made := BoxMesh.new() # as the maker makes it: the straight back wheel at its true size
++		made.size = Vector3(float(back["width_m"]), 2.0 * float(back["radius_m"]), 2.0 * float(back["radius_m"]))
++		TrafficCarLibrary.register_for_test(ID, BoxMesh.new(), made, pic, pic)
++	var visual := TrafficCarLibrary.build(ID, 0xffffff)
 +	var bad := PackedStringArray()
 +	for slot: String in sockets:
 +		var hub := visual.get_node("Wheel_" + slot) as Node3D
@@ -4442,17 +4444,15 @@ index 0000000..7ab474d
 +	_check(ResourceLoader.load_threaded_get_status(slow) == ResourceLoader.THREAD_LOAD_IN_PROGRESS, "the slow model is still being read (or this check proves nothing)")
 +	_check(ms < 10.0, "walking past more cars never waits for a model (%.1f ms)" % ms)
 +	_check(TrafficCarLibrary.is_warm("slow") == false and "slow" in TrafficCarLibrary.warming(), "a model still being read is kept")
-+	for i in 1200:
-+		if TrafficCarLibrary.is_warm("slow"):
-+			break
++	var give_up := Time.get_ticks_msec() + 20000 # by the clock: the test runner's frames take no time
++	while Time.get_ticks_msec() < give_up and not TrafficCarLibrary.is_warm("slow"):
 +		await get_tree().process_frame
 +		TrafficCarLibrary.warm_nearest("slow", 0.0)
 +	_check(TrafficCarLibrary.is_warm("slow") and ResourceLoader.has_cached(slow), "and is held in memory once it is read")
 +	for id: String in ["a", "b", "c"]:
-+		for i in 60:
++		give_up = Time.get_ticks_msec() + 10000
++		while Time.get_ticks_msec() < give_up and not TrafficCarLibrary.is_warm(id):
 +			TrafficCarLibrary.warm_nearest(id, 0.0)
-+			if TrafficCarLibrary.is_warm(id):
-+				break
 +			await get_tree().process_frame
 +	_check(TrafficCarLibrary.is_warm("c") and not TrafficCarLibrary.is_warm("slow") and TrafficCarLibrary.warming().size() <= TrafficCarLibrary.WARM_KEEP, "only the last few stay in memory")
 +	TrafficCarLibrary.warm_nearest("", TrafficCarLibrary.WARM_IDLE_S * 0.5)

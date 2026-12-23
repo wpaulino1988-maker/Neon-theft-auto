@@ -895,7 +895,7 @@ index 0000000..25aa87f
 +[node name="FoleyAudit" type="Node3D"]
 +script = ExtResource("1_audit")
 diff --git a/tools/sounds/sound_cuts.tsv b/tools/sounds/sound_cuts.tsv
-index cf69ac3..aa86434 100644
+index cf69ac3..0de7a5d 100644
 --- a/tools/sounds/sound_cuts.tsv
 +++ b/tools/sounds/sound_cuts.tsv
 @@ -100,6 +100,71 @@ vehicles/minisub_loop	S113		8	loop	1	-19
@@ -970,3 +970,33 @@ index cf69ac3..aa86434 100644
  sfx/screen_door_01	S221			shot	1	-17
  sfx/screen_door_02	S222			shot	1	-17
  sfx/shop_door_01	S079			shot	1	-20
+@@ -133,3 +198,15 @@ sfx/fish_slap_01	S246			shot	1	-17
+ sfx/fish_slap_02	S246			shot	1	-17
+ sfx/fish_slap_03	S246			shot	1	-17
+ sfx/metal_on_wood_01	S248			shot	1	-17
++sfx/ball_bounce_01	S250			shot	1	-17
++sfx/ball_bounce_02	S250			shot	1	-17
++sfx/ball_bounce_03	S250			shot	1	-17
++sfx/ball_bounce_04	S250			shot	1	-17
++sfx/vending_coin_01	S251			shot	1	-20
++sfx/vending_drop_01	S252			shot	1	-18
++sfx/vending_hit_01	S254			shot	1	-16
++sfx/drum_knock_01	S255			shot	1	-17
++sfx/drum_knock_02	S255			shot	1	-17
++sfx/drum_knock_03	S255			shot	1	-17
++sfx/drum_knock_04	S255			shot	1	-17
++sfx/drum_knock_05	S255			shot	1	-17
+diff --git a/tools/sounds/sound_sources_toys.tsv b/tools/sounds/sound_sources_toys.tsv
+new file mode 100644
+index 0000000..941da4f
+--- /dev/null
++++ b/tools/sounds/sound_sources_toys.tsv
+@@ -0,0 +1,8 @@
++id	rank	for	licence	author	title	page	url
++S250	pick	ball_bounce	cc0	impulse94	large ball bounce.wav	https://freesound.org/people/impulse94/sounds/264127/	https://cdn.freesound.org/previews/264/264127_4462414-lq.mp3
++S251	pick	vending_coin	cc0	Nomracer	Inserting coin into vending machine	https://freesound.org/people/Nomracer/sounds/750483/	https://cdn.freesound.org/previews/750/750483_16225854-lq.mp3
++S252	pick	vending_drop	cc0	Emma7073	Vending machine	https://freesound.org/people/Emma7073/sounds/250194/	https://cdn.freesound.org/previews/250/250194_4593301-lq.mp3
++S253	backup	vending_drop*	cc0	BorzSounds	Vending Machine Sound Effects (Machine sounds, Dispensing)	https://freesound.org/people/BorzSounds/sounds/842643/	https://cdn.freesound.org/previews/842/842643_16979474-lq.mp3
++S254	pick	vending_hit	cc0	chripei	Locker Slam 1.mp3	https://freesound.org/people/chripei/sounds/393659/	https://cdn.freesound.org/previews/393/393659_1617412-lq.mp3
++S255	pick	drum_knock	cc0	bellick	Plastic Hit 1.wav	https://freesound.org/people/bellick/sounds/151470/	https://cdn.freesound.org/previews/151/151470_1214321-lq.mp3
++S256	backup	drum_knock*,vending_hit*	cc0	SamsterBirdies	Scrap metal dropping / crashing	https://freesound.org/people/SamsterBirdies/sounds/587443/	https://cdn.freesound.org/previews/587/587443_5487341-lq.mp3

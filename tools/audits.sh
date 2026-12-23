@@ -11,6 +11,8 @@ G=${GODOT:-/opt/godot/Godot_v4.7.2-stable_linux.x86_64}; O=${OUT:-$(mktemp -d /t
 if [ ! -f .cloud_art.json ]; then git checkout -q -- assets; python3 tools/cloud_art.py || exit 1; rm -f .godot/global_script_class_cache.cfg; fi
 [ -f .godot/global_script_class_cache.cfg ] || timeout 300 "$G" --headless --path . --import > "$O/import.log" 2>&1
 want=" $* "; list=""
+# A test nobody put in the list would never run again, and nobody would notice.
+for f in tests/*_audit.tscn; do n=$(basename "$f" .tscn); grep -q "^$n	" tests/audits.tsv || { echo "NOT IN tests/audits.tsv: $n (it runs now)"; list="$list $n"; }; done
 while IFS=$'\t' read -r n when areas _; do
 	case "$n" in \#*|"") continue;; esac
 	pick=0
