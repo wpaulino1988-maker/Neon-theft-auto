@@ -95,6 +95,7 @@ static func fishing_rod() -> Node3D:
 			var rn := built["root"] as Node3D
 			rn.name = "FishingRod"
 			return rn
+	if _rod_mesh == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var lean := Basis(Vector3.RIGHT, deg_to_rad(58.0))

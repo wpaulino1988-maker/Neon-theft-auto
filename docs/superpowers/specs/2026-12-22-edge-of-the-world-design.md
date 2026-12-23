@@ -1,6 +1,7 @@
 # Edge of the World: design
 
-Status: approved by Will, 2026-12-22. Nothing is built yet.
+Status: approved by Will and built, 2026-12-22. Will hasn't played it, and the frame rate at the lip
+has not been measured.
 
 ## What and why
 

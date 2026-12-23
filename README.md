@@ -9,6 +9,7 @@ Agents and contributors: start with [LEAD_DEV.md](LEAD_DEV.md), then [AGENTS.md]
 - **2.4 km × 2.4 km Cohesive Island (`scenes/world/base_island_world.tscn`)**
   - Deterministic `IslandTerrain3D` (`8×8` indexed `ArrayMesh` chunks + Jolt `HeightMapShape3D` colliders), coastal beaches, navigable north-south river channel with 3 arched bridges, Coastal Ring Highway, and `68m` Emerald Highlands.
   - Universal swimmable & boatable `OceanWaterVolume` (`WaterVolume3D` on Layer 7).
+  - **Edge of the World:** 2.4 km out the sea pours off a giant waterfall. How fast you go over picks one of three falls, then you are back at the South Beach jetty with a bill.
 - **10 Distinct Editable Districts (`scenes/world/districts/`)**
   1. Downtown Financial Core
   2. Midtown Commercial
@@ -44,7 +45,8 @@ Agents and contributors: start with [LEAD_DEV.md](LEAD_DEV.md), then [AGENTS.md]
 - **Ambient City Life (`core/ai/`, `modules/traffic/`)**
   - Hijackable `TrafficDirector` traffic + sidewalk `PedestrianManager`, both scaled `0%–100%` in Settings, plus wildlife.
 - **Gameplay Modules (`modules/`)**
-  - `modules/jobs/`, `modules/garage/`, `modules/pursuit/` — delivery jobs, cash economy, garage upgrades and job-triggered pursuits
+  - `modules/jobs/`, `modules/garage/` — delivery jobs, cash economy and garage upgrades
+  - `modules/edge/` — the falls off the Edge of the World, the return and the bill
   - `modules/traffic/` — road-graph traffic with signalled intersections
   - `modules/combat/` — weapons with Jolt 3D `RayCast3D` ballistics & explosions
   - `modules/police/` — 0–5 star wanted heat & evade cooldown

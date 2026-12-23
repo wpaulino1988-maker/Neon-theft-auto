@@ -46,10 +46,15 @@ func _ready() -> void:
 
 func show_bill(text: PackedStringArray) -> void:
 	_label.text = "\n".join(text)
-	_panel.reset_size()
+	_panel.size = Vector2(480.0, 0.0) # as tall as the text, and still in the middle
 	_panel.modulate.a = 1.0
 	_panel.visible = true
 	_left = SHOW_S
+
+
+func clear() -> void:
+	_left = 0.0
+	_panel.visible = false
 
 
 func shown_text() -> String:

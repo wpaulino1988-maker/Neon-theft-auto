@@ -35,7 +35,7 @@ void vertex() {
 
 void fragment() {
 	float r = length(wp.xz);
-	float arc = atan(wp.x, wp.z) * lip_r;
+	float arc = abs(atan(wp.x, wp.z)) * lip_r; // mirrored, so it doesn't jump where the angle wraps
 	float fall = smoothstep(0.5, 9.0, -wp.y); // 0 on the flat, 1 on the fall
 	float px = max(fwidth(arc), fwidth(wp.y) * 0.1);
 	float fine = 1.0 - smoothstep(0.4, 3.0, px); // no shimmer far away

@@ -3,7 +3,7 @@ extends Node3D
 ## What stands at the edge of the world: 36 pieces of waterfall round the whole sea, three joke
 ## signs in each of eight places, and Last Chance Bait & Tackle on the lip straight out from the
 ## speedboat's berth, its one customer still waiting for a bite. The models are Will's
-## (2026-12-22) and aren't in Git; without them the sea just ends.
+## (2026-12-22) and aren't in Git; without them the sea is drawn to the lip and just ends.
 
 const RUN_X := 466.0 # the speedboat's berth: the run goes straight out (+Z) from here
 const SIGNS: Array = [["Buoy-01-Turn-back", 600.0], ["Buoy-02-Seriously", 300.0], ["Buoy-03-We-ran-out-of-ocean", 100.0]]
@@ -15,6 +15,7 @@ const PIECES := 36
 const MODEL_R := 1200.0 # the pieces were modelled this far out,
 const MODEL_LIP_R := 1206.0 # and their water starts to bend down here
 const RING_NEAR_M := 700.0
+const RING_IN_M := 60.0 # water_surface.gdshader stops this far inside the edge; the ring takes over
 const SIGN_NEAR_M := 250.0
 const SHACK_NEAR_M := 150.0
 const FAR_END_M := 2600.0
@@ -74,6 +75,11 @@ static func at_shop(at: Vector3) -> bool:
 	return Vector2(at.x - shop.x, at.z - shop.z).length() < SHOP_CALM_M
 
 
+## The box the engine measures a part's visibility range from; get_aabb() leaves custom_aabb out.
+static func _part_box(g: GeometryInstance3D) -> AABB:
+	return g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb()
+
+
 func _ready() -> void:
 	name = "EdgeScenery"
 	process_priority = 100 # after the camera has moved
@@ -83,7 +89,7 @@ func _ready() -> void:
 	_build_shack()
 	for n in find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
-		var box := g.global_transform * g.get_aabb()
+		var box := g.global_transform * _part_box(g)
 		_parts.append({"node": g, "mid": box.get_center(), "reach": box.size.length() * 0.5})
 	_attach_roar.call_deferred()
 
@@ -139,7 +145,10 @@ func _build_ring() -> void:
 	var near := _water("Waterfall-sector")
 	var far := _water("Waterfall-sector-far")
 	if near == null or far == null:
+		_draw_sea_to_lip.call_deferred() # once every sea is registered and has its material
 		return
+	# One box for both, or their middles are 100 m apart and a piece shows both or neither.
+	var box := near.get_aabb().merge(far.get_aabb())
 	_ring = Node3D.new()
 	_ring.name = "Ring"
 	var k := EdgeMath.LIP_R / MODEL_LIP_R
@@ -151,6 +160,7 @@ func _build_ring() -> void:
 		for lod in 2:
 			var mi := MeshInstance3D.new()
 			mi.mesh = near if lod == 0 else far
+			mi.custom_aabb = box
 			mi.transform = at
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if lod == 0:
@@ -158,6 +168,18 @@ func _build_ring() -> void:
 			else:
 				mi.visibility_range_begin = RING_NEAR_M
 			_ring.add_child(mi)
+
+
+## Without the ring nothing covers the last of the sea, so its own surface goes on to the lip.
+func _draw_sea_to_lip() -> void:
+	for v in WorldRegistry.water_volumes:
+		var sea := v as WaterVolume3D
+		if sea == null or sea.edge_radius <= 0.0:
+			continue
+		var top := sea.get_node_or_null("WaterSurface") as MeshInstance3D
+		var mat := top.material_override as ShaderMaterial if top != null else null
+		if mat != null:
+			mat.set_shader_parameter("edge_radius", sea.edge_radius + RING_IN_M)
 
 
 ## A waterfall piece with moving water in place of its material.
@@ -171,7 +193,7 @@ func _water(stem: String) -> ArrayMesh:
 	water.shader = load("res://shaders/edge_waterfall.gdshader") as Shader
 	water.set_shader_parameter("atlas", old.albedo_texture if old != null else null)
 	water.set_shader_parameter("lip_r", EdgeMath.LIP_R)
-	water.set_shader_parameter("inner_r", EdgeMath.LIP_R - 60.0)
+	water.set_shader_parameter("inner_r", EdgeMath.LIP_R - RING_IN_M)
 	mesh.surface_set_material(0, water)
 	_water_mats.append(water)
 	return mesh

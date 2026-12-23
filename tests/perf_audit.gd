@@ -35,7 +35,23 @@ func _ready() -> void:
 	# measured 1,318,691 triangles, 1,110,803 of them vehicles, and 902 MB with 8 parked cars).
 	var world_tris: int = est_tris - int(by_root.get(&"Vehicles", 0))
 	var ok := world_tris < 480000 and est_tris < 1500000 and mesh_nodes < 1500 and static_mem_mb < 1000.0
+	var edge_problem := _edge_problem()
+	if edge_problem != "":
+		print("FAIL perf_audit: Edge of the World is not hooked up: " + edge_problem)
+		ok = false
 	var result := "PASS perf_audit" if ok else "FAIL perf_audit"
 	print("%s: tris=%d meshes=%d static_mb=%.1f by_root=%s" % [
 		result, est_tris, mesh_nodes, static_mem_mb, by_root])
 	get_tree().quit(0 if ok else 1)
+
+
+## Why the real game is not hooked up to the Edge of the World, or "" when it is.
+func _edge_problem() -> String:
+	if not (GameSession.get_module("edge") is EdgeModule):
+		return "GameSession has no EdgeModule registered as 'edge'"
+	if get_tree().get_first_node_in_group(EdgeScenery.GROUP) == null:
+		return "no node in group %s" % EdgeScenery.GROUP
+	for vol in WorldRegistry.water_volumes:
+		if is_instance_valid(vol) and vol is WaterVolume3D and (vol as WaterVolume3D).edge_radius == EdgeMath.LIP_R:
+			return ""
+	return "no registered WaterVolume3D has edge_radius %.1f" % EdgeMath.LIP_R

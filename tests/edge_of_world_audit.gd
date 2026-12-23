@@ -58,6 +58,7 @@ func _ready() -> void:
 	await _test_shop_stop()
 	await _test_travel()
 	await _test_bill()
+	await _test_helpers_found()
 
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
@@ -151,8 +152,15 @@ func _test_scenery() -> void:
 	_check(shack.basis.z.dot(Vector3.FORWARD) > 0.9, "the shop front faces boats from the jetty")
 	var bare := EdgeScenery.new()
 	bare.folder = "res://assets/props_world/not_here/"
+	var drawn_sea := WaterVolume3D.new()
+	drawn_sea.volume_size = Vector3(9000.0, 40.0, 9000.0)
+	drawn_sea.edge_radius = EdgeMath.LIP_R
+	add_child(drawn_sea)
 	add_child(bare)
 	await _frames(2)
+	var top := (drawn_sea.get_node("WaterSurface") as MeshInstance3D).material_override as ShaderMaterial
+	_check(float(top.get_shader_parameter("edge_radius")) >= EdgeMath.LIP_R + 60.0, "without the models the sea is drawn right to the lip")
+	drawn_sea.queue_free()
 	bare.queue_free()
 	var full := EdgeScenery.new()
 	add_child(full)
@@ -163,8 +171,19 @@ func _test_scenery() -> void:
 			meshes[(n as MeshInstance3D).mesh] = true
 		_check(meshes.size() <= 14, "each model is one mesh, or the graphics driver runs out (%d)" % meshes.size())
 		_check(full.ring_piece_count() == 36, "36 waterfall pieces (%d)" % full.ring_piece_count())
+		var apart := 0.0
+		for i in 36:
+			var near := full._ring.get_child(i * 2) as GeometryInstance3D
+			var far := full._ring.get_child(i * 2 + 1) as GeometryInstance3D
+			apart = maxf(apart, _box(near).get_center().distance_to(_box(far).get_center()))
+		_check(apart < 0.1, "a waterfall piece swaps near for far at one distance, never both or neither (%.0f m apart)" % apart)
 	full.queue_free()
 	await _frames(2)
+
+
+## The box the engine measures a near or far swap from.
+func _box(g: GeometryInstance3D) -> AABB:
+	return g.global_transform * (g.custom_aabb if g.custom_aabb.has_volume() else g.get_aabb())
 
 
 ## Everything the engine would draw of the scenery from here if nothing hid it: inside its own near
@@ -174,7 +193,7 @@ func _in_view(scenery: EdgeScenery, cam: Camera3D) -> Array[GeometryInstance3D]:
 	var planes := cam.get_frustum()
 	for n in scenery.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
-		var box := g.global_transform * g.get_aabb()
+		var box := _box(g)
 		var d := box.get_center().distance_to(cam.global_position)
 		if d < g.visibility_range_begin or (g.visibility_range_end > 0.0 and d > g.visibility_range_end):
 			continue
@@ -650,3 +669,64 @@ func _test_bill() -> void:
 	SaveSystem._apply_payload({"cash": 100, "modules": {}})
 	_check(_edge.falls == 0 and _edge.best_m == 0.0, "an older save doesn't take on this game's falls")
 	GameSession.cash = cash0
+
+
+## What the ten helpers found (2026-12-22).
+func _test_helpers_found() -> void:
+	# A save far out to sea comes back on the jetty, not swimming without the boat.
+	for z: float in [1150.0, 1500.0, 2300.0]:
+		var b := VehicleSpawner.spawn(self, "speedboat", Vector3(466.0, -0.25, z), 0.0)
+		await _frames(1)
+		_player.enter_vehicle(b)
+		await _frames(2)
+		var pos: Array = _player.serialize_state()["pos"]
+		_check(Vector3(pos[0], pos[1], pos[2]).distance_to(EdgeModule.DOCK_STAND) < 2.0, "a save %d m out puts you on the jetty (%s)" % [int(z), str(pos)])
+		await _leave(b)
+	_player.global_position = EdgeScenery.shack_transform().origin + Vector3.UP
+	var on_foot: Array = _player.serialize_state()["pos"]
+	_check(Vector3(on_foot[0], on_foot[1], on_foot[2]).distance_to(EdgeModule.DOCK_STAND) < 2.0, "so does a save on foot at the shop (%s)" % str(on_foot))
+	_player.global_position = Vector3(1150.0, 0.6, 0.0)
+	on_foot = _player.serialize_state()["pos"]
+	_check(absf(float(on_foot[0]) - 1150.0) < 1.0, "a save on foot on the island stays where it is (%s)" % str(on_foot))
+	_player.global_position = EdgeModule.DOCK_STAND
+
+	# A new game or a load ends the fall there and then, and takes the last bill away.
+	var b2 := await _launch(Vector3(0, 0, 20))
+	await _frames(60)
+	_edge._card.show_bill(PackedStringArray(["Short"]))
+	await get_tree().process_frame
+	var panel := _edge._card._panel
+	_check(absf(panel.position.x + panel.size.x * 0.5 - get_viewport().get_visible_rect().size.x * 0.5) < 2.0, "the bill is in the middle of the screen (%s, %s)" % [str(panel.position), str(panel.size)])
+	_edge.deserialize_state({})
+	_check(not EdgeModule.is_falling(), "a new game in mid-fall ends it at once")
+	_check(_edge._card.shown_text() == "", "and the last game's bill goes")
+	await _leave(b2)
+
+	# Every hull goes over when its bow does.
+	for kind: String in ["speedboat", "jetski", "boat_old_rowboat"]:
+		var b := VehicleSpawner.spawn(self, kind, Vector3(-40.0, -0.25, EdgeMath.LIP_R - 12.0), 0.0) as WatercraftVehicle # clear of the deck at x 0
+		await _frames(1)
+		_player.enter_vehicle(b)
+		b.linear_velocity = Vector3(0, 0, 4)
+		for i in 900:
+			if EdgeModule.is_falling():
+				break
+			await get_tree().physics_frame
+		var bow := Vector2(b.global_position.x, b.global_position.z).length() + b._size_m.z * 0.5 - EdgeMath.LIP_R
+		_check(EdgeModule.is_falling() and bow > -0.2 and bow < 1.6 and b.global_position.y > -0.9, "a %s goes with its bow at the lip (%.1f m past, %.1f m high)" % [kind, bow, b.global_position.y])
+		_edge.abort()
+		await _leave(b)
+
+	# An aircraft left behind past the lip doesn't fall for ever.
+	for kind: String in ["helicopter", "plane"]:
+		var craft := VehicleSpawner.spawn(self, kind, Vector3(-120.0, -45.0, 2600.0), 0.0)
+		await _frames(90)
+		_check(not is_instance_valid(craft), "an empty %s far below the edge is gone" % kind)
+		if is_instance_valid(craft):
+			craft.queue_free()
+
+	# A climb cut short by the fall doesn't carry on at the jetty.
+	_player.is_mantling = true
+	_edge._stand_on_dock(_player)
+	_check(not _player.is_mantling, "no climb carries on after the fall")
+	_player.is_mantling = false

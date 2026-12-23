@@ -873,7 +873,8 @@ func serialize_state() -> Dictionary:
 	# Vehicles aren't saved, so a save made while seated stores where the player would stand
 	# (Task 1.9): beside the vehicle, under a flying plane, or the nearest shore from a boat.
 	var at := SeatedSaveSpot.find(self, current_vehicle) if is_in_vehicle and current_vehicle != null else global_position
-	if EdgeModule.is_falling():
+	# Past the island there is only sea and the bait shop, and a load would leave you there without a boat.
+	if EdgeModule.is_falling() or maxf(absf(at.x), absf(at.z)) > WorldRegistry.MAP_HALF_SIZE:
 		at = EdgeModule.DOCK_STAND
 	return {
 		"pos": [at.x, at.y, at.z],

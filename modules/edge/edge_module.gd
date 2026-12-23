@@ -13,7 +13,7 @@ const SPLASH := Vector3(475.0, 0.0, 775.0) # 30 m off the jetty's dock
 const SPLASH_STEP := 15.0 # along the shore, when a boat is already there
 const DOCK_STAND := Vector3(475.0, 0.6, 743.0)
 const DRAFT := 0.25
-const BOAT_LEAD := 4.0 # a boat goes when its bow is over, before it noses under for want of water
+const BOAT_LEAD := 4.0 # at most: see _boat_lead
 const WARM_UP_M := 1200.0 # this far inside the lip the set starts loading
 const LOST_BELOW := -30.0 # an aircraft this far down past the lip isn't coming back
 const SKIP_AFTER := 0.5
@@ -84,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	_sweep_t += delta
 	if _sweep_t > 1.0:
 		_sweep_t = 0.0
-		_remove_empty_boats(sea)
+		_remove_empty_craft(sea)
 	var pl := GameSession.player as PlayerController
 	if pl == null or not is_instance_valid(pl):
 		return
@@ -93,7 +93,7 @@ func _physics_process(delta: float) -> void:
 	var r := _from_middle(at, sea)
 	if r > sea.edge_radius - WARM_UP_M:
 		_stage.warm_up()
-	if riding is WatercraftVehicle and r > sea.edge_radius - BOAT_LEAD:
+	if riding is WatercraftVehicle and r > sea.edge_radius - _boat_lead(riding as WatercraftVehicle, at - sea.global_position):
 		_begin(riding as WatercraftVehicle, at, (riding as WatercraftVehicle).linear_velocity, sea)
 		return
 	if r <= sea.edge_radius:
@@ -261,9 +261,20 @@ func serialize_state() -> Dictionary:
 
 
 ## An empty dictionary (an older save, a new game) means never been.
+## Every load and new game comes through here, so a fall or a bill still up ends with the old game.
 func deserialize_state(d: Dictionary) -> void:
+	abort()
+	_card.clear()
 	falls = int(_number(d.get("falls")))
 	best_m = _number(d.get("best_m"))
+
+
+## How far short of the lip a boat's middle is when it goes: as its foremost float points reach the
+## last of the water, before it noses under.
+static func _boat_lead(boat: WatercraftVehicle, rel: Vector3) -> float:
+	var out := EdgeMath.outward(rel)
+	var half := HullForces.float_points(boat._size_m)[0]
+	return minf(BOAT_LEAD, absf(boat.global_basis.z.dot(out)) * half.z + absf(boat.global_basis.x.dot(out)) * half.x + 0.2)
 
 
 static func _number(v: Variant) -> float:
@@ -272,15 +283,20 @@ static func _number(v: Variant) -> float:
 
 
 func _stand_on_dock(pl: PlayerController) -> void:
+	pl._reset_knockdown_state() # nor does a climb the fall cut short carry on
 	pl.global_position = DOCK_STAND
 	pl.velocity = Vector3.ZERO
 
 
-func _remove_empty_boats(sea: WaterVolume3D) -> void:
+## What nobody is in and has gone over: there is no bottom out there, it would fall for ever.
+func _remove_empty_craft(sea: WaterVolume3D) -> void:
 	for v in WorldRegistry.active_vehicles.duplicate():
-		var b := v as WatercraftVehicle
-		if is_instance_valid(b) and b.driver == null and b.global_position.y < -4.0 and _from_middle(b.global_position, sea) > sea.edge_radius:
-			b.queue_free()
+		var craft := v as Node3D
+		if not is_instance_valid(craft) or craft.get("driver") != null:
+			continue
+		var gone_below := -4.0 if craft is WatercraftVehicle else LOST_BELOW
+		if craft.global_position.y < gone_below and _from_middle(craft.global_position, sea) > sea.edge_radius:
+			craft.queue_free()
 
 
 func _direct_camera(cam: Camera3D, depth: float, delta: float) -> void:

@@ -32,7 +32,7 @@ static func find(player: PlayerController, v: Node3D) -> Vector3:
 				best = g
 		if best.is_finite():
 			return best
-	return pos
+	return EdgeModule.DOCK_STAND # too far out at sea to swim back: the jetty
 
 
 ## Dry ground below a point (a dock, a deck, a beach, a road), looking down from `above` metres

@@ -56,6 +56,12 @@
 
 ---
 
+## As built (2026-12-22)
+
+- The game loads prepared copies of the models from `assets/props_world/edge_set/`, through `EdgeModels` (`core/world/edge_models.gd`), not the originals in `edge_of_world/`.
+- `EdgeScenery.set_ring_visible` became `set_shown`, which takes a share from 0 to 1. The waterfall fades out 45 to 85 m down, instead of going at 100 m.
+- Not done: Task 2 Step 7 as written (screenshots at the sign, the shop deck and along the lip), the manual play, the frame rate, the 45 s timing and the push.
+
 ### Task 1: The sea has a round edge
 
 **Files:**
@@ -73,7 +79,7 @@
   - `lip_current(rel: Vector3, edge_radius: float, vel: Vector3) -> Vector3` (how fast the water itself moves here, m/s)
 - Produces: `WaterVolume3D.edge_radius: float` (export, 0 means no round edge).
 
-- [ ] **Step 1: Write the failing test.** Copy the `_check`, `_boat`, `_drive` and PASS/FAIL print pattern from `tests/boat_feel_audit.gd`. Assertions:
+- [x] **Step 1: Write the failing test.** Copy the `_check`, `_boat`, `_drive` and PASS/FAIL print pattern from `tests/boat_feel_audit.gd`. Assertions:
 
 ```gdscript
 _check(EdgeMath.ending_for(9.9) == EdgeMath.Ending.SLOW, "under 22 mph is slow")
@@ -95,13 +101,13 @@ _check(not is_finite(WorldRegistry.get_water_level_at(Vector3(1800, 0, 1800))), 
   - `EdgeMath.lip_current` at z 2200 for a boat already doing 44 m/s outward is `Vector3.ZERO`.
   - A `boat_old_rowboat`, a jetski and a speedboat, each at z 2380, facing the island and starting at 4 m/s outward on full forward throttle, never pass z 2400 and are inside z 2200 within 40 s.
 
-- [ ] **Step 2: Run it and see it fail.** `.\tools\check.cmd -Scene res://tests/edge_of_world_audit.tscn`. Expected: fails, `EdgeMath` not found.
-- [ ] **Step 3: Write `EdgeMath`.** `leap_m` is outward speed times the time to fall 60 m: `(up + sqrt(up * up + 2 * 9.81 * 60)) / 9.81`, never below 0. `lip_current` is zero further than `CURRENT_M` from the edge. Inside, it is `outward * DRIFT_MPS`, eased in over the first `CURRENT_RAMP_M`, times `1.0 - smoothstep(4.0, 6.0, v_out)`, so it never speeds up a boat already going faster.
-- [ ] **Step 4: Round the water.** `WaterVolume3D.contains_point` also returns false past `edge_radius` from the volume's centre when it is above 0. `water_surface.gdshader` gets `uniform float edge_radius = 0.0` and discards past `edge_radius - 60.0` from the world origin, where the waterfall pieces take over. Set it on the ocean's own copy of the material, so other water is unchanged. In `base_island_world.tscn`, set the ocean's `edge_radius = 2400.0`.
-- [ ] **Step 5: Turn the current round.** In `watercraft_vehicle.gd`, delete the `edge_current` block. For any sea whose `edge_radius > 0`, work out the water drag from the boat's speed through the water (`linear_velocity` minus `EdgeMath.lip_current`), so a boat drifts the same whichever way it points. Leave the drag alone while docking. Remove `HullForces.edge_current`, `EDGE_M`, `EDGE_PULL`, `EDGE_DRAG`, `_edge_told` and the "current is too strong" message.
-- [ ] **Step 6: Update `boat_feel_audit`.** Replace the "end of the sea" part: set `sea.edge_radius = 4300.0` just before it, start the boat at (0, -0.25, 3980) at 44 m/s on full throttle for 900 ticks, and check that it passes z 4300 and then falls below y -10. Set `edge_radius` back to 0 after.
-- [ ] **Step 7: Run both.** The new audit and `res://tests/boat_feel_audit.tscn`. Expected: `PASS edge_of_world_audit`, `PASS boat_feel_audit`.
-- [ ] **Step 8: Commit** "Edge of the World: the sea has a round edge and draws you to it".
+- [x] **Step 2: Run it and see it fail.** `.\tools\check.cmd -Scene res://tests/edge_of_world_audit.tscn`. Expected: fails, `EdgeMath` not found.
+- [x] **Step 3: Write `EdgeMath`.** `leap_m` is outward speed times the time to fall 60 m: `(up + sqrt(up * up + 2 * 9.81 * 60)) / 9.81`, never below 0. `lip_current` is zero further than `CURRENT_M` from the edge. Inside, it is `outward * DRIFT_MPS`, eased in over the first `CURRENT_RAMP_M`, times `1.0 - smoothstep(4.0, 6.0, v_out)`, so it never speeds up a boat already going faster.
+- [x] **Step 4: Round the water.** `WaterVolume3D.contains_point` also returns false past `edge_radius` from the volume's centre when it is above 0. `water_surface.gdshader` gets `uniform float edge_radius = 0.0` and discards past `edge_radius - 60.0` from the world origin, where the waterfall pieces take over. Set it on the ocean's own copy of the material, so other water is unchanged. In `base_island_world.tscn`, set the ocean's `edge_radius = 2400.0`.
+- [x] **Step 5: Turn the current round.** In `watercraft_vehicle.gd`, delete the `edge_current` block. For any sea whose `edge_radius > 0`, work out the water drag from the boat's speed through the water (`linear_velocity` minus `EdgeMath.lip_current`), so a boat drifts the same whichever way it points. Leave the drag alone while docking. Remove `HullForces.edge_current`, `EDGE_M`, `EDGE_PULL`, `EDGE_DRAG`, `_edge_told` and the "current is too strong" message.
+- [x] **Step 6: Update `boat_feel_audit`.** Replace the "end of the sea" part: set `sea.edge_radius = 4300.0` just before it, start the boat at (0, -0.25, 3980) at 44 m/s on full throttle for 900 ticks, and check that it passes z 4300 and then falls below y -10. Set `edge_radius` back to 0 after.
+- [x] **Step 7: Run both.** The new audit and `res://tests/boat_feel_audit.tscn`. Expected: `PASS edge_of_world_audit`, `PASS boat_feel_audit`.
+- [x] **Step 8: Commit** "Edge of the World: the sea has a round edge and draws you to it".
 
 ### Task 2: The waterfall, signs and shack
 
@@ -120,22 +126,22 @@ _check(not is_finite(WorldRegistry.get_water_level_at(Vector3(1800, 0, 1800))), 
   - `static func shack_transform() -> Transform3D`
   - `func set_ring_visible(on: bool) -> void`
 
-- [ ] **Step 1: Add failing checks.**
+- [x] **Step 1: Add failing checks.**
   - `sign_spots()` has 24 entries.
   - Three are on the jetty run: "Buoy-01-Turn-back", "Buoy-02-Seriously" and "Buoy-03-We-ran-out-of-ocean" at 600, 300 and 100 m before the lip, measured along x 466, each 20 m to the side.
   - Every sign faces the island (its front, dot the direction to the centre, is over 0.95).
   - The shack is 25 m to the side of x 466, on the other side from the signs, with its middle within 6 m of the lip.
   - `EdgeScenery.new()` added to the tree with a bad `DIR` makes no error. Make the folder an instance var, defaulting to `DIR`, so the test can change it.
-- [ ] **Step 2: Run the audit and see it fail** on `EdgeScenery`.
-- [ ] **Step 3: Build the scenery.**
+- [x] **Step 2: Run the audit and see it fail** on `EdgeScenery`.
+- [x] **Step 3: Build the scenery.**
   - **Ring:** 36 pieces, each turned 10 degrees further, under one node scaled (2, 1, 2). Near model to 700 m, far model beyond, no shadows, no colliders.
   - **Signs:** scale 4, one box collider each on the `STATIC` layer. The other seven sets stand at 45 degree steps round the ring from the jetty run. Near model to 250 m.
   - **Shack:** `Last-Chance` at real size with `Fishing-skeleton` seated on the deck edge as in `Fishing-pier.blend`, facing out over the drop. Box colliders for deck and hut. Near model to 150 m.
-- [ ] **Step 4: Move the water.** `edge_waterfall.gdshader` replaces the materials on meshes whose names start with "Ocean" or "Spindrift". It keeps each piece's own colour (`uniform vec3 tint`), discards inside 2,340 m from the world origin, and scrolls streaks outward on the flat and down on the fall using world position. Take the noise and foam from `shaders/waterfall_nfs.gdshader`.
-- [ ] **Step 5: Add the roar.** Four points along the lip nearest the camera's bearing reuse `AmbientZoneDirector.attach_waterfall_audio`. If one source following the nearest lip point sounds the same, use one.
-- [ ] **Step 6: Run the audit.** Expected: PASS.
+- [x] **Step 4: Move the water.** `edge_waterfall.gdshader` replaces the materials on meshes whose names start with "Ocean" or "Spindrift". It keeps each piece's own colour (`uniform vec3 tint`), discards inside 2,340 m from the world origin, and scrolls streaks outward on the flat and down on the fall using world position. Take the noise and foam from `shaders/waterfall_nfs.gdshader`.
+- [x] **Step 5: Add the roar.** Four points along the lip nearest the camera's bearing reuse `AmbientZoneDirector.attach_waterfall_audio`. If one source following the nearest lip point sounds the same, use one.
+- [x] **Step 6: Run the audit.** Expected: PASS.
 - [ ] **Step 7: Look at it.** In the real window on Low and Medium, screenshot from the 300 m sign, from the shack deck, and looking along the lip. Check for a seam or flicker where sea meets waterfall, readable signs, and correct sign direction. Fix before going on.
-- [ ] **Step 8: Commit** "Edge of the World: waterfall ring, joke signs and the bait shop".
+- [x] **Step 8: Commit** "Edge of the World: waterfall ring, joke signs and the bait shop".
 
 ### Task 3: The path and the stage
 
@@ -148,14 +154,14 @@ _check(not is_finite(WorldRegistry.get_water_level_at(Vector3(1800, 0, 1800))), 
   - `EdgeFallPath.new(ending: EdgeMath.Ending, start: Transform3D, vel: Vector3, out_dir: Vector3)`, `duration() -> float`, `at(t: float) -> Transform3D`, `depth(t: float) -> float` (metres below the start), `space(t: float) -> float` (0 sky, 1 stars)
   - `EdgeFallStage extends Node3D`: `place(start: Vector3, out_dir: Vector3) -> void`, `update(boat_pos: Vector3, cam_pos: Vector3, depth: float, space: float) -> void`
 
-- [ ] **Step 1: Add failing checks.**
+- [x] **Step 1: Add failing checks.**
   - Durations: slow 8.0, medium 10.0, flat out 14.0, each within 0.5 s.
   - `at(0.0)` equals the start for all three, and no 1/60 s step moves the boat over 2.5 m.
   - Flat out: when `depth` first reaches 60 m, the boat is within 2 m of `EdgeMath.leap_m` from the start.
   - Slow: for the first 3 s the boat moves less than 3 m and its pitch changes direction at least twice.
   - `space` is 0 at the start and 1 by 100 m deep, for medium and flat out.
-- [ ] **Step 2: Run the audit and see it fail.**
-- [ ] **Step 3: Write the path.**
+- [x] **Step 2: Run the audit and see it fail.**
+- [x] **Step 3: Write the path.**
 
 | Ending | Phases |
 |---|---|
@@ -163,14 +169,14 @@ _check(not is_finite(WorldRegistry.get_water_level_at(Vector3(1800, 0, 1800))), 
 | Medium | Real arc to 60 m at normal speed, then ease to 35 m/s down with a slow tumble, to 10 s |
 | Flat out | Real arc to 60 m played over 6 s, hull level and nose slightly up, then as medium, to 14 s |
 
-- [ ] **Step 4: Write the stage.** All of it fits within 760 m, so Low can draw it.
+- [x] **Step 4: Write the stage.** All of it fits within 760 m, so Low can draw it.
   - **Dome:** unshaded, unfogged inside-out sphere of 760 m centred on the camera, near-black blue, opacity equals `space`. `Starfield` models sit round the boat and fade in with it.
   - **Bobber:** the skeleton's "Bobber | line" meshes, 8 m to the side at 90 m deep, on a thin line running up out of sight.
   - **Island and turtle:** `Island-support-far` and `Atlas-turtle-far` at scale 0.25 on one shared origin, 330 m toward the island from the start and 100 m down, head facing out. The eyes then pass about 80 m away at 235 m deep. If the GLB origins differ from the measured facts, line them up to those numbers.
   - **Eye:** the "Pupil", "Amber" and "Starlight" eye meshes slide together, up to 8 model metres, toward the boat's height.
   - The stage loads the first time a boat comes within 1,200 m of the lip, on a background thread, so the first fall doesn't hitch.
-- [ ] **Step 5: Run the audit.** Expected: PASS, also with the model folder missing.
-- [ ] **Step 6: Commit** "Edge of the World: three falls, the stars and the turtle".
+- [x] **Step 5: Run the audit.** Expected: PASS, also with the model folder missing.
+- [x] **Step 6: Commit** "Edge of the World: three falls, the stars and the turtle".
 
 ### Task 4: Going over and coming back
 
@@ -187,7 +193,7 @@ _check(not is_finite(WorldRegistry.get_water_level_at(Vector3(1800, 0, 1800))), 
   - `skip() -> void`, `abort() -> void`
   - `var falls: int`, `var best_m: float`
 
-- [ ] **Step 1: Add failing checks**, with a real player (set up as in `tests/transitions_audit.gd`) seated in a speedboat at the lip:
+- [x] **Step 1: Add failing checks**, with a real player (set up as in `tests/transitions_audit.gd`) seated in a speedboat at the lip:
   - Outward at 5, 20 and 44 m/s gives slow, medium and flat out. 44 m/s along the lip and just crossing it gives slow.
   - After each: `is_falling()` is false, the player is still in the same boat, the boat floats within 20 m of `SPLASH`, and its `hp` and the player's `hp` are unchanged.
   - Mid-fall: pressing `enter_exit` keeps the player seated, `take_damage(100)` on the boat does nothing, `SaveSystem._is_player_safe_for_autosave()` is false, and `player.serialize_state()["pos"]` is within 2 m of `DOCK_STAND`.
@@ -198,18 +204,18 @@ _check(not is_finite(WorldRegistry.get_water_level_at(Vector3(1800, 0, 1800))), 
   - A swimmer past the lip gets a medium fall and ends within 3 m of `DOCK_STAND`.
   - A seated aircraft at (0, -31, 2500): player on the dock on foot, aircraft freed.
   - An empty boat past the lip is freed within 5 s.
-- [ ] **Step 2: Run the audit and see it fail.**
-- [ ] **Step 3: Run the fall.**
+- [x] **Step 2: Run the audit and see it fail.**
+- [x] **Step 3: Run the fall.**
   - **Trigger:** each physics tick, look for the player's boat or swimming player past `LIP_R`. Freeze the boat (kinematic), drive it from `EdgeFallPath`, update the stage, and hide the ring once `depth` passes 100 m.
   - **Swimmers:** use `flight_override` to hold the player's own movement during the fall, and always clear it.
   - **Aircraft and walkers:** past `LIP_R` and below y -30, they skip the staged fall, go straight to `DOCK_STAND`, and count as a medium fall.
-- [ ] **Step 4: Direct the camera.** Force third person and restore the player's choice after. Aim `CameraRig.yaw` and `pitch`: outward over the leap, down past the bobber, then back toward the island for the turtle. The rig snaps by itself on the jump to the jetty.
-- [ ] **Step 5: Sound.** Engine at full for 0.8 s after the lip, then off until the splash. "splash" plays on landing.
-- [ ] **Step 6: Return.** Put the boat at `SPLASH`, or 15 m further along x until clear, facing out to sea, unfrozen and still. Show `Jetty-splash` at scale 2.5 for 1.2 s, rising and sinking.
-- [ ] **Step 7: Skip and abort.** Interact skips once `falls >= 1`, after the first 0.5 s, with the prompt "Hold on, or press [key] to skip". `abort()` runs whenever the player is no longer in the falling boat: it returns the boat, restores sky, ring, camera and sound, and sends no bill.
-- [ ] **Step 8: Add the guards.** While falling: `WatercraftVehicle.apply_pawn_input` and `take_damage` return at once, `PlayerController` ignores `enter_exit`, `serialize_state` stores `DOCK_STAND`, autosave waits, and `PoliceModule.player_on_water()` returns true. Keep `exit_current_vehicle` itself working, because loading a save uses it.
-- [ ] **Step 9: Run** the edge audit, then `boat_board_audit`, `dock_audit` and `save_load_audit`. Expected: PASS for all four.
-- [ ] **Step 10: Commit** "Edge of the World: go over, fall, land back at the jetty".
+- [x] **Step 4: Direct the camera.** Force third person and restore the player's choice after. Aim `CameraRig.yaw` and `pitch`: outward over the leap, down past the bobber, then back toward the island for the turtle. The rig snaps by itself on the jump to the jetty.
+- [x] **Step 5: Sound.** Engine at full for 0.8 s after the lip, then off until the splash. "splash" plays on landing.
+- [x] **Step 6: Return.** Put the boat at `SPLASH`, or 15 m further along x until clear, facing out to sea, unfrozen and still. Show `Jetty-splash` at scale 2.5 for 1.2 s, rising and sinking.
+- [x] **Step 7: Skip and abort.** Interact skips once `falls >= 1`, after the first 0.5 s, with the prompt "Hold on, or press [key] to skip". `abort()` runs whenever the player is no longer in the falling boat: it returns the boat, restores sky, ring, camera and sound, and sends no bill.
+- [x] **Step 8: Add the guards.** While falling: `WatercraftVehicle.apply_pawn_input` and `take_damage` return at once, `PlayerController` ignores `enter_exit`, `serialize_state` stores `DOCK_STAND`, autosave waits, and `PoliceModule.player_on_water()` returns true. Keep `exit_current_vehicle` itself working, because loading a save uses it.
+- [x] **Step 9: Run** the edge audit, then `boat_board_audit`, `dock_audit` and `save_load_audit`. Expected: PASS for all four.
+- [x] **Step 10: Commit** "Edge of the World: go over, fall, land back at the jetty".
 
 ### Task 5: The bill, the record and the save
 
@@ -221,7 +227,7 @@ _check(not is_finite(WorldRegistry.get_water_level_at(Vector3(1800, 0, 1800))), 
 - Consumes: `EdgeModule.fall_ended`, `EdgeMath.fee`, `GameSession.spend_cash`.
 - Produces: `EdgeBillCard.lines(fall_number: int, paid: bool, leap_m: float, best_m: float, is_record: bool) -> PackedStringArray` (static), `EdgeModule.serialize_state() -> Dictionary` with `falls` and `best_m`, and `deserialize_state(d: Dictionary) -> void`.
 
-- [ ] **Step 1: Add failing checks.**
+- [x] **Step 1: Add failing checks.**
 
 ```gdscript
 _check(EdgeBillCard.lines(1, true, 0.0, 0.0, false) == PackedStringArray(["Edge of the World rescue: $50"]), "first bill")
@@ -236,10 +242,10 @@ _check(EdgeBillCard.lines(2, true, 140.0, 156.3, false) == PackedStringArray(["F
   - A skipped fall is billed. An aborted one is not.
   - `deserialize_state({})` gives 0 falls and best 0. Bad values (`"x"`, -5, `INF`) also give 0.
   - Applying a save payload whose `modules` has no `"edge"` gives 0 falls.
-- [ ] **Step 2: Run the audit and see it fail.**
-- [ ] **Step 3: Build it.** Register the module as `"edge"`. In `_apply_payload`, call `deserialize_state({})` on it when the save has no `"edge"` entry. The card copies the look of the demo's end card (`DemoDirector._build_ui`), shows for 6 s and ignores the mouse. The demo needs nothing extra, because its session is never saved.
-- [ ] **Step 4: Run** the edge audit and `save_load_audit`. Expected: PASS.
-- [ ] **Step 5: Commit** "Edge of the World: the rescue bill and your best leap".
+- [x] **Step 2: Run the audit and see it fail.**
+- [x] **Step 3: Build it.** Register the module as `"edge"`. In `_apply_payload`, call `deserialize_state({})` on it when the save has no `"edge"` entry. The card copies the look of the demo's end card (`DemoDirector._build_ui`), shows for 6 s and ignores the mouse. The demo needs nothing extra, because its session is never saved.
+- [x] **Step 4: Run** the edge audit and `save_load_audit`. Expected: PASS.
+- [x] **Step 5: Commit** "Edge of the World: the rescue bill and your best leap".
 
 ### Task 6: Play it and hand over
 
@@ -249,8 +255,8 @@ _check(EdgeBillCard.lines(2, true, 140.0, 156.3, false) == PackedStringArray(["F
 - [ ] **Step 1: Play it in the real window on Low**, from the jetty: one run for each ending, one skip, one turn back from the last sign, one stop at the shack, and one daytime and one night fall. Save screenshots of the lip, the leap, the turtle and the bill.
 - [ ] **Step 2: Measure the frame rate** at the lip and beside the turtle on Low. The sea ran at about 140 FPS before. Under 60 is a fail: shorten the near-model distances first, and never lower the render scale (Will's rule).
 - [ ] **Step 3: Compare the run with the spec's table:** about 45 s from the jetty to the lip, and signs readable at 100 mph. Adjust sign scale if not.
-- [ ] **Step 4: Run** `.\tools\check.cmd` and `.\tools\rebuild_indexes.cmd`.
-- [ ] **Step 5: Update the notes.**
+- [x] **Step 4: Run** `.\tools\check.cmd` and `.\tools\rebuild_indexes.cmd`.
+- [x] **Step 5: Update the notes.**
   - `HANDOFF.md`: what was built, the feel numbers in `EdgeMath`, and that the models exist only on this PC until synced. Remove "only an idea, nothing built".
   - `LEAD_DEV.md`: Will's exception to the no-new-features rule, dated 2026-12-22.
   - `docs/SOUND_LIST.md`: a falling-wind loop and a big boat splash.

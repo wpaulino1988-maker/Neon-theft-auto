@@ -2,6 +2,9 @@ extends Node
 ## Headless audit verifying the 2.4km IslandTerrain3D, 10 Districts, 10 Hero Prefabs,
 ## and Jolt 3D StaticBody3D colliders load cleanly.
 
+var _fleet_ok := false # set at the very end of _audit_fleet: a failed assert cuts it short
+
+
 func _ready() -> void:
 	var world_scene := load("res://scenes/world/base_island_world.tscn") as PackedScene
 	assert(world_scene != null, "Failed to load base_island_world.tscn")
@@ -39,6 +42,10 @@ func _ready() -> void:
 	assert(VehicleVisuals.list_wheel_pack().size() == 10, "Expected 10 wheel pack rims")
 
 	_audit_fleet()
+	if not _fleet_ok:
+		print("FAIL world_collision_audit: the fleet check stopped early (see the failed assert above)")
+		get_tree().quit(1)
+		return
 
 	var rm := RacingModule.new()
 	add_child(rm)
@@ -117,8 +124,22 @@ func _audit_fleet() -> void:
 		if vehicle is PlaneVehicle:
 			assert(vehicle.has_node("PlaneVisual"), "Placeholder aircraft: " + id)
 		if vehicle is WatercraftVehicle:
-			assert(vehicle.has_node("HullVisual") == paths.has(VehicleVisuals.load_vehicle_entry(id).get("body_glb", "")), "Wrong hull: " + id)
+			assert(vehicle.has_node("HullVisual") == _expects_hull(id, paths), "Wrong hull: " + id)
 		vehicle.free()
 	for rim in VehicleVisuals.list_wheel_pack():
 		assert(ResourceLoader.exists(rim.glb), "Missing aftermarket wheel: " + str(rim.id))
 	VehicleVisuals.clear_scene_cache()
+	_fleet_ok = true
+
+
+# Built-in boats have a HullVisual only when their model file is there (else plain blocks);
+# catalog boats follow the index.
+func _expects_hull(id: String, paths: Dictionary) -> bool:
+	match id:
+		"speedboat":
+			return ResourceLoader.exists(WatercraftVehicle.SPEEDBOAT_GLB)
+		"jetski":
+			return CoastalModelLibrary.has_model("coastal", "Jet-ski")
+		"submarine":
+			return CoastalModelLibrary.has_model("coastal", "Mini-sub")
+	return paths.has(VehicleVisuals.load_vehicle_entry(id).get("body_glb", ""))
