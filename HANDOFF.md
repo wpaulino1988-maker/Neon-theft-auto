@@ -9,6 +9,13 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - **Results go to `C:\Dev\nta-look\<job>\` and a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. Never into `Neon-theft-auto-assets`, even though your first message says so:** `sync_assets Pull` would copy the pictures into the game.
 - **Will's model maker may have unsaved work in this folder (Edge of the World waterfall).** Never stash, reset, clean, switch branch or pull over it. If `git status` shows changes, read these files without touching the folder: `git fetch`, then `git show origin/main:HANDOFF.md` and `git show origin/main:docs/PC_JOBS.md`.
 
+## Batch 1 of the look plan is in (2026-12-23, 09:42Z, on main)
+
+- S1 (`core/world/surface_tone.gd`: real brightness for road, pavement and grass, softer shade from 5 to 7 PM), UI1 (`core/ui/neon/`: one look for all nine menu screens, the theme file is made by `tools/ui/build_theme.tscn`) and S1c (bank and car wash fronts whole on Low). Will's yes: 4:17 AM ET.
+- Proof: 60 FPS on Low at all four spots on his laptop, slowest 5% at 17.8 ms or better; every menu page walked with the keyboard in the real game; 90 tests in the cloud. Not tried yet: the menus with the PS4 pad.
+- Known: pavement right under a lamp is about 8% dimmer at night than before; S1b (brighter lamps, his yes 4:30 AM) lifts it and comes with batch 2.
+- To undo one: `git revert` its commit. The next batches: `docs/superpowers/plans/2026-12-23-look-and-sound.md`, "How it goes into the game".
+
 ## Resume here: Edge of the World — Waterfall & Ocean Lip Overhaul (2026-12-23, on main)
 
 - **What changed:** Replaced the snowy, blocky Edge of the World waterfall ring with a seamless sapphire-and-emerald curling ocean waterfall featuring sculpted 3D fluted chutes, subtle broken cascade ledges, ragged tapering bottom plumes, billowing abyss cumulus cloud shelves on all quality presets (no Volumetric Fog dependency), and camera-local close-up lip spray (`GPUParticles3D`). Spec & plan: `docs/superpowers/specs/2026-12-23-edge-waterfall-look-design.md`, `docs/superpowers/plans/2026-12-23-edge-waterfall-look.md`.

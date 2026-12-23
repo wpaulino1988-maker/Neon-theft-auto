@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 15, 2026-12-23 09:37Z (**new: SND-A1, one minute, first thing the PC agent does**). **Order now:** 1. the DX12 session finishes the D3 run it has started, then does D6 (10 minutes) and writes `FREE`. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. D2 (what freezes the chase) and later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
+Lead dev's file. Version 16, 2026-12-23 09:42Z (**new: SND-A1, one minute, first thing the PC agent does**). **Order now:** 1. D3, D2 and D6 are done, thank you; the DX12 session tries AUD1. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. Later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
 **New: every speed run uses full traffic.** Until now `fps_gate` used Will's own traffic setting, 5%, which is one car. The newest `tests/fps_gate.gd` on `main` forces 100% and prints the number of cars at each spot; take it from there for D6. His settings file is never touched.
 The light cars were made again since D3 started (T1 is new, with T2 and T4): what you measured counts for the drawing jobs, not for the looks.
 Older notes: (**D6 is the first two things that go into the game, with Will's yes. SND-D and V2 are for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
@@ -40,7 +40,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
 | TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
-| D6 | DX12 session | **Next, right after what's running.** New menus and brighter streets on today's `main`: one Low run, a few pictures. Will said yes to both at 4:17 AM; they go on `main` when this passes | about 10 min | he said yes |
+| D6 | DX12 session | **Done 09:37Z, passed.** Both are on `main` | done | he said yes |
 | SND-A1 | PC agent | **First thing: 33 recordings for the ten sounds Will hears this morning,** in their own Drive folder | about a minute, not timed | no, same script and list as SND-A |
 | AUD1 | DX12 session | Try the faster test runner once, in the throwaway copy | about 5 minutes, not beside a speed run | no |
 | SND-D | PC agent | After SND-A: 29 real recordings for the boat shop and fishing, about 20 MB. Download only | a few minutes, not timed | no, no account |
