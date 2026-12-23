@@ -22,7 +22,6 @@ The one status note. It assumes you know nothing about the project. Read it top 
   - A climb can't carry on after a fall.
   - The bill is centred.
   - The fishing rod is back when its model file is missing.
-- **Old test faults cleared up:** `transitions_audit` called dry ground exactly on the waterline wet, and `world_collision_audit` expected the speedboat, jetski and submarine to have no model. The tests were out of date, not the game.
 - **Known, left alone:** the sandbox trawler (22 m) sinks its bow and clips the waterfall at the lip.
 - **Not checked:** frame rate at the lip and in the fall (the laptop was busy), and Will hasn't played it. `assets/props_world/edge_of_world/` was a first import, now out of Git; its files are only in `C:\Dev\nta-edge` and nothing uses them.
 
@@ -162,7 +161,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 
 - `tools\check.cmd` passed on 2026-12-22 after the last branch merge: 254 scripts and 93 scenes load, the game boots.
 - All 59 headless audits passed on the PC on 2026-12-22 with the walking, police and road branches in and the real art. The full suite takes about 16 minutes.
-- There are 89 audits now. The last full run, before the Edge of the World, passed 84 of 88.
+- There are 89 audits now. The last full run, before the Edge of the World, passed 84 of 88; those four are repaired since (see the Renderer section), but the full suite has not been run again.
 - Visual test 21/21. `tests/model_check.tscn`: 571 models, 0 broken.
 - FPS, Low 1600x900, calm: 60/60/60 (Downtown, Midtown, Estates), but the gate fails Downtown on p95 (21.5 ms against 20). Every fourth frame waits for the screen, so it is frame pacing, not a slow game.
 - FPS, Medium 1920x1080, police chase, 2026-12-22 on `4903090`, two runs each (Downtown/Midtown/Estates): new people behaviour on 52/55/56, off 49/54/54, so the people are not the cause of Midtown being under the older 50/60/55; that cause is still open. Low chase: 60/60/60. Medium is not expected to pass on this laptop; the stand-in rule is in LEAD_DEV.md.
@@ -374,7 +373,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 ## 10. Preserve
 
 - **Axes:** `CarVehicle` `-Z` forward (`CameraRig` `forward_sign = -1.0`); bikes, aircraft, watercraft, AI traffic and police `+Z`.
-- **Core contracts:** `PhysicsLayers` (1-8), `NodePool` resets, `WorldRegistry`/`GameSession` APIs, `AudioManager.request_spatial_voice`/`release_spatial_voice`, `0.8 m` road shells, `CARVE_DEPTH = 0.45`, dry-land clamp `>= 0.70`, airfield clearance, 35 playable / 30 imported vehicles, Low LOD bias `0.5`, Medium option D (75% resolution, FSR 1), Forward+, 480,000 world triangles without vehicles and 1,500,000 with them.
+- **Core contracts:** `PhysicsLayers` (1-8), `NodePool` resets, `WorldRegistry`/`GameSession` APIs, `AudioManager.request_spatial_voice`/`release_spatial_voice`, `0.8 m` road shells, `CARVE_DEPTH = 0.45`, dry-land clamp `>= 0.70`, airfield clearance, 35 playable / 30 imported vehicles, Low LOD bias `0.5`, Medium option D (75% resolution, FSR 1), Forward+.
 - **Repo hygiene:** binaries and personal audio stay local, protect `.godot/bin` and the backups in `C:\Dev\Neon-migration-backups`, `main` only.
 
 ## 11. Where the older detail is

@@ -237,7 +237,7 @@ tests/dock_audit.gd	-	Node3D	171	-	-	_check:16,_boat:23,_tick:36,_half_beam:45,_
 tests/drive_feel_audit.gd	-	Node3D	197	-	-	_check:22,_box:29,_spawn:44,_fwd:52,_tick:58,_ready:70,_drive_one:86
 tests/edge_of_world_audit.gd	-	Node3D	732	-	-	_check:12,_boat:19,_frames:33,_ready:38,_test_rules:78,_test_current:96,_test_scenery:132,_box:185,_in_view:191,_switched_on:209,_looked:226,_test_sight:232,_test_paths:298,_test_stage:353,_launch:383,_fall_out:393,_flat:400,_leave:404,_test_falls:415,_test_shop_stop:547,_test_travel:587,_test_bill:623,_test_helpers_found:675
 tests/flight_feel_audit.gd	-	Node3D	281	-	-	_check:17,_ground:24,_plane:37,_airborne:46,_fly:57,_tick:62,_ready:71
-tests/fps_gate.gd	-	Node	460	-	-	_ready:97,_next_spot:145,_physics_process:188,_process:191,_start_breakdown:256,_bd_fill_queue:264,_bd_begin_window:279,_step_breakdown:287,_police:340,_police_state:344,_set_police_for_spot:353,_hold_chase:366,_connect_jobs:375,_on_crime:383,_spot_name:390,_on_node_added:393,_log_spike:405,_report_spot:423
+tests/fps_gate.gd	-	Node	471	-	-	_ready:101,_next_spot:149,_physics_process:199,_process:202,_start_breakdown:267,_bd_fill_queue:275,_bd_begin_window:290,_step_breakdown:298,_police:351,_police_state:355,_set_police_for_spot:364,_hold_chase:377,_connect_jobs:386,_on_crime:394,_spot_name:401,_on_node_added:404,_log_spike:416,_report_spot:434
 tests/graphics_preset_audit.gd	-	Node3D	180	-	-	_check:20,_ready:27,_audit_gpu_detection:45,_audit_viewport_specs:60,_audit_volfog_hysteresis:82,_audit_live_world_atmosphere:96,_audit_settings_null_safety:157
 tests/ground_probe.gd	GroundProbe	RefCounted	30	-	-	ground_y:14,drop:25
 tests/haptics_audit.gd	-	Node3D	160	-	-	_check:12,_ready:19,_prime:146,_make_wreck:152
