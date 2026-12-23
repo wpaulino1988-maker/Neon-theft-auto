@@ -23,7 +23,7 @@ Every batch is packed as **one** patch file on top of the batches before it, fro
 | **B5 Signs** | SIGN1 SIGN2 UI3 (SIGN4, dumpster, when ready) | asked for, picture still to see. Funny car names: yes, list still to see | city, roads, menus, cars, police | sign art, dumpster, roof billboards |
 | **B6 Sound** | SND1 to SND6 (VOICE1 when ready) | waits for his ears: ten samples | sound, cars, boats | the sound files: SND-C |
 | **B7 Water and beach** | SWIM1 SND7 BEACH1 T5 (P3 when ready) | asked for. He drives the burnout himself first | people, sea, cars, sound | one more Low run at South Beach at noon |
-| **B8 Boat shop** | BOAT1 FISH1 (SHOP1, FISH2 when ready) | shop and fishing: yes. Picture: still to see | menus, sea, people | the shop's art |
+| **B8 Shops** | SHOP1 BOAT1 FISH1 (FISH2 when ready) | shop and fishing: yes. Pictures, insides of the shops too: still to see | city, menus, sea, people | the shops' art |
 | **B9 Levels** | G1, then the rest of stages 5 and 6 one by one | yes to the stage, a picture before each | graphics | Low must be the same to the pixel |
 
 B3 changes no picture memory worth naming on Low, B4 takes 29 MB of the 30 set aside for people, B5 about 11 MB. B7 and G1 take none.
@@ -53,7 +53,9 @@ Pictures on Medium: the pawn shop from the road at 3 PM, Downtown at 10 PM with 
 
 **B7.** No art of its own; the beach people come with B4. By hand: walk along the beach at noon, swim out and climb back, fire a shot, drive onto the sand.
 
-**B8.** `patches/art/boat_shop/boat_shop.glb` and `boat_shop_far.glb` to `assets\props_world\`, `boat_shop_signs.png` to `assets\textures\boat_shop\` as the patch's `.import` names it, `patches/art/fishing/fishing_kit.glb` to `assets\props_world\`. By hand with the pad: does the tap, the bite and the pull feel right? The numbers stand at the top of `modules/fishing/fishing_run.gd`; Will feels it before it counts as finished.
+**B8.** Insides of the shops (SHOP1): `patches/art/shop_fittings/shop_fittings.glb` (10 MB) to `assets\props_world\`, its `albedo.png`, `normal.png`, `orm.png` to `assets\textures\shop_fittings\`. By hand: walk to the till, the clerk and the back shelves in the pawn shop, drive a car into the Service Bay and out again. The Service Bay's back wall must look as it does today.
+
+Boat shop: `patches/art/boat_shop/boat_shop.glb` and `boat_shop_far.glb` to `assets\props_world\`, `boat_shop_signs.png` to `assets\textures\boat_shop\` as the patch's `.import` names it, `patches/art/fishing/fishing_kit.glb` to `assets\props_world\`. By hand with the pad: does the tap, the bite and the pull feel right? The numbers stand at the top of `modules/fishing/fishing_run.gd`; Will feels it before it counts as finished.
 
 **B9.** No art. Same view on all four levels, one picture each. Low before and after, pixel against pixel.
 

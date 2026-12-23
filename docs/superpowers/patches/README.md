@@ -26,7 +26,8 @@ Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-
 | G1 | The graphics levels by Will's law: Medium for an RTX 3050, High for an RTX 3060 and up, Ultra for 4K; Low frozen, every single setting tested | pass, 45 checks; read by the lead dev | a picture per level first | batch 9 |
 | FISH1 | Fishing off the jetty: throw, bite, tug of war, 11 things to catch, Steve buys them | pass, 45 checks; read by the lead dev | this morning, and he feels it on the pad | batch 8 |
 | SIGN1 | 22 shop signs, 22 road signs, 24 billboards (paper, old paper, digital) | pass alone; read by the lead dev | this morning | batch 5 |
-| BOAT1 | Knot My Boat at the jetty | pass alone; read by the lead dev | he has it, his answer decides | batch 8 |
+| SHOP1 | Tyres, benches, tools, shelves with goods and real ceilings in the garages, pawn shop and corner stores, where plain blue boxes stood | pass, 73 checks; read and seen by the lead dev | this morning | batch 8 |
+| BOAT1 | Knot My Boat at the jetty, with its own sounds | pass, 53 checks; read by the lead dev | he has it, his answer decides | batch 8 |
 | SND1, SND2, SND3 | Real recordings can play, tyre slides, each boat its own sound | pass | will hear ten sounds | with the batch |
 | SND6 | Footsteps by ground, car doors, gear changes, swimming, five animals | pass, 27 deliberate breaks all caught (its builder) | will hear them | with the sounds |
 | COP1 | Six street cops and a desk sergeant in one uniform | read and seen by the lead dev, vests mended | this morning | with P1 |
