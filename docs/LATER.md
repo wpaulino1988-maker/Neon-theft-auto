@@ -4,14 +4,11 @@ Lead dev's file, 2026-12-23 5:35 PM ET. **For an agent who knows nothing yet:** 
 
 "Project files" is the shared folder of Will's Claude project, `neon-theft-auto/look-plan/`. It isn't in this repo, because the repo is public. A session on the PC can't open it: ask the main chat.
 
-## First: finish F1
+## First: F1 step 12
 
-| What | State | Where |
-|---|---|---|
-| **F1**, all ten batches tried on the laptop | **Result: not in yet.** The PC agent runs it. All 52 art files are in Will's Drive, folder `Neon-theft-auto-art-D9`, since 5:33 PM | Job and result line: [PC_JOBS.md](PC_JOBS.md) |
-| The batches on `main` | Waits for "F1 passed". One commit each, one test run, one push, then "Bring in" in PC_JOBS.md | [BATCHES.md](BATCHES.md), `docs/superpowers/patches/B*.patch` |
-| **Badge fix** | Made by the PC agent in the test copy, **not on `main`**. `tools/vehicles/make_badges.py` picks pictures by number, and the numbers differ in Will's real models: wrong or missing pictures on the Porsche 911 4S, the Spy Hypersport, and the wheels of the Countach and McLaren. The fix goes by material name. It must go on `main` with `B3-traffic` and `B3b-four-cars` (both change that file), read by the lead dev first. Don't write a second one | Will's PC: `C:\Dev\nta-look\F1\FIX-badge-numbers.patch` |
-| **Badge drawing check stopped once** | At the Mercedes hovercar (`merc_hovercar`); the next run ended normally. **Cause unknown.** The PC agent is looking. An earlier stop of this kind came from a mesh that kept its old shadow mesh (`mesh.shadow_mesh = null` mended it, SIGN4b), so look there first | `tests/badge_shadow_draw.gd` |
+All ten batches passed on the laptop and are on `main` since the evening of 23 December, with the badge fix and five mends. **Open: step 12, copying them into Will's game folder.** The PC agent does it. Result, table of what was wrong and the steps: [PC_JOBS.md](PC_JOBS.md).
+
+Then Will plays. What nobody has done by hand yet: roll off the avenue onto the paving, take a parked car and one out of traffic, drive into the Service Bay, walk to the pawn shop's till, swim out and climb back, fish at Knot My Boat with the pad.
 
 ## Waits for Will
 
@@ -24,6 +21,7 @@ Lead dev's file, 2026-12-23 5:35 PM ET. **For an agent who knows nothing yet:** 
 
 | What | State | Where |
 |---|---|---|
+| **Rest of the look plan** | His yes. Not started: new pictures for roads, pavements and lawns (Task 1.2; downloaded, not in the game), new wall pictures and dirt (1.5), people who start, stop and turn like people (3.4), car paint, street in the reflections, softer sun shadows, roofs and road marks (5.5, 5.6, 5.7, 5.9), props and animals (6.3) | [The plan](superpowers/plans/2026-12-23-look-and-sound.md), under those numbers. Lists of pictures and models: project files, `look-plan/` |
 | **Steve's secret sets** | His yes. Written up in full. After he has played the shop and the jetty | Project files: `boat-shop-sets.md` |
 | **Map toys** | He picked 1, 2, 3, 6, 7 and 8 (8 is the boat's nitrous). 4 and 5 are out. After the sets | Project files: `boat-shop-toys.md` |
 | **12 toy sounds** | The 7 recordings are fetched, not cut yet. Only needed with the toys | Will's Drive: `Neon-theft-auto-reviews\audio\toys`. List: `tools/sounds/sound_sources_toys.tsv` (batch 6). Steps: project files, `work/sound/NOTES.md` |
@@ -36,7 +34,12 @@ Lead dev's file, 2026-12-23 5:35 PM ET. **For an agent who knows nothing yet:** 
 | **Trash truck** | The game has only its wheels; the whole model is in Will's library. A paint that matches the new dumpster is made. Whether it should drive is his decision, not asked yet | Project files: `../signs-menus/waste-mismanagement/`, `work/signs/NOTES.md` |
 | **Sharper 4K shop boards** for High and Ultra | Two pictures made (`shop_boards_4k.png`, `blade_signs_4k.png`). They need `.import` files like their smaller twins, and a trip to the PC. The game uses them when they're there | Project files: `patches/art/signs/` |
 | **Credits** | Maker and licence are missing for many models. Must be right before the game is given to anyone. PC job CRED1 reads what's in his library | Project files: `CREDITS.md`. Steps: [PC_JOBS_DONE.md](PC_JOBS_DONE.md), CRED1 |
-| **Raised names on the 930 and AE86** | F1 step 10 looks whether a real maker's name can still be read there | F1's report |
+| **The full E30's rear lamps are clear** | The light copy's are red. Only a look, seen in F1's pictures. The lamp glass lost its red when the car was repaired | `tools/blender/recut_car.py` (`--glow`, `--glass` for `bmw_m3_e30` in `tools/vehicles/four_cars.py`) |
+| **24/7 Corner Market, inside** | Still plain boxes. The new shelves went into the Service Bay, the Speed Shop and the roadside stores, not here | `prefabs/buildings/hero_corner_market.gd`, `ShopFittings` |
+| **Nobody at the beach in F1's pictures** | Two views of South Beach at 1 PM were empty. The beach test passes, and at People 30% only about five are there. Look when he plays, then decide whether it's a fault | `core/ai/beach_activity.gd`, `beach_life_audit` |
+| **Loading takes 3 s longer** than with the city alone (27.7 s) | Which batch costs it isn't known | F1's report |
+| **Badge drawing check stopped once** at the Mercedes hovercar | 12 passes after it, all before the later batches went in. Cause unknown. Will doesn't want it run again on his PC | `tests/badge_shadow_draw.gd` |
+| Raised names on the 930 and AE86 | Settled: no real maker's name can be read, only tiny marks on the 930's engine lid | |
 | Older open points: raised roads you can drive in under, hiding from the police on land, the rowboat's speed, Midtown on Medium | Unchanged | [HANDOFF.md](../HANDOFF.md), sections 7 and 8 |
 
 ## Rules that hold for all of it

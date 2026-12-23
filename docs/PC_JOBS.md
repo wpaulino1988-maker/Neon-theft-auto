@@ -1,12 +1,20 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 28, 2026-12-23 5:35 PM ET. The newest one is always on `main`. **One open job: F1.** It stands alone, so read this page and nothing else first. Older jobs, all closed: `docs/PC_JOBS_DONE.md`.
+Lead dev's file. Version 29, 2026-12-23 evening. The newest one is always on `main`. **One step is open: F1, step 12.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work, none of it started: [LATER.md](LATER.md).
 
-**Now: F1 go**, as soon as the game is closed and nothing else heavy runs.
-**Bring in:** nothing yet (F1 step 12 waits for this line).
-**F1's art:** complete in Drive since 5:33 PM ET, 50 pieces plus `tars.txt` and `list.txt`.
-**F1's result:** not in yet. *(The lead dev writes it here: the four Low results, what passed, what stayed out.)*
-**Badges:** step 3 goes with the PC agent's own fix, `C:\Dev\nta-look\F1\FIX-badge-numbers.patch`. It isn't on `main` yet: keep that file, and don't run `make_badges.py` without it, also not through `four_cars.py` in step 7.
+**Bring in: all ten batches** (`B2-city`, `B3-traffic`, `B3b-four-cars`, `B4-people`, `B4b-boat-shop`, `B5-signs`, `B8-shop-insides`, `B9-levels`, `B10-trees-guns`, `B6-sound`), the badge fix with its table, and the mends below. All of it is on `main`, so nothing has to be patched by hand any more. The whole of it was tested together before the push: 119 tests pass, 5 need art that only your PC has.
+
+**First, step 11b: five minutes in the copy.** Then step 12.
+
+**F1's result (23 December, 6:08 PM):** Low passes at all four spots, 59.9 to 60.0 FPS, slowest 5% at 17.5 to 17.7 ms, one frame over 33 ms. Memory 2,190 MB of 3,000. Loading 27.7 s, it was 24.7 s with the city alone. 121 of 125 tests passed. What the lead dev found in the rest:
+
+| F1 said | What it was |
+|---|---|
+| Full Hilux and E30 without our names and plates | **A real fault, mended.** On Low the game leaves small parts out by name when a car has four or more of them, and `own_badges` has "badge" in it. New check in `vehicle_badges_audit`, seen failing first |
+| `ped_hold_audit`: umbrella too low on 15 women and one man | The test was wrong. It wanted a man's height for everyone. The umbrella hangs as far above their heads as above a man's |
+| `pedestrian_crossing_audit`: people cross mid-block | The test was wrong. The walker had run from a car and was on his way to the nearest kerb, as he should. The test now leaves him out and checks that he's off the road within 12 s |
+| `roadside_look_audit`: no sign behind the car wash | The test was wrong. The sign hangs there; the test looked for it by name, and the engine renames the second of two |
+| `traffic_light_car_audit`: the full model isn't let go | The test was too quick. A model still being read is let go once it has been read. The test now waits up to 5 s for that |
 
 ## Rules
 
@@ -145,12 +153,20 @@ Say only what is wrong.
 
 **Then report "F1 passed", or what failed,** in ten lines or fewer: the four Low results, tests that didn't pass, what looked wrong, what was left out, where the pictures are. Stop there. The lead dev puts what passed on `main`, and you're told when that is done.
 
+### 11b. The mends, in the copy (five minutes)
+
+1. In the copy: `git status -sb` and keep anything of yours that isn't on `main`. Then `git fetch origin; git checkout -f --detach origin/main`. The art stays where it is. `Remove-Item .godot\global_script_class_cache.cfg -ErrorAction SilentlyContinue`, import once, `git checkout -- "*.import"`.
+2. `git status -sb` must be clean: the badge table on `main` is yours. **Don't run `make_badges.py`, `four_cars.py` or `badge_shadow_draw` again.**
+3. These five, each with `-Scene res://tests/<name>.tscn -TimeoutSec 240`: `ped_hold_audit`, `pedestrian_crossing_audit`, `roadside_look_audit`, `traffic_light_car_audit`, `vehicle_badges_audit`.
+4. `$env:LC_CARS = 'toyota_hilux,bmw_m3_e30'` with `light_car_picture` as in step 10, on Low: the full cars on the left must wear our names and plates now. One look at the back picture of each.
+5. If a test still fails or a plate is missing: say which, and go on with step 12 all the same. It spoils nothing in his game.
+
 ### 12. Into the game folder
 
-Will's standing yes, 7:29 AM: what passed goes in by itself. Only when **Bring in** at the top of this page (`git fetch`, then `git show origin/main:docs/PC_JOBS.md`) names the batches.
+Will's standing yes, 7:29 AM, and tonight, 6:22 PM: "have them finish this up on my PC". **Bring in** at the top of this page names the batches: go.
 
 1. The game and the Godot editor are closed. If not, wait. Never close them for him.
-2. `$keep = 'C:\Dev\nta-look\originals\F1'`. List every art file that is new or different in the copy: compare `$copy\assets` with `$game\assets` by hash, `.import` files left out. It may hold only what steps 2 to 8 made or brought: signs, city bits, badges, traffic, the four cars and the Maybach's wheels, people, the player's own clothes, props, shop fittings, boat shop, tower rooms, sounds. **Anything else in that list stays out and goes into the report.**
+2. `$keep = 'C:\Dev\nta-look\originals\F1'`. List every art file that is new or different in the copy: compare `$copy\assets` with `$game\assets` by hash, `.import` files left out. It may hold only what steps 2 to 8 made or brought: signs, city bits, badges (the 49 pictures and the four cars' own), traffic, the four cars and the Maybach's wheels, people, the player's own clothes, props, shop fittings, boat shop, tower rooms, sounds. **Anything else in that list stays out and goes into the report.**
 3. Copy every file of the game folder that will be replaced to `$keep`, same folders, and compare the copies by hash. The old `body_*.png` pictures of the four cars are *moved* there: the import makes new ones.
 4. In the game folder, `git status -sb`. Anything there that isn't on `main` stays: stop and say what it is. Otherwise `git pull --ff-only`.
 5. Copy the files of the list from the copy. Import twice, `git checkout -- "*.import"`, import once more.

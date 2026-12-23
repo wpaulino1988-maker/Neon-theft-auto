@@ -1,6 +1,6 @@
 # New look and sound: the plan
 
-> **2026-12-23.** Being built as patches with Will's yes: streets and walls, traffic and parked cars (2:31 AM), signs and menus (2:59 AM), sounds (2:51 AM), voices (3:26 AM), new walkers and street cops (3:36 AM). Nothing reaches the game before his PC has measured it and he has seen the picture. Stages 5 and 6 wait for his yes to this plan.
+> **Where it stands, 2026-12-23, 6:45 PM.** Everything Will approved and that was built has passed on his laptop together: 60 FPS on Low at all four spots (job F1). It goes on `main` tonight and then into his game folder. Will, 5:30 PM: finish with what we have, write the rest down. **The table "Status by stage" below is what counts.** The checkboxes further down were never ticked while the work ran: they're the building instructions, not the state. What's open stands in [docs/LATER.md](../../LATER.md), with its files.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -84,6 +84,20 @@ What is most likely to go wrong for a player, though no old test would catch it:
 7. The graphics level is changed in the pause menu: number of cars, picture size and people must follow at once, not after a restart (Tasks 2.3, 5.1).
 8. The stand-in clerk steps aside when the real shop worker has loaded: same face and same voice before and after (Task 3.3).
 9. A spoken line says a shop's old name: names are fixed before the last lines are recorded (Tasks 4.3, 7.4).
+
+## Status by stage (2026-12-23, 6:45 PM)
+
+| Stage | Built, passed in F1 | Not built, or waiting |
+|---|---|---|
+| 0 Finished work | Trees, wet reflections, police loading (on `main` since the morning) | |
+| 1 Streets and walls | 1.1 brightness and shade, 1.3 wall shader, 1.4 windows and shop fronts, 1.6 for Manhattan, South Beach and Palm Beach, solid paving | 1.2 new ground pictures, 1.5 new wall pictures and dirt, 1.6 for the other districts |
+| 2 Traffic | 2.1 to 2.4, and the four repaired cars in traffic | |
+| 3 People | 3.1 cops, 3.2 walkers, 3.3 a body for every shop worker, 3.5 beach and swimming | 3.4 starts, stops and turns; voices (3.3, 7.4) |
+| 4 Signs and menus | 4.1 to 4.4, 4.6, 4.5 for the Service Bay, Speed Shop and roadside stores | 4.5 for the 24/7 Corner Market; the trash truck |
+| 5 Light and glass | 5.1, 5.2, 5.3, 5.8 (the four levels), 5.4 tower rooms | 5.5 car paint, 5.6 street in the reflections, 5.7 sun shadows, 5.9 roofs, road marks, boards, moon |
+| 6 Cars, props, animals | 6.1 the four damaged cars | 6.3 props and animals |
+| 7 Sound and voices | 7.1 to 7.3 | 7.4 voices (Will listens first); burnouts (he drives one first) |
+| 8 Boat shop and fishing | 8.1 the shop, fishing at the jetty and at the edge | Five secret sets, six toys |
 
 ## The order, and why
 

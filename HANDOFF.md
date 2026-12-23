@@ -4,7 +4,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## Session on Will's PC, read this first (2026-12-23)
 
-- **Your one job is F1 in [docs/PC_JOBS.md](docs/PC_JOBS.md).** That page stands alone: read it and nothing else. It goes ahead of your first message where they differ.
+- **All ten batches of the look and sound plan are on `main` since the evening of 23 December.** F1 passed on the laptop: 60 FPS on Low at all four spots. Your one job is what's left of F1, steps 11b and 12 (into Will's game folder), in [docs/PC_JOBS.md](docs/PC_JOBS.md). That page stands alone.
 - One agent in the cloud (the lead dev) and one on the PC, no helpers (Will, 8:41 AM). The lead dev alone puts things on `main`.
 - **What comes after F1: [docs/LATER.md](docs/LATER.md)**, one list with the state of each thing and where its files are. Will, 5:30 PM: finish with what we have, write the rest down. Nothing on it is started.
 
@@ -13,7 +13,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - S1 (`core/world/surface_tone.gd`: real brightness for road, pavement and grass, softer shade from 5 to 7 PM), UI1 (`core/ui/neon/`: one look for all nine menu screens, the theme file is made by `tools/ui/build_theme.tscn`) and S1c (bank and car wash fronts whole on Low). Will's yes: 4:17 AM ET.
 - Proof: 60 FPS on Low at all four spots on his laptop, slowest 5% at 17.8 ms or better; every menu page walked with the keyboard in the real game; 90 tests in the cloud. Not tried yet: the menus with the PS4 pad.
 - Known: pavement right under a lamp is about 8% dimmer at night than before; S1b (brighter lamps, his yes 4:30 AM) lifts it and comes with batch 2.
-- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** Will has said yes to all ten; the city passed its Low run, the rest gets one Low run together (PC job F1).
+- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** All ten are on `main`.
 
 ## Resume here: Edge of the World — Waterfall & Ocean Lip Overhaul (2026-12-23, on main)
 
