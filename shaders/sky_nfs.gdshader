@@ -18,6 +18,10 @@ uniform vec3 cloud_shade : source_color = vec3(0.6, 0.68, 0.8);
 uniform vec3 sun_dir = vec3(0.0, 0.7, 0.7);
 uniform vec3 moon_dir = vec3(0.0, 0.7, -0.7);
 
+// Stands in for TIME: a sky shader that reads TIME makes the engine redraw the reflection sky
+// every frame (1.8 ms on Will's PC). WorldAtmosphere sets this before each frame.
+global uniform float world_clock;
+
 uniform float cloud_gain = 1.0;
 uniform float sun_disc = 1.0;   // disc brightness
 uniform float glow_amount = 0.0;
@@ -51,7 +55,7 @@ vec3 stars(vec3 dir) {
 	mag *= mag * mag;
 	float d = length(fract(uv) - c);
 	float r = mix(0.045, 0.095, mag);
-	float tw = 0.8 + 0.2 * sin(TIME * (1.5 + 3.0 * h) + h * 400.0);
+	float tw = 0.8 + 0.2 * sin(world_clock * (1.5 + 3.0 * h) + h * 400.0);
 	vec3 tint = mix(vec3(0.70, 0.82, 1.0), vec3(1.0, 0.86, 0.68), hash21(id + 91.1));
 	return tint * (1.0 - smoothstep(r * 0.25, r, d)) * mix(0.10, 1.9, mag) * tw;
 }
@@ -93,7 +97,7 @@ void sky() {
 
 	float open_sky = 1.0;  // what the clouds leave clear, for stars and discs
 	if (y > 0.004) {
-		float t = TIME;
+		float t = world_clock;
 		float cover = max(overcast_amount, storm_darken * 0.8);
 		vec3 lit_col = cloud_lit * cloud_gain;
 		vec3 shd_col = cloud_shade * cloud_gain;

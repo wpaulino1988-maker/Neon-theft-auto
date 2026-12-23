@@ -71,6 +71,10 @@ occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
 
+world_clock={
+"type": "float",
+"value": 0.0
+}
 world_night={
 "type": "float",
 "value": 0.0

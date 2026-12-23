@@ -98,6 +98,8 @@ func _ready() -> void:
 		if _sm != null and _sm.has_signal("changed"):
 			if _sm.connect("changed", _on_settings_changed) != OK:
 				push_warning("WorldAtmosphere: failed to connect SettingsManager.changed")
+		if RenderingServer.frame_pre_draw.connect(_tick_sky_clock) != OK:
+			push_warning("WorldAtmosphere: failed to connect the sky clock")
 	apply_state(preview_time_hours, preview_weather)
 
 func _cache_global_shader_params() -> void:
@@ -223,6 +225,10 @@ func _noise_tex(noise: FastNoiseLite, invert: bool) -> NoiseTexture2D:
 	tex.invert = invert
 	tex.noise = noise
 	return tex
+
+## The sky's clock: runs on through a pause and starts again every hour, as TIME does.
+func _tick_sky_clock() -> void:
+	RenderingServer.global_shader_parameter_set(&"world_clock", fmod(Time.get_ticks_msec() * 0.001, 3600.0))
 
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or _gs == null:
