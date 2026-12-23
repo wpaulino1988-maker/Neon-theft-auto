@@ -9,8 +9,10 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - **Where things are:** numbers in `EdgeMath` (speeds, bill, current); the falls in `EdgeFallPath`; the stars and turtle in `EdgeFallStage`; what stands there in `EdgeScenery`; running it all in `EdgeModule` (`modules/edge/`).
 - **Models:** Will's set, prepared in Blender (one mesh each, the turtle's eyes and flippers on their own pivots), in `assets/props_world/edge_set/`; sources in `C:\Dev\Coastal-Models\Edge-of-the-World\Game`. Only on Will's PC until he runs `tools\sync_assets.cmd Push`. Without them the sea just ends and the falls still work.
 - **Do not break:** the game loads only `edge_set`. The originals are dozens of small meshes each and gave 518 `VkResult -10` errors on Medium. A save made in mid-fall must put the player on the jetty.
-- **Checked:** `edge_of_world_audit`; all three falls filmed in the real window on Low; scenery on Low and Medium.
-- **Not checked:** frame rate at the lip and in the fall (the laptop was busy), a fall at night, and Will hasn't played it. `assets/props_world/edge_of_world/` is an unused first import that can be deleted.
+- **Triangles:** `EdgeScenery` switches off what the camera can't see, and all of it at street level within 100 m of the plaza (`perf_audit` counts every mesh that is on).
+- **Checked:** `edge_of_world_audit`, `perf_audit`, `check.cmd` and the boat, dock, camera, save and police-on-water audits; all three falls filmed in the real window on Low by day and night and on Medium by day.
+- **Known, not from this:** `transitions_audit` fails 1 of 11 on this PC: the spot for a save made in a boat at sea lands exactly on the test's waterline (z 200.0). Main and this branch give the same passing result (199.9989) in a copy without the model files.
+- **Not checked:** frame rate at the lip and in the fall (the laptop was busy), and Will hasn't played it. `assets/props_world/edge_of_world/` is an unused first import that can be deleted.
 
 ## Resume here: NPC agent (2026-12-22, 22:15Z, wrapped up on Will's word)
 
