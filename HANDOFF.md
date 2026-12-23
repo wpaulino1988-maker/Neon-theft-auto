@@ -4,7 +4,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 ## PC agent (look and sound plan), read this first (2026-12-23)
 
-- **Your job list is [docs/PC_JOBS.md](docs/PC_JOBS.md).** Do P1, P2, P4, P5, then the "Tonight" jobs marked PC agent (P3 and the D jobs belong to "Game quality with DX12 fix"). It goes ahead of your first message where they differ.
+- **Your job list is [docs/PC_JOBS.md](docs/PC_JOBS.md).** Its first lines say who does what now (P1 to P5 are done; the D jobs belong to "Game quality with DX12 fix"). It goes ahead of your first message where they differ.
 - P1 to P5 only look and measure: no code, art, import or settings changes. Nothing in the look changes until Will approves the plan.
 - **Results go to `C:\Dev\nta-look\<job>\` and a copy to `G:\My Drive\Neon-theft-auto-reviews\<job>\`. Never into `Neon-theft-auto-assets`, even though your first message says so:** `sync_assets Pull` would copy the pictures into the game.
 - **Will's model maker may have unsaved work in this folder (Edge of the World waterfall).** Never stash, reset, clean, switch branch or pull over it. If `git status` shows changes, read these files without touching the folder: `git fetch`, then `git show origin/main:HANDOFF.md` and `git show origin/main:docs/PC_JOBS.md`.
@@ -14,7 +14,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 - S1 (`core/world/surface_tone.gd`: real brightness for road, pavement and grass, softer shade from 5 to 7 PM), UI1 (`core/ui/neon/`: one look for all nine menu screens, the theme file is made by `tools/ui/build_theme.tscn`) and S1c (bank and car wash fronts whole on Low). Will's yes: 4:17 AM ET.
 - Proof: 60 FPS on Low at all four spots on his laptop, slowest 5% at 17.8 ms or better; every menu page walked with the keyboard in the real game; 90 tests in the cloud. Not tried yet: the menus with the PS4 pad.
 - Known: pavement right under a lamp is about 8% dimmer at night than before; S1b (brighter lamps, his yes 4:30 AM) lifts it and comes with batch 2.
-- To undo one: `git revert` its commit. The next batches: `docs/superpowers/plans/2026-12-23-look-and-sound.md`, "How it goes into the game".
+- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** Batch 2 (the city) is `docs/superpowers/patches/B2-city.patch`; it waits for Will's yes to the pictures of the three areas and one Low run (PC job D7).
 
 ## Resume here: Edge of the World — Waterfall & Ocean Lip Overhaul (2026-12-23, on main)
 

@@ -1,6 +1,6 @@
 # Patches waiting to go into the game
 
-Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-23 10:25Z. **Batch 2 is packed as one file, `B2-city.patch`** (INT1, W1, S1d, S3, S4, S1b, S4b, S6 and the import settings of its pictures; art in `art/b2/`). Every cloud test passes with it. It waits for Will's yes to the pictures of the three areas and one Low run (PC job D7). The others apply on top, in the order of `look-plan/work/lead/stack.sh`.
+Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-23 10:24Z. **What goes in after it, batch by batch: `docs/BATCHES.md`.** **Batch 2 is packed as one file, `B2-city.patch`** (INT1, W1, S1d, S3, S4, S1b, S4b, S6 and the import settings of its pictures; art in `art/b2/`). Every cloud test passes with it. It waits for Will's yes to the pictures of the three areas and one Low run (PC job D7). The others apply on top, in the order of `look-plan/work/lead/stack.sh`.
 
 | Patch | What the player sees | Own tests | Will saw a picture | Low run on his PC |
 |---|---|---|---|---|
@@ -19,8 +19,11 @@ Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-
 | UI3 | Funny names for all 35 cars, bikes, boats and planes, with a line under each | pass; read by the lead dev | this morning | batch 5 |
 | SWIM1 | The player swims with recorded strokes: treading, breaststroke, crawl, a climb out of the water (1.15 s instead of about 0.3) | pass; read by the lead dev | picture still to come | batch 7 |
 | S4b, S6 | Manhattan, South Beach, Palm Beach: walls, shop fronts, paving; water tanks, fire escapes, Deco fins, arches, clay roofs | pass, together too | this morning | with batch 2 |
-| SIGN2, SND7, BEACH1 | New shop names on the map and in messages; swimming strokes heard; people who act like they're at the beach | new, not read yet by the lead dev | no | their batches |
-| FISH1 | Fishing at the jetty | new, not read yet | no | after BOAT1 |
+| SIGN2 | The shops' new names on the map, in menus, prompts, crews and six radio lines; the real tuning brands are gone from the game's text | pass, 5,212 checks; read by the lead dev | this morning | batch 5, with SIGN1 |
+| SND7 | Each hand is heard as it goes into the water, breaststroke softer | pass, 55 checks; read by the lead dev | will hear it | batch 7 |
+| BEACH1 | People lie, sit, stroll, wade, talk and play at the beach, by the hour; loungers and umbrellas stand on the sand, not 30 cm off it | pass; read by the lead dev. One line of its test asked for a model the cloud hasn't got: mended in the packed batch | clips to come | batch 7, one Low run at South Beach at noon |
+| G1 | The graphics levels by Will's law: Medium for an RTX 3050, High for an RTX 3060 and up, Ultra for 4K; Low frozen, every single setting tested | pass, 45 checks; read by the lead dev | a picture per level first | batch 9 |
+| FISH1 | Fishing off the jetty: throw, bite, tug of war, 11 things to catch, Steve buys them | pass, 45 checks; read by the lead dev | this morning, and he feels it on the pad | batch 8 |
 | SIGN1 | 22 shop signs, 22 road signs, 24 billboards (paper, old paper, digital) | pass alone; read by the lead dev | this morning | batch 5 |
 | BOAT1 | Knot My Boat at the jetty | pass alone; read by the lead dev | he has it, his answer decides | batch 8 |
 | SND1, SND2, SND3 | Real recordings can play, tyre slides, each boat its own sound | pass | will hear ten sounds | with the batch |

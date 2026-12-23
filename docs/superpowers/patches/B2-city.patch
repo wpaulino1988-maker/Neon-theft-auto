@@ -2573,10 +2573,22 @@ index 0ab0248..0b77e96 100644
  	var root := Node3D.new()
  	root.name = "ServiceWallLamp"
 diff --git a/core/world/district_street_builder.gd b/core/world/district_street_builder.gd
-index 25e5667..cfd300d 100644
+index 25e5667..395c972 100644
 --- a/core/world/district_street_builder.gd
 +++ b/core/world/district_street_builder.gd
-@@ -426,32 +426,25 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
+@@ -288,6 +288,11 @@ static func _bed_footpaths(chunk: DistrictChunk3D) -> void:
+ 	strip.commit(chunk._gen_root, "FootpathBed")
+ 
+ 
++## What a raised pavement's bank is made of, on the side away from the street.
++static func pavement_bank(district_id: String) -> Material:
++	return Build.plaza_mat() if district_id == "downtown" else strip_verge()
++
++
+ static func strip_verge() -> Material:
+ 	return Build.terrain_mat()
+ 
+@@ -426,32 +431,25 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
  	# RoadSpline3D corridors, airfield runway/taxiway, beaches, and water.
  	if chunk.architectural_style in ["downtown", "midtown", "neon", "civic"]:
  		var plaza_mat := Build.plaza_mat()
@@ -2615,15 +2627,17 @@ index 25e5667..cfd300d 100644
  					t_z += tile_sz
  			t_x += tile_sz
  
-@@ -467,7 +460,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
+@@ -467,8 +465,8 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
  		chunk._sidewalks_root = Node3D.new()
  		chunk._sidewalks_root.name = "_Sidewalks"
  		chunk._gen_root.add_child(chunk._sidewalks_root)
 -		var curb_mat := Build.matte(SurfaceTone.KERB, 0.78)
+-		var strip := SidewalkStrip.new(chunk, [walk_mat, curb_mat, curb_mat, walk_mat, strip_verge()])
 +		var curb_mat := Build.kerb_mat()
- 		var strip := SidewalkStrip.new(chunk, [walk_mat, curb_mat, curb_mat, walk_mat, strip_verge()])
++		var strip := SidewalkStrip.new(chunk, [walk_mat, curb_mat, curb_mat, walk_mat, pavement_bank(chunk.district_id)])
  		for u: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
  			for side: float in [-1.0, 1.0]:
+ 				_emit_sidewalk_arm(chunk, strip, u, u.cross(Vector3.UP) * side, inter_edge, half_span)
 diff --git a/core/world/surface_box.gd b/core/world/surface_box.gd
 new file mode 100644
 index 0000000..552f999
@@ -5809,10 +5823,10 @@ index 5105059..caaa989 100644
  	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, true) == 0.0, "far-only on Low still works")
 diff --git a/tests/district_look_audit.gd b/tests/district_look_audit.gd
 new file mode 100644
-index 0000000..98b9fd0
+index 0000000..38c8bc4
 --- /dev/null
 +++ b/tests/district_look_audit.gd
-@@ -0,0 +1,618 @@
+@@ -0,0 +1,619 @@
 +extends Node3D
 +## The look of each area (Will, 2026-12-23: Manhattan, South Beach, Palm Beach; DistrictLook).
 +## (a) one table: every wall kind has its sizes, colours and sixteen sign boards;
@@ -5828,7 +5842,7 @@ index 0000000..98b9fd0
 +##     after dark, and Low draws them flat.
 +## Failures print "Assertion failed: ...".
 +
-+const EXPECTED_CHECKS := 112
++const EXPECTED_CHECKS := 113
 +const LOOKS: Array = [ # look, style, width, depth, height, kind
 +	[&"downtown", "concrete", 18.0, 16.0, 44.0, DistrictLook.LIMESTONE], [&"downtown", "glass", 18.0, 16.0, 50.0, DistrictLook.PODIUM],
 +	[&"midtown", "brick", 17.0, 16.0, 22.0, DistrictLook.TENEMENT], [&"midtown", "concrete", 15.0, 16.0, 30.0, DistrictLook.IRON],
@@ -6237,6 +6251,7 @@ index 0000000..98b9fd0
 +	_check(few < many, "Low lays fewer, bigger slabs (%d, else %d)" % [few, many])
 +	# Round the buildings: the city its own paving, the coast a terrace in its own stone.
 +	_check(DistrictPaving.reach_of("downtown") > 5.0 and DistrictPaving.reach_of("midtown") > 5.0 and DistrictPaving.reach_of("suburbs") == 0.0, "towers stand on city paving, houses in the suburbs keep their lawn")
++	_check(DistrictStreetBuilder.pavement_bank("downtown") == Build.plaza_mat() and DistrictStreetBuilder.pavement_bank("civic_arts") == Build.terrain_mat(), "Downtown's raised pavement slopes down in stone to the paving behind it, not in grass")
 +	Build.set_world_wetness(0.0)
 +	for look: StringName in [&"marina", &"estates"]:
 +		_check(DistrictPaving.reach_of(String(look)) >= 2.0 and DistrictPaving.reach_of(String(look)) <= 4.0, "%s: a terrace a few steps deep" % look)
@@ -7581,6 +7596,20 @@ index a4c352c..377ffdd 100644
  
  
  func _audit_shade() -> void:
+diff --git a/tests/verge_colour_audit.gd b/tests/verge_colour_audit.gd
+index f54fd3a..dcd2b0b 100644
+--- a/tests/verge_colour_audit.gd
++++ b/tests/verge_colour_audit.gd
+@@ -26,7 +26,8 @@ func _ready() -> void:
+ 	var worst_at := Vector3.ZERO
+ 	for n in world.find_children("*", "MeshInstance3D", true, false):
+ 		var mi := n as MeshInstance3D
+-		if mi.mesh == null or not str(mi.get_path()).contains("_Sidewalks"):
++		var where := str(mi.get_path())
++		if mi.mesh == null or not (where.contains("_Sidewalks") or where.contains("FootpathBed")): # Downtown's banks are mostly stone now
+ 			continue
+ 		for s in mi.mesh.get_surface_count():
+ 			if mi.get_active_material(s) != DistrictStreetBuilder.strip_verge():
 diff --git a/tests/visual_audit.gd b/tests/visual_audit.gd
 index e6f69a3..346f575 100644
 --- a/tests/visual_audit.gd

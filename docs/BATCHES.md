@@ -1,0 +1,64 @@
+# The batches after the city, ready to go
+
+Lead dev's file, 2026-12-23 10:24Z. For the plan see `docs/superpowers/plans/2026-12-23-look-and-sound.md`, for the state of each patch `docs/superpowers/patches/README.md`, for what the PC does now `docs/PC_JOBS.md`.
+
+Every batch is packed as **one** patch file on top of the batches before it, from the newest helper patches, with `look-plan/work/lead/pack.sh`. They lie in `look-plan/patches/batches/` in the project files. A batch's patch and art come into this repo only when it's its turn, packed again that minute, because the helpers still improve them.
+
+## The same steps for every batch
+
+1. The batch before it is on `main` and `main` is green.
+2. Will has said yes to its picture. No yes, no batch: take the next one if it doesn't build on this one.
+3. Lead dev: `pack.sh`, whole test run in the cloud (`tools/audits.sh main`), patch and art up, "go" in the top line of `PC_JOBS.md`.
+4. PC, in the throwaway copy, never the game folder: today's `main`, `git apply --3way <batch>`, art in its place, import (twice when many files are new: the first can crash), `.\tools\check.cmd -Area <areas>`, then the tests that need real art.
+5. **One Low run, full traffic, calm, nothing else on the machine.** Pass: 58 or more on average and 20 ms or less for the slowest 5% at all four spots. Also write down any frame over 33 ms, scripts and physics together (16.7 ms at most), all memory (3,000 MB) and picture memory.
+6. Pictures in the real game, on Low and Medium. Two minutes by hand on Low.
+7. "passed": the lead dev puts it on `main`, one commit, then hands the art to the art folder the usual way. "failed": the batch waits, the next one may go.
+
+## The list
+
+| Batch | Patches inside | Will's yes | Areas to test | Extra on the PC |
+|---|---|---|---|---|
+| **B3 Road** | T1 T2 T4 T3 | traffic and parked cars: yes (2:31 AM). His slider to 35%: yes (4:30 AM). Picture of the light cars: still to see | cars, traffic, roads | job A4 first. Then `traffic_load` on Low before and after: scripts and physics may not cost more than today |
+| **B4 People** | COP1 P1 (P2, the shop workers, when ready) | cops, skin tones, "Replace the walkers": yes. Picture: still to see | people, police, voice | the 42 people |
+| **B5 Signs** | SIGN1 SIGN2 UI3 (SIGN4, dumpster, when ready) | asked for, picture still to see. Funny car names: yes, list still to see | city, roads, menus, cars, police | sign art, dumpster, roof billboards |
+| **B6 Sound** | SND1 to SND6 (VOICE1 when ready) | waits for his ears: ten samples | sound, cars, boats | the sound files: SND-C |
+| **B7 Water and beach** | SWIM1 SND7 BEACH1 T5 (P3 when ready) | asked for. He drives the burnout himself first | people, sea, cars, sound | one more Low run at South Beach at noon |
+| **B8 Boat shop** | BOAT1 FISH1 (SHOP1, FISH2 when ready) | shop and fishing: yes. Picture: still to see | menus, sea, people | the shop's art |
+| **B9 Levels** | G1, then the rest of stages 5 and 6 one by one | yes to the stage, a picture before each | graphics | Low must be the same to the pixel |
+
+B3 changes no picture memory worth naming on Low, B4 takes 29 MB of the 30 set aside for people, B5 about 11 MB. B7 and G1 take none.
+
+## Art, batch by batch
+
+**B3.** From job A4: `C:\Dev\nta-look\A4\traffic\*` to `assets\vehicles\traffic\`. The `.import` files come with the patch and stay as they are. `traffic_light_car_audit` runs with the real cars there, not SKIP.
+
+**B4.** 42 people, 168 MB, too big for this repo. Two ways, the lead dev picks on the day:
+- ready made, from the project files (`look-plan/work/models/people/bodies/`), over Will's own Drive in six files of about 30 MB, or
+- built on the PC with `tools/people/make_people.py` (in the patch): downloads 2.5 GB from github.com/microsoft/Microsoft-Rocketbox (MIT) outside the game, 5 to 10 minutes. **That download needs Will's yes.** Good: `PEOPLE 42 of 42 built`.
+
+Then `--import`, `git checkout -- assets/characters/people`, `--import` once more. `people_cast_audit`, `ped_hold_audit`, `people_look_audit` must PASS. Pictures: Downtown at noon with ten walkers, the police station inside, South Beach at noon.
+
+**B5.** Copies of what is replaced go to `C:\Dev\nta-look\originals\` first, and the copies are compared.
+
+| From `look-plan/` | To | Replaces something |
+|---|---|---|
+| `patches/art/signs/sign_art.png`, `billboard_ads.png` and their `_4k` versions | `assets\textures\signs\` | no |
+| `patches/art/props/billboard_atlas.png` | `assets\textures\props\` | yes, the old roof ads |
+| `patches/art/props/rooftop_billboard.glb` | `assets\props_world\` | yes: today both ad faces look inwards and the roof billboards are blank |
+| `../signs-menus/waste-mismanagement/` two dumpster pictures | `assets\props_env\` | yes. If the model still shows the old one, its picture is baked in: stop and say so |
+
+Pictures on Medium: the pawn shop from the road at 3 PM, Downtown at 10 PM with a digital billboard, an old paper billboard at 3 PM, Downtown's roofs by day and at 10 PM. **Every sign must read the right way round from both sides.**
+
+**B6.** The sound files are built on the PC with Blender: job SND-C in `look-plan/audio.md`. Build any time; install only after Will has listened. His 19 vehicle recordings are never replaced. Every file it replaces is kept in `before`. Afterwards `tools/immersion_manifest.txt` needs new check numbers.
+
+**B7.** No art of its own; the beach people come with B4. By hand: walk along the beach at noon, swim out and climb back, fire a shot, drive onto the sand.
+
+**B8.** `patches/art/boat_shop/boat_shop.glb` and `boat_shop_far.glb` to `assets\props_world\`, `boat_shop_signs.png` to `assets\textures\boat_shop\` as the patch's `.import` names it, `patches/art/fishing/fishing_kit.glb` to `assets\props_world\`. By hand with the pad: does the tap, the bite and the pull feel right? The numbers stand at the top of `modules/fishing/fishing_run.gd`; Will feels it before it counts as finished.
+
+**B9.** No art. Same view on all four levels, one picture each. Low before and after, pixel against pixel.
+
+## What must stay true whatever goes in
+
+- Off switches: every new thing has one, and with it off the game is as it was.
+- Nothing old is deleted before Will says so.
+- Will's nos: no cheaper far-off sea, no slower sky reflections, his shop photos stay, South Beach's sand and the Service Bay's wall stay.

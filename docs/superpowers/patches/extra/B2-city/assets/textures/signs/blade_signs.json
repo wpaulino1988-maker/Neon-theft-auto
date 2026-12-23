@@ -1,0 +1,194 @@
+[
+{
+"blade": 0,
+"name": "BREAKWALLET",
+"foot": "HOTEL",
+"look": "south_beach"
+},
+{
+"blade": 1,
+"name": "OVERPRICED",
+"foot": "HOTEL",
+"look": "south_beach"
+},
+{
+"blade": 2,
+"name": "CLEAVELANDER",
+"foot": "BAR",
+"look": "south_beach"
+},
+{
+"blade": 3,
+"name": "FONTAINEBLAH",
+"foot": "RESORT",
+"look": "south_beach"
+},
+{
+"blade": 4,
+"name": "DELAYNO",
+"foot": "2 HOURS",
+"look": "south_beach"
+},
+{
+"blade": 5,
+"name": "COLICKY",
+"foot": "HOTEL",
+"look": "south_beach"
+},
+{
+"blade": 6,
+"name": "TIDES OUT",
+"foot": "HOTEL",
+"look": "south_beach"
+},
+{
+"blade": 7,
+"name": "SOHO BLEACH",
+"foot": "HOTEL",
+"look": "south_beach"
+},
+{
+"blade": 8,
+"name": "MOTEL SICK",
+"foot": "$39.99",
+"look": "south_beach"
+},
+{
+"blade": 9,
+"name": "HOLIDAY OUT",
+"foot": "POOL",
+"look": "south_beach"
+},
+{
+"blade": 10,
+"name": "HILTOFF",
+"foot": "LOBBY",
+"look": "south_beach"
+},
+{
+"blade": 11,
+"name": "RITZY-ISH",
+"foot": "HOTEL",
+"look": "south_beach"
+},
+{
+"blade": 12,
+"name": "BEST WORST",
+"foot": "HOTEL",
+"look": "south_beach"
+},
+{
+"blade": 13,
+"name": "DAZE INN",
+"foot": "NOON",
+"look": "south_beach"
+},
+{
+"blade": 14,
+"name": "NO TELL",
+"foot": "MOTEL",
+"look": "south_beach"
+},
+{
+"blade": 15,
+"name": "WHY HOTEL",
+"foot": "WHY NOT",
+"look": "south_beach"
+},
+{
+"blade": 16,
+"name": "KATZ & DOGS",
+"foot": "DELI",
+"look": "midtown"
+},
+{
+"blade": 17,
+"name": "RADIO PITY",
+"foot": "SHOWS",
+"look": "midtown"
+},
+{
+"blade": 18,
+"name": "MAYBE'S",
+"foot": "SALE",
+"look": "midtown"
+},
+{
+"blade": 19,
+"name": "WRECKED RX",
+"foot": "24 HRS",
+"look": "midtown"
+},
+{
+"blade": 20,
+"name": "BODEGA CAT",
+"foot": "MEOW",
+"look": "midtown"
+},
+{
+"blade": 21,
+"name": "SBORROWED",
+"foot": "PIZZA",
+"look": "midtown"
+},
+{
+"blade": 22,
+"name": "H&H BADGELS",
+"foot": "HOT",
+"look": "midtown"
+},
+{
+"blade": 23,
+"name": "BAR NONE",
+"foot": "PUB",
+"look": "midtown"
+},
+{
+"blade": 24,
+"name": "TACO KNELL",
+"foot": "2 AM",
+"look": "neon"
+},
+{
+"blade": 25,
+"name": "DEAD LOBSTER",
+"foot": "SEAFOOD",
+"look": "neon"
+},
+{
+"blade": 26,
+"name": "CLOUD 8½",
+"foot": "VAPE",
+"look": "neon"
+},
+{
+"blade": 27,
+"name": "TATTOO LATE",
+"foot": "INK",
+"look": "neon"
+},
+{
+"blade": 28,
+"name": "KARAO-OK",
+"foot": "SING",
+"look": "neon"
+},
+{
+"blade": 29,
+"name": "24HR REGRET",
+"foot": "OPEN",
+"look": "neon"
+},
+{
+"blade": 30,
+"name": "LAST CALL",
+"foot": "BAR",
+"look": "neon"
+},
+{
+"blade": 31,
+"name": "LUKEWARM",
+"foot": "TOPICS",
+"look": "neon"
+}
+]

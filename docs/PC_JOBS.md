@@ -1,10 +1,12 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 18, 2026-12-23 10:20Z (**new: A4, the light cars once more, after the voices' first take. SND-A1 is done, thank you**). **Order now:** 1. D3, D2 and D6 are done, thank you; AUD1 passed too. The DX12 session has no job now; the next is the city batch's Low run (C2), after Will's yes to the pictures. 2. The PC agent takes the machine for V1 (voices) together with the rest of SND-A, then V2, SND-D and the truck picture of TT1. 3. Later speed runs wait until the voices' first take is done. Nobody starts a speed run beside the voices.
-**New: every speed run uses full traffic.** Until now `fps_gate` used Will's own traffic setting, 5%, which is one car. The newest `tests/fps_gate.gd` on `main` forces 100% and prints the number of cars at each spot; take it from there for D6. His settings file is never touched.
-The light cars were made again since D3 started (T1 is new, with T2 and T4): what you measured counts for the drawing jobs, not for the looks.
-Older notes: (**D6 is the first two things that go into the game, with Will's yes. SND-D and V2 are for the boat shop. D5 has a step 6: a few pictures again with the repaired picture tool. TT1 is new since version 9. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
-Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
+Lead dev's file. Version 19, 2026-12-23 10:24Z. The newest one is always on `main`. Each job stands on its own.
+
+**Now:** 1. PC agent: V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for the voices to finish.
+
+**After D7:** one batch at a time, listed in `docs/BATCHES.md` with patches, art and tests. None starts before its own "go" here.
+
+Every speed run uses full traffic: take the newest `tests/fps_gate.gd` from `main`, it forces 100% and prints the number of cars at each spot. Will's settings file is never touched. Nobody starts a speed run beside the voices.
 
 ## House rules for every job
 
@@ -37,26 +39,19 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
-| D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
-| TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
 | D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the voices to finish.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
-| D6 | DX12 session | **Done 09:37Z, passed.** Both are on `main` | done | he said yes |
 | A4 | PC agent | The light copies of Will's cars again, with the newest maker. After V1's first take | about 10 min, keeps the processor busy, not timed | no, it only reads the game folder |
-| SND-A1 | PC agent | **Done 09:35Z.** 33 recordings for the ten sounds Will hears this morning,** in their own Drive folder | about a minute, not timed | no, same script and list as SND-A |
-| AUD1 | DX12 session | **Done 09:49Z, passed; it's on `main` now.** Try the faster test runner once, in the throwaway copy | about 5 minutes, not beside a speed run | no |
-| SND-D | PC agent | After SND-A: 29 real recordings for the boat shop and fishing, about 20 MB. Download only | a few minutes, not timed | no, no account |
+| SND-E | PC agent | Last: 7 small recordings for the toys, about 3 MB. Download only | a minute, not timed | no, no account |
 | V2 | PC agent | Straight after V1: one more voice, for the woman who runs the new boat shop. No download | about 15 min, not timed | no, same program and model as V1 |
-| D3 | DX12 session | The light traffic cars: one Low run and pictures side by side | about 15 min | no |
-| D2 | DX12 session | What freezes the chase | about 10 min | no |
 
-**Done:** P1, P2, P3, P4, P5, the backup of Will's 38 models, A1, A2, A3, SND-A (running), D4 (reading pictures three times costs only about 0.25 ms Downtown). **Closed:** D1, because the light copies answer it.
+**Done:** D2, D3, D5, D6, TT1, AUD1, SND-A1, SND-D, P1, P2, P3, P4, P5, the backup of Will's 38 models, A1, A2, A3, SND-A, D4 (reading pictures three times costs only about 0.25 ms Downtown). **Closed:** D1, because the light copies answer it.
 
-**Order.** D5 first: stop V1 after the line it's speaking, write `FREE`, and start it again afterwards; it goes on where it stopped. Then V1 until its first take is complete. Then D3, D2, and V1's second take. Pictures for Will come before every number.
+**Order:** see the top of this file. Pictures for Will come before every number.
 
 **Every job uses the new `tests/fps_gate.gd`:** take it out of `origin/main` into the throwaway copy first.
 
-### TT1. Is there a trash truck on the PC? (PC agent, read only)
+### TT1. Is there a trash truck on the PC? (done)
 
 Will wants the dumpster to match "the trash truck". It isn't in the files on GitHub, and Drive seems to hold only the wheels of a model called `civil_garbage_truck`.
 
@@ -66,7 +61,7 @@ Will wants the dumpster to match "the trash truck". It isn't in the files on Git
 
 Proof: `TT1\found.txt`, even if it only says that nothing was found and where you looked.
 
-### D2. What freezes the chase (DX12 session)
+### D2. What freezes the chase (done)
 
 A freeze is felt on every level, so this one still counts. In the throwaway copy: `tools\fps_gate.cmd -Quality low -Police chase`, once.
 
@@ -74,7 +69,7 @@ Read `pipeline compiles` on each `FPS_GATE spike` line. If draw or specializatio
 
 Proof: the `FPS_GATE` lines, and one sentence on what each freeze over 33 ms was.
 
-### D3. Light traffic cars: one Low run and pictures (DX12 session)
+### D3. Light traffic cars: one Low run and pictures (done)
 
 1. In the throwaway copy: take `docs/superpowers/patches/T1-light-traffic.patch` out of `origin/main`, `git apply --3way` it on top of D5's patches. Copy everything from `C:\Dev\nta-look\A1\traffic\` except `.log` files into its `assets\vehicles\traffic\`, and import once.
 2. One Low run, calm, with traffic at 100% (`traffic_density` 1.0 in `settings_manager.gd` line 30). One Medium run the same way, for the record.
@@ -82,7 +77,7 @@ Proof: the `FPS_GATE` lines, and one sentence on what each freeze over 33 ms was
 
 Proof: the `FPS_GATE` lines, the `LIGHT_CAR_PICTURE` lines, and the pictures in `Neon-theft-auto-reviews\D3\`. The traffic builder is making better copies tonight, so judge the speed, not yet the looks.
 
-### D5. The new streets, walls and shop fronts, in the real game (DX12 session, next)
+### D5. The new streets, walls and shop fronts, in the real game (done)
 
 These are the pictures Will opens first in the morning. In the cloud they look like a different city, but only his PC has the real art. By 13:00Z (8 AM his time).
 
@@ -117,7 +112,7 @@ Will gets ten sounds to play this morning, and SND-A only copies to Drive when a
 
 The separate Drive folder matters: SND-A's own zips stay as they are. Proof: the last line says `SOUNDS: 33 here, 0 missing`, and that folder holds `sounds_01.zip` and `report.txt`. Then go on with SND-A.
 
-### D6. New menus and brighter streets, before they go on `main` (DX12 session, next)
+### D6. New menus and brighter streets, before they go on `main` (done)
 
 Will, 4:17 AM: "Yes to all", to the new menus and the brighter streets. This is the one check in between.
 
@@ -157,7 +152,7 @@ $env:LOOK_SHOTS = "midtown|-86.5,1.7,-368.5|-76.2,7,-387.9|66|HH|clear|0;midtown
 
 Proof: the `FPS_GATE` lines, the test results, the pictures in `Neon-theft-auto-reviews\D7\`. Then "D7 passed" or what failed. The lead dev puts it on `main`.
 
-### AUD1. Try the faster test runner once (DX12 session, after D6)
+### AUD1. Try the faster test runner once (done)
 
 Will asked for tests that don't waste time. In the cloud all 90 now take 3 minutes. The same change for `tools/check.ps1` is written but was never run on Windows.
 
@@ -168,7 +163,7 @@ Will asked for tests that don't waste time. In the cloud all 90 now take 3 minut
 
 Proof: both commands end by themselves, and the save folder of the real game has not changed. Don't touch the real game folder.
 
-### SND-D. Fetch the boat shop's recordings (PC agent, small, after SND-A has finished)
+### SND-D. Fetch the boat shop's recordings (done)
 
 29 files (shop and fishing), about 20 MB, a few minutes. Download only: no account, no payment, nothing to install, no game file touched.
 
@@ -176,6 +171,15 @@ Proof: both commands end by themselves, and the save folder of the real game has
 2. `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\nta-look\sounds\get_sounds.ps1 -List C:\Dev\nta-look\sounds\sound_sources_boat_shop.tsv -DriveOut "G:\My Drive\Neon-theft-auto-reviews\audio\boat-shop"`
 
 The separate Drive folder matters: without it the zips of SND-A would be replaced. Proof: the last line says `SOUNDS: 29 here, 0 missing`, and that folder holds `sounds_01.zip` and `report.txt`.
+
+### SND-E. Fetch the toys' recordings (PC agent, tiny, any time)
+
+7 files, about 3 MB, all CC0, for the toys Will picked. Same script and rules as SND-D.
+
+1. `cmd /c "git show origin/main:docs/superpowers/patches/sound_sources_toys.tsv > C:\Dev\nta-look\sounds\sound_sources_toys.tsv"`
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\nta-look\sounds\get_sounds.ps1 -List C:\Dev\nta-look\sounds\sound_sources_toys.tsv -DriveOut "G:\My Drive\Neon-theft-auto-reviews\audio\toys"`
+
+Proof: the last line of the script and the number of files.
 
 ### V1. The new voices (PC agent)
 
