@@ -1,8 +1,12 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 23, 2026-12-23 11:27Z. The newest one is always on `main`. Each job stands on its own.
+Lead dev's file. Version 24, 2026-12-23 11:31Z. The newest one is always on `main`. Each job stands on its own.
 
-**Now:** 1. PC agent: **thank you, SAFE1, CAR-A, V1, V2, A4 and SND-E all arrived and are good.** Two small ones are new: **CAR-B** and **CRED1**, a few minutes of reading and copying together. After that nothing, so his usage lasts. Don't make the light cars again yet: that's step one of batch 3, once four cars are repaired. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for a repair: `B2-city.patch` as it lies here lets feet sink into the new paving beside roads. A new one comes under the same name.
+**Now: one session on the PC, the speed session ("Game quality with DX12 fix"). Will, 6:27 AM: three agents in total.** It takes every open job below, also where a job still says PC agent. The PC agent has finished its list (SAFE1, CAR-A, V1, V2, A4, SND-E), thank you, and stands down: it looks at this page no more.
+1. **D7 waits.** Nothing until this line says **D7 go**. It needs Will's yes to the pictures of the three areas and a repaired `B2-city.patch`: as it lies here, feet sink into the new paving beside roads. The new one comes under the same name.
+2. **CAR-B** (a minute of copying) together with D7, not before. If the PC agent did it already, skip it.
+3. **CRED1** later, when there's usage to spare. No batch waits for it.
+No looking at this page in between: Will or the main chat says when.
 
 **After D7:** one batch at a time, listed in `docs/BATCHES.md` with patches, art and tests. None starts before its own "go" here.
 
@@ -40,8 +44,8 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
-| CAR-B | PC agent | **New.** Copy two of the game's car files to Drive in small parts, so the cloud can look at their raised badge letters. Copies only | a minute, not timed | no |
-| CRED1 | PC agent | **New.** Write down where Will's downloaded models came from and who made them. Reads only | about 3 minutes, not timed | no |
+| CAR-B | Speed session | **With D7.** Copy two of the game's car files to Drive in small parts, so the cloud can look at their raised badge letters. Copies only | a minute, not timed | no |
+| CRED1 | Speed session | **Later.** Write down where Will's downloaded models came from and who made them. Reads only | about 3 minutes, not timed | no |
 | SAFE1 | PC agent | Done 6:18 AM: all 13 pictures the same in all three places | | |
 | CAR-A | PC agent | Done 6:18 AM: all four originals are 4 to 17 times bigger than the game's files | | |
 | D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the repaired `B2-city.patch`.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
@@ -56,7 +60,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 
 **Every job uses the new `tests/fps_gate.gd`:** take it out of `origin/main` into the throwaway copy first.
 
-### CAR-B. Copies of two of the game's cars (PC agent)
+### CAR-B. Copies of two of the game's cars (speed session, with D7)
 
 The Porsche 930 and the AE86 are too big to fetch whole from Drive. The cloud needs them once, to find raised letters with a real name on them. Copies only, nothing in the game folder changes.
 
@@ -78,7 +82,7 @@ Get-Content "$out\list.txt"
 
 Proof: `list.txt`, once Drive shows the parts as uploaded.
 
-### CRED1. Who made the models (PC agent)
+### CRED1. Who made the models (speed session, later)
 
 The game's credits need the page, artist and licence of each model. They are often still in the files as they were downloaded. **Reads only the model library, no other folder, and opens no web page.**
 
