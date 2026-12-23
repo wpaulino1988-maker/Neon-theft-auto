@@ -1,12 +1,12 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 2, 2026-12-23 07:35Z. In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), handed out one at a time by the main chat, in this order. Each job stands on its own.
+Lead dev's file. Version 3, 2026-12-23 07:40Z. In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), handed out one at a time by the main chat, in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
 
 - Folder: `C:\Dev\Neon-theft-auto`, branch `main`. Read AGENTS.md, then the top of HANDOFF.md, then tools\TOOLKIT.md.
-- **Will's model maker (another AI tool) is at work on the Edge of the World waterfall and may have unsaved changes in this folder.** Never stash, reset, switch branch, clean or overwrite. Run `git status -sb` and `git log -1 --oneline` first and write both down. Pull only when the folder has no changes and the maker isn't running; otherwise measure what is there and say so.
+- **Will's model maker (Antigravity, another AI tool) is at work on the Edge of the World waterfall and may have unsaved changes in this folder.** Never stash, reset, switch branch, clean or overwrite. Run `git status -sb` and `git log -1 --oneline` first and write both down. Pull only when the folder has no changes and the maker isn't running; otherwise measure what is there and say so.
 - One Godot at a time, no Godot editor open, laptop on its charger, nothing heavy running. If the maker is running Godot or Blender, don't take timings: tell the main chat and do a job that needs no timing.
 - Never close Will's programs. Ask him.
 - Python 3.15.3 works only by its full path (under `AppData\Roaming\uv\python`); Pillow and ffmpeg are not installed. Make the .jpg copies with PowerShell's System.Drawing or with Godot, and install nothing.
@@ -75,7 +75,7 @@ $env:LOOK_SHOTS = $shots -join ';'
 
 Proof: `LOOK_REVIEW PASS` four times and `LOOK_SHOT PASS` twice, all PNGs present, `review.json` and `run.log` copied too. If a close-up looks at the inside of a wall, keep it, say which, and move the eye 3 m towards the road for one extra picture named `<name>_b`.
 
-### P3. Speed today (owner: "Game quality with DX12 fix")
+### P3. Speed today (owner: "Game quality with DX12 fix", the PC agent never runs this one)
 
 The PC must be quiet: no other Godot or Blender, and the PC agent waits until this is done. Run each of the first three twice, alternating.
 
@@ -83,6 +83,10 @@ The PC must be quiet: no other Godot or Blender, and the PC agent waits until th
 2. `.\tools\fps_gate.cmd -Quality medium`
 3. `.\tools\fps_gate.cmd -Quality medium -Res 1920x1080 -Police chase`
 4. Where Downtown's time goes, once: `& $env:GODOT --windowed --resolution 1920x1080 --path $PWD res://tests/fps_gate.tscn -- --gate-quality=medium --gate-res=1920x1080 --gate-breakdown 2>&1 | Tee-Object C:\Dev\nta-look\P3\breakdown.log`
+
+5. Two quick tests that name Downtown's cost, in the throwaway copy `C:\Dev\nta-before-1cc1280` only, chase on Medium, each once with and once without:
+   - Walkers: in `core/ai/pedestrian_manager.gd` set `CITY_MODELS` to `{"nathan": 1.0}`. The `vip_suit` walker costs 78,492 triangles and 11 draws, `nathan` 21,506 and 1.
+   - Freezes: read `pipeline compiles` on each `FPS_GATE spike` line. If draw or specialization goes up in that frame, a material is being compiled, and it belongs in `shader_prewarmer.gd`. If not, it is the police car or officer being built, and it belongs in the pool that fills while loading.
 
 Proof: every `FPS_GATE` line saved per run. Report the four spots as average, slowest 5% and draws, and the five most expensive parts from the breakdown.
 

@@ -158,9 +158,9 @@ One worker per area. Nobody edits a file in another worker's row, not even for a
 
 | Worker | Where | Its area now | Files only it edits |
 | --- | --- | --- | --- |
-| Will's model maker | PC | The Edge of the World waterfall (Will, 2:10 AM: "That's it") | `modules/edge/`, `core/world/edge_*.gd`, `shaders/edge_waterfall.gdshader`, `assets/props_world/edge_set/` |
-| "Game quality with DX12 fix" | PC | Finish and push its open edits (tree leaves, wet roads, police loading, two tests), then owner of speed: P3 in docs/PC_JOBS.md and where Downtown's time goes on Medium | The six files it has open (`git status` shows them), `tests/fps_gate.gd`, `tools/fps_*`, `modules/vfx/shader_prewarmer.gd` |
-| PC agent | PC | Looks only: P1, P2, P4, P5 in docs/PC_JOBS.md. No code, art or settings | none |
+| Antigravity (Will's model maker) | PC | The Edge of the World waterfall (Will, 2:10 AM: "That's it"). Its commit `1cc1280` is only on the PC until Will says it's ready | `modules/edge/`, `core/world/edge_*.gd`, `shaders/edge_waterfall.gdshader`, `assets/props_world/edge_set/` |
+| "Game quality with DX12 fix" | PC | Owner of speed. In order: 1) finish the chase test with and without its edits, 2) P3 in docs/PC_JOBS.md on the committed version, then tell the PC agent it can start, 3) find what slows Downtown and what freezes the chase, and fix or drop its own edits if they are the cause, 4) before and after pictures of its open edits for Will, and commit them only after his OK | `core/world/world_prop_assets.gd`, `shaders/foliage_palette_wind.gdshader`, `shaders/road_nfs.gdshader`, `modules/police/police_module.gd`, `tests/demo_wanted_audit.gd`, `tests/visual_audit.gd`, `tests/fps_gate.gd`, `tools/fps_*`, `modules/vfx/shader_prewarmer.gd` |
+| PC agent | PC | Looks only: P1 (done), P2, P4, P5 in docs/PC_JOBS.md. Never P3. Starts P2 when the speed session says it is finished, from `C:\Dev\nta-before-1cc1280`. No code, art or settings | none |
 | Lead dev (cloud) | cloud | The look and sound plan, the job lists, this table | `docs/PC_JOBS.md`, `docs/superpowers/plans/2026-12-23-look-and-sound.md`, sections 0 and 7 of this file |
 | Models, Textures and lighting, Sound helpers | cloud | Lists for the plan. Nothing on `main` except the sound list and sound tools, by the Sound helper | `docs/SOUND_LIST.md`, `tools/install_*audio.py` (Sound) |
 | Older lead dev, NPC agent, older PC session | idle | Nothing until the main chat hands it out | none |
@@ -171,6 +171,8 @@ One worker per area. Nobody edits a file in another worker's row, not even for a
 - Pull only when `git status` is clean. Otherwise `git fetch` and read with `git show origin/main:<file>`.
 - One Godot at a time. Say in your chat before a speed test starts and when it ends; nobody else runs Godot or Blender in between.
 - New look or art work waits for Will's yes to the look and sound plan.
+- **Pushing:** the PC's `main` has `1cc1280`, which GitHub lacks, and GitHub has notes commits the PC lacks. Nobody on the PC pulls or pushes until Will says the waterfall is ready. Then: `git fetch`, `git rebase origin/main` (the cloud touches only `docs/` and this file until then), `git push`.
+- **Open edits waiting for Will's look, not committed** (safe copy `C:\Dev\nta-look-pass-20261222\rain-trees-police.patch`, notes in `STATUS-2026-12-23.md` beside it): fuller trees without flat leaves, lamp and neon reflections on wet roads, smoother asphalt, first police cars built while loading, two outdated tests fixed.
 
 Rules: pull and read this table before starting anything. A bug found in someone else's area goes to its owner. New jobs are given out by the main chat, which tells the lead dev, who updates this table.
 
