@@ -16,23 +16,59 @@
 
 - 2:51 AM: "I want real life recordings for everything not AI sounds". For the spoken voices he wants a voice for the AI to use, a different one for each radio host and shop worker, and the cops' voice "extremely unique".
 - "An extremely detailed plan on how to improve the textures/models and over looks of the game", "finding them for free online", "finish the audio files", "We are going to improve it 100x."
-- 2:31 AM, to the outline: "Dx 12 work goes in for sure, 4. Definitely 5. Yes we need more traffic and parked cars if possible." 4 is streets and walls, 5 is traffic. So stages 1 and 2 may be built now. Everything after them waits for his yes to this plan.
-- Standing: "No do not want to add anything else to the game just improving what we have".
+- 2:31 AM, to the outline: "Dx 12 work goes in for sure, 4. Definitely 5. Yes we need more traffic and parked cars if possible." 4 is streets and walls, 5 is traffic. So stages 1 and 2 may be built now. He has since said yes to stages 3, 4 and 7 (table below); stages 5 and 6 wait for his yes (Decision 1).
+- 3:48 AM, on the first shop fronts: "I like the shop fronts but I feel like you can do better, think palm beach and south beach with Manhattan as the main urban area". That is the look of the whole city now (next section).
+- 3:51 AM: "Also make the stores have road signs. Also billboards that are digital and old school paper with some of the paper ones older and weathered need added. At the beach I want NPCs to act like they are at the beach. We need to figure swimming animations as well."
+- Standing: "No do not want to add anything else to the game just improving what we have". The four things of 3:51 AM are his own exceptions.
+
+## The city's look (Will, 2026-12-23, 3:48 AM)
+
+"I like the shop fronts but I feel like you can do better, think palm beach and south beach with Manhattan as the main urban area". This decides the look of every building, sign, awning, colour and piece of street from now on. Real streets and hotels are only for reference: our own designs, parody names, no copy of a real building.
+
+**Three that Will named**
+
+| Area (name in the code) | Think of | Walls and shape | Ground floor | Roof and extras | Colours | At night |
+|---|---|---|---|---|---|---|
+| Downtown (`downtown`) | Fifth and Sixth Avenue | Glass towers beside pale limestone towers from the 1920s and 30s that step back as they rise; tall narrow windows in straight rows, stone bands, bronze frames | Double-height shop glass in dark metal, stone piers, revolving doors, long canopies over the pavement, flagpoles | Stepped tops, water tanks and machine rooms, thin masts | Limestone, granite grey, bronze, deep green glass | White and gold shop light, a few big restrained signs, lit tower tops |
+| Midtown (`midtown`) | SoHo, Chelsea, Hell's Kitchen | Red and brown brick and painted cast iron, 5 to 12 floors, deep cornices, stone sills | Narrow shops wall to wall: deli, pizza, laundry, bar; roller shutters, cloth awnings, crates by the door | Fire escapes on the street side, wooden water tanks | Brick red, oxblood, cream, bottle green | Neon in every second window, vertical signs down the block |
+| South Beach (`marina`) | Ocean Drive, 1930s Art Deco | 2 to 5 floors, rounded corners, "eyebrow" ledges over the windows, three stripes around the building, a tall fin in the middle with the hotel's name | Raised porch with thin columns, café tables' space, striped awnings, terrazzo step, glass-brick corners | Flat with a stepped centre, round "porthole" windows | White, mint, coral, sky blue, butter yellow, one accent each | Neon lines along every ledge and the fin: pink, turquoise, violet |
+| Estates (`estates`) | Palm Beach, Worth Avenue | Cream and pale pink stucco, arches, loggias, dark wood doors, black iron balconies, shutters | Quiet luxury shops under arches, small gold letters, clipped hedges in pots | Low clay tile roofs with deep eaves, chimneys, small towers | Cream, blush, sage, white, terracotta | Warm lanterns, no neon at all |
+
+**The rest: Will said "Good to go" at 3:54 AM.** He sees a picture of each before it goes in the game. The first three come first.
+
+| Area | Think of | In one line |
+|---|---|---|
+| Neon strip (`neon`) | Times Square and the Lower East Side, with Wynwood's painted walls | Brick and glass stacked with vertical signs, whole walls painted by an artist |
+| Old Town (`civic`) | Española Way and Little Havana | Warm stucco, arcades over the pavement, wooden balconies, hand-painted signs |
+| Harbor (`industrial`) | Red Hook, Brooklyn, and the Miami River | Brick warehouses with arched windows and faded painted adverts, corrugated sheds |
+| Southside and the Crossroads stops | US 1, old Florida roadside | Breeze-block motels, zigzag roofs, neon arrows; the menus' motel look comes from here |
+| Suburbs (`suburbs`) | 1960s South Florida ranch houses | Low roofs, carports, breeze-block screens, pale stucco, one palm in front |
+| Coast roads | Highway A1A | Bait shops, wooden shacks in faded paint, shell shoulders |
+| Highlands and airfield | as they are | No change |
+
+**How it's built, so three helpers don't collide**
+
+- One table, `core/world/district_look.gd` (Textures helper): for each area its wall kinds, window rhythm, ground floor kind, colours, night colours. `add_building` gets the area's name as a last, optional argument.
+- The wall shader draws everything flat: windows, sills, bands, shop glass, neon lines (Textures helper).
+- **Whatever stands out from the wall or on the roof** is a real piece from one shared set, `assets/props_world/city_bits.glb`, one picture, one material, one batch per kind and city block (City pieces builder): water tank, fire escape, cornice, canopy, cloth awning, flagpole; Deco fin, eyebrow ledge, porch with columns; arch, iron balcony, shutters, clay roof, lantern. Placed by `core/world/city_bits.gd`, `static func dress(arch, look, pos, width, depth, height, rot_y, seed_value)`, called once at the end of `add_building`. Gone beyond 120 m, on Low beyond 60 m with half the kinds.
+- Signs (Signs helper): the 64 boards get an area in `shop_boards.json` (`"look": "downtown|midtown|marina|estates|neon|civic|industrial|roadside|any"`), and a second sheet, `blade_signs.png`, 2048 x 2048, 16 columns by 2 rows of 128 x 1024: vertical signs and hotel names for the fins.
+- Footprints, positions and collision stay. Where a tower steps back, its collision steps back too, so nobody flies into thin air. Not touched: trees and palms (Will's model maker), shop photos, the waterfall, the Service Bay wall, South Beach sand.
 
 ## Global constraints
 
 - One version: `main`, no branches. Look changes are built as patches in `docs/superpowers/patches/` and go on `main` only after a speed check on Will's PC.
 - **Speed is the project law in LEAD_DEV.md** (Will, 3:37 to 3:40 AM: "let's aim for the available GPUs most used on steam", "ultra high setting for 4k playing and low for my laptop", "Make that law for this project"). Low on his laptop holds 60 FPS: that is the only speed pass or fail. Medium aims at an RTX 3050 at 1080p, High at an RTX 3060, 4060 or 5060 at 1080p, Ultra at 4K on the top cards. Nobody here has those cards, so every number for them is an estimate and says so.
 - Room above Low: Downtown on Medium took his laptop 17.8 ms of graphics time at 1080p, about 4.5 ms on an RTX 3050 by the estimate. New looks may bring a level up to about 10 ms estimated: 40 ms on his laptop for Medium, 55 ms for High, both at 1080p.
-- What still blocks on every level: scripts and physics over 16.7 ms on his laptop, a hitch over 33 ms that wasn't there before, memory over 3,000 MB.
-- New picture memory for the whole plan: 100 MB on Low, 1 GB on Medium, 2 GB on High and Ultra (most common cards have 8 GB).
+- What still blocks on every level: scripts and physics over 16.7 ms on his laptop, a hitch over 33 ms that wasn't there before, memory over 3,000 MB, picture memory over 6 GB on Medium.
+- New picture memory for the whole plan: 100 MB on Low, 1 GB on Medium, 2 GB on High and Ultra (most common cards have 8 GB). Low's 100 MB is shared out: ground 12 (1K there, 2K above), walls and roofs 12, city pieces and signs 16, light cars 20, people 30 (512 pixels there, 1K above), the rest 10. Low loads the small pictures, not the big ones shrunk.
 - One Low gate run per batch of patches; Medium and up once per batch, for the record.
 - No lower render scale and no fewer sun shadows Downtown (Will refused both). Higher is welcome above Low.
 - Off limits: South Beach sand, the Service Bay wall, the shop photos, the Edge of the World waterfall files, how anything drives, the police rules, the demo's goals, the map.
 - Free means the file's own page allows use in a game: CC0 first, then CC BY with credit. Nothing ripped from another game. No sign-ups, no paying.
 - Model, picture and sound files never go in Git, except our own small art that his PC has no other way to get, in `docs/superpowers/patches/art/`. Every new file has a fallback, so the cloud copy without art still runs.
 - Each stage ends with before and after pictures from the same cameras (docs/PC_JOBS.md P2) that Will judges.
-- One agent at a time changes the look of the game (see Decision 7).
+- One agent at a time changes the look of the game (see Decision 8).
+- Nothing new may load for the first time in the middle of play: every person, car and sign in the tables is loaded while the loading screen is up.
 
 ## Review focus
 
@@ -43,16 +79,20 @@ What is most likely to go wrong for a player, though no old test would catch it:
 3. The new files are missing (cloud copy, or a sync not done yet): the old look must come back, with no error and no empty street.
 4. The car right beside the player: a light copy seen from one metre must not look like a toy.
 5. Rain and night: brighter ground must still darken when wet, and the night must not turn grey or blown out.
+6. The first cop or a new walker appears in the middle of a chase: no freeze. The speed run stands still at four spots, so a test has to look for it (Tasks 3.1, 3.2).
+7. The graphics level is changed in the pause menu: number of cars, picture size and people must follow at once, not after a restart (Tasks 2.3, 5.1).
+8. The stand-in clerk steps aside when the real shop worker has loaded: same face and same voice before and after (Task 3.3).
+9. A spoken line says a shop's old name: names are fixed before the last lines are recorded (Tasks 4.3, 7.4).
 
 ## The order, and why
 
 | Stage | What Will sees | Speed | Status |
 |---|---|---|---|
 | 0 | Fuller trees, lamp and neon reflections on wet roads, no freeze when the first police car arrives | Measured by the speed session | Finished by "Game quality with DX12 fix", approved, waiting on the PC |
-| 1 | Streets, pavements, plaza and walls that look like the real thing, windows with depth, shop fronts | None for the colours; fewer draws for the fronts | Approved, build now |
+| 1 | Streets and walls that look like the real thing; Manhattan, South Beach and Palm Beach fronts you can look into; water tanks, fire escapes, Deco fins, arches | None for the colours; fewer draws for the fronts | Approved, build now |
 | 2 | Many more kinds of cars and colours on the road, cars parked along the whole route | Should save: with its shadow one car costs 21 to 171 draws today, a light copy 6 or 7 | Approved, build now |
-| 3 | Twelve to twenty new people on the pavement, six cops in one uniform, staff in real clothes | Should save: a walker drops from 78,492 triangles to under 10,000 | Walkers and cops approved, building |
-| 4 | Menus with their own look, real signs with parody names, one trash company | Signs: one material; menus: no more than today | Approved, building |
+| 3 | Twelve to twenty new people on the pavement, six cops in one uniform, staff in real clothes, people who enjoy the beach, real swimming | Should save: a walker drops from 78,492 triangles to under 10,000 | Walkers, cops, beach life and swimming approved, building |
+| 4 | Menus with their own look, real signs with parody names, road signs for every store, digital and weathered billboards, one trash company | Signs: one material a kind; menus: no more than today | Approved, building |
 | 5 | Contact shading, glow, offices behind the glass, car paint, street reflections, a sharper picture | Uses the room the target cards have; Low only gets what costs nothing | Waits for this plan's yes |
 | 6 | Four damaged cars repaired, roof units, props, animals | Fewer draws for the cars | Waits for this plan's yes |
 | 7 | Real recordings everywhere, a voice for everyone | None expected | Sounds and voice clips approved |
@@ -159,7 +199,26 @@ Today a plain building is a stretched box with two flat glass slabs laid over it
 
 ### Task 1.5: wall pictures and dirt
 
-- [ ] T05 stucco, T06 concrete, T07 brick, T08 sheet metal (PC job A3) into Tasks 1.3 and 1.4's shaders, each divided by its own average with `SurfaceTone`. Drip streaks T13 under roof lines and sills, a grubby band at the foot of walls. Roofs T14 and T15 after Decision 5. At most 25 MB of pictures. Patch `S5-wall-pictures.patch`, same views.
+- [ ] T05 stucco, T06 concrete, T07 brick, T08 sheet metal (PC job A3) into Tasks 1.3 and 1.4's shaders, each divided by its own average with `SurfaceTone`. Drip streaks T13 under roof lines and sills, a grubby band at the foot of walls. Roofs T14 and T15 come with Task 1.6. At most 25 MB of pictures. Patch `S5-wall-pictures.patch`, same views.
+
+### Task 1.6: every district its own city
+
+Will has seen Task 1.4's picture and wants more: Manhattan in the middle, South Beach and Palm Beach at the edges. Two builders, one line of code where they meet.
+
+**Files:** Textures helper: create `core/world/district_look.gd`; modify `shaders/facade.gdshader`, `core/world/building_architect.gd:286` (`add_building`), `core/world/district_chunk_3d.gd:410-512` (passes the area's name and takes colours from the table). City pieces builder: create `tools/blender/make_city_bits.py`, `core/world/city_bits.gd`; on the PC only `assets/props_world/city_bits.glb`. Tests `tests/district_look_audit.gd`, `tests/city_bits_audit.gd` with their `.tscn`.
+
+**Interfaces:**
+- `class_name DistrictLook`, `static func for_area(area: StringName) -> Dictionary`: `walls`, `rows`, `ground`, `day`, `night`, `pieces`. Unknown or empty area gives today's look.
+- `BuildingArchitect.add_building(pos, width, depth, height, style, tint, rot_y := 0.0, add_neon := false, look := &"")`: `look` is new and last, so no caller breaks.
+- `class_name CityBits`, `static func dress(arch: BuildingArchitect, look: StringName, pos: Vector3, width: float, depth: float, height: float, rot_y: float, seed_value: int) -> int`: called once at the end of `add_building`, returns how many pieces it placed. Without the model file it places plain boxes in tests and nothing in the game.
+
+- [ ] **Step 1: Test the table:** all ten areas have an entry; the same position gives the same building twice; footprint, position and collision are today's to the millimetre, except where a tower steps back: there its collision steps back with it; Estates have no neon; with an empty area the picture is today's.
+- [ ] **Step 2: Test the pieces:** same seed, same pieces; none within 0.4 m of a door, none below 4.5 m over a road, none inside another building; one draw per kind and city block; Low at most half the kinds and none beyond 60 m; 120 m above Low.
+- [ ] **Step 3: Midtown and South Beach first,** then Downtown, then the Estates, then the others (his yes to the direction: 3:54 AM), each with its own picture.
+- [ ] **Step 4: Pictures** of the same corner before and after, day and night, at eye height and from across the street. Patches `S6-district-fronts.patch` and `S7-city-pieces.patch`, in that order. PC: the same views, one Low run with the batch.
+
+**Will judges:** without a street name, would you know which part of town you're in?
+**Undo:** `DistrictLook.enabled = false` gives today's city.
 
 ---
 
@@ -186,7 +245,7 @@ The fix is a second, light copy of each of his own cars: outside only, dark wind
 **Interfaces:**
 - `class_name TrafficCarLibrary extends Object`
   - `static var enabled := true`, `const DIR := "res://assets/vehicles/traffic/"`
-  - `const KEEP_OUT: Array[String] = ["toyota_hilux", "bmw_m3_e30", "tesla_model_3"]`: known faults until Task 6.1 repairs them
+  - `const KEEP_OUT: Array[String] = ["toyota_hilux", "bmw_m3_e30", "tesla_model_3", "mercedes_maybach_2022"]`: known faults until Task 6.1 repairs them
   - `static func has(model_id: String) -> bool`
   - `static func build(model_id: String, paint_hex: int, faces_minus_z := false) -> Node3D`: node `BodyVisual`, child 0 the body (`Body`, with near and far meshes under it), children 1 to 4 the wheels. Null when `has` is false.
   - `static func set_lights(visual: Node3D, front: float, rear: float) -> void`
@@ -197,7 +256,7 @@ The fix is a second, light copy of each of his own cars: outside only, dark wind
 - [ ] **Step 2: Run, see it fail. Step 3: Implement.** Near until 35 m, far to the car's draw distance, no overlap margin (HANDOFF.md warns why). Cars of one kind share meshes and material; the paint is an instance uniform.
 - [ ] **Step 4: Lamps** at the front and back of the body are told apart in the shader by which half of the car they are on.
 - [ ] **Step 5: Run** the new audit, `traffic_night_audit`, `traffic_awareness_audit`, `traffic_blocked_audit`, `traffic_temperament_audit`, `traffic_parked_audit`, `starter_fleet_audit`, `demo_slice_audit`, `check.cmd`.
-- [ ] **Step 6: Patch** `T1-light-traffic.patch`. On the PC: gate Medium calm and chase with and without, twice each in turn, and today's car beside its light copy at 2 m, 8 m and 25 m.
+- [ ] **Step 6: Patch** `T1-light-traffic.patch`. On the PC: today's car beside its light copy at 2 m, 8 m and 25 m, and one Low run together with T2 to T4.
 
 **Undo:** `enabled = false`.
 
@@ -216,12 +275,12 @@ The fix is a second, light copy of each of his own cars: outside only, dark wind
 **Files:** Modify `modules/traffic/traffic_director.gd`. Test: extend `tests/traffic_night_audit.gd`, run `tests/demo/traffic.gd` through `demo_audit.cmd`.
 
 - [ ] **Step 1: Test** `static func pool_for(quality: String) -> int`: Low 10, Medium 36, High and Ultra 48, and never fewer than 24 above Low (`visual_snapshot_test.gd:311`). `pool_size` set by a test before `_ready` wins, as the existing audits do.
-- [ ] **Step 2: Implement.** Low's cap of 3 goes to 10. No car closer than 18 m to the next in its lane, as today.
+- [ ] **Step 2: Implement.** Low is the level that counts, so it must gain too: its number is still worked out from 24 and then capped at 10, `mini(target_count(24, density, night), 10)` in place of the 3 on line 557. Test: 7 cars on Low at 30% by day, 10 at 100%. The level is read again when it changes in the menu; today only once at the start (line 183). No car closer than 18 m to the next in its lane, as today.
 - [ ] **Step 3: Game logic:** 36 cars at 100%, `perf_audit` and the gate's CPU breakdown. Physics and scripts stay under 16.7 ms on Will's laptop, or the number steps down by 6 until they do.
 - [ ] **Step 4: Traffic still flows** at 100% for 120 s: no car stands more than 20 s except at a red light.
-- [ ] **Step 5: Patch** `T3-more-traffic.patch`, one Low gate run with the batch, at the default 30% and at 100%.
+- [ ] **Step 5: Patch** `T3-more-traffic.patch`. The gate gets `--gate-traffic=` and `--gate-people=` (0 to 100, forced like its other settings), and the one Low run of the batch is done at 100% traffic, the worst case.
 
-His slider stays where he put it: 5% becomes two cars. The demo's 35% becomes 11 at its start instead of 7.
+His slider stays where he put it. From Medium up 5% becomes two cars and the demo's 35% eleven at its start instead of seven. On Low the demo's start gets seven instead of three.
 
 ### Task 2.4: parked cars along the route
 
@@ -256,7 +315,7 @@ Source for all of it: Microsoft Rocketbox (MIT licence, github.com/microsoft/Mic
 
 ### Task 3.1: six street cops and a desk sergeant
 
-**Files:** Modify `scripts/human.gd:4-23` (`SCENE_PATHS`, `MODELS`, `GUARD_KIND`), `core/ai/pedestrian_agent.gd:141-154`, `core/ai/staff_manager.gd:43-44`, `modules/voice_npc/voice_role_catalog.gd` (voice per cop). On the PC only: `assets/characters/police/street_cop_1.glb` to `_6.glb`, `desk_sergeant.glb`, `uniform_albedo.png`. Test `tests/street_cop_audit.gd`, `.tscn`.
+**Files:** Modify `scripts/human.gd:4-23` (`SCENE_PATHS`, `MODELS`, `GUARD_KIND`), `core/ai/pedestrian_agent.gd:141-154`, `core/ai/staff_manager.gd:43-44`, `modules/police/police_module.gd:293` (`_create_officer` chooses the person), `modules/voice_npc/voice_role_catalog.gd` and `voice_npc_module.gd:707-718` (every officer has the one voice `am_adam` there today). On the PC only: `assets/characters/police/street_cop_1.glb` to `_6.glb`, `desk_sergeant.glb`, `uniform_albedo.png`. Test `tests/street_cop_audit.gd`, `.tscn`.
 
 **Interfaces:**
 - `Human.STREET_COPS: Array[String]`, six kinds, `street_cop_1` to `street_cop_6`: three men, three women, at least four of six tan, brown or black.
@@ -264,7 +323,7 @@ Source for all of it: Microsoft Rocketbox (MIT licence, github.com/microsoft/Mic
 - The kind's name is also the voice's id, so face and voice never swap. Dispatchers are only heard.
 - One uniform picture for all seven, badge and patch from `police_emblem.png` (Signs helper), our own invented force.
 
-- [ ] **Step 1: Test:** `cop_kind` is stable and reaches all six in 60 tries; every cop has the walking, running, aiming and hands-on bones the game asks for; no cop wears the business suit when the files are there; all seven share one uniform picture; voice sex matches body.
+- [ ] **Step 1: Test:** `cop_kind` is stable and reaches all six in 60 tries; every cop has the walking, running, aiming and hands-on bones the game asks for; no cop wears the business suit when the files are there; all seven share one uniform picture; man or woman comes from the person, not from the coin toss on `pedestrian_agent.gd:137`, and the voice matches; no cop is out twice while another is free; after loading, `Human._scene_cache` holds all seven and nothing is loaded later. Without art the test registers box people, as Task 2.1 does with cars, and prints "SKIPPED, no art" for what it can't see.
 - [ ] **Step 2: Bodies** in Blender in the cloud: one uniform body each for man and woman, seven heads, seam under the collar. Under 10,000 triangles, far version under 3,000, at most 3 materials.
 - [ ] **Step 3: In the game:** foot chase, arrest, roadblock and precinct each in a picture. Patch `COP1-street-cops.patch`.
 
@@ -274,24 +333,49 @@ Source for all of it: Microsoft Rocketbox (MIT licence, github.com/microsoft/Mic
 
 Will, 3:37 AM: "We can add more in this additional pass": more different people, not a fuller street. So 12 first, then up to 20.
 
-**Files:** Modify `core/ai/pedestrian_manager.gd:29-30,370-400`, `core/ai/pedestrian_agent.gd:40,158` (`_formal_walk`), `scripts/human.gd:4-23`. On the PC only: `assets/characters/street/<name>.glb`. Test `tests/street_people_audit.gd`, `.tscn`.
+**Files:** Modify `core/ai/pedestrian_manager.gd:8` (`DEFAULT_KIND` still builds the old 78,492-triangle man), `:29-30`, `:368-400` (`BEACH_MODELS["ubc"]` is written into the code there), `:578-580`, `core/ai/pedestrian_agent.gd:40,158` (`_formal_walk`), `scripts/human.gd:4-23`, `tests/people_look_audit.gd:40-50` (demands the old beach body). On the PC only: `assets/characters/street/<name>.glb`. Test `tests/street_people_audit.gd`, `.tscn`.
 
-- [ ] **Step 1: Test:** `CITY_MODELS` and `BEACH_MODELS` weights add up to 1 and name only kinds that exist; without the files today's walkers come back; no two people within 12 m of each other are the same person when others are free; suits keep the formal walk; 32 walkers cost fewer draws than today's 32.
+**Interface:** `PedestrianManager.pick_model(district_id: String, rng: RandomNumberGenerator, taken: Array[String] = []) -> String`: `taken` holds who is within 12 m already.
+
+- [ ] **Step 1: Test:** `CITY_MODELS` and `BEACH_MODELS` weights add up to 1 and name only kinds that exist; without the files today's walkers come back; no two people within 12 m of each other are the same person when others are free; suits keep the formal walk; every kind in the tables is loaded before play starts and none after; no person has more than 3 surfaces (counted on the mesh, because nothing is drawn without a window).
 - [ ] **Step 2: The mix:** 12 people, then up to 20, always more than half tan, brown or black, half women, young to old, dressed for Florida. Printed company names on clothes are painted over.
-- [ ] **Step 3: Weight:** 1K pictures, hair as cut-out instead of see-through, far version under 3,000 triangles, at most 5 MB of picture memory each, 100 MB for twenty. How many walk at once stays as it is.
-- [ ] **Step 4: Run** `npc_perf_audit`, `demo_slice_audit`, `systems_audit`, then on the PC one Low gate run with 60% people. Patch `P1-walkers.patch`.
+- [ ] **Step 3: Weight:** 1K pictures, hair as cut-out instead of see-through, far version under 3,000 triangles, at most 5 MB of picture memory each above Low; Low uses 512 pixel pictures, 1.5 MB each, 30 MB for twenty. How many walk at once stays as it is.
+- [ ] **Step 4: Run** `npc_perf_audit`, `demo_slice_audit`, `systems_audit`, then on the PC one Low run with COP1 at `--gate-people=60`. Patch `P1-walkers.patch`.
 
 **Undo:** the two weight tables back to today's.
 
-### Task 3.3: real clothes for shop, harbor and beach people
+### Task 3.3: every shop worker their own body, face and voice
 
-**Files:** `core/ai/staff_manager.gd:39-50` (`LOOKS`), `prefabs/buildings/hero_speed_shop.gd:130` (its mechanic wears the player's body today), `hero_roadside_stop.gd:197`, `pedestrian_manager.gd:30`.
+`tools/voice_lab/cast.json` already says who works where: 25 shops, men and women of 20 to 70. The bodies have to match. Today the stand-in clerk is always the same man with one skin colour (`modules/voice_npc/npc_clerk_prop.gd:65`), the real one is man or woman by a coin toss (`core/ai/staff_npc.gd:42`), and every roadside store speaks with one voice (`hero_roadside_stop.gd:197`).
 
-- [ ] Mechanic, clerks, dock workers, fisherman, bank staff and cargo contact get their own Rocketbox person from row M03; beach people from M04. Test: no staff member uses the bare tinted body or the player's body when the files are there; hand props (wrench, boxes, rod) still sit in the hand. Patch `P2-staff.patch`.
+**Files:** create `core/ai/shop_cast.gd`; modify `npc_clerk_prop.gd:60-68`, `staff_npc.gd:38-60`, `core/ai/staff_manager.gd:39-50` (`LOOKS`), `prefabs/buildings/hero_speed_shop.gd:130` (its mechanic wears the player's body today), `hero_gun_store.gd:54`, `hero_roadside_stop.gd:197`. Test `tests/shop_cast_audit.gd`, `.tscn`.
+
+**Interface:** `class_name ShopCast`, `static func for_shop(shop_id: String) -> Dictionary`: `kind`, `female`, `voice_id`, `name`. Read by the stand-in and the real worker, so the person doesn't change in front of the player.
+
+- [ ] **Step 1: Test:** every shop id in the game has an entry and every entry a body of the right sex and a voice in `cast.json`; stand-in and real worker are the same person; no worker uses the bare tinted body or the player's body when the files are there; hand props (wrench, boxes, rod) still sit in the hand; more than half are tan, brown or black.
+- [ ] **Step 2:** mechanic, clerks, dock workers, fisherman and cargo contact from row M03, 6 beach people in swimwear from M04 with the same mix of skin tones. No bank staff: the bank has no place for one today, and adding it would be a new feature. Patch `P2-staff.patch`.
 
 ### Task 3.4: people start, stop and turn like people
 
 - [ ] Starts, stops, quarter turns, phone, umbrella and sitting from the same project (M05), baked into `scripts/pedestrian_clips.gd` the way `tools/bake_reactions.js` does. Test: no foot slides more than 4 cm a step at walking speed; every clip ends in the pose the next one starts from. Patch `P3-movement.patch`.
+
+### Task 3.5: people who are at the beach, and real swimming
+
+Will, 3:51 AM: "At the beach I want NPCs to act like they are at the beach. We need to figure swimming animations as well." Builder: the Beach helper (`look-plan/beach.md`). Today beach walkers walk as they do Downtown, and the player swims by walking upright in the water (`core/player/player_swim_helper.gd:32`).
+
+**Files:** create `core/ai/beach_life.gd`, `scripts/beach_clips.gd`; modify `core/player/player_swim_helper.gd`, and one call each in `core/ai/pedestrian_manager.gd` and `pedestrian_agent.gd`, on top of `P1`. Tests `tests/beach_life_audit.gd`, `tests/swim_audit.gd` with their `.tscn`.
+
+**Interfaces:**
+- `class_name BeachLife`, `static func activity_for(pos: Vector3, hour: float, rain: float, seed_value: int) -> StringName`: `&"lie"`, `&"sit"`, `&"stroll"`, `&"wade"`, `&"chat"`, `&"phone"`, `&"lotion"`, `&"jog"`, `&"catch"`, `&"swim"`, or `&""` for a normal walk.
+- `static func place_for(activity: StringName, pos: Vector3) -> Transform3D`: lounger, towel, water's edge or water, from the beach set that is in the game.
+
+- [ ] **Step 1: Test the beach:** each activity only where it belongs (nobody lies in the sea or on the road, nobody wades deeper than the waist); nobody lies down at night or in rain; two people never share a towel; at a gunshot everyone gets up and runs within 1.5 s; no more people than the crowd has today; someone lying down thinks at most once a second.
+- [ ] **Step 2: Test the swimming:** head out of the water in calm sea and in the biggest waves; crawl when moving, fast crawl when sprinting, treading water when still; changes take 0.2 to 0.4 s; speed, diving and climbing out are exactly today's; the same after getting off a boat, out of a sinking car and under fire.
+- [ ] **Step 3: Motions** recorded from real people (Rocketbox, MIT; or CC0), made by hand only where none is free, and then said so.
+- [ ] **Step 4: Pictures** in rows of frames: a full beach at noon, sunset, the swim strokes from the side. Patches `BEACH1-beach-life.patch`, `SWIM1-swimming.patch`.
+
+**Will judges:** would you want to be on that beach? Does he swim like a person?
+**Undo:** `BeachLife.enabled = false`; the swim helper falls back to today's pose without its clips.
 
 ---
 
@@ -303,7 +387,7 @@ Rules for all of it: our own logos and colours, never a real logo redrawn or nea
 
 ### Task 4.1: menus with one look
 
-**Files:** the menu scenes and scripts under `ui/` and `core/ui/` that the helper lists, one shared `Theme` file, `assets/fonts/` with its licence. Test `tests/menu_look_audit.gd`, `.tscn`.
+**Files:** the menu scripts under `core/ui/`, `modules/garage/speed_shop_menu.gd`, `modules/combat/gun_store_menu.gd`, one shared `Theme` file, `assets/fonts/` with its licence. Test `tests/menu_look_audit.gd`, `.tscn`.
 
 - [ ] **Step 1: Test:** every menu button can still be reached and pressed with the controller alone, in the same order as today; no text is cut off at 1280x720 and 1920x1080; every menu uses the one theme and no default font is left.
 - [ ] **Step 2:** pause and settings, map, speed shop, gun store, race events, demo end card, driving display. One idea throughout: a breeze-block motel wall lit by neon.
@@ -313,20 +397,36 @@ Rules for all of it: our own logos and colours, never a real logo redrawn or nea
 
 Done: 64 boards, `signs-menus/shop_boards.png` and `.json`. Task 1.4 puts them on the buildings.
 
-### Task 4.3: real signs in place of floating words
+### Task 4.3: real signs in place of floating words, and road signs for every store
 
-Fourteen big buildings and sixteen roadside stops carry floating text today (`Label3D`).
+Fourteen big buildings and sixteen roadside stops carry floating text today (`Label3D`, made in `prefabs/buildings/hero_building_base.gd:200`, `_add_sign`). Will, 3:51 AM: "make the stores have road signs".
 
-- [ ] **Step 1: Test:** no `Label3D` is left as a shop sign; every shop's name in the world, on the map, in the menus and in the radio lines is the same parody name; signs are solid objects with a back; one material for all of them.
-- [ ] **Step 2:** demo route first: plaza, pawn shop, Service Bay, Speed Shop, car wash, boulevard billboards. Patch `SIGN1-route-signs.patch`, then the rest as `SIGN2`.
+**Files:** create `core/world/shop_signs.gd`; modify `hero_building_base.gd` (`_add_sign`), and where names live: `core/world/crew_catalog.gd`, `core/world/base_island_world.gd:17-18`, `hero_auto_garage.gd:7,103`, `modules/voice_npc/vehicle_radio_module.gd:84,92` (radio lines). Tests that name the old shops change with it: `car_specs_and_mods_audit.gd:163`, `visual_snapshot_test.gd:449-456`, `roadside_look_audit.gd:74`. Test `tests/shop_signs_audit.gd`, `.tscn`.
 
-### Task 4.4: the trash company
+- [ ] **Step 1: Ids first.** `NpcClerkProp` uses the shop's *name* as its id when none is given. Give every shop a fixed id, so saves, discounts and voices survive a new name.
+- [ ] **Step 2: Test:** no `Label3D` is left as a shop sign; every shop's name in the world, on the map's label, in the menus and in the radio lines is the same parody name; signs are solid objects with a back; every shop the player can enter has a road sign that a driver sees from 60 m on the side they come from; signs stand 3 m or more from the lane, cover no door, traffic light or other sign; a sign pole hit by a car behaves like the poles in the game now; one material for all.
+- [ ] **Step 3: By district:** low stone or gold letters in the Estates, a pole sign with an arrow on the roadside, vertical signs on the wall Downtown and in Midtown where there is no room for a pole, a Deco sign in South Beach.
+- [ ] **Step 4:** demo route first: plaza, pawn shop, Service Bay, Speed Shop, car wash, boulevard. Patch `SIGN1-route-signs.patch`, then the rest as `SIGN2-all-signs.patch`.
 
-- [ ] Dumpster and trash truck get one invented company: same name, colours and joke, no real phone number or web address. Rooftop billboards and bus shelter ads get new art; the one with a real sports car goes. Patch `SIGN3-trash-and-ads.patch`.
+### Task 4.4: billboards, and the trash company
+
+Will, 3:51 AM: "billboards that are digital and old school paper with some of the paper ones older and weathered". Rooftop billboards exist (`building_architect.gd:485-529`, `WorldPropAssets.get_billboard_mat`); new ones stand by the road.
+
+**Files:** create `core/world/billboards.gd`, `shaders/billboard_ad.gdshader`; art `assets/textures/signs/billboard_ads.png` (2048 x 2048, 2 by 4 ads of 1024 x 512). Test `tests/billboards_audit.gd`, `.tscn`.
+
+- [ ] **Step 1: Test:** three kinds on one frame: digital (glows by night, dimmer by day, a new ad every 8 seconds), fresh paper, old paper (bleached, torn, an older ad showing through); about a quarter digital and a third old; each faces the traffic coming toward it, 3 m or more from the lane, outside the waterfall area; one draw per kind and city block; none within 40 m of another.
+- [ ] **Step 2: Where:** digital in Midtown and the Neon strip, old paper at the Harbor, Southside and the coast roads, none in the Estates. Written down one by one, demo route first.
+- [ ] **Step 3: The trash company:** dumpster and trash truck get one invented company: same name, colours and joke, no real phone number or web address. Bus shelter ads get new art; the one with a real sports car goes. The truck itself wasn't found in the files that are on GitHub: look on his PC first, then ask Will which one he means. Patch `SIGN3-billboards-and-trash.patch`.
 
 ### Task 4.5: something real inside the door
 
-- [ ] Rows M06 to M09 of `models.md`: tyres, tool chest, barrel and vice at the Service Bay and Speed Shop, fridge and till in the stores, brushes in the car wash. CC0 pieces first; pieces that need a Sketchfab account wait for Decision 6. Each group replaces boxes and shares one picture, at most 2 draws more per shop. Test: the clerk's place, the counter and every door stay free. Patch `SHOP1-insides.patch`.
+- [ ] Rows M06 to M09 of `models.md`: tyres, tool chest, barrel and vice at the Service Bay and Speed Shop, fridge and till in the stores, brushes in the car wash. CC0 pieces first; pieces that need a Sketchfab account wait for Decision 7. Files: `prefabs/buildings/hero_auto_garage.gd`, `hero_speed_shop.gd`, `hero_roadside_stop.gd`, `hero_gun_store.gd`. Each group replaces boxes and shares one picture, at most 2 draws more per shop. Test: the clerk's place, the counter and every door stay free. Patch `SHOP1-insides.patch`.
+
+### Task 4.6: real names on the models
+
+Will, 3:00 AM: "any real names on models you can cover up".
+
+- [ ] Badges, lettering and number plates on the cars, planes, boats and bikes are painted over or get our own made-up badge, in the pictures of both the full car and its light copy; the originals stay untouched. List first, one line per model with a close picture of what was found. Test: every model in `assets/vehicles/vehicle_catalog.json` is on the list. The names in the menus ("BMW E36 M3") are Decision 11. Patch `SIGN4-badges.patch`, after Task 6.1, so nothing is painted twice.
 
 ---
 
@@ -338,9 +438,9 @@ Now, from `core/autoload/graphics_preset_rules.gd`: Medium draws at 75% size wit
 
 | Task | What the player sees | Low (his laptop) | Medium (RTX 3050, 1080p) | High (3060, 4060, 5060, 1080p) | Ultra (4K, top cards) |
 |---|---|---|---|---|---|
-| 5.1 Picture size and edges | Crisp lines, no blur | 65% as now; 75% FSR 1 only if it still holds 60 | 100%, SMAA | 100%, 2x MSAA and SMAA | 100% at 4K; 150% only below 1440p |
+| 5.1 Picture size and edges | Crisp lines, no blur | as now | 100%, SMAA | 100%, 2x MSAA and SMAA | 100% at 4K; 150% only below 1440p |
 | 5.2 Contact shading | Corners, gaps and things on the ground sit in soft shadow | off | SSAO at half size | SSAO and SSIL as now | full size |
-| 5.3 Glow (L04, L03) | Halos on lamps, neon, headlights; the rest crisp | off unless free | on, screen mode | on | on |
+| 5.3 Glow (L04, L03) | Halos on lamps, neon, headlights; the rest crisp | off, as now | on, screen mode | on | on |
 | 5.4 Tower rooms (T09) | Believable offices behind the glass | yes | yes | yes | yes |
 | 5.5 Car paint (L08, T18, T19) | Clear coat that catches the sun, faint smudges | tuned roughness only | all cars | all cars, metal flake | all cars, metal flake |
 | 5.6 Street in the reflections (L10) | Buildings, not only sky, in glass, paint, wet road and sea | none | plaza, Crossroads, jetty | the same, refreshed more often, plus screen reflections | all, full size |
@@ -350,10 +450,11 @@ Now, from `core/autoload/graphics_preset_rules.gd`: Medium draws at 75% size wit
 
 **Files:** `core/autoload/graphics_preset_rules.gd` (`viewport_spec`, `atmosphere_spec`), `core/atmosphere/world_atmosphere.gd`, `core/vehicles/car_spec_and_mod_helper.gd` (`apply_paint_tint`), `assets/textures/buildings/interior_atlas.png` (same 4 by 4 layout), materials of Stage 1.
 
-- [ ] **Step 1: Test:** `tests/graphics_preset_audit` with this table; Ultra at 3840x2160 draws at 100% and at 1920x1080 at 150%; Low's settings are exactly today's; auto still picks Low on built-in graphics; a painted car has one paint material, shared by cars of the same colour.
+- [ ] **Step 1: Test:** `tests/graphics_preset_audit` with this table; Ultra at 3840x2160 draws at 100% and at 1920x1080 at 150%; Low's settings are exactly today's; auto picks Low on built-in graphics, High for an RTX 3060, 4060, 5060 and faster, Medium for a 3050 and every card it doesn't know (Decision 12; today every card gets Medium, so nobody with the most used cards sees High); this replaces the audit's old checks for Medium, High and Ultra and its `EXPECTED_CHECKS`; a painted car has one paint material, shared by cars of the same colour.
+- **Interface:** `GraphicsPresetRules.viewport_spec(quality: String, output := Vector2i(1920, 1080)) -> Dictionary`; `SettingsManager` applies it again when the window changes size (today only when the display settings change, `settings_manager.gd:81`).
 - [ ] **Step 2: Build** 5.1, 5.2, 5.3 and 5.8 as one patch, `G1-levels.patch`: they are settings, and they're judged together. Then one patch each for 5.4 to 5.7 and 5.9.
 - [ ] **Step 3: On the PC:** one Low gate run for the batch. Medium and High once each, for the estimate: Medium up to 40 ms and High up to 55 ms of graphics time on his laptop at 1080p. A reflection refresh may not hitch over 33 ms.
-- [ ] **Step 4: Pictures** of each level from the same cameras, so Will sees what a player with each card sees. His laptop can draw them slowly; a picture doesn't need 60 FPS.
+- [ ] **Step 4: Pictures** of each level from the same cameras, so Will sees what a player with each card sees. The street and night views of Task 1.1 are taken again beside the ones he approved, because glow and contact shading change them. His laptop can draw them slowly; a picture doesn't need 60 FPS.
 
 ---
 
@@ -366,16 +467,16 @@ Builder: the Models helper.
 Found tonight: our own shrinking step (`tools/optimize_assets.py`) gave lamps and glass their full share first and left the paint panels as little as 3%. That tore the Hilux and the Tesla and dented the E30. The Maybach is solid black.
 
 - [ ] **Step 1:** cut Will's originals again on his PC: 60,000 triangles, panels protected, outline kept, 57 materials to about 6, 2K body picture.
-- [ ] **Step 2: Test** (`tests/vehicle_shape_audit.gd`): no hole wider than 3 cm in the silhouette against the original from eight sides; lamps, glass and plates present; wheels and size unchanged.
+- [ ] **Step 2: Test** on the PC, a Blender script beside the originals (`tools/blender/check_vehicle_shape.py`, because the originals exist only there): no hole wider than 3 cm in the silhouette against the original from eight sides; lamps, glass and plates present; wheels and size unchanged.
 - [ ] **Step 3:** Will sees each car before and after. Only then do they come back into parking bays and traffic, with a light copy (Stage 2).
 
 ### Task 6.2: roof units, roller doors, fire escapes (M10)
 
-- [ ] One shared picture, one draw per kind and city block, paid for by the box ledges that Task 1.4 removes. Patch `B1-city-bits.patch`.
+Moved to Task 1.6, City pieces.
 
 ### Task 6.3: props and animals (M11 to M16)
 
-- [ ] Boxes, crates, camera, containers, forklift; chicken, cow, sheep, duck, dog from Rocketbox at real size. Same file names, so no code change. Test: `wildlife_pose_audit` on the PC, and every animal's height within 15% of a real one.
+- [ ] Boxes, crates, camera; containers and forklift only with a Sketchfab account (Decision 7); chicken, cow, sheep, duck, dog from Rocketbox at real size, with their sizes, clip names and bones changed in `core/ai/wildlife_manager.gd:42` (`FLEE_CLIP`, `HELD_BONES`). Test: `wildlife_pose_audit` on the PC, and every animal's height within 15% of a real one.
 - [ ] Not ours: lamps, traffic lights, benches, bins, hydrants, trees, palms, the beach set, jet ski and mini-sub belong to Will's own model maker.
 
 ---
@@ -386,7 +487,7 @@ Will, 2:51 AM: "I want real life recordings for everything not AI sounds". For s
 
 ### Task 7.1: the code that lets real recordings in
 
-Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and the rest take files, the constant hum is gone, rain plays once) and `SND2-tyre-slides.patch` (drift, handbrake and burnout follow the tyres, 33 checks). Next `SND3-boats.patch`: each boat its own sound.
+Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and the rest take files, the constant hum is gone, rain plays once) and `SND2-tyre-slides.patch` (drift, handbrake and burnout follow the tyres, 33 checks). `SND3-boat-engines.patch`: each boat its own sound, the speedboat a deep sea racing boat. `SND5-cut-and-install.patch` cuts, levels and installs.
 
 ### Task 7.2: 220 real recordings
 
@@ -394,12 +495,12 @@ Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and th
 
 ### Task 7.3: things that are silent today
 
-- [ ] Footsteps by ground, landing, swimming, car doors, gear changes, shop doors, five animals. Waits for Decision 2, because it's sound where there was none. Test: each ground names its own bank, no more than 12 at once, none for people further than 25 m.
+- [ ] Footsteps by ground, landing, swimming, car doors, gear changes, shop doors, five animals. Waits for Decision 3, because it's sound where there was none. Test: each ground names its own bank, no more than 12 at once, none for people further than 25 m.
 
 ### Task 7.4: a voice for everyone
 
 - [ ] **Clips:** PC job V1 speaks 43 lines in made-up voices, two takes each: 25 shops, six street cops, two dispatchers, desk sergeant, the hosts. Radio and loudspeaker sound are added in the cloud. Will picks. He has already picked DJ Zonk's and kept Boone Walker's.
-- [ ] **In the game,** after he has picked: 156 ready-made lines as files (about 15 MB), police lines through the radio and loudspeaker sounds that exist, 12 seconds apart as he decided. With voice chat off they play too if he says yes (Decision 3).
+- [ ] **In the game,** after he has picked: 156 ready-made lines as files (about 15 MB), police lines through the radio and loudspeaker sounds that exist, 12 seconds apart as he decided. With voice chat off they play too if he says yes (Decision 4). The parody names of Task 4.3 are fixed before the last lines are spoken.
 - [ ] **Live talk:** the new small voice tool in place of today's, held to 2 processor cores, each person's own voice. Test on his PC: 60 FPS on Low with someone talking.
 
 ---
@@ -407,7 +508,7 @@ Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and th
 ## How it goes into the game
 
 1. The PC's own two commits go up first, once Will says the waterfall is ready (`1cc1280` waterfall, `a65b6bf` trees, wet roads, police loading).
-2. Then the patches, in this order, each its own commit: S1, S3, S4, T1 with T2, T4, T3, SND1, SND2, SND3, COP1, P1, UI1, SIGN1 to 3, S2, S5, then the later stages.
+2. Then the patches, in this order, each its own commit: S1 (with S1b and S1c), S3, S4, S6, S7, T1 with T2, T4, T3, SND1, SND2, SND3, SND5, COP1, P1, BEACH1, SWIM1, P2, P3, UI1, SIGN1, SIGN2, SIGN3, SHOP1, S2, S5, G1, the repaired cars, SIGN4, the rest of Stages 5 and 6. `docs/superpowers/patches/README.md` has the state of each.
 3. A patch goes in when it has: its test (and proof that the test can fail), a fresh reviewer's check, before and after pictures from Will's PC, the Low speed run of its batch, and Will's yes to the picture.
 4. The lead dev stacks all patches on a fresh copy every time one is added and runs the checks on the whole pile, so they never meet for the first time on `main`.
 5. One stage a day at most reaches `main`, so if something feels wrong to Will we know which.
@@ -421,7 +522,7 @@ Done as patches: `SND1-effect-files.patch` (horn, crash, punch, explosion and th
 | ambientcg.com, polyhaven.com | CC0 | ground, walls, roofs, garage and street props | PC jobs A2, A3; more once the picture is approved |
 | github.com/microsoft/Microsoft-Rocketbox | MIT, notice kept in the credits | people, cops, movement, farm animals | cloud |
 | freesound.org, bigsoundbank.com, National Park Service | CC0, public domain, a few with credit | sounds | PC job SND-A, no account |
-| sketchfab.com | CC BY, credit in the game | fridge, forklift, container, cat | only if Will opens a free account (Decision 6) |
+| sketchfab.com | CC BY, credit in the game | fridge, forklift, container, cat | only if Will opens a free account (Decision 7) |
 | svs.gsfc.nasa.gov | free, no NASA logo | the moon | PC, small |
 | Made by us | ours | signs, menus, badge, uniform, light cars, car wash brushes | cloud |
 
@@ -433,12 +534,15 @@ Rules when fetching: read the licence on the file's own page that day, save page
 
 Each with my pick. Nothing waits on them except where it says so.
 
-1. **Brighter ground and evening shade** (Task 1.1, picture ready). Pick: yes.
-2. **Sound for things that are silent today** (Task 7.3). Pick: yes.
-3. **Spoken lines with voice chat off too** (Task 7.4). Pick: yes.
-4. **A real burnout with smoke.** The wheels spin at 2 to 4 m/s on the spot today and a real one is 10 to 20. It changes how cars pull away. Pick: yes, as a separate change he drives before it stays.
-5. **Clay roofs in Estates and Old Town, believable offices in the towers, street lamps from about 5:45 PM** (Tasks 5.6, 5.2, 1.1). Pick: yes to all three.
-6. **A free Sketchfab account** for four or five better props. Only he can open it. Pick: later.
-7. **One agent at a time on the look of the game.** Tonight three tools change it: our helpers, the speed session and Antigravity. Pick: after the waterfall, everything goes through the lead dev's order.
-8. **The body you play as.** Its source and licence were never written down. Pick: a new body before anyone else plays.
-9. **Copy the 403 art files that exist only on his PC to his Drive.** Pick: yes.
+1. **Stages 5 and 6:** the richer light, glass and paint for the Steam cards, and the repaired cars, props and animals. Pick: yes.
+2. **Brighter ground, softer evening shade, street lamps from about 5:45 PM** (Task 1.1, picture ready). Pick: yes.
+3. **Sound for things that are silent today:** footsteps, car doors, gear changes, swimming, five animals (Task 7.3). Pick: yes.
+4. **Spoken lines with voice chat off too** (Task 7.4). Pick: yes.
+5. **A real burnout with smoke.** The wheels spin at 2 to 4 m/s on the spot today and a real one is 10 to 20. It changes how cars pull away. Pick: yes, as a separate change he drives before it stays.
+6. **Believable offices behind the tower glass** (Task 5.4). Clay roofs are settled by the Palm Beach look. Pick: yes.
+7. **A free Sketchfab account** for four or five better props. Only he can open it. Pick: later.
+8. **One agent at a time on the look of the game.** Tonight three tools change it: our helpers, the speed session and Antigravity. Pick: after the waterfall, everything goes through the lead dev's order.
+9. **The body you play as.** Its source and licence were never written down. Pick: a new body before anyone else plays.
+10. **Copy the 403 art files that exist only on his PC to his Drive.** Pick: yes.
+11. **Car names in the menus:** keep the real ones or make them parodies like the signs? The badges on the models are covered either way. For a private game both are fine; for sharing it, parodies are safer. Pick: parodies before anyone else plays.
+12. **New players with an RTX 3060, 4060 or 5060 start on High** instead of Medium (Task 5.1). Pick: yes.

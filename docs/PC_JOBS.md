@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 8, 2026-12-23 08:55Z (new speed law, shorter list: D1 and D4 closed, D2 and D3 cut down, D5 now has the shop fronts. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 9, 2026-12-23 09:00Z (one small job added, TT1. Speed law, D5, V1, D3 and D2 are as in version 8. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -35,6 +35,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
 | D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
+| TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
 | D3 | DX12 session | The light traffic cars: one Low run and pictures side by side | about 15 min | no |
 | D2 | DX12 session | What freezes the chase | about 10 min | no |
@@ -44,6 +45,16 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 **Order.** D5 first: stop V1 after the line it's speaking, write `FREE`, and start it again afterwards; it goes on where it stopped. Then V1 until its first take is complete. Then D3, D2, and V1's second take. Pictures for Will come before every number.
 
 **Every job uses the new `tests/fps_gate.gd`:** take it out of `origin/main` into the throwaway copy first.
+
+### TT1. Is there a trash truck on the PC? (PC agent, read only)
+
+Will wants the dumpster to match "the trash truck". It isn't in the files on GitHub, and Drive seems to hold only the wheels of a model called `civil_garbage_truck`.
+
+1. Look for files and folders whose name contains `garbage`, `trash`, `refuse`, `waste` or `dumpster` under `C:\Dev\Neon-theft-auto\assets`, `C:\Dev\Coastal-Models` and the model library listed in `C:\Dev\nta-models.tsv` (search that list as text too). Names only, change nothing.
+2. For each model found: full path, size, date. If there is a picture beside it, or its own texture picture, copy that. Otherwise, when it's your turn on the machine, one picture of the model from the front corner with Blender in the background.
+3. Everything to `C:\Dev\nta-look\TT1\` and `Neon-theft-auto-reviews\TT1\`.
+
+Proof: `TT1\found.txt`, even if it only says that nothing was found and where you looked.
 
 ### D2. What freezes the chase (DX12 session)
 

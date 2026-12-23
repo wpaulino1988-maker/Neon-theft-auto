@@ -1,0 +1,118 @@
+diff --git a/core/world/coastal_model_library.gd b/core/world/coastal_model_library.gd
+index 2761ef6..4a9345b 100644
+--- a/core/world/coastal_model_library.gd
++++ b/core/world/coastal_model_library.gd
+@@ -209,6 +209,18 @@ static func get_bundle(
+ 	return out
+ 
+ 
++## Building fronts, one of each kind in view at most: their far versions are for far away only.
++const WHOLE_ON_LOW: Array[String] = ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]
++
++## How far the near version reaches. Low swaps small models early.
++static func near_reach(model_name: String, near_dist: float, low: bool, far_only_on_low: bool) -> float:
++	if low and far_only_on_low:
++		return 0.0
++	if low and not WHOLE_ON_LOW.has(model_name):
++		return minf(near_dist * 0.65, 22.0)
++	return near_dist
++
++
+ ## Instantiates a Node3D containing near and/or far LOD child trees with visibility_range switching.
+ ## On Low quality, near_dist is shortened (or far-only can be forced via far_only_on_low).
+ ## Returns { "root": Node3D, "near": Node3D, "far": Node3D, "groups_near": Dict, "groups_far": Dict }.
+@@ -226,7 +238,7 @@ static func build_lod_node(
+ 	merge_within_group: bool = true
+ ) -> Dictionary:
+ 	var low := is_low_quality()
+-	var eff_near := 0.0 if (low and far_only_on_low) else (minf(near_dist * 0.65, 22.0) if low else near_dist)
++	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low)
+ 	var eff_cull := minf(cull_dist * 0.78, cull_dist) if low else cull_dist
+ 
+ 	var root_n := Node3D.new()
+@@ -362,7 +374,7 @@ static func add_multimesh_lod_pair(
+ 	if transforms.is_empty() or not has_model(collection, model_name):
+ 		return created
+ 	var low := is_low_quality()
+-	var eff_near := 0.0 if (low and far_only_on_low) else (minf(near_dist * 0.65, 22.0) if low else near_dist)
++	var eff_near := near_reach(model_name, near_dist, low, far_only_on_low)
+ 	var eff_cull := minf(cull_dist * 0.78, cull_dist) if low else cull_dist
+ 	# With VISIBILITY_RANGE_FADE_DISABLED, non-zero margins create a dead band where a
+ 	# camera spawned/teleported near eff_near can hide both LODs simultaneously; use 0.0
+diff --git a/tests/art_review.gd b/tests/art_review.gd
+index ecfb0a9..bc5c904 100644
+--- a/tests/art_review.gd
++++ b/tests/art_review.gd
+@@ -30,7 +30,7 @@ func _ready() -> void:
+ 		print("PLACED ", label, " ",building.global_position, " ", building.get_meta("part_size", Vector3.ZERO))
+ 		cam.position = building.global_position + building.global_basis * Vector3(6,5,15)
+ 		cam.look_at(building.global_position + 2 * Vector3.UP)
+-		for frame in 12:
++		for frame in 40: # the sky light reaches the shade one step a frame, see look_review.gd
+ 			await RenderingServer.frame_post_draw
+ 		var img := get_viewport().get_texture().get_image()
+ 		if img.save_png(OS.get_environment("SNAP_DIR").path_join(label+".png")) == OK:
+diff --git a/tests/coastal_models_audit.gd b/tests/coastal_models_audit.gd
+index 346cfda..de6c783 100644
+--- a/tests/coastal_models_audit.gd
++++ b/tests/coastal_models_audit.gd
+@@ -18,6 +18,7 @@ func _check(cond: bool, msg: String) -> void:
+ func _ready() -> void:
+ 	_check(CoastalModelLibrary.ENABLED, "CoastalModelLibrary.ENABLED must be true")
+ 	_check_all_38_models_load()
++	_check_low_keeps_buildings_whole()
+ 	_check_tree_shaders()
+ 	_check_addressable_optics()
+ 	_check_moving_parts()
+@@ -31,6 +32,16 @@ func _ready() -> void:
+ 		get_tree().quit(1)
+ 
+ 
++## Low swaps small things to their far version early. A building front may not: its far version has a
++## third of the triangles and shows holes and big flat triangles from across a street (PC, 2026-12-23).
++func _check_low_keeps_buildings_whole() -> void:
++	for front: String in ["Bank-front", "Car-wash", "Market-front", "Speed-shop-front", "Gas-station", "Pit-stop"]:
++		_check(CoastalModelLibrary.near_reach(front, 65.0, true, false) == 65.0, "%s must stay whole to 65 m on Low" % front)
++	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, false) == 22.0, "small models still swap at 22 m on Low")
++	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, false, false) == 40.0, "Medium is untouched")
++	_check(CoastalModelLibrary.near_reach("Street-lamp", 40.0, true, true) == 0.0, "far-only on Low still works")
++
++
+ func _count_bundle_tris(bundle: Dictionary) -> int:
+ 	var tot := 0
+ 	for sp: Dictionary in (bundle.get("static_parts", []) as Array):
+diff --git a/tests/look_review.gd b/tests/look_review.gd
+index 6d1f148..46cf930 100644
+--- a/tests/look_review.gd
++++ b/tests/look_review.gd
+@@ -1,5 +1,8 @@
+ extends Node
+ ## Fixed views of the actual game. See tools/look_review.ps1. No gameplay or save edits.
++## Frames to wait after the hour jumps. The sky's light reaches the shade one step a frame; with 12
++## frames, pictures taken at noon right after a night one had black walls and trunks (Low, 2026-12-23).
++const SKY_SETTLES := 40
+ const VIEWS := [
+ 	["avenue", Vector3(3, 3.28, 16), Vector3(3, 4, -24), 60.0],
+ 	["pavement", Vector3(2, 2.25, 13), Vector3(1, 1.65, 8), 48.0],
+@@ -101,7 +104,7 @@ func _ready() -> void:
+ 				print("Downtown active streetlights ", lit)
+ 				if lit == 0:
+ 					failed = true
+-			for frame in 12:
++			for frame in SKY_SETTLES:
+ 				await RenderingServer.frame_post_draw
+ 			var img := get_viewport().get_texture().get_image()
+ 			var key := "%s_%s" % [view[0], light[0]]
+diff --git a/tests/look_shot.gd b/tests/look_shot.gd
+index d15e624..b06edcd 100644
+--- a/tests/look_shot.gd
++++ b/tests/look_shot.gd
+@@ -69,7 +69,7 @@ func _ready() -> void:
+ 		sky.call("set_wetness", f[6].to_float())
+ 		for rig in lamps:
+ 			(rig as WorldBiomeDecorator)._process(0.51)
+-		for i in 14: # let the incremental sky and any temporal effect settle
++		for i in 40: # let the incremental sky and any temporal effect settle
+ 			await RenderingServer.frame_post_draw
+ 		var gpu := PackedFloat32Array()
+ 		for i in GPU_FRAMES:
