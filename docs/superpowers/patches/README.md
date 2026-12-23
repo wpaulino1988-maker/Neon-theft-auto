@@ -1,12 +1,13 @@
 # Patches waiting to go into the game
 
-Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-23 10:24Z. **What goes in after it, batch by batch: `docs/BATCHES.md`.** **Batch 2 is packed as one file, `B2-city.patch`** (INT1, W1, S1d, S3, S4, S1b, S4b, S6 and the import settings of its pictures; art in `art/b2/`). Every cloud test passes with it. It waits for Will's yes to the pictures of the three areas and one Low run (PC job D7). The others apply on top, in the order of `look-plan/work/lead/stack.sh`.
+Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-23 10:32Z. **What goes in after it, batch by batch: `docs/BATCHES.md`.** **Batch 2 is packed as one file, `B2-city.patch`** (INT1, W1, W2, S1d, S3, S4, S1b, S4b, S6 and the import settings of its pictures; art in `art/b2/`). Every cloud test passes with it. It waits for Will's yes to the pictures of the three areas and one Low run (PC job D7). The others apply on top, in the order of `look-plan/work/lead/stack.sh`.
 
 | Patch | What the player sees | Own tests | Will saw a picture | Low run on his PC |
 |---|---|---|---|---|
 | S1, UI1, S1c | **On `main` since 2026-12-23 09:42Z** (batch 1). Brighter ground, softer evening shade, all nine menu screens, calmer fronts from afar on Low | pass | yes, his yes 4:17 AM | pass: 60 FPS at all four spots, slowest 5% at 17.8 ms or better (D6) |
 | INT1 | The button at a counter offers what you stand at. One press no longer robs a shop by accident: a robbery needs you within 1.6 m of the till, or nothing else in reach | pass; read by the lead dev | no look | with batch 2 |
 | W1 | Someone who runs from a car and ends up on the road goes to the nearest kerb, not through the traffic to his old goal | pass, failed before it; read and written by the lead dev | no look | with batch 2 |
+| W2 | Nothing. The player's model reads its 13 pictures from its own folder again, not from `build/`, which Git ignores and anyone may empty | `compile_audit` now checks every .gltf; 13 fails before it, none after | no look; the same pictures (PC job SAFE1 compares them) | with batch 2 |
 | S1d | The bank, car wash, market, speed shop, gas station and pit stop stay whole from any distance, on every level (S1c only helped up to 65 m; his laptop's pictures showed it) | pass with stand-in models, 12 checks failed before it | a repair of what he approved | with batch 2 |
 | S1b (needs S3) | Brighter lamps, wet kerbs | pass | yes, his yes 4:30 AM | with batch 2 |
 | S3 | Walls and pavements, same look, base for the next one | pass | morning | pass, D5 |
@@ -21,7 +22,7 @@ Apply in this order on a fresh `main` with `git apply --3way`. State at 2026-12-
 | S4b, S6 | Manhattan, South Beach, Palm Beach: walls, shop fronts, paving; water tanks, fire escapes, Deco fins, arches, clay roofs | pass, together too | this morning | with batch 2 |
 | SIGN2 | The shops' new names on the map, in menus, prompts, crews and six radio lines; the real tuning brands are gone from the game's text | pass, 5,212 checks; read by the lead dev | this morning | batch 5, with SIGN1 |
 | SND7 | Each hand is heard as it goes into the water, breaststroke softer | pass, 55 checks; read by the lead dev | will hear it | batch 7 |
-| BEACH1 | People lie, sit, stroll, wade, talk and play at the beach, by the hour; loungers and umbrellas stand on the sand, not 30 cm off it | pass; read by the lead dev. One line of its test asked for a model the cloud hasn't got: mended in the packed batch | clips to come | batch 7, one Low run at South Beach at noon |
+| BEACH1 | People lie, sit, stroll, wade, talk and play at the beach, by the hour; loungers and umbrellas stand on the sand, not 30 cm off it; people near the water run from a shot again | pass, 138 checks; read by the lead dev | film this morning (`People at the beach`) | batch 7, one Low run at South Beach at noon |
 | G1 | The graphics levels by Will's law: Medium for an RTX 3050, High for an RTX 3060 and up, Ultra for 4K; Low frozen, every single setting tested | pass, 45 checks; read by the lead dev | a picture per level first | batch 9 |
 | FISH1 | Fishing off the jetty: throw, bite, tug of war, 11 things to catch, Steve buys them | pass, 45 checks; read by the lead dev | this morning, and he feels it on the pad | batch 8 |
 | SIGN1 | 22 shop signs, 22 road signs, 24 billboards (paper, old paper, digital) | pass alone; read by the lead dev | this morning | batch 5 |

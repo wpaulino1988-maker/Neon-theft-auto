@@ -1,8 +1,8 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 19, 2026-12-23 10:24Z. The newest one is always on `main`. Each job stands on its own.
+Lead dev's file. Version 20, 2026-12-23 10:32Z. The newest one is always on `main`. Each job stands on its own.
 
-**Now:** 1. PC agent: V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for the voices to finish.
+**Now:** 1. PC agent: **SAFE1 first, it's two minutes of copying and may run beside the voices.** Then V1 (voices), then A4 (light cars) after the voices' first take, then V1's second take, V2, SND-E. 2. DX12 session: nothing until this line says **D7 go**. It waits for Will's yes to the pictures of the three areas and for the voices to finish.
 
 **After D7:** one batch at a time, listed in `docs/BATCHES.md` with patches, art and tests. None starts before its own "go" here.
 
@@ -14,6 +14,7 @@ Every speed run uses full traffic: take the newest `tests/fps_gate.gd` from `mai
 - **Will's model maker (Antigravity, another AI tool) is at work on the Edge of the World waterfall and may have unsaved changes in this folder.** Never stash, reset, switch branch, clean or overwrite. Run `git status -sb` and `git log -1 --oneline` first and write both down. Pull only when the folder has no changes and the maker isn't running; otherwise measure what is there and say so.
 - One Godot at a time, no Godot editor open, laptop on its charger, nothing heavy running. If the maker is running Godot or Blender, don't take timings: tell the main chat and do a job that needs no timing.
 - Never close Will's programs. Ask him.
+- **Nobody empties, cleans or tidies `build\`.** The player's model reads its 13 pictures from `build\peter_backup\textures\` until batch 2 is in. Without them he turns white.
 - Python 3.15.3 works only by its full path (under `AppData\Roaming\uv\python`); Pillow and ffmpeg are not installed. Make the .jpg copies with PowerShell's System.Drawing or with Godot, and install nothing.
 - Use the `.cmd` tools. Set the engine first: `$env:GODOT = (Resolve-Path '.\.godot\bin\Godot_v4.7.2-stable_win64_console.exe').Path`
 - P1 to P5 change nothing: no commits, no imports, no settings, no asset files. If a run touches `assets\*.import`, put only those files back with `git checkout -- <that file>`, after checking the maker didn't change them.
@@ -39,6 +40,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 
 | Job | Who | What | Uses the machine | Needs Will |
 |---|---|---|---|---|
+| SAFE1 | PC agent | **First.** Copy the player's pictures to two safe places and compare them. Deletes and overwrites nothing | 2 minutes, not timed, fine beside the voices | no |
 | D7 | DX12 session | **Waits for Will's yes to the pictures of the three areas, and for the voices to finish.** Everything it needs is on `main`. The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
 | A4 | PC agent | The light copies of Will's cars again, with the newest maker. After V1's first take | about 10 min, keeps the processor busy, not timed | no, it only reads the game folder |
@@ -50,6 +52,16 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 **Order:** see the top of this file. Pictures for Will come before every number.
 
 **Every job uses the new `tests/fps_gate.gd`:** take it out of `origin/main` into the throwaway copy first.
+
+### SAFE1. The player's pictures, copied to safety (PC agent, first)
+
+Since commit `fa43df3` (2026-12-20) `assets\characters\peter\scene.gltf` reads its 13 pictures from `build\peter_backup\textures\`, and Git ignores `build\`. All 13 names are also in Drive (`Neon-theft-auto-assets\characters\peter\textures\`, from 2026-12-18), so nothing is lost today. This makes sure they're the same pictures. **Copy only: delete nothing, overwrite nothing, change nothing in Git.**
+
+1. Copy the whole folder `build\peter_backup\` to `C:\Dev\nta-look\originals\peter_backup\` and to `G:\My Drive\Neon-theft-auto-backups\peter_backup\`. If a folder of that name is there already, use `peter_backup_2`.
+2. SHA256 of the 13 `MI_1036510_*.png` in four places: `build\peter_backup\textures`, both copies, and `assets\characters\peter\textures`. The first three must match.
+3. If a picture is missing in `assets\characters\peter\textures\`, copy it there from `build\peter_backup\textures\`. If one is there but different, leave both and write its name in the report.
+
+Proof: `C:\Dev\nta-look\SAFE1\hashes.txt`, and one line: how many of 13 match in each place.
 
 ### TT1. Is there a trash truck on the PC? (done)
 
@@ -129,7 +141,7 @@ Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft
 
 **Don't start before the lead dev writes "D7 go" in the line at the top.** Batch 2 is one file this time, `docs/superpowers/patches/B2-city.patch`: walls and shop fronts, Manhattan, South Beach, Palm Beach, fire escapes and clay roofs, brighter lamps, wet kerbs, shop fronts whole at any distance, the better button at shop counters, walkers who don't run back through traffic. Only the throwaway copy, never the game folder.
 
-1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file.
+1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file. It also points the player's model at its own picture folder, so he must wear his clothes and not be white: look at him first. If a picture is missing there, SAFE1 hasn't run.
 2. Seven art files from `docs/superpowers/patches/art/b2/` in `origin/main` (pictures: `git show` through `cmd /c`, never PowerShell's own `>`):
 
 | File there | Goes to, in the throwaway copy |
