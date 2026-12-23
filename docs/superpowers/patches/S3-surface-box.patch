@@ -1,0 +1,648 @@
+diff --git a/core/world/building_architect.gd b/core/world/building_architect.gd
+index 1989274..047813c 100644
+--- a/core/world/building_architect.gd
++++ b/core/world/building_architect.gd
+@@ -170,7 +170,7 @@ void fragment() {
+ 		if not ["concrete", "brick", "stucco", "industrial", "roof"].has(style):
+ 			sm = sm.duplicate() as StandardMaterial3D
+ 		sm.vertex_color_use_as_albedo = true
+-		m = sm
++		m = SurfaceBox.from(sm)
+ 	_mat_cache[cache_key] = m
+ 	return m
+ 
+diff --git a/core/world/surface_box.gd b/core/world/surface_box.gd
+new file mode 100644
+index 0000000..c76313f
+--- /dev/null
++++ b/core/world/surface_box.gd
+@@ -0,0 +1,62 @@
++class_name SurfaceBox
++extends Object
++## Turns a world-triplanar StandardMaterial3D into the one-read surface shader: the same tint,
++## pictures and shine for a third of the picture reads. Only for flat-sided things (walls, slabs,
++## pavements). Switch `enabled` off before the world is built to compare speed or looks.
++
++const FULL: Shader = preload("res://shaders/surface_box.gdshader")
++const LOW: Shader = preload("res://shaders/surface_box_low.gdshader")
++
++static var enabled := true
++
++
++static func from(std: StandardMaterial3D) -> Material:
++	if not enabled or std == null or not std.uv1_triplanar or not std.uv1_world_triplanar:
++		return std
++	var m := ShaderMaterial.new()
++	var plain: bool = std.roughness_texture == null and std.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
++	m.shader = LOW if plain else FULL
++	m.set_shader_parameter("albedo", std.albedo_color)
++	m.set_shader_parameter("roughness", std.roughness)
++	m.set_shader_parameter("metallic", std.metallic)
++	m.set_shader_parameter("scale", std.uv1_scale.x)
++	m.set_shader_parameter("normal_depth", std.normal_scale if std.normal_enabled else 0.0)
++	m.set_shader_parameter("building_colour", 1.0 if std.vertex_color_use_as_albedo else 0.0)
++	m.set_shader_parameter("texture_albedo", std.albedo_texture)
++	if std.normal_enabled:
++		m.set_shader_parameter("texture_normal", std.normal_texture)
++	if not plain:
++		m.set_shader_parameter("texture_roughness", std.roughness_texture)
++	return m
++
++
++static func is_box(m: Material) -> bool:
++	return m is ShaderMaterial and ((m as ShaderMaterial).shader == FULL or (m as ShaderMaterial).shader == LOW)
++
++
++## The same questions for the old and the new material.
++static func photo(m: Material) -> Texture2D:
++	if m is ShaderMaterial:
++		return (m as ShaderMaterial).get_shader_parameter("texture_albedo") as Texture2D
++	return (m as StandardMaterial3D).albedo_texture
++
++
++static func tint(m: Material) -> Color:
++	if m is ShaderMaterial:
++		return (m as ShaderMaterial).get_shader_parameter("albedo")
++	return (m as StandardMaterial3D).albedo_color
++
++
++static func shine(m: Material) -> float:
++	if m is ShaderMaterial:
++		return (m as ShaderMaterial).get_shader_parameter("roughness")
++	return (m as StandardMaterial3D).roughness
++
++
++static func set_look(m: Material, colour: Color, rough: float) -> void:
++	if m is ShaderMaterial:
++		(m as ShaderMaterial).set_shader_parameter("albedo", colour)
++		(m as ShaderMaterial).set_shader_parameter("roughness", rough)
++		return
++	(m as StandardMaterial3D).albedo_color = colour
++	(m as StandardMaterial3D).roughness = rough
+diff --git a/core/world/surface_box.gd.uid b/core/world/surface_box.gd.uid
+new file mode 100644
+index 0000000..b203130
+--- /dev/null
++++ b/core/world/surface_box.gd.uid
+@@ -0,0 +1 @@
++uid://btp8x3k5ibetd
+diff --git a/prefabs/buildings/hero_parking_garage.gd b/prefabs/buildings/hero_parking_garage.gd
+index 45c2b93..86833ac 100644
+--- a/prefabs/buildings/hero_parking_garage.gd
++++ b/prefabs/buildings/hero_parking_garage.gd
+@@ -172,14 +172,7 @@ static func _collect_bike_mesh(mi: MeshInstance3D, inv: Transform3D, groups: Dic
+ 		mat = mi.get_surface_override_material(0)
+ 	if mat == null:
+ 		mat = mesh.surface_get_material(0)
+-	if not (mat is BaseMaterial3D):
+-		return
+-	var bm := mat as BaseMaterial3D
+-	if bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or bm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
+-		return
+-	if (bm.uv1_triplanar and not bm.uv1_world_triplanar) or (bm.uv2_triplanar and not bm.uv2_world_triplanar):
+-		return
+-	if bm.next_pass != null or bm.grow or bm.use_particle_trails or bm.use_point_size:
++	if not Build._merge_safe_material(mat):
+ 		return
+ 	var arrays: Array = mesh.surface_get_arrays(0)
+ 	var fmt := 0
+diff --git a/scripts/build.gd b/scripts/build.gd
+index 6ae4fca..477ce4e 100644
+--- a/scripts/build.gd
++++ b/scripts/build.gd
+@@ -142,17 +142,14 @@ static func junction_road_mat() -> Material:
+ 	_surface_cache["junction_road_mat"] = base
+ 	return base
+ 
+-static func _apply_std_wetness(m: StandardMaterial3D, is_footpath: bool, wetness: float) -> void:
++static func _apply_std_wetness(m: Material, is_footpath: bool, wetness: float) -> void:
+ 	if is_footpath:
+-		m.roughness = lerpf(0.84, 0.30, wetness)
+-		m.albedo_color = SurfaceTone.in_rain(SurfaceTone.tint_for(m.albedo_texture, SurfaceTone.SIDEWALK, Color(0.40, 0.42, 0.46)), wetness)
++		SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), SurfaceTone.SIDEWALK, Color(0.40, 0.42, 0.46)), wetness), lerpf(0.84, 0.30, wetness))
+ 	else:
+-		m.roughness = lerpf(0.78, 0.16, wetness)
+-		m.albedo_color = SurfaceTone.in_rain(SurfaceTone.tint_for(m.albedo_texture, SurfaceTone.FORECOURT, Color(0.11, 0.12, 0.14)), wetness)
++		SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), SurfaceTone.FORECOURT, Color(0.11, 0.12, 0.14)), wetness), lerpf(0.78, 0.16, wetness))
+ 
+-static func _apply_plaza_wetness(m: StandardMaterial3D, wetness: float) -> void:
+-	m.roughness = lerpf(0.72, 0.28, wetness)
+-	m.albedo_color = SurfaceTone.in_rain(SurfaceTone.tint_for(m.albedo_texture, SurfaceTone.PLAZA, Color(0.24, 0.26, 0.30)), wetness)
++static func _apply_plaza_wetness(m: Material, wetness: float) -> void:
++	SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), SurfaceTone.PLAZA, Color(0.24, 0.26, 0.30)), wetness), lerpf(0.72, 0.28, wetness))
+ 
+ static func set_world_wetness(wetness: float) -> void:
+ 	_world_wetness = clampf(wetness, 0.0, 1.0)
+@@ -170,23 +167,23 @@ static func set_world_wetness(wetness: float) -> void:
+ 			(tm as ShaderMaterial).set_shader_parameter("wetness", _world_wetness)
+ 	for suffix: String in ["tri", "true", "false"]:
+ 		var dkey: String = "district_road_mat:" + suffix
+-		if _surface_cache.has(dkey) and _surface_cache[dkey] is StandardMaterial3D:
+-			_apply_std_wetness(_surface_cache[dkey] as StandardMaterial3D, false, _world_wetness)
++		if _surface_cache.has(dkey):
++			_apply_std_wetness(_surface_cache[dkey] as Material, false, _world_wetness)
+ 		var fkey: String = "footpath_mat:" + suffix
+-		if _surface_cache.has(fkey) and _surface_cache[fkey] is StandardMaterial3D:
+-			_apply_std_wetness(_surface_cache[fkey] as StandardMaterial3D, true, _world_wetness)
++		if _surface_cache.has(fkey):
++			_apply_std_wetness(_surface_cache[fkey] as Material, true, _world_wetness)
+ 	if _surface_cache.has("plaza_mat"):
+-		_apply_plaza_wetness(_surface_cache["plaza_mat"] as StandardMaterial3D, _world_wetness)
++		_apply_plaza_wetness(_surface_cache["plaza_mat"] as Material, _world_wetness)
+ 	for key: Variant in _surface_cache.keys():
+ 		if key is String and (key as String).begins_with("arch_glass:"):
+ 			var gm: Variant = _surface_cache[key]
+ 			if gm is ShaderMaterial:
+ 				(gm as ShaderMaterial).set_shader_parameter("wetness", _world_wetness)
+ 
+-static func district_road_mat() -> StandardMaterial3D:
++static func district_road_mat() -> Material:
+ 	var key := "district_road_mat:tri"
+ 	if _surface_cache.has(key):
+-		return _surface_cache[key] as StandardMaterial3D
++		return _surface_cache[key] as Material
+ 	var m := mat(Color(0.11, 0.12, 0.14), 0.76, 0.0)
+ 	var alb := _load_tex("res://assets/textures/roads/asphalt_worn/albedo.png")
+ 	if alb == null:
+@@ -207,9 +204,10 @@ static func district_road_mat() -> StandardMaterial3D:
+ 	m.uv1_scale = Vector3.ONE * 0.28
+ 	m.uv1_triplanar_sharpness = 4.0
+ 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+-	_apply_std_wetness(m, false, _world_wetness)
+-	_surface_cache[key] = m
+-	return m
++	var surface := SurfaceBox.from(m)
++	_apply_std_wetness(surface, false, _world_wetness)
++	_surface_cache[key] = surface
++	return surface
+ 
+ static func _is_low_quality() -> bool:
+ 	if Engine.is_editor_hint():
+@@ -221,10 +219,10 @@ static func _is_low_quality() -> bool:
+ 			return str(sm.call("get_effective_quality")) == "low"
+ 	return false
+ 
+-static func footpath_mat() -> StandardMaterial3D:
++static func footpath_mat() -> Material:
+ 	var key := "footpath_mat:tri"
+ 	if _surface_cache.has(key):
+-		return _surface_cache[key] as StandardMaterial3D
++		return _surface_cache[key] as Material
+ 	var m := mat(Color(0.62, 0.63, 0.64), 0.88, 0.0)
+ 	var alb := _load_tex("res://assets/textures/roads/concrete_sidewalk/albedo.png")
+ 	if alb == null:
+@@ -245,15 +243,16 @@ static func footpath_mat() -> StandardMaterial3D:
+ 	m.uv1_scale = Vector3.ONE * 0.32
+ 	m.uv1_triplanar_sharpness = 4.0
+ 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+-	_apply_std_wetness(m, true, _world_wetness)
+-	_surface_cache[key] = m
+-	return m
++	var surface := SurfaceBox.from(m)
++	_apply_std_wetness(surface, true, _world_wetness)
++	_surface_cache[key] = surface
++	return surface
+ 
+ ## Paving of the city plazas. Its own copy, so rain reaches it like the pavements.
+-static func plaza_mat() -> StandardMaterial3D:
++static func plaza_mat() -> Material:
+ 	if _surface_cache.has("plaza_mat"):
+-		return _surface_cache["plaza_mat"] as StandardMaterial3D
+-	var m := (facade(Color(0.24, 0.26, 0.30), "sidewalk") as StandardMaterial3D).duplicate() as StandardMaterial3D
++		return _surface_cache["plaza_mat"] as Material
++	var m := facade(Color(0.24, 0.26, 0.30), "sidewalk").duplicate() as Material
+ 	_apply_plaza_wetness(m, _world_wetness)
+ 	_surface_cache["plaza_mat"] = m
+ 	return m
+@@ -429,10 +428,11 @@ static func arch_pbr(folder: String, tint := Color.WHITE, scale_m := 0.4, rough
+ 	_surface_cache[key] = material
+ 	return material
+ 
++## Wall material of the shops and other hand-built places. Flat walls only: round shapes keep pbr().
+ static func facade(color: Color, style := "stucco") -> Material:
+ 	match style:
+ 		"brick":
+-			return pbr("Bricks051", Color.WHITE.lerp(color, 0.35), 0.50, 0.88)
++			return _boxed(pbr("Bricks051", Color.WHITE.lerp(color, 0.35), 0.50, 0.88))
+ 		"industrial", "metal":
+ 			return painted_sheet(color)
+ 		"industrial_painted":
+@@ -442,11 +442,18 @@ static func facade(color: Color, style := "stucco") -> Material:
+ 			# Bay, PC look reviews 2026-12-22), and bare metal reflected a dim dusk sky.
+ 			return painted_sheet(color)
+ 		"stucco":
+-			return arch_pbr("architecture/stucco_plaster", color, 0.36, 0.84, 0.0, 0.70)
++			return _boxed(arch_pbr("architecture/stucco_plaster", color, 0.36, 0.84, 0.0, 0.70))
+ 		"sidewalk", "tile":
+-			return arch_pbr("roads/concrete_sidewalk", color, 0.42, 0.72, 0.0, 0.70)
++			return _boxed(arch_pbr("roads/concrete_sidewalk", color, 0.42, 0.72, 0.0, 0.70))
+ 		_:
+-			return pbr("Concrete034", color, 0.38, 0.86)
++			return _boxed(pbr("Concrete034", color, 0.38, 0.86))
++
++## The one-read copy of a wall material, one per original, so walls that shared a material still do.
++static func _boxed(std: StandardMaterial3D) -> Material:
++	var key := "boxed:%d" % std.get_instance_id()
++	if not _surface_cache.has(key):
++		_surface_cache[key] = SurfaceBox.from(std)
++	return _surface_cache[key] as Material
+ 
+ ## The corrugated metal's normal and roughness maps with no albedo photo: a painted sheet wall.
+ static func painted_sheet(color: Color) -> StandardMaterial3D:
+@@ -662,6 +669,8 @@ static func _collect_mergeable(mi: MeshInstance3D, inv: Transform3D, groups: Dic
+ 	(groups[key]["items"] as Array).append([mesh, 0, inv * mi.global_transform, mi.get_instance_id()])
+ 
+ static func _merge_safe_material(mat: Material) -> bool:
++	if SurfaceBox.is_box(mat):
++		return true # textured in world metres, so a merged wall looks the same
+ 	if not (mat is BaseMaterial3D):
+ 		return false
+ 	var m := mat as BaseMaterial3D
+diff --git a/shaders/surface_box.gdshader b/shaders/surface_box.gdshader
+new file mode 100644
+index 0000000..704e710
+--- /dev/null
++++ b/shaders/surface_box.gdshader
+@@ -0,0 +1,5 @@
++shader_type spatial;
++render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
++#define SURFACE_FILTER filter_linear_mipmap_anisotropic
++#define SURFACE_ROUGHNESS
++#include "res://shaders/surface_box.gdshaderinc"
+diff --git a/shaders/surface_box.gdshader.uid b/shaders/surface_box.gdshader.uid
+new file mode 100644
+index 0000000..fb06cfe
+--- /dev/null
++++ b/shaders/surface_box.gdshader.uid
+@@ -0,0 +1 @@
++uid://cjwgtteqp6oyf
+diff --git a/shaders/surface_box.gdshaderinc b/shaders/surface_box.gdshaderinc
+new file mode 100644
+index 0000000..78f6b6e
+--- /dev/null
++++ b/shaders/surface_box.gdshaderinc
+@@ -0,0 +1,51 @@
++// Walls, pavements and forecourts made of flat faces, textured in world metres.
++// Godot's own world triplanar reads every picture three times and blends them; a flat face only
++// ever needs one of the three. The side it faces is picked per corner, so each pixel does one read
++// per picture. On faces square to the world this is pixel for pixel the same picture; on a turned
++// building the pattern runs along the wall instead of being a blend of two stretched ones.
++// Use it on boxes, slabs and strips, not on round shapes. Built by SurfaceBox (core/world/surface_box.gd).
++uniform vec4 albedo : source_color = vec4(1.0);
++uniform float roughness : hint_range(0.0, 1.0) = 0.85;
++uniform float metallic : hint_range(0.0, 1.0) = 0.0;
++uniform float scale = 0.4;            // repeats per metre
++uniform float normal_depth = 1.0;
++uniform float building_colour = 0.0;  // 1: times the colour each building brings along
++uniform sampler2D texture_albedo : source_color, SURFACE_FILTER, repeat_enable, hint_default_white;
++uniform sampler2D texture_normal : hint_roughness_normal, SURFACE_FILTER, repeat_enable;
++#ifdef SURFACE_ROUGHNESS
++uniform sampler2D texture_roughness : hint_roughness_r, SURFACE_FILTER, repeat_enable;
++#endif
++
++void vertex() {
++	vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
++	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz * scale;
++	vec3 along;
++	vec3 up;
++	if (abs(n.y) > max(abs(n.x), abs(n.z))) {
++		along = vec3(1.0, 0.0, 0.0);
++		up = vec3(0.0, 0.0, -1.0);
++		UV = p.xz;
++	} else {
++		// Along the wall, always towards +X; a wall that faces +X or -X runs towards -Z.
++		float nz = abs(n.z) < 0.02 ? 0.0 : n.z;
++		along = nz == 0.0 ? vec3(0.0, 0.0, -1.0) : normalize(vec3(nz, 0.0, -n.x) * sign(nz));
++		up = vec3(0.0, 1.0, 0.0);
++		UV = vec2(dot(p, along), -p.y);
++	}
++	mat3 to_model = inverse(MODEL_NORMAL_MATRIX);
++	TANGENT = to_model * along;
++	BINORMAL = to_model * up;
++}
++
++void fragment() {
++	ALBEDO = albedo.rgb * texture(texture_albedo, UV).rgb * mix(vec3(1.0), COLOR.rgb, building_colour);
++	METALLIC = metallic;
++	SPECULAR = 0.5;
++#ifdef SURFACE_ROUGHNESS
++	ROUGHNESS = roughness * texture(texture_roughness, UV).r;
++#else
++	ROUGHNESS = roughness;
++#endif
++	NORMAL_MAP = texture(texture_normal, UV).rgb;
++	NORMAL_MAP_DEPTH = normal_depth;
++}
+diff --git a/shaders/surface_box.gdshaderinc.uid b/shaders/surface_box.gdshaderinc.uid
+new file mode 100644
+index 0000000..dd80750
+--- /dev/null
++++ b/shaders/surface_box.gdshaderinc.uid
+@@ -0,0 +1 @@
++uid://cysv0kbkvane5
+diff --git a/shaders/surface_box_low.gdshader b/shaders/surface_box_low.gdshader
+new file mode 100644
+index 0000000..002b84b
+--- /dev/null
++++ b/shaders/surface_box_low.gdshader
+@@ -0,0 +1,5 @@
++shader_type spatial;
++// Low: no roughness picture and plain filtering, as Low's walls had before.
++render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
++#define SURFACE_FILTER filter_linear_mipmap
++#include "res://shaders/surface_box.gdshaderinc"
+diff --git a/shaders/surface_box_low.gdshader.uid b/shaders/surface_box_low.gdshader.uid
+new file mode 100644
+index 0000000..cc083df
+--- /dev/null
++++ b/shaders/surface_box_low.gdshader.uid
+@@ -0,0 +1 @@
++uid://sokhfe1enbth
+diff --git a/tests/surface_box_audit.gd b/tests/surface_box_audit.gd
+new file mode 100644
+index 0000000..f647a47
+--- /dev/null
++++ b/tests/surface_box_audit.gd
+@@ -0,0 +1,186 @@
++extends Node3D
++## Walls and pavements that read each picture once instead of three times (plan Stage 1, Task 1.3).
++## The new material must be today's material in every way a player can see:
++## (a) same tint, picture, bumps, shine, scale and building colour as the StandardMaterial3D it replaces;
++## (b) Low keeps its version without the roughness picture; rain reaches every ground material;
++## (c) the Service Bay wall (painted sheet) is left alone; shop walls are still merged into few meshes;
++## (d) with a real window: the picture is the same, pixel by pixel, on straight walls and flat ground.
++## Failures print "Assertion failed: ...".
++
++const EXPECTED_CHECKS := 65
++
++var _failures: int = 0
++var _checks: int = 0
++
++
++func _check(cond: bool, msg: String) -> void:
++	_checks += 1
++	if not cond:
++		_failures += 1
++		push_error("Assertion failed: " + msg)
++
++
++func _ready() -> void:
++	var was: String = SettingsManager.graphics_quality
++	var wet_before: float = Build._world_wetness
++	SettingsManager.graphics_quality = "medium"
++	_audit_same_material("medium")
++	_audit_rain()
++	SettingsManager.graphics_quality = "low"
++	_audit_same_material("low")
++	SettingsManager.graphics_quality = "medium"
++	_clear()
++	_audit_left_alone()
++	_audit_merging()
++	_check(_checks == EXPECTED_CHECKS - 1, "only %d of %d checks ran (a script error stopped one part)" % [_checks + 1, EXPECTED_CHECKS])
++	var seen := "no window: pixels not compared"
++	if DisplayServer.get_name() != "headless":
++		seen = await _audit_pixels()
++	Build.set_world_wetness(wet_before)
++	SettingsManager.graphics_quality = was
++	_clear()
++	if _failures == 0:
++		print("PASS surface_box_audit: %d checks (%s)" % [_checks, seen])
++	else:
++		print("FAIL surface_box_audit: %d of %d checks failed (%s)" % [_failures, _checks, seen])
++	get_tree().quit(1 if _failures > 0 else 0)
++
++
++func _clear() -> void:
++	SurfaceBox.enabled = true
++	Build._surface_cache.clear()
++	BuildingArchitect._mat_cache.clear()
++
++
++## Every material Task 1.3 moves over, by name, built fresh with the new shader on or off.
++func _all(on: bool) -> Dictionary:
++	_clear()
++	SurfaceBox.enabled = on
++	var out := {"pavement": Build.footpath_mat(), "forecourt": Build.district_road_mat(), "plaza": Build.plaza_mat()}
++	for st: String in ["concrete", "brick", "stucco", "sidewalk"]:
++		out["shop " + st] = Build.facade(Color(0.8, 0.7, 0.6), st)
++	for st: String in ["concrete", "brick", "stucco", "industrial", "roof"]:
++		out["block " + st] = BuildingArchitect._get_style_mat(st)
++	SurfaceBox.enabled = true
++	return out
++
++
++func _audit_same_material(quality: String) -> void:
++	var old := _all(false)
++	var new := _all(true)
++	for k: String in old:
++		var a := old[k] as StandardMaterial3D
++		var b := new[k] as ShaderMaterial
++		_check(a != null and SurfaceBox.is_box(b), "%s: %s uses the one-read shader, and the old material when it is switched off" % [quality, k])
++		if a == null or b == null:
++			continue
++		var col: Color = b.get_shader_parameter("albedo")
++		var same: bool = col.is_equal_approx(a.albedo_color) \
++			and b.get_shader_parameter("texture_albedo") == a.albedo_texture \
++			and (not a.normal_enabled or (b.get_shader_parameter("texture_normal") == a.normal_texture and is_equal_approx(b.get_shader_parameter("normal_depth"), a.normal_scale))) \
++			and is_equal_approx(b.get_shader_parameter("roughness"), a.roughness) and is_equal_approx(b.get_shader_parameter("metallic"), a.metallic) \
++			and is_equal_approx(b.get_shader_parameter("scale"), a.uv1_scale.x) \
++			and is_equal_approx(b.get_shader_parameter("building_colour"), 1.0 if a.vertex_color_use_as_albedo else 0.0)
++		_check(same, "%s: %s keeps its tint, pictures, shine, scale and building colour" % [quality, k])
++		if quality == "low" and k.begins_with("block"):
++			_check(a.roughness_texture == null and b.shader == SurfaceBox.LOW, "low: %s skips the roughness picture" % k)
++
++
++func _audit_rain() -> void:
++	for on: bool in [false, true]:
++		var mats := _all(on)
++		SurfaceBox.enabled = on
++		var seen: Array = []
++		for k: String in ["pavement", "forecourt", "plaza"]:
++			Build.set_world_wetness(0.0)
++			var dry := SurfaceBox.tint(mats[k])
++			Build.set_world_wetness(0.9)
++			seen.append([dry, SurfaceBox.tint(mats[k]), SurfaceBox.shine(mats[k])])
++			_check(SurfaceBox.tint(mats[k]).get_luminance() < dry.get_luminance() * 0.9, "%s darkens in the rain (one-read %s)" % [k, on])
++		Build.set_world_wetness(0.0)
++		if on:
++			_check(_same_rain(seen, _rain_before), "rain changes the new materials exactly as it changed the old ones")
++		_rain_before = seen
++
++
++var _rain_before: Array = []
++
++
++func _same_rain(a: Array, b: Array) -> bool:
++	if a.size() != b.size():
++		return false
++	for i in a.size():
++		if not (a[i][0] as Color).is_equal_approx(b[i][0]) or not (a[i][1] as Color).is_equal_approx(b[i][1]) or not is_equal_approx(a[i][2], b[i][2]):
++			return false
++	return true
++
++
++func _audit_left_alone() -> void:
++	_check(Build.facade(Color(0.9, 0.9, 0.9), "industrial_painted") is StandardMaterial3D, "the Service Bay wall keeps its own painted sheet")
++	_check(BuildingArchitect._get_style_mat("glass") is ShaderMaterial and not SurfaceBox.is_box(BuildingArchitect._get_style_mat("glass")), "glass towers keep their glass")
++	var bare := StandardMaterial3D.new()
++	_check(SurfaceBox.from(bare) == bare, "a material without world mapping is handed back as it is")
++
++
++func _audit_merging() -> void:
++	var root := Node3D.new()
++	add_child(root)
++	for i in 5:
++		Build.put_box(root, Vector3(1.0, 2.0, 0.5), Vector3(i * 2.0, 0.0, 0.0), Build.facade(Color(0.7, 0.7, 0.7), "brick"))
++	var saved: int = Build.merge_static_meshes(root)
++	_check(saved == 4 and root.get_child_count() == 1, "five shop walls still become one mesh (saved %d, %d left)" % [saved, root.get_child_count()])
++	root.queue_free()
++
++
++## Draws boxes with the old and the new material and counts pixels that differ by more than 2 of 255.
++func _audit_pixels() -> String:
++	var vp := SubViewport.new()
++	vp.size = Vector2i(640, 360)
++	vp.own_world_3d = true
++	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	add_child(vp)
++	var cam := Camera3D.new()
++	vp.add_child(cam)
++	cam.look_at_from_position(Vector3(7.0, 3.0, 14.0), Vector3(-1.0, 3.0, 0.0))
++	var sun := DirectionalLight3D.new()
++	sun.rotation_degrees = Vector3(-40.0, 30.0, 0.0)
++	vp.add_child(sun)
++	var we := WorldEnvironment.new()
++	we.environment = Environment.new()
++	we.environment.background_mode = Environment.BG_COLOR
++	we.environment.background_color = Color(0.5, 0.6, 0.8)
++	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
++	we.environment.ambient_light_color = Color(0.5, 0.55, 0.7)
++	vp.add_child(we)
++	var boxes: Array[MeshInstance3D] = []
++	for b: Array in [[Vector3(8, 8, 8), Vector3(0, 4, 0), 0.0], [Vector3(6, 6, 6), Vector3(-9, 3, 3), PI * 0.5], [Vector3(4, 5, 4), Vector3(8, 2.5, -4), PI], [Vector3(60, 1, 60), Vector3(0, -0.5, 0), 0.0]]:
++		var mi := MeshInstance3D.new()
++		var bm := BoxMesh.new()
++		bm.size = b[0]
++		mi.mesh = bm
++		mi.position = b[1]
++		mi.rotation.y = b[2]
++		vp.add_child(mi)
++		boxes.append(mi)
++	var old := _all(false)
++	var new := _all(true)
++	var worst := 0
++	for k: String in ["pavement", "forecourt", "shop brick", "block stucco", "block industrial"]:
++		var shots: Array[Image] = []
++		for m: Material in [old[k], new[k]]:
++			for mi in boxes:
++				mi.material_override = m
++			for i in 4:
++				await RenderingServer.frame_post_draw
++			shots.append(vp.get_texture().get_image())
++		var bad := 0
++		for y in shots[0].get_height():
++			for x in shots[0].get_width():
++				var p := shots[0].get_pixel(x, y)
++				var q := shots[1].get_pixel(x, y)
++				if maxf(maxf(absf(p.r - q.r), absf(p.g - q.g)), absf(p.b - q.b)) > 2.5 / 255.0:
++					bad += 1
++		worst = maxi(worst, bad)
++		_check(bad == 0, "%s looks the same, pixel by pixel (%d differ)" % [k, bad])
++	vp.queue_free()
++	return "worst picture: %d pixels differ" % worst
+diff --git a/tests/surface_box_audit.gd.uid b/tests/surface_box_audit.gd.uid
+new file mode 100644
+index 0000000..371400f
+--- /dev/null
++++ b/tests/surface_box_audit.gd.uid
+@@ -0,0 +1 @@
++uid://cjrh6lb78xkm
+diff --git a/tests/surface_box_audit.tscn b/tests/surface_box_audit.tscn
+new file mode 100644
+index 0000000..688d8de
+--- /dev/null
++++ b/tests/surface_box_audit.tscn
+@@ -0,0 +1,6 @@
++[gd_scene format=3]
++
++[ext_resource type="Script" path="res://tests/surface_box_audit.gd" id="1_audit"]
++
++[node name="SurfaceBoxAudit" type="Node3D"]
++script = ExtResource("1_audit")
+diff --git a/tests/surface_tone_audit.gd b/tests/surface_tone_audit.gd
+index a4c352c..d1a7508 100644
+--- a/tests/surface_tone_audit.gd
++++ b/tests/surface_tone_audit.gd
+@@ -40,7 +40,7 @@ func _ready() -> void:
+ 
+ 
+ func _has_art() -> bool:
+-	return Build.footpath_mat().albedo_texture != null
++	return SurfaceBox.photo(Build.footpath_mat()) != null
+ 
+ 
+ func _picture(a: Color, b: Color, size := 8) -> ImageTexture:
+@@ -94,24 +94,24 @@ func _audit_tint() -> void:
+ 
+ func _audit_rain() -> void:
+ 	for pair: Array in [["pavement", Build.footpath_mat()], ["forecourt", Build.district_road_mat()], ["plaza", Build.plaza_mat()]]:
+-		var m := pair[1] as StandardMaterial3D
++		var m := pair[1] as Material
+ 		Build.set_world_wetness(0.0)
+-		var dry := _light(m.albedo_color)
+-		var dry_rough := m.roughness
++		var dry := _light(SurfaceBox.tint(m))
++		var dry_rough := SurfaceBox.shine(m)
+ 		Build.set_world_wetness(0.88)
+-		var share := _light(m.albedo_color) / maxf(dry, 0.0001)
++		var share := _light(SurfaceBox.tint(m)) / maxf(dry, 0.0001)
+ 		_check(share > 0.45 and share < 0.72, "%s in heavy rain drops to %.0f%% of its dry light (45 to 72 wanted)" % [pair[0], share * 100.0])
+-		_check(m.roughness < dry_rough - 0.2, "%s gets shinier in the rain (%.2f to %.2f)" % [pair[0], dry_rough, m.roughness])
++		_check(SurfaceBox.shine(m) < dry_rough - 0.2, "%s gets shinier in the rain (%.2f to %.2f)" % [pair[0], dry_rough, SurfaceBox.shine(m)])
+ 		Build.set_world_wetness(0.0)
+-		_check(absf(_light(m.albedo_color) - dry) < 0.0001, "%s dries to exactly what it was" % pair[0])
++		_check(absf(_light(SurfaceBox.tint(m)) - dry) < 0.0001, "%s dries to exactly what it was" % pair[0])
+ 	var targets := {"pavement": SurfaceTone.SIDEWALK, "forecourt": SurfaceTone.FORECOURT, "plaza": SurfaceTone.PLAZA}
+ 	var mats := {"pavement": Build.footpath_mat(), "forecourt": Build.district_road_mat(), "plaza": Build.plaza_mat()}
+ 	for k: String in targets:
+-		var sm := mats[k] as StandardMaterial3D
+-		if sm.albedo_texture == null:
+-			_check(_light(sm.albedo_color) > 0.0, "%s has a colour without its picture" % k)
++		var sm := mats[k] as Material
++		if SurfaceBox.photo(sm) == null:
++			_check(_light(SurfaceBox.tint(sm)) > 0.0, "%s has a colour without its picture" % k)
+ 			continue
+-		var back := (SurfaceTone.average(sm.albedo_texture) * sm.albedo_color.srgb_to_linear()).get_luminance()
++		var back := (SurfaceTone.average(SurfaceBox.photo(sm)) * SurfaceBox.tint(sm).srgb_to_linear()).get_luminance()
+ 		_check(absf(back - _light(targets[k])) < 0.01, "%s with its real picture gives back %.3f, wanted %.3f" % [k, back, _light(targets[k])])
+ 
+ 
+diff --git a/tests/visual_audit.gd b/tests/visual_audit.gd
+index 216dd69..346f575 100644
+--- a/tests/visual_audit.gd
++++ b/tests/visual_audit.gd
+@@ -170,15 +170,18 @@ func _ready() -> void:
+ 		var r_mat := Build.road_mat() as ShaderMaterial
+ 		assert(r_mat != null and bool(r_mat.get_shader_parameter("has_albedo")) and bool(r_mat.get_shader_parameter("has_normal")), "Highway road PBR textures failed to bind")
+ 		var dr_mat := Build.district_road_mat()
+-		assert(dr_mat.albedo_texture != null and dr_mat.uv1_triplanar, "District road PBR texture or triplanar missing")
++		assert(SurfaceBox.is_box(dr_mat) and SurfaceBox.photo(dr_mat) != null, "District road picture or surface shader missing")
+ 		var fp_mat := Build.footpath_mat()
+-		assert(fp_mat.albedo_texture != null and fp_mat.uv1_triplanar, "Footpath PBR texture or triplanar missing")
++		assert(SurfaceBox.is_box(fp_mat) and SurfaceBox.photo(fp_mat) != null, "Footpath picture or surface shader missing")
+ 		for st: String in ["concrete", "brick", "stucco", "industrial", "roof"]:
+-			var bm := BuildingArchitect._get_style_mat(st) as StandardMaterial3D
+-			assert(bm != null and bm.albedo_texture != null and bm.uv1_triplanar, "BuildingArchitect style '%s' missing PBR texture" % st)
++			var bm := BuildingArchitect._get_style_mat(st)
++			assert(SurfaceBox.is_box(bm) and SurfaceBox.photo(bm) != null, "BuildingArchitect style '%s' missing PBR texture" % st)
+ 		for fs: String in ["concrete", "brick", "stucco", "industrial", "sidewalk"]:
+-			var fm_mat := Build.facade(Color.WHITE, fs) as StandardMaterial3D
+-			assert(fm_mat != null and fm_mat.albedo_texture != null and fm_mat.uv1_triplanar, "Hero facade style '%s' missing PBR texture" % fs)
++			var fm_mat := Build.facade(Color.WHITE, fs)
++			if fs == "industrial": # a painted sheet: ridges, no photo
++				assert((fm_mat as StandardMaterial3D).normal_texture != null, "Hero facade style 'industrial' missing its ridges")
++			else:
++				assert(SurfaceBox.is_box(fm_mat) and SurfaceBox.photo(fm_mat) != null, "Hero facade style '%s' missing its picture" % fs)
+ 
+ 	# Ambient traffic must never sit inside buildings or walls.
+ 	var waited := 0

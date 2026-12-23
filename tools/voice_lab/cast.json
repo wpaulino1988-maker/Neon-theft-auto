@@ -1,0 +1,260 @@
+[
+ {
+  "id": "shop_clerk",
+  "who": "Store clerk being robbed",
+  "voice": "Ordinary woman in her late twenties, medium-pitched voice, a bit hoarse at the end of a long shift. Genuinely scared, trying to stay calm, voice shaking slightly, breathing fast. Not screaming. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Okay, okay, take it, take it! Don't shoot! Just... just leave me alone."
+ },
+ {
+  "id": "shop_clerk_b",
+  "who": "Store clerk being robbed, second choice",
+  "voice": "Ordinary man around forty, slightly low, plain voice. Frightened and talking quickly under his breath, swallowing, wants it to be over. Not shouting. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Okay, okay, take it, take it! Don't shoot! Just... just leave me alone."
+ },
+ {
+  "id": "shop_mechanic",
+  "who": "Speed shop mechanic",
+  "voice": "Ordinary man in his mid thirties, relaxed medium-low voice, friendly with a regular customer, half his mind on the car, a small smile in the voice. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "shop_mechanic_b",
+  "who": "Speed shop mechanic, second choice",
+  "voice": "Ordinary woman around thirty, easygoing slightly husky voice, confident and quick, knows cars well, talking while she wipes her hands. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "shop_gun",
+  "who": "Gun store clerk",
+  "voice": "Ordinary man in his fifties, calm, dry, low voice, polite but not chatty, a little tired, speaking at normal indoor volume across a counter. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Look all you want. Uh, just so you know, it's cash at the counter."
+ },
+ {
+  "id": "shop_gun_b",
+  "who": "Gun store clerk, second choice",
+  "voice": "Ordinary woman in her forties, even, matter-of-fact voice, slightly bored, has said this a hundred times, quiet indoor volume. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Look all you want. Uh, just so you know, it's cash at the counter."
+ },
+ {
+  "id": "shop_diner",
+  "who": "Diner server",
+  "voice": "Ordinary woman in her forties, warm, unhurried, a little tired, talking to a customer while pouring coffee, light and friendly. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hi there. Coffee's fresh, I'll be right with you. Sit, uh, sit wherever you like."
+ },
+ {
+  "id": "shop_diner_b",
+  "who": "Diner server, second choice",
+  "voice": "Ordinary man in his early twenties, light, slightly mumbled, friendly voice, a student working a shift, relaxed and a bit distracted. Recorded like a real conversation at work, not a performance: everyday American speech, natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hi there. Coffee's fresh, I'll be right with you. Sit, uh, sit wherever you like."
+ },
+ {
+  "id": "stop_store_pawn",
+  "who": "Southside Cash & Pawn, pawn broker",
+  "voice": "Ordinary man around sixty-five, thin, slightly nasal New York voice. Slow, sceptical, looking at you over his glasses. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "stop_wash_bayfront",
+  "who": "Salt-Spray Auto Wash, attendant",
+  "voice": "Ordinary young man around twenty, bright, easy tenor voice, soft Florida accent. Cheerful, calling over running water but not shouting. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."
+ },
+ {
+  "id": "cop1_dispatcher",
+  "who": "Police dispatcher (radio)",
+  "voice": "Woman about 55, low smoky voice, slow Tennessee accent. Dry and unhurried, has heard everything twice. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "All units, suspect fleeing in Downtown. Light 'em up!"
+ },
+ {
+  "id": "cop1_dispatcher_b",
+  "who": "Police dispatcher, second voice",
+  "voice": "Woman about 35, bright, higher, crisp voice, Dublin Irish accent. Brisk and wide awake, words clipped short. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "All units, suspect fleeing in Downtown. Light 'em up!"
+ },
+ {
+  "id": "cop2_chase",
+  "who": "Chase cop (loudspeaker)",
+  "voice": "Big heavy man about 45, New Jersey accent, voice hoarse and rough from years of shouting. Furious, shouting at another car, words punched hard. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "Pull over, hotshot! Your bumper's about to meet my pushbar!"
+ },
+ {
+  "id": "cop2_chase_b",
+  "who": "Chase cop, second voice",
+  "voice": "Wiry man about 35, strong Glasgow Scottish accent, thin sharp voice that cracks when he shouts. Very fast, excited, half laughing. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "Pull over, hotshot! Your bumper's about to meet my pushbar!"
+ },
+ {
+  "id": "cop3_unit2",
+  "who": "Second car (radio)",
+  "voice": "Woman about 26, quick Boston accent, light nasal voice. Adrenaline high, competitive, out of breath while driving. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "I've got the cross lane! Pinching them at the intersection!"
+ },
+ {
+  "id": "cop3_unit2_b",
+  "who": "Second car, second voice",
+  "voice": "Man about 30, broad Australian accent, easy, open, medium voice. Loose and cheerful in the middle of a chase, enjoying himself. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "I've got the cross lane! Pinching them at the intersection!"
+ },
+ {
+  "id": "cop4_arrest",
+  "who": "Officer who arrests you",
+  "voice": "Man about 60, extremely deep and gravelly, slow Chicago accent. Quiet, bored, a little amused. Never raises his voice. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "End of the line, speed racer. Enjoy the ride downtown."
+ },
+ {
+  "id": "cop4_arrest_b",
+  "who": "Officer who arrests you, second voice",
+  "voice": "Woman about 42, South African accent, cool, smooth, low voice. Exact and icy polite, every word finished. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "End of the line, speed racer. Enjoy the ride downtown."
+ },
+ {
+  "id": "cop5_sergeant_b",
+  "who": "Desk sergeant, second voice",
+  "voice": "Man about 50, Indian accent, soft, rounded, medium-low voice. Very dry humour, measured, unimpressed by everyone. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "Pay up, and stay out of trouble. Don't make me see you back here tonight."
+ },
+ {
+  "id": "speed_shop_apex",
+  "who": "Harbor speed shop, mechanic",
+  "voice": "Ordinary heavy-set man around fifty, thick, low, rough voice from years of smoking, Boston working-class accent. Blunt but not unfriendly. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "stop_gas_dockside",
+  "who": "Dockworker Diesel & Gas, cashier",
+  "voice": "Ordinary woman around fifty-five, deep, gravelly voice, plain and direct. Knows all the dock workers by name, half a laugh in her voice. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "speed_shop_kurogane",
+  "who": "Neon Strip drift shop, tuner",
+  "voice": "Ordinary young woman around twenty-four, light, quick, clear voice, California accent. Keen, thinks out loud, a little too fast. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "stop_gas_bridgeview",
+  "who": "Bridgeview River Gas, cashier",
+  "voice": "Ordinary man around thirty, soft, warm, medium voice, light Indian American accent. Patient and polite at the start of a shift. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "stop_wash_parkway",
+  "who": "Parkway Foam & Shine, attendant",
+  "voice": "Ordinary woman around thirty-five, full, warm, medium-low voice, light Puerto Rican accent. Upbeat and practical, waving cars in. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."
+ },
+ {
+  "id": "stop_gas_northgate",
+  "who": "Northgate Fuel & Mart, cashier",
+  "voice": "Ordinary woman around twenty-two, high, flat, sleepy voice. Bored, scrolling her phone, stretching out her words. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "stop_store_surf",
+  "who": "Tidewater QuickStop, clerk",
+  "voice": "Ordinary man around twenty-eight, relaxed, slightly hoarse medium voice, beach-town drawl. Slow and friendly, just in from the water. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "stop_gas_eastgate",
+  "who": "Eastgate Highway Fuel, cashier",
+  "voice": "Ordinary man around seventy, soft, shaky, kind old voice, Georgia accent. Glad of the company, takes his time. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "stop_pit_tarmac",
+  "who": "Runway Approach Pit Stop, mechanic",
+  "voice": "Ordinary man around forty-five, dry, clipped, medium voice, Midwestern accent. Former air force mechanic, brisk and exact. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "speed_shop_veloce",
+  "who": "Estates supercar shop, mechanic",
+  "voice": "Ordinary man around fifty-five, smooth, medium-low voice, light Italian accent after thirty years in America. Careful, proud of his work. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "speed_shop_outlaws",
+  "who": "Airfield race shop, mechanic",
+  "voice": "Ordinary woman around forty, strong, low, slightly rough voice, Texas accent. Loud from working around engines, grinning. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "stop_pit_foothill",
+  "who": "Summit Foothill Pit Stop, mechanic",
+  "voice": "Ordinary man around sixty, quiet, husky, slow voice, Appalachian mountain accent. Few words, long pauses. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "stop_pit_bluffs",
+  "who": "East Bluff Rest & Repair, mechanic",
+  "voice": "Ordinary young man around twenty-three, deep voice for his age, mumbling a little, Chicago accent. Shy, new at the job. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."
+ },
+ {
+  "id": "stop_gas_lookout",
+  "who": "Highlands Overlook Gas, cashier",
+  "voice": "Ordinary woman around sixty-eight, light, thin, lively old voice, Minnesota accent. Chatty, treats everyone like a neighbour. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "stop_store_westgate",
+  "who": "Westgate Liquor & Lotto, clerk",
+  "voice": "Ordinary man around thirty-eight, rich, deep, calm voice, Black American from Atlanta. Easygoing, dry sense of humour. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."
+ },
+ {
+  "id": "stop_wash_canyon",
+  "who": "Canyon Dust Jet Wash, attendant",
+  "voice": "Ordinary woman around forty-eight, dry, sun-worn, medium voice, Arizona accent. Unbothered, says it the same way fifty times a day. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."
+ },
+ {
+  "id": "host_honey_b",
+  "who": "Honey B",
+  "voice": "Woman about 40, warm silky Georgia accent, smiling, relaxed late-morning radio host, close to the microphone.",
+  "line": "Mornin', baby! Honey B back on one oh seven nine. Y'all pour some coffee and ride with me."
+ },
+ {
+  "id": "host_zonk",
+  "who": "DJ Zonk",
+  "voice": "Man about 24, light airy high voice, spaced out and amazed by everything, long vowels, giggles at himself, California surfer drawl.",
+  "line": "Yo, wait, is my mic on? Bro, I can literally hear the color purple right now."
+ },
+ {
+  "id": "host_rex",
+  "who": "Rex Calder",
+  "voice": "Man about 52, shredded raspy voice, paranoid talk-radio host, starts low and climbs to shouting, breathless outrage, original character.",
+  "line": "Wake up, sheep! I have the Harbor Freight documents right here, and the mayor is terrified!"
+ },
+ {
+  "id": "host_axel",
+  "who": "Axel Vance",
+  "voice": "Man about 48, thick gravel biker voice, loud, grinning, growls the ends of words, rock radio energy.",
+  "line": "Crank it past eleven, maniacs! The only station loud enough to drown out a siren!"
+ },
+ {
+  "id": "host_boone",
+  "who": "Boone Walker",
+  "voice": "Man about 65, very deep, slow Texas drawl, dry humour, sounds like a long night on a porch.",
+  "line": "Good country, cold coffee, and zero sympathy for speed traps."
+ },
+ {
+  "id": "host_paco",
+  "who": "Don Paco",
+  "voice": "Man about 58, booming joyful Dominican accent in English, theatrical party host, rolls his Rs, laughs easily, original character.",
+  "line": "Buenas noches, mi gente! From classic bachata to heavy bass, we are partying all over Neon City!"
+ },
+ {
+  "id": "host_judah",
+  "who": "Ras Judah",
+  "voice": "Man about 60, deep calm Jamaican accent, slow and musical, wise and warm, long pauses.",
+  "line": "Easy now, mi bredren. Turn down the stress, turn up the bassline."
+ },
+ {
+  "id": "job_contact",
+  "who": "Cargo contact",
+  "voice": "Man about 35, low fast whisper, Miami accent, looks over his shoulder, impatient.",
+  "line": "Get it there in one piece. Cops are watching this one."
+ }
+]

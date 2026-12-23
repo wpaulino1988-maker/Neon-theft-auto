@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 6, 2026-12-23 08:25Z (D3 and D4 added, two more wall pictures, one manhole changed; Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
+Lead dev's file. Version 7, 2026-12-23 08:40Z (SND-A sounds, V1 voices, D5 streets added; new order. Will said "Yes, take new jobs" at 2:35 AM his time). In the repo as docs/PC_JOBS.md; the newest one is always on main. For the PC agent (P3 is for the session "Game quality with DX12 fix"), in this order. Each job stands on its own.
 Jobs P1 to P5 only look and measure, so they may run before Will approves the plan. The build jobs (B1 on) are added when the three helpers' lists are checked, and none of them starts before his yes.
 
 ## House rules for every job
@@ -36,11 +36,20 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 | D2 | DX12 session | Two quick tests: walkers, and what freezes the chase | timed | no |
 | D4 | DX12 session | What the walls' and ground's three-way picture reading costs | about 10 min, timed | no |
 | D3 | DX12 session | The light traffic cars: speed with and without, and pictures side by side | about 20 min, timed, after A1 | no |
+| D5 | DX12 session | The new streets: speed with and without, and pictures in the real game | about 25 min, timed | no |
+| SND-A | PC agent | Fetch about 220 free recordings | download only, no game | no |
+| V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
 | A1 | PC agent | Light traffic versions of Will's own cars, made with Blender into a separate folder | about 8 min, not timed | no |
 | A2 | PC agent | Free ground pictures from ambientCG and Poly Haven | download only | no |
 | A3 | PC agent | Free wall pictures from the same two sites | download only | no |
 
-Order: the DX12 session first times sky reflections, glow, sharpening and edge smoothing one at a time, then D4, D3 (once A1 is done), D1, D2. The PC agent does P5, the backup of Will's 38 models, then A1, A2, A3.
+**Order.** One line at a time from the top; skip a line whose turn hasn't come and come back to it.
+1. DX12 session: finish timing sky reflections, glow, sharpening and edge smoothing.
+2. PC agent: the backup of Will's 38 models, then SND-A, then A1 (8 minutes). A2 and A3 only download, so they may run beside anything that isn't timed.
+3. DX12 session: D5 (streets), then D4, then D3.
+4. PC agent: V1. It takes hours, so write `BUSY` again every 30 minutes. When the DX12 session has a timed job waiting, stop V1 after the line it's speaking, write `FREE`, and start it again after: it goes on where it stopped.
+5. DX12 session: D1, D2 in between.
+If something in lines 1 to 3 is stuck for more than 20 minutes, V1 goes first.
 
 ### D1. What each car costs (DX12 session)
 
@@ -80,6 +89,38 @@ Proof: graphics ms with and without, both runs. This is the most Task 1.3 could 
 4. `$env:LC_OUT='C:\Dev\nta-look\D3'; & $env:GODOT --windowed --path C:\Dev\nta-before-1cc1280 res://tests/light_car_picture.tscn`, then once more with `$env:LC_NIGHT='1'` and another folder.
 
 Proof: the `FPS_GATE` lines with and without, the `LIGHT_CAR_PICTURE` lines, and the pictures copied to `Neon-theft-auto-reviews\D3\`. The copies' looks are still being improved, so judge only speed.
+
+### D5. The new streets: speed and pictures (DX12 session)
+
+Two patches are ready: S1 (ground that is as bright as real ground, shade you can see into, street lamps from about 5:45 PM) and S3 (walls and pavements that read each picture once, not three times; meant to look the same and save graphics time).
+
+1. In the throwaway copy: take `docs/superpowers/patches/S1-ground-tone.patch` and `S3-surface-box.patch` out of `origin/main` into `C:\Dev\nta-look\`, then `git apply --3way` S1 first, S3 second. If one doesn't fit, say which file and go on with D4.
+2. Speed, Medium, 1080p, calm and chase: with S1 only, then with S1 and S3, in turn, twice each. Graphics card ms Downtown is the number that counts.
+3. Pictures with both, the same sets as P2: `look_review` demo set on Medium, standard set on Medium, and the wet set. Folder `C:\Dev\nta-look\D5\`, copies as `.jpg` to `Neon-theft-auto-reviews\D5\`. These are what Will looks at in the morning, so they matter most: do them even if the timings are late.
+
+Proof: the `FPS_GATE` lines and the picture folders. Report anything that is still nearly black at midday (the PC agent found the coast buildings nearly black).
+
+### SND-A. Fetch the free recordings (PC agent)
+
+About 220 small files, 200 MB. No account, nothing to install, never the game folder. Not timed, so it may run beside other work that isn't timed.
+
+1. Take `tools/sounds/get_sounds.ps1` and `tools/sounds/sound_sources.tsv` out of `origin/main` into `C:\Dev\nta-look\sounds\`.
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\nta-look\sounds\get_sounds.ps1`
+3. If it stops halfway, run the same line again: it skips what it has. If a site refuses, the script leaves that site alone; do the same.
+
+It reads each page's licence before downloading and skips the file if the licence changed. Proof: the last line says `SOUNDS: 21x here, x missing`, and `Neon-theft-auto-reviews\audio\` holds `sounds_01.zip` onward and `report.txt`. S132 and S137 have no free copy and are listed as missing.
+
+### V1. The new voices (PC agent)
+
+Will said yes to this at 3:27 AM: Python 3.12 through uv, `qwen-tts` and `soundfile` in their own folder, and one voice model, about 5.5 GB in all. Nothing beyond that. The tool's second model (about 4.5 GB more) is **not** covered.
+
+1. Make `C:\Dev\nta-voice-lab`. Check 12 GB free on C:. Take `tools/voice_lab/voice_lab.py` and `tools/voice_lab/cast.json` out of `origin/main` into it. Take `cast.json` again each time you start: characters may be added.
+2. `uv venv --python 3.12 C:\Dev\nta-voice-lab\.venv`, then `uv pip install --python C:\Dev\nta-voice-lab\.venv\Scripts\python.exe qwen-tts soundfile`.
+3. `$env:HF_HOME='C:\Dev\nta-voice-lab\models'`, then run `voice_lab.py cast.json C:\Dev\nta-look\V1` with that python.
+4. It speaks every character once, then a second take of each, and stops by itself if the first line takes more than 12 minutes. It skips lines it has already made.
+5. Copy `V1_all.zip` (small, holds everything so far) to `Neon-theft-auto-reviews\V1\` after the first take, whenever you stop it, and at the end. The wav files too, at the end.
+
+Proof: the number of wav files and `times.tsv`.
 
 ### A1. Light versions of Will's own cars (PC agent)
 
