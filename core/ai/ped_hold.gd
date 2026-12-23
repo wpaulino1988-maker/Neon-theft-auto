@@ -188,7 +188,7 @@ func _arm(body: Node3D, side: int, pose: StringName, item: Node3D, dt: float) ->
 	if _pose[side] != pose:
 		if _pose[side] == &"" and _release[side] <= 0.0:
 			_now[side] = arm.shown()
-		arm.curl(float(HumanArm.POSES[pose]["curl"]) if pose != &"" else 0.0)
+		arm.curl(float(HumanArm.POSES[pose]["curl"]) if pose != &"" else arm.relaxed)
 		_pose[side] = pose
 		_grip[side] = arm.grip(pose) if pose != &"" else Transform3D.IDENTITY
 	var goal: Array

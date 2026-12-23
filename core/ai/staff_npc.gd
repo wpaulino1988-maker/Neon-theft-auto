@@ -9,6 +9,7 @@ const VISIBILITY_END := 60.0
 const FULL_ANIM_DIST := 15.0
 
 var role: StringName = &""
+var model_kind := "" # the body in use
 var post_yaw := 0.0
 var _visual: Node3D = null
 var _phase := 0.0
@@ -34,11 +35,12 @@ func setup(p_role: StringName, look: Dictionary) -> void:
 		add_child(rod)
 		rod.top_level = true
 	elif prop == "wrench" and _visual != null:
-		StaffProps.attach_to_hand(_visual, str(look.get("kind", "ubc")), StaffProps.wrench())
+		StaffProps.attach_to_hand(_visual, model_kind, StaffProps.wrench())
 
 
 func _build_visual(look: Dictionary) -> void:
-	var kind := str(look.get("kind", "ubc"))
+	var kind := PeopleCast.staff_kind(self, look)
+	model_kind = kind
 	var female := randf() < float(look.get("female_chance", 0.0))
 	var key := ("ubc_female" if female else "ubc_male") if kind == "ubc" else kind
 	# Art files are local to Will's PC; without them the staff member still works, unseen.
@@ -65,15 +67,16 @@ func _limit_draws(root: Node) -> void:
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
 			meshes.append(mi)
-			var vol := mi.mesh.get_aabb().get_volume() if mi.mesh != null else 0.0
+			var vol := mi.mesh.get_aabb().get_volume() if mi.mesh != null and mi.name != &"Far" else 0.0
 			if vol > best_vol:
 				best_vol = vol
 				best = mi
 		for c in n.get_children():
 			stack.append(c)
 	for mi in meshes:
-		mi.visibility_range_end = VISIBILITY_END
-		if mi != best:
+		if mi.visibility_range_end <= 0.0 or mi.visibility_range_end > VISIBILITY_END: # a near body ends sooner
+			mi.visibility_range_end = VISIBILITY_END
+		if mi != best and mi.name != &"Far":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

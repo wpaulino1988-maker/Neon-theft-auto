@@ -74,7 +74,7 @@ static func _send_cached(vm: VoiceNpcModule, speaker: Node3D, event: StringName)
 		"archetype": "ops_staff",
 		"npc_name": SPEAKER_NAME,
 		"shop_name": "",
-		"voice_id": "af_sarah" if speaker.get_instance_id() % 2 == 0 else "am_liam",
+		"voice_id": PeopleCast.voice_for(speaker, "af_sarah" if speaker.get_instance_id() % 2 == 0 else "am_liam"),
 		"district": district,
 		"wanted_stars": 0,
 		"in_vehicle": false,

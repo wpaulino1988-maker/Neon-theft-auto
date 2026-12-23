@@ -1,0 +1,53 @@
+{
+ "street_cop_1": {
+  "body": "Police_Male_06",
+  "head": "Male_Adult_12",
+  "uniform": true,
+  "girth": 0.022,
+  "height": 1.03
+ },
+ "street_cop_2": {
+  "body": "Pilot_Female_02",
+  "head": "Business_Female_01",
+  "uniform": true,
+  "girth": 0.013,
+  "height": 0.97
+ },
+ "street_cop_3": {
+  "body": "Pilot_Female_02",
+  "head": "Medical_Female_01",
+  "uniform": true,
+  "girth": 0,
+  "height": 1.0
+ },
+ "street_cop_4": {
+  "body": "Police_Male_06",
+  "head": "Business_Male_05",
+  "uniform": true,
+  "girth": 0,
+  "height": 1.0
+ },
+ "street_cop_5": {
+  "body": "Police_Male_06",
+  "head": "Male_Adult_03",
+  "uniform": true,
+  "girth": 0.006,
+  "height": 0.98,
+  "no_strands": true
+ },
+ "street_cop_6": {
+  "body": "Pilot_Female_02",
+  "head": "Female_Adult_02",
+  "uniform": true,
+  "girth": 0.007,
+  "height": 1.02
+ },
+ "desk_sergeant": {
+  "body": "Police_Male_06",
+  "head": "Police_Male_01",
+  "uniform": true,
+  "girth": 0.016,
+  "height": 0.97,
+  "no_cap": true
+ }
+}

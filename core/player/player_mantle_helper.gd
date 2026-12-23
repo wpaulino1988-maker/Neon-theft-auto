@@ -5,8 +5,10 @@ extends RefCounted
 var is_mantling: bool = false
 var _mantle_target: Vector3 = Vector3.ZERO
 var _mantle_t: float = 0.0
+var _from := Vector3.ZERO
+var _climb_s := 0.0 # above 0: a climb out of the water, which takes this long
 
-func try_start_mantle(player: CharacterBody3D, facing_yaw: float) -> bool:
+func try_start_mantle(player: CharacterBody3D, facing_yaw: float, climb_s := 0.0) -> bool:
 	var world_3d: World3D = player.get_world_3d()
 	if world_3d == null:
 		return false
@@ -30,6 +32,8 @@ func try_start_mantle(player: CharacterBody3D, facing_yaw: float) -> bool:
 		return false
 	_mantle_target = (top_hit["position"] as Vector3) + Vector3(0.0, 0.12, 0.0)
 	_mantle_t = 0.0
+	_from = player.global_position
+	_climb_s = climb_s
 	is_mantling = true
 	player.velocity = Vector3.ZERO
 	return true
@@ -37,9 +41,22 @@ func try_start_mantle(player: CharacterBody3D, facing_yaw: float) -> bool:
 func step(player: CharacterBody3D, dt: float) -> bool:
 	if not is_mantling:
 		return false
+	if _climb_s > 0.0: # up first, then over the edge, as the recorded climb goes
+		_mantle_t = minf(1.0, _mantle_t + dt / _climb_s)
+		var way := BodyMotion.climb_way(&"climb_out", _mantle_t)
+		player.global_position = Vector3(lerpf(_from.x, _mantle_target.x, way.x), lerpf(_from.y, _mantle_target.y, way.y), lerpf(_from.z, _mantle_target.z, way.x))
+		if _mantle_t >= 1.0:
+			player.global_position = _mantle_target
+			is_mantling = false
+		return is_mantling
 	_mantle_t += dt * 3.4
 	player.global_position = player.global_position.lerp(_mantle_target, minf(1.0, _mantle_t))
 	if _mantle_t >= 1.0:
 		player.global_position = _mantle_target
 		is_mantling = false
 	return is_mantling
+
+
+## 0 to 1 through a climb out of the water, below 0 when there is none.
+func climbed() -> float:
+	return _mantle_t if is_mantling and _climb_s > 0.0 else -1.0

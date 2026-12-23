@@ -14,7 +14,9 @@ const VOICE_NPC_GROUP := &"voice_npc_speakers"
 @export var human_kind: String = "nathan"
 @export var shirt_hex: int = 0x2a4d69
 
+var model_kind := "" # the body in use
 var _visual: Node3D = null
+var _phase := 0.0
 var _voice_player: AudioStreamPlayer3D = null
 
 func configure(p_role: String, p_name: String, p_shop: String, p_voice_id: String = "am_michael", p_kind: String = "nathan", p_shop_id: String = "") -> void:
@@ -62,9 +64,34 @@ func _step_aside() -> void:
 func _build_visual() -> void:
 	if _visual != null and is_instance_valid(_visual):
 		return
-	_visual = Human.build_model(human_kind, 0xe0b695, shirt_hex, 0x222630, 0x24180c, -1, false)
+	model_kind = human_kind
+	var person := str(PeopleCast.SHOPS.get(shop_id, ""))
+	if PeopleCast.is_here(person): # the shop's own clerk, once their body is in memory
+		while not PeopleCast.ready_to_show(person):
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+		model_kind = person
+	_visual = Human.build_model(model_kind, 0xe0b695, shirt_hex, 0x222630, 0x24180c, -1, false)
 	if _visual != null:
 		add_child(_visual)
+	if model_kind == person and _visual != null:
+		Human.prepare_pedestrian(_visual)
+	set_process(model_kind == person)
+
+
+## The new bodies breathe; the old stand-in is a statue.
+func _process(delta: float) -> void:
+	if _visual != null and visible:
+		_phase = fposmod(_phase + delta * StaffMotions.rate(StaffMotions.IDLE), TAU)
+		Human.animate_clip(_visual, StaffMotions.resolve_clip(StaffMotions.IDLE), _phase, delta)
+
+
+func _exit_tree() -> void:
+	if _visual != null and PeopleCast.streams(model_kind):
+		_visual.queue_free()
+		_visual = null
+		PeopleCast.let_go(model_kind)
 
 func _setup_voice_player() -> void:
 	if _voice_player != null and is_instance_valid(_voice_player):

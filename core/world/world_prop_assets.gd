@@ -391,7 +391,7 @@ const COASTAL_PROP_MAP := {
 	"city_bench_concrete": ["coastal", "Teak-bench", -PI * 0.5, {}, 40.0],
 	"streetlamp_modern": ["coastal", "Street-lamp", PI, {"LampHead": ["Luminaire | cast housing"], "LampLens": ["Lamp lens"]}, 50.0],
 	"beach_umbrella": ["coastal", "Beach-umbrella", 0.0, {"UmbrellaCanopy": ["UmbrellaCanopy"]}, 45.0],
-	"beach_lounger": ["coastal", "Lounger", 0.0, {}, 35.0],
+	"beach_lounger": ["coastal", "Lounger", 0.0, {}, 0.0], # people lie on them: never the 71-triangle far one, whose distance counts from the batch's middle
 	"lifeguard_tower": ["coastal", "Lifeguard-tower", 0.0, {}, 75.0],
 	"alpine_pine_tree": ["vegetation", "Alpine-pine", 0.0, {"Foliage": ["Alpine-pineFoliage"], "Trunk": ["Alpine-pineTrunk"]}, 45.0],
 	"urban_tree_broadleaf": ["vegetation", "Broadleaf-oak", 0.0, {"Foliage": ["Broadleaf-oakFoliage"], "Trunk": ["Broadleaf-oakTrunk"]}, 45.0],

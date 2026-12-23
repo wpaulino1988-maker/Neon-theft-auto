@@ -1,0 +1,115 @@
+{
+ "swim_man_1": {
+  "body": "Sports_Male_01",
+  "head": "Male_Adult_12",
+  "wear": "shorts",
+  "cloth": "teal",
+  "open_neck": true
+ },
+ "swim_man_2": {
+  "body": "Sports_Male_01",
+  "head": "Business_Male_05",
+  "wear": "shorts",
+  "cloth": "coral",
+  "girth": 0.006,
+  "open_neck": true
+ },
+ "swim_man_3": {
+  "body": "Sports_Male_01",
+  "head": "Male_Adult_17",
+  "wear": "shorts",
+  "cloth": "navy",
+  "open_neck": true
+ },
+ "swim_man_4": {
+  "body": "Sports_Male_01",
+  "wear": "shorts",
+  "cloth": "palm",
+  "girth": 0.01,
+  "head": "Sports_Male_03",
+  "open_neck": true
+ },
+ "swim_man_5": {
+  "body": "Sports_Male_01",
+  "head": "Male_Adult_04",
+  "wear": "shorts",
+  "cloth": "yellow",
+  "open_neck": true
+ },
+ "swim_woman_1": {
+  "body": "Sports_Female_01",
+  "head": "Business_Female_01",
+  "wear": "one_piece",
+  "cloth": "coral",
+  "open_neck": true
+ },
+ "swim_woman_2": {
+  "body": "Sports_Female_01",
+  "head": "Female_Party_02",
+  "wear": "one_piece",
+  "cloth": "teal",
+  "open_neck": true
+ },
+ "swim_woman_3": {
+  "body": "Sports_Female_01",
+  "head": "Female_Adult_03",
+  "wear": "one_piece",
+  "cloth": "navy",
+  "open_neck": true
+ },
+ "swim_woman_4": {
+  "body": "Sports_Female_01",
+  "wear": "one_piece",
+  "cloth": "palm",
+  "height": 0.98,
+  "head": "Female_Adult_12",
+  "open_neck": true
+ },
+ "swim_woman_5": {
+  "body": "Sports_Female_01",
+  "head": "Female_Adult_11",
+  "wear": "one_piece",
+  "cloth": "yellow",
+  "girth": 0.006,
+  "open_neck": true
+ },
+ "lifeguard_woman": {
+  "body": "Sports_Female_01",
+  "head": "Medical_Female_01",
+  "wear": "one_piece",
+  "cloth": "guard",
+  "open_neck": true
+ },
+ "lifeguard_man": {
+  "body": "Sports_Male_04",
+  "head": "Male_Adult_12",
+  "wear": "guard",
+  "open_neck": true
+ },
+ "beach_tank_man": {
+  "body": "Sports_Male_04",
+  "head": "Male_Adult_16",
+  "wear": "guard",
+  "cloth": "palm",
+  "open_neck": true
+ },
+ "swim_man_6": {
+  "body": "Sports_Male_01",
+  "head": "Male_Adult_03",
+  "no_strands": true,
+  "wear": "shorts",
+  "cloth": "navy",
+  "girth": 0.016,
+  "height": 0.98,
+  "open_neck": true
+ },
+ "swim_woman_6": {
+  "body": "Sports_Female_01",
+  "head": "Female_Adult_02",
+  "wear": "one_piece",
+  "cloth": "teal",
+  "girth": 0.012,
+  "height": 0.97,
+  "open_neck": true
+ }
+}

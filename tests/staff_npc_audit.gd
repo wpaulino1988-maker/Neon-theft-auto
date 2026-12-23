@@ -7,7 +7,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const JobDirectorScript := preload("res://modules/jobs/job_director.gd")
-const EXPECTED_CHECKS := 30
+const EXPECTED_CHECKS := 34
 
 var _failures := 0
 var _checks := 0
@@ -49,6 +49,7 @@ func _ready() -> void:
 
 	_audit_post_counts()
 	_audit_post_placement()
+	_audit_people()
 	await _audit_streaming()
 	await _audit_witnesses()
 	await _audit_cargo_lines()
@@ -97,6 +98,39 @@ func _audit_post_counts() -> void:
 	_check(_count(StaffManager.ROLE_OFFICER) == 2, "two officers outside the precinct (got %d)" % _count(StaffManager.ROLE_OFFICER))
 	_check(clerk_places == 11 and _count(StaffManager.ROLE_CLERK) == clerk_places,
 		"one counter clerk per diner, market, gas station and store (%d clerks, %d places)" % [_count(StaffManager.ROLE_CLERK), clerk_places])
+
+
+## Every shop its own person, and nobody twice side by side (tests/shop_people_audit has the rest).
+func _audit_people() -> void:
+	var by_shop := {}
+	var doubled: Array[String] = []
+	var nobody: Array[String] = []
+	for p: Dictionary in _staff.posts:
+		var who := str(p.get("who", ""))
+		if p["role"] in [StaffManager.ROLE_CLERK, StaffManager.ROLE_MECHANIC]:
+			if who == "":
+				nobody.append(str(p["place"]))
+			elif by_shop.has(who):
+				doubled.append("%s at %s and %s" % [who, p["place"], by_shop[who]])
+			by_shop[who] = p["place"]
+	_check(nobody.is_empty(), "every shop has its own person, not yet: %s" % ", ".join(nobody))
+	_check(doubled.is_empty(), "no two shops share a person: %s" % ", ".join(doubled))
+	var twins: Array[String] = []
+	var most := 0
+	var where := ""
+	for p: Dictionary in _staff.posts:
+		var near := {}
+		for q: Dictionary in _staff.posts:
+			if PeopleCast.streams(str(q.get("who", ""))) and (p["pos"] as Vector3).distance_to(q["pos"]) < StaffManager.LET_GO_M:
+				near[q["who"]] = true
+			if p != q and q["role"] != StaffManager.ROLE_CARGO and str(p.get("who", "")) != "" and p.get("who") == q.get("who") and (p["pos"] as Vector3).distance_to(q["pos"]) < 40.0:
+				twins.append("%s at %s" % [p["who"], p["place"]])
+		if near.size() > most:
+			most = near.size()
+			where = str(p["place"])
+	_check(twins.is_empty(), "nobody stands beside their own double: %s" % ", ".join(twins))
+	_check(most <= 8, "at most eight workers are in memory at one place (%d at %s)" % [most, where])
+	print("  workers in memory at once: at most %d (%s)" % [most, where])
 
 
 func _audit_post_placement() -> void:
@@ -150,6 +184,12 @@ func _wait(seconds: float) -> void:
 	while t < seconds:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+	# Somebody still being read from disk: here frames fly by faster than a disk reads.
+	var until := Time.get_ticks_msec() + 20000
+	while PeopleCast.reading() and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		if not PeopleCast.reading():
+			await _wait(StaffManager.STREAM_INTERVAL + 0.1)
 
 
 func _audit_streaming() -> void:
@@ -168,7 +208,8 @@ func _audit_streaming() -> void:
 	_pawn.global_position = (post["pos"] as Vector3) + Vector3(4.0, 0.0, 0.0)
 	await _wait(1.2)
 	var again: Node3D = post.get("npc") as Node3D
-	_check(again != null and again.get_instance_id() == first_id, "coming back should reuse the pooled clerk, not build a new one")
+	var same_person := again is StaffNPC and PeopleCast.streams((again as StaffNPC).model_kind) and (again as StaffNPC).model_kind == str(post.get("who", ""))
+	_check(again != null and (again.get_instance_id() == first_id or same_person), "coming back should meet the same clerk again, not a new one")
 
 
 func _audit_witnesses() -> void:

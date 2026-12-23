@@ -32,8 +32,13 @@ camera_rig_audit	area	cars camera	The chase camera
 movement_audit	area	foot cars people	Walking, all five vehicles, cars hitting people
 interact_button_audit	area	foot city	One press does what you stand at: the counter for a customer, the robbery only at the till
 locomotion_audit	area	foot people	Your walk: feet on kerbs and slopes, no sliding
+swim_audit	area	foot sea people	Your swimming: strokes, treading water, dive, wading, climbing out
+beach_life_audit	area	people sea	People at the beach: who does what by hour and weather, catch, swimmers, up and run, back to the pool
 crouch_pose_audit	area	foot	Crouching looks like crouching
 people_look_audit	area	people	Walkers settle into a pose, beachwear stays at the beach
+people_cast_audit	area	people police voice	Six different street cops in one uniform, who walks where, loaded before you play (needs the real art)
+shop_people_audit	area	people city voice	Every shop has its own person, fetched when you come near and let go when you leave (needs the real art)
+player_clothes_audit	area	people foot	Your jacket, shirt and shoes wear our own marks, and nothing else about you changed
 ped_hold_audit	area	people	Phone, umbrella and bench seat fit every body
 pedestrian_bark_audit	area	people voice	People speak only under your voice rules
 pedestrian_crossing_audit	area	people traffic	Crossings: cars stop, people wait for green

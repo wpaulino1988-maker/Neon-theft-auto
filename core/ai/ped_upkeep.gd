@@ -139,7 +139,12 @@ static func _dry(p: PedestrianAgent, q: Vector3) -> bool:
 	if hit.is_empty():
 		return false
 	var top := (hit["position"] as Vector3).y
-	return top >= DRY_CLAMP_Y and top > WorldRegistry.get_water_level_at(Vector3(q.x, top, q.z))
+	# On the low beach by the water nothing near is above the line: there, any way that doesn't go
+	# down will do, and whoever is wading goes where it gets shallower.
+	var own := p.global_position.y
+	if own < 0.1:
+		return top > own + 0.02
+	return top >= minf(DRY_CLAMP_Y, own - 0.03) and top > WorldRegistry.get_water_level_at(Vector3(q.x, top, q.z))
 
 
 ## A car stopped on (or across) the crosswalk the walker wants.

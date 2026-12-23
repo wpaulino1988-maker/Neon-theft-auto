@@ -11,6 +11,9 @@ const SCENE_PATHS := {
 	"nathan": "res://assets/characters/nathan/scene.gltf",
 	"peter": "res://assets/characters/peter/scene.gltf",
 }
+## The same man with our own patch, pins, seal and shirt print where a film hero's marks were (Will, Dec 23:
+## real names on models get covered up). Empty this list and he wears the first clothes again: both files stay.
+const OWN_SCENES := {"peter": "res://assets/characters/peter/scene_own.gltf"}
 const MODELS := {
 	"ubc": {"height_scale": 1.05, "face_offset": 0.0, "clothed": false, "bones": {"thigh_l": "thigh_l", "thigh_r": "thigh_r", "upperarm_l": "upperarm_l", "upperarm_r": "upperarm_r", "hand_r": "hand_r"}, "joints": ["calf_l", "calf_r", "lowerarm_l", "lowerarm_r"]},
 	"vip_suit": {"height_scale": 0.576, "face_offset": 0.0, "clothed": true, "bones": {"thigh_l": "leftupleg", "thigh_r": "rightupleg", "upperarm_l": "leftarm", "upperarm_r": "rightarm", "hand_r": "righthand"}, "joints": ["leftleg", "rightleg", "leftforearm", "rightforearm"]},
@@ -32,18 +35,23 @@ static var _tint_mat_cache: Dictionary = {}
 static var _ARM_DOWN_CACHE: Dictionary = {}
 
 static func _get_lazy_scene(kind: String) -> PackedScene:
+	if PeopleCast.knows(kind):
+		return PeopleCast.scene(kind)
 	if not SCENE_PATHS.has(kind):
 		return null
 	if not _scene_cache.has(kind):
-		var path: String = SCENE_PATHS[kind]
-		_scene_cache[kind] = load(path) if ResourceLoader.exists(path) else null
+		var scene: PackedScene = null
+		for path: String in [str(OWN_SCENES.get(kind, "")), str(SCENE_PATHS[kind])]:
+			if scene == null and path != "" and ResourceLoader.exists(path):
+				scene = load(path) as PackedScene
+		_scene_cache[kind] = scene
 	return _scene_cache[kind]
 
 static func build(skin: int, shirt: int, pants := 0x2a2a3a, hair := 0x2a1a08, hat := -1, female := false) -> Node3D:
 	return build_model(DEFAULT_KIND, skin, shirt, pants, hair, hat, female)
 
 static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3a, hair := 0x2a1a08, hat := -1, female := false) -> Node3D:
-	var cfg: Dictionary = MODELS.get(kind, MODELS[DEFAULT_KIND])
+	var cfg: Dictionary = PeopleCast.RIG if PeopleCast.knows(kind) else MODELS.get(kind, MODELS[DEFAULT_KIND])
 	var g := Node3D.new()
 	var scene_key := ("ubc_female" if female else "ubc_male") if kind == "ubc" else kind
 	var lazy_scene: PackedScene = _get_lazy_scene(scene_key)
@@ -89,6 +97,8 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
 			var measured := _measure_arm_down(sk, bonemap, _skel_to_model_basis(sk, g))
 			if kind == "peter":
 				measured -= 0.14
+			elif PeopleCast.knows(kind):
+				measured -= PeopleCast.arms_out(kind)
 			_ARM_DOWN_CACHE[kind] = measured
 		g.set_meta("skel", sk)
 		g.set_meta("bonemap", bonemap)
@@ -136,6 +146,10 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
 		"headG": _marker(g, Vector3(0.0, 1.6, 0.0)),
 	})
 	g.set_meta("model_kind", kind)
+	if PeopleCast.knows(kind):
+		PeopleCast.set_detail(g)
+		HumanArm.of(g, 0)
+		HumanArm.of(g, 1)
 	return g
 
 static func _marker(parent: Node3D, pos: Vector3) -> Node3D:

@@ -49,6 +49,7 @@ var _flee_timer := 0.0
 var _flee_from := Vector3.ZERO
 var _visual: Node3D = null
 var _primary_shadow_mesh: MeshInstance3D = null
+var _far_shadow_mesh: MeshInstance3D = null # the far body of the new people, where the near one ends
 var _shadow_enabled: bool = true
 var _col: CollisionShape3D = null
 var _anim_tick := 0
@@ -99,6 +100,7 @@ var crossings_done := 0 # tests read this
 ## Who this walker is today (RoutinePlanner role) and what they are doing.
 var role: StringName = &"commuter"
 var _activity: PedActivity = null
+var _beach: BeachActivity = null # lying in the sun, swimming, a game of catch: it has the body
 var _dog: PedDog = null
 ## Task 3: what this walker remembers of a threat, and how they tend to react.
 var memory := PedMemory.new()
@@ -139,8 +141,10 @@ func _ready() -> void:
 	var pants_hex: int = 0x0f172a if not is_civilian else 0x1f2937
 	var hat_hex: int = 0x0f172a if not is_civilian else -1
 	var chosen_kind: String = model_kind_override
+	if not is_civilian:
+		add_to_group(PeopleCast.GROUP_COPS)
 	if chosen_kind == "":
-		chosen_kind = Human.GUARD_KIND if not is_civilian else Human.CIVILIAN_KINDS[randi() % Human.CIVILIAN_KINDS.size()]
+		chosen_kind = PeopleCast.cop_for(self, "") if not is_civilian else Human.CIVILIAN_KINDS[randi() % Human.CIVILIAN_KINDS.size()]
 	_female = female
 	_build_visual(chosen_kind, skins[randi() % skins.size()], shirt_hex, pants_hex, hat_hex)
 
@@ -151,11 +155,13 @@ func _ready() -> void:
 
 func _build_visual(kind: String, skin: int, shirt_hex: int, pants_hex: int, hat_hex: int) -> void:
 	model_kind = kind
+	if PeopleCast.knows(kind):
+		_female = PeopleCast.is_woman(kind)
 	_visual = Human.build_model(kind, skin, shirt_hex, pants_hex, 0x2a1a08, hat_hex, _female)
 	if _visual == null:
 		return # the model files are missing (the cloud copy has no art)
 	Human.prepare_pedestrian(_visual)
-	_formal_walk = kind == "vip_suit"
+	_formal_walk = kind == "vip_suit" or PeopleCast.walks_formally(kind)
 	add_child(_visual)
 	_apply_npc_shadow_hierarchy(_visual)
 	_rest_settled = false
@@ -164,7 +170,7 @@ func _build_visual(kind: String, skin: int, shirt_hex: int, pants_hex: int, hat_
 ## Swaps the body model for one that suits the district (a pooled walker keeps its body
 ## between spawns, so the beach look would otherwise follow it downtown).
 func use_model(kind: String) -> void:
-	if kind == model_kind or not is_civilian or _visual == null:
+	if kind == model_kind or _visual == null:
 		return
 	remove_child(_visual)
 	_visual.queue_free()
@@ -176,6 +182,7 @@ func use_model(kind: String) -> void:
 
 func _apply_npc_shadow_hierarchy(root: Node) -> void:
 	_primary_shadow_mesh = null
+	_far_shadow_mesh = null
 	if root == null:
 		return
 	var meshes: Array[MeshInstance3D] = []
@@ -186,6 +193,9 @@ func _apply_npc_shadow_hierarchy(root: Node) -> void:
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
 			meshes.append(mi)
+			if mi.name == &"Far":
+				_far_shadow_mesh = mi
+				continue
 			var vol: float = mi.mesh.get_aabb().get_volume() if mi.mesh != null else 0.0
 			if vol > best_vol:
 				best_vol = vol
@@ -194,7 +204,7 @@ func _apply_npc_shadow_hierarchy(root: Node) -> void:
 			stack.append(c)
 	# Secondary sub-meshes (eyes, teeth, glasses, hair, shoes) never cast shadows on NPCs
 	for mi in meshes:
-		if mi == _primary_shadow_mesh:
+		if mi == _primary_shadow_mesh or mi == _far_shadow_mesh:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadow_enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -204,8 +214,9 @@ func set_primary_shadow_enabled(enabled: bool) -> void:
 	if _shadow_enabled == enabled:
 		return
 	_shadow_enabled = enabled
-	if _primary_shadow_mesh != null and is_instance_valid(_primary_shadow_mesh):
-		_primary_shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for mi: MeshInstance3D in [_primary_shadow_mesh, _far_shadow_mesh]:
+		if mi != null and is_instance_valid(mi):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func set_ai_lod(tier: int) -> void:
@@ -232,6 +243,8 @@ func set_ai_lod(tier: int) -> void:
 
 
 func reset_pooled_state() -> void:
+	if _beach != null:
+		_beach.drop(self)
 	_end_crossing()
 	_end_activity()
 	# Recycled while calling: the call still goes through (driving off must not cancel it).
@@ -296,6 +309,8 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	reset_pooled_state()
 	hp = max_hp
 	is_civilian = civilian
+	if not is_civilian:
+		use_model(PeopleCast.cop_for(self, model_kind))
 	global_position = spawn_pos
 	_home = spawn_pos
 	_phase = fposmod(spawn_pos.x + spawn_pos.z, TAU)
@@ -336,6 +351,8 @@ func stop_call() -> void:
 
 
 func _end_activity() -> void:
+	if _beach != null:
+		_beach.disturb(self)
 	if _activity != null:
 		_activity.finish(self)
 	_activity = null
@@ -827,6 +844,8 @@ func _physics_process(delta: float) -> void:
 	if _ai_lod == 0 and _col != null and _col.disabled:
 		return
 	_anim_elapsed_total += delta
+	if _beach != null and _beach.run(self, delta):
+		return
 
 	if _ai_lod == 1:
 		_lod_accum += delta

@@ -710,7 +710,7 @@ func _start_dialogue(npc: Node3D) -> void:
 		_active_name = "NCPD Officer"
 		_active_shop = ""
 		_active_shop_id = ""
-		_active_voice_id = "am_adam"
+		_active_voice_id = PeopleCast.voice_for(npc, "am_adam")
 		_max_patience = 3
 		_patience = 3
 		_set_police_bust_paused(sidecar_ready)

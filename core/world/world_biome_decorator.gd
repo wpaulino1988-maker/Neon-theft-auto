@@ -90,6 +90,8 @@ var _cand_energy := PackedFloat32Array()
 var _cand_rev: int = -1
 var _cand_age: float = 0.0
 const SEED_SUPPRESS_RADIUS := 40.0 # drop a synthetic seed when a real pole is this close
+const SEATED := {"beach_lounger": 0.02, "beach_umbrella": 0.08} # beach things that follow the drawn sand, and how deep they stand in it
+var _seated: Array[Dictionary] = []
 var _terrain: IslandTerrain3D = null
 var _world_ref: Node = null
 var _atmo_ref: Node = null
@@ -125,6 +127,10 @@ func _sample_y(x: float, z: float) -> float:
 	if _terrain != null:
 		return _terrain.sample_height(x, z)
 	return 1.5
+
+## Where the drawn sand is, for things that would show a gap under them.
+func _drawn_y(x: float, z: float) -> float:
+	return _terrain.drawn_height(x, z) if _terrain != null else _sample_y(x, z)
 
 func _is_slope_flat(x: float, z: float, min_ny: float = 0.80) -> bool:
 	var hl := _sample_y(x - 1.5, z)
@@ -204,6 +210,7 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 	# Dropped here, not where spots are picked, so every other plant keeps its place.
 	if _on_roadside_lot(world_tf.origin.x, world_tf.origin.z, 2.0):
 		return
+	BeachLife.note(asset_name, world_tf)
 	var eff_cull := cull_dist
 	if _low_quality:
 		if LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name):
@@ -239,15 +246,38 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 		var near_d := float(sm.get("near_dist", 0.0))
 		var far_m: Mesh = sm.get("far_mesh", null) as Mesh
 		if near_d > 0.01 and far_m != null and near_d < eff_cull:
-			_push_bucket(cell, cell_sz, mesh, mat, near_d, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0)
+			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, mesh, mat, near_d, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0))
 			var far_mat: Material = _get_boulder_mat() if is_boulder else (sm.get("far_material", mat) as Material)
 			var far_tf: Transform3D = sm.get("far_local_tf", sm["local_tf"]) as Transform3D
-			_push_bucket(cell, cell_sz, far_m, far_mat, eff_cull, cs, tintable, world_tf * far_tf, tint, near_d)
+			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, far_m, far_mat, eff_cull, cs, tintable, world_tf * far_tf, tint, near_d))
 		else:
-			_push_bucket(cell, cell_sz, mesh, mat, eff_cull, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0)
+			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, mesh, mat, eff_cull, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0))
 
 
-func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cull_dist: float, cs: int, tintable: bool, tf: Transform3D, tint: Color, vis_begin: float) -> void:
+func _seat(asset: String, world_tf: Transform3D, bucket: Dictionary) -> void:
+	if SEATED.has(asset):
+		var tfs: Array[Transform3D] = bucket["transforms"]
+		_seated.append({"asset": asset, "bucket": bucket, "i": tfs.size() - 1, "at": world_tf.origin})
+
+
+## The loungers and umbrellas stood where sample_height says, up to a third of a metre above or in the
+## sand once the roads were cut in. This puts them, and the places for people, on the drawn sand.
+func _seat_beach() -> void:
+	for seat: Dictionary in _seated:
+		var mm: MultiMesh = (seat["bucket"] as Dictionary).get("mm")
+		if mm == null:
+			continue
+		var at: Vector3 = seat["at"]
+		var tfs: Array[Transform3D] = seat["bucket"]["transforms"]
+		var tf := tfs[seat["i"]]
+		tf.origin.y += _drawn_y(at.x, at.z) - SEATED[seat["asset"]] - at.y
+		seat["now"] = tf # tests read this
+		tf.origin -= seat["bucket"]["origin"]
+		mm.set_instance_transform(seat["i"], tf)
+	BeachLife.prepare(_drawn_y)
+
+
+func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cull_dist: float, cs: int, tintable: bool, tf: Transform3D, tint: Color, vis_begin: float) -> Dictionary:
 	var mid := mat.get_instance_id() if mat != null else 0
 	var key := "%d_%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(vis_begin)), int(round(cull_dist)), cs]
 	if not _buckets.has(key):
@@ -266,6 +296,7 @@ func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cul
 	var b: Dictionary = _buckets[key]
 	(b["transforms"] as Array[Transform3D]).append(tf)
 	(b["colors"] as Array[Color]).append(tint if tintable else Color.WHITE)
+	return b
 
 func _ensure_driftwood_asset() -> void:
 	if _driftwood_mesh != null:
@@ -365,6 +396,8 @@ func rebuild() -> void:
 	rng.seed = 90210
 
 	_ensure_driftwood_asset()
+	BeachLife.clear()
+	_seated.clear()
 	_populate_vice_beach_and_coast(rng)
 	_populate_highlands_and_wilderness(rng)
 	_populate_riverbanks_and_road_corridors(rng)
@@ -374,6 +407,9 @@ func rebuild() -> void:
 	_seed_to = _lamp_positions.size()
 	_cand_rev = -1
 	_commit_batches()
+	_seat_beach()
+	if _terrain != null and not _terrain.ground_settled.is_connected(_seat_beach):
+		_terrain.ground_settled.connect(_seat_beach)
 
 func _populate_vice_beach_and_coast(rng: RandomNumberGenerator) -> void:
 	# 1) Curving coastal palm groves + dune grass + scrub + driftwood + cliff boulder outcrops
@@ -700,6 +736,8 @@ func _commit_batches() -> void:
 			mm.set_instance_transform(i, tf)
 			if mm.use_colors:
 				mm.set_instance_color(i, cols[i])
+		b["mm"] = mm
+		b["origin"] = origin
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "BiomeMM_" + key
 		mmi.multimesh = mm

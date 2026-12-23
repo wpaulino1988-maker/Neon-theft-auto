@@ -1,0 +1,10 @@
+{
+ "steve": {
+  "body": "Female_Adult_01",
+  "head": "Female_Adult_02",
+  "keeper": true,
+  "no_strands": true,
+  "girth": 0.01,
+  "height": 0.97
+ }
+}

@@ -37,13 +37,13 @@ func _static_part() -> void:
 	var city_swaps_ubc := true
 	var beach_ubc := 0
 	for i in 400:
-		if PedestrianManager.pick_model("downtown", rng) == "ubc":
+		if _beachwear(PedestrianManager.pick_model("downtown", rng)):
 			city_ubc += 1
 		var want := PedestrianManager.model_for_district("ubc", "midtown", rng)
-		city_swaps_ubc = city_swaps_ubc and want != "" and want != "ubc"
+		city_swaps_ubc = city_swaps_ubc and want != "" and not _beachwear(want)
 		var kind := PedestrianManager.pick_model("marina_beach", rng)
 		var keep := PedestrianManager.model_for_district(kind, "marina_beach", rng)
-		if (keep if keep != "" else kind) == "ubc":
+		if _beachwear(keep if keep != "" else kind):
 			beach_ubc += 1
 	_check(city_ubc == 0 and city_swaps_ubc, "beachwear is never picked in the city, and a beachgoer spawning downtown changes clothes")
 	_check(beach_ubc > 200, "most walkers at the beach wear beachwear (%d of 400)" % beach_ubc)
@@ -64,6 +64,10 @@ func _static_part() -> void:
 	p._set_phone_visible(false)
 	_check(not p.phone_visible() and not p.phone_at_ear(), "putting the phone away clears it")
 	p.free()
+
+
+func _beachwear(kind: String) -> bool:
+	return kind == "ubc" or bool((PeopleCast.WHO.get(kind, {}) as Dictionary).get("swim", false))
 
 
 func _world_part() -> void:

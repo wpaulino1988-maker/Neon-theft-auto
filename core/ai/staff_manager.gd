@@ -25,6 +25,9 @@ const DESPAWN_DIST := 70.0
 const MAX_ACTIVE := 10
 const ANIM_DIST := 30.0
 const STREAM_INTERVAL := 0.5
+const AHEAD_M := 85.0 # from here on somebody's body is read from disk
+const AT_ONCE_M := 25.0 # dropped off closer than this: nobody pops up in front of you
+const LET_GO_M := 105.0 # and past this it leaves memory again
 const JOB_POINT_MERGE_M := 12.0
 const MAX_POST_OFFSET_M := 30.0
 const LINE_RANGE_M := 20.0
@@ -40,8 +43,8 @@ const LOOKS := {
 	ROLE_CARGO: {"kind": "ubc", "shirt": 0x4a5a2a, "pants": 0x2b2b30, "hat": 0x3a3a3a, "female_chance": 0.3, "prop": "boxes"},
 	ROLE_MECHANIC: {"kind": "ubc", "shirt": 0x1f3a66, "pants": 0x1f3a66, "female_chance": 0.2, "prop": "wrench",
 		"base_motion": StaffMotions.CROUCH_WRENCH},
-	ROLE_SERGEANT: {"kind": "guard_suit", "group": &"police_staff"},
-	ROLE_OFFICER: {"kind": "guard_suit", "group": &"police_staff"},
+	ROLE_SERGEANT: {"kind": "guard_suit", "people": ["desk_sergeant"], "group": &"police_staff"},
+	ROLE_OFFICER: {"kind": "guard_suit", "people": PeopleCast.COPS, "group": &"police_staff"},
 	ROLE_CLERK: {"kind": "ubc", "shirt": 0xb3262e, "pants": 0x23232b, "female_chance": 0.5},
 	ROLE_DOCK_WORKER: {"kind": "ubc", "shirt": 0xe8701c, "pants": 0x2a3550, "hat": 0xd9c21a, "female_chance": 0.25, "prop": "boxes"},
 	ROLE_FISHER: {"kind": "ubc", "shirt": 0x5d6b3a, "pants": 0x3b3a36, "hat": 0x2f4a5e, "female_chance": 0.3, "prop": "rod",
@@ -69,10 +72,10 @@ const CARGO_DROP_LINES := [
 
 const CLERK_ACTIONS: Array[String] = ["rob_register", "shop_browse", "diner_eat", "heal"]
 
-## Each post: {role, place, anchor, pos, yaw, npc}
+## Each post: {role, place, anchor, pos, yaw, npc, shop_id, who (the person of PeopleCast, or "")}
 var posts: Array[Dictionary] = []
 var last_line := ""
-var _pools: Dictionary = {} # role -> Array[StaffNPC]
+var _pools: Dictionary = {} # person, or role where nobody is cast -> Array[StaffNPC]
 var _stream_t := 0.0
 var _active := 0
 var _space: PhysicsDirectSpaceState3D = null
@@ -266,7 +269,8 @@ func _add_post(role: StringName, place: String, want: Vector3, anchor: Vector3, 
 		face = anchor - want
 	face.y = 0.0
 	var yaw := atan2(face.x, face.z) if face.length_squared() > 0.04 else randf() * TAU
-	posts.append({"role": role, "place": place, "anchor": anchor, "pos": spot, "yaw": yaw, "npc": null, "shop_id": _shop_id})
+	posts.append({"role": role, "place": place, "anchor": anchor, "pos": spot, "yaw": yaw, "npc": null, "shop_id": _shop_id,
+		"who": PeopleCast.person_for(role, _shop_id, posts.filter(func(p: Dictionary) -> bool: return p["role"] == role).size())})
 
 var _shop_id := ""
 
@@ -401,6 +405,7 @@ func _process(delta: float) -> void:
 
 func _stream(focus: Vector3) -> void:
 	var near: Array[Dictionary] = []
+	var around := {} # whose place is near enough to keep them in memory
 	var spawn_sq := SPAWN_DIST * SPAWN_DIST
 	var despawn_sq := DESPAWN_DIST * DESPAWN_DIST
 	var job_pts := _live_job_points()
@@ -409,12 +414,18 @@ func _stream(focus: Vector3) -> void:
 	for p: Dictionary in posts:
 		var d2 := (p["pos"] as Vector3).distance_squared_to(focus)
 		var live: bool = (p["role"] != ROLE_CARGO or _cargo_live(p, job_pts)) and post_live_at_hour(p, night)
+		var who := str(p.get("who", ""))
+		if d2 < LET_GO_M * LET_GO_M:
+			around[who] = true
+		if live and d2 < AHEAD_M * AHEAD_M:
+			PeopleCast.expect(who)
 		if p["npc"] != null:
 			if (d2 > despawn_sq or not live) and not _in_conversation(p["npc"]):
 				_release(p)
-		elif d2 < spawn_sq and live:
+		elif d2 < spawn_sq and live and PeopleCast.ready_to_show(who, d2 < AT_ONCE_M * AT_ONCE_M):
 			p["_d2"] = d2
 			near.append(p)
+	_let_go(around)
 	if near.is_empty() or _active >= MAX_ACTIVE:
 		return
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["_d2"]) < float(b["_d2"]))
@@ -423,8 +434,7 @@ func _stream(focus: Vector3) -> void:
 	for p in near:
 		if _active >= MAX_ACTIVE:
 			break
-		var role: StringName = p["role"]
-		var has_pooled := not (_pools.get(role, []) as Array).is_empty()
+		var has_pooled := not (_pools.get(_pool_of(p), []) as Array).is_empty()
 		if not has_pooled and fresh_spawned >= 1:
 			deferred = true
 			continue
@@ -433,6 +443,25 @@ func _stream(focus: Vector3) -> void:
 			fresh_spawned += 1
 	if deferred and _active < MAX_ACTIVE:
 		_stream_t = maxf(_stream_t, STREAM_INTERVAL - 0.12)
+
+
+## People whose places are all far away: their bodies go, and leave memory with them.
+func _let_go(around: Dictionary) -> void:
+	for key: StringName in _pools.keys():
+		if PeopleCast.streams(key) and not around.has(str(key)):
+			for npc: StaffNPC in _pools[key]:
+				npc.queue_free()
+			_pools.erase(key)
+	for p: Dictionary in posts:
+		var who := str(p.get("who", ""))
+		if p["npc"] == null and not around.has(who):
+			PeopleCast.let_go(who)
+
+
+## The same person is kept for their own shop; the others are shared by everyone in their role.
+func _pool_of(p: Dictionary) -> StringName:
+	var who := str(p.get("who", ""))
+	return StringName(who) if PeopleCast.is_here(who) else p["role"] as StringName
 
 
 ## Pickup and drop-off of the job currently offered or under way. Only those cargo contacts
@@ -462,13 +491,16 @@ func _cargo_live(p: Dictionary, job_pts: Array[Vector3]) -> bool:
 
 func _acquire(p: Dictionary) -> void:
 	var role: StringName = p["role"]
-	var pool: Array = _pools.get(role, [])
+	var pool: Array = _pools.get(_pool_of(p), [])
 	var npc: StaffNPC = null
 	if not pool.is_empty():
 		npc = pool.pop_back() as StaffNPC
 	else:
 		npc = StaffNPC.new()
-		npc.setup(role, LOOKS.get(role, {}))
+		var look: Dictionary = (LOOKS.get(role, {}) as Dictionary).duplicate()
+		if str(p.get("who", "")) != "":
+			look["people"] = [p["who"]]
+		npc.setup(role, look)
 		npc.set_base_motion((LOOKS.get(role, {}) as Dictionary).get("base_motion", StaffMotions.IDLE))
 	add_child(npc)
 	npc.place_at(p["pos"], float(p["yaw"]))
@@ -487,9 +519,10 @@ func _release(p: Dictionary) -> void:
 	_active -= 1
 	if npc.get_parent() == self:
 		remove_child(npc)
-	if not _pools.has(npc.role):
-		_pools[npc.role] = []
-	(_pools[npc.role] as Array).append(npc)
+	var key := _pool_of(p)
+	if not _pools.has(key):
+		_pools[key] = []
+	(_pools[key] as Array).append(npc)
 
 
 func _release_all() -> void:
@@ -503,6 +536,7 @@ func _exit_tree() -> void:
 		for npc: StaffNPC in _pools[role]:
 			if is_instance_valid(npc):
 				npc.free()
+		PeopleCast.let_go(str(role))
 	_pools.clear()
 
 

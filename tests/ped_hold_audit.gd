@@ -3,7 +3,7 @@ extends Node3D
 ## phone at the ear or before the face, the canopy over the head, and two people sit on a bench
 ## while a third is turned away. Needs the character models: without them it is skipped.
 
-const KINDS := ["vip_suit", "ubc", "nathan"]
+const OLD_KINDS := ["vip_suit", "ubc", "nathan"]
 
 var _failures := 0
 var _checks := 0
@@ -17,11 +17,14 @@ func _check(cond: bool, msg: String) -> void:
 
 
 func _ready() -> void:
-	if not ResourceLoader.exists(str(Human.SCENE_PATHS["vip_suit"])):
+	var kinds: Array = OLD_KINDS if FileAccess.file_exists(str(Human.SCENE_PATHS["vip_suit"])) else []
+	if PeopleCast.available():
+		kinds = kinds + PeopleCast.walkers("downtown") + PeopleCast.walkers("marina_beach").filter(func(k: String) -> bool: return not PeopleCast.fits(k, "downtown"))
+	if kinds.is_empty():
 		print("PASS ped_hold_audit: skipped, no character models")
 		get_tree().quit()
 		return
-	for kind: String in KINDS:
+	for kind: String in kinds:
 		for gender in ([0, 1] if kind == "ubc" else [0]):
 			await _person(kind, gender)
 	print("%s ped_hold_audit: %d checks, %d failed" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
@@ -66,13 +69,19 @@ func _person(kind: String, gender: int) -> void:
 	a._set_phone_visible(true, true)
 	_pose(a, Human.Gaits.WALK_LOOP)
 	var p := a.hold.phone.position
-	_check(p.x < -0.05 and p.x > -0.18 and p.y > 1.58 and p.y < 1.82 and absf(p.z) < 0.14, "%s: the phone is at the right ear (%s)" % [who, p])
+	if PeopleCast.knows(kind): # tall and short people: against this person's own head
+		var skel := a._visual.get_meta("skel") as Skeleton3D
+		var head := a._visual.global_transform.affine_inverse() * skel.global_transform * skel.get_bone_global_pose(skel.find_bone("head")).origin
+		var ear := p - head
+		_check(ear.x < -0.05 and ear.x > -0.16 and ear.y > -0.04 and ear.y < 0.12 and ear.z > -0.08 and ear.z < 0.08, "%s: the phone is at the right ear (%s from the head)" % [who, ear])
+	else:
+		_check(p.x < -0.05 and p.x > -0.18 and p.y > 1.58 and p.y < 1.82 and absf(p.z) < 0.14, "%s: the phone is at the right ear (%s)" % [who, p])
 	_check(p.distance_to(arm.hand().origin) < 0.15, "%s: the phone is in the hand" % who)
 	a._set_phone_visible(true)
 	a._spot_timer = 1.0
 	_pose(a, Human.Gaits.IDLE_LOOP)
 	p = a.hold.phone.position
-	_check(absf(p.x) < 0.15 and p.y > 1.45 and p.z > 0.25, "%s: filming, the phone is before the face (%s)" % [who, p])
+	_check(absf(p.x) < 0.15 and p.y > (1.42 if PeopleCast.is_woman(kind) else 1.45) and p.z > 0.25, "%s: filming, the phone is before the face (%s)" % [who, p])
 	_check(a.hold.phone.basis.z.dot(Vector3.BACK) < -0.8 and p.distance_to(arm.hand().origin) < 0.15, "%s: filming, the screen faces the walker and is in the hand" % who)
 	a._spot_timer = 0.0
 	a._set_phone_visible(false)

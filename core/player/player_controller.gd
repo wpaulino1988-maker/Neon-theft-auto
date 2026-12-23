@@ -120,6 +120,7 @@ func _ready() -> void:
 			_foot_ik.queue_free()
 			_foot_ik = null
 	_release_gait()
+	BodyMotion.prepare(_human_rig, PlayerSwimHelper.CLIPS) # while loading, not at the first dip
 	_cache_human_meshes(_human_rig)
 	_apply_quality_shadow_policy()
 	if not SettingsManager.changed.is_connected(_apply_quality_shadow_policy):
@@ -469,6 +470,7 @@ func _physics_process(delta: float) -> void:
 
 	if flight_override or EdgeModule.is_falling():
 		_release_gait()
+		_swim_helper.stand(self)
 		if do_scan:
 			_scan_interactions()
 		return
@@ -501,13 +503,17 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if is_swimming or _mantle_helper.is_mantling or is_mantling:
 		_release_gait()
 	if _mantle_helper.is_mantling or is_mantling:
+		if _mantle_helper.climbed() >= 0.0:
+			_swim_helper.climb(self, dt, _mantle_helper.climbed())
 		is_mantling = _mantle_helper.step(self, dt)
 		return
 
 	if is_swimming:
 		_swim_helper.step(self, dt, water_surf_y, cmd, _get_camera_move_dir(cmd), _mantle_helper)
 	else:
+		_swim_helper.stand(self, dt)
 		_process_ground_air(dt, cmd)
+		BodyMotion.ease_back(_human_rig, dt)
 
 func _get_camera_move_dir(cmd: PawnInput) -> Vector3:
 	var raw := cmd.move_vec
@@ -770,6 +776,7 @@ func enter_vehicle(vehicle: Node3D) -> void:
 	_seated_pose_applied = false
 	_idle_grounded_ticks = 0
 	_release_gait()
+	_swim_helper.stand(self)
 	visible = open_seat
 	collision_layer = 0
 	collision_mask = 0

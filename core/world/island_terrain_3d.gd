@@ -1,6 +1,9 @@
 @tool
 class_name IslandTerrain3D
 extends Node3D
+
+## The roads are cut in and the ground is final, a moment after everything else was built.
+signal ground_settled
 ## Deterministic 2.4 km x 2.4 km island terrain built from an 8x8 grid of 300m
 ## indexed ArrayMesh chunks + matching Jolt HeightMapShape3D colliders on Layer 1.
 ## Features dramatic RDR2/GTA 6-inspired inland relief (rolling foothills, ridged peaks,
@@ -96,6 +99,7 @@ const ROADSIDE_PADS := [
 	[225.0, -430.0, 18.0, 22.0],
 ]
 
+var _drawn := {} # corners of the squares asked for so far, see drawn_height
 var _noise: FastNoiseLite
 var _ridge_noise: FastNoiseLite
 var _detail_noise: FastNoiseLite
@@ -257,6 +261,32 @@ func sample_height(x: float, z: float) -> float:
 		h = _apply_road_carve(x, z, h)
 	return h
 
+## The ground as it is drawn and walked on: flat triangles between corners 7 to 21 m apart, which run
+## up to 19 cm off sample_height on the beach. For what has to sit on the sand, people and beach things.
+func drawn_height(x: float, z: float) -> float:
+	var cx := clampi(int(floor((x + HALF_SIZE) / CHUNK_WORLD_SIZE)), 0, CHUNKS_PER_AXIS - 1)
+	var cz := clampi(int(floor((z + HALF_SIZE) / CHUNK_WORLD_SIZE)), 0, CHUNKS_PER_AXIS - 1)
+	var n := _get_chunk_subdiv(cx, cz)
+	var step := CHUNK_WORLD_SIZE / float(n)
+	var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
+	var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
+	var ix := clampi(int((x - x0) / step), 0, n - 1)
+	var iz := clampi(int((z - z0) / step), 0, n - 1)
+	var key := Vector4i(cx, cz, ix, iz)
+	var at: Variant = _drawn.get(key)
+	if at == null:
+		var ax := x0 + ix * step
+		var az := z0 + iz * step
+		at = Vector4(sample_height(ax, az), sample_height(ax + step, az), sample_height(ax, az + step), sample_height(ax + step, az + step))
+		_drawn[key] = at
+	var c: Vector4 = at
+	var u := (x - x0) / step - ix
+	var v := (z - z0) / step - iz
+	if u + v <= 1.0:
+		return c.x + u * (c.y - c.x) + v * (c.z - c.x)
+	return c.w + (1.0 - u) * (c.z - c.w) + (1.0 - v) * (c.y - c.w)
+
+
 func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 	var cx := int(floor(x / ROAD_GRID_CELL))
 	var cz := int(floor(z / ROAD_GRID_CELL))
@@ -325,6 +355,7 @@ func _carve_from_sibling_roads() -> void:
 			splines.append(ch)
 	if not splines.is_empty():
 		carve_road_corridors(splines, _roadside_lot_pads(parent))
+	ground_settled.emit()
 
 ## Each roadside stop's forecourt as a flat carve [a, b, half_width]: a segment along the
 ## apron's long axis whose trench covers its 24 x 18 m, set so the ground sits just under the
@@ -536,6 +567,7 @@ func _is_low_quality() -> bool:
 	return false
 
 func _build_chunk(cx: int, cz: int, x0: float, z0: float, subdiv: int, mat: Material) -> void:
+	_drawn.clear()
 	var step := CHUNK_WORLD_SIZE / float(subdiv)
 	var verts_per_side := subdiv + 1
 	var st := SurfaceTool.new()

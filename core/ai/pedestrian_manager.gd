@@ -75,6 +75,7 @@ const FLYOVER_MIN_MPS := 15.0
 var _flyover_timer := 0.0
 var flyover_scares := 0 # tests read this
 var _hurry := 1.0
+var beach_rng := RandomNumberGenerator.new()
 var _pool: NodePool = null
 var _factory_idx: int = 0
 var _timer: float = 0.0
@@ -84,6 +85,7 @@ var _lod_timer: float = 0.0
 func _ready() -> void:
 	current = self
 	PedCrossing.clear_all()
+	PeopleCast.load_all()
 	_pool = NodePool.new(self, _create_ped, Callable(), _on_ped_release)
 	_pool.prewarm(PREWARM_COUNT)
 	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
@@ -367,19 +369,30 @@ func _create_ped() -> PedestrianAgent:
 	ped._pooled = true
 	if _factory_idx < PREWARM_COUNT:
 		ped.gender_override = 0
-		ped.model_kind_override = Human.DEFAULT_KIND
+		ped.model_kind_override = PeopleCast.walkers("downtown")[_factory_idx] if PeopleCast.available() else Human.DEFAULT_KIND
 	else:
 		var pawn := GameSession.active_pawn as Node3D
 		var at := pawn.global_position if is_instance_valid(pawn) else Vector3.ZERO
-		ped.model_kind_override = pick_model(district_id_at(at), ped.rng)
+		ped.model_kind_override = pick_model(district_id_at(at), ped.rng, _bodies_out())
 	_factory_idx += 1
 	if ped.pool_return_requested.connect(_on_ped_return_requested) != OK:
 		push_warning("PedestrianManager: failed to connect pool_return_requested")
 	return ped
 
 
-## A body model for a walker in this district.
-static func pick_model(district_id: String, rng: RandomNumberGenerator) -> String:
+## The bodies on the street now, so the next walker is somebody else.
+func _bodies_out() -> Array[String]:
+	var out: Array[String] = []
+	for p in _peds:
+		if is_instance_valid(p):
+			out.append(p.model_kind)
+	return out
+
+
+## A body model for a walker in this district. The old bodies stay for a copy without the new ones.
+static func pick_model(district_id: String, rng: RandomNumberGenerator, out_there: Array[String] = []) -> String:
+	if PeopleCast.available():
+		return PeopleCast.pick(district_id, rng, out_there)
 	var mix: Dictionary = BEACH_MODELS if district_id in BEACH_DISTRICTS else CITY_MODELS
 	var roll := rng.randf()
 	for kind: String in mix:
@@ -391,7 +404,12 @@ static func pick_model(district_id: String, rng: RandomNumberGenerator) -> Strin
 
 ## The model this walker should wear here, or "" to keep its own: beachwear never leaves
 ## the beach, and the beach turns most of its walkers into beachgoers.
-static func model_for_district(current_kind: String, district_id: String, rng: RandomNumberGenerator) -> String:
+static func model_for_district(current_kind: String, district_id: String, rng: RandomNumberGenerator, out_there: Array[String] = []) -> String:
+	if PeopleCast.available():
+		if PeopleCast.fits(current_kind, district_id) and not current_kind in out_there:
+			return ""
+		var next := PeopleCast.pick(district_id, rng, out_there)
+		return next if next != current_kind else ""
 	var beach := district_id in BEACH_DISTRICTS
 	if not beach and not CITY_MODELS.has(current_kind):
 		return pick_model(district_id, rng)
@@ -475,6 +493,8 @@ func _update_lod() -> void:
 static func _behind_and_calm(p: PedestrianAgent, focus: Vector3, look: Vector3, d2: float) -> bool:
 	if d2 < RECYCLE_BEHIND_M * RECYCLE_BEHIND_M or not p.is_civilian:
 		return false
+	if p._beach != null and d2 < BeachLife.KEEP_M * BeachLife.KEEP_M:
+		return false
 	var to := p.global_position - focus
 	to.y = 0.0
 	if to.normalized().dot(look) > RECYCLE_BEHIND_DOT:
@@ -498,7 +518,7 @@ func _sync_population() -> void:
 	for p in _peds:
 		if is_instance_valid(p):
 			p.hurry = _hurry
-			PedUpkeep.set_umbrella(p, _raining)
+			PedUpkeep.set_umbrella(p, _raining and (p._beach == null or p._beach.on_foot()))
 	if _storm >= PedUpkeep.STORM_SHELTER:
 		send_to_shelter()
 
@@ -520,7 +540,8 @@ func _sync_population() -> void:
 		if is_instance_valid(p) and _pool != null:
 			_pool.release(p)
 
-	if _peds.size() >= target_count or _pool == null:
+	var on_sand := BeachLife.fill(self, focus, min_spawn, is_low, target_count) if _pool != null else 0
+	if _peds.size() >= target_count or _pool == null or on_sand > 0:
 		return
 
 	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
@@ -575,7 +596,7 @@ func _sync_population() -> void:
 			fresh_spawned += 1
 		ped.reset_for_spawn(spawn_pt)
 		var spawn_district := district_id_at(spawn_pt)
-		var want := model_for_district(ped.model_kind, spawn_district, ped.rng)
+		var want := model_for_district(ped.model_kind, spawn_district, ped.rng, _bodies_out())
 		if want != "":
 			ped.use_model(want)
 		PedActivity.apply_role(ped, RoutinePlanner.pick_role(spawn_district, GameSession.time_hours, ped.rng))

@@ -1,0 +1,522 @@
+{
+ "volt_man": {
+  "body": "Construction_Male_04",
+  "skin": [
+   162,
+   113,
+   82
+  ],
+  "extra": [
+   "tools"
+  ],
+  "recolor": [
+   {
+    "from": [
+     38,
+     82,
+     158
+    ],
+    "to": [
+     44,
+     46,
+     58
+    ],
+    "reach": 0.25
+   }
+  ]
+ },
+ "apex_man": {
+  "body": "Construction_Male_02",
+  "head": "Male_Adult_13",
+  "girth": 0.014,
+  "recolor": [
+   {
+    "from": [
+     38,
+     82,
+     158
+    ],
+    "to": [
+     92,
+     84,
+     70
+    ],
+    "reach": 0.25
+   }
+  ]
+ },
+ "kurogane_woman": {
+  "body": "Medical_Female_03",
+  "head": "Business_Female_04",
+  "skin": [
+   162,
+   113,
+   82
+  ],
+  "copy": [
+   [
+    0.39,
+    0.665,
+    0.605,
+    0.722,
+    0,
+    0.06
+   ],
+   [
+    0.55,
+    0.455,
+    0.595,
+    0.515,
+    -0.12,
+    0
+   ],
+   [
+    0.82,
+    0.43,
+    0.875,
+    0.495,
+    -0.07,
+    0
+   ]
+  ],
+  "recolor": [
+   {
+    "from": [
+     30,
+     64,
+     200
+    ],
+    "to": [
+     46,
+     42,
+     52
+    ],
+    "reach": 0.35
+   }
+  ]
+ },
+ "veloce_man": {
+  "body": "Construction_Male_05",
+  "skin": [
+   150,
+   103,
+   74
+  ],
+  "grey": true,
+  "old": 0.7,
+  "recolor": [
+   {
+    "from": [
+     38,
+     82,
+     158
+    ],
+    "to": [
+     150,
+     24,
+     22
+    ],
+    "reach": 0.25
+   }
+  ]
+ },
+ "outlaws_woman": {
+  "body": "Medical_Female_03",
+  "head": "Military_Female_01",
+  "old": 0.6,
+  "girth": 0.01,
+  "height": 1.01,
+  "copy": [
+   [
+    0.39,
+    0.665,
+    0.605,
+    0.722,
+    0,
+    0.06
+   ],
+   [
+    0.55,
+    0.455,
+    0.595,
+    0.515,
+    -0.12,
+    0
+   ],
+   [
+    0.82,
+    0.43,
+    0.875,
+    0.495,
+    -0.07,
+    0
+   ]
+  ],
+  "recolor": [
+   {
+    "from": [
+     30,
+     64,
+     200
+    ],
+    "to": [
+     176,
+     78,
+     26
+    ],
+    "reach": 0.35
+   }
+  ]
+ },
+ "tarmac_man": {
+  "body": "Construction_Male_06",
+  "old": 0.8,
+  "extra": [
+   "tools"
+  ],
+  "recolor": [
+   {
+    "from": [
+     38,
+     82,
+     158
+    ],
+    "to": [
+     82,
+     88,
+     62
+    ],
+    "reach": 0.25
+   }
+  ]
+ },
+ "foothill_man": {
+  "body": "Wood_Male_01",
+  "old": 1.5
+ },
+ "bluffs_man": {
+  "body": "Male_Adult_09",
+  "copy": [
+   [
+    0.43,
+    0.32,
+    0.59,
+    0.465,
+    0,
+    -0.13
+   ],
+   [
+    0.53,
+    0.165,
+    0.62,
+    0.195,
+    0,
+    0.05
+   ],
+   [
+    0.085,
+    0.165,
+    0.135,
+    0.265,
+    0.07,
+    0
+   ]
+  ]
+ },
+ "junction_man": {
+  "body": "Construction_Male_03",
+  "extra": [
+   "tools"
+  ]
+ },
+ "dockside_woman": {
+  "body": "Female_Adult_09",
+  "skin": [
+   142,
+   94,
+   66
+  ],
+  "grey": "full",
+  "old": 0.9,
+  "girth": 0.012,
+  "recolor": [
+   {
+    "from": [
+     96,
+     84,
+     68
+    ],
+    "to": [
+     110,
+     40,
+     44
+    ],
+    "reach": 0.1
+   }
+  ]
+ },
+ "bridgeview_man": {
+  "body": "Male_Adult_08",
+  "head": "Medical_Male_01",
+  "skin": [
+   142,
+   94,
+   66
+  ]
+ },
+ "northgate_woman": {
+  "body": "Female_Adult_12"
+ },
+ "eastgate_man": {
+  "body": "Business_Male_07",
+  "skin": [
+   100,
+   68,
+   51
+  ],
+  "grey": true,
+  "old": 1.0
+ },
+ "lookout_woman": {
+  "body": "Female_Adult_14",
+  "grey": "full",
+  "old": 1.1
+ },
+ "pawn_man": {
+  "body": "Business_Male_04",
+  "old": 1.0
+ },
+ "surf_man": {
+  "body": "Male_Adult_06",
+  "skin": [
+   162,
+   113,
+   82
+  ],
+  "recolor": [
+   {
+    "from": [
+     170,
+     34,
+     36
+    ],
+    "to": [
+     40,
+     120,
+     122
+    ],
+    "reach": 0.2
+   }
+  ]
+ },
+ "westgate_man": {
+  "body": "Male_Adult_13",
+  "head": "Construction_Male_08",
+  "skin": [
+   100,
+   68,
+   51
+  ]
+ },
+ "neon_woman": {
+  "body": "Female_Adult_15",
+  "skin": [
+   162,
+   113,
+   82
+  ]
+ },
+ "market_woman": {
+  "body": "Pilot_Female_02",
+  "head": "Female_Adult_05",
+  "skin": [
+   142,
+   94,
+   66
+  ],
+  "recolor": [
+   {
+    "from": [
+     225,
+     225,
+     225
+    ],
+    "to": [
+     60,
+     120,
+     74
+    ],
+    "reach": 0.1
+   }
+  ],
+  "fill": [
+   [
+    0.3,
+    0.18,
+    0.352,
+    0.31,
+    58,
+    112,
+    70
+   ],
+   [
+    0.648,
+    0.18,
+    0.702,
+    0.31,
+    58,
+    112,
+    70
+   ]
+  ]
+ },
+ "diner_woman": {
+  "body": "Female_Adult_11",
+  "old": 0.7,
+  "recolor": [
+   {
+    "from": [
+     64,
+     40,
+     30
+    ],
+    "to": [
+     104,
+     158,
+     148
+    ],
+    "reach": 0.5,
+    "dark": 78,
+    "above": 0.5
+   }
+  ]
+ },
+ "gun_man": {
+  "body": "Male_Adult_11",
+  "head": "Business_Male_07",
+  "old": 0.8
+ },
+ "gun_woman": {
+  "body": "Female_Adult_04",
+  "skin": [
+   142,
+   94,
+   66
+  ]
+ },
+ "cargo_man": {
+  "body": "Delivery_Male_01"
+ },
+ "cargo_woman": {
+  "body": "Female_Adult_07",
+  "skin": [
+   142,
+   94,
+   66
+  ]
+ },
+ "dock_man_1": {
+  "body": "Construction_Male_07",
+  "extra": [
+   "helmet"
+  ]
+ },
+ "dock_man_2": {
+  "body": "Construction_Male_08",
+  "extra": [
+   "helmet"
+  ]
+ },
+ "dock_man_3": {
+  "body": "Construction_Male_02",
+  "extra": [
+   "helmet"
+  ],
+  "recolor": [
+   {
+    "from": [
+     38,
+     82,
+     158
+    ],
+    "to": [
+     74,
+     70,
+     66
+    ],
+    "reach": 0.25
+   }
+  ]
+ },
+ "dock_man_4": {
+  "body": "Construction_Male_04",
+  "skin": [
+   100,
+   68,
+   51
+  ],
+  "extra": [
+   "helmet",
+   "tools"
+  ]
+ },
+ "fisher_vest_man": {
+  "body": "Male_Adult_05"
+ },
+ "fisher_woman": {
+  "body": "Pilot_Female_02",
+  "head": "Business_Female_02",
+  "no_strands": true,
+  "old": 0.8,
+  "recolor": [
+   {
+    "from": [
+     225,
+     225,
+     225
+    ],
+    "to": [
+     186,
+     166,
+     122
+    ],
+    "reach": 0.1
+   }
+  ],
+  "fill": [
+   [
+    0.3,
+    0.18,
+    0.352,
+    0.31,
+    180,
+    160,
+    118
+   ],
+   [
+    0.648,
+    0.18,
+    0.702,
+    0.31,
+    180,
+    160,
+    118
+   ]
+  ]
+ },
+ "dock_woman": {
+  "body": "Construction_Female_01",
+  "extra": [
+   "helmet"
+  ]
+ },
+ "fisher_man": {
+  "body": "Gardener_Male_01",
+  "skin": [
+   142,
+   94,
+   66
+  ],
+  "grey": true
+ }
+}

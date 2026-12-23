@@ -22,12 +22,14 @@ var _side := 0                # 0 right, 1 left
 var _upper := -1
 var _elbow := -1
 var _hand := -1
+var _head := -1               # only for the bodies of PeopleCast
 var _to_body := Transform3D.IDENTITY # skeleton space to body space, without scale in directions
 var _dir := Vector3.ZERO      # forearm to fingers at rest (skeleton space)
 var _palm := Vector3.ZERO     # palm normal at rest
 var _across := Vector3.ZERO   # little finger to index finger
 var _fingers := PackedInt32Array()
 var _solved := {}
+var relaxed := 0.0            # how far the fingers bend with nothing in the hand
 
 
 ## The arm of this body, or null when the model has no usable arm bones (cloud copy without art).
@@ -83,6 +85,10 @@ func _setup(body: Node3D, side: int) -> bool:
 	_dir = ((index + little) * 0.5 - wrist).normalized()
 	_across = (index - little).normalized()
 	_palm = _across.cross(_dir).normalized() * (1.0 if side == 0 else -1.0)
+	if PeopleCast.knows(str(body.get_meta("model_kind", ""))): # modelled with flat, stretched hands
+		relaxed = PeopleCast.RELAXED_FINGERS
+		_head = _sk.find_bone("head") if _sk.find_bone("head") >= 0 else _sk.find_bone("Head")
+		curl(relaxed)
 	return true
 
 
@@ -138,7 +144,11 @@ func _solve(pose: StringName) -> Array:
 	var len_u := rest_u.origin.distance_to(rest_e.origin)
 	var len_f := rest_e.origin.distance_to(rest_h.origin)
 	var at := _to_body * shoulder
-	var goal := to_sk * (Vector3(0.0, at.y, at.z) + _out(cfg["hand"]))
+	var from := Vector3(0.0, at.y, at.z) + _out(cfg["hand"])
+	if pose == &"ear" and _head >= 0: # the ear is measured from the head: how far the shoulders lie behind it differs
+		var head := _to_body * _sk.get_bone_global_pose(_head).origin
+		from = Vector3(0.0, head.y, head.z) + _out(PeopleCast.EAR_HAND)
+	var goal := to_sk * from
 	var reach := goal - shoulder
 	var dist := clampf(reach.length(), absf(len_u - len_f) * 1.05, (len_u + len_f) * 0.995)
 	var line := reach.normalized()

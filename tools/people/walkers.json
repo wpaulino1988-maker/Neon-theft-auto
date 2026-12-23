@@ -1,0 +1,104 @@
+{
+ "denim_man": {
+  "body": "Male_Adult_12"
+ },
+ "afro_man": {
+  "body": "Male_Adult_04"
+ },
+ "track_man": {
+  "body": "Male_Adult_17",
+  "cover": [
+   [
+    0.523,
+    0.482,
+    0.56,
+    0.502
+   ]
+  ]
+ },
+ "chinos_man": {
+  "body": "Male_Adult_14",
+  "head": "Police_Male_01",
+  "no_cap": true,
+  "girth": 0.012
+ },
+ "polo_man": {
+  "body": "Male_Adult_01"
+ },
+ "blazer_man": {
+  "body": "Male_Adult_03",
+  "no_strands": true
+ },
+ "suit_woman": {
+  "body": "Business_Female_01"
+ },
+ "pink_woman": {
+  "body": "Female_Adult_01",
+  "head": "Female_Party_02",
+  "open_neck": true,
+  "neck_from": "Sports_Female_01",
+  "neck_reach": 0.09
+ },
+ "green_woman": {
+  "body": "Female_Adult_17",
+  "head": "Business_Female_01",
+  "height": 0.98,
+  "open_neck": true,
+  "cover": [
+   [
+    0.522,
+    0.425,
+    0.562,
+    0.4365
+   ],
+   [
+    0.575,
+    0.208,
+    0.612,
+    0.246
+   ]
+  ],
+  "bare_nape": true
+ },
+ "purple_woman": {
+  "body": "Female_Adult_03",
+  "height": 0.97
+ },
+ "tee_woman": {
+  "body": "Female_Adult_08",
+  "head": "Medical_Female_01",
+  "open_neck": true,
+  "neck_from": "Sports_Female_01",
+  "mend_back": true
+ },
+ "ponytail_woman": {
+  "body": "Female_Adult_02"
+ },
+ "hoodie_man": {
+  "body": "Male_Adult_18"
+ },
+ "dreads_man": {
+  "body": "Male_Adult_16",
+  "head": "Sports_Male_03"
+ },
+ "suit_man": {
+  "body": "Business_Male_05"
+ },
+ "party_woman": {
+  "body": "Female_Party_02"
+ },
+ "vest_woman": {
+  "body": "Female_Adult_13"
+ },
+ "shorts_man": {
+  "body": "Male_Adult_01",
+  "head": "Male_Adult_04",
+  "girth": 0.008
+ },
+ "red_track_man": {
+  "body": "Male_Adult_10"
+ },
+ "sweat_woman": {
+  "body": "Sports_Female_02"
+ }
+}

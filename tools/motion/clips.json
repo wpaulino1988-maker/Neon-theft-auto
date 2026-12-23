@@ -1,0 +1,272 @@
+{
+ "root": "/home/user/src",
+ "clips": {
+  "swim_breast": {
+   "file": "../beach/m2m/swim-fwd.glb",
+   "credit": "Mesh2Motion (CC0), swim-fwd"
+  },
+  "swim_crawl": {
+   "file": "../beach/m2m/swim-2.glb",
+   "credit": "Mesh2Motion (CC0), swim-2"
+  },
+  "swim_tread": {
+   "file": "../beach/m2m/swim-idle.glb",
+   "credit": "Mesh2Motion (CC0), swim-idle"
+  },
+  "swim_back": {
+   "file": "cmu/data/126/126_01.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 126_01",
+   "yaw": "auto",
+   "lying": true,
+   "from": 4.0,
+   "to": 14.0,
+   "seam": 0.8,
+   "pitch": 0
+  },
+  "climb_out": {
+   "file": "../beach/m2m/ledge-climb-up.glb",
+   "credit": "Mesh2Motion (CC0), ledge-climb-up",
+   "loop": false,
+   "path": true,
+   "from": 0.35,
+   "to": 2.75
+  },
+  "lie_down": {
+   "file": "cmu/data/113/113_08.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 113_08",
+   "loop": false,
+   "from": 0.5,
+   "to": 6.0,
+   "anchor": "end"
+  },
+  "sun_back": {
+   "file": "cmu/data/113/113_08.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 113_08",
+   "yaw": "auto",
+   "lying": true,
+   "pong": true,
+   "seam": 0,
+   "from": 6.0,
+   "to": 8.6
+  },
+  "sun_rise": {
+   "file": "cmu/data/113/113_08.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 113_08",
+   "loop": false,
+   "from": 9.4,
+   "to": 14.9,
+   "anchor": "start"
+  },
+  "sun_doze": {
+   "file": "../beach/m2m/sleeping.glb",
+   "credit": "Mesh2Motion (CC0), sleeping",
+   "yaw": "auto",
+   "lying": true
+  },
+  "sun_front": {
+   "file": "cmu/data/140/140_01.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 140_01",
+   "yaw": "auto",
+   "lying": true,
+   "pong": true,
+   "seam": 0,
+   "from": 0,
+   "to": 0.8
+  },
+  "front_rise": {
+   "file": "cmu/data/140/140_01.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 140_01",
+   "loop": false,
+   "from": 0.8,
+   "to": 6.4,
+   "anchor": "start"
+  },
+  "sun_side": {
+   "file": "cmu/data/111/111_21.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 111_21",
+   "yaw": "auto",
+   "lying": true,
+   "pong": true,
+   "seam": 0,
+   "from": 0.9,
+   "to": 2.9
+  },
+  "sit_back": {
+   "file": "../beach/m2m/sit-ground-idle.glb",
+   "credit": "Mesh2Motion (CC0), sit-ground-idle"
+  },
+  "sit_knees": {
+   "file": "cmu/data/082/82_05.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 82_05",
+   "yaw": "auto",
+   "seam": 1.0
+  },
+  "sit_cross": {
+   "file": "../beach/m2m/meditate.glb",
+   "credit": "Mesh2Motion (CC0), meditate"
+  },
+  "stretch": {
+   "file": "cmu/data/114/114_12.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 114_12",
+   "yaw": "auto",
+   "seam": 1.0
+  },
+  "stretch_long": {
+   "file": "cmu/data/114/114_10.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 114_10",
+   "yaw": "auto",
+   "seam": 1.0,
+   "from": 0,
+   "to": 30
+  },
+  "yoga": {
+   "file": "cmu/data/111/111_39.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 111_39",
+   "yaw": "auto",
+   "seam": 1.0,
+   "travel": false
+  },
+  "yoga_floor": {
+   "file": "cmu/data/111/111_38.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 111_38",
+   "yaw": "auto",
+   "seam": 1.0,
+   "travel": false
+  },
+  "toss_a": {
+   "file": "cmu/data/033/33_01.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 33_01",
+   "seam": 0.5,
+   "travel": false,
+   "yaw": 180,
+   "from": 1.0,
+   "to": 21.9
+  },
+  "toss_b": {
+   "file": "cmu/data/034/34_01.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 34_01",
+   "seam": 0.5,
+   "travel": false,
+   "yaw": 0,
+   "from": 1.0,
+   "to": 21.9
+  },
+  "photo": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_take_picture.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_take_picture"
+  },
+  "wave": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_wave_01.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_wave_01"
+  },
+  "drink": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_drink_drinking.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_drink_drinking"
+  },
+  "cheer": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_cheer_01.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_cheer_01",
+   "to": 12
+  },
+  "dance": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_dancing_cool.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_dancing_cool",
+   "to": 14
+  },
+  "dance_m": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_dancing_cool.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_dancing_cool",
+   "to": 14
+  },
+  "laugh": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_gestic_laugh_loud.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_gestic_laugh_loud"
+  },
+  "talk": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_gestic_talk_relaxed_01.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_gestic_talk_relaxed_01",
+   "to": 14
+  },
+  "talk_m": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_relaxed_02.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_gestic_talk_relaxed_02",
+   "to": 14
+  },
+  "listen": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_gestic_listen_relaxed_01.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_gestic_listen_relaxed_01",
+   "to": 10
+  },
+  "look_around": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_idle_look_around_01.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_idle_look_around_01"
+  },
+  "text": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_cell_phone_textmessage.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_cell_phone_textmessage",
+   "to": 12
+  },
+  "guard_sit": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_sit_chair_idle_look_around.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_sit_chair_idle_look_around"
+  },
+  "guard_fold": {
+   "file": "../beach/m2m/idle-foldarms.glb",
+   "credit": "Mesh2Motion (CC0), idle-foldarms"
+  },
+  "sit_chair": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_sit_chair_idle_relaxed_01.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_sit_chair_idle_relaxed_01",
+   "to": 14
+  },
+  "shiver": {
+   "file": "../beach/m2m/shiver.glb",
+   "credit": "Mesh2Motion (CC0), shiver"
+  },
+  "front_down": {
+   "file": "cmu/data/140/140_01.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 140_01",
+   "loop": false,
+   "from": 0.8,
+   "to": 6.4,
+   "anchor": "end",
+   "reverse": true
+  },
+  "sit_down": {
+   "file": "cmu/data/113/113_08.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 113_08",
+   "loop": false,
+   "from": 0.5,
+   "to": 2.7,
+   "anchor": "end",
+   "lying": false
+  },
+  "sit_rise": {
+   "file": "cmu/data/113/113_08.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 113_08",
+   "loop": false,
+   "from": 11.8,
+   "to": 14.9,
+   "anchor": "start",
+   "lying": false
+  },
+  "recline": {
+   "file": "cmu/data/113/113_08.bvh",
+   "credit": "CMU motion capture, mocap.cs.cmu.edu, 113_08",
+   "yaw": "auto",
+   "lying": true,
+   "pong": true,
+   "seam": 0,
+   "from": 6.0,
+   "to": 8.6,
+   "raise": 55
+  },
+  "recline_doze": {
+   "file": "../beach/m2m/sleeping.glb",
+   "credit": "Mesh2Motion (CC0), sleeping",
+   "yaw": "auto",
+   "lying": true,
+   "raise": 55
+  }
+ }
+}
