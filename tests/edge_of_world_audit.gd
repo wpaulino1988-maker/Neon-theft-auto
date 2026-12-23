@@ -212,11 +212,16 @@ func _box(g: GeometryInstance3D) -> AABB:
 func _in_view(scenery: EdgeScenery, cam: Camera3D) -> Array[GeometryInstance3D]:
 	var out: Array[GeometryInstance3D] = []
 	var planes := cam.get_frustum()
+	var at := cam.global_position
+	var sight := at.distance_to(cam.project_position(Vector2.ZERO, cam.far)) # to a far corner of the picture
 	for n in scenery.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
 		var box := _box(g)
 		var d := box.get_center().distance_to(cam.global_position)
 		if d < g.visibility_range_begin or (g.visibility_range_end > 0.0 and d > g.visibility_range_end):
+			continue
+		# A long box can pass every plane below and still lie wholly beyond the picture's far corners.
+		if at.distance_to(at.clamp(box.position, box.end)) > sight:
 			continue
 		var inside := true
 		for p: Plane in planes:
