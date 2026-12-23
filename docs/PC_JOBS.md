@@ -39,6 +39,7 @@ Read this file again with `git fetch` and `git show origin/main:docs/PC_JOBS.md`
 |---|---|---|---|---|
 | D5 | DX12 session | **Next. The new streets, walls and shop fronts: pictures in the real game for Will's morning,** and one Low run | about 25 min | no |
 | TT1 | PC agent | Now, while waiting: is there a trash truck model on the PC? Look only | no, 2 minutes | no |
+| D7 | DX12 session | **Waits for two things: Will's yes to the pictures of the three areas, and the file `B2-city.patch` on `main`.** The city batch: one Low run, pictures, tests | about 20 min, not beside the voices | yes, to the pictures |
 | V1 | PC agent | Speak the characters' lines in the new made-up voices | long, keeps the processor busy, not timed | he said yes at 3:27 AM to this one install |
 | D6 | DX12 session | **Done 09:37Z, passed.** Both are on `main` | done | he said yes |
 | A4 | PC agent | The light copies of Will's cars again, with the newest maker. After V1's first take | about 10 min, keeps the processor busy, not timed | no, it only reads the game folder |
@@ -128,6 +129,18 @@ Will, 4:17 AM: "Yes to all", to the new menus and the brighter streets. This is 
 6. **Two minutes by hand,** with a pad if one is connected, otherwise the keyboard: pause, walk through every page, change the graphics quality and back, close, open the map, close. Say if anything sticks, jumps or can't be reached.
 
 Proof: the `FPS_GATE` lines, the three test results, the pictures in `Neon-theft-auto-reviews\D6\`, one line on step 6. Then say **"D6 passed"** or what failed. Don't push it yourself: the lead dev puts both on `main`.
+
+### D7. The city batch, before it goes on `main` (DX12 session, waits)
+
+Don't start before the lead dev writes "D7 go" in the line at the top. Batch 2 is one file this time, `docs/superpowers/patches/B2-city.patch`: walls, shop fronts, Manhattan, South Beach, Palm Beach, brighter lamps, wet kerbs, whole shop fronts at any distance.
+
+1. Bring the throwaway copy to today's `main` (its `assets` folder stays), then `git apply --3way` that one file. The new art files are in Drive, `Neon-theft-auto-reviews\B2-art\`; the list of what goes where comes with "D7 go". Import once.
+2. `.\tools\check.cmd -Area city,graphics` and `-Scene res://tests/coastal_models_audit.tscn`.
+3. **One Low run, calm,** nothing else on the machine: `fps_gate` as in D6, full traffic. Pass: 58 or more on average, 20 ms or less for the slowest 5%, all four spots. Also write down picture memory and all memory.
+4. **Pictures, Low and Medium,** real art: `close_road` and the bank at 1 PM and 9:30 PM (the bank's front must be whole from across the street), and each of the three areas at the spots the lead dev adds with "D7 go", at 1 PM, 6:18 PM and 9:30 PM. One wet kerb at night.
+5. One minute by hand: drive from Downtown to South Beach on Low. Say if a wall flickers, a piece pops in close by, or the game stutters.
+
+Proof: the `FPS_GATE` lines, the test results, the pictures in `Neon-theft-auto-reviews\D7\`. Then "D7 passed" or what failed. The lead dev puts it on `main`.
 
 ### AUD1. Try the faster test runner once (DX12 session, after D6)
 
