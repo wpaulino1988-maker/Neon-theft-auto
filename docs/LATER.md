@@ -2,7 +2,9 @@
 
 Written 2026-12-24 by the lead dev (Claude). **For a model that knows nothing yet, and can see only this public repo:** this page tells you what is left, in what order and when it's done. Everything the open steps need is in this repo, on Will's laptop or in his Drive; each step says which.
 
-**Will, 24 December, 10:54 AM: the OpenAI models take over from here,** because Claude's usage is nearly gone. **One model does all of it: Codex, on his laptop,** with [prompts/2-laptop.md](prompts/2-laptop.md). Will pasting that prompt is his go for every step below, except where a step says to wait for him. The recorder program's own description is [prompts/1-recorder.md](prompts/1-recorder.md), the same text as `recorder-program-job.md` in his Drive.
+**Will, 24 December: another agent takes over from here,** because Claude's usage is nearly gone. **"The takeover agent" is his Antigravity (Gemini) on his laptop.** Where these pages say Codex, they mean it too. The prompt Will pastes is his go for every step below, except where a step says to wait for him ([prompts/2-laptop.md](prompts/2-laptop.md) is an earlier form of it).
+
+**First, once: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md).** It lists every folder and what exists in one place only, and has a short check that only reads. Run it before step 3. Nothing gets cleaned. The recorder program's own description is [prompts/1-recorder.md](prompts/1-recorder.md), the same text as `recorder-program-job.md` in his Drive.
 
 **The goal (Will, 24 December, 10:39 AM): "I need this all done to get a base line of the game down."** The baseline is one version of the game with everything he approved in it: on `main`, in his game folder, full test passed once. After that he starts fresh. Nothing gets added and nothing gets polished before then.
 
@@ -24,9 +26,28 @@ Written 2026-12-24 by the lead dev (Claude). **For a model that knows nothing ye
 6. Nothing is installed, signed up for or paid, except the one voice model of step 6.
 7. How something looks, sounds or drives is his call. Write it down for him, don't change it.
 
+## When several agents work at once
+
+1. **One main agent.** It hands out the steps, talks to Will, and is the only one that writes `C:\Dev\nta-look\HANDOVER.md` and these pages. The others report to it.
+2. **One owner per step.** The main agent writes the name beside the step in `HANDOVER.md` before the work starts. A step with a name is taken.
+3. **One writer at a time** in the game folder, one in the copy, and one pushing to `main`. Best all three are the main agent.
+4. **One Godot at a time** on the whole laptop, and one voice job at a time. Never both.
+5. No branches, no worktrees, no second copy of the game, no pull requests. Never stash, reset, clean or `git add -A`.
+6. No agent tests what another has tested.
+
+**Will's prompt comes first: the steps run one after another, the main agent does all the writing, helpers only read, search and check.** Only if he asks for more at once, these don't collide:
+
+| Side by side | Alone |
+|---|---|
+| Writing the recorder program (step 4, one owner, in the copy) | Step 3, the game folder: before the voice work |
+| The download (step 6, part A) | The recordings (step 6, part B): nothing else runs |
+| The seven voices (step 5), once step 3 is ready | The full test (step 8): nothing else runs, Will has answered |
+
+More than two helpers beside the main agent don't make it faster.
+
 ## How finished work gets onto main
 
-**Codex pushes, and only when Will says "push".** Before that it shows him the changed files and one line on why. The copy isn't on a branch (`git status` says "HEAD detached"), so `git pull --rebase` stops there with an error. From the copy it goes like this, never with force:
+**Only the main agent pushes, and only when Will says "push".** Before that it shows him the changed files and one line on why. The copy isn't on a branch (`git status` says "HEAD detached"), so `git pull --rebase` stops there with an error. From the copy it goes like this, never with force:
 
 ```powershell
 git add <the changed files by name>; git commit -m "<what and why>"

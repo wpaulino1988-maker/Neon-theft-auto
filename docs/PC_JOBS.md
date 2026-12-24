@@ -2,7 +2,7 @@
 
 Version 41, 2026-12-24. The newest one is always on `main`. F1, F2 and F3 are done. **Left, in this order: F7, F5 part A, F4, the recorder program (LATER.md, step 4), F5 part B, then stop for Will, then F6.**
 
-**Who does it: Codex, on Will's laptop,** with [prompts/2-laptop.md](prompts/2-laptop.md). Will pasting that prompt is his go for F7, F4 and F5. F6 waits for his word. "The lead dev", "the PC agent" and "the main chat" in older pages are Claude sessions that may be out of usage: don't wait for them, ask Will.
+**Who does it: the takeover agent on Will's laptop** (his Antigravity; "Codex" on this page means it too). First the check in [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md); several agents at once: the rules in [LATER.md](LATER.md). The prompt Will pastes is his go for F7, F4 and F5. F6 waits for his word. "The lead dev", "the PC agent" and "the main chat" in older pages are Claude sessions that may be out of usage: don't wait for them, ask Will.
 
 After each step: a few lines in `C:\Dev\nta-look\HANDOVER.md` (what is done, the commit, where the files are, what is next).
 
@@ -25,7 +25,7 @@ The whole plan: [LATER.md](LATER.md). Closed jobs, with the steps for bringing i
 
 ## The copy first, once
 
-Before any work of your own is in it: `cmd /c "git diff HEAD --binary > C:\Dev\nta-look\patches\copy-before.patch"` (make the folder), then `git fetch origin; git checkout -f --detach origin/main`. From then on never `checkout -f` there. After every import: `git checkout -- "*.import"`, or the rebase further down refuses to start.
+Before any work of your own is in it: `cmd /c "git diff HEAD --binary > C:\Dev\nta-look\patches\copy-before.patch"` (make the folder), and `cmd /c "git log --oneline HEAD --not --remotes > C:\Dev\nta-look\patches\copy-commits.txt"`. If that second file isn't empty, stop and tell Will: those commits exist only there. Else `git fetch origin; git checkout -f --detach origin/main`. From then on never `checkout -f` there. After every import: `git checkout -- "*.import"`, or the rebase further down refuses to start.
 
 ## F7. The burnouts (ready, first)
 

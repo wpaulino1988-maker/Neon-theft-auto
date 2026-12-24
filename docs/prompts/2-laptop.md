@@ -27,7 +27,7 @@ RULES
 - Don't lose work: never delete, reset, stash or overwrite anything of mine. Don't touch my saves, my settings or my 19 vehicle recordings. Never start the game on my own saves.
 - Install nothing beside that one voice model. Pay for nothing, sign up for nothing.
 - One version, main only: no branches, no pull requests. Never commit recordings, models, voice takes or art: the repo is public.
-- Don't push until I say "push". Before that, show me the list of changed files and one line on why. Then git pull --rebase and push to main. Never force.
+- Don't push until I say "push". Before that, show me the list of changed files and one line on why. Then commit, git fetch origin, git rebase origin/main, git push origin HEAD:main. Never force.
 
 KEEP A RECORD so another agent can take over: after each step add a few lines to C:\Dev\nta-look\HANDOVER.md: what is done, the commit, where the files are, what is next. Correct docs/LATER.md, docs/PC_JOBS.md and HANDOFF.md in the same change you'll push.
 
