@@ -13,8 +13,7 @@ The one status note. It assumes you know nothing about the project. Read this pa
 
 | Worker | What it does | It doesn't |
 | --- | --- | --- |
-| Astra (OpenAI) | The recorder program, [docs/prompts/1-recorder.md](docs/prompts/1-recorder.md) | Push, open branches or pull requests |
-| Codex or another model on Will's laptop | Burnouts, voices, recordings, the full test: [docs/prompts/2-laptop.md](docs/prompts/2-laptop.md) | The same, and nothing beyond docs/PC_JOBS.md |
+| Codex (OpenAI), on Will's laptop | Everything that is left: burnouts, voices, the recorder program, recordings, the full test. Prompt: [docs/prompts/2-laptop.md](docs/prompts/2-laptop.md) | Push before Will says "push", open branches or pull requests, do anything beyond docs/PC_JOBS.md |
 | Lead dev and PC agent (Claude) | Handed over on 24 December, 11 AM: usage nearly gone. Nothing of theirs is half done | |
 | Will | Decisions and playing: the list in docs/LATER.md | |
 

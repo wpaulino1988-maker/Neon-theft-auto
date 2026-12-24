@@ -2,14 +2,7 @@
 
 Written 2026-12-24 by the lead dev (Claude). **For a model that knows nothing yet, and can see only this public repo:** this page tells you what is left, in what order and when it's done. Everything the open steps need is in this repo, on Will's laptop or in his Drive; each step says which.
 
-**Will, 24 December, 10:54 AM: the OpenAI models (Astra, Codex) take over from here,** because Claude's usage is nearly gone. Two prompts, ready to paste:
-
-| Prompt | For | Steps |
-|---|---|---|
-| [prompts/1-recorder.md](prompts/1-recorder.md) | Astra, or any model that writes code | 4 |
-| [prompts/2-laptop.md](prompts/2-laptop.md) | Codex or another model that works in folders on his laptop | 3, 5, 6, 8 |
-
-They can run at the same time. The laptop one starts with what doesn't need the recorder.
+**Will, 24 December, 10:54 AM: the OpenAI models take over from here,** because Claude's usage is nearly gone. **One model does all of it: Codex, on his laptop,** with [prompts/2-laptop.md](prompts/2-laptop.md). Will pasting that prompt is his go for every step below, except where a step says to wait for him. The recorder program's own description is [prompts/1-recorder.md](prompts/1-recorder.md), the same text as `recorder-program-job.md` in his Drive.
 
 **The goal (Will, 24 December, 10:39 AM): "I need this all done to get a base line of the game down."** The baseline is one version of the game with everything he approved in it: on `main`, in his game folder, full test passed once. After that he starts fresh. Nothing gets added and nothing gets polished before then.
 
@@ -33,7 +26,14 @@ They can run at the same time. The laptop one starts with what doesn't need the 
 
 ## How finished work gets onto main
 
-**Open, Will decides.** Until he has: don't push. Give him one patch file (`git diff --binary` against the newest `main`), say which commit it starts from, and keep a copy in `C:\Dev\nta-look\patches`. No step on this page has to wait for that: the laptop job uses the recorder from its patch file.
+**Codex pushes, and only when Will says "push".** Before that it shows him the changed files and one line on why. The copy isn't on a branch (`git status` says "HEAD detached"), so `git pull --rebase` stops there with an error. From the copy it goes like this, never with force:
+
+```powershell
+git add <the changed files by name>; git commit -m "<what and why>"
+git fetch origin; git rebase origin/main; git push origin HEAD:main
+```
+
+Until he says it, commit in the copy after each step and keep a patch beside it: `cmd /c "git diff --binary origin/main HEAD > C:\Dev\nta-look\patches\<name>.patch"`. **Commit before any `git checkout -f`: that command throws away what isn't committed.**
 
 ## The steps, in order
 
@@ -41,14 +41,14 @@ They can run at the same time. The laptop one starts with what doesn't need the 
 |---|---|---|---|---|
 | 1 | F2: everything built since 23 December into his game folder | PC agent | | **Done, 24 December** |
 | 2 | F3: the practice save for Steve's boats | PC agent | | **Done, 24 December** |
-| 3 | Burnouts: into his game folder, then he drives one | Laptop model, Will | Nothing | On `main`, not on his PC |
-| 4 | The program that records the lines | Astra | Nothing | Prompt 1 |
-| 5 | Seven voices made again | Laptop model | Nothing | Ready |
-| 6 | The voice model, 4.5 GB, and the recordings | Laptop model | The download: nothing. The recordings: 4 and 5 | Ready |
+| 3 | Burnouts: into his game folder, then he drives one | Codex, then Will | Nothing | On `main`, not on his PC |
+| 4 | The program that records the lines | Codex, unless Will has `voice_recorder.patch` from Astra | Nothing | Not begun |
+| 5 | Seven voices made again | Codex | Nothing | Ready |
+| 6 | The voice model, 4.5 GB, and the recordings | Codex | The download: nothing. The recordings: 4 and 5 | Ready |
 | 7 | Voices for the 33 walkers | | | **After the baseline** (Will, 24 December) |
-| 8 | The one full test, then the baseline | Laptop model | 6 in the game, and 3 driven | Written down |
+| 8 | The one full test, then the baseline | Codex | 6 in the game, and 3 driven | Written down |
 
-**Will, 24 December, 10:50 AM: "yes to all choices, tell leaddev get it all ready to start for the other agents."** That is: the 4.5 GB download; the best take of each voice, and the seven wrong ones again; burnouts onto `main`, and he drives one before they stay; the walkers silent until after the baseline. Nobody asks him these again. The laptop's part starts when he gives a model prompt 2.
+**Will, 24 December, 10:50 AM: "yes to all choices, tell leaddev get it all ready to start for the other agents."** That is: the 4.5 GB download; the best take of each voice, and the seven wrong ones again; burnouts onto `main`, and he drives one before they stay; the walkers silent until after the baseline. Nobody asks him these again. Codex starts when he pastes the prompt, in this order: 3, the download of 6, 5, 4, the recordings of 6, then it stops for him, then 8.
 
 ### 1. F2 into the game folder: done
 
@@ -67,10 +67,10 @@ His game folder is on `8b3eabf`, and **Practice boats** lies in `C:\Dev\nta-look
 
 ### 4. The recorder program
 
-- **What:** `tools/voice_lab/record_lines.py`, speaks every line of `data/voice/spoken_lines.json` in the voices Will picked. Nobody has begun it here.
-- **Prompt:** [prompts/1-recorder.md](prompts/1-recorder.md). It comes back as `voice_recorder.patch`; Will saves it on the laptop.
+- **What:** `tools/voice_lab/record_lines.py`, speaks every line of `data/voice/spoken_lines.json` in the voices Will picked. Nobody has begun it here. If Will has `voice_recorder.patch` (his Downloads folder, or `C:\Dev\nta-look\patches`), Codex reads and uses that; if not, it writes the program itself.
+- **What it must do:** [prompts/1-recorder.md](prompts/1-recorder.md). Codex skips what that page says about handing over a patch, and the last check with stand-in files in the game: F5 runs that test once with the real ones.
 - `tools/voice_lab/picks.json` is written already, with 44 voices.
-- **Done when:** its own test passes, and the laptop model has the file.
+- **Done when:** its one test file passes.
 
 ### 5. Seven voices again
 
@@ -98,12 +98,11 @@ People on the street have 25 short lines each, 825 recordings, and none has a vo
 
 ## What only Will can do
 
-1. Paste prompt 1 into Astra and prompt 2 into Codex on the laptop.
-2. Save `voice_recorder.patch` in `C:\Dev\nta-look\patches`, where the laptop model looks for it.
-3. Drive a burnout and say whether it stays.
+1. Paste the prompt into Codex on the laptop.
+2. Say "push" when it shows him its list.
+3. Listen to the voices, drive a burnout and say whether they stay. The full test waits for that.
 4. Drive the boats (**Practice boats** in `C:\Dev\nta-look\practice`) and say whether the handling stays. The turning circle is 20% smaller; sliding is only 6 to 7% less and bobbing about 1% less, where the design hoped for a third.
-5. Say how finished patches get onto `main`.
-6. Play it: the shop, the jetty, the new streets. His notes start the next round, they don't hold up the baseline.
+5. Play it: the shop, the jetty, the new streets. His notes start the next round, they don't hold up the baseline.
 
 ## Where the work stood when Claude handed it over
 
