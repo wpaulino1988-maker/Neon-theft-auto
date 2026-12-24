@@ -44,6 +44,7 @@ people_cast_audit	area	people police voice	Six different street cops in one unif
 shop_people_audit	area	people city voice	Every shop has its own person, fetched when you come near and let go when you leave (needs the real art)
 player_clothes_audit	area	people foot	Your jacket, shirt and shoes wear our own marks, and nothing else about you changed
 ped_hold_audit	area	people	Phone, umbrella and bench seat fit every body
+ped_steps_audit	area	people	People set off, stop and turn round without a foot sliding
 pedestrian_bark_audit	area	people voice	People speak only under your voice rules
 pedestrian_crossing_audit	area	people traffic	Crossings: cars stop, people wait for green
 pedestrian_edge_audit	area	people weather	People step aside, rain, blocked crossings

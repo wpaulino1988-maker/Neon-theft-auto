@@ -76,6 +76,7 @@ var _crosswalk_wait_t: float = 0.0
 var _spot_timer: float = 0.0
 var _spot_cooldown: float = 0.0
 var _spot_target: Node3D = null
+var steps := PedSteps.new() # setting off, coming to rest, turning round
 var hold := PedHold.new() # phone, umbrella and bench seat: looks only
 ## Movement chosen this tick by _decide_motion, applied by PedMotion.
 var _m_dir := Vector3.ZERO
@@ -229,6 +230,7 @@ func set_ai_lod(tier: int) -> void:
 		return # still falling: without its collider it would drop through the ground. The next sweep retries.
 	_ai_lod = tier
 	if tier != 0:
+		steps.drop(self, false)
 		_end_spotting() # far tiers never count the spot timer down
 		if _cross_phase == PedCrossing.Phase.TO_KERB or _cross_phase == PedCrossing.Phase.WAIT:
 			_end_crossing() # far walkers never start a crossing; one under way is finished
@@ -243,6 +245,8 @@ func set_ai_lod(tier: int) -> void:
 
 
 func reset_pooled_state() -> void:
+	steps.drop(self, false)
+	steps = PedSteps.new()
 	if _beach != null:
 		_beach.drop(self)
 	_end_crossing()
@@ -632,6 +636,7 @@ func apply_vehicle_impact(
 		_end_crossing()
 		_end_activity()
 		stop_call()
+		steps.drop(self, false)
 		_state = PedState.KNOCKDOWN_RECOVER
 		_tumble_vel = veh_vel * 0.95 + away_kick + Vector3(0.0, 3.2, 0.0)
 		_tumble_timer = KNOCKDOWN_RECOVER_SEC
@@ -658,6 +663,7 @@ func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
 	_end_crossing()
 	_end_activity()
 	stop_call()
+	steps.drop(self, false)
 	_state = PedState.LETHAL_TUMBLE
 	_tumble_vel = launch_vel
 	_tumble_timer = LETHAL_TUMBLE_SEC

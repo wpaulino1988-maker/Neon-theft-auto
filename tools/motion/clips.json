@@ -267,6 +267,107 @@
    "yaw": "auto",
    "lying": true,
    "raise": 55
+  },
+  "step_go_l": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xy/m_walk_start.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_walk_start"
+  },
+  "step_go_r": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xy/m_walk_start.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_walk_start",
+   "mirror": true
+  },
+  "step_stop_l": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xy/m_walk_stop.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_walk_stop",
+   "from": 0.2,
+   "to": 1.6
+  },
+  "step_stop_r": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xy/m_walk_stop.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_walk_stop",
+   "from": 0.2,
+   "to": 1.6,
+   "mirror": true
+  },
+  "step_turn60_l": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xyz/m_turn_left_60_to_walk.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_turn_left_60_to_walk",
+   "turn": 60
+  },
+  "step_turn60_r": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xyz/m_turn_left_60_to_walk.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_turn_left_60_to_walk",
+   "turn": -60,
+   "mirror": true
+  },
+  "step_turn120_l": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xyz/m_turn_left_120_to_walk.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_turn_left_120_to_walk",
+   "turn": 120
+  },
+  "step_turn120_r": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xyz/m_turn_left_120_to_walk.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_turn_left_120_to_walk",
+   "turn": -120,
+   "mirror": true
+  },
+  "step_turn180_l": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xyz/m_turn_left_180_to_walk.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_turn_left_180_to_walk",
+   "turn": 180
+  },
+  "step_turn180_r": {
+   "step": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xyz/m_turn_left_180_to_walk.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_turn_left_180_to_walk",
+   "turn": -180,
+   "mirror": true
+  },
+  "step_walk_m": {
+   "gait": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xy/m_walk_neutral_02.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_walk_neutral_02"
+  },
+  "step_walk_f": {
+   "gait": true,
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_xy/f_walk_neutral.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_walk_neutral"
+  },
+  "step_stand_m_l": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_02.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_idle_neutral_02",
+   "seam": 0.8,
+   "to": 5.0
+  },
+  "step_stand_m_r": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_02.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), m_idle_neutral_02",
+   "seam": 0.8,
+   "to": 5.0,
+   "mirror": true
+  },
+  "step_stand_f_l": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_idle_neutral_02.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_idle_neutral_02",
+   "seam": 0.8,
+   "to": 5.0
+  },
+  "step_stand_f_r": {
+   "file": "rocketbox/Assets/Animations/all_animations_max_motextr_static/f_idle_neutral_02.max.fbx",
+   "credit": "Microsoft Rocketbox (MIT), f_idle_neutral_02",
+   "seam": 0.8,
+   "to": 5.0,
+   "mirror": true
   }
  }
 }

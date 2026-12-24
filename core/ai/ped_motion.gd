@@ -14,9 +14,14 @@ const GLIDE_STEP_M := 0.45 # highest kerb a walker steps up on a crossing
 const REST_SNAP_S := 1.0 # blend time handed to the pose step: 1 s snaps straight to the pose
 
 
-static func step_near(a: PedestrianAgent, dir_in: Vector3, spd: float, delta: float) -> void:
+static func step_near(a: PedestrianAgent, dir_in: Vector3, spd_in: float, delta: float) -> void:
 	var dir := dir_in
-	if dir.length_squared() > 0.01:
+	var spd := spd_in
+	var far := a.global_position.distance_to(GameSession.active_pawn.global_position) if is_instance_valid(GameSession.active_pawn) else 0.0
+	if a.steps.run(a, dir, spd, far, delta):
+		dir = a.steps.dir
+		spd = a.steps.speed
+	elif dir.length_squared() > 0.01:
 		dir = dir.normalized()
 		a._avoid_accum += delta
 		if a._avoid_accum >= AVOID_INTERVAL_S:
@@ -80,7 +85,11 @@ static func _animate(a: PedestrianAgent, delta: float) -> void:
 	var is_low := SettingsManager.get_effective_quality() == "low"
 	var max_anim_sq := (45.0 * 45.0) if is_low else (75.0 * 75.0)
 	var full_anim_sq := (28.0 * 28.0) if is_low else (45.0 * 45.0)
-	if d2 <= max_anim_sq:
+	if a.steps.show(a, distance, delta):
+		a.hold.apply(a, delta)
+		a._anim_elapsed = 0.0
+		a._rest_settled = false
+	elif d2 <= max_anim_sq:
 		a._anim_tick = (a._anim_tick + 1) % 2
 		if d2 <= full_anim_sq or a._anim_tick == 0:
 			if a._reaction_left > 0.0:
@@ -89,6 +98,7 @@ static func _animate(a: PedestrianAgent, delta: float) -> void:
 				Human.animate_clip(a._visual, a.hold_pose, fposmod(a._anim_elapsed_total * HOLD_POSE_RATE, TAU), a._anim_elapsed)
 			else:
 				Human.animate_pedestrian(a._visual, a._phase, actual, a._formal_walk, a._anim_elapsed)
+			BodyMotion.ease_back(a._visual, a._anim_elapsed)
 			a.hold.apply(a, a._anim_elapsed)
 			a._anim_elapsed = 0.0
 			a._rest_settled = false

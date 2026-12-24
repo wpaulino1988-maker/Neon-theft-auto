@@ -36,6 +36,10 @@ static func has_clip(clip: StringName) -> bool:
 	return (data()["clips"] as Dictionary).has(String(clip))
 
 
+static func clip_data(clip: StringName) -> Dictionary:
+	return (data()["clips"] as Dictionary).get(String(clip), {})
+
+
 static func length(clip: StringName) -> float:
 	var c: Dictionary = (data()["clips"] as Dictionary).get(String(clip), {})
 	return maxf(0.05, (float(c.get("keys", 1)) - 1.0) / float(data()["fps"]))

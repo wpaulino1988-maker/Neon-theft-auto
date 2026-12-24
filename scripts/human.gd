@@ -293,6 +293,16 @@ static func reset_gait(node: Node3D) -> void:
 	fast["transition"] = 0.0
 
 
+## The walk goes on from this moment of a clip, with nothing left of the pose it had before.
+static func settle_gait(node: Node3D, clip: Array, phase: float, speed: float) -> void:
+	var fast := _get_anim_fast(node)
+	if not fast.has("pose"):
+		return
+	fast["last_speed"] = speed
+	fast["transition"] = 0.0
+	_play_clip(node, fast, clip, phase, 1.0)
+
+
 # Stop on the last sample rather than wrapping a one-shot back to its first pose.
 static func animate_once(node: Node3D, clip: Array, progress: float, elapsed: float) -> void:
 	var phase := TAU * clampf(progress, 0.0, 1.0) * (clip.size() - 1) / clip.size()

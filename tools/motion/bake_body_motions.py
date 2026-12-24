@@ -184,20 +184,73 @@ def bake(spec, root):
     return q, h, path
 
 
+def step(spec, root):
+    """A start, a stop or a turn on foot. The way of the hips over the ground and the turn are kept apart, key by key,
+    so the game moves the walker by exactly what the feet do. spread: how far the left foot is in front of the right."""
+    rot, hip, rp, pos = sample(os.path.join(root, spec["file"])); rot = aligned(rot, rp); leg = rp["thigh_l"][1]
+    a = int(spec.get("from", 0) * KEY_FPS); b = min(len(hip) - 1, int(round(spec.get("to", 1e9) * KEY_FPS)))
+    q = np.array([[qmat(quat(rot[k][i])) for k in SEG] for i in range(a, b + 1)]); h = hip[a:b + 1] / leg
+    feet = (pos["foot_l"][a:b + 1] - pos["foot_r"][a:b + 1]) / leg
+    if spec.get("mirror"): # the same move led by the other foot, or to the other side
+        m = np.diag([-1.0, 1, 1]); other = [SEG.index(k[:-1] + {"l": "r", "r": "l"}[k[-1]]) if k[-2:] in ("_l", "_r") else i for i, k in enumerate(SEG)]
+        q = m @ q[:, other] @ m; h = h * [-1, 1, 1]; feet = -feet * [-1, 1, 1]
+    yaw = np.unwrap([math.atan2(x[0, 2], x[2, 2]) for x in q[:, 0]]); yaw -= yaw[0]
+    if spec.get("turn"): # the hips sway while they turn: the walker turns evenly to the full angle
+        w = 5; pad = np.concatenate([np.full(w, yaw[0]), yaw, np.full(w, yaw[-1])]); yaw = np.convolve(pad, np.ones(2 * w + 1) / (2 * w + 1), "valid")
+        yaw = np.maximum.accumulate(yaw * np.sign(spec["turn"])); yaw = (yaw - yaw[0]) / (yaw[-1] - yaw[0]) * math.radians(spec["turn"])
+    else:
+        yaw = np.zeros(len(yaw))
+    way = [[round(float(p[0] - h[0, 0]), 4), round(float(p[2] - h[0, 2]), 4), round(float(y), 4)] for p, y in zip(h, yaw)]; spread = []
+    for i, y in enumerate(yaw):
+        c, s = math.cos(-y), math.sin(-y); m = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]); q[i] = m @ q[i]; spread.append(round(float((m @ feet[i])[2]), 4))
+    h = h * [0, 1, 0]; out = np.array([[quat(x) for x in row] for row in q])
+    for j in range(out.shape[1]):
+        for i in range(1, len(out)):
+            if out[i, j] @ out[i - 1, j] < 0:
+                out[i, j] *= -1
+    return out, h, way, spread
+
+
+def gait(spec, root):
+    """One full stride of a walk as a loop, its length, and how far the left foot is in front; in leg lengths.
+    A file ends a part of a key before the stride begins again: that gap is closed, not melted, so no foot slides."""
+    q, h, _ = bake({**spec, "loop": False}, root); _, hip, rp, pos = sample(os.path.join(root, spec["file"])); leg = rp["thigh_l"][1]
+    n = len(q); spread = (pos["foot_l"] - pos["foot_r"])[:, 2] / leg; pace = (h[1, 2] - h[0, 2] + h[-1, 2] - h[-2, 2]) / 2
+    gap = max(0.0, (spread[0] - spread[-1]) / (spread[1] - spread[0])); stride = h[-1, 2] - h[0, 2] + pace * gap; over = n - 1 + gap
+    q = np.concatenate([q, q[:1] * np.where((q[-1] * q[0]).sum(1, keepdims=True) < 0, -1, 1)]); h = np.concatenate([h, h[:1] + [0, 0, stride]]); spread = np.append(spread, spread[0])
+    at = np.append(np.arange(n), over); new = np.linspace(0, over, n)
+    fit = lambda v: np.stack([np.interp(new, at, v[:, c]) for c in range(v.shape[1])], 1)
+    q = fit(q.reshape(n + 1, -1)).reshape(n, -1, 4); q /= np.linalg.norm(q, axis=2, keepdims=True); h = fit(h)
+    h[:, 2] -= stride * new / over; h[:, [0, 2]] -= h[:, [0, 2]].mean(0)
+    return q, h, float(stride), [round(float(x), 4) for x in np.interp(new, at, spread)]
+
+
 def main():
     spec = json.load(open(sys.argv[1])); out = sys.argv[2]; only = sys.argv[3:]; root = spec["root"]
     done = json.load(open(out)) if os.path.exists(out) and only else {"segments": SEG, "fps": KEY_FPS, "rest": {k: [round(float(x), 4) for x in v] for k, v in REST.items()}, "clips": {}}
     for name, s in spec["clips"].items():
         if only and name not in only:
             continue
+        spread = None; stride = None
         try:
-            q, h, path = bake(s, root)
+            if s.get("step"):
+                q, h, path, spread = step(s, root)
+            elif s.get("gait"):
+                q, h, stride, spread = gait(s, root); path = None
+            else:
+                q, h, path = bake(s, root)
+                if s.get("mirror"):
+                    q = q[:, [SEG.index(k[:-1] + {"l": "r", "r": "l"}[k[-1]]) if k[-2:] in ("_l", "_r") else i for i, k in enumerate(SEG)]] * [1, -1, -1, 1]; h = h * [-1, 1, 1]
         except Exception as e:
             print("FAILED", name, repr(e)); continue
         done["clips"][name] = {"loop": s.get("loop", True), "keys": len(q), "source": s.get("credit", ""),
                                "turns": base64.b64encode(np.round(np.clip(q, -1, 1) * 32767).astype("<i2").tobytes()).decode(),
                                "hips": base64.b64encode(np.round(np.clip(h, -8, 8) * 4095).astype("<i2").tobytes()).decode()}
-        if path is not None:
+        if stride is not None:
+            done["clips"][name].update({"stride": round(stride, 4), "spread": spread})
+        elif spread is not None:
+            done["clips"][name].update({"loop": False, "way": path, "spread": spread})
+        elif path is not None:
             done["clips"][name]["path"] = [[round(float(x), 3) for x in p] for p in path]
         print("CLIP %-18s %4d keys  hips y %.2f..%.2f" % (name, len(q), h[:, 1].min(), h[:, 1].max()))
     json.dump(done, open(out, "w"), indent=0)
