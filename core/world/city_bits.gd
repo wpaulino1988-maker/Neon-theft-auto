@@ -709,7 +709,7 @@ static func material(low: bool) -> ShaderMaterial:
 	if not low:
 		m.set_shader_parameter("bump", Build._load_tex(SKIN + "normal.png"))
 		m.set_shader_parameter("orm", Build._load_tex(SKIN + "orm.png"))
-	var signs := Build._load_tex(SIGNS)
+	var signs := Build._load_tex(Build.sign_sheet(SIGNS, SettingsManager.get_effective_quality()))
 	m.set_shader_parameter("has_signs", signs != null)
 	m.set_shader_parameter("signs", signs)
 	_mats[low] = m

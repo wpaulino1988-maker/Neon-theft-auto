@@ -461,11 +461,11 @@ static func paint_car(car: CarVehicle, hex_val: int) -> void:
 
 
 static func apply_paint_tint(visual: Node3D, hex_val: int, model_id := "") -> void:
-	_tint(visual, hex_val, PAINT_MATERIALS.get(model_id, []), model_id in FLAT_PAINT_PICTURE)
+	_tint(visual, hex_val, PAINT_MATERIALS.get(model_id, []), model_id in FLAT_PAINT_PICTURE, model_id)
 
 
 ## With no names: everything solid that isn't dark.
-static func _tint(visual: Node3D, hex_val: int, names: Array, no_picture := false) -> void:
+static func _tint(visual: Node3D, hex_val: int, names: Array, no_picture := false, model_id := "") -> void:
 	if visual == null:
 		return
 	var col := Build.hex(hex_val)
@@ -487,10 +487,13 @@ static func _tint(visual: Node3D, hex_val: int, names: Array, no_picture := fals
 					continue
 				if not painted.has(sm):
 					var dup := sm.duplicate() as StandardMaterial3D
+					dup.roughness = CarPaint.bare(sm)
 					dup.albedo_color = col
 					if no_picture:
 						dup.albedo_texture = null
 					painted[sm] = dup
+					if CarPaint.is_paint(sm.resource_name, model_id):
+						CarPaint.coat(dup)
 				mi.set_surface_override_material(surf_idx, painted[sm])
 
 

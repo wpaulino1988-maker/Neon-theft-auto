@@ -11,7 +11,7 @@ extends Node3D
 ## Failures print "Assertion failed: ...".
 
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
-const EXPECTED_CHECKS := 48 # 2 more with a window
+const EXPECTED_CHECKS := 51 # 2 more with a window
 const FULL_HD := Vector2i(1920, 1080)
 const UHD := Vector2i(3840, 2160)
 
@@ -105,6 +105,20 @@ func _audit_viewport_specs() -> void:
 		var air := GraphicsPresetRules.atmosphere_spec(q)
 		_check(air["glow_enabled"] == true and int(air["glow_blend_mode"]) == Environment.GLOW_BLEND_MODE_SCREEN and float(air["glow_bloom"]) <= 0.03,
 				q + ": glow is a halo on lights, not a veil over the picture")
+
+	var bare := GraphicsPresetRules.card_spec("low")
+	_check(not bare["car_coat"] and not bare["car_flake"] and bare["probe_hours"] == 0.0 and bare["sun_size"] == 0.0, "Low draws none of what only better cards can")
+	# A car's paint: bare on Low, coated on Medium, with flake on High, and all of it gone again on Low.
+	var paint := StandardMaterial3D.new()
+	paint.roughness = 0.7
+	var seen: Array = []
+	for q: String in ["low", "medium", "high", "low"]:
+		SettingsManager.graphics_quality = q
+		CarPaint.coat(paint)
+		CarPaint.refresh()
+		seen.append([paint.clearcoat_enabled, paint.detail_enabled, paint.normal_enabled, is_equal_approx(paint.roughness, 0.7), CarPaint.shader().resource_path.get_file().get_basename()])
+	_check(seen[0] == [false, false, false, true, "traffic_car"] and seen[3] == seen[0], "Low's car paint isn't as the model has it: %s %s" % [seen[0], seen[3]])
+	_check(seen[1] == [true, true, false, false, "traffic_car_coat"] and seen[2] == [true, true, true, false, "traffic_car_flake"], "Medium's coat or High's flake is wrong: %s %s" % [seen[1], seen[2]])
 
 	# The live viewport takes all of it, and Low takes it back.
 	var vp := SubViewport.new()

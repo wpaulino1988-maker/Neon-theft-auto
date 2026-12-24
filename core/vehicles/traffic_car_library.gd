@@ -315,7 +315,7 @@ static func _load_parts(id: String) -> Dictionary:
 
 static func _material(id: String, albedo: Texture2D, orm: Texture2D, normal: Texture2D = null) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/traffic_car.gdshader") as Shader
+	m.shader = CarPaint.shader()
 	m.set_shader_parameter(&"albedo_tex", albedo)
 	m.set_shader_parameter(&"orm_tex", orm)
 	if normal != null:
@@ -323,6 +323,12 @@ static func _material(id: String, albedo: Texture2D, orm: Texture2D, normal: Tex
 		m.set_shader_parameter(&"has_normal", true)
 	m.set_shader_parameter(&"nose_sign", -1.0 if _turned(id) else 1.0)
 	return m
+
+
+## Another graphics level: the same pictures, another way to draw them.
+static func use_shader(shader: Shader) -> void:
+	for id: String in _parts:
+		(_parts[id]["mat"] as ShaderMaterial).shader = shader
 
 
 static func _mesh_of(path: String) -> Mesh:

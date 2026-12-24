@@ -341,6 +341,8 @@ func _build_chassis_and_wheels() -> void:
 		wears_light = wears_light and TrafficCarLibrary.may_drive(model_id)
 		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb, wears_light, paint_hex):
 			_visual = get_node_or_null("BodyVisual")
+			if not wears_light:
+				CarPaint.coat_visual(_visual, model_id)
 			_apply_real_specs()
 			_apply_wheel_ray_lift()
 			var glb_col := CollisionShape3D.new()

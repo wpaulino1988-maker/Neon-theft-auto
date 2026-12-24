@@ -75,6 +75,7 @@ func _ready() -> void:
 	wm.name = "WildlifeManager"
 	add_child(wm)
 	add_child(preload("res://core/world/district_props.gd").new())
+	add_child(StreetReflections.new())
 
 	if get_node_or_null("IntersectionController") == null:
 		var ic: Node3D = IntersectionControllerScript.new() as Node3D

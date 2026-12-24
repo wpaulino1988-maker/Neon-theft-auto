@@ -71,6 +71,7 @@ theme/custom="res://core/ui/theme/base_theme.tres"
 rendering_device/driver.windows="d3d12"
 textures/vram_compression/import_s3tc_bptc=true
 anti_aliasing/quality/screen_space_aa=1
+reflections/reflection_atlas/reflection_count=4
 occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]

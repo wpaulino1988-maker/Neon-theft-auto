@@ -224,6 +224,19 @@ static func atmosphere_spec(quality: String) -> Dictionary:
 			}
 
 
+## What only better cards draw (Tasks 5.5 to 5.7). `probe_hours`: how much game time passes before the street in
+## the reflections is taken again; 0 is none at all. `sun_size` in degrees: shadows sharp at the foot, soft further off.
+static func card_spec(quality: String) -> Dictionary:
+	match quality:
+		"low":
+			return {"car_coat": false, "car_flake": false, "probe_hours": 0.0, "probe_rest_s": 0.0, "sun_size": 0.0, "ssr_half_size": true}
+		"high":
+			return {"car_coat": true, "car_flake": true, "probe_hours": 0.25, "probe_rest_s": 10.0, "sun_size": 0.5, "ssr_half_size": true}
+		"ultra_high":
+			return {"car_coat": true, "car_flake": true, "probe_hours": 0.25, "probe_rest_s": 10.0, "sun_size": 0.5, "ssr_half_size": false}
+	return {"car_coat": true, "car_flake": false, "probe_hours": 0.5, "probe_rest_s": 25.0, "sun_size": 0.0, "ssr_half_size": true}
+
+
 static func apply_to_viewport(vp: Viewport, quality: String, output := FULL_HD) -> void:
 	if vp == null:
 		return
@@ -262,6 +275,9 @@ static func apply_to_atmosphere(sun: DirectionalLight3D, env: Environment, quali
 	sun.shadow_bias = float(spec["shadow_bias"])
 	sun.shadow_normal_bias = float(spec["shadow_normal_bias"])
 	sun.shadow_blur = float(spec["shadow_blur"])
+	var card := card_spec(quality)
+	sun.light_angular_distance = float(card["sun_size"])
+	RenderingServer.environment_set_ssr_half_size(card["ssr_half_size"] == true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(int(spec["shadow_filter"]) as RenderingServer.ShadowQuality)
 	sun.directional_shadow_blend_splits = spec["shadow_blend_splits"] == true
 
