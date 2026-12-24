@@ -1,46 +1,60 @@
-# Later work, one list
+# Later work, in order
 
-Lead dev's file, 2026-12-23 5:35 PM ET. **For an agent who knows nothing yet:** read [HANDOFF.md](../HANDOFF.md) first, then this page. Will, 5:30 PM: "Lets have them finish it up and use what we have then update the notes for later work needed." So nothing below is started. It starts when Will asks for it.
+Lead dev's file, 2026-12-23, 8 PM ET. **For an agent who knows nothing yet:** read [HANDOFF.md](../HANDOFF.md) first, then this page. Will, 7:51 PM, asked which list he wants finished before we start fresh: "Everything approved". And: "Don't add polish to the list."
+
+**Nothing below is started. Will sees the order first.** Everything F1 built is in his game folder (`ba3eb97`): [PC_JOBS.md](PC_JOBS.md).
 
 "Project files" is the shared folder of Will's Claude project, `neon-theft-auto/look-plan/`. It isn't in this repo, because the repo is public. A session on the PC can't open it: ask the main chat.
 
-## First: F1 step 12
+## The order
 
-All ten batches passed on the laptop and are on `main` since the evening of 23 December, with the badge fix and five mends. **Open: step 12, copying them into Will's game folder.** The PC agent does it. Result, table of what was wrong and the steps: [PC_JOBS.md](PC_JOBS.md).
+One batch at a time: built and tested in the cloud, one Low run and pictures on his laptop, then into his game folder. A failure from the full tests of 23 December goes in front of batch 1. "PC, as always" = take the art from his Drive, import, one Low run, pictures, copy in with the game closed.
 
-Then Will plays. What nobody has done by hand yet: roll off the avenue onto the paving, take a parked car and one out of traffic, drive into the Service Bay, walk to the pawn shop's till, swim out and climb back, fish at Knot My Boat with the pad.
+| # | Batch | What he notices | Cloud | His PC | Waits for Will |
+|---|---|---|---|---|---|
+| 1 | **Loose ends** | Red rear lamps on the full E30, real shelves in the 24/7 Corner Market, quicker loading, no error at startup | All of it. Loading: find which batch costs the 3 s (27.7 s, was 24.7 s) | As always, and the E30 built again from his library | Nothing |
+| 2 | **Streets and walls** | Real asphalt, pavement, lawns, stucco, brick, concrete, clay roofs, cracks and manholes, drip marks | Tasks 1.2, 1.5, 5.9 | As always, and the downloaded pictures sent to his Drive first | A picture |
+| 3 | **People who move like people** | They start, stop and turn without sliding | Task 3.4 | As always | Nothing, he sees a clip |
+| 4 | **Neon strip and Old Town** | Stacked neon and painted walls; warm stucco, arcades, wooden balconies | The look table, new pieces | As always | A picture of each |
+| 5 | **Harbor and Southside** | Brick warehouses with faded adverts; old Florida motels with neon arrows, the Crossroads stops too | The same | As always | A picture of each |
+| 6 | **Suburbs and coast roads** | Ranch houses with carports; bait shops and faded wooden shacks | The same | As always | A picture of each |
+| 7 | **Steve's five secret sets** | Four odd finds make a set. Steve gives free upgrades: three for cars, two for boats. The chicken on the bow is the boat's nitrous (toy 8) | All of it | As always | He plays the shop and the jetty first. Then he tries the two boat upgrades: they change handling |
+| 8 | **Map toys** 1, 2, 3, 6, 7 | Big Ball, Gutter Ball, Steve's Long Jump, Party Raft, the Vending Machine, with 12 real sounds | All of it, and the sounds cut from the 7 recordings | As always, and the 7 recordings are in his Drive | Nothing |
+| 9 | **Animals, props and the trash truck** | Chicken, cow, sheep, duck and dog in the right size, better boxes, crates and cameras, the whole trash truck in the dumpster's paint | Task 6.3 | As always, and the truck's body from his library | A picture. A choice: does the truck drive, or stand by the dumpsters? |
+| 10 | **Light for better graphics cards** | Almost nothing on his laptop's Low. On Medium and up: shiny car paint, the street in the reflections, softer sun shadows; sharper shop boards on High and Ultra | Tasks 5.5, 5.6, 5.7, the two 4K boards' `.import` files | As always, and one picture for each level | A picture |
 
-## Waits for Will
+**Why this order:** the small things first, as he was told. 2 before 4 to 6, because the districts wear the new wall pictures. 7 before 8, because the Party Raft comes with a set. 10 last, because he won't see it on his own laptop.
+
+**Watch in every batch:** Low at 60 FPS, memory (2,190 of 3,000 MB in F1; batches 2, 4, 5, 6 and 9 add pictures) and loading time.
+
+### Where each one's papers are
+
+| # | Where |
+|---|---|
+| 1 | E30: `tools/blender/recut_car.py` (`--glow`, `--glass` for `bmw_m3_e30` in `tools/vehicles/four_cars.py`); the lamp glass lost its red when the car was repaired, the light copy's is right. 24/7: `prefabs/buildings/hero_corner_market.gd`, `ShopFittings`. Startup error: `core/ai/people_cast.gd:242` (seen on the PC, not looked into). Beach: two pictures of South Beach at 1 PM were empty in F1, at People 30% about five are there; see whether it's a fault (`core/ai/beach_activity.gd`), don't add people |
+| 2, 3, 9, 10 | [The plan](superpowers/plans/2026-12-23-look-and-sound.md), under those task numbers. Downloads: [PC_JOBS_DONE.md](PC_JOBS_DONE.md), T01 to T20. Lists: project files, `textures-lighting.md`, `models.md`. The five animals are fetched and worked on already: project files `work/models/animals`. Go easy on dirt in South Beach and the Estates: he asked for Palm Beach. South Beach's sand and the Service Bay's wall stay |
+| 4, 5, 6 | The plan, "The city's look"; `core/world/district_look.gd`, `core/world/city_bits.gd` |
+| 7 | Project files: `boat-shop-sets.md`. The chicken goes on boats only (Will, 4:14 AM: "it's nos for the boat"), not on car roofs |
+| 8 | Project files: `boat-shop-toys.md`. Sounds: Drive `Neon-theft-auto-reviews\audio\toys`, `tools/sounds/sound_sources_toys.tsv`, project files `work/sound/NOTES.md` |
+| 9 | Truck: project files `../signs-menus/waste-mismanagement/`, `work/signs/NOTES.md`. Not ours: lamps, traffic lights, benches, bins, hydrants, trees, beach set, jet ski, mini-sub (Will's own model maker) |
+| 10 | Boards: project files `patches/art/signs/` (`shop_boards_4k.png`, `blade_signs_4k.png`) |
+
+## Will's to decide, outside the order
 
 | What | State | Next step | Where |
 |---|---|---|---|
-| **Voices** | 44 made, two takes each, the best chosen. They stay as they are for now. None is in the game | 1. Redo seven: 4, 8 and 43 (men who sound like women), 13 and 15 (too high, too alike), 32 and 41 (sound like someone else). About ten minutes on the PC, no download. 2. His picks. 3. VOICE1: 156 lines in those voices and the code that plays them. **Needs a download of about 4.5 GB on his PC (Qwen3-TTS Base): his yes is still open** | Project files: `work/voices/NOTES.md` (all steps), `work/voices/pc-job/cast_3.json` (the seven), clips in `morning/voices/` |
+| **Voices** | 44 made, two takes each. None is in the game | 1. Redo seven: 4, 8, 43, 13, 15, 32, 41, on the PC, no download. 2. His picks. 3. VOICE1: 156 lines and the code that plays them. **Needs a download of about 4.5 GB on his PC (Qwen3-TTS Base): his yes is open** | Project files: `work/voices/NOTES.md`, `work/voices/pc-job/cast_3.json`, clips in `morning/voices/` |
 | **Burnouts** (T5) | Built and tested in the cloud | He drives one first. Then batch `B7-burnout` | Project files: `patches/batches/B7-burnout.patch` |
 
-## Approved, not built
+## Taken off the list, and why
 
-| What | State | Where |
-|---|---|---|
-| **Rest of the look plan** | His yes. Not started: new pictures for roads, pavements and lawns (Task 1.2; downloaded, not in the game), new wall pictures and dirt (1.5), people who start, stop and turn like people (3.4), car paint, street in the reflections, softer sun shadows, roofs and road marks (5.5, 5.6, 5.7, 5.9), props and animals (6.3) | [The plan](superpowers/plans/2026-12-23-look-and-sound.md), under those numbers. Lists of pictures and models: project files, `look-plan/` |
-| **Steve's secret sets** | His yes. Written up in full. After he has played the shop and the jetty | Project files: `boat-shop-sets.md` |
-| **Map toys** | He picked 1, 2, 3, 6, 7 and 8 (8 is the boat's nitrous). 4 and 5 are out. After the sets | Project files: `boat-shop-toys.md` |
-| **12 toy sounds** | The 7 recordings are fetched, not cut yet. Only needed with the toys | Will's Drive: `Neon-theft-auto-reviews\audio\toys`. List: `tools/sounds/sound_sources_toys.tsv` (batch 6). Steps: project files, `work/sound/NOTES.md` |
-| **The other districts** | Manhattan, South Beach and Palm Beach are in the city batch. His "Good to go" also covers the Neon strip, Old Town, Harbor, Southside, Suburbs, coast roads and the rest. **He sees a picture of each before it goes in.** None made yet | Project files: `00-rules.md`, "The city's look" |
-
-## Small things and loose ends
-
-| What | State | Where |
-|---|---|---|
-| **Trash truck** | The game has only its wheels; the whole model is in Will's library. A paint that matches the new dumpster is made. Whether it should drive is his decision, not asked yet | Project files: `../signs-menus/waste-mismanagement/`, `work/signs/NOTES.md` |
-| **Sharper 4K shop boards** for High and Ultra | Two pictures made (`shop_boards_4k.png`, `blade_signs_4k.png`). They need `.import` files like their smaller twins, and a trip to the PC. The game uses them when they're there | Project files: `patches/art/signs/` |
-| **Credits** | Maker and licence are missing for many models. Must be right before the game is given to anyone. PC job CRED1 reads what's in his library | Project files: `CREDITS.md`. Steps: [PC_JOBS_DONE.md](PC_JOBS_DONE.md), CRED1 |
-| **The full E30's rear lamps are clear** | The light copy's are red. Only a look, seen in F1's pictures. The lamp glass lost its red when the car was repaired | `tools/blender/recut_car.py` (`--glow`, `--glass` for `bmw_m3_e30` in `tools/vehicles/four_cars.py`) |
-| **24/7 Corner Market, inside** | Still plain boxes. The new shelves went into the Service Bay, the Speed Shop and the roadside stores, not here | `prefabs/buildings/hero_corner_market.gd`, `ShopFittings` |
-| **Nobody at the beach in F1's pictures** | Two views of South Beach at 1 PM were empty. The beach test passes, and at People 30% only about five are there. Look when he plays, then decide whether it's a fault | `core/ai/beach_activity.gd`, `beach_life_audit` |
-| **Loading takes 3 s longer** than with the city alone (27.7 s) | Which batch costs it isn't known | F1's report |
-| **Badge drawing check stopped once** at the Mercedes hovercar | 12 passes after it, all before the later batches went in. Cause unknown. Will doesn't want it run again on his PC | `tests/badge_shadow_draw.gd` |
-| Raised names on the 930 and AE86 | Settled: no real maker's name can be read, only tiny marks on the 930's engine lid | |
-| Older open points: raised roads you can drive in under, hiding from the police on land, the rowboat's speed, Midtown on Medium | Unchanged | [HANDOFF.md](../HANDOFF.md), sections 7 and 8 |
+| What | Why |
+|---|---|
+| Better containers, forklift, rusty car and cat (part of 6.3: M12, M13, M14, M16) | They need a free Sketchfab account that only he can open, and that question is still open. If he opens one they join batch 9. Until then the cat still stands on two legs |
+| Badge drawing check, stopped once at the hovercar | He doesn't want it run again, and F1 drew every car without a stop |
+| Raised names on the 930 and AE86 | Settled: no maker's name can be read |
+| Raised roads you can drive in under, hiding from the police on land, the rowboat's speed, Midtown on Medium | He never approved work on them, and only Low passes or fails. They stay in [HANDOFF.md](../HANDOFF.md), sections 7 and 8 |
+| **Credits** for models | Nothing in his game changes. It has to be right before the game is given to anyone: project files `CREDITS.md`, job CRED1 in [PC_JOBS_DONE.md](PC_JOBS_DONE.md) |
 
 ## Rules that hold for all of it
 

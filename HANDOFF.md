@@ -6,7 +6,7 @@ The one status note. It assumes you know nothing about the project. Read it top 
 
 - **All ten batches of the look and sound plan are on `main` since the evening of 23 December.** F1 passed on the laptop: 60 FPS on Low at all four spots. Your one job is what's left of F1, steps 11b and 12 (into Will's game folder), in [docs/PC_JOBS.md](docs/PC_JOBS.md). That page stands alone.
 - One agent in the cloud (the lead dev) and one on the PC, no helpers (Will, 8:41 AM). The lead dev alone puts things on `main`.
-- **What comes after F1: [docs/LATER.md](docs/LATER.md)**, one list with the state of each thing and where its files are. Will, 5:30 PM: finish with what we have, write the rest down. Nothing on it is started.
+- **What comes after F1: [docs/LATER.md](docs/LATER.md)**, ten batches in order. Will, 23 December, 7:51 PM: "Everything approved", no polish added. He sees the order first; nothing on it is started.
 
 ## Batch 1 of the look plan is in (2026-12-23, 09:42Z, on main)
 

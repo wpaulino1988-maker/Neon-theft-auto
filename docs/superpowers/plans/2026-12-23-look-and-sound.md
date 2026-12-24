@@ -1,6 +1,6 @@
 # New look and sound: the plan
 
-> **Where it stands, 2026-12-23, 6:45 PM.** Everything Will approved and that was built has passed on his laptop together: 60 FPS on Low at all four spots (job F1). It goes on `main` tonight and then into his game folder. Will, 5:30 PM: finish with what we have, write the rest down. **The table "Status by stage" below is what counts.** The checkboxes further down were never ticked while the work ran: they're the building instructions, not the state. What's open stands in [docs/LATER.md](../../LATER.md), with its files.
+> **Where it stands, 2026-12-23, 6:45 PM.** Everything Will approved and that was built has passed on his laptop together: 60 FPS on Low at all four spots (job F1). It's on `main` and in his game folder. Will, 7:51 PM, on the rest: "Everything approved"; the order is in docs/LATER.md. **The table "Status by stage" below is what counts.** The checkboxes further down were never ticked while the work ran: they're the building instructions, not the state. What's open, in ten batches, stands in [docs/LATER.md](../../LATER.md), with its files.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

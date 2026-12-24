@@ -1,10 +1,10 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 29, 2026-12-23 evening. The newest one is always on `main`. **One step is open: F1, step 12.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work, none of it started: [LATER.md](LATER.md).
+Lead dev's file. Version 30, 2026-12-23, 8 PM. The newest one is always on `main`. **F1 is closed but for one thing: the full tests in the game folder.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work in its order, none of it started: [LATER.md](LATER.md).
 
-**Bring in: all ten batches** (`B2-city`, `B3-traffic`, `B3b-four-cars`, `B4-people`, `B4b-boat-shop`, `B5-signs`, `B8-shop-insides`, `B9-levels`, `B10-trees-guns`, `B6-sound`), the badge fix with its table, and the mends below. All of it is on `main`, so nothing has to be patched by hand any more. The whole of it was tested together before the push: 119 tests pass, 5 need art that only your PC has.
+**Bring in: nothing new.** All ten batches (`B2-city`, `B3-traffic`, `B3b-four-cars`, `B4-people`, `B4b-boat-shop`, `B5-signs`, `B8-shop-insides`, `B9-levels`, `B10-trees-guns`, `B6-sound`), the badge fix and the mends are in Will's game folder since the evening of 23 December (`9a0dde3` first, then `ba3eb97`). The game started, his saves, settings and 19 recordings didn't change, the old art is in `C:\Dev\nta-look\originals\F1`.
 
-**First, step 11b: five minutes in the copy.** Then step 12.
+**Still open:** the full tests there, started at 7:51 PM. Their result goes here.
 
 **F1's result (23 December, 6:08 PM):** Low passes at all four spots, 59.9 to 60.0 FPS, slowest 5% at 17.5 to 17.7 ms, one frame over 33 ms. Memory 2,190 MB of 3,000. Loading 27.7 s, it was 24.7 s with the city alone. 121 of 125 tests passed. What the lead dev found in the rest:
 
@@ -153,7 +153,7 @@ Say only what is wrong.
 
 **Then report "F1 passed", or what failed,** in ten lines or fewer: the four Low results, tests that didn't pass, what looked wrong, what was left out, where the pictures are. Stop there. The lead dev puts what passed on `main`, and you're told when that is done.
 
-### 11b. The mends, in the copy (five minutes)
+### 11b. The mends, in the copy (done)
 
 1. In the copy: `git status -sb` and keep anything of yours that isn't on `main`. Then `git fetch origin; git checkout -f --detach origin/main`. The art stays where it is. `Remove-Item .godot\global_script_class_cache.cfg -ErrorAction SilentlyContinue`, import once, `git checkout -- "*.import"`.
 2. `git status -sb` must be clean: the badge table on `main` is yours. **Don't run `make_badges.py`, `four_cars.py` or `badge_shadow_draw` again.**
@@ -161,7 +161,7 @@ Say only what is wrong.
 4. `$env:LC_CARS = 'toyota_hilux,bmw_m3_e30'` with `light_car_picture` as in step 10, on Low: the full cars on the left must wear our names and plates now. One look at the back picture of each.
 5. If a test still fails or a plate is missing: say which, and go on with step 12 all the same. It spoils nothing in his game.
 
-### 12. Into the game folder
+### 12. Into the game folder (done, 7:22 PM; kept as the steps for the next install)
 
 Will's standing yes, 7:29 AM, and tonight, 6:22 PM: "have them finish this up on my PC". **Bring in** at the top of this page names the batches: go.
 
