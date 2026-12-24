@@ -13,9 +13,9 @@ The one status note. It assumes you know nothing about the project. Read this pa
 
 | Worker | What it does | It doesn't |
 | --- | --- | --- |
-| Lead dev (cloud) | Reads every patch, puts everything on `main`, keeps these pages true | Build what Astra or Codex has been given |
-| PC agent | The jobs in docs/PC_JOBS.md, one at a time, each on its "go" | Push, install, delete, pay, close Will's programs |
-| Astra and Codex (OpenAI, run by Will) | One job per prompt, one patch file back | Push, open branches or pull requests |
+| Astra (OpenAI) | The recorder program, [docs/prompts/1-recorder.md](docs/prompts/1-recorder.md) | Push, open branches or pull requests |
+| Codex or another model on Will's laptop | Burnouts, voices, recordings, the full test: [docs/prompts/2-laptop.md](docs/prompts/2-laptop.md) | The same, and nothing beyond docs/PC_JOBS.md |
+| Lead dev and PC agent (Claude) | Handed over on 24 December, 11 AM: usage nearly gone. Nothing of theirs is half done | |
 | Will | Decisions and playing: the list in docs/LATER.md | |
 
 All older helpers are finished and parked. One owner per job; the main chat hands them out. In `C:\Dev\Neon-theft-auto`: never `git add -A`, stash, reset or clean, because Will's own unsaved work may be there. One Godot at a time.

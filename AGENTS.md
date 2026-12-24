@@ -2,7 +2,7 @@
 
 Shared repo rules for every coding agent, one agent at a time.
 
-Start with [HANDOFF.md](HANDOFF.md) (current state and next steps), then [LEAD_DEV.md](LEAD_DEV.md) (rules, decisions, open requests), [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
+**Since 24 December 2026 the only open work is [docs/LATER.md](docs/LATER.md): read that page and its standing rules first, and do nothing that isn't on it.** For background: [HANDOFF.md](HANDOFF.md) (current state and next steps), then [LEAD_DEV.md](LEAD_DEV.md) (rules, decisions, open requests), [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
 
 ## Project Map (Do Not Re-Discover)
 - **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Direct3D 12 on Win; Vulkan runs out of its 4,096 allocations here), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).

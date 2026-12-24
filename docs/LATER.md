@@ -1,6 +1,15 @@
 # What is left for the baseline
 
-Lead dev's file, 2026-12-24. **For an agent who knows nothing yet:** this page tells you what is left, who does it and when it's done. Rules: [LEAD_DEV.md](../LEAD_DEV.md). How the game is built: [HANDOFF.md](../HANDOFF.md).
+Written 2026-12-24 by the lead dev (Claude). **For a model that knows nothing yet, and can see only this public repo:** this page tells you what is left, in what order and when it's done. Everything the open steps need is in this repo, on Will's laptop or in his Drive; each step says which.
+
+**Will, 24 December, 10:54 AM: the OpenAI models (Astra, Codex) take over from here,** because Claude's usage is nearly gone. Two prompts, ready to paste:
+
+| Prompt | For | Steps |
+|---|---|---|
+| [prompts/1-recorder.md](prompts/1-recorder.md) | Astra, or any model that writes code | 4 |
+| [prompts/2-laptop.md](prompts/2-laptop.md) | Codex or another model that works in folders on his laptop | 3, 5, 6, 8 |
+
+They can run at the same time. The laptop one starts with what doesn't need the recorder.
 
 **The goal (Will, 24 December, 10:39 AM): "I need this all done to get a base line of the game down."** The baseline is one version of the game with everything he approved in it: on `main`, in his game folder, full test passed once. After that he starts fresh. Nothing gets added and nothing gets polished before then.
 
@@ -12,7 +21,19 @@ Lead dev's file, 2026-12-24. **For an agent who knows nothing yet:** this page t
 - The full set runs **one** time, at the very end (step 8).
 - Saves stay safe: old files are copied before anything is replaced.
 
-"Project files" is the shared folder of Will's Claude project, `neon-theft-auto/look-plan/`. It isn't in this public repo. The PC can't open it: what the PC needs from there goes through Will's Drive, the main chat arranges it.
+## His standing rules
+
+1. One version, `main` only. No new branches, no pull requests. No work gets lost: bring work in as a patch on the newest `main`, never by copying files over it.
+2. Nothing new in the game and no polish. Only the steps on this page.
+3. No repeated tests (above).
+4. Nothing of his is deleted or moved without his yes. His saves, settings and 19 vehicle recordings stay as they are.
+5. This repo is public: no models, no recordings, no pictures painted from his models, no names, mail addresses or keys.
+6. Nothing is installed, signed up for or paid, except the one voice model of step 6.
+7. How something looks, sounds or drives is his call. Write it down for him, don't change it.
+
+## How finished work gets onto main
+
+**Open, Will decides.** Until he has: don't push. Give him one patch file (`git diff --binary` against the newest `main`), say which commit it starts from, and keep a copy in `C:\Dev\nta-look\patches`. No step on this page has to wait for that: the laptop job uses the recorder from its patch file.
 
 ## The steps, in order
 
@@ -20,14 +41,14 @@ Lead dev's file, 2026-12-24. **For an agent who knows nothing yet:** this page t
 |---|---|---|---|---|
 | 1 | F2: everything built since 23 December into his game folder | PC agent | | **Done, 24 December** |
 | 2 | F3: the practice save for Steve's boats | PC agent | | **Done, 24 December** |
-| 3 | Burnouts | PC agent, then Will | Will's go on the laptop (F7) | On `main`. **He drives one before they stay** |
-| 4 | The program that records the lines | Astra, then lead dev | Astra's patch, which goes ahead of everything else | Prompt is with Will |
-| 5 | Seven voices made again | PC agent | Will's go on the laptop (F4) | Ready |
-| 6 | The voice model, 4.5 GB, and the recordings | PC agent | Will's go on the laptop (F5). The recordings also: 4 and 5 | Ready |
+| 3 | Burnouts: into his game folder, then he drives one | Laptop model, Will | Nothing | On `main`, not on his PC |
+| 4 | The program that records the lines | Astra | Nothing | Prompt 1 |
+| 5 | Seven voices made again | Laptop model | Nothing | Ready |
+| 6 | The voice model, 4.5 GB, and the recordings | Laptop model | The download: nothing. The recordings: 4 and 5 | Ready |
 | 7 | Voices for the 33 walkers | | | **After the baseline** (Will, 24 December) |
-| 8 | The one full test, then the baseline | PC agent, lead dev | 6 in the game, and 3 driven | Written down |
+| 8 | The one full test, then the baseline | Laptop model | 6 in the game, and 3 driven | Written down |
 
-**Will, 24 December, 10:50 AM: "yes to all choices, tell leaddev get it all ready to start for the other agents."** That is: the 4.5 GB download; the best take of each voice, and the seven wrong ones again; burnouts onto `main`, and he drives one before they stay; the walkers silent until after the baseline. **At 10:53 AM he declined to start the laptop's part (steps 3, 5 and 6).** It's all ready, and nobody starts it before he says go.
+**Will, 24 December, 10:50 AM: "yes to all choices, tell leaddev get it all ready to start for the other agents."** That is: the 4.5 GB download; the best take of each voice, and the seven wrong ones again; burnouts onto `main`, and he drives one before they stay; the walkers silent until after the baseline. Nobody asks him these again. The laptop's part starts when he gives a model prompt 2.
 
 ### 1. F2 into the game folder: done
 
@@ -40,48 +61,57 @@ His game folder is on `8b3eabf`, and **Practice boats** lies in `C:\Dev\nta-look
 ### 3. Burnouts: on `main`, Will drives one
 
 - **What:** gas and brake together at a stop: the driven wheels spin and smoke. Let go of the brake and the car pulls away on spinning tires. Trucks and buses don't. The commit is `6d72e53`; its two tests passed.
-- **How it reaches him:** PC_JOBS.md, F7, on his go: `git pull --ff-only` and one import with the game closed.
-- **Done when:** he says it stays. If not, the lead dev runs `git revert 6d72e53`.
+- **How it reaches him:** PC_JOBS.md, F7.
+- **Done when:** he says it stays. If not, switch it off: PC_JOBS.md, F7, last line. To take it out: `git revert 6d72e53`.
 - The feel stands in four numbers at the top of `core/vehicles/car_burnout.gd`. Change them only on his word.
 
 ### 4. The recorder program
 
-- **What:** `tools/voice_lab/record_lines.py`, speaks every line of `data/voice/spoken_lines.json` in the voices Will picked.
-- **Files:** prompt in project files, `work/voice2-astra-prompt.md`. Comes back as `voice_recorder.patch`.
-- **Steps for the lead dev:** read it as outside code (it may not download, delete outside its own folder, or touch the game), run `python -m unittest tools/voice_lab/test_record_lines.py` once, push. `tools/voice_lab/picks.json` is written already, with 44 voices: if the program wants another form, change the program or the file, whichever is smaller.
-- **Done when:** it is on `main`.
+- **What:** `tools/voice_lab/record_lines.py`, speaks every line of `data/voice/spoken_lines.json` in the voices Will picked. Nobody has begun it here.
+- **Prompt:** [prompts/1-recorder.md](prompts/1-recorder.md). It comes back as `voice_recorder.patch`; Will saves it on the laptop.
+- `tools/voice_lab/picks.json` is written already, with 44 voices.
+- **Done when:** its own test passes, and the laptop model has the file.
 
 ### 5. Seven voices again
 
 - **What:** `street_cop_4`, `dispatcher_2`, `host_axel`, `host_paco`, `stop_wash_parkway`, `shop_gun_b` and `job_contact_man` came out as the wrong sex or like somebody else (numbers 4, 8, 13, 15, 32, 41, 43). The woman who came out as 43 stays, as the woman of the two cargo contacts.
 - **Files:** `tools/voice_lab/voice_lab.py` and `cast_3.json`, both here. **Steps:** PC_JOBS.md, F4.
-- **After it, lead dev:** `picks.json` points to take 1 of each of the seven. When `V3_all.zip` is in Drive, check that each is a man or a woman as written, and change `_1.wav` to `_2.wav` where the second take is better. Nobody waits for this: without a change take 1 is used.
+- `picks.json` points to take 1 of each of the seven. That's good enough; F4 says when to take the second.
 - **Done when:** the seven are in `C:\Dev\nta-look\V3`.
 
 ### 6. The recordings
 
 - **What:** 296 lines for 44 voices (police, dispatch, desk, shops, car washes, cargo, radio hosts). `flight_ops` has nobody and stays silent. `shop_diner_b` is spare.
-- **Files, all here:** `data/voice/spoken_lines.json` (the list; after any change to a text run `python3 tools/voice_lab/make_line_list.py` again) and `tools/voice_lab/picks.json` (each voice's best take and its words). 35 rows point to takes that are on his PC, two to clips from Drive (Zonk as he picked him, Boone as he sounds in the game today), seven to step 5.
-- **Steps:** PC_JOBS.md, F5. Part A, the download, needs only his go. Part B also needs steps 4 and 5.
+- **Files, all here:** `data/voice/spoken_lines.json` (the list; after any change to a text run `python3 tools/voice_lab/make_line_list.py` again) and `tools/voice_lab/picks.json` (each voice's best take and its words). 35 rows point to takes that are on his PC, two to clips in his Drive, `Neon-theft-auto-reviews\voice` (`host_zonk_B.wav`, Zonk as he picked him, and `host_boone_today.wav`, Boone as he sounds in the game today), seven to step 5.
+- **Steps:** PC_JOBS.md, F5. Part A is the download, he said yes to it. Part B needs steps 4 and 5.
 - **How long:** on this laptop one second of speech took about ten seconds to make. The list is about 25 minutes of speech, so a night. It can stop and go on.
 - **Done when:** the files are in `assets\audio\voices\<voice>\` and a copy is in Drive. Before the game is given to anyone, name Qwen (Apache 2.0) and VCTK (CC BY 4.0, Zonk) in the credits.
 
 ### 7. The 33 walkers: after the baseline
 
-People on the street have 25 short lines each, 825 recordings, and none has a voice. Until then their lines show as text, as today. When he asks for it: lead dev writes `cast_4.json`, one description per walker from `core/ai/people_cast.gd` (age, woman or man); PC agent runs `voice_lab.py` with it (no download); Will hears one clip; they go into `picks.json`; step 6 again with `--only`.
+People on the street have 25 short lines each, 825 recordings, and none has a voice. Until then their lines show as text, as today. When he asks for it: write `tools/voice_lab/cast_4.json` in the form of `cast.json`, one description per walker from `core/ai/people_cast.gd` (age, woman or man); run `voice_lab.py` with it on the laptop (no download); Will hears one clip; they go into `picks.json`; step 6 again with `--only`.
 
 ### 8. The one full test, then the baseline
 
-- **Steps:** PC_JOBS.md, section F6. The full set once, in the copy with the real art. A failure: the lead dev mends it, and only that test runs again.
-- **Done when:** the result is written at the top of HANDOFF.md with the number of the commit: that commit is the baseline. The lead dev closes this page.
+- **Steps:** PC_JOBS.md, section F6. The full set once, in the copy with the real art. A failure is mended, and only that test runs again.
+- **Done when:** the result is written at the top of HANDOFF.md with the number of the commit: that commit is the baseline. Then this page is closed.
 
 ## What only Will can do
 
-1. Say go for the laptop: burnouts (F7), the seven voices (F4), the 4.5 GB download and the recordings (F5). Any of them alone is fine.
-2. Give Astra the prompt and drop `voice_recorder.patch` in the chat.
+1. Paste prompt 1 into Astra and prompt 2 into Codex on the laptop.
+2. Save `voice_recorder.patch` in `C:\Dev\nta-look\patches`, where the laptop model looks for it.
 3. Drive a burnout and say whether it stays.
-4. Drive the boats from the practice save, and say whether the handling stays. The turning circle is 20% smaller; sliding is only 6 to 7% less and bobbing about 1% less, where the design hoped for a third.
-5. Play it: the shop, the jetty, the new streets. His notes start the next round, they don't hold up the baseline.
+4. Drive the boats (**Practice boats** in `C:\Dev\nta-look\practice`) and say whether the handling stays. The turning circle is 20% smaller; sliding is only 6 to 7% less and bobbing about 1% less, where the design hoped for a third.
+5. Say how finished patches get onto `main`.
+6. Play it: the shop, the jetty, the new streets. His notes start the next round, they don't hold up the baseline.
+
+## Where the work stood when Claude handed it over
+
+Everything built is pushed, nothing lies half done on any machine:
+
+- **On `main`:** burnouts (two tests passed in the cloud), the bell test (passed), the street furniture test (its limits raised for Will's own crates; it needs the real art, so it hasn't run since: F6 does it), `make_shop_fittings.py` and `build_sounds.py` mended, `picks.json`, `cast_3.json`, the cargo man's own voice (`spoken_lines_audit` passed).
+- **In his game folder:** `8b3eabf`, everything but the burnouts and what came after.
+- **Not begun:** the recorder program, the seven voices, the download, the recordings, the full test.
 
 ## Seen in F2, not for now
 
@@ -120,6 +150,8 @@ All on `main`. Batches 1 to 6 and 8 to 10 are in his game folder since F2, batch
 | **Credits** for models | Nothing in his game changes. It has to be right before the game is given to anyone: project files `CREDITS.md`, job CRED1 in [PC_JOBS_DONE.md](PC_JOBS_DONE.md) |
 
 ## Where each one's papers are
+
+For looking things up, all of it finished. "Project files" is a private folder of Will's Claude project that you can't open. No open step needs it.
 
 | # | Where |
 |---|---|
