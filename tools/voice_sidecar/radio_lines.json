@@ -186,7 +186,7 @@
           "caller_few_shot": [
             {
               "player": "Rex, those podcast guys were actually hilarious, chill out!",
-              "reply": "Chill out?! Yeah dude, I tried chilling out once and woke up in a dumpster behind Denial's with a traffic cone on my head! Open your eyes, caller!",
+              "reply": "They were funny, I'll give you that. Then I noticed the sponsor was the same bank they were making fun of. But hey, great laugh, enjoy the overdraft fee.",
               "action": "hype"
             },
             {
@@ -196,7 +196,7 @@
             },
             {
               "player": "Where's the craziest spot in the city right now?",
-              "reply": "Gnarly question, dude—Smuggler's Echo Grotto has armed goons guarding a stash right by the water. Pinged your map, go see what they're hiding!",
+              "reply": "Smuggler's Echo Grotto. Armed men guarding boxes by the water, and still friendlier than the bank. It's on your map now.",
               "action": "drop_tip"
             },
             {
