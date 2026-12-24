@@ -32,7 +32,7 @@ func _ready() -> void:
 		await _walk(kind)
 	for move: String in ["step_go_l", "step_go_r", "step_stop_l", "step_stop_r", "step_turn60_l", "step_turn60_r", "step_turn120_l", "step_turn120_r", "step_turn180_l", "step_turn180_r"]:
 		_check(BodyMotion.has_clip(StringName(move)), "the move %s is there" % move)
-	print("PASS: ped_steps_audit %d checks" % _checks if _bad == 0 else "FAIL: ped_steps_audit %d of %d" % [_bad, _checks])
+	print("PASS ped_steps_audit: %d checks" % _checks if _bad == 0 else "FAIL ped_steps_audit: %d of %d" % [_bad, _checks])
 	get_tree().quit(1 if _bad else 0)
 
 
