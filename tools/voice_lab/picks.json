@@ -10,7 +10,7 @@
  "desk_sergeant": {"wav": "V1/desk_sergeant_2.wav", "text": "Pay up, and stay out of trouble. Don't make me see you back here tonight."},
  "host_honey_b": {"wav": "V1/host_honey_b_2.wav", "text": "Mornin', baby! Honey B back on one oh seven nine. Y'all pour some coffee and ride with me."},
  "host_zonk": {"wav": "kept/host_zonk_B.wav", "text": "Yo, wait, is my mic on? Bro, I can literally hear the color purple right now."},
- "host_rex": {"wav": "V3_hosts_3/host_rex_1.wav", "text": "Don't worry about it, folks. It's just a ride. We get all worked up over traffic and billboards, and then the song fades out and you realize how funny it all was."},
+ "host_rex": {"wav": "V3_rex_final/host_rex_1.wav", "text": "Oh, great — another billboard telling me I'm ugly unless I buy a shiny new truck. You ever step back and look at this city, folks? We paved paradise, hung up a neon coupon, and somehow we're paying interest on the privilege."},
  "host_axel": {"wav": "V3/host_axel_2.wav", "text": "Crank it past eleven, maniacs! The only station loud enough to drown out a siren!"},
  "host_boone": {"wav": "V3_hosts/host_boone_2.wav", "text": "Good country, cold coffee, and zero sympathy for speed traps."},
  "host_paco": {"wav": "V3/host_paco_2.wav", "text": "Buenas noches, mi gente! From classic bachata to heavy bass, we are partying all over Neon City!"},
