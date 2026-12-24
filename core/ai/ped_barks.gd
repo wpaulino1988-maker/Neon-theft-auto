@@ -60,7 +60,7 @@ static func _request(speaker: Node3D, event: StringName) -> String:
 			return "cache"
 	if event in AIMED_AT_PLAYER:
 		_last_s = now
-		_show_ready_made(vm, event)
+		_show_ready_made(vm, event, speaker)
 		return "ready_made"
 	return "none"
 
@@ -88,11 +88,14 @@ static func _send_cached(vm: VoiceNpcModule, speaker: Node3D, event: StringName)
 	return false
 
 
-static func _show_ready_made(vm: VoiceNpcModule, event: StringName) -> void:
+static func _show_ready_made(vm: VoiceNpcModule, event: StringName, speaker: Node3D) -> void:
 	var pool: Array = LINES.get(event, [])
 	if pool.is_empty():
 		return
-	var line := str(pool[randi() % pool.size()])
+	var index := randi() % pool.size()
+	var line := str(pool[index])
+	if vm != null:
+		vm.spoken.play(SpokenLines.walker(speaker), String(event), index, &"Voice", speaker)
 	lines_shown += 1
 	if vm != null and vm._hud != null:
 		vm._hud.show_bark(SPEAKER_NAME, line, "npc_3d", LINE_SECS)

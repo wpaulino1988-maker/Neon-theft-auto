@@ -43,7 +43,7 @@ One batch at a time: built and tested in the cloud, one Low run and pictures on 
 
 | What | State | Next step | Where |
 |---|---|---|---|
-| **Voices** | 44 made, two takes each. None is in the game | 1. Redo seven: 4, 8, 43, 13, 15, 32, 41, on the PC, no download. 2. His picks. 3. VOICE1: 156 lines and the code that plays them. **Needs a download of about 4.5 GB on his PC (Qwen3-TTS Base): his yes is open** | Project files: `work/voices/NOTES.md`, `work/voices/pc-job/cast_3.json`, clips in `morning/voices/` |
+| **Voices** | 44 made, two takes each. None is in the game. **The code that plays them is on `main`** (VOICE1, by OpenAI's Astra, checked here): with no recordings the game is as it was, with voice chat on or off. The hosts say our own shop names | 1. Redo seven: 4, 8, 43, 13, 15, 32, 41, on the PC, no download. 2. His picks. 3. The program that speaks all the lines (next job for Astra). 4. **A download of about 4.5 GB on his PC (Qwen3-TTS Base): his yes is open.** 5. The recordings go to `assets/audio/voices/<voice>/` | The list to record: `data/voice/spoken_lines.json`, written by `tools/voice_lab/make_line_list.py` (run it again after any change to a text). 1,111 recordings, but 825 of them are 25 lines for each of 33 walkers who have no voice yet; 286 are for 43 of the voices we have (`shop_diner_b` is spare: the diner's server is a woman). `flight_ops` has nobody and stays silent; Steve's own shop lines aren't on the list. Project files: `work/voices/NOTES.md`, `work/voices/pc-job/cast_3.json`, clips in `morning/voices/` |
 | **Burnouts** (T5) | Built and tested in the cloud | He drives one first. Then batch `B7-burnout` | Project files: `patches/batches/B7-burnout.patch` |
 
 ## Taken off the list, and why

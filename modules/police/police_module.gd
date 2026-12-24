@@ -613,10 +613,10 @@ func _step_bust_check(delta: float, pawn: Node3D) -> bool:
 	elif pawn is CharacterBody3D:
 		spd = (pawn as CharacterBody3D).velocity.length()
 	var pos := pawn.global_position
-	var near_unit := false
+	var near_unit: Node3D
 	for c in _cruisers:
 		if is_instance_valid(c) and c._ai_lod == 0 and c.global_position.distance_squared_to(pos) <= BUST_CRUISER_DIST * BUST_CRUISER_DIST:
-			near_unit = true
+			near_unit = c
 			break
 	if not near_unit and not _roadblock.is_empty():
 		for c_var: Variant in _roadblock["cruisers"] as Array:
@@ -624,23 +624,23 @@ func _step_bust_check(delta: float, pawn: Node3D) -> bool:
 				continue
 			var rc := c_var as PoliceCruiserAgent
 			if rc._ai_lod == 0 and rc.global_position.distance_squared_to(pos) <= BUST_CRUISER_DIST * BUST_CRUISER_DIST:
-				near_unit = true
+				near_unit = rc
 				break
 	if not near_unit and not _is_player_in_vehicle():
 		for o in _officers:
 			if _officer_alive(o) and o.global_position.distance_squared_to(pos) <= BUST_OFFICER_DIST * BUST_OFFICER_DIST:
-				near_unit = true
+				near_unit = o
 				break
 	if near_unit and spd < BUST_SPEED_MPS:
 		_bust_timer += delta
 		if _bust_timer >= BUST_TIME_SEC:
-			_trigger_busted()
+			_trigger_busted(near_unit)
 			return true
 	else:
 		_bust_timer = maxf(0.0, _bust_timer - delta * 2.0)
 	return false
 
-func _trigger_busted() -> void:
+func _trigger_busted(near_unit: Node3D = null) -> void:
 	if _job_director == null or not is_instance_valid(_job_director):
 		_connect_job_director()
 	if _job_director != null and _job_director.has_method("fail_active_job"):
@@ -650,7 +650,7 @@ func _trigger_busted() -> void:
 		GameSession.spend_cash(fine)
 	clear_wanted()
 	player_busted.emit(fine)
-	_emit_callout("player_busted", {"fine": fine}, 0.0)
+	_emit_callout("player_busted", {"fine": fine, "speaker_node": near_unit}, 0.0)
 	GameSession.notify("BUSTED!  -%s fine" % GameSession.format_money(fine), 3.5, "warn")
 
 func _update_lod(focus_pos: Vector3) -> void:
@@ -828,6 +828,8 @@ func _spawn_cruiser(near_pos: Vector3, keep_clear := Vector3.INF) -> void:
 		return
 	var spd: float = 34.0 if wanted_stars >= 4 else 26.0
 	cruiser.reset_for_pursuit(spawn_pt, spd, self, near_pos)
+	# A cruiser has no visible driver. Keep its assigned cast member for the deployment.
+	cruiser.set_meta(&"officer_id", PeopleCast.COPS[_cruisers.size() % PeopleCast.COPS.size()])
 	_cruisers.append(cruiser)
 
 ## On the water (Will's demo pick, 2026-12-22): units on shore can't follow a boat or a swimmer.

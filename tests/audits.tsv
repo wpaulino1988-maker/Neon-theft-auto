@@ -103,6 +103,7 @@ foley_audit	area	sound foot animals	Footsteps match the ground, landing, swimmin
 world_audio_audit	area	sound	World sounds, how many at once
 radio_audit	area	sound voice	Radio stations and their lines
 voice_npc_audit	area	voice	Voice chat is off until you turn it on
+spoken_lines_audit	area	sound voice people	Recorded lines match the cast and text with voice chat off
 weather_perf_audit	area	weather graphics	Rain and fog per graphics level
 weather_transition_audit	area	weather graphics	Weather changes gently
 surface_tone_audit	area	graphics roads	Roads, pavements and grass have their real brightness by day, dusk and night

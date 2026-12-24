@@ -130,6 +130,7 @@ var _history: Array[Dictionary] = []
 var _recent_deeds: Array[String] = []
 var _idle_timer: float = 0.0
 var _talking_held: bool = false
+var spoken := SpokenLines.new()
 var _bark_cd: float = 0.0
 var _prox_timer: float = 0.0
 var _hud_shown: bool = false
@@ -178,7 +179,9 @@ func _ready() -> void:
 		_hud.name = "VoiceHud"
 		add_child(_hud)
 
+	add_child(spoken)
 	_radio_mgr = VehicleRadioModule.new()
+	_radio_mgr.spoken = spoken
 	_radio_mgr.name = "VehicleRadioModule"
 	add_child(_radio_mgr)
 	if _radio_mgr.radio_bark_requested.connect(_on_radio_bark_requested) != OK:
@@ -242,7 +245,7 @@ func register_voice_npc(npc: Node3D, role: String, info: Dictionary = {}) -> voi
 ## Public helper so job/building scripts can trigger a 1-line contextual voice bark from an NPC.
 ## Uses the ready-made offline lines only: nothing is generated in the background.
 func trigger_npc_bark(npc: Node3D, event_kind: String, extra: Dictionary = {}) -> void:
-	if not enabled or _is_headless() or _active_npc != null:
+	if _active_npc != null:
 		return
 	if npc == null or not is_instance_valid(npc):
 		return
@@ -250,13 +253,16 @@ func trigger_npc_bark(npc: Node3D, event_kind: String, extra: Dictionary = {}) -
 		return
 	if _bark_cd > 0.0 and event_kind != "robbery_alarm":
 		return
-	_bark_cd = BARK_MIN_INTERVAL_SEC
-
 	var prof: Dictionary = VoiceRoleCatalog.resolve_npc_profile(npc)
 	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
 	_pending_bark_speaker_name = str(prof.get("display_name", "Staff"))
+	if not enabled or _is_headless() or extra.get("recorded_only", false):
+		if VoiceBarkDispatcher.emit_fallback_bark(self, event_kind, district, "npc_3d", npc, true):
+			_bark_cd = BARK_MIN_INTERVAL_SEC
+		return
+	_bark_cd = BARK_MIN_INTERVAL_SEC
 	if not _can_use_bark_cache() or _bridge == null or _bridge.is_bark_busy():
-		_emit_fallback_bark(event_kind, district, "npc_3d")
+		VoiceBarkDispatcher.emit_fallback_bark(self, event_kind, district, "npc_3d", npc)
 		return
 	var payload: Dictionary = {}
 	for k: Variant in extra.keys():
@@ -278,7 +284,7 @@ func trigger_npc_bark(npc: Node3D, event_kind: String, extra: Dictionary = {}) -
 	if _bridge.send_bark(payload):
 		_cache_req = {"speaker": npc, "name": _pending_bark_speaker_name, "event": event_kind, "district": district}
 	else:
-		_emit_fallback_bark(event_kind, district, "npc_3d")
+		VoiceBarkDispatcher.emit_fallback_bark(self, event_kind, district, "npc_3d", npc)
 
 func _connect_police_signals() -> void:
 	var police: Node = _get_police_module()
@@ -294,7 +300,9 @@ func _connect_police_signals() -> void:
 		police.connect("wanted_changed", _on_wanted_changed_refill)
 
 ## Stop (or allow) the bark cache refill the moment the player gets in a car or the heat changes.
-func _on_wanted_changed_refill(_stars: int) -> void:
+func _on_wanted_changed_refill(stars: int) -> void:
+	if stars == 0:
+		spoken.chase_active = false
 	_update_bark_refill_state()
 
 func _on_vehicle_changed_refill(_actor: Node3D, _vehicle: Node3D) -> void:
@@ -358,34 +366,50 @@ func _on_crime_reported(_severity: int, pos: Vector3) -> void:
 			_pending_deeds.remove_at(i)
 			record_street_deed(str(d["deed"]))
 
-func _on_interaction_triggered(_actor: Node3D, _interactable: Node3D, kind: StringName) -> void:
-	if not enabled or _is_headless():
-		return
+func _on_interaction_triggered(_actor: Node3D, interactable: Node3D, kind: StringName) -> void:
+	var chat := enabled and not _is_headless()
 	var k: String = String(kind).to_lower()
 	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
 	var bark_event: String = ""
-	if k.contains("speed_shop") or k.contains("mod_vehicle") or k.contains("pit_stop"):
+	if k == "pit_service":
 		bark_event = "shop_mod"
-		record_street_deed("upgraded their ride in %s" % district)
+	elif k.contains("speed_shop") or k.contains("mod_vehicle") or k.contains("pit_stop"):
+		bark_event = "shop_mod"
+		if chat:
+			record_street_deed("upgraded their ride in %s" % district)
 	elif k.contains("precinct") or k.contains("clear_wanted"):
 		bark_event = "precinct_clear"
-		record_street_deed("paid off a warrant at the precinct")
+		if chat:
+			record_street_deed("paid off a warrant at the precinct")
 	elif k.contains("rob"):
 		bark_event = "robbery_alarm"
 	elif k.contains("diner") or k.contains("meal") or k.contains("snack"):
 		bark_event = "diner_order"
 	elif k.contains("wash"):
 		bark_event = "car_wash"
-		record_street_deed("washed off police heat at a car wash")
+		if chat:
+			record_street_deed("washed off police heat at a car wash")
 	elif k.contains("flight"):
 		bark_event = "flight_ops"
 	elif k.contains("armory") or k.contains("gun") or k.contains("browse") or k.contains("store"):
 		bark_event = "store_browse"
 	if bark_event == "":
 		return
-	var npc: Node3D = _find_nearest_talkable(BARK_NEAR_RANGE_M)
+	var building: Node = interactable
+	while building != null and not building is HeroBuildingBase:
+		building = building.get_parent()
+	var shop := (building as HeroBuildingBase).poi_id if building != null else ""
+	var npc := _find_nearest_talkable(BARK_NEAR_RANGE_M, shop)
+	# Wash bays have no staffed post. The voice comes from the attendant's station.
+	if bark_event == "car_wash" and npc == null and shop.begins_with("stop_wash_") \
+			and spoken.pick(shop, bark_event, VoiceRoleCatalog.ACTION_FALLBACK_BARKS[bark_event].size(), true) >= 0:
+		interactable.set_meta(&"shop_id", shop)
+		trigger_npc_bark(interactable, bark_event, {"recorded_only": true})
+		return
+	if npc == null and chat and shop != "":
+		npc = _find_nearest_talkable(BARK_NEAR_RANGE_M)
 	if npc != null:
-		trigger_npc_bark(npc, bark_event)
+		trigger_npc_bark(npc, bark_event, {"recorded_only": true} if k == "pit_service" else {})
 
 func _exit_tree() -> void:
 	_set_police_bust_paused(false)
@@ -600,9 +624,6 @@ func _on_bark_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 
 func _on_bark_failed(reason: String) -> void:
 	VoiceBarkDispatcher.on_bark_failed(self, reason)
-
-func _emit_fallback_bark(event_kind: String, district: String, channel: String) -> void:
-	VoiceBarkDispatcher.emit_fallback_bark(self, event_kind, district, channel)
 
 func _begin_ptt() -> void:
 	if _bridge.is_busy():
@@ -855,6 +876,7 @@ func _play_npc_voice(npc: Node3D, stream: AudioStreamWAV) -> void:
 	if stream == null or npc == null or not is_instance_valid(npc):
 		return
 	if npc is NpcClerkProp:
+		spoken.live_voice((npc as NpcClerkProp).get_voice_player())
 		(npc as NpcClerkProp).play_voice_stream(stream)
 		return
 	var p3d: AudioStreamPlayer3D = npc.get_node_or_null("VoiceAudio3D") as AudioStreamPlayer3D
@@ -866,6 +888,7 @@ func _play_npc_voice(npc: Node3D, stream: AudioStreamWAV) -> void:
 		p3d.unit_size = 5.5
 		p3d.max_distance = 28.0
 		npc.add_child(p3d)
+	spoken.live_voice(p3d)
 	p3d.stop()
 	p3d.stream = stream
 	p3d.play()
@@ -893,7 +916,7 @@ func _apply_gameplay_consequence(raw_intent: String) -> void:
 static func _npc_key(npc: Node) -> Variant:
 	return VoiceIntentRules.npc_key(npc)
 
-func _find_nearest_talkable(max_dist: float) -> Node3D:
+func _find_nearest_talkable(max_dist: float, shop := "") -> Node3D:
 	var pawn: Node3D = GameSession.active_pawn
 	if pawn == null or not is_instance_valid(pawn):
 		return null
@@ -910,8 +933,12 @@ func _find_nearest_talkable(max_dist: float) -> Node3D:
 						continue
 					var dsq: float = n3.global_position.distance_squared_to(ppos)
 					if dsq < best_sq:
+						if shop != "" and VoiceRoleCatalog.resolve_npc_profile(n3)["shop_id"] != shop:
+							continue
 						best_sq = dsq
 						best = n3
+	if shop != "":
+		return best
 	var police: Node = _get_police_module()
 	if police != null and police.has_method("get_active_officers"):
 		var officers: Variant = police.call("get_active_officers")

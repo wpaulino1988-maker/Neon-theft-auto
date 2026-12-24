@@ -572,7 +572,12 @@ func _say_near(point: Vector3, lines: Array) -> StaffNPC:
 		if p["role"] != ROLE_CARGO or p["npc"] == null:
 			continue
 		if (p["anchor"] as Vector3).distance_to(point) <= LINE_RANGE_M:
-			last_line = str(lines[randi() % lines.size()])
+			var index := randi() % lines.size()
+			last_line = str(lines[index])
+			var vm := GameSession.get_module("voice_npc") as VoiceNpcModule
+			if vm != null:
+				var event := "cargo_start" if lines == CARGO_START_LINES else "cargo_drop"
+				vm.spoken.play("job_contact", event, index, &"Voice", p["npc"])
 			GameSession.notify("Cargo contact: \"%s\"" % last_line, 3.0, "info")
 			return p["npc"] as StaffNPC
 	return null

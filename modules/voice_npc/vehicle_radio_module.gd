@@ -107,6 +107,7 @@ const OFFLINE_LINES: Dictionary = {
 
 var _hud: RadioHud = null
 var _music_player: AudioStreamPlayer = null
+var spoken: SpokenLines
 var _dj_player: AudioStreamPlayer = null
 var _in_vehicle: bool = false
 var _current_vehicle: Node3D = null
@@ -207,6 +208,8 @@ func cycle_station(step: int) -> void:
 		_current_vehicle.set_meta(&"radio_station_idx", _station_idx)
 	if AudioManager != null:
 		AudioManager.play_2d("fm_static", -8.0, randf_range(0.92, 1.08), &"UI")
+	if spoken != null:
+		spoken.stop_all()
 	if _dj_player != null:
 		_dj_player.stop()
 	_apply_station_playback(true)
@@ -218,6 +221,8 @@ func play_dj_stream(stream: AudioStreamWAV, pitch_scale: float = 1.0, speaker_la
 	var accent: Color = info.get("accent", RadioHud.COL_CYAN) as Color
 	if stream != null and _dj_player != null:
 		_dj_player.stop()
+		if spoken != null:
+			spoken.live_voice(_dj_player)
 		_dj_player.stream = stream
 		_dj_player.pitch_scale = clampf(pitch_scale, 0.75, 1.35)
 		_dj_player.play()
@@ -229,10 +234,13 @@ func play_dj_stream(stream: AudioStreamWAV, pitch_scale: float = 1.0, speaker_la
 func show_offline_dj_line(payload: Dictionary) -> String:
 	if not is_radio_on():
 		return ""
+	var picked := {}
 	var line: String = pick_offline_line(str(payload.get("station_id", "neon_fm")), bool(payload.get("is_night", false)),
-		str(payload.get("event_kind", "radio_handover")), str(payload.get("track_title", "")), str(payload.get("host_id", "")))
+		str(payload.get("event_kind", "radio_handover")), str(payload.get("track_title", "")), str(payload.get("host_id", "")), picked)
 	if line == "":
 		return ""
+	if spoken != null:
+		spoken.play(picked["voice"], picked["event"], picked["index"], &"RadioVoice", null, _dj_player)
 	if _hud != null:
 		_hud.show_dj_line("%s • %s" % [str(payload.get("station_name", "RADIO")), str(payload.get("npc_name", "DJ"))],
 			line, payload.get("accent", RadioHud.COL_CYAN) as Color, 4.8)
@@ -240,33 +248,42 @@ func show_offline_dj_line(payload: Dictionary) -> String:
 	return line
 
 ## Mirrors the sidecar's _radio_seed_line so voice-off radio sounds like the same show.
-func pick_offline_line(station_id: String, is_night: bool, event_kind: String, track: String, host_id: String = "") -> String:
+func pick_offline_line(station_id: String, is_night: bool, event_kind: String, track: String, host_id: String = "", picked: Dictionary = {}) -> String:
 	var host: Dictionary = _json_host(station_id, is_night)
+	var voice_id := str(host.get("id", host_id))
 	var pool: Array = []
 	match event_kind:
 		"radio_intro":
-			pool = host.get("track_intros", []) as Array
+			pool = host.get("track_intros", [])
 		"radio_outro":
-			pool = host.get("track_outros", []) as Array
+			pool = host.get("track_outros", [])
 		"radio_ad":
-			pool = host.get("spoof_ads", []) as Array
+			pool = host.get("spoof_ads", [])
 		"radio_podcast_cutin":
-			pool = host.get("podcast_cutins", host.get("handover_lines", [])) as Array
+			pool = host.get("podcast_cutins", [])
 		_:
 			if event_kind.begins_with("radio_chase_") or event_kind == "radio_escaped":
-				var cc: Dictionary = host.get("chase_commentary", {}) as Dictionary
-				var sub: String = "escaped" if event_kind == "radio_escaped" else event_kind.trim_prefix("radio_chase_")
-				pool = cc.get(sub, cc.get("ground", [])) as Array
-			else:
-				pool = host.get("handover_lines", []) as Array
+				var cc: Dictionary = host.get("chase_commentary", {})
+				var sub := "escaped" if event_kind == "radio_escaped" else event_kind.trim_prefix("radio_chase_")
+				if not cc.has(sub):
+					event_kind = "radio_chase_ground"
+					sub = "ground"
+				pool = cc.get(sub, [])
 	if pool.is_empty():
-		pool = host.get("handover_lines", []) as Array
+		event_kind = "radio_handover"
+		pool = host.get("handover_lines", [])
 	if pool.is_empty():
-		pool = OFFLINE_LINES.get(host_id, []) as Array
+		event_kind = "radio_offline"
+		voice_id = host_id
+		pool = OFFLINE_LINES.get(host_id, [])
 	if pool.is_empty():
 		return ""
+	var index := randi() % pool.size()
+	picked["voice"] = SpokenLines.HOSTS.get(voice_id, "") if host_id == "" or host_id == voice_id else ""
+	picked["event"] = event_kind
+	picked["index"] = index
 	var t: String = track if track != "" else "a Neon City classic"
-	return str(pool[randi() % pool.size()]).replace("{track}", t)
+	return str(pool[index]).replace("{track}", t)
 
 func _json_host(station_id: String, is_night: bool) -> Dictionary:
 	var stations: Dictionary = _radio_lines.get("stations", {}) as Dictionary
@@ -379,6 +396,8 @@ func _on_vehicle_entered(_actor: Node3D, vehicle: Node3D) -> void:
 func _on_vehicle_exited(_actor: Node3D, _vehicle: Node3D) -> void:
 	_in_vehicle = false
 	_current_vehicle = null
+	if spoken != null:
+		spoken.stop_all()
 	if _dj_player != null:
 		_dj_player.stop()
 	if _music_player != null:

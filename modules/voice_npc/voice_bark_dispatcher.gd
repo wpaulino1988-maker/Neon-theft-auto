@@ -8,25 +8,21 @@ extends RefCounted
 static func on_pursuit_callout(mod: VoiceNpcModule, event_kind: String, context: Dictionary) -> void:
 	if mod._radio_mgr != null and (event_kind == "chase_started" or event_kind == "star_escalated"):
 		mod._radio_mgr.on_chase_event(event_kind, int(context.get("wanted_stars", 1)))
-	if not mod.enabled or mod._is_headless():
+	if mod._active_npc != null or (mod._bark_cd > 0.0 and event_kind != "player_busted"): # the arrest always speaks
 		return
-	if mod._active_npc != null:
-		return
-	if mod._bark_cd > 0.0 and event_kind != "player_busted":
-		return
-	mod._bark_cd = VoiceNpcModule.BARK_MIN_INTERVAL_SEC
-
-	var speaker_var: Variant = context.get("speaker_node", null)
-	var speaker: Node3D = speaker_var as Node3D if (speaker_var is Node3D and is_instance_valid(speaker_var)) else null
-	var channel: String = "megaphone" if (event_kind == "close_taunt" and speaker != null) else "radio"
-	var district: String = str(context.get("district", GameSession.current_district))
-	if district == "":
-		district = "Downtown"
-
+	var source: Variant = context.get("speaker_node")
+	var speaker := source as Node3D if is_instance_valid(source) else null
+	if not context.has("speaker_node") and event_kind != "close_taunt":
+		speaker = SpokenLines.nearest_officer(mod)
+	var channel := "megaphone" if event_kind == "close_taunt" and speaker != null else "radio"
+	var district := str(context.get("district", GameSession.current_district))
 	mod._pending_bark_speaker_name = "NCPD Megaphone" if channel == "megaphone" else "NCPD Radio"
-	if mod._radio_mgr != null:
-		mod._radio_mgr.duck_for_priority(4.5)
-	emit_fallback_bark(mod, event_kind, district, channel)
+	var voice := mod.spoken.police_voice(speaker, event_kind) if source == null or speaker != null else ""
+	if emit_fallback_bark(mod, event_kind, district if district != "" else "Downtown", channel,
+			speaker, not mod.enabled or mod._is_headless(), voice):
+		mod._bark_cd = VoiceNpcModule.BARK_MIN_INTERVAL_SEC
+		if mod._radio_mgr != null:
+			mod._radio_mgr.duck_for_priority(4.5)
 
 
 ## The radio works with voice chat off (ready-made lines from radio_lines.json, no requests).
@@ -77,7 +73,7 @@ static func on_bark_completed(mod: VoiceNpcModule, data: Dictionary, stream: Aud
 	var line: String = str(data.get("line", "")).strip_edges()
 	# A miss, a speaker who is gone, or a player who drove off: play a ready-made line instead.
 	if line == "" or speaker == null or not is_instance_valid(speaker) or not can_use_bark_cache(mod):
-		emit_fallback_bark(mod, event_kind, district, "npc_3d")
+		emit_fallback_bark(mod, event_kind, district, "npc_3d", speaker)
 		return
 	if mod._hud != null:
 		mod._hud.show_bark(speaker_name, line, "npc_3d", 4.0)
@@ -97,23 +93,32 @@ static func on_bark_failed(mod: VoiceNpcModule, _reason: String) -> void:
 		finish_radio_bark(mod, req, "", null)
 		return
 	mod._pending_bark_speaker_name = str(req.get("name", "Staff"))
-	emit_fallback_bark(mod, str(req.get("event", "")), str(req.get("district", "Downtown")), "npc_3d")
+	var speaker: Variant = req.get("speaker")
+	emit_fallback_bark(mod, str(req.get("event", "")), str(req.get("district", "Downtown")), "npc_3d",
+			speaker as Node3D if is_instance_valid(speaker) else null)
 
 
-static func emit_fallback_bark(mod: VoiceNpcModule, event_kind: String, district: String, channel: String) -> void:
+static func emit_fallback_bark(mod: VoiceNpcModule, event_kind: String, district: String, channel: String,
+		speaker: Node3D = null, recorded_only := false, voice := "") -> bool:
 	if event_kind.begins_with("ped_"):
-		# A walker's cached line missed: a ready-made walker line, only for things aimed at the player.
 		var ped_event := StringName(event_kind.substr(4))
 		if ped_event in PedBarks.AIMED_AT_PLAYER:
-			PedBarks._show_ready_made(mod, ped_event)
-		return
-	var pool_var: Variant = VoiceNpcModule.FALLBACK_BARKS.get(event_kind, VoiceRoleCatalog.ACTION_FALLBACK_BARKS.get(event_kind, []))
-	if not (pool_var is Array):
-		return
-	var pool: Array = pool_var as Array
+			PedBarks._show_ready_made(mod, ped_event, speaker)
+		return false
+	var pool: Array = VoiceNpcModule.FALLBACK_BARKS.get(event_kind, VoiceRoleCatalog.ACTION_FALLBACK_BARKS.get(event_kind, []))
 	if pool.is_empty():
-		return
-	var raw_line: String = str(pool[randi() % pool.size()])
+		return false
+	var bus := &"PoliceRadio" if channel == "radio" else &"Megaphone"
+	if channel == "npc_3d":
+		voice = SpokenLines.staff(speaker)
+		bus = &"Voice"
+	var index := mod.spoken.pick(voice, event_kind, pool.size(), recorded_only)
+	if index < 0:
+		return false
+	var played := mod.spoken.play(voice, event_kind, index, bus, speaker)
+	if recorded_only and not played:
+		return false
+	var raw_line := str(pool[index])
 	var line: String = raw_line % district if raw_line.contains("%s") else raw_line
 	if mod._hud != null:
 		mod._hud.show_bark(mod._pending_bark_speaker_name, line, channel, 3.6)
@@ -122,6 +127,7 @@ static func emit_fallback_bark(mod: VoiceNpcModule, event_kind: String, district
 	if channel == "radio":
 		AudioManager.play_2d("radio_squelch", -12.0, 1.0, mod._pick_bus(&"PoliceRadio", &"Voice"))
 	mod.pursuit_bark_played.emit(event_kind, line, channel)
+	return true
 
 
 ## Cached AI barks are for NPCs on foot (walking or standing) while the player is on foot
