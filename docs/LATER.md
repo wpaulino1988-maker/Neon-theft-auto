@@ -14,7 +14,7 @@ One batch at a time: built and tested in the cloud, one Low run and pictures on 
 |---|---|---|---|---|---|
 | 1 | **Loose ends: built, on `main`** | Red rear lamps on the full E30, real shelves in the 24/7 Corner Market, quicker loading, no error at startup | All of it. Loading: find which batch costs the 3 s (27.7 s, was 24.7 s) | As always, and the E30 built again from his library | Nothing |
 | 2 | **Streets and walls** | Real asphalt, pavement, lawns, stucco, brick, concrete, clay roofs, cracks and manholes, drip marks | Tasks 1.2, 1.5, 5.9 | As always, and the downloaded pictures sent to his Drive first | A picture |
-| 3 | **People who move like people** | They start, stop and turn without sliding | Task 3.4 | As always | Nothing, he sees a clip |
+| 3 | **People who move like people: built, on `main`** | They start, stop and turn without sliding | Task 3.4 | As always | Nothing, he sees a clip |
 | 4 | **Neon strip and Old Town** | Stacked neon and painted walls; warm stucco, arcades, wooden balconies | The look table, new pieces | As always | A picture of each |
 | 5 | **Harbor and Southside** | Brick warehouses with faded adverts; old Florida motels with neon arrows, the Crossroads stops too | The same | As always | A picture of each |
 | 6 | **Suburbs and coast roads** | Ranch houses with carports; bait shops and faded wooden shacks | The same | As always | A picture of each |

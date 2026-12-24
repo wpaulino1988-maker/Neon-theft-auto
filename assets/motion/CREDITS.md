@@ -1,6 +1,6 @@
 # Where the body motions come from
 
-`body_motions.json` holds 42 short moves for swimming and beach life. All are recorded or hand-made
+`body_motions.json` holds 58 short moves for swimming, beach life and walking. All are recorded or hand-made
 motion that is free to use in a game, turned into one small file by `tools/motion/bake_body_motions.py`
 from the list in `tools/motion/clips.json` (which file, which seconds of it).
 
@@ -8,7 +8,7 @@ from the list in `tools/motion/clips.json` (which file, which seconds of it).
 |---|---|---|
 | Carnegie Mellon University motion capture database, mocap.cs.cmu.edu (files 33_01, 34_01, 82_05, 111_21, 111_38, 111_39, 113_08, 114_10, 114_12, 126_01, 140_01; BVH copies from github.com/una-dinosauria/cmu-mocap) | Free for research and commercial projects, no restrictions on use | lying down and getting up, lying in the sun, sitting down, stretching, yoga, backstroke, throwing and catching a ball |
 | Mesh2Motion, github.com/Mesh2Motion/mesh2motion-app | CC0 | crawl, breaststroke, treading water, climbing out, sitting on the ground, dozing, folded arms, shivering |
-| Microsoft Rocketbox, github.com/microsoft/Microsoft-Rocketbox | MIT, text below | talking, listening, laughing, looking round, phone, photo, drinking, waving, cheering, dancing, sitting on a chair |
+| Microsoft Rocketbox, github.com/microsoft/Microsoft-Rocketbox | MIT, text below | talking, listening, laughing, looking round, phone, photo, drinking, waving, cheering, dancing, sitting on a chair, walking, setting off, stopping, turning round and standing (`step_*`) |
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with
 funding from NSF EIA-0196217.

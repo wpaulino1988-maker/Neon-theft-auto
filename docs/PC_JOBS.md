@@ -35,6 +35,8 @@ The way in is F1 step 12 below: game closed, `git status` first, copies of every
 
 **Batch 1, loose ends.** Art: one file, made on the PC, no download: `& $bl -b --factory-startup -P tools\blender\make_shop_fittings.py -- --no-pictures $game` (keep a copy of the old `assets\props_world\shop_fittings.glb`). Good: five lines, `corner_market 27400 triangles`, `shop_fittings: OK`. Tests: `shop_fittings_audit`, `vehicle_badges_audit`, `beach_life_audit`. Look once: inside the 24/7 Corner Market Downtown, the full E30 from behind (red lamps), South Beach at 1 PM (about five people).
 
+**Batch 3, people who start, stop and turn.** No art: the moves are in `assets/motion/body_motions.json`, which comes with the pull. Tests: `ped_steps_audit`, `pedestrian_crossing_audit`, `people_look_audit`. It can cost a little speed where many people stand close by, so it counts in the Low run. Look once, Downtown Plaza at noon, for half a minute: people set off, stop at the kerb and turn round; nobody glides, nobody stands on the road's edge.
+
 ## F1. Everything Will approved, in one sitting
 
 **Will has said yes to all of it.** The city (streets, walls, shop fronts; it passed its own Low run this morning), traffic with funny names, badges and plates, four repaired cars, new people, swimming, his own clothes, Knot My Boat and the fishing, road signs and billboards, shop insides, the graphics levels and tower offices, leafy trees Downtown, funny gun names, the sounds. Burnouts and voices are **not** in it.
