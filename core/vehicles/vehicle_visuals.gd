@@ -46,6 +46,33 @@ static var _pack_widths: Dictionary = {}
 static var _pack_widths_loaded := false
 
 
+## Lamps whose own glass shows white in daylight: the glass gets thicker and shows its own
+## colour, what is behind it stops glowing. material -> [alpha, ribs, light of its own colour] or [glow].
+const LAMP_FIXES := {
+	"res://assets/vehicles/cars/bmw_m3_e30/body.glb": {"BMW_E30_M3_LENS": [0.93, 0.35, 0.18], "BMW_E30_M3_TAILLIGHT_REFLECTOR": [0.12]},
+}
+
+
+static func _tune_lamps(model: Node, res_path: String) -> void:
+	var fixes: Dictionary = LAMP_FIXES.get(res_path, {})
+	if fixes.is_empty():
+		return
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i: int in mi.mesh.get_surface_count() if mi.mesh != null else 0:
+			var mat := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			var fix: Array = fixes.get(mat.resource_name, []) if mat != null else []
+			if fix.size() == 1:
+				mat.emission = Color.WHITE * float(fix[0])
+			elif fix.size() == 3:
+				mat.albedo_color.a = fix[0]
+				mat.normal_scale = fix[1]
+				mat.emission_enabled = true
+				mat.emission = Color.WHITE
+				mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+				mat.emission_texture = mat.albedo_texture
+				mat.emission_energy_multiplier = fix[2]
+
+
 static func _ensure_catalog() -> void:
 	if _catalog_loaded:
 		return
@@ -256,6 +283,7 @@ static func instantiate_glb(res_path: String) -> Node3D:
 	var inst := packed.instantiate()
 	if inst is Node3D:
 		VehicleBadges.dress(inst, res_path)
+		_tune_lamps(inst, res_path)
 		return inst
 	if inst != null:
 		inst.queue_free()

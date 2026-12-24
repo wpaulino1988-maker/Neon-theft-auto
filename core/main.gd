@@ -36,6 +36,12 @@ const VoiceNpcModuleScript := preload("res://modules/voice_npc/voice_npc_module.
 
 var _perf_timer := 0.0
 
+## Before the island is built (its _ready is long): people and light cars are read in the background meanwhile.
+func _enter_tree() -> void:
+	PeopleCast.start_reading()
+	TrafficCarLibrary.start_reading()
+
+
 func _ready() -> void:
 	hud.bind_player(player)
 	quick_menu.vehicle_container = vehicles_root

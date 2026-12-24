@@ -4,7 +4,7 @@ extends Node3D
 ## runs without art on a small stand-in; with the art every model in the table is looked at.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 48
+const EXPECTED_CHECKS := 51
 const TABLE_PATH := "res://assets/vehicles/badges/vehicle_badges.json"
 const REAL_CAR := "res://assets/vehicles/cars/audi_r8_v10/body.glb"
 const ID := "cars/test_car"
@@ -132,9 +132,35 @@ func _check_low() -> void:
 	var paths := VehicleBadges.pictures_of(PATH)
 	_check(paths.size() == 4 and paths.has(VehicleBadges.DIR + "vehicle_badges.png"), "the pictures a model needs are known before it loads, so they can be read in the background")
 	_check(VehicleBadges.pictures_of("res://assets/vehicles/cars/other/body.glb").is_empty(), "and a model that isn't in the table needs none")
+	_check_lamps()
 	VehicleBadges.enabled = false
 	_check(VehicleBadges.pictures_of(PATH).is_empty(), "nor does any when switched off")
 	VehicleBadges.enabled = true
+
+
+## The E30's rear lamps: red glass by day, not white bulbs seen through it.
+func _check_lamps() -> void:
+	var lens := StandardMaterial3D.new()
+	lens.resource_name = "BMW_E30_M3_LENS"
+	lens.albedo_color.a = 0.7
+	lens.albedo_texture = PlaceholderTexture2D.new()
+	var bulbs := StandardMaterial3D.new()
+	bulbs.resource_name = "BMW_E30_M3_TAILLIGHT_REFLECTOR"
+	bulbs.emission = Color.WHITE * 0.6
+	var paint := StandardMaterial3D.new()
+	var mesh := ArrayMesh.new()
+	for mat: StandardMaterial3D in [lens, bulbs, paint]:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	var car := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	car.add_child(mi)
+	VehicleVisuals._tune_lamps(car, "res://assets/vehicles/cars/bmw_m3_e30/body.glb")
+	_check(lens.albedo_color.a > 0.9 and lens.emission_texture == lens.albedo_texture and lens.emission_energy_multiplier < 0.3, "the E30's lamp glass shows its own red")
+	_check(bulbs.emission.r < 0.2, "and the bulbs behind it don't shine through by day")
+	_check(not paint.emission_enabled and paint.albedo_color.a == 1.0, "the rest of the car stays as it is")
+	car.free()
 
 
 ## The real table: every folder is a vehicle of the game, every badge has its points.

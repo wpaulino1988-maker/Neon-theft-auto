@@ -42,10 +42,11 @@ func _build_structure(root: Node3D) -> void:
 	Build.add_solid_box(root, Vector3(0.35, 4.6, 14.0), Vector3(-8.0, 2.3, 0.0), wall)
 	Build.add_solid_box(root, Vector3(0.35, 4.6, 14.0), Vector3(8.0, 2.3, 0.0), wall)
 
-	# 3 stocked store aisles
-	for ax: float in [-4.5, -0.5, 3.5]:
-		Build.add_solid_box(root, Vector3(1.1, 1.9, 6.2), Vector3(ax, 1.25, -1.0), shelf)
-		Build.put_box(root, Vector3(1.18, 0.35, 5.8), Vector3(ax, 1.65, -1.0), goods)
+	# 3 stocked store aisles, fridges and shelves along the walls
+	if not ShopFittings.furnish(root, &"corner_market", 0.30):
+		for ax: float in [-4.5, -0.5, 3.5]:
+			Build.add_solid_box(root, Vector3(1.1, 1.9, 6.2), Vector3(ax, 1.25, -1.0), shelf)
+			Build.put_box(root, Vector3(1.18, 0.35, 5.8), Vector3(ax, 1.65, -1.0), goods)
 
 	# Checkout counter near entrance
 	Build.add_solid_box(root, Vector3(3.6, 1.05, 1.0), Vector3(-4.8, 0.82, 4.5), green)

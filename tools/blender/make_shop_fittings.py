@@ -2,7 +2,7 @@
 
     python3 tools/blender/make_shop_fittings.py <game folder> [--no-pictures]   (with the bpy package)
 
-Writes assets/props_world/shop_fittings.glb: garage (both speed shops), service_bay, pawn_shop, corner_store. Each has
+Writes assets/props_world/shop_fittings.glb: garage (both speed shops), service_bay, pawn_shop, corner_store, corner_market. Each has
 two materials at most: the things, and what glows (lamps, screens). Metres, Y up, in the shop's own
 coordinates with y = 0 on its floor. core/world/shop_fittings.gd puts them in and makes them solid.
 Corner colour: paint times baked shade (linear). Uses the shape kit of make_city_bits.py.
@@ -892,7 +892,31 @@ def corner_store():
     return shop_floor("corner_store", 32000, groceries, store_wall, CREAM, (lin(196, 192, 180), lin(74, 84, 92)))
 
 
-ALL = [garage, service_bay, pawn_shop, corner_store]
+def corner_market():
+    """The 24/7 Downtown: 16 x 14 m, door at z = 7. Free: the counter on the left by the door (x -6.6 to -3.0, z 4.0
+    to 5.0), the clerk between it and the front wall, and the three aisles."""
+    t = Thing("corner_market", 42000, ground=0.0)
+    for i, x in enumerate((-4.5, -0.5, 3.5)):
+        t.add(gondola(6.0, 1.8, 0.98, 4, groceries, 71 + i, CREAM), (x, 0, -1.0))
+    t.add(till(), (-5.4, 1.045, 4.5), 180)
+    for i in range(4):
+        t.add(carton(0.20, 0.13, 0.16, i * 2), (-4.6 + i * 0.24, 1.045, 4.22), 0)
+    tiles(t, -7.82, -6.82, 7.82, 6.82, lin(196, 192, 180), lin(74, 104, 84))
+    ceiling(t, -7.82, -6.82, 7.82, 6.82, 4.22)
+    t.add(fridge(7, 72), (7.82, 0, -1.6), -90)
+    for i, x in enumerate((-5.2, -2.4, 0.4, 3.2)):  # bread, tins and boxes along the back
+        t.add(shelves(2.7, 1.9, 0.36, 5, CREAM, groceries, 73 + i), (x, 0, -6.82))
+    for i, z in enumerate((-4.6, -4.05, -3.5)):  # cases of beer by the left wall
+        for k in range(3 - i % 2):
+            t.add(carton(0.42, 0.28, 0.42, (3, 5, 3)[i]), (-7.5, 0.28 * k, z), 90 + (3, -4, 2)[i])
+    for z in (-3.9, 0.3, 4.4):  # over the aisles
+        for x in (-6.2, -2.5, 1.5, 5.6):
+            t.add(lamp(1.6), (x, 4.21, z), 90)
+    t.add(clock(), (0.0, 3.1, -6.81))
+    return t
+
+
+ALL = [garage, service_bay, pawn_shop, corner_store, corner_market]
 
 
 # ------------------------------------------------------------------ out of Blender

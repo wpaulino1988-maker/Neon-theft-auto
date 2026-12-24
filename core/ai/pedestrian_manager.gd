@@ -346,6 +346,8 @@ func release_crosswalk(ped: PedestrianAgent) -> void:
 func density_scale(focus: Vector3) -> float:
 	var district_id := district_id_at(focus)
 	var scale: float = DISTRICT_DENSITY.get(district_id, OPEN_COUNTRY_DENSITY)
+	if not DISTRICT_DENSITY.has(district_id) and BeachLife.near(focus, 40.0):
+		scale = DISTRICT_DENSITY["marina_beach"] # the sand is South Beach too, not open country
 	var night := 0.0
 	var storm := 0.0
 	var sky := get_tree().get_first_node_in_group(&"world_atmosphere") as WorldAtmosphere

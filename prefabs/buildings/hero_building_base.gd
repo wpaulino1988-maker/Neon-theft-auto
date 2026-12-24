@@ -128,7 +128,15 @@ func _ensure_light_timer() -> void:
 	_light_timer.autostart = true
 	if _light_timer.timeout.connect(_on_light_timer_timeout) != OK:
 		push_warning("HeroBuildingBase: failed to connect light cull timer")
-	tree.root.add_child.call_deferred(_light_timer)
+	# On the next frame, not with call_deferred: while the game starts, waiting for a file read in the
+	# background (PeopleCast.load_all) runs the deferred calls early, and the root takes no child then.
+	if tree.process_frame.connect(_hang_light_timer.bind(tree.root), CONNECT_ONE_SHOT) != OK:
+		push_warning("HeroBuildingBase: the light cull timer can't start")
+
+
+static func _hang_light_timer(home: Node) -> void:
+	if is_instance_valid(_light_timer) and _light_timer.get_parent() == null:
+		home.add_child(_light_timer)
 
 static func _on_light_timer_timeout() -> void:
 	for i in range(_registered_heroes.size() - 1, -1, -1):

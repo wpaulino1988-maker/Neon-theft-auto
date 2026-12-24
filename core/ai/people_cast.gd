@@ -128,6 +128,7 @@ const BEACH: Array[String] = ["marina_beach"]
 const OFFICES: Array[String] = ["downtown", "midtown", "civic_oldtown"]
 const SWIM_SHARE := 0.65 # of the people on the beach
 
+static var _reading: Array[String] = [] # asked for by start_reading(), not taken yet
 static var late_loads := 0 # bodies read from disk after load_all(); tests read this
 static var _scenes := {}
 static var _all_loaded := false
@@ -229,17 +230,24 @@ static func is_here(kind: String) -> bool:
 	return knows(kind) and available() and _has(kind)
 
 
-## Reads every body while the loading screen is up, several at a time, so nobody is read from disk
-## in the middle of a chase.
+## Starts reading every body in the background. Called as the game starts, so the bodies are read while
+## the island is built and load_all() has little left to wait for.
+static func start_reading() -> void:
+	if _all_loaded or not available():
+		return
+	for kind: String in WHO:
+		if not streams(kind) and not _scenes.has(kind) and not kind in _reading and _has(kind) and ResourceLoader.load_threaded_request(path_of(kind)) == OK:
+			_reading.append(kind)
+
+
+## Every body is there when this returns, so nobody is read from disk in the middle of a chase.
 static func load_all() -> void:
 	if _all_loaded or not available():
 		return
-	var waiting: Array[String] = []
-	for kind: String in WHO:
-		if not streams(kind) and not _scenes.has(kind) and _has(kind) and ResourceLoader.load_threaded_request(path_of(kind)) == OK:
-			waiting.append(kind)
-	for kind in waiting:
+	start_reading()
+	for kind in _reading:
 		_scenes[kind] = ResourceLoader.load_threaded_get(path_of(kind)) as PackedScene
+	_reading.clear()
 	_all_loaded = true
 	_fit_pictures()
 	if not SettingsManager.changed.is_connected(_on_settings_changed) and SettingsManager.changed.connect(_on_settings_changed) != OK:

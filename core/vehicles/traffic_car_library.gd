@@ -26,6 +26,7 @@ const FACTORY_PAINT := {"bmw_e34": 0x000000, "bmw_e36_m3": 0xffffff, "oldsmobile
 	"toyota_hilux": 0x5a1818, "bmw_m3_e30": 0xb81a1a, "tesla_model_3": 0xeaeaea, "mercedes_maybach_2022": 0x000000}
 
 static var enabled := true
+static var _ahead: Array[String] = [] # asked for by start_reading(), not taken yet
 static var _parts: Dictionary = {}   # id -> {body, body_far, wheel, wheel_far: Mesh, mat: ShaderMaterial}
 static var _missing: Dictionary = {} # id -> true
 static var _warm: Dictionary = {}    # id -> {path of its full model: PackedScene, or null while it is read}
@@ -213,8 +214,25 @@ static func _full_model_paths(model_id: String) -> Array[String]:
 	return paths.filter(func(x: String) -> bool: return x != "" and ResourceLoader.exists(x))
 
 
-## Loads every light car's files now, so none loads while driving. Call it behind a loading screen.
+## Starts reading every light car's files in the background, while the island is being built.
+static func start_reading() -> void:
+	if not enabled:
+		return
+	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
+		var base := DIR + str(entry.get("id", ""))
+		if str(entry.get("vehicle_class", "")) != "car" or was_read(str(entry.get("id", ""))) or not ResourceLoader.exists(base + ".glb"):
+			continue
+		for tail: String in [".glb", "_far.glb", "_wheel.glb", "_wheel_far.glb", "_albedo.png", "_orm.png", "_normal.png"]:
+			if not base + tail in _ahead and ResourceLoader.exists(base + tail) and ResourceLoader.load_threaded_request(base + tail) == OK:
+				_ahead.append(base + tail)
+
+
+## Every light car is there when this returns, so none loads while driving. Call it behind a loading screen.
 static func preload_all() -> int:
+	var kept: Array[Resource] = []
+	for path in _ahead: # take what start_reading() asked for; has() finds it read
+		kept.append(ResourceLoader.load_threaded_get(path))
+	_ahead.clear()
 	var n := 0
 	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
 		if str(entry.get("vehicle_class", "")) == "car" and has(str(entry.get("id", ""))):
