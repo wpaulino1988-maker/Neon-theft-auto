@@ -265,6 +265,18 @@ def game_audio(game):
     return os.path.join(game, "assets", "audio")
 
 
+def add_credits(old, new):
+    """The makers in the game's list stay: a source both lists have gets all its files, a new one is added."""
+    rows = {}
+    for line in old.splitlines() + new.splitlines():
+        if line.startswith("- **") and "**: " in line:
+            files, rest = line[4:].split("**: ", 1)
+            have = rows.setdefault(rest, [])
+            have += [n for n in files.split(", ") if n not in have]
+    other = [l for l in (old or new).splitlines() if not (l.startswith("- **") and "**: " in l)]
+    return "\n".join(other + ["- **%s**: %s" % (", ".join(v), k) for k, v in rows.items()]) + "\n"
+
+
 def install(a):
     to, note = game_audio(a.install), os.path.join(a.backup, "installed.json")
     seen = json.load(open(note)) if os.path.isfile(note) else {}
@@ -278,7 +290,8 @@ def install(a):
         if name[:-4] in KEEP and os.path.isfile(old):
             print("kept    %s (Will's own)" % name)
             continue
-        print("%s %s" % ("replace" if os.path.isfile(old) else "add    ", name))
+        credits = name.endswith(".md") and os.path.isfile(old)
+        print("%s %s" % ("add to " if credits else "replace" if os.path.isfile(old) else "add    ", name))
         count += 1
         if a.dry_run:
             continue
@@ -290,6 +303,12 @@ def install(a):
             os.makedirs(a.backup, exist_ok=True)
             json.dump(seen, open(note, "w"), indent=1)
         os.makedirs(os.path.dirname(old), exist_ok=True)
+        if credits:
+            with open(old, encoding="utf-8") as f, open(new, encoding="utf-8") as g:
+                text = add_credits(f.read(), g.read())
+            with open(old, "w", encoding="utf-8") as f:
+                f.write(text)
+            continue
         shutil.copy2(new, old)
     print("SOUNDS %s: %d files" % ("THAT WOULD GO IN" if a.dry_run else "INSTALLED", count))
 

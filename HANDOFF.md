@@ -5,7 +5,7 @@ The one status note. It assumes you know nothing about the project. Read this pa
 ## Where it stands (2026-12-24)
 
 - **Everything Will approved is built and on `main`, except burnouts and the voice recordings.** What is left for the baseline, step by step: **[docs/LATER.md](docs/LATER.md)**. Don't start anything that isn't on that page.
-- **In his game folder:** `ba3eb97` (the ten batches of 23 December, 60 FPS on Low). PC job F2 is bringing it to today's `main`: [docs/PC_JOBS.md](docs/PC_JOBS.md).
+- **In his game folder:** `1d1c596` since 24 December, 10:48 AM (PC job F2): all ten later batches but Steve's sets, 115 FPS or more on Low at all four spots. PC job F3 brings the newest `main` with Steve's sets, the code for spoken lines and the practice save: [docs/PC_JOBS.md](docs/PC_JOBS.md).
 - **Will, 24 December: "I need this all done to get a base line of the game down. Stop with all the over and over testing we are wasting almost all tokens on test at this point."** A change gets the one or few tests that cover it, once. What passed is never run again. The full set runs one time, at the very end.
 - **Baseline: not yet.** When the full set has passed, its commit and result stand here.
 

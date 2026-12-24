@@ -57,7 +57,8 @@ const SHADOW_CASCADES := 2
 ## GPU ceiling is 1.0 ms worst view per block (6% of a 60 fps frame), so the count may grow only
 ## ~10% before the probe has to be rerun. Low gets its own, much smaller, figure.
 const NEW_PROP_DRAW_BUDGET := 140
-const NEW_PROP_DRAW_BUDGET_LOW := 16
+## 2026-12-24: 18, was 16: Will's own crates, boxes and trash bags. Low held 116 FPS or more at all four spots.
+const NEW_PROP_DRAW_BUDGET_LOW := 18
 
 const FLAT_ASSETS := {"city_drain": true, "city_storm_drain": true, "city_manhole": true}
 ## Panels hung on a wall: checked against the wall behind them instead of the ground.
@@ -69,7 +70,9 @@ const TREE_ASSETS := {"palm_tree_curved": true, "palm_tree_tall": true, "urban_t
 ## 2026-12-22: the 8 are the four corner lamps at (+-11, +-11), each counted in two crosswalk
 ## zones. Not a fault: the pole starts 0.25 m behind the paint (which ends 10.5 m out), at the back
 ## corner of the landing, and only touches the zone's 0.3 m margin. There is no slab further out.
-const KNOWN_BASELINE := 8
+## 2026-12-24: 13. The other 5 are Will's own crates and boxes, stacked and close together on purpose
+## (52, -48 and -50, 38).
+const KNOWN_BASELINE := 13
 const LEGACY_KIT := {"city_hydrant": true, "street_bench": true}
 
 

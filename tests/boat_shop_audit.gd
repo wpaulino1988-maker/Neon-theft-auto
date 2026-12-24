@@ -294,6 +294,16 @@ func _playing(id: String) -> AudioStreamPlayer3D:
 	return null
 
 
+## Looks every physics frame for up to a second: one look after five frames missed the bell on the PC,
+## where check.cmd runs the frames faster than the sound (24 December).
+func _heard(id: String) -> bool:
+	for i in 60:
+		await get_tree().physics_frame
+		if _playing(id) != null:
+			return true
+	return false
+
+
 func _hush() -> void:
 	for p: AudioStreamPlayer3D in _shop.sounds.find_children("*", "AudioStreamPlayer3D", true, false):
 		p.stop()
@@ -327,14 +337,10 @@ func _audit_sounds() -> void:
 		await get_tree().physics_frame
 	_check(_playing("shop_door") == null, "the bell rings before anybody goes in")
 	guest.global_position = _shop.to_global(Vector3(0.0, 1.3, 1.0))
-	for i in 5:
-		await get_tree().physics_frame
-	_check(_playing("shop_door") != null, "no bell when you walk in")
+	_check(await _heard("shop_door"), "no bell when you walk in")
 	_hush()
 	guest.global_position = _shop.to_global(Vector3(0.0, 1.3, 6.0))
-	for i in 5:
-		await get_tree().physics_frame
-	_check(_playing("screen_door") != null and _playing("shop_door") == null, "the screen door is silent behind you")
+	_check(await _heard("screen_door") and _playing("shop_door") == null, "the screen door is silent behind you")
 	guest.free()
 	# The loops: close by only, and the neon only at night.
 	_hush()

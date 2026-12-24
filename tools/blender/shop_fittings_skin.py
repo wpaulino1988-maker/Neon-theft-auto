@@ -6,6 +6,7 @@ import city_bits_skin as base
 from city_bits_skin import mix, rgb, smooth
 
 SIZE = 1024
+HIGH = SIZE  # make_city_bits asks for it since its own picture is not square
 #        name       pixels high  pixels per metre
 _ROWS = [("rubber", 64, 200), ("tread", 96, 400), ("metal", 128, 128), ("steel", 96, 128), ("wood", 160, 200),
          ("card", 96, 200), ("label", 192, 400), ("plastic", 64, 128), ("peg", 96, 200), ("dark", 32, 128)]

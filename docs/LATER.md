@@ -18,22 +18,20 @@ Lead dev's file, 2026-12-24. **For an agent who knows nothing yet:** this page t
 
 | # | What | Who | Waits on | State |
 |---|---|---|---|---|
-| 1 | F2: everything built since 23 December into his game folder | PC agent | Nothing | Running |
-| 2 | F3: the practice save for Steve's boats | PC agent | 1 | Ready |
+| 1 | F2: everything built since 23 December into his game folder | PC agent | | **Done, 24 December** |
+| 2 | F3: the practice save for Steve's boats, with the newest `main` | PC agent | Nothing | Running |
 | 3 | Burnouts onto `main` | Lead dev | Will's yes | Built, not on `main` |
 | 4 | The program that records the lines | Astra, then lead dev | Astra's patch | Prompt is with Will |
-| 5 | Seven voices made again | PC agent | 1, and Will's yes | Ready, no download |
-| 6 | The voice model, 4.5 GB, and the recordings | PC agent | 1, 4, 5, Will's picks and his yes to the download | Written down |
+| 5 | Seven voices made again | PC agent | Will's yes | Ready, no download |
+| 6 | The voice model, 4.5 GB, and the recordings | PC agent | 4, 5, Will's picks and his yes to the download | Written down |
 | 7 | Voices for the 33 walkers | Lead dev, PC agent | Will: now, or after the baseline | Not begun |
 | 8 | The one full test, then the baseline | PC agent, lead dev | Everything above that Will wants in | Written down |
 
-Steps 1, 3, 4 and 5 don't wait for each other. One Godot at a time on the laptop.
+Steps 2 to 5 don't wait for each other. One Godot at a time on the laptop.
 
-### 1. F2 into the game folder
+### 1. F2 into the game folder: done
 
-- **Where:** [PC_JOBS.md](PC_JOBS.md), section F2. It brings streets and walls, people who start and stop, the other districts, map toys, animals, Will's own props with the parked trash truck, and light for better cards. Its last step pulls the newest `main`, so Steve's sets and the code for the spoken lines come along.
-- **Done when:** Low passes at the four spots, the files are in the game folder, the old ones are in `C:\Dev\nta-look\originals\F2`, and the game starts.
-- **If Low fails:** F2.3 says how to find the batch. The lead dev mends only that one, and only Low runs again.
+Passed on Low at all four spots and in his game folder on `1d1c596`. Result and steps: [PC_JOBS_DONE.md](PC_JOBS_DONE.md), at the end. Steve's sets and the code for the spoken lines came to `main` after it: F3 brings them in.
 
 ### 2. F3, the practice save
 
@@ -93,9 +91,17 @@ Steps 1, 3, 4 and 5 don't wait for each other. One Godot at a time on the laptop
 6. Say whether the walkers get voices now or after the baseline. Until he says otherwise: after.
 7. Play it: the shop, the jetty, the new streets. His notes start the next round, they don't hold up the baseline.
 
+## Seen in F2, not for now
+
+They don't hold up the baseline and nobody works on them. They belong to the fresh start.
+
+- High is too slow Downtown: 73.1 ms of graphics time on his laptop, the limit was 55. Medium is fine (32.2 of 40).
+- South Beach at 1 PM showed 3 people where about 5 are expected.
+- The counter in the 24/7 Corner Market is a plain green block.
+
 ## Finished, don't do it again
 
-All on `main`. Batches 1 to 6 and 8 to 10 reach his game folder with F2, batch 7 with it or with F3.
+All on `main`. Batches 1 to 6 and 8 to 10 are in his game folder since F2, batch 7 and VOICE1 come with F3.
 
 | # | Batch | Commit |
 |---|---|---|
