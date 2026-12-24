@@ -1,0 +1,133 @@
+{
+ "street_cop_1": {
+  "wav": "V1/street_cop_1_1.wav"
+ },
+ "street_cop_2": {
+  "wav": "V1/street_cop_2_1.wav"
+ },
+ "street_cop_3": {
+  "wav": "V1/street_cop_3_2.wav"
+ },
+ "street_cop_4": {
+  "wav": "V1/street_cop_4_1.wav"
+ },
+ "street_cop_5": {
+  "wav": "V1/street_cop_5_1.wav"
+ },
+ "street_cop_6": {
+  "wav": "V1/street_cop_6_1.wav"
+ },
+ "dispatcher_1": {
+  "wav": "V1/dispatcher_1_2.wav"
+ },
+ "dispatcher_2": {
+  "wav": "V1/dispatcher_2_2.wav"
+ },
+ "desk_sergeant": {
+  "wav": "V1/desk_sergeant_2.wav"
+ },
+ "host_honey_b": {
+  "wav": "V1/host_honey_b_2.wav"
+ },
+ "host_zonk": {
+  "wav": "kept/host_zonk_B.wav",
+  "text": "Yo, wait, is my mic on? Bro, I can literally hear the color purple right now."
+ },
+ "host_rex": {
+  "wav": "V1/host_rex_1.wav"
+ },
+ "host_axel": {
+  "wav": "V1/host_axel_1.wav"
+ },
+ "host_boone": {
+  "wav": "kept/host_boone_today.wav",
+  "text": "Good country, cold coffee, and zero sympathy for speed traps."
+ },
+ "host_paco": {
+  "wav": "V1/host_paco_2.wav"
+ },
+ "host_judah": {
+  "wav": "V1/host_judah_1.wav"
+ },
+ "shop_mechanic": {
+  "wav": "V1/shop_mechanic_1.wav"
+ },
+ "speed_shop_apex": {
+  "wav": "V1/speed_shop_apex_2.wav"
+ },
+ "speed_shop_kurogane": {
+  "wav": "V1/speed_shop_kurogane_1.wav"
+ },
+ "speed_shop_veloce": {
+  "wav": "V1/speed_shop_veloce_2.wav"
+ },
+ "speed_shop_outlaws": {
+  "wav": "V1/speed_shop_outlaws_1.wav"
+ },
+ "shop_clerk_b": {
+  "wav": "V1/shop_clerk_b_1.wav"
+ },
+ "stop_pit_tarmac": {
+  "wav": "V1/stop_pit_tarmac_1.wav"
+ },
+ "stop_pit_foothill": {
+  "wav": "V1/stop_pit_foothill_2.wav"
+ },
+ "stop_pit_bluffs": {
+  "wav": "V1/stop_pit_bluffs_2.wav"
+ },
+ "stop_gas_dockside": {
+  "wav": "V1/stop_gas_dockside_1.wav"
+ },
+ "stop_gas_bridgeview": {
+  "wav": "V1/stop_gas_bridgeview_2.wav"
+ },
+ "stop_gas_northgate": {
+  "wav": "V1/stop_gas_northgate_2.wav"
+ },
+ "stop_gas_eastgate": {
+  "wav": "V1/stop_gas_eastgate_1.wav"
+ },
+ "stop_gas_lookout": {
+  "wav": "V1/stop_gas_lookout_1.wav"
+ },
+ "stop_wash_bayfront": {
+  "wav": "V1/stop_wash_bayfront_1.wav"
+ },
+ "stop_wash_parkway": {
+  "wav": "V1/stop_wash_parkway_2.wav"
+ },
+ "stop_wash_canyon": {
+  "wav": "V1/stop_wash_canyon_1.wav"
+ },
+ "stop_store_pawn": {
+  "wav": "V1/stop_store_pawn_1.wav"
+ },
+ "stop_store_surf": {
+  "wav": "V1/stop_store_surf_2.wav"
+ },
+ "stop_store_westgate": {
+  "wav": "V1/stop_store_westgate_2.wav"
+ },
+ "shop_mechanic_b": {
+  "wav": "V1/shop_mechanic_b_1.wav"
+ },
+ "shop_clerk": {
+  "wav": "V1/shop_clerk_1.wav"
+ },
+ "shop_diner": {
+  "wav": "V1/shop_diner_1.wav"
+ },
+ "shop_gun": {
+  "wav": "V1/shop_gun_2.wav"
+ },
+ "shop_gun_b": {
+  "wav": "V1/shop_gun_b_2.wav"
+ },
+ "boat_shop": {
+  "wav": "V2/boat_shop_2.wav"
+ },
+ "job_contact": {
+  "wav": "V1/job_contact_1.wav"
+ }
+}

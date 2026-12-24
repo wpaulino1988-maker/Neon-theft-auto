@@ -51,13 +51,13 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 
 ## Order of work
 
-The driving, walking and police work of December 21 and 22 is built. Will's approved model order comes next, then the remaining gameplay milestones, then the wider look (Milestone 5). His playtest notes go ahead of all of it. The list is in [HANDOFF.md](HANDOFF.md) section 4; the model order is in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
+**The baseline first: [docs/LATER.md](docs/LATER.md), nothing else.** Then Will plays, and his notes go ahead of everything. Older plans ([HANDOFF.md](HANDOFF.md) section 4, [PROJECT_PLAN.md](PROJECT_PLAN.md)) rest until he asks for them.
 
 ## How Will wants agents to work
 
 - **Plan first:** "come to me to make a plan before working on the code". Bring a short plan for a new feature and wait for his go.
 - Changes to look or feel he has not asked for go to him as a decision, with pictures where it is a look (HANDOFF.md section 7).
-- Write code, not long test runs: after a change, `tools\check.cmd` and the one audit for what changed. Full suites only when he asks.
+- **No repeated testing.** Will, 24 December: "Stop with all the over and over testing we are wasting almost all tokens on test at this point." A change gets the one or few audits that cover it, once. What passed is never run again, by nobody, also not on the PC after the cloud. No extra measuring. A patch from Astra or Codex: read the code, run its one test once. The full set runs one time, for the baseline ([docs/LATER.md](docs/LATER.md), step 8). Saves stay safe: copy old files before replacing them.
 - Will's PC is for what needs it: GPU, window, FPS, art, Blender and animation.
 - Prefer his own model library (`C:\Users\wpaul\Desktop\Raw Game 3D models`) and pick the best-looking asset. Check scenery at walking height by day, dusk, night and wet night.
 - Never lose work: bring old work in as a diff onto main, never unpack it over main.
@@ -65,11 +65,11 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 
 ## Lead dev review checklist (every push to main)
 
-- Builds: `--check-only` and `compile_audit`; every `tests/*_audit.tscn` prints its own `PASS <name>:` line (see the note on `check.cmd -Audit` below).
+- Builds: `compile_audit` and the audit of what changed, once each; every `tests/*_audit.tscn` prints its own `PASS <name>:` line (see the note on `check.cmd -Audit` below).
 - Claims in the commit message and `HANDOFF.md` match the code and the test numbers.
 - Nothing lost: police reactions (Sprint 08), staff, Will's voice rules, 60 FPS settings (`d68dcde`, vehicle LOD bias 0.5), bus fix (`town_bus` off `BACKWARDS_MODELS`), road rework, handling calibration.
 - No binaries or personal audio in Git (`.ogg`, `.wav`, `.glb`, models, music, podcasts); `.import` records are fine.
-- Flag any new draw or script cost, and put one Low gate run for the batch on the PC list (project law above).
+- Flag any new draw or script cost. A Low gate run only when something new is drawn in the city, one for everything together (project law above).
 - Will's standing rules: one version on main, no new branches; voice chat opt-in (a default start downloads nothing and starts no process); `llama -t 2`; hard intent rules (bribe only at 1-2 stars and affordable, let-go never above 2 stars, one discount per shop per game day at most 15%, talking never cancels an alarm or a witness call); police chase lines ready-made only, 12 s apart across all units; bark cache only for NPCs on foot while the player is on foot and not wanted, never while driving or chased; the radio AI DJ may use the model while driving when voice chat is on; anything that changes the look or feel is Will's call.
 - `tools\check.cmd -Audit`: an audit that prints its own `PASS <name>` line runs to its end (up to 240 s) and fails if that line is missing. It also rescans scripts (`--import`) before the audits, so a new `class_name` from a pull is known. Every new audit prints `PASS <name>: ...` and calls `get_tree().quit()`.
 
@@ -106,6 +106,8 @@ The driving, walking and police work of December 21 and 22 is built. Will's appr
 
 
 ## Will's open requests
+
+**Built, all of it, and on `main`: don't build or test these again.** They wait only for Will to play.
 
 All of these are on main. Each stays here until Will confirms that it works.
 

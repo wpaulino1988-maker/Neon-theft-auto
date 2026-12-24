@@ -1,220 +1,24 @@
-# Neon Theft Auto | Handoff | 2026-12-23
+# Neon Theft Auto | Handoff | 2026-12-24
 
-The one status note. It assumes you know nothing about the project. Read it top to bottom, then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions, his open requests), then [PROJECT_PLAN.md](PROJECT_PLAN.md) (order of work) and [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands). Update this file before you stop.
+The one status note. It assumes you know nothing about the project. Read this page's first two sections, then [docs/LATER.md](docs/LATER.md) (what is left, who does it, when it's done), then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions). The rest of this page is for looking things up. Update it before you stop.
 
-## Session on Will's PC, read this first (2026-12-23)
+## Where it stands (2026-12-24)
 
-- **All ten batches of the look and sound plan are on `main` since the evening of 23 December.** F1 passed on the laptop: 60 FPS on Low at all four spots. Your one job is what's left of F1, steps 11b and 12 (into Will's game folder), in [docs/PC_JOBS.md](docs/PC_JOBS.md). That page stands alone.
-- One agent in the cloud (the lead dev) and one on the PC, no helpers (Will, 8:41 AM). The lead dev alone puts things on `main`.
-- **What comes after F1: [docs/LATER.md](docs/LATER.md)**, ten batches in order. Will, 23 December, 7:51 PM: "Everything approved", no polish added. He sees the order first; nothing on it is started.
+- **Everything Will approved is built and on `main`, except burnouts and the voice recordings.** What is left for the baseline, step by step: **[docs/LATER.md](docs/LATER.md)**. Don't start anything that isn't on that page.
+- **In his game folder:** `ba3eb97` (the ten batches of 23 December, 60 FPS on Low). PC job F2 is bringing it to today's `main`: [docs/PC_JOBS.md](docs/PC_JOBS.md).
+- **Will, 24 December: "I need this all done to get a base line of the game down. Stop with all the over and over testing we are wasting almost all tokens on test at this point."** A change gets the one or few tests that cover it, once. What passed is never run again. The full set runs one time, at the very end.
+- **Baseline: not yet.** When the full set has passed, its commit and result stand here.
 
-## Batch 1 of the look plan is in (2026-12-23, 09:42Z, on main)
+## 0. Who's working on what (2026-12-24)
 
-- S1 (`core/world/surface_tone.gd`: real brightness for road, pavement and grass, softer shade from 5 to 7 PM), UI1 (`core/ui/neon/`: one look for all nine menu screens, the theme file is made by `tools/ui/build_theme.tscn`) and S1c (bank and car wash fronts whole on Low). Will's yes: 4:17 AM ET.
-- Proof: 60 FPS on Low at all four spots on his laptop, slowest 5% at 17.8 ms or better; every menu page walked with the keyboard in the real game; 90 tests in the cloud. Not tried yet: the menus with the PS4 pad.
-- Known: pavement right under a lamp is about 8% dimmer at night than before; S1b (brighter lamps, his yes 4:30 AM) lifts it and comes with batch 2.
-- To undo one: `git revert` its commit. **The next batches, packed and listed with their art and tests: [docs/BATCHES.md](docs/BATCHES.md).** All ten are on `main`.
+| Worker | What it does | It doesn't |
+| --- | --- | --- |
+| Lead dev (cloud) | Reads every patch, puts everything on `main`, keeps these pages true | Build what Astra or Codex has been given |
+| PC agent | The jobs in docs/PC_JOBS.md, one at a time, each on its "go" | Push, install, delete, pay, close Will's programs |
+| Astra and Codex (OpenAI, run by Will) | One job per prompt, one patch file back | Push, open branches or pull requests |
+| Will | Decisions and playing: the list in docs/LATER.md | |
 
-## Resume here: Edge of the World — Waterfall & Ocean Lip Overhaul (2026-12-23, on main)
-
-- **What changed:** Replaced the snowy, blocky Edge of the World waterfall ring with a seamless sapphire-and-emerald curling ocean waterfall featuring sculpted 3D fluted chutes, subtle broken cascade ledges, ragged tapering bottom plumes, billowing abyss cumulus cloud shelves on all quality presets (no Volumetric Fog dependency), and camera-local close-up lip spray (`GPUParticles3D`). Spec & plan: `docs/superpowers/specs/2026-12-23-edge-waterfall-look-design.md`, `docs/superpowers/plans/2026-12-23-edge-waterfall-look.md`.
-- **Files:**
-  - `tools/blender/build_edge_waterfall.py` — reproducible Blender 5.3 generator + `--check` validator writing `assets/props_world/edge_set/Waterfall-sector.glb` (near `16,944 / 18,000` tris: `water=7,680`, `mist=9,264`) and `Waterfall-sector-far.glb` (far `4,960 / 5,000` tris: `water=2,080`, `mist=2,880`). `C:\Dev\Coastal-Models` untouched.
-  - `assets/shaders/water_surface.gdshader` — added vertex-only `edge_taper_m` (default `0.0`) to flatten coarse ocean triangle wave height before `r = 2,340 m` (leaving fragment wave normals untouched) and `edge_sea` suppression of shoreline `edge_foam`/`surf_band`/`caust_mask` + forced `ALPHA = 1.0` across the overlap zone so the `r = 2,340 m` handoff is completely invisible.
-  - `shaders/edge_waterfall.gdshader` — rewritten Surface 0 (`WaterCurtain`) shader matching `water_surface.gdshader`'s FFT wave/foam textures (`sea_waves.res`/`sea_foam.res` with procedural periodic fallback), palette, emerald subsurface glow, and roughness across the lip; zero unbounded `TIME` UV shear; broken vertical ribbons + stepped cascade churn + IGN-dithered ragged bottom plumes + `shown` fall dissolve + `world_night` scaling.
-  - `shaders/edge_waterfall_mist.gdshader` — new Surface 1 (`AbyssMist`) shader with camera-to-fragment `y = 0` ray-plane `lip_r` discard (prevents underwater ghost clouds showing through `blend_mix` ocean water), quadratic Fresnel + 3-octave trig-gyroid cumulus billow erosion, sunlit warm ivory tops / cool slate undersides (moody indigo at night), and `shown` dissolve.
-  - `core/world/edge_scenery.gd` — binds both surfaces (`_water_mats`), defers `edge_taper_m = 160.0` only when ring GLBs exist, binds `lip_r` on mist, and adds camera-tracking `_lip_spray` (`GPUParticles3D`, `48` Low / `96` Medium+, active `< 380 m` from lip, disabled in town & during falls).
-  - `modules/vfx/shader_prewarmer.gd` — prewarms `WarmupEdgeWaterfall` and `WarmupEdgeWaterfallMist`.
-  - `tests/edge_of_world_audit.gd` & `tests/look_shot.gd` — new audit assertions (bare `edge_taper_m == 0.0`, full 2-surface near mesh, `_water_mats.size() >= 4`, full `edge_taper_m > 0.0`, `set_shown(0.0)`, town/lip `_lip_spray` toggling) and `EdgeScenery` ticking inside `look_shot.gd`.
-- **Verified (2026-12-23):**
-  - Blender `--check` (`PASS build_edge_waterfall`): near `seam_pos=7.55e-06, seam_nrm=3.90e-08, seam_col=0.00e+00, min_clear=+0.035m, water_y=[-291.97, 0.000], mist_off=[35.1, 181.3], mist_y=[-227.3, -25.4]`; far `seam_pos=7.74e-06, seam_nrm=4.34e-08, seam_col=0.00e+00, min_clear=+0.055m, water_y=[-290.84, 0.000], mist_off=[36.5, 185.5], mist_y=[-188.6, -28.6]`. Reimported cleanly via Godot 4.7.2 headless `--import`.
-  - `tools\check.cmd`: `PASS compile_audit: 313 scripts, 124 scenes, 0 failed`, `PASS [check-only]`.
-  - `tests/edge_of_world_audit.tscn`: `PASS edge_of_world_audit: 218 checks` (`lip_tris_low=164168`, `lip_tris_high=239982`, 0 errors; run directly via console binary at 60 Hz, wall-clock `395.6s`).
-  - `tests/perf_audit.tscn`: `PASS perf_audit: tris=2707253 meshes=1495 static_mb=1084.4` (under `3000.0 MB` limit).
-  - Real D3D12 GPU visual pass (`tests/look_shot.tscn`, AMD Radeon iGPU, 1920×1080, 0 D3D12 errors, 3 art/shader iteration passes):
-    - Medium (12 shots, Day 12:00 / Dusk 17:30 / Night 23:00): **`10.81–13.21 ms`** (`bait_shop_lip` `13.21`, `boat_approach` `12.28`, `aerial_oblique` `12.06`, `crest_lookdown` `10.97`, `outside_curtain` `12.08`, `garry_gay_angle` `11.65`, `bait_shop_dusk` `10.92`, `aerial_dusk` `11.74`, `outside_dusk` `12.11`, `bait_shop_night` `10.81`, `aerial_night` `11.46`, `outside_night` `12.16`).
-    - Low (3 shots, Day 12:00): **`6.22–7.23 ms`** (`bait_shop_low` `7.23`, `aerial_low` `6.22`, `outside_low` `6.36`).
-- **New invariants (do not break):**
-  - `edge_taper_m` on `water_surface.gdshader` defaults to `0.0` so inland water and the GLB-absent `_draw_sea_to_lip()` fallback stay untouched; `EdgeScenery._enable_sea_taper()` sets `160.0` only when both ring GLBs exist.
-  - Each waterfall sector GLB (`Waterfall-sector.glb`, `-far.glb`) exports a single `Body` node with 2 surfaces (`0: WaterCurtain`, `1: AbyssMist`) keeping `EdgeScenery` unique mesh count at 12 (`<= 14`); `EdgeScenery._water()` guards `surface_count >= 2`.
-  - Keep `tools/blender/build_edge_waterfall.py` as the single reproducible source (zero vertices `y > 0.05`, strict clearance inside `EdgeFallPath.FACE`, periodic `u=0/1` seam).
-  - Keep `lip_r` ray-plane `y = 0` discard in `edge_waterfall_mist.gdshader` so `AbyssMist` never bleeds through `blend_mix` ocean water.
-- **Asset sync reminder:** Rebuilt `assets/props_world/edge_set/Waterfall-sector.glb` and `Waterfall-sector-far.glb` are gitignored binaries — run `tools\sync_assets.cmd Push` to back them up / share across PCs.
-- **Next:** Playtest the Edge of the World on PC (day, dusk, night, and all 3 falls). Minor non-blocking polish note: up close from the outside (`outside_curtain`), overlapping cloud-shelf puff domes show soft internal contours because they use forward `blend_mix` meshes rather than volumetric raymarching.
-
-## Resume here: Look-and-play pass (2026-12-22, on main)
-
-- **What changed (7 areas, no new features, handling/police difficulty frozen, approved South Beach sand & Service Bay wall untouched):**
-  1. **Lighting & Sky** (`core/atmosphere/world_atmosphere.gd`, `shaders/sky_nfs.gdshader`, `core/autoload/graphics_preset_rules.gd`): Procedural Miami sky with sun-height colour keys, golden-hour cumulus, anti-solar Belt of Venus (`KEY_ANTI`), softened cirrus streaks, lifted rainy-night cloud deck, night-only stars/Milky Way (`sun_elev < -0.07`). Fixed D3D12 `pow(negative, 2.0)` NaN and 4 reversed `smoothstep` calls. Low unchanged; Medium keeps 75% FSR1 + FXAA + SSR/SSAO/SSIL off; High/Ultra refined.
-  2. **Plants & Vegetation** (`core/world/coastal_model_library.gd`, `core/world/world_prop_assets.gd`, `shaders/foliage_palette_wind.gdshader`, `core/world/world_biome_decorator.gd`, `tools/blender/build_vegetation.py`): Wired 12 photo-textured GLBs in `assets/vegetation/` (`Tall-palm`, `Curved-palm`, `Broadleaf-oak`, `Alpine-pine`, `Coastal-shrub`, `Grass-tuft` + `-far` LODs) with mipmaps + S3TC/BPTC VRAM compression + normal-map compression, alpha-scissor wind shader using baked `COLOR.r` sway, `COLOR.g` crown AO, `COLOR.b` clump tint. Near/far LOD distances `45 / 28 / 20 m`, `margin = 0.0`, trunks stay `StandardMaterial3D`.
-  3. **Water** (`assets/shaders/water_surface.gdshader`, `core/world/water_volume_3d.gd`, `scripts/build.gd` `water_mat()`, `shaders/edge_waterfall.gdshader`, `shaders/waterfall_nfs.gdshader`): Wired pre-baked FFT slopes (`sea_waves.res`) and Worley foam/caustics (`sea_foam.res`) with graceful procedural fallbacks, Beer-Lambert Miami turquoise → sapphire ramp, calm river, night gloss, reduced piling refraction offset (`0.008` + depth-jump guard), higher ocean subdiv on Medium/High/Ultra (Low unchanged), upgraded waterfalls keeping the `2,340 m` seam.
-  4. **Roads & Wet** (`shaders/road_nfs.gdshader`, `core/world/road_junction_builder.gd`, `core/world/district_street_builder.gd`): Fixed Downtown stop lines crossing zebra crosswalk bars (visual stop lines now sit at `11.25 m` with `0.75 m` asphalt gap, weathered zebra paint flush). Rebuilt wet/rain roads with wheel-rut/gutter puddles, `CLEARCOAT` film, animated raindrop ripples (`< 42 m`), and balanced SSR-free Fresnel sky + amber/cyan glow while keeping night roads readable.
-  5. **Buildings & Lamps** (`core/world/building_architect.gd`, `shaders/building_glass.gdshader`, `core/world/street_lamp_registry.gd`, `core/world/world_biome_decorator.gd`, `scripts/build.gd`, `core/world/world_prop_assets.gd`): Fixed near-black dark-green industrial walls via neutral stucco base + corrugated ridges (`BuildingArchitect`) and `Build.facade(..., "industrial")` → `painted_sheet` (`HeroShippingWarehouse`, `HeroAirportHangar`). Street lamp pool scaled **6 Low / 12 Medium / 16 High & Ultra**, energy `44.0`, range `28 m`, angle `68°`, sticky fade, lens emission `5.8`. Downtown glass towers grouped into cohesive office floor bands (~76% warm / ~20% cool / ~4% accent) with live `wetness` forwarding in `Build.set_world_wetness()`.
-  6. **Feel** (`core/camera/camera_feel.gd`, `core/camera/camera_rig.gd`, `modules/combat/combat_module.gd`, `modules/vfx/vehicle_wheel_vfx.gd`, `modules/vehicle/vehicle_haptics.gd`, `shake_to` call sites in `car_vehicle.gd`, `bike_vehicle.gd`, `vehicle_npc_hit_sensor.gd`, `flight_suit_module.gd`): FPS-independent spring camera feel (30/60/144 FPS parity, chase lag `1.50 m`), zeroed feel on `directed` cameras, smooth blast falloff, per-weapon `add_recoil` and explosion `add_blast`, richer wheel VFX and haptics (`hb: bool` strict-typing fix).
-  7. **Smoothness** (`modules/vfx/shader_prewarmer.gd`, `prefabs/buildings/hero_parking_garage.gd`, `core/vehicles/vehicle_visuals.gd`, `core/world/district_batch_helper.gd`, `core/world/downtown_block_dresser.gd`, `pedestrian_manager.gd`, `staff_manager.gd`, `police_module.gd`, `traffic_director.gd`): Expanded `ShaderPrewarmer` 9 → 13 stages (`warmup_frames = 1`), merged parked bike static meshes inside `HeroParkingGarage`, added exact-material & multi-surface opaque PBR merging in `VehicleVisuals` (`ave_day` `753 → 653` draws, `plaza_night` `1,100 → 1,001` draws; paint, glass, and emissive trim untouched), consolidated Downtown bay paint into 80 m cells, skipped shadows on flat `city_storm_drain`, assigned tight `custom_aabb`, and capped fresh synchronous NPC/staff/cruiser/traffic instantiations to 1/tick.
-- **Dev tool added:** `tests/look_shot.gd/.tscn` (arbitrary views + GPU ms each).
-- **Verified (2026-12-22/23):** `tools\check.cmd` (`313 scripts, 124 scenes, 0 failed`), **43+ targeted headless audits PASS** (including `npc_perf_audit` solo, `edge_of_world_audit`, `drive_feel_audit`, `locomotion_audit`, `coastal_models_audit`, `solid_scenery_audit`, `visual_audit`, `repair_colour_audit`, `damage_visuals_audit`, `car_specs_and_mods_audit`, `starter_fleet_audit`, `perf_audit` `static_mb=1053.9`), `look_review -Quality medium -Set standard` (**24/24 PASS**) and `-Set demo` (**32/32 PASS**), plus `plaza_day`/`plaza_night`/`ave_day` visual check after vehicle multi-surface merge.
-- **`fps_gate` (1600×900, AMD Radeon iGPU):**
-  - Low calm (sandboxed): **PASS 4/4** (Downtown `58.7 / p95 18.04 ms / GPU 6.65`, Midtown `60.0 / 17.87 / 6.08`, Estates `60.0 / 17.96 / 5.64`, Edge `60.0 / 18.67 / 4.02`).
-  - Medium calm (warm-cache unsandboxed, pre-merge → post-merge): Downtown `60.0 / p95 18.74 / GPU 12.03 / 992 draws` (0 spikes > 25 ms) → `57.4 / 22.92 / 14.14 / 1,255 draws` *(more traffic in view)*; Midtown `60.0 / 18.60 / 11.72` *(moved)* → `59.8 / 18.51 / 11.92 / 319 draws` **PASS**; Estates `60.0 / 18.18 / 10.75` → `59.9 / 18.36 / 11.52` **PASS**; Edge `60.0 / 18.43 / 7.64` *(moved)* → `60.0 / 17.95 / 8.40` **PASS**.
-  - Medium chase (warm-cache unsandboxed, pre-merge → post-merge): Downtown `57.5 / p95 21.64 / GPU 13.61 / 1,221 draws` (`108.4 ms` cruiser spike, down from `452.8 ms` cold) → `52.6 / 25.59 / 15.01 / 1,364 draws` (`108.0 ms` cruiser spike); Midtown `60.0 / 17.92` → `60.0 / 17.87` **PASS**; Estates `60.0 / 17.68` → `60.0 / 17.94` **PASS**; Edge `60.0 / 17.74` → `60.0 / 17.81` **PASS**.
-- **Asset sync note:** Binary files in `assets/vegetation/` (`.glb`/`.png`) and `assets/textures/water/` (`.res`, now gitignored via `/assets/**/*.res`) stay out of Git. Run `tools\sync_assets.cmd Push` (`res` added to `sync_assets.ps1`) to share them via Google Drive.
-- **Do not break:** `CoastalModelLibrary.ENABLED` reversible, `margin = 0.0` on `VISIBILITY_RANGE_FADE_DISABLED` LOD pairs, `merge_within_group = false` on foliage, trunks stay `StandardMaterial3D`, graceful fallbacks when `sea_waves.res`/`sea_foam.res` or `assets/vegetation/` are absent, South Beach sand & Service Bay painted wall untouched, handling/police difficulty frozen, `d3d12` on Windows.
-- **Next:** Playtest on PC (note saved traffic `5%` / peds `25%`). Optional: profile why `police_cruiser_agent` still triggers one `108 ms` compile spike at t=4.0 s on warm cache.
-
-## Resume here: Edge of the World (2026-12-22, on main)
-
-- **What it is:** the sea is a disc that ends in a waterfall at 2,400 m. Three joke signs, a bait shop, and three falls picked by your speed over the lip, then back to the jetty with a bill. Design and plan: `docs/superpowers/specs/2026-12-22-edge-of-the-world-design.md`, `docs/superpowers/plans/2026-12-22-edge-of-the-world.md`.
-- **Where things are:** numbers in `EdgeMath` (speeds, bill, current); the falls in `EdgeFallPath`; the stars and turtle in `EdgeFallStage`; what stands there in `EdgeScenery`; running it all in `EdgeModule` (`modules/edge/`).
-- **Models:** Will's set, prepared in Blender (one mesh each, the turtle's eyes and flippers on their own pivots), in `assets/props_world/edge_set/`; sources in `C:\Dev\Coastal-Models\Edge-of-the-World\Game`. Only on Will's PC until he runs `tools\sync_assets.cmd Push`. Without them the sea just ends and the falls still work.
-- **Do not break:** the game loads only `edge_set`. The originals are dozens of small meshes each and gave 518 `VkResult -10` errors on Medium (on Vulkan, before the move to Direct3D 12). A save made in mid-fall must put the player on the jetty. The water within 20 m of the bait shop has no current (`EdgeScenery.at_shop`), or it carries your boat off while you visit. Fast travel asks `EdgeModule.blocks_travel()` first.
-- **Triangles:** `EdgeScenery` switches off what the camera can't see, and all of it at street level within 100 m of the plaza (`perf_audit` counts every mesh that is on).
-- **Memory:** `perf_audit` measures about 990 MB of static memory with everything in. Will raised its limit from 1,000 MB to 3,000 MB (2026-12-22): the laptop has 32 GB.
-- **No triangle or model-count limits any more (Will, 2026-12-22):** frame rate decides, with `fps_gate`. `perf_audit` still prints both: 1,471,757 triangles, 1,148,118 of them vehicles, in 1,373 meshes. For comparison, Epic asks Fortnite creators to keep a large vehicle to 9,000 vertices. `fps_gate` measures downtown, midtown, the Estates and the edge of the world (the bait shop's deck, looking along the waterfall; skipped without the model files). **First run with everything in (2026-12-22, `7808a30`, Medium, 1600x900, calm): PASS.** Downtown 59.7 FPS (p95 18.59 ms), midtown 59.9 (17.95), Estates 60.0 (17.75), edge 60.0 (17.99); GPU 11.3, 10.5, 10.5 and 7.9 ms; no graphics errors. Something outside the game held it at 60 FPS although V-Sync was off, so the spare speed is unknown.
-- **Checked:** `edge_of_world_audit`, `perf_audit`, `check.cmd` and the boat, dock, camera, save and police-on-water audits; all three falls filmed in the real window on Low by day and night and on Medium by day. Filmed again on Direct3D 12 on Medium by day (all three falls): 0 graphics errors.
-- **Fixed after a ten-helper review:**
-  - A save far out at sea (or at the shop) now loads on the jetty, not swimming without the boat.
-  - A new game or a load in mid-fall ends the fall and clears the bill.
-  - Small boats go when their own bow is over the lip.
-  - Near and far waterfall pieces swap at one distance.
-  - The sea is drawn to the lip when the models are missing.
-  - Abandoned aircraft past the lip are removed.
-  - A climb can't carry on after a fall.
-  - The bill is centred.
-  - The fishing rod is back when its model file is missing.
-- **Known, left alone:** the sandbox trawler (22 m) sinks its bow and clips the waterfall at the lip.
-- **Not checked:** frame rate during the fall itself (stars and turtle), on Low, or in a police chase, and Will hasn't played it. `assets/props_world/edge_of_world/` was a first import, now out of Git; its files are only in `C:\Dev\nta-edge` and nothing uses them.
-
-## Where the coastal, street and edge models came from (2026-12-22)
-
-- **Scripts:** `standalone_models/` holds the Blender Python scripts that built the 48 source models (20 coastal, 10 Edge of the World, 18 second set). They were on a branch only on Will's PC, `codex/coastal-models` (821a1cf, f21d4bf, 6a0d69a, fa30dbc), and are now on `main`. `studio.py` holds the shared tools and takes the output folder after `--`; `.gdignore` keeps Godot out of the folder. They have not been rerun since the merge.
-- **What they made:** `C:\Dev\Coastal-Models` on Will's PC (its own `HANDOFF.md` explains the folders). Model files stay out of Git.
-- **What the game uses:** copies reworked in Blender afterwards, in `assets/coastal_models/` and `assets/props_world/edge_set/`. Running the scripts again would not reproduce those changes.
-
-## Renderer: Windows runs on Direct3D 12, plus two prop fixes (2026-12-22)
-
-- **Why Direct3D 12:** on Will's AMD iGPU (496 MB dedicated heap) Medium on Vulkan logged about 18,000 errors and ran at 1 to 6 FPS. Once that heap is full, Godot's Vulkan driver gives every buffer of 4 KB or less its own allocation and hits the 4,096 cap (`VkResult -10`), with over 14 GB of shared memory still free.
-- **Fix:** `rendering_device/driver.windows="d3d12"` in `project.godot`. The FPS gate now also counts Direct3D memory errors.
-- **Distant prop colours:** 9 far models (street lamp, traffic light, bin, bench, hydrant, police light bar, tool cabinet, parcels, crate) wore the near model's palette, so distant lamp posts were white. `CoastalModelLibrary` now shares a material only when every texture matches.
-- **Vanishing props:** near/far batches handed over with a margin, so arriving from beyond the far limit (spawn, fast travel) could hide both models. Margins are now zero in `district_batch_helper.gd`, `world_biome_decorator.gd` and `intersection_controller.gd`.
-- **Checked:** Medium at 1600x900 (seed 41729, calm, before the margin fix): 0 errors, downtown 63.1 FPS (p95 20.31 ms, just over the 20 ms gate), midtown 74.5, Estates 72.2. Ultra High: 0 errors, 11 to 13 FPS, limited by the GPU. `coastal_models_audit` guards both prop fixes.
-- **Four audits repaired (tests only, no game change; none of the four failures came from the renderer or prop work):** `world_collision_audit` expected block hulls for the speedboat, jet ski and Mini-Sub, which now have models. `transitions_audit` called a shore 0.2 m above the sea wet, because water volumes reach 0.35 m above their surface. `demo_wanted_audit` failed by chance (8 of 20 runs on the old files, 9 of 20 on the new): cars with no room for witnesses, cars recycled a frame before the carjack, and a random "Hot Cargo" job. `npc_perf_audit` read engine peaks that refresh once a second; it now times every frame in short on/off pairs. Run it alone: on a busy PC the noise is bigger than its limits.
-- **Worth knowing for the demo:** the "Hot Cargo: Downtown -> Harbor" job (`modules/jobs/job_director.gd`, pickup at (-24, 4) by the plaza) starts within 7.2 m, on foot or driving, and sets two stars at once (`PoliceModule._on_job_started`). It is as designed; Will has not said whether to keep it in the demo.
-- **Do not break:** keep Windows on `d3d12`; near/far handoff margins stay 0. Not checked: an exported build, Low, High, the full visual test.
-
-## Resume here: Coastal & Second-set model integration (2026-12-22, merged to `main`)
-
-- **Status:** Merged `feat/coastal-models-integration` (`84ca519`..`3d46dff`) into `main`. All **38 / 38 non-excluded models** (**76 GLBs**: 18 `Second-set` + 20 `Coastal`) are live via reversible `CoastalModelLibrary` (`ENABLED := true`, graceful procedural fallbacks when GLBs are absent). The 10 `Edge-of-the-World` models are not part of this library (`skipped_excluded`, measured in the 48-row CSV only: [docs/coastal_models_triangle_comparison.csv](docs/coastal_models_triangle_comparison.csv)); the Edge loads its own prepared copies from `assets/props_world/edge_set/`.
-- **Approved Blender fixes (copies in `assets/coastal_models/`; `C:/Dev/Coastal-Models` untouched):**
-  - `Start-gantry-far.glb`: restored 12t banner backing and offset checkers/text (`710t`) to eliminate z-fighting.
-  - `Pier-section.glb` / `-far.glb`: trimmed duplicate `+Y` end pilings (`2,376n / 616f`, `-3,660t` across 10 bays).
-  - 3 beach props decimated: `Beach-umbrella` (`320n / 104f`, tintable `UmbrellaCanopy` preserved), `Lounger` (`240n / 71f`), `Lifeguard-tower` (`1,268n / 380f`, hardcoded text removed).
-  - 4 trees rebuilt (`560` island trees = **`253,130n / 109,290f`** vs `339,850` baseline, ~12 KB VRAM vs 12 MB): `Alpine-pine` (`380n / 156f`, overlapping evergreen cones), `Broadleaf-oak` (`418n / 194f`), `Curved-palm` (`556n / 240f`), `Tall-palm` (`556n / 240f`). Trunk stays `StandardMaterial3D` (`solid_scenery_audit.gd`); foliage uses opaque [shaders/foliage_palette_wind.gdshader](shaders/foliage_palette_wind.gdshader).
-  - 6 building fronts cleaned & decimated (`19` instances = **`56,499n / 19,462f`**, `-91.5%n / -86.6%f` vs raw `664,624 / 145,704`; all 18 hardcoded 3D text nodes stripped, doorways opened, duplicate interior lift/cabinet removed): `Bank-front` (`3,762n / 1,050f`), `Market-front` (`2,200n / 921f`), `Gas-station` (`3,174n / 951f`), `Car-wash` (`3,392n / 681f`, rotated `PI/2`, `y=-0.03`), `Pit-stop` (`3,124n / 1,867f`), `Speed-shop-front` (`2,399n / 645f`, open pass-through bay `z=+2..+8`). Mounted as reversible `MultiMeshInstance3D` LOD pairs preserving walk-in interiors, colliders, interactables, and per-stop `Label3D` signs.
-- **`CoastalModelLibrary` optimizations:** 6-slot cross-model SHA-256 texture dedup (far-LOD near-material reuse was removed, see above; `static_mb` dropped `979.5` → **`966.8 MB`**, only `+0.3 MB` over unmodified baseline `966.5 MB`), plus `margin = 0.0` with `VISIBILITY_RANGE_FADE_DISABLED` to eliminate the Low-quality LOD dead band.
-- **Asset sync note:** Binary `.glb`/`.png` files stay gitignored per `LEAD_DEV.md`; all 76 GLBs + extracted PNGs were copied into `C:/Dev/Neon-theft-auto/assets/coastal_models/`. Run `tools\sync_assets.cmd Push` if sharing across PCs.
-- **Honest `perf_audit` note:** `tests/perf_audit.gd` counts `MeshInstance3D` only (`MultiMeshInstance3D` = `0`); real assembled totals are recorded in the CSV.
-- **Do-not-break invariants:** Keep `CoastalModelLibrary.ENABLED` reversible, `MultiMeshInstance3D` centered at instance centroid with `custom_aabb`, `margin = 0.0` on `VISIBILITY_RANGE_FADE_DISABLED` LOD pairs, `merge_within_group = false` on palette trees, `docs/coastal_models_triangle_comparison.csv.import` set to `importer="keep"`, and all lens/optic surfaces separately addressable.
-
-## Resume here: NPC agent (2026-12-22, 22:15Z, wrapped up on Will's word)
-
-- **Last commits:** 09eaa72 notes, efec024 (UNDER check), b495431 (stuck cruiser fix), cecc6ad (grade breaks to 3). Nothing uncommitted on main.
-- **Losing the police on land (started, not finished):** draft test `demo_hide_audit` is saved at /mnt/project-files/neon-theft-auto/handoff/demo_hide_audit.gd.txt, not in the repo: rename it to tests/demo_hide_audit.gd, add a .tscn like demo_escape_audit's, and fix one parse slip in `_wall_between` (`var hit := q and space.intersect_ray(q)` should be `var hit := space.intersect_ray(q)`). It runs 4 places from the plaza to South Beach, on foot and in a car, from two stars, hides out of sight, and checks stars clear, the goal line, stuck cruisers and re-sighting. Findings so far: every bust was fair (a cruiser or officer drove up within 4 m with a clear view); when the stars cleared, "Lose the police" ticked with "You got away by staying out of sight"; no cruiser got stuck; no see-through wall found yet (the last change adds that check). Hidden 25 to 120 m off on a street, the search that starts where the player was last seen usually finds them in 2 to 10 s; the one clean run (car, 120 m from the plaza) cleared in 42 s. Next: hide behind cover from the last-seen spot (the draft does this), rerun, and only then judge whether anything is a bug. No police numbers were changed.
-- **Not started:** watching people and traffic along the demo route at the demo's settings (60% people, 35% traffic, 17:30 start).
-- **Left, each written up, none blocking the demo:**
-  1. 3 grade breaks, 0.12 to 0.13, each held by a junction and the ground beside it: spur_smuggler_cave (-789, 417) leaves the flat coast road and climbs 0.17 straight away; river_bridge_0 east end crest (-263, 13, -360) sits in a cutting. Easing either needs the ground or bank moved.
-  2. Ridge by the Runway Approach Pit Stop (-411, 2.3, 365): south_haul_west turns 90 degrees onto bridge 2 within about 15 m (control points (-418, 382), (-417, 360), (-403, 360)) and its inner lane cuts the inside of that turn onto the shoulder, 0.33 m down. Sampling the road every 4 m filled it but changed the road graph at the airfield junction (node_0045, new ACROSS, STEP and GRADE spots), so it was undone. The real fix is rounding the turn, which moves the road: a decision for lead dev and Will.
-  3. Ridge on west_canyon_rd by the hangar (-528, 2.1, 360): the lane side reaches the road's rounded edge on a bend, 0.18 m. Minor.
-  4. Lookout steps (-603, 29, -316) and (-604, 29, -313): beside the coast highway's steep climb (0.24 a metre), the terrain carve takes the lowest nearby road segment's trench, so the ground just past the west shoulder foot sits 0.4 to 0.5 m under it. The shoulder was sized on the ground before the carve. Fix idea: size shoulders on the carved ground, or let the carve's trench follow the climb (`IslandTerrain3D._apply_road_carve`, the `past` term). Terrain-wide, so not tonight.
-  5. Raised road edges a car can get under (208 spots, section 8): a look decision.
-- **Next:** take these up after Will's play, decisions first.
-
-## Resume here: PC session, now lead dev for driving, camera, boats and the demo (2026-12-22, 22:25Z)
-
-- **Done and on main:** the 10 m speedboat (Will's own look, 100 mph), boarding from the dock, Harbor Skiff and rowboat moored in place of the block jetski and Mini-Sub. (The current that held boats back at the end of the ocean gave way to the edge of the world, above.) Sand and Service Bay wall: Will says "both look good".
-- **Checked in the real window on Low:** board all three from the dock, drive, turn, dock (20 s), demo ending card, sea edge; about 140 FPS out there. Real saves untouched.
-- **In the middle of:** nothing. No uncommitted code.
-- **Waiting for Will:** how the boat feels at 100 mph (`HullForces.SPEEDBOAT_*`); whether the rowboat should be slower (it still does 45 mph).
-- **Models:** Will is having the jet ski, mini-sub, street lamps, traffic lights, beach set, benches, bins, hydrants, trees and palms remade with another tool. Don't start on those; approved ones get hooked up here.
-- **Model files stay out of Git:** `assets/vehicles/boats/speedboat/body.glb` exists only on Will's PC until he syncs assets to Drive (`tools\sync_assets.cmd Push`). Its Blender build script is `C:\Dev\nta-speedboat\build_boat.py`.
-- The Offshore Trawler can't be moored: it is scaled to 22 m and floats 5 m under, tilted.
-
-## Resume here (lead dev, 2026-12-22, 20:40Z)
-
-**Handed over to the PC session (2026-12-22, 21:50Z):** driving, camera, boats, `core/demo/` and the demo's look. Last lead dev commit on them: 3518a0d (speedboat 10 m). Lead dev now only checks the PC's pushes from the cloud.
-
-**Feel numbers Will is most likely to want to change (file, name, today's value):**
-- Car turn-in: `core/vehicles/car_vehicle.gd` `_configure_gevp_defaults()`: `max_steering_angle` 36 deg, `steering_speed` 6.2, `countersteer_speed` 13.5, `countersteer_assist` 0.72, `stability_yaw_strength` 5.0. Measured: turn lag 0.25 to 0.27 s, sedan 42 deg/s, sports 48.
-- Car grip and braking by class: `core/vehicles/car_spec_and_mod_helper.gd` `CLASS_LATERAL_GRIP` (sports 0.44, sedan 0.32, muscle 0.35, pickup 0.29, heavy 0.33) and `CLASS_BRAKE` (1.0, 0.86, 0.81, 0.75, 0.61). Braking from 100 km/h: sports 37 m, sedan 43 m, pickup 48 m.
-- Car reverse top speed: `CarVehicle.REVERSE_MAX_MPS` 8.33 (30 km/h, Will's pick).
-- Bikes: `core/vehicles/bike_vehicle.gd` `MAX_CORNER_ACCEL` 7.0, steer rates 14 and 10 in `apply_pawn_input`, `REVERSE_MAX_MPS` 4.0. Turn-in about 1 s (the lean), street bike 83 deg/s.
-- Driving camera: `core/camera/camera_rig.gd` exports `look_ahead_distance` 1.8, `fov_max_speed_mps` 55, `reverse_lookback_delay` 0.6; `core/camera/camera_chase_math.gd` `CHASE_YAW_STIFFNESS` 64, `MAX_SPEED_FOV_BOOST` 8. Boat chase distance: `WatercraftVehicle.get_telemetry()` `cam_dist` (length x 1.45, 14.5 m for the speedboat).
-- Boats: `core/vehicles/hull_forces.gd` `drive_profile()` (speedboat accel 5.2, top 44.7 m/s = 100 mph, reverse 5 m/s, rudder eases past 20 m/s (`RUDDER_FULL_TO`); the other small boats 6.5, 20; jetski 7.5, 24.3), the current at the edge of the world in `EdgeMath` (`DRIFT_MPS`, `CURRENT_M`), `RUDDER_K` 5.2, `BOW_TRIM_DEG` 7, `BANK_SPEEDBOAT_DEG` 8, `DRAG_SIDE` 7; `WatercraftVehicle.SPEEDBOAT_FEEL_BOX` (the 6.2 m inertia the 10 m boat keeps, so it turns as before).
-- Demo: `core/demo/demo_director.gd` `START_HOUR` 17.5, `DAY_SPEED_HOURS_PER_MIN` 0.08, `PEOPLE_DENSITY` 0.6, `TRAFFIC_DENSITY` 0.35, `CAR_KEY` "sports".
-- Checks to run after a change: `drive_feel_audit` (cars and bikes), `boat_feel_audit`, `dock_audit`, `starter_fleet_audit`, `vehicle_edge_audit`, `demo_slice_audit`, `demo_escape_audit`, `edge_of_world_audit` (boats, the sea, saves).
-
-
-**Last lead dev commit:** cb8e75a (sand colour, painted pit stops; 9618223 demo start 17:30; 613ec38 drive script; 0986612 beach wet band; c17d3c5 pit stop and car wash look; 6a4119e boulevard trees; 5592946 street trees; 80b2d2c plaza green seam; e155d4b kerb test, e42e8e8 car reverse cap). Before it: 358033c notes, 0c899a4 demo fixes, c4040cb bike reverse.
-**Done today:** demo bugs (bust isn't an escape, card waits for the water, loads start with no stars, demo cash not saved, police arrive on shore for a boat); bikes and cars back up slowly (cars 30 km/h, Will's yes); `tests/drive_feel_audit` (65 checks).
-**Was in the middle of (before the handover):** nothing open. Road rerun at f425167 (sedan 19, bike 19, sports wet 16 flags): the crests at (236, 20, -686), (-200, 11, -486), (-413, 44, -363) and the river_bridge_0 west end (-275, 13, -357) still throw cars (NPC agent's 14 grade breaks); the downtown_st_n90 parked cars (section 8); south_haul_west's "left the asphalt" was the drive script (ec13bee). harbor_bayfront_rd and city_ave_490 "left the asphalt" were the drive script too (it rejoined the lane at full throttle after a start on a bend, and looked only 50 m ahead for braking at 120 km/h in the wet); fixed. Left for the road surface: the city_st_n180 x city_ave_490 junction at (493, 2, -183) jolts the sports car at 100+ km/h in the wet (snag 6.5 m/s, then a slide); minor, after the grade breaks. The look half from the PC notes is done in the cloud (item 4 below), the demo now starts at 17:30 (Will's yes). Car side: nothing open; road flags all belong to the road surface (section 8).
-**Unfinished work:** none on main. Safe copy of the last uncommitted diff: `/mnt/project-files/neon-theft-auto/handoff/lead-dev-2026-12-22.patch` (now committed, kept for reference).
-
-**Order of work from 3 PM (for the coordinator to hand out):**
-1. Lead dev: rerun the three road drives once the NPC agent lowers the crests; tighten the drive script's steering at road ends and fast wet bends; then whatever the PC's look recheck turns up. (The sports car kerb hop was the test: it reached the kerb at 56 km/h; fixed, every car now crosses at 40 km/h and passes.)
-2. NPC agent: as its own Resume here says (14 grade breaks left, two lane-edge ridges, the Lookout steps). Its question on downtown_ave_e85 (88, 2, 91) and marina_beach_ew_2: those were only the drive's per-road feel lines (all values tiny), not failures; nothing to fix there.
-3. PC session: demo replay passed (59.7 FPS on Low in a chase). Next: the look recheck in item 4 at 0822272 or later, losing the police by hiding on land (untested), then the art jobs (boats at the jetty, walker art).
-4. Look half from the PC picture notes, lead dev, done in the cloud 2026-12-22; the PC rechecks with `tools\look_review.cmd -Quality medium -Set demo`:
-   - Plaza corner seam (13, 15): city grass strips took pure grass because they couldn't find the terrain; now the terrain's mix (80b2d2c, `verge_colour_audit`).
-   - Avenue east side (x 14+, z 45 to 85): street trees kept 36 m from hero buildings, now 20 m; Downtown has 23 street trees, not 13, two by the parking garage (5592946, `street_tree_audit`). The lot behind stays open.
-   - Boulevard z 130 to 320: a row of trees and palms each side with bushes, 16 trees (6a4119e, `boulevard_trees_audit`).
-   - Service Bay dark wall (155, 340) and Salt-Spray car wash (175, 548): pit stop walls painted, not bare metal; car washes banded and signed on both sides (c17d3c5, `roadside_look_audit`).
-   - South Beach sand (390 to 460, 680): the wet-sand band reached 1.12 m up; now about 0.45 m, every shore (0986612; only the PC can judge it).
-   - Dusk by 17:54: the demo now starts at 17:30, not 17:15 (Will: "Yes"), so a 5-minute run gets the warm light (peak 17:32) and the first sunset sky; the look review's "start" picture moved to 17:30 too.
-   - Boats at the jetty are plain blocks: art, PC job.
-   - **PC recheck (2026-12-22, main e85132f, Medium, 32 of 32 pictures, same views as the morning set). Four fixed, two not:**
-     - Plaza corner seam: fixed. Both grass areas are the same green; only the slope's own shade shows at 17:15.
-     - Avenue by the garage: fixed. A tree in a planter and a bench now stand there; the open lot behind still shows, as planned.
-     - Boulevard z 220 on: fixed. Trees, palms and bushes on both sides, with shadows across the road.
-     - Salt-Spray car wash: fixed. Name, "JET WASH -1 star" and a light band face the road. Small: at 17:15 the white "JET WASH" line is faint on the white wall, and the name sits across the roof edge with buildings behind it; both read better once it's dark.
-     - **Service Bay wall: NOT fixed.** Still near black-green from (140, 322): about RGB (14, 22, 18) on screen at 17:15, was (11, 19, 13). Likely cause (not tested): the texture, not the metal. `architecture/metal_corrugated/albedo.png` is dark green, average (41, 82, 37), and the pale wall colour only multiplies it. `stucco_plaster` averages (217, 213, 210).
-     - **South Beach sand: NOT fixed.** The wet band is gone (sand by the sea now matches the inland side), but it all still reads as orange-brown soil: about (118, 71, 44) at 17:15, was (106, 66, 47). Likely cause (not tested): `terrain/sand_coastal/albedo.png` is dark, average (96, 86, 72), and `terrain_splat.gdshader` multiplies it by a tan tint, which darkens it more. It needs a brighter base, not a smaller wet band.
-     - Boats at the jetty: still plain blocks (art, PC job). 17:54 and 18:18 are still grey-blue; the 17:30 start doesn't change these pictures.
-   - **Second pass (lead dev, from the PC's measurements; the PC to confirm with the same views):**
-     - South Beach sand: the shader now uses the sand photo only for its grain (divided by its average, sRGB 96, 86, 72) and takes the colour from the tan tint at 70%, about sRGB (206, 192, 168) on average instead of about (95, 79, 57). This brightens every sand shore; black sand, grass, dirt and rock are untouched. Uniforms `sand_tex_mean` and `sand_brightness` in `terrain_splat.gdshader` if it's too pale.
-     - Service Bay wall: pit stop walls now use the corrugated metal's ridges (normal and roughness maps) without its dark green photo, in the flat paint colour (`Build.painted_sheet`). Only the four pit stops use it; other "industrial" buildings are unchanged and still carry the green photo, which may be worth the same look later.
-     - **PC confirmed both at 6a39dce (Medium, same views): the sand reads as pale dry sand and the Service Bay wall as painted metal. Will, 2026-12-22: "both look good". Leave them as they are.**
-5. Tonight Will judges: night brightness, the police getaway, crouch, bike turn-in (lead dev's pick: leave it).
-
-## 0. Who's working on what (2026-12-23)
-
-One worker per area. Nobody edits a file in another worker's row, not even for a small fix: write it in section 8 and its owner takes it.
-
-| Worker | Where | Its area now | Files only it edits |
-| --- | --- | --- | --- |
-| Antigravity (Will's model maker) | PC | The Edge of the World waterfall (Will, 2:10 AM: "That's it"). Its commit `1cc1280` is only on the PC until Will says it's ready | `modules/edge/`, `core/world/edge_*.gd`, `shaders/edge_waterfall.gdshader`, `assets/props_world/edge_set/` |
-| "Game quality with DX12 fix" | PC | Owner of speed, by the new law in LEAD_DEV.md (only Low on the laptop can fail). In order: D5 (new streets and shop fronts), D3, D2 in docs/PC_JOBS.md. Its trees, wet roads, police loading and sky fix are committed on the PC only | `core/world/world_prop_assets.gd`, `shaders/foliage_palette_wind.gdshader`, `shaders/road_nfs.gdshader`, `modules/police/police_module.gd`, `tests/demo_wanted_audit.gd`, `tests/visual_audit.gd`, `tests/fps_gate.gd`, `tools/fps_*`, `modules/vfx/shader_prewarmer.gd` |
-| PC agent | PC | V1 (voices), SND-A (sounds) and TT1 in docs/PC_JOBS.md. No game files | none |
-| Lead dev (cloud) | cloud | In charge of the look and sound plan (Will, 3:05 AM). Sets the order, hands out jobs, settles overlaps, tracks everyone. Live board: `look-plan/BOARD.md` in the project files | `docs/PC_JOBS.md`, `docs/superpowers/plans/2026-12-23-look-and-sound.md`, sections 0 and 7 of this file |
-| Textures and lighting helper | cloud | Stage 1, streets, walls and the city's look by district, patches S1 to S6; then the graphics levels, G1 | in patches: ground and wall materials, `building_architect.gd`, `district_look.gd`, ground and wall shaders, `graphics_preset_rules.gd` |
-| City pieces builder | cloud | What stands out from walls and on roofs: water tanks, fire escapes, awnings, Deco fins, arches, clay roofs. Patch S7 | in patches: `city_bits.gd`, `tools/blender/make_city_bits.py` |
-| Traffic and parked cars builder | cloud | Stage 2 as patches T1 to T4 | in patches: `modules/traffic/`, `core/vehicles/traffic_car_library.gd`, `shaders/traffic_car.gdshader`, parked cars in `car_vehicle.gd` |
-| Models helper | cloud | Six street cops (COP1), new walkers (P1), staff and swimwear (P2), repaired cars | in patches: `scripts/human.gd`, `pedestrian_manager.gd`, `pedestrian_agent.gd`, `staff_*.gd` |
-| Beach and swimming builder | cloud | People who act like they're at the beach, real swimming (Will, 3:51 AM). BEACH1, SWIM1, on top of P1 | in patches: `beach_life.gd`, `beach_clips.gd`, `player_swim_helper.gd` |
-| Sound helper | cloud | Real recordings for every sound (Will: no AI sounds), then their code as patches named SND | `docs/SOUND_LIST.md`, `tools/install_*audio.py`; in patches: `audio_manager.gd`, sound lines elsewhere |
-| Voices helper | cloud | 43 made-up character voices (`tools/voice_lab/cast.json`), clips for Will, radio and loudspeaker sound | `tools/voice_lab/` |
-| Signs and menus helper | cloud | Every sign as a funny parody, road signs for every store, digital and weathered billboards, the dumpster and its trash truck, menu screens and font. SIGN and UI | in patches: menu scripts, `shop_signs.gd`, `billboards.gd`, sign art, sign names |
-| Older lead dev, NPC agent, older PC session | idle | Nothing until the main chat hands it out | none |
-
-**Three workers share `C:\Dev\Neon-theft-auto`, so:**
-
-- Commit your own files by name (`git add -- <file>`). Never `git add -A`, `git commit -a`, stash, reset, clean, or `git checkout` on a file that isn't yours.
-- Pull only when `git status` is clean. Otherwise `git fetch` and read with `git show origin/main:<file>`.
-- One Godot at a time. Say in your chat before a speed test starts and when it ends; nobody else runs Godot or Blender in between.
-- New look or art work waits for Will's yes to the look and sound plan. Already said yes (2026-12-23, 2:31 AM): brighter streets and better walls, and more traffic and parked cars. Those are built in the cloud as patches in `docs/superpowers/patches/` and go on `main` after a PC speed check.
-- **Pushing:** the PC's `main` has `1cc1280`, which GitHub lacks, and GitHub has notes commits the PC lacks. Nobody on the PC pulls or pushes until Will says the waterfall is ready. Then: `git fetch`, `git rebase origin/main` (the cloud touches only `docs/` and this file until then), `git push`.
-- **The speed session's edits: approved by Will, committed on the PC only until the push rule above allows it** (safe copy `C:\Dev\nta-look-pass-20261222\rain-trees-police.patch`, notes in `STATUS-2026-12-23.md` beside it): fuller trees without flat leaves, lamp and neon reflections on wet roads, smoother asphalt, first police cars built while loading, two outdated tests fixed.
-
-Rules: pull and read this table before starting anything. A bug found in someone else's area goes to its owner. New jobs are given out by the main chat, which tells the lead dev, who updates this table.
+All older helpers are finished and parked. One owner per job; the main chat hands them out. In `C:\Dev\Neon-theft-auto`: never `git add -A`, stash, reset or clean, because Will's own unsaved work may be there. One Godot at a time.
 
 ## 1. Orientation
 
@@ -238,7 +42,7 @@ Everything from every branch is on `main`, including the independent review. The
 | Downtown street furniture (model step 1) | Every Downtown block: shelters, benches, bins, meters, bollards, ATMs, post boxes, drains, dumpsters, worksites, 8 parked cars. Low has no parked cars or service groups | No |
 | Solid trees and boulders | Trunks and boulders stop cars; the chase camera passes trunks | No |
 | Road fixes (2026-12-22, [plan](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3) | Coast roads end on dry land (Shipwreck Cove 194 m to 96 m); gas station and shop lots level with their road, driveways at most 12% (Lookout gas moved 44 m, 7 more stops 6-60 m); guard rails run up to junction mouths, junction pads railed, rail colliders solid from both sides. Gaps at openings 84 to 32 | No |
-| Edge of the World | The sea ends in a waterfall 2,400 m out: signs, a bait shop, three falls by speed, back at the jetty with a bill. See the top of this file | No |
+| Edge of the World | The sea ends in a waterfall 2,400 m out: signs, a bait shop, three falls by speed, back at the jetty with a bill. See [docs/HANDOFF_HISTORY.md](docs/HANDOFF_HISTORY.md) | No |
 | Saves | Continues from the newest save, New Game in the pause menu, upgrades and job count per slot | No |
 | Review of `84301c1..304436a` | All nine findings fixed (`5e65a59`, `ed78e96`); `save_load_audit` covers the save ones | n/a |
 | Speed | Island build 7.5 s to 5.0 s headless with an identical world | n/a |
@@ -256,11 +60,13 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 - Street furniture GPU cost on Medium: 0.35 ms average, 0.87 ms worst view (limits 0.50 and 1.00).
 - In a copy without art, `district_streaming`, `street_furniture` and `vehicle_audio` audits fail for that reason alone.
 
-**How much to test:** Will wants code, not long test runs. After a change run `tools\check.cmd` and the one audit for what you touched. Run the full suite, visual suite, FPS gate or GPU probes only when he asks. One Godot at a time; close the editor first.
+**How much to test (Will, 24 December):** the one or few tests that cover your change, once. Nothing that passed runs again, not by the next agent and not on the PC. The full set, the visual suite, the FPS gate and GPU probes run only where docs/LATER.md or docs/PC_JOBS.md says so. The figures below are history: don't repeat them to check them.
 
 - NPC plan (2026-12-22, cloud, no art): new audits `pedestrian_crossing` (15 checks), `routine` (13), `witness_memory` (14), `traffic_temperament` (6), `pedestrian_bark` (7), `pedestrian_edge` (8), `npc_perf` (3; pass a district after `--`, e.g. `midtown`), `people_look` (10), `crouch_pose` (13), `hud_layout` (16), `shop_labels` (7) pass, with `pedestrian_reactions`, `traffic_blocked`, `traffic_awareness`, `traffic_night`, `harbor_life`, `staff_npc`, `police_reactions`, `police_pursuit`, `police_tactics`, `voice_npc`, `damage_visuals` and `compile_audit`.
 
 ## 4. What is next, in order
+
+**First the baseline: [docs/LATER.md](docs/LATER.md), all of it, and nothing from the list below.** What follows here is for the fresh start after it, and only what Will then asks for.
 
 1. **Will plays** (list in section 6). His notes come first.
 2. **Vegetation, model step 2:** [the plan](docs/superpowers/plans/2026-12-22-vegetation.md). Still an open plan. Done from it: solid trees and boulders, and Task 1 for Medium and up (plants no longer vanish beside you). Next is Task 2, building the pilot assets in Blender. Decisions 2 to 6 at the end of the plan wait for Will.
@@ -460,11 +266,15 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 ## 10. Preserve
 
+- **Edge of the World:** its "New invariants (do not break)" stand in [docs/HANDOFF_HISTORY.md](docs/HANDOFF_HISTORY.md).
 - **Axes:** `CarVehicle` `-Z` forward (`CameraRig` `forward_sign = -1.0`); bikes, aircraft, watercraft, AI traffic and police `+Z`.
 - **Core contracts:** `PhysicsLayers` (1-8), `NodePool` resets, `WorldRegistry`/`GameSession` APIs, `AudioManager.request_spatial_voice`/`release_spatial_voice`, `0.8 m` road shells, `CARVE_DEPTH = 0.45`, dry-land clamp `>= 0.70`, airfield clearance, 35 playable / 30 imported vehicles, Low LOD bias `0.5`, Medium option D (75% resolution, FSR 1), Forward+.
 - **Repo hygiene:** binaries and personal audio stay local, protect `.godot/bin` and the backups in `C:\Dev\Neon-migration-backups`, `main` only.
 
 ## 11. Where the older detail is
+
+The notes of each finished piece of work up to 23 December (Edge of the World, look-and-play pass, coastal models, Direct3D 12, NPC and demo work): [docs/HANDOFF_HISTORY.md](docs/HANDOFF_HISTORY.md).
+
 
 Folded into this note on 2026-12-22. To read an original in full use `git show ddcee7f:<path>`:
 

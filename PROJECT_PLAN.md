@@ -1,5 +1,7 @@
 # NTA project plan
 
+**Resting since 24 December 2026.** The baseline comes first: [docs/LATER.md](docs/LATER.md). Nothing here starts before Will asks.
+
 Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current state and the next steps; [LEAD_DEV.md](LEAD_DEV.md) has the rules and decisions. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
 ## Model integration plan

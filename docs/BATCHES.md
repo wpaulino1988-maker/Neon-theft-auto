@@ -14,8 +14,10 @@ Lead dev's file, 2026-12-23. Each batch is **one** patch on top of the ones befo
 | 8 | `B9-levels` | Offices behind the tower glass, the four graphics levels | T09 G1 | in his game folder |
 | 9 | `B10-trees-guns` | Leafy trees Downtown, funny names on all 135 weapons | TREE1 GUN1 | in his game folder |
 | 10 | `B6-sound` | The real recordings | SND1 to SND7 | in his game folder |
-| later | `B7-burnout` | A real burnout | T5 | Will drives one first. Not in this repo yet |
-| later | voices | | VOICE1 | Will listens first |
+| later | `B7-burnout` | A real burnout | T5 | Built, fits `main` as it is. Waits for Will's yes, then he drives one. Steps: LATER.md, step 3 |
+| later | voices | Recorded lines for police, shops and radio | VOICE1 | The code is on `main` (`6b7e00d`). The recordings: LATER.md, steps 4 to 6 |
+
+**The ten later batches** (streets and walls, districts, animals, toys, Steve's sets, light) are on `main` too, listed with their commits in [LATER.md](LATER.md), "Finished, don't do it again". They reach his game folder with PC job F2.
 
 The art isn't in this repo: it's public. The PC makes the badges, light cars and four cars itself from Will's files; the rest comes over his own Drive.
 
