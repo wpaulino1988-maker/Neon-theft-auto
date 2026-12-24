@@ -20,8 +20,8 @@ uniform vec3 road_tone = vec3(0.158, 0.175, 0.192); // linear; SurfaceTone works
 uniform vec3 shoulder_tint : source_color = vec3(0.24, 0.21, 0.17);
 uniform float wetness : hint_range(0.0, 1.0) = 0.25;
 uniform float normal_strength : hint_range(0.0, 2.0) = 0.45;
-uniform float uv_x_tiling = 3.0;
-uniform float uv_y_tiling = 2.0;
+uniform float photo_m = 4.6; // metres one repeat of the photo covers, on every road and junction alike
+uniform float shoulder_m = 3.0;
 uniform float lane_marking_alpha : hint_range(0.0, 1.0) = 1.0;
 uniform bool is_junction_pad = false;
 
@@ -79,13 +79,40 @@ vec3 street_light(vec2 p, vec2 rd, float rise, float reach, float cell) {
 	return col * exp(-across * across - up * up) * win.x * win.y;
 }
 
+// What street works leave behind, one thing at most in each 7 m cell: a tarred-over trench (x: the patch,
+// y: its sealed seam) or an iron cover (z: the cover, w: its rim and raised pattern).
+vec4 street_works(vec2 p, float fw) {
+	vec2 id = floor(p / 7.0);
+	float pick = hash21(id + 5.3);
+	if (pick > 0.42) {
+		return vec4(0.0);
+	}
+	vec2 f = p - (id + 0.5) * 7.0 - (vec2(hash21(id + 12.9), hash21(id + 47.1)) - 0.5) * 2.6;
+	float aa = max(fw, 0.004);
+	if (pick < 0.15) {
+		float d = length(f);
+		float cover = 1.0 - smoothstep(0.34 - aa, 0.34 + aa, d);
+		float rim = 1.0 - smoothstep(0.010, 0.010 + aa, abs(d - 0.315));
+		vec2 stud = abs(fract(f * 11.0) - 0.5);
+		float bumps = (1.0 - smoothstep(0.24, 0.32, max(stud.x, stud.y))) * (1.0 - smoothstep(0.28, 0.29, d)) * (1.0 - smoothstep(0.01, 0.05, fw));
+		return vec4(0.0, 0.0, cover, max(rim, bumps));
+	}
+	vec2 size = mix(vec2(0.35, 0.8), vec2(0.9, 2.1), vec2(hash21(id + 81.7), hash21(id + 23.4)));
+	if (hash21(id + 66.6) > 0.5) {
+		size = size.yx;
+	}
+	vec2 q = abs(f + (value_noise(p * 3.0) - 0.5) * 0.05) - size;
+	float d = max(q.x, q.y);
+	return vec4(1.0 - smoothstep(-aa, aa, d), 1.0 - smoothstep(0.018, 0.030 + aa, abs(d)), 0.0, 0.0);
+}
+
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_cam_dist = length((VIEW_MATRIX * vec4(v_world_pos, 1.0)).xyz);
 }
 
 void fragment() {
-	vec2 road_uv = is_junction_pad ? (v_world_pos.xz * 0.25) : vec2(UV.x * uv_x_tiling, UV.y * uv_y_tiling);
+	vec2 road_uv = v_world_pos.xz / photo_m;
 
 	// Screen-space derivatives computed unconditionally outside branches for safe textureGrad & AA
 	float fw_u = max(fwidth(UV.x), 0.00075);
@@ -94,9 +121,9 @@ void fragment() {
 	vec2 wp_dy = dFdy(v_world_pos.xz);
 	vec2 road_dx = dFdx(road_uv);
 	vec2 road_dy = dFdy(road_uv);
-	vec2 sh_uv = v_world_pos.xz * 0.25;
-	vec2 sh_dx = wp_dx * 0.25;
-	vec2 sh_dy = wp_dy * 0.25;
+	vec2 sh_uv = v_world_pos.xz / shoulder_m;
+	vec2 sh_dx = wp_dx / shoulder_m;
+	vec2 sh_dy = wp_dy / shoulder_m;
 
 	// Distance LOD (> 85m skips normal_tex, roughness_tex, macro_b noise & aggregate micro-grain)
 	bool is_far = v_cam_dist > 85.0;
@@ -194,6 +221,13 @@ void fragment() {
 	float albedo_mod = mix(1.0, 0.78, track) * mix(1.0, 0.64, gutter_ao * 0.90) * (1.0 - tar_patch) * (1.0 - tar_crack * 0.26);
 	asphalt_col = asphalt_col * albedo_mod + vec3(aggregate);
 
+	vec4 works = vec4(0.0);
+	if (!is_far && in_road > 0.5) {
+		works = street_works(v_world_pos.xz, grain_fw * 0.5) * (1.0 - smoothstep(60.0, 85.0, v_cam_dist)) * (1.0 - smoothstep(0.86, 0.93, abs(UV.x - 0.5) * 2.0 * (is_junction_pad ? 0.0 : 1.0)));
+		asphalt_col *= (1.0 - 0.20 * works.x) * (1.0 - 0.42 * works.y);
+		asphalt_col = mix(asphalt_col, vec3(0.060, 0.056, 0.052) * (0.75 + 0.9 * works.w), works.z);
+	}
+
 	float night_boost = clamp(world_night, 0.0, 1.0);
 
 	if (any_mark > 0.001) {
@@ -245,6 +279,7 @@ void fragment() {
 	}
 	base_rough = mix(base_rough, max(base_rough - 0.14, 0.56), track);
 	base_rough = mix(base_rough, 0.42, tar_crack * 0.75);
+	base_rough = mix(base_rough, 0.50, max(works.y * 0.7, works.z));
 	base_rough = mix(base_rough, mix(0.56, 0.36, wet_drive), any_mark);
 
 	float damp_rough = mix(0.46, 0.30, clamp(wetness, 0.0, 1.0));

@@ -118,6 +118,11 @@ Skin wall(vec2 p, vec2 dx, vec2 dy, int kind, vec3 colour, float seed, float up)
 	// Big soft weather marks, so a long wall is never one flat colour; soot under the roof edge.
 	k.a *= mix(0.84, 1.08, blotch(p * vec2(0.22, 0.16) + seed) * 0.6 + blotch(p * vec2(0.9, 0.5) + seed) * 0.4);
 	k.a *= mix(1.0 - 0.32 * blotch(vec2(p.x * 5.0, p.y * 0.35)), 1.0, clamp(up / 2.2, 0.0, 1.0));
+	// Rain leaves thin runs under the roof edge and splashes dirt on the foot of the wall. The coast keeps its walls clean.
+	float clean = kind == KIND_DECO || kind == KIND_PALM ? 0.3 : (kind == KIND_TRIM ? 0.0 : 1.0);
+	float run = smoothstep(0.52, 0.80, blotch(vec2(p.x * 3.4 + seed, p.y * 0.10))) * (1.0 - smoothstep(0.8, 5.5, up));
+	float splash = (1.0 - smoothstep(0.0, 0.95, p.y + 0.35 * blotch(vec2(p.x * 1.7 + seed, 3.0)))) * step(-0.5, p.y);
+	k.a *= (1.0 - 0.30 * clean * run) * mix(vec3(1.0), vec3(0.70, 0.66, 0.60), clean * splash);
 	return k;
 }
 

@@ -15,6 +15,7 @@ uniform sampler2D texture_normal : hint_roughness_normal, SURFACE_FILTER, repeat
 #ifdef SURFACE_ROUGHNESS
 uniform sampler2D texture_roughness : hint_roughness_r, SURFACE_FILTER, repeat_enable;
 uniform float slabs = 0.0;            // paving cast in squares this many metres wide; 0: none
+uniform vec2 courses = vec2(0.0);     // laid stones in one repeat of the photo: along a row, rows; 0: none
 
 float slab_hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
@@ -55,17 +56,24 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = albedo.rgb * texture(texture_albedo, UV).rgb * mix(vec3(1.0), COLOR.rgb, building_colour);
+	vec2 uv = UV;
+	vec2 dx = dFdx(UV);
+	vec2 dy = dFdy(UV);
+#ifdef SURFACE_ROUGHNESS
+	// Every row of stones is moved along by whole stones, so neither the repeat nor one long line shows.
+	if (courses.y > 0.0) { uv.x += floor(slab_hash(vec2(floor(UV.y * courses.y), 7.0)) * courses.x) / courses.x; }
+#endif
+	ALBEDO = albedo.rgb * textureGrad(texture_albedo, uv, dx, dy).rgb * mix(vec3(1.0), COLOR.rgb, building_colour);
 #ifdef SURFACE_ROUGHNESS
 	if (slabs > 0.0) { ALBEDO *= paving(UV / scale); }
 #endif
 	METALLIC = metallic;
 	SPECULAR = 0.5;
 #ifdef SURFACE_ROUGHNESS
-	ROUGHNESS = roughness * texture(texture_roughness, UV).r;
+	ROUGHNESS = roughness * textureGrad(texture_roughness, uv, dx, dy).r;
 #else
 	ROUGHNESS = roughness;
 #endif
-	NORMAL_MAP = texture(texture_normal, UV).rgb;
+	NORMAL_MAP = textureGrad(texture_normal, uv, dx, dy).rgb;
 	NORMAL_MAP_DEPTH = normal_depth;
 }

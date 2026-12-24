@@ -340,7 +340,7 @@ static func _facade_mat(low_q: bool) -> ShaderMaterial:
 	# The colours, repeats, bumps and shine of the materials above. From South Beach on, the picture only
 	# gives the grain: its own colour is divided out, so a wall gets the colour DistrictLook says.
 	var tints := PackedVector4Array()
-	for t: Array in [[Color(0.98, 0.96, 0.92), 0.36], [Color(0.99, 0.93, 0.89), 0.52], [Color(0.99, 0.96, 0.91), 0.36], [Color(1.0, 1.0, 1.0), 0.38], [Color.WHITE, 1.0],
+	for t: Array in [[Color(0.98, 0.96, 0.92), 0.36], [Color(0.99, 0.93, 0.89), 0.50], [Color(0.99, 0.96, 0.91), 0.55], [Color(1.0, 1.0, 1.0), 0.38], [Color.WHITE, 1.0],
 			[stucco, 0.30], [stucco, 0.44], [concrete, 0.30], [concrete, 0.40], [null, 1.0], [brick, 0.60], [concrete, 0.40]]:
 		var c := (t[0] as Color).srgb_to_linear() if t[0] is Color else Color.WHITE
 		if t[0] is Texture2D:

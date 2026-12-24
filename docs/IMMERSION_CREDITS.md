@@ -81,3 +81,7 @@ K. J. Piczak, [ESC-50](https://github.com/karolpiczak/ESC-50), 2015. Individual 
 - gravel_tire_loop · [4-117627-A.ogg]: clip derived from footsteps - gravel pavement.wav (http://www.freesound.org/people/soundmary/sounds/117627/) by soundmary [CC0]
 - gravel_tire_loop · [4-218304-A.ogg]: clip derived from 01-21 Footsteps, sneakers on gravel and leaves.wav (http://www.freesound.org/people/MentalSanityOff/sounds/218304/) by MentalSanityOff [CC0]
 - gravel_tire_loop · [4-218304-B.ogg]: clip derived from 01-21 Footsteps, sneakers on gravel and leaves.wav (http://www.freesound.org/people/MentalSanityOff/sounds/218304/) by MentalSanityOff [CC0]
+
+## Streets and walls (batch 2)
+
+All CC0. ambientCG (https://ambientcg.com): Asphalt020L, PavingStones128, Grass005. Poly Haven (https://polyhaven.com): Asphalt 04, White Stucco 02, Concrete Wall 008, Brick Wall 09, Clay Roof Tiles 02, and the shell ground and corrugated sheet listed under T10 and T08 of the look plan. Cut to size and matched in colour by `tools/textures/new_photos.py`; the iron covers, tar patches and rain marks are drawn by the game's own shaders.

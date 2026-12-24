@@ -258,7 +258,7 @@ static func footpath_mat() -> Material:
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE * 0.32
+	m.uv1_scale = Vector3.ONE * 0.25 # one repeat of the photo is 4 m of real paving
 	m.uv1_triplanar_sharpness = 4.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var surface := SurfaceBox.from(m)
@@ -283,11 +283,36 @@ static func _apply_terrace_wetness(m: Material, look: StringName, wetness: float
 	var stone: Color = SurfaceTone.TERRACE.get(look, SurfaceTone.SIDEWALK)
 	SurfaceBox.set_look(m, SurfaceTone.in_rain(SurfaceTone.tint_for(SurfaceBox.photo(m), stone, stone), wetness), lerpf(0.80, 0.30, wetness))
 
+## The plazas' own stone pavers, 3.5 m to a repeat; the joints are in the photo. Null without the photo.
+static func _paver_mat() -> Material:
+	var folder := "res://assets/textures/roads/plaza_pavers/"
+	var alb := _load_tex(folder + "albedo.png")
+	if alb == null:
+		return null
+	var m := mat(Color.WHITE, 0.72, 0.0).duplicate() as StandardMaterial3D
+	m.albedo_texture = alb
+	m.normal_texture = _load_tex(folder + "normal.png")
+	m.normal_enabled = m.normal_texture != null
+	m.normal_scale = 0.7
+	m.roughness_texture = _load_tex(folder + "roughness.png")
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / 3.5
+	m.uv1_triplanar_sharpness = 4.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var surface := SurfaceBox.from(m)
+	if SurfaceBox.is_box(surface):
+		(surface as ShaderMaterial).set_shader_parameter("courses", Vector2(6.0, 12.0)) # the photo's own bond
+	return surface
+
 static func plaza_mat() -> Material:
 	if _surface_cache.has("plaza_mat"):
 		return _surface_cache["plaza_mat"] as Material
-	var m := facade(Color(0.24, 0.26, 0.30), "sidewalk").duplicate() as Material
-	SurfaceBox.set_slabs(m, 1.5)
+	var m := _paver_mat()
+	if m == null: # without the pavers' own photo: the pavement's, in slabs
+		m = facade(Color(0.24, 0.26, 0.30), "sidewalk").duplicate() as Material
+		SurfaceBox.set_slabs(m, 1.5)
 	_apply_plaza_wetness(m, _world_wetness)
 	_surface_cache["plaza_mat"] = m
 	return m
