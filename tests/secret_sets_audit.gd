@@ -111,7 +111,7 @@ func _boats() -> void:
 	await get_tree().physics_frame
 	for who: Node3D in [null, other, player]:
 		var boat := WatercraftVehicle.new()
-		boat.position.y = -0.25
+		boat.position.y = -0.5 # below wave troughs so the stern prop starts in the water on any frame
 		add_child(boat)
 		if who != null:
 			boat.enter_seat(who)
