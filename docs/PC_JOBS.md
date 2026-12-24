@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 36, 2026-12-24, 10:13 AM. The newest one is always on `main`. **F1 is closed: all 125 tests pass in the game folder on `ba3eb97`. F2 is running, on `1d1c596`, and nothing in it changed. F3 comes after it and is short.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work in its order: [LATER.md](LATER.md).
+Lead dev's file. Version 37, 2026-12-24, 10:17 AM. The newest one is always on `main`. **F1 is closed: all 125 tests pass in the game folder on `ba3eb97`. F2 is running, on `1d1c596`, and nothing in it changed. F3 comes after it and is short.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work in its order: [LATER.md](LATER.md).
 
 **Bring in: F2 below, everything on `main` since `ba3eb97`.** Before that: all ten batches (`B2-city`, `B3-traffic`, `B3b-four-cars`, `B4-people`, `B4b-boat-shop`, `B5-signs`, `B8-shop-insides`, `B9-levels`, `B10-trees-guns`, `B6-sound`), the badge fix and the mends are in Will's game folder since the evening of 23 December (`9a0dde3` first, then `ba3eb97`). The game started, his saves, settings and 19 recordings didn't change, the old art is in `C:\Dev\nta-look\originals\F1`.
 
@@ -124,10 +124,9 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-45, 30, 0); add_child(sun)
 	var cam := Camera3D.new(); add_child(cam); cam.current = true; cam.fov = 45
 	var x := 0.0
-	for id: String in ["speedboat", "skiff", "boat_old_rowboat"]:
+	for id: String in ["speedboat", "boat_fishing", "boat_old_rowboat"]: # boat_fishing is the skiff
 		var b := WatercraftVehicle.new()
-		if id == "boat_old_rowboat": b.model_id = id
-		else: b.craft_kind = id
+		if id != "speedboat": b.model_id = id
 		b.position.x = x; add_child(b); b.enter_seat(me); b.freeze = true; b.set_physics_process(false)
 		var s: Vector3 = b.get("_size_m"); var t := b.position + Vector3(0, s.y * 0.5, s.z * 0.2)
 		cam.position = t + Vector3(s.z * 0.55, s.z * 0.3, s.z * 0.5); cam.look_at(t)
@@ -137,11 +136,21 @@ func _ready() -> void:
 	get_tree().quit()
 ```
 
-Make `C:\Dev\nta-look\F3` first. If the skiff shows as a plain block, use the `craft_kind` and `model_id` that `core/world/south_beach_jetty.gd` gives it. Say for each boat: does the chicken stand on the deck, float above it, or sink into it, and by about how many centimetres. Put the three pictures in Drive `Neon-theft-auto-reviews/F3`. Don't change the code. Also say whether `assets/audio/world/cow_01.ogg` is there: it is the horn.
+Make `C:\Dev\nta-look\F3` first. Say for each boat: does the chicken stand on the deck, float above it, or sink into it, and by about how many centimetres. Put the three pictures in Drive `Neon-theft-auto-reviews/F3`. Don't change the code. Also say whether `assets/audio/world/cow_01.ogg` is there: it is the horn.
 
 ### F3.3 Into the game folder
 
 Only with F2 passed, F3.1 passed and the game closed: `git pull --ff-only`, one import, one start with the empty `APPDATA`. His saves are not touched: an old save loads as it is.
+
+### F3.4 The practice save, beside his own
+
+A save with all five sets done, standing on the South Beach dock by the three boats at 11 AM, so he can try them at once. It isn't in the game: the game gets no new menu, and `docs/` is never part of what players get. It runs with its own `APPDATA`, because a second slot isn't enough: the game goes on with the newest save by itself, and `save_profile.json` is shared by all slots.
+
+1. Make `C:\Dev\nta-look\practice`. Copy `slot_1.json` and `Practice boats.cmd` into it from `docs\superpowers\patches\practice`.
+2. Make `C:\Dev\nta-look\practice\appdata\Godot\app_userdata\FreeRoam Base World` and copy his real `settings.json` and `controls.json` into it (copy, never move). In the copied `settings.json` set `module_voice_npc` to `false`.
+3. Note the dates of his real saves, `save_profile.json` and `settings.json`. Double-click `Practice boats.cmd`: he stands on the dock, and in the speedboat the nitrous bar shows. Close the game. The dates of his real files must be the same.
+
+To load it, Will double-clicks **Practice boats** in that folder. Every start puts the save back as it was. Playing his own game stays as it is. Only one of the two may run at a time.
 
 **Then report "F3 passed", or what failed,** in five lines.
 

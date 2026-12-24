@@ -1,0 +1,113 @@
+{
+	"bank": 10000,
+	"cash": 500,
+	"district": "Open Coast",
+	"has_waypoint": false,
+	"modules": {
+		"combat": {
+			"ammo_reserve": {
+				"heavy": 0,
+				"ordnance": 0,
+				"rifles": 0,
+				"shotguns": 0,
+				"sidearms": 0,
+				"smgs": 0,
+				"snipers": 0
+			},
+			"current_index": 0,
+			"mag_ammo": {},
+			"owned_weapons": [
+				"fists"
+			]
+		},
+		"edge": {
+			"best_m": 0.0,
+			"falls": 0
+		},
+		"fishing": {
+			"bag": [],
+			"bait": {
+				"shrimp": 0,
+				"squid": 0
+			},
+			"best": {},
+			"edge_bites": 0,
+			"finds": [
+				"mower",
+				"spinning_wheel",
+				"lamp_tailpipe",
+				"toothy_hydrant",
+				"cone_crab",
+				"rain_umbrella",
+				"swim_pigeon",
+				"manhole",
+				"diving_chicken",
+				"breathing_bag",
+				"burping_bin",
+				"tiny_vending",
+				"light_bar",
+				"dj_desk",
+				"green_light",
+				"line_guitar",
+				"tiny_cow",
+				"own_parcel",
+				"briefcase",
+				"parking_ticket"
+			],
+			"rod": 0,
+			"sets_done": [
+				"mower_power",
+				"wet_feet",
+				"full_of_gas",
+				"all_green",
+				"cant_sink"
+			]
+		},
+		"garage": {
+			"personal_ride": {},
+			"pledged_crew_id": ""
+		},
+		"map_toys": {
+			"jump": 0.0,
+			"pins": 0
+		},
+		"racing": {
+			"best_lap_time": 0.0,
+			"crew_points": {
+				"speed_shop_apex": 0,
+				"speed_shop_kurogane": 0,
+				"speed_shop_outlaws": 0,
+				"speed_shop_veloce": 0,
+				"speed_shop_volt": 0
+			}
+		}
+	},
+	"player": {
+		"armor": 50.0,
+		"hp": 100.0,
+		"pos": [
+			466.0,
+			0.501509666442871,
+			743.900024414062
+		],
+		"yaw": 0.0
+	},
+	"profile": {
+		"completed_jobs": 0,
+		"owned_upgrades": {
+			"all_weather_tires": true,
+			"ecu_stage_1": true,
+			"nitrous_system": true
+		}
+	},
+	"saved_at": 1798125348.44051,
+	"time_hours": 11.0333169499999,
+	"version": 3,
+	"waypoint_label": "WAYPOINT",
+	"waypoint_pos": [
+		0.0,
+		0.0,
+		0.0
+	],
+	"weather": "clear"
+}
