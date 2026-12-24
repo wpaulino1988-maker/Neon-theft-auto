@@ -8,7 +8,7 @@ extends Node3D
 
 const TrafficAgentScript := preload("res://modules/traffic/traffic_agent_3d.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 17
+const EXPECTED_CHECKS := 19
 const TIME_SCALE := 4.0
 const WATCH_S := 120.0
 const SAMPLE_S := 0.25
@@ -290,6 +290,7 @@ func _walker_part() -> void:
 	_check(reached_s <= PedCrossing.CROSS_CLEAR_S, "a walker caught mid-crossing by a light change reaches the far kerb within %.0f s (%.1f s)" % [PedCrossing.CROSS_CLEAR_S, reached_s])
 
 	await _check_after_a_scare(mgr, node)
+	await _check_scared_twice(mgr, node)
 
 	# Ten walkers around the junction for two simulated minutes.
 	var walkers: Array[PedestrianAgent] = []
@@ -303,6 +304,8 @@ func _walker_part() -> void:
 	var bad_start := 0
 	var samples := 0
 	var returning := {} # walker -> seconds on the way back to the kerb
+	var been_off := {} # walkers on that way who had already left the road
+	var back_on := 0
 	var longest_return := 0.0
 	var crossings := 0
 	var prev_phase := {}
@@ -334,12 +337,19 @@ func _walker_part() -> void:
 			if not is_instance_valid(w) or not mgr._peds.has(w):
 				continue
 			if w._flee_timer > 0.0 or w._dodge_timer > 0.0 or w._state != PedestrianAgent.PedState.PATROL:
+				been_off.erase(w.get_instance_id())
 				continue
 			if w._kerb_return: # a car scared him onto the road, and he is on his way to the nearest kerb
 				returning[w.get_instance_id()] = float(returning.get(w.get_instance_id(), 0.0)) + SAMPLE_S
 				longest_return = maxf(longest_return, returning[w.get_instance_id()])
+				# The nearest kerb is never across the street: once off the road, he stays off it.
+				if not WorldRegistry.is_point_on_road(w.global_position, 0.0):
+					been_off[w.get_instance_id()] = true
+				elif been_off.has(w.get_instance_id()):
+					back_on += 1
 				continue
 			returning.erase(w.get_instance_id())
+			been_off.erase(w.get_instance_id())
 			samples += 1
 			if not WorldRegistry.is_point_on_road(w.global_position, 0.0):
 				continue
@@ -360,6 +370,7 @@ func _walker_part() -> void:
 	_check(bad_asphalt == 0, "walkers stand on asphalt only on a crosswalk or a planned mid-block crossing (%d samples)" % bad_asphalt)
 	_check(bad_downtown == 0, "nobody crosses mid-block Downtown or in Midtown (%d samples)" % bad_downtown)
 	_check(longest_return <= KERB_RETURN_S, "whoever a car scared onto the road is off it again within %.0f s (%.1f s)" % [KERB_RETURN_S, longest_return])
+	_check(back_on == 0, "nobody on his way back to the kerb walks onto the road again (%d samples)" % back_on)
 	_check(bad_start == 0, "nobody starts a crossing without the walk signal (%d starts)" % bad_start)
 	_check(crossings >= 3, "people do cross: at least 3 crossings in %d s (%d)" % [int(WATCH_S), crossings])
 	_check(PedCrossing.claim_count() <= walkers.size(), "claims are not leaked (%d)" % PedCrossing.claim_count())
@@ -403,6 +414,41 @@ func _check_after_a_scare(mgr: PedestrianManager, node: RoadGraph.RoadNode) -> v
 				late = t
 		_check(late <= float(case[2]), "after a scare that ends %s he is off the street within %.0f s and stays off (last on it after %.1f s, %.1f s in all)" % [case[0], case[2], late, on_road_s])
 		mgr._release_ped(p)
+
+
+## Scared on the road, and once more before he reached the kerb: the second run ends on the other
+## pavement, and the kerb he was going to is across the street now (review, 2026-12-23).
+func _check_scared_twice(mgr: PedestrianManager, node: RoadGraph.RoadNode) -> void:
+	var cw: Dictionary = node.crosswalk_segments[0]
+	var a: Vector3 = cw["a"]
+	var b: Vector3 = cw["b"]
+	var across := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+	var along := across.cross(Vector3.UP)
+	if along.dot(a.lerp(b, 0.5) - node.position) < 0.0:
+		along = -along
+	var p := _spawn_near(mgr, node, 3, 77)
+	if p == null:
+		_check(false, "a walker to scare twice")
+		return
+	p.global_position = a.lerp(b, 0.25) + along * 22.0
+	var first_kerb := p._back_to_kerb()
+	var far := b + across * 2.5 + along * 22.0
+	var floor_there := WorldRegistry.walk_floor(far + Vector3.UP * 2.0)
+	if floor_there.is_finite():
+		far = floor_there
+	p.global_position = far
+	p.alert_flee(far - along * 4.0)
+	p._flee_timer = 0.05
+	var t := 0.0
+	var on_road_s := 0.0
+	while t < 12.0:
+		await get_tree().physics_frame
+		var step := get_physics_process_delta_time()
+		t += step
+		if WorldRegistry.is_point_on_road(p.global_position, 0.0) and PedCrossing.distance_to_crosswalk(WorldRegistry.road_graph as RoadGraph, p.global_position) > 2.0:
+			on_road_s += step
+	_check(first_kerb and on_road_s == 0.0, "scared twice, he doesn't walk back across the street to the first kerb (first kerb %s, %.1f s on the road)" % [first_kerb, on_road_s])
+	mgr._release_ped(p)
 
 
 ## A walker on a sidewalk spot around node, seeded so runs repeat.

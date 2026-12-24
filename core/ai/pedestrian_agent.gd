@@ -554,6 +554,7 @@ func phone_at_ear() -> bool:
 
 func alert_flee(threat_pos: Vector3) -> void:
 	_end_crossing()
+	_forget_kerb()
 	_end_activity()
 	stop_call()
 	_spot_timer = 0.0
@@ -572,6 +573,7 @@ func take_damage(amount: float) -> void:
 	hp -= amount
 	if is_civilian:
 		_end_crossing()
+		_forget_kerb()
 		_end_activity()
 		stop_call()
 		_flee_timer = 10.0
@@ -714,6 +716,7 @@ func _step_tumble(delta: float, is_lethal: bool) -> void:
 			_state = PedState.FLEE
 			_flee_timer = 8.0
 			_tumble_vel = Vector3.ZERO
+			_forget_kerb()
 			if _back_to_kerb(): # knocked onto the road
 				_state = PedState.PATROL
 				_flee_timer = 0.0
@@ -877,6 +880,13 @@ func _physics_process(delta: float) -> void:
 			reroutes += 1
 			_pick_next_target()
 		_stuck_accum = 0.0
+
+
+## He runs again: the kerb he was going to may end up across the street, so he picks a new goal after.
+func _forget_kerb() -> void:
+	if _kerb_return:
+		_kerb_return = false
+		_target = global_position
 
 
 ## A walker left standing on the road goes straight to the nearest kerb, then picks a new goal.

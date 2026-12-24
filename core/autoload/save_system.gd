@@ -318,6 +318,10 @@ func _apply_payload(d: Dictionary) -> void:
 	var edge := GameSession.get_module("edge") as EdgeModule
 	if is_instance_valid(edge) and not (mdata is Dictionary and (mdata as Dictionary).has("edge")):
 		edge.deserialize_state({})
+	# Saves from before the fishing: no rod, no bait, no fish, whatever the game on screen had.
+	var fishing := GameSession.get_module("fishing") as FishingModule
+	if is_instance_valid(fishing) and not (mdata is Dictionary and (mdata as Dictionary).has("fishing")):
+		fishing.deserialize_state({})
 
 	# Saves from before 2026-12-22 have no profile: they keep the upgrades of the shared one.
 	var econ := _economy()

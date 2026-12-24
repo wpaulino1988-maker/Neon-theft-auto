@@ -291,6 +291,8 @@ func _audit_catch() -> void:
 	await _tick(60)
 	_check(a._beach._ball == null or not a._beach._ball.visible, "somebody plays catch alone")
 	var b := _at(int(BeachLife.places[i]["mate"]))
+	for p: PedestrianAgent in [a, b]: # nobody has had enough of the game before the test is over
+		p._beach._left = 600.0
 	await _tick(60)
 	var ball: MeshInstance3D = a._beach._ball if a._beach._ball != null else b._beach._ball
 	_check(ball != null and ball.visible, "two people play catch without a ball")

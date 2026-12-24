@@ -186,6 +186,7 @@ func _audit_new_game() -> void:
 	# An older save in slot 3, from before slots kept the upgrades.
 	var old := _slot_data(1)
 	old.erase("profile")
+	(old["modules"] as Dictionary).erase("fishing")
 	var f := FileAccess.open(SaveSystem._slot_path(3), FileAccess.WRITE)
 	f.store_string(JSON.stringify(old))
 	f.close()
@@ -208,6 +209,14 @@ func _audit_new_game() -> void:
 	_check(GameSession.cash == 90_000 and econ.completed_jobs == 9 and econ.has_upgrade("nitrous_system") and "frag_grenade" in combat.owned_weapons, "the old game lost money, jobs, upgrades or guns")
 	_check(SaveSystem.load_slot(2) and econ.owned_upgrades.is_empty(), "loading the new game again keeps the old game's upgrades")
 	_check(SaveSystem.load_slot(3) and econ.has_upgrade("nitrous_system"), "an older save lost its upgrades to the new game")
+	# A save from before the fishing: no rod, bait or fish from the game on screen (review, 2026-12-23).
+	var fishing := GameSession.get_module("fishing") as FishingModule
+	_check(fishing != null, "the fishing isn't in this game, so its saving wasn't tried")
+	if fishing != null:
+		fishing.rod = 1
+		fishing.bait["shrimp"] = 10
+		fishing.bag.append({"id": "snook", "kg": 3.0, "worth": 50})
+		_check(SaveSystem.load_slot(3) and fishing.rod == 0 and int(fishing.bait["shrimp"]) == 0 and fishing.bag.is_empty(), "an older save got the rod, bait and fish of the game before it")
 	var before := _slot_data(3).hash()
 	_check(SaveSystem.new_game_slot() == 0 and not SaveSystem.new_game(), "with three saves a new game must not replace one")
 	_check(_slot_data(3).hash() == before, "a refused new game changed a save")

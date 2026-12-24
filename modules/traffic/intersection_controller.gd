@@ -150,10 +150,8 @@ func ped_clearance_left(node_id: StringName, crosswalk_idx: int) -> float:
 	if group < 0:
 		return INF
 	var cycle_len: float = float(d["cycle_len"])
-	var left := fposmod(float(group) * PHASE_LEN_SEC - float(d["cycle_time"]), cycle_len)
-	if left <= 0.001:
-		left = cycle_len
-	return left
+	# Nearly 0 is the last moment before the cars get green, not a whole cycle.
+	return fposmod(float(group) * PHASE_LEN_SEC - float(d["cycle_time"]), cycle_len)
 
 
 func _evaluate_node(d: Dictionary, delta: float, force_visual: bool) -> void:
