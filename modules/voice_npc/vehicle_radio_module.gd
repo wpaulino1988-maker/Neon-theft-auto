@@ -84,8 +84,8 @@ const OFFLINE_LINES: Dictionary = {
 		"Yo, straight roads are a government psy-op, bro. Hit Drift HR on the Strip!",
 	],
 	"rex_calder": [
-		"Wake up, sheep! Rex Calder on Metro Talk 92.3—I have the Prime Suspect documents right here!",
-		"STOP THE TAPE! Yeah dude, they're laughing while Chased Bank prints Monopoly money!",
+		"Look around at this neon circus, folks. Rex Calder on Metro Talk 92.3—they charge you to breathe and bill you for the sign.",
+		"Pause it right there. Chased Bank prints the money, takes a cut, and tells you to budget harder. Good luck out there.",
 	],
 	"axel_vance": [
 		"Crank it past eleven, maniacs! Axel Vance on Voltage 104.3!",

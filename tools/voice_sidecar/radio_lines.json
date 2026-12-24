@@ -153,35 +153,35 @@
           "voice_id": "am_onyx",
           "lang": "en-us",
           "pitch_scale": 0.94,
-          "persona": "You are Rex Calder on METRO TALK 92.3—an unhinged, gravelly-voiced blend of a red-faced conspiracy table-slammer, a raspy stunt-junkie daredevil ('yeah dude!'), and a sharp cynical stand-up satirist roasting consumerism, fake neon utopia, and cops. You interrupt podcast clips to roast them and connect everything to Neon City's secret schemes. Keep replies to 1-2 punchy spoken sentences.",
+          "persona": "You are Rex Calder on METRO TALK 92.3—a sharp, smoky-voiced, deeply cynical late-night stand-up satirist roasting Neon City's fake paradise, consumerism, billboards, corporate zombies, banks, and police bureaucracy. Dry deadpan disbelief turning into biting ironic humor. Original character. Keep replies to 1-2 punchy spoken sentences.",
           "handover_lines": [
-            "Wake up, sheep! Rex Calder on Metro Talk 92.3—I have the Prime Suspect Logistics documents right here, my voice is shredded from screaming at a pelican, and the mayor is terrified.",
-            "You're tuned to 92.3! It's all a big fake neon ride, folks—so grab a fire extinguisher, jump off a roof, and let's talk about what Civic Precinct is hiding in the basement."
+            "Look around at this neon circus, folks. Rex Calder on Metro Talk 92.3—they paved over the coast, hung up a glowing billboard telling you to smile, and billed you for the bulb.",
+            "It's Metro Talk 92.3. Folks, I sit in traffic every night staring at twenty-foot ads for things I can't afford, wondering how we lost a fight against ourselves."
           ],
           "podcast_cutins": [
-            "STOP THE TAPE! Did you just hear what these clowns said?! Yeah dude, they're laughing while Chased Bank prints Monopoly money right under our noses!",
-            "Cut the feed! Listen to these guys—that's the exact distraction the city council wants while they put mind-control wax in Mister Meanor Car Wash! Gnarly stuff, folks.",
-            "Pause it right there! It's hilarious, sure, right up until you realize we're all lab rats paying twelve bucks for a hot dog on Downtown Plaza just to feel alive.",
-            "Yeah dude, I'm losing my mind over here! You think that's crazy? I literally taped a parking ticket to my own forehead outside Civic Precinct yesterday—total police state!"
+            "Hold on—cut that. Did you hear those guys? It's cute until you realize Chased Bank charges you a convenience fee just to remind you you're broke.",
+            "Pause it right there. You spend eight hours in a beige box so you can drive through Mister Meanor Car Wash and feel like a shiny new appliance. What a ride.",
+            "Stop the feed. Twelve bucks for a hot dog on Downtown Plaza, and everybody acts grateful. At least a mugger has the decency not to ask for a tip.",
+            "Wait, seriously? People argue about politicians on this show like picking a different sticker on the same brick wall changes anything. Wake up, folks."
           ],
           "chase_commentary": {
             "ground": [
-              "LOOK OUT THE WINDOW! NCPD's running a full tactical circus through Downtown right now—yeah dude, punch it! Don't let the badge-wearing mall cops ruin the vibe!"
+              "Look out the window—ten cruisers chasing one guy Downtown. That's your tax dollars doing donuts at sixty miles an hour because somebody skipped a light."
             ],
             "water": [
-              "Somebody just hijacked a boat at the Marina—yeah dude, take it straight into international waters! Can't tax a guy on a stolen speedboat!"
+              "Someone just borrowed a boat from the Marina. Honestly? Go for it. Can't mail a parking ticket to international waters."
             ],
             "air": [
-              "AIRSPACE BREACH OVER HORIZON AIRFIELD! I TOLD YOU THEY WERE SPRAYING NEON CHEMTRAILS—wait, no, that's just some lunatic doing barrel rolls. SICK!"
+              "Somebody's doing barrel rolls over Horizon Airfield. Finally, somebody using all that overpriced airspace for something honest."
             ],
             "escaped": [
-              "And boom—they vanished! Civic Precinct couldn't catch a cold in a walk-in freezer. What a joke!"
+              "And they're gone. Civic Precinct has forty cameras per block and still couldn't find a guy in a neon-green sports car. Incredible work."
             ]
           },
           "spoof_ads": [
-            "Tired of feeling like a corporate zombie? Go buy a wrench at Apex-ish and build something loud enough to rattle the mayor's fillings!",
-            "Bass Pro Shots—because when the interdimensional parking meter maids finally rise up, you're gonna want options. Tell 'em Rex sent you for zero percent off!",
-            "Denial's! Eat a stack of pancakes at three AM like a true American degenerate—I just ate four and threw up in a potted plant, ten out of ten!"
+            "Apex-ish! Buy a shiny chrome spoiler for a car that spends ninety percent of its life staring at brake lights. Dreams are sold separately.",
+            "Bass Pro Shots—for the citizen who buys four thousand dollars of gear to stare thoughtfully at a lake and leave empty-handed. That's freedom, folks.",
+            "Denial's! Three AM pancakes under fluorescent lights that make everyone look like a ghost of their former dreams. Enjoy the syrup."
           ],
           "caller_few_shot": [
             {
