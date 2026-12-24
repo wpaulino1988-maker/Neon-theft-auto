@@ -12,7 +12,7 @@
  "host_zonk": {"wav": "kept/host_zonk_B.wav", "text": "Yo, wait, is my mic on? Bro, I can literally hear the color purple right now."},
  "host_rex": {"wav": "V1/host_rex_1.wav", "text": "Wake up, sheep! I have the Harbor Freight documents right here, and the mayor is terrified!"},
  "host_axel": {"wav": "V3/host_axel_2.wav", "text": "Crank it past eleven, maniacs! The only station loud enough to drown out a siren!"},
- "host_boone": {"wav": "kept/host_boone_today.wav", "text": "Good country, cold coffee, and zero sympathy for speed traps."},
+ "host_boone": {"wav": "V3_hosts/host_boone_2.wav", "text": "Good country, cold coffee, and zero sympathy for speed traps."},
  "host_paco": {"wav": "V3/host_paco_2.wav", "text": "Buenas noches, mi gente! From classic bachata to heavy bass, we are partying all over Neon City!"},
  "host_judah": {"wav": "V1/host_judah_1.wav", "text": "Easy now, mi bredren. Turn down the stress, turn up the bassline."},
  "shop_mechanic": {"wav": "V1/shop_mechanic_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
