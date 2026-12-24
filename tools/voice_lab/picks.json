@@ -14,7 +14,7 @@
  "host_axel": {"wav": "V3/host_axel_2.wav", "text": "Crank it past eleven, maniacs! The only station loud enough to drown out a siren!"},
  "host_boone": {"wav": "V3_hosts/host_boone_2.wav", "text": "Good country, cold coffee, and zero sympathy for speed traps."},
  "host_paco": {"wav": "V3/host_paco_2.wav", "text": "Buenas noches, mi gente! From classic bachata to heavy bass, we are partying all over Neon City!"},
- "host_judah": {"wav": "V1/host_judah_1.wav", "text": "Easy now, mi bredren. Turn down the stress, turn up the bassline."},
+ "host_judah": {"wav": "kept/host_judah_omar.wav", "text": "you know, it's so free and natural for me to talk patois and talk like the way that I talk, and most of it is pretty much English in a way, you know"},
  "shop_mechanic": {"wav": "V1/shop_mechanic_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
  "speed_shop_apex": {"wav": "V1/speed_shop_apex_2.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
  "speed_shop_kurogane": {"wav": "V1/speed_shop_kurogane_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
