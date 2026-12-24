@@ -25,3 +25,9 @@ All bundled per-vehicle loops and one-shots are **CC0 / public domain** live rec
 - **`plane_jet_loop.ogg`** — *Rocket Boost Engine Loop.wav* by qubodup (Freesound, CC0): `https://freesound.org/people/qubodup/sounds/146770/`
 - **`plane_prop_loop.ogg`** — *Double Prop plane* by Mozfoo (Freesound, CC0): `https://freesound.org/people/Mozfoo/sounds/440164/`
 - **`heli_rotor_loop.ogg`** — *Helicopter Rotor Loop.flac* by qubodup (Freesound, CC0 / US Gov Public Domain): `https://freesound.org/people/qubodup/sounds/187681/`
+
+## Spoken voices (`assets/audio/voices/`)
+
+- **Voice synthesis:** Voices made with **Qwen3-TTS** (`Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` and `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, Apache 2.0).
+- **DJ Zonk (`host_zonk`):** Reference voice uses the **VCTK Corpus** (CC BY 4.0).
+- **Ras Judah (`host_judah`):** Reference voice uses *WIKITONGUES: Omar Speaking English and Jamaican Patois* by **Wikitongues** (Wikimedia Commons, CC BY 3.0): `https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Omar_Speaking_English_and_Jamaican_Patois.webm`
