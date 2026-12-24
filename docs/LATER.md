@@ -2,7 +2,7 @@
 
 Lead dev's file, 2026-12-23, 8 PM ET. **For an agent who knows nothing yet:** read [HANDOFF.md](../HANDOFF.md) first, then this page. Will, 7:51 PM, asked which list he wants finished before we start fresh: "Everything approved". And: "Don't add polish to the list."
 
-**Nothing below is started. Will sees the order first.** Everything F1 built is in his game folder (`ba3eb97`): [PC_JOBS.md](PC_JOBS.md).
+**Will, 7:54 PM: "Yes, build it", and 7:56 PM: "start now". 8:12 PM: less testing (PC_JOBS.md, top). 8:14 PM: a second agent makes the art for batches 4, 5, 6 and 9; the lead dev checks it and puts it on `main`.** Batch 1 is on `main`, not in his game folder yet. Everything F1 built is in his game folder (`ba3eb97`): [PC_JOBS.md](PC_JOBS.md).
 
 "Project files" is the shared folder of Will's Claude project, `neon-theft-auto/look-plan/`. It isn't in this repo, because the repo is public. A session on the PC can't open it: ask the main chat.
 
@@ -12,7 +12,7 @@ One batch at a time: built and tested in the cloud, one Low run and pictures on 
 
 | # | Batch | What he notices | Cloud | His PC | Waits for Will |
 |---|---|---|---|---|---|
-| 1 | **Loose ends** | Red rear lamps on the full E30, real shelves in the 24/7 Corner Market, quicker loading, no error at startup | All of it. Loading: find which batch costs the 3 s (27.7 s, was 24.7 s) | As always, and the E30 built again from his library | Nothing |
+| 1 | **Loose ends: built, on `main`** | Red rear lamps on the full E30, real shelves in the 24/7 Corner Market, quicker loading, no error at startup | All of it. Loading: find which batch costs the 3 s (27.7 s, was 24.7 s) | As always, and the E30 built again from his library | Nothing |
 | 2 | **Streets and walls** | Real asphalt, pavement, lawns, stucco, brick, concrete, clay roofs, cracks and manholes, drip marks | Tasks 1.2, 1.5, 5.9 | As always, and the downloaded pictures sent to his Drive first | A picture |
 | 3 | **People who move like people** | They start, stop and turn without sliding | Task 3.4 | As always | Nothing, he sees a clip |
 | 4 | **Neon strip and Old Town** | Stacked neon and painted walls; warm stucco, arcades, wooden balconies | The look table, new pieces | As always | A picture of each |
@@ -31,7 +31,7 @@ One batch at a time: built and tested in the cloud, one Low run and pictures on 
 
 | # | Where |
 |---|---|
-| 1 | E30: `tools/blender/recut_car.py` (`--glow`, `--glass` for `bmw_m3_e30` in `tools/vehicles/four_cars.py`); the lamp glass lost its red when the car was repaired, the light copy's is right. 24/7: `prefabs/buildings/hero_corner_market.gd`, `ShopFittings`. Startup error: `core/ai/people_cast.gd:242` (seen on the PC, not looked into). Beach: two pictures of South Beach at 1 PM were empty in F1, at People 30% about five are there; see whether it's a fault (`core/ai/beach_activity.gd`), don't add people |
+| 1 | Built 23 December: `VehicleVisuals.LAMP_FIXES` (E30, no new model needed), room `corner_market` in `make_shop_fittings.py`, people and light cars read in the background from the first moment (`start_reading`, 1.5 s less waiting in the cloud, more on the PC), the startup error (a timer that switches far shop lights off never got into the game), five people on the beach at People 30% instead of two (the sand counted as open country). The notes from before: E30: `tools/blender/recut_car.py` (`--glow`, `--glass` for `bmw_m3_e30` in `tools/vehicles/four_cars.py`); the lamp glass lost its red when the car was repaired, the light copy's is right. 24/7: `prefabs/buildings/hero_corner_market.gd`, `ShopFittings`. Startup error: `core/ai/people_cast.gd:242` (seen on the PC, not looked into). Beach: two pictures of South Beach at 1 PM were empty in F1, at People 30% about five are there; see whether it's a fault (`core/ai/beach_activity.gd`), don't add people |
 | 2, 3, 9, 10 | [The plan](superpowers/plans/2026-12-23-look-and-sound.md), under those task numbers. Downloads: [PC_JOBS_DONE.md](PC_JOBS_DONE.md), T01 to T20. Lists: project files, `textures-lighting.md`, `models.md`. The five animals are fetched and worked on already: project files `work/models/animals`. Go easy on dirt in South Beach and the Estates: he asked for Palm Beach. South Beach's sand and the Service Bay's wall stay |
 | 4, 5, 6 | The plan, "The city's look"; `core/world/district_look.gd`, `core/world/city_bits.gd` |
 | 7 | Project files: `boat-shop-sets.md`. The chicken goes on boats only (Will, 4:14 AM: "it's nos for the boat"), not on car roofs |
