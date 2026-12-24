@@ -7,6 +7,8 @@ extends Object
 const PROPS_DIR := "res://assets/props_world/"
 const FOLIAGE_SHADER_PATH := "res://shaders/foliage_wind.gdshader"
 const PALETTE_FOLIAGE_SHADER_PATH := "res://shaders/foliage_palette_wind.gdshader"
+## Will's own models (2026-12-24) that stand somewhere else, or in for an older one.
+const OWN_MODELS := {"street_cone": "res://assets/immersion/cone.glb", "boxes": "res://assets/immersion/boxes.glb"}
 const CITY_KIT_PATH := "res://assets/props_env/prop_city_collection_vol1.glb"
 ## Parts lifted out of the city kit: asset name -> [node prefixes, width in metres, flags].
 ## Widths come from the kit's measured X extents, corrected to real-world size where the kit
@@ -479,6 +481,8 @@ static func get_submeshes(asset_name: String, lamp_color := Color(1.0, 0.78, 0.4
 				_submesh_cache[cache_key] = out
 				return out
 	var path := PROPS_DIR + asset_name + ".glb"
+	if OWN_MODELS.has(asset_name) and ResourceLoader.exists(OWN_MODELS[asset_name]):
+		path = OWN_MODELS[asset_name]
 	var kit_part: Array = KIT_PARTS.get(asset_name, [])
 	if not kit_part.is_empty():
 		path = CITY_KIT_PATH

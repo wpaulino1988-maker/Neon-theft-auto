@@ -40,7 +40,7 @@ const GROUPS := [
 		"props": [
 			["city_bin_commercial", 30.40, APRON_Y, -46.20, 0.05, Vector3(0.6, 1.0, 0.6)],
 			["city_bin_commercial", 30.40, APRON_Y, -47.25, -0.12, Vector3(0.6, 1.0, 0.6)],
-			["street_trashbag_a", 30.50, APRON_Y, -48.40, 0.4, Vector3.ZERO],
+			["trashbag", 30.55, APRON_Y, -48.40, 1.4, Vector3.ZERO],
 			["street_trashbag_b", 31.85, APRON_Y, -47.70, 2.1, Vector3.ZERO],
 			["city_dumpster", 30.93, APRON_Y, -50.40, PI, Vector3(1.44, 1.47, 2.13)],
 			["street_cardboard_closed", 30.50, APRON_Y, -52.45, 0.1, Vector3.ZERO],
@@ -54,8 +54,9 @@ const GROUPS := [
 		"props": [
 			["city_bin_commercial", 55.55, APRON_Y, -48.00, PI, Vector3(0.6, 1.0, 0.6)],
 			["city_bin_commercial", 56.60, APRON_Y, -48.05, PI - 0.1, Vector3(0.6, 1.0, 0.6)],
-			["street_cardboard_closed", 54.40, APRON_Y, -48.10, 0.25, Vector3.ZERO],
-			["street_cardboard_open", 53.20, APRON_Y, -48.30, -0.6, Vector3.ZERO],
+			["boxes", 52.75, APRON_Y, -47.95, PI + 0.25, Vector3(0.45, 0.8, 0.45)],
+			["crate", 52.20, APRON_Y, -47.95, -0.15, Vector3(0.4, 0.55, 0.4)],
+			["crate", 52.22, APRON_Y + 0.265, -47.94, 0.12, Vector3.ZERO],
 			["street_trashbag_b", 57.75, APRON_Y, -48.35, 1.3, Vector3.ZERO],
 		],
 	},
@@ -66,7 +67,7 @@ const GROUPS := [
 		"pad": "apron",
 		"props": [
 			["city_dumpster", 115.50, APRON_Y, -54.70, PI * 0.5, Vector3(2.13, 1.47, 1.44)],
-			["street_trashbag_a", 117.55, APRON_Y, -55.15, 0.9, Vector3.ZERO],
+			["trashbag", 117.55, APRON_Y, -55.05, 0.2, Vector3.ZERO],
 			["street_trashbag_b", 117.85, APRON_Y, -53.95, 2.6, Vector3.ZERO],
 		],
 	},
@@ -88,7 +89,8 @@ const GROUPS := [
 		"props": [
 			["city_dumpster", -47.60, APRON_Y, 37.20, PI * 0.5, Vector3(2.13, 1.47, 1.44)],
 			["street_cardboard_closed", -49.75, APRON_Y, 37.00, 0.4, Vector3.ZERO],
-			["street_cardboard_open", -49.85, APRON_Y, 38.20, -0.3, Vector3.ZERO],
+			["crate", -49.85, APRON_Y, 38.10, -0.3, Vector3(0.4, 0.28, 0.4)],
+			["crate", -50.32, APRON_Y, 38.18, 0.2, Vector3(0.4, 0.28, 0.4)],
 		],
 	},
 	{
@@ -98,7 +100,7 @@ const GROUPS := [
 		"pad": "apron",
 		"props": [
 			["city_bin_commercial", -28.60, APRON_Y, 36.85, 0.0, Vector3(0.6, 1.0, 0.6)],
-			["street_trashbag_a", -29.70, APRON_Y, 37.10, 1.7, Vector3.ZERO],
+			["trashbag", -29.80, APRON_Y, 37.00, -0.2, Vector3.ZERO],
 		],
 	},
 	{

@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 33, 2026-12-24, 5:05 AM. The newest one is always on `main`. **F1 is closed: all 125 tests pass in the game folder on `ba3eb97`. The next visit is F2: go.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work in its order: [LATER.md](LATER.md).
+Lead dev's file. Version 34, 2026-12-24, 6:20 AM. The newest one is always on `main`. **F1 is closed: all 125 tests pass in the game folder on `ba3eb97`. The next visit is F2: go.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work in its order: [LATER.md](LATER.md).
 
 **Bring in: F2 below, everything on `main` since `ba3eb97`.** Before that: all ten batches (`B2-city`, `B3-traffic`, `B3b-four-cars`, `B4-people`, `B4b-boat-shop`, `B5-signs`, `B8-shop-insides`, `B9-levels`, `B10-trees-guns`, `B6-sound`), the badge fix and the mends are in Will's game folder since the evening of 23 December (`9a0dde3` first, then `ba3eb97`). The game started, his saves, settings and 19 recordings didn't change, the old art is in `C:\Dev\nta-look\originals\F1`.
 
@@ -50,14 +50,18 @@ Copy a file to `$out\kept` before it's replaced. Something `MISSING`: go on, and
 2. **Streets and walls** (batch 2), from the pictures that are here since the look job: `& $bl -b --factory-startup -P tools\textures\new_photos.py -- C:\Dev\nta-look\downloads $copy "$out\kept\textures"`. It keeps the old ones itself. Good: 29 lines and `new_photos: OK`.
 3. **Toy sounds** (batch 8), 12 small cuts from the seven recordings in `C:\Dev\nta-look\sounds` (also in Drive, `Neon-theft-auto-reviews\audio\toys`): `& $bl -b --factory-startup -P tools\sounds\build_sounds.py -- --src C:\Dev\nta-look\sounds --out "$out\sounds_built"`, then `... -- --out "$out\sounds_built" --install $copy --backup "$out\kept\sounds" --dry-run`. The list may name only `ball_bounce`, `vending_`, `drum_knock` and files that are the same already. Then the same without `--dry-run`.
 4. **Sharper boards** (batch 10): `Copy-Item docs\superpowers\patches\art\b10\*_4k.png assets\textures\signs\` (two files). They must be there before the game starts.
-5. **The other districts and the animals** (batches 4, 5, 6 and 9), 13 files that must go in together with this code: `docs\superpowers\patches\art\b4\assets\*` over `assets\`. First keep the ones that are replaced. Good: 13 times `True`.
+5. **The other districts and the animals** (batches 4, 5, 6 and 9, 13 files) **and Will's own props** (12 files): `docs\superpowers\patches\art\b4\assets\*` and `...\b9\assets\*` over `assets\`. They must go in together with this code. The old ones are kept first. Good: 25 times `True`. Then the second block: Godot takes the pictures out of a new model only when the checksum in their `.import` file doesn't fit. Good: 41 names, or a few more. Without it the cow and all the props stay white.
 
 ```powershell
-$b4 = "$copy\docs\superpowers\patches\art\b4"
-foreach ($l in Get-Content "$b4\list.txt") { $h, $p = $l -split '\s+', 2; $to = Join-Path $copy $p
-  if (Test-Path $to) { $k = Join-Path "$out\kept" $p; New-Item -ItemType Directory -Force (Split-Path $k) | Out-Null; Copy-Item $to $k }
-  New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item "$b4\$p" $to -Force
-  (Get-FileHash $to -Algorithm SHA256).Hash -eq $h }
+foreach ($b in 'b4','b9') { $from = "$copy\docs\superpowers\patches\art\$b"
+  foreach ($l in Get-Content "$from\list.txt") { $h, $p = $l -split '\s+', 2; $to = Join-Path $copy $p
+    if (Test-Path $to) { $k = Join-Path "$out\kept" $p; New-Item -ItemType Directory -Force (Split-Path $k) | Out-Null; Copy-Item $to $k }
+    New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item "$from\$p" $to -Force
+    (Get-FileHash $to -Algorithm SHA256).Hash -eq $h } }
+foreach ($d in 'immersion','props_world','props_env','wildlife') { Get-ChildItem "assets\$d\*.import" | ForEach-Object {
+    $t = [IO.File]::ReadAllText($_.FullName); $src = $_.FullName -replace '\.import$', ''
+    if ($t -match '"md5": "\w+"' -and -not (Test-Path $src)) { $_.Name
+      [IO.File]::WriteAllText($_.FullName, ($t -replace '"md5": "\w+"', ('"md5": "' + ('0' * 32) + '"'))) } } }
 ```
 
 6. **The parked trash truck, only if it works.** Its picture isn't in Git, because it is painted on the truck's own layout: look for `garbagetruck_tex_baseColor.png` in `G:\My Drive\Neon-theft-auto-reviews\F2\`. Not there: skip the truck, the game does without it. Never use the model's own picture. His library is only read:
@@ -71,7 +75,7 @@ Walking (batch 3) has no art.
 `Remove-Item .godot\global_script_class_cache.cfg -ErrorAction SilentlyContinue`; `& $env:GODOT --headless --path . --import` twice; `git checkout -- "*.import"`; import once more. Then each test once, a failed one once more alone. **Not the full set, and never `badge_shadow_draw`.**
 
 ```powershell
-foreach ($t in 'compile_audit','systems_audit','save_load_audit','shop_fittings_audit','vehicle_badges_audit','beach_life_audit','ped_steps_audit','pedestrian_crossing_audit','people_look_audit','surface_box_audit','surface_tone_audit','road_surface_audit','facade_audit','map_toys_audit','boat_shop_audit','graphics_preset_audit','car_paint_audit','traffic_light_car_audit','district_look_audit','city_bits_audit','roadside_look_audit','parked_spots_audit','road_sign_audit','trash_truck_audit','wildlife_pose_audit','street_furniture_audit','solid_scenery_low_audit') {
+foreach ($t in 'compile_audit','systems_audit','save_load_audit','shop_fittings_audit','vehicle_badges_audit','beach_life_audit','ped_steps_audit','pedestrian_crossing_audit','people_look_audit','surface_box_audit','surface_tone_audit','road_surface_audit','facade_audit','map_toys_audit','boat_shop_audit','graphics_preset_audit','car_paint_audit','traffic_light_car_audit','district_look_audit','city_bits_audit','roadside_look_audit','parked_spots_audit','road_sign_audit','trash_truck_audit','wildlife_pose_audit','street_furniture_audit','solid_scenery_low_audit','harbor_containers_audit','district_streaming_audit') {
   .\tools\check.cmd -Scene "res://tests/$t.tscn" -TimeoutSec 240 2>&1 | Select-String 'PASS|FAIL|Assertion failed|SCRIPT ERROR|timed out' }
 ```
 
@@ -79,7 +83,7 @@ foreach ($t in 'compile_audit','systems_audit','save_load_audit','shop_fittings_
 
 `.\tools\fps_gate.cmd` once, laptop on its charger, nothing else running. **Pass: 58 or more on average and 20 ms or less for the slowest 5% at all four spots.** Keep the `FPS_GATE` lines, frames over 33 ms, picture memory, all memory (3,000 MB at most) and the loading seconds.
 
-If it fails, go back by halves with `git checkout -f --detach <number>`, clear the class cache, import, run again, three runs at most: `6893824` (without the other districts, with the old files of point 5 back from `kept`), `ace31a1` (without the streets and the new light too), `f55d3fd` (without walking and toys too). If it's the districts, the Neon strip is the first place to look. Name the batch that costs it, and stop there.
+If it fails, go back by halves with `git checkout -f --detach <number>`, clear the class cache, import, run again, three runs at most: `6893824` (without the other districts, with the old files of point 5 back from `kept`, and without Will's props), `ace31a1` (without the streets and the new light too), `f55d3fd` (without walking and toys too). If it's the districts, the Neon strip is the first place to look. Name the batch that costs it, and stop there.
 
 Then only for the estimate, once each at Downtown: Medium (graphics time up to 40 ms) and High (up to 55 ms). They never stop anything.
 
@@ -90,7 +94,8 @@ One picture per line, `.jpg`, into `G:\My Drive\Neon-theft-auto-reviews\F2\`, wi
 - Inside the 24/7 Corner Market Downtown. The full E30 from behind: red lamps. South Beach at 1 PM: about five people.
 - Downtown Plaza at noon, dry: stone pavers, short lawn. Stand half a minute: people set off, stop at the kerb and turn round, nobody glides.
 - Midtown at a crossing: road and crossing in the same asphalt. A brick block: rain marks under the roof edge.
-- The Big Ball on South Beach (478, 566), ten drums in the harbor yard (-118, 446), the ramp off the jetty (560, 840), the soda machine in Midtown (-22, -321): does it look right from the side you pay on?
+- The Big Ball on South Beach (478, 566), ten drums in the harbor yard (-118, 446), the ramp off the jetty (560, 840).
+- Will's own props: the containers in the harbor (32, 344), five colors, the letters read the right way round, nobody hangs in the air; the forklift, pallet and boxes by (-72, 416); the barrier and cone by (-106, 425); the soda machine in Midtown (-22, -321); trash bags, crates and boxes behind the towers Downtown (54, -48). No prop is plain white.
 - The Neon strip by day and at 9:30 PM, Old Town, the Harbor's brick warehouses, a ranch house in the Suburbs, the bait shop on Mystery Pier. The two motel signs move. No wall art is cut off or stands in front of a door.
 - A cow, a sheep, a chicken and a duck stand on the ground, not in it. A dog walker: the beagle's legs keep pace.
 - The trash truck behind Downtown's north-east block (35.9, -50.4), from both sides: do the words read the right way round on both, do the wheels sit right?

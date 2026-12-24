@@ -64,6 +64,10 @@ func _build_visual_and_shape() -> void:
 				return
 	if glb_path == "":
 		match prop_type:
+			"cone", "barrier": # Will's own; without them the plain shapes below
+				var own := "res://assets/immersion/%s.glb" % prop_type
+				if ResourceLoader.exists(own):
+					glb_path = own
 			"rusty_car":
 				glb_path = "res://assets/props_env/prop_old_rusty_car.glb"
 			"hydrant":
@@ -81,6 +85,14 @@ func _build_visual_and_shape() -> void:
 			WorldPropAssets.apply_materials_to_node(mesh)
 			add_child(mesh)
 			match prop_type:
+				"cone":
+					mass = 4.0
+					shape.size = Vector3(0.36, 0.70, 0.36)
+					col.position = Vector3(0.0, 0.35, 0.0)
+				"barrier":
+					mass = 24.0
+					shape.size = Vector3(1.30, 0.90, 0.60)
+					col.position = Vector3(0.0, 0.45, 0.0)
 				"rusty_car":
 					mass = 1400.0
 					shape.size = Vector3(1.62, 1.14, 4.50)

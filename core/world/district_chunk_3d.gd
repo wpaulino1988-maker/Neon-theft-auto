@@ -713,7 +713,8 @@ func _spawn_dynamic_kits(exclusions: Array[Vector3]) -> void:
 			else:
 				boat_holder.free()
 		"industrial":
-			_spawn_streamed_glb_prop("res://assets/props_env/prop_cargo_asset_set.glb", Vector3(82.0, 0.0, -96.0), Vector3(12.26, 2.44, 8.93), 0.2, exclusions)
+			if not HarborContainers.build(self, exclusions):
+				_spawn_streamed_glb_prop("res://assets/props_env/prop_cargo_asset_set.glb", Vector3(82.0, 0.0, -96.0), Vector3(12.26, 2.44, 8.93), 0.2, exclusions)
 			_spawn_parked_bike("jawa_custom_bike", Vector3(8.4, 0.15, -20.0), 0.18, exclusions)
 			var rusty_pos := Vector3(-92.0, 0.0, 88.0)
 			if _is_prop_spot_valid(rusty_pos, 3.5, 0.75, exclusions):

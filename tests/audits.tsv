@@ -54,6 +54,7 @@ routine_audit	area	people	Commuters, night crowd, shop hours
 staff_motion_audit	area	people	Shop workers' gestures
 staff_npc_audit	area	people city	Every shop has its people, standing where there's room
 harbor_life_audit	area	people roads	People can walk the whole harbor
+harbor_containers_audit	area	city people	Will's own props: the containers stand and hide you, the others have a free place and their real size
 witness_memory_audit	area	people police	Witnesses remember you and report once
 npc_perf_audit	main	people	What people cost in script time (runs in real time)
 police_pursuit_audit	area	police	Cruisers follow without ramming a stopped player

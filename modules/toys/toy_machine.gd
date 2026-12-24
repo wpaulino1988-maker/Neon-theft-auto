@@ -17,7 +17,6 @@ var _busy := 0.0
 var _sorry := 0.0
 var _find := 0.0
 var _tries := 8
-var _way := 1.0 # the side things come out on
 var _button: Interactable3D = null
 var _things: Array[Node3D] = []
 var _ages: Array[float] = []
@@ -37,8 +36,8 @@ func _look_for_it() -> void:
 	_button = Interactable3D.new()
 	_button.prompt_text = "Put in $%d" % PRICE
 	_button.action_id = "toy_vending"
-	_button.trigger_radius = 2.1
-	_button.position = Vector3(0.0, 1.0, 0.0)
+	_button.trigger_radius = 1.6
+	_button.position = Vector3(0.0, 1.0, 0.85)
 	add_child(_button)
 	_button.interacted.connect(func(_who: Node3D) -> void: buy())
 	var feel := Area3D.new()
@@ -75,10 +74,7 @@ func buy(roll := -1.0) -> void:
 
 func _drop(what: String) -> void:
 	var thing: Node3D
-	# It comes out on the side you paid from.
-	var you := GameSession.active_pawn as Node3D if is_instance_valid(GameSession.active_pawn) else null
-	_way = -1.0 if you != null and to_local(you.global_position).z < 0.0 else 1.0
-	var out := global_transform * Vector3(0.0, 0.42, 0.95 * _way)
+	var out := global_transform * Vector3(0.0, 0.42, 0.95)
 	if what == "cone":
 		var cone := KnockableProp3D.new()
 		cone.prop_type = "cone"
@@ -122,7 +118,7 @@ func _drop(what: String) -> void:
 	thing.global_position = out if what != "crab" else Vector3(out.x, global_position.y + 0.02, out.z)
 	if thing is RigidBody3D:
 		(thing as RigidBody3D).sleeping = false
-		(thing as RigidBody3D).linear_velocity = global_basis.z * _way * 1.8 + Vector3.UP * 0.8
+		(thing as RigidBody3D).linear_velocity = global_basis.z * 1.8 + Vector3.UP * 0.8
 	_things.append(thing)
 	_ages.append(0.0)
 
@@ -156,7 +152,7 @@ func _process(delta: float) -> void:
 			_ages.remove_at(i)
 			continue
 		if t.has_meta("crab"): # sideways, as they do, and in a hurry
-			var way := (global_basis.z * _way).rotated(Vector3.UP, float(t.get_meta("crab")) + sin(_ages[i] * 0.9) * 0.7)
+			var way := global_basis.z.rotated(Vector3.UP, float(t.get_meta("crab")) + sin(_ages[i] * 0.9) * 0.7)
 			var to := t.global_position + way * 0.7 * delta
 			if not WorldRegistry.is_point_on_road(to, 0.2) or WorldRegistry.is_point_on_road(t.global_position, 0.0):
 				t.global_position = to

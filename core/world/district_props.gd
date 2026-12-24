@@ -17,6 +17,7 @@ const SITES := {
 	"barrier": [-106, 424, 0.9, 90],
 	"cone": [-106, 426, 0.35, 0],
 	"camera": [323, 183, 0.4, 35],
+	"camera_02": [-82, 424, 0.4, 120],
 }
 # Keep collision authoritative everywhere. Build each visual once, before it
 # enters the existing 105 m draw range, and reuse it on return trips.
@@ -51,7 +52,7 @@ func _ready() -> void:
 			solid.collision_mask = 0
 			var shape := CollisionShape3D.new()
 			var box := BoxShape3D.new()
-			box.size = {"forklift": Vector3(1.3, 2.0, 2.6), "vending": Vector3(1.2, 1.9, 0.6),
+			box.size = {"forklift": Vector3(1.3, 2.0, 2.6), "vending": Vector3(1.0, 1.9, 0.75),
 					"fountain": Vector3(4.0, 0.8, 4.0), "barrier": Vector3(1.3, 0.9, 0.65),
 					"boxes": Vector3(0.45, 0.8, 0.45)}[key]
 			shape.shape = box
@@ -68,8 +69,9 @@ func _load_visual(site: Node3D) -> void:
 		return
 	model.name = "Visual"
 	site.add_child(model)
-	if site.name in [&"camera", &"umbrella"]:
-		var height := 2.8 if site.name == &"camera" else 1.45
+	var on_pole: bool = site.name in [&"camera", &"camera_02"]
+	if on_pole or site.name == &"umbrella":
+		var height := 2.8 if on_pole else 1.45
 		model.position.y += height
 		var pole := MeshInstance3D.new()
 		var cylinder := CylinderMesh.new()
@@ -78,6 +80,9 @@ func _load_visual(site: Node3D) -> void:
 		cylinder.bottom_radius = 0.06
 		pole.mesh = cylinder
 		pole.position.y = -height * 0.5
+		if on_pole: # the bracket stands on its top
+			pole.position.y -= 0.05
+			pole.material_override = Build.metal(Color(0.16, 0.17, 0.18), 0.5, 0.55)
 		model.add_child(pole)
 	VehicleVisuals.apply_lod_culling(model, DRAW_M, false)
 
