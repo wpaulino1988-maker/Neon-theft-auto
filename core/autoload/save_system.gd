@@ -322,6 +322,10 @@ func _apply_payload(d: Dictionary) -> void:
 	var fishing := GameSession.get_module("fishing") as FishingModule
 	if is_instance_valid(fishing) and not (mdata is Dictionary and (mdata as Dictionary).has("fishing")):
 		fishing.deserialize_state({})
+	# The same for the toys on the map: no longest jump yet.
+	var toys := GameSession.get_module("map_toys") as MapToys
+	if is_instance_valid(toys) and not (mdata is Dictionary and (mdata as Dictionary).has("map_toys")):
+		toys.deserialize_state({})
 
 	# Saves from before 2026-12-22 have no profile: they keep the upgrades of the shared one.
 	var econ := _economy()

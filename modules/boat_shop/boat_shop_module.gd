@@ -144,6 +144,9 @@ func rows() -> Array[Dictionary]:
 	var fishing := GameSession.get_module("fishing")
 	if fishing != null:
 		out.append_array(fishing.call("shop_rows"))
+	var toys := GameSession.get_module("map_toys")
+	if toys != null:
+		out.append_array(toys.call("board_rows"))
 	return out
 
 

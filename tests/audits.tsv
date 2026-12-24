@@ -8,6 +8,7 @@ boat_shop_audit	area	boats city	Knot My Boat: you can walk in, Steve is there, f
 fishing_rules_audit	area	fishing boats	The tug of war: fair for a good player, hard on a trigger holder
 fishing_audit	area	fishing boats city	Fishing off the jetty from throw to bag, and the player back in one piece
 fishing_edge_audit	area	fishing boats edge	Fishing at the edge of the world: the finds, her wall and the turtle
+map_toys_audit	area	boats sea city	The toys on the map: each stands free and does its trick, the Long Jump with the real speedboat
 dock_audit	area	boats	Holding Square docks the boat without hitting the dock
 water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far out
 edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill
