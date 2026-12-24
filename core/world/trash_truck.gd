@@ -1,8 +1,8 @@
 class_name TrashTruck
 extends Object
 ## The Waste Mismanagement truck, parked for good beside the dumpster behind Downtown's north-east
-## block (Will, 2026-12-24: "truck parked"). It doesn't drive and nobody gets in. The model is made on
-## his PC (tools/blender/make_trash_truck.py); without the file nothing stands there.
+## block (Will, 2026-12-24: "truck parked"). It doesn't drive and nobody gets in. The model is
+## his own (2026-12-24); without the file nothing stands there.
 
 const PATH := "res://assets/props_world/trash_truck.glb"
 const AT := Vector3(35.9, 0.0, -50.4)
@@ -24,7 +24,7 @@ static func put(chunk: DistrictChunk3D, truck: Node3D) -> void:
 	var box := AABB()
 	for m: Node in truck.find_children("*", "MeshInstance3D", true, false) + ([truck] if truck is MeshInstance3D else []):
 		var mi := m as MeshInstance3D
-		mi.visibility_range_end = 160.0
+		mi.visibility_range_end = 120.0 if chunk._low_quality else 200.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if chunk._low_quality else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		box = mi.get_aabb() if box.size == Vector3.ZERO else box.merge(mi.get_aabb())
 	truck.name = "TrashTruck"
