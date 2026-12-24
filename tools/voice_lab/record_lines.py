@@ -14,6 +14,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import sys
 import time
 import zipfile
@@ -44,6 +45,16 @@ SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent.parent
 DEFAULT_SPOKEN_LINES = REPO_ROOT / "data" / "voice" / "spoken_lines.json"
 REPORT_HEADER = "voice\tline_id\ttake\tspeech_s\tmake_s\ttries\tlufs\tproblems"
+
+
+_BASSLINE_RE = re.compile(r"\bbassline\b", re.IGNORECASE)
+_BASS_MUSIC_RE = re.compile(r"\bbass\b(?!\s+Pro\b)", re.IGNORECASE)
+
+
+def _tts_text(text: str) -> str:
+    """Adjusts homographs for TTS pronunciation without altering game subtitles."""
+    out = _BASSLINE_RE.sub("base-line", text)
+    return _BASS_MUSIC_RE.sub("base", out)
 
 
 def _voice_group(voice: str) -> int:
@@ -601,7 +612,7 @@ def record_lines(
         for _ in range(MAX_RETRIES + 1):
             tries += 1
             wavs, sr = model.generate_voice_clone(
-                text=text,
+                text=_tts_text(text),
                 language="English",
                 voice_clone_prompt=prompts[voice],
             )
