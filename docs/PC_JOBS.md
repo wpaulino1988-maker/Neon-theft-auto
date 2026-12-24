@@ -60,7 +60,7 @@ Walking (batch 3) has no art.
 
 ```powershell
 foreach ($t in 'compile_audit','systems_audit','save_load_audit','shop_fittings_audit','vehicle_badges_audit','beach_life_audit','ped_steps_audit','pedestrian_crossing_audit','people_look_audit','surface_box_audit','surface_tone_audit','road_surface_audit','facade_audit','map_toys_audit','boat_shop_audit','graphics_preset_audit','car_paint_audit','traffic_light_car_audit','district_look_audit') {
-  .\tools\check.cmd -Scene "res://tests/$t.tscn" -TimeoutSec 240 2>&1 | Select-String '^PASS |^FAIL |Assertion failed' }
+  .\tools\check.cmd -Scene "res://tests/$t.tscn" -TimeoutSec 240 2>&1 | Select-String 'PASS|FAIL|Assertion failed|SCRIPT ERROR|timed out' }
 ```
 
 ### F2.3 One Low run
