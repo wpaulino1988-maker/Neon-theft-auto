@@ -577,7 +577,7 @@ func _say_near(point: Vector3, lines: Array) -> StaffNPC:
 			var vm := GameSession.get_module("voice_npc") as VoiceNpcModule
 			if vm != null:
 				var event := "cargo_start" if lines == CARGO_START_LINES else "cargo_drop"
-				vm.spoken.play("job_contact", event, index, &"Voice", p["npc"])
+				vm.spoken.play(SpokenLines.contact(p["npc"]), event, index, &"Voice", p["npc"])
 			GameSession.notify("Cargo contact: \"%s\"" % last_line, 3.0, "info")
 			return p["npc"] as StaffNPC
 	return null

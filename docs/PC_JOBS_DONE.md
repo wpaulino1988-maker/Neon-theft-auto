@@ -770,3 +770,23 @@ One each, `.jpg`, into `G:\My Drive\Neon-theft-auto-reviews\F2\`, with the `FPS_
 7. Start the game once, **never on his own saves**: it goes on with the newest one and saves over it. In that one PowerShell window first `$env:APPDATA = 'C:\Dev\nta-look\empty-appdata'`. The city is there: close it.
 
 **Then report "F2 passed", or what failed,** in ten lines or fewer.
+
+---
+
+# F3, closed 24 December, 10:51 AM: done
+
+His game folder is on `8b3eabf`, with Steve's sets and the code for the spoken lines. The practice save lies in `C:\Dev\nta-look\practice`.
+
+## F3. The practice save for Steve's boats (go)
+
+Code only, no art, no tests: they passed in the cloud. If `core\vehicles\car_burnout.gd` isn't in the game folder yet: with the game closed, `git pull --ff-only` and one import.
+
+A save with all five sets done, standing on the South Beach dock by the three boats at 11 AM, so he can try them at once. It isn't in the game: the game gets no new menu, and `docs/` is never part of what players get. It runs with its own `APPDATA`, because a second slot isn't enough: the game goes on with the newest save by itself, and `save_profile.json` is shared by all slots.
+
+1. Make `C:\Dev\nta-look\practice`. Copy `slot_1.json` and `Practice boats.cmd` into it from `docs\superpowers\patches\practice`.
+2. Make `C:\Dev\nta-look\practice\appdata\Godot\app_userdata\FreeRoam Base World` and copy his real `settings.json` and `controls.json` into it (copy, never move). In the copied `settings.json` set `module_voice_npc` to `false`.
+3. Double-click `Practice boats.cmd` once: he stands on the dock. Close the game. That one start is the whole check.
+
+To load it, Will double-clicks **Practice boats** in that folder. Every start puts the save back as it was. Playing his own game stays as it is. Only one of the two may run at a time.
+
+**Then report "F3 done",** in three lines: also whether `assets\audio\world\cow_01.ogg` is there (it is the boat's horn).

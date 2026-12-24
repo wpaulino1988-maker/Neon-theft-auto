@@ -87,10 +87,11 @@ def pools():
             yield shop, "car_wash", actions["car_wash"]
     yield constant(CAST, "SERGEANT"), "precinct_clear", actions["precinct_clear"]
     # flight_ops has no cast member. The job contact also owns the action fallback lines.
-    for event in ("job_pickup", "job_dropoff"):
-        yield "job_contact", event, actions[event]
-    for event in ("cargo_start", "cargo_drop"):
-        yield "job_contact", event, constant("core/ai/staff_manager.gd", event.upper() + "_LINES")
+    for voice in ("job_contact", "job_contact_man"):
+        for event in ("job_pickup", "job_dropoff"):
+            yield voice, event, actions[event]
+        for event in ("cargo_start", "cargo_drop"):
+            yield voice, event, constant("core/ai/staff_manager.gd", event.upper() + "_LINES")
     walkers = constant("core/ai/ped_barks.gd", "LINES")
     for person, info in constant(CAST, "WHO").items():
         if info.get("walks"):

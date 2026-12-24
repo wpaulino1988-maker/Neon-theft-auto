@@ -107,10 +107,11 @@ func _list() -> void:
 		if stop[2] == HeroRoadsideStop.StopKind.CAR_WASH:
 			_pool(stop[0], "car_wash", actions.car_wash)
 	_pool("desk_sergeant", "precinct_clear", actions.precinct_clear)
-	_pool("job_contact", "job_pickup", actions.job_pickup)
-	_pool("job_contact", "job_dropoff", actions.job_dropoff)
-	_pool("job_contact", "cargo_start", StaffManager.CARGO_START_LINES)
-	_pool("job_contact", "cargo_drop", StaffManager.CARGO_DROP_LINES)
+	for id: String in ["job_contact", "job_contact_man"]:
+		_pool(id, "job_pickup", actions.job_pickup)
+		_pool(id, "job_dropoff", actions.job_dropoff)
+		_pool(id, "cargo_start", StaffManager.CARGO_START_LINES)
+		_pool(id, "cargo_drop", StaffManager.CARGO_DROP_LINES)
 	var fields := {"handover_lines": "radio_handover", "track_intros": "radio_intro", "track_outros": "radio_outro",
 		"podcast_cutins": "radio_podcast_cutin", "spoof_ads": "radio_ad"}
 	for station: Dictionary in _vm._radio_mgr._radio_lines.stations.values():
@@ -218,10 +219,11 @@ func _people() -> void:
 	PedReactions.clock += 0.02
 	_check(PedBarks.request(clerk, &"bumped") == "ready_made", "walker gap ends")
 	var staff := StaffManager.new()
+	clerk.model_kind = "cargo_man" # his own voice, not the woman's
 	staff.posts.append({"npc": clerk, "anchor": Vector3.ZERO, "role": StaffManager.ROLE_CARGO})
 	tones.clear()
 	for i in StaffManager.CARGO_START_LINES.size():
-		tones.append(_tone("job_contact", "cargo_start_%02d" % i))
+		tones.append(_tone("job_contact_man", "cargo_start_%02d" % i))
 	staff._say_near(Vector3.ZERO, StaffManager.CARGO_START_LINES)
 	_check(p != null and p.stream == tones[StaffManager.CARGO_START_LINES.find(staff.last_line)] and p.bus == &"Voice", "matching cargo take")
 	staff.free()

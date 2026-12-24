@@ -1,133 +1,46 @@
 {
- "street_cop_1": {
-  "wav": "V1/street_cop_1_1.wav"
- },
- "street_cop_2": {
-  "wav": "V1/street_cop_2_1.wav"
- },
- "street_cop_3": {
-  "wav": "V1/street_cop_3_2.wav"
- },
- "street_cop_4": {
-  "wav": "V1/street_cop_4_1.wav"
- },
- "street_cop_5": {
-  "wav": "V1/street_cop_5_1.wav"
- },
- "street_cop_6": {
-  "wav": "V1/street_cop_6_1.wav"
- },
- "dispatcher_1": {
-  "wav": "V1/dispatcher_1_2.wav"
- },
- "dispatcher_2": {
-  "wav": "V1/dispatcher_2_2.wav"
- },
- "desk_sergeant": {
-  "wav": "V1/desk_sergeant_2.wav"
- },
- "host_honey_b": {
-  "wav": "V1/host_honey_b_2.wav"
- },
- "host_zonk": {
-  "wav": "kept/host_zonk_B.wav",
-  "text": "Yo, wait, is my mic on? Bro, I can literally hear the color purple right now."
- },
- "host_rex": {
-  "wav": "V1/host_rex_1.wav"
- },
- "host_axel": {
-  "wav": "V1/host_axel_1.wav"
- },
- "host_boone": {
-  "wav": "kept/host_boone_today.wav",
-  "text": "Good country, cold coffee, and zero sympathy for speed traps."
- },
- "host_paco": {
-  "wav": "V1/host_paco_2.wav"
- },
- "host_judah": {
-  "wav": "V1/host_judah_1.wav"
- },
- "shop_mechanic": {
-  "wav": "V1/shop_mechanic_1.wav"
- },
- "speed_shop_apex": {
-  "wav": "V1/speed_shop_apex_2.wav"
- },
- "speed_shop_kurogane": {
-  "wav": "V1/speed_shop_kurogane_1.wav"
- },
- "speed_shop_veloce": {
-  "wav": "V1/speed_shop_veloce_2.wav"
- },
- "speed_shop_outlaws": {
-  "wav": "V1/speed_shop_outlaws_1.wav"
- },
- "shop_clerk_b": {
-  "wav": "V1/shop_clerk_b_1.wav"
- },
- "stop_pit_tarmac": {
-  "wav": "V1/stop_pit_tarmac_1.wav"
- },
- "stop_pit_foothill": {
-  "wav": "V1/stop_pit_foothill_2.wav"
- },
- "stop_pit_bluffs": {
-  "wav": "V1/stop_pit_bluffs_2.wav"
- },
- "stop_gas_dockside": {
-  "wav": "V1/stop_gas_dockside_1.wav"
- },
- "stop_gas_bridgeview": {
-  "wav": "V1/stop_gas_bridgeview_2.wav"
- },
- "stop_gas_northgate": {
-  "wav": "V1/stop_gas_northgate_2.wav"
- },
- "stop_gas_eastgate": {
-  "wav": "V1/stop_gas_eastgate_1.wav"
- },
- "stop_gas_lookout": {
-  "wav": "V1/stop_gas_lookout_1.wav"
- },
- "stop_wash_bayfront": {
-  "wav": "V1/stop_wash_bayfront_1.wav"
- },
- "stop_wash_parkway": {
-  "wav": "V1/stop_wash_parkway_2.wav"
- },
- "stop_wash_canyon": {
-  "wav": "V1/stop_wash_canyon_1.wav"
- },
- "stop_store_pawn": {
-  "wav": "V1/stop_store_pawn_1.wav"
- },
- "stop_store_surf": {
-  "wav": "V1/stop_store_surf_2.wav"
- },
- "stop_store_westgate": {
-  "wav": "V1/stop_store_westgate_2.wav"
- },
- "shop_mechanic_b": {
-  "wav": "V1/shop_mechanic_b_1.wav"
- },
- "shop_clerk": {
-  "wav": "V1/shop_clerk_1.wav"
- },
- "shop_diner": {
-  "wav": "V1/shop_diner_1.wav"
- },
- "shop_gun": {
-  "wav": "V1/shop_gun_2.wav"
- },
- "shop_gun_b": {
-  "wav": "V1/shop_gun_b_2.wav"
- },
- "boat_shop": {
-  "wav": "V2/boat_shop_2.wav"
- },
- "job_contact": {
-  "wav": "V1/job_contact_1.wav"
- }
+ "street_cop_1": {"wav": "V1/street_cop_1_1.wav", "text": "Pull over, hotshot! Your bumper's about to meet my pushbar!"},
+ "street_cop_2": {"wav": "V1/street_cop_2_1.wav", "text": "Pull over, hotshot! Your bumper's about to meet my pushbar!"},
+ "street_cop_3": {"wav": "V1/street_cop_3_2.wav", "text": "I've got the cross lane! Pinching them at the intersection!"},
+ "street_cop_4": {"wav": "V3/street_cop_4_1.wav", "text": "I've got the cross lane! Pinching them at the intersection!"},
+ "street_cop_5": {"wav": "V1/street_cop_5_1.wav", "text": "End of the line, speed racer. Enjoy the ride downtown."},
+ "street_cop_6": {"wav": "V1/street_cop_6_1.wav", "text": "End of the line, speed racer. Enjoy the ride downtown."},
+ "dispatcher_1": {"wav": "V1/dispatcher_1_2.wav", "text": "All units, suspect fleeing in Downtown. Light 'em up!"},
+ "dispatcher_2": {"wav": "V3/dispatcher_2_1.wav", "text": "All units, suspect fleeing in Downtown. Light 'em up!"},
+ "desk_sergeant": {"wav": "V1/desk_sergeant_2.wav", "text": "Pay up, and stay out of trouble. Don't make me see you back here tonight."},
+ "host_honey_b": {"wav": "V1/host_honey_b_2.wav", "text": "Mornin', baby! Honey B back on one oh seven nine. Y'all pour some coffee and ride with me."},
+ "host_zonk": {"wav": "kept/host_zonk_B.wav", "text": "Yo, wait, is my mic on? Bro, I can literally hear the color purple right now."},
+ "host_rex": {"wav": "V1/host_rex_1.wav", "text": "Wake up, sheep! I have the Harbor Freight documents right here, and the mayor is terrified!"},
+ "host_axel": {"wav": "V3/host_axel_1.wav", "text": "Crank it past eleven, maniacs! The only station loud enough to drown out a siren!"},
+ "host_boone": {"wav": "kept/host_boone_today.wav", "text": "Good country, cold coffee, and zero sympathy for speed traps."},
+ "host_paco": {"wav": "V3/host_paco_1.wav", "text": "Buenas noches, mi gente! From classic bachata to heavy bass, we are partying all over Neon City!"},
+ "host_judah": {"wav": "V1/host_judah_1.wav", "text": "Easy now, mi bredren. Turn down the stress, turn up the bassline."},
+ "shop_mechanic": {"wav": "V1/shop_mechanic_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "speed_shop_apex": {"wav": "V1/speed_shop_apex_2.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "speed_shop_kurogane": {"wav": "V1/speed_shop_kurogane_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "speed_shop_veloce": {"wav": "V1/speed_shop_veloce_2.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "speed_shop_outlaws": {"wav": "V1/speed_shop_outlaws_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "shop_clerk_b": {"wav": "V1/shop_clerk_b_1.wav", "text": "Okay, okay, take it, take it! Don't shoot! Just... just leave me alone."},
+ "stop_pit_tarmac": {"wav": "V1/stop_pit_tarmac_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "stop_pit_foothill": {"wav": "V1/stop_pit_foothill_2.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "stop_pit_bluffs": {"wav": "V1/stop_pit_bluffs_2.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "stop_gas_dockside": {"wav": "V1/stop_gas_dockside_1.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "stop_gas_bridgeview": {"wav": "V1/stop_gas_bridgeview_2.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "stop_gas_northgate": {"wav": "V1/stop_gas_northgate_2.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "stop_gas_eastgate": {"wav": "V1/stop_gas_eastgate_1.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "stop_gas_lookout": {"wav": "V1/stop_gas_lookout_1.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "stop_wash_bayfront": {"wav": "V1/stop_wash_bayfront_1.wav", "text": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."},
+ "stop_wash_parkway": {"wav": "V3/stop_wash_parkway_1.wav", "text": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."},
+ "stop_wash_canyon": {"wav": "V1/stop_wash_canyon_1.wav", "text": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."},
+ "stop_store_pawn": {"wav": "V1/stop_store_pawn_1.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "stop_store_surf": {"wav": "V1/stop_store_surf_2.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "stop_store_westgate": {"wav": "V1/stop_store_westgate_2.wav", "text": "Hey there. Find everything okay? Look all you want, uh, it's cash at the counter."},
+ "shop_mechanic_b": {"wav": "V1/shop_mechanic_b_1.wav", "text": "Hey. So, uh, what are we doing to her today? Go ahead and pull her onto the lift."},
+ "shop_clerk": {"wav": "V1/shop_clerk_1.wav", "text": "Okay, okay, take it, take it! Don't shoot! Just... just leave me alone."},
+ "shop_diner": {"wav": "V1/shop_diner_1.wav", "text": "Hi there. Coffee's fresh, I'll be right with you. Sit, uh, sit wherever you like."},
+ "shop_gun": {"wav": "V1/shop_gun_2.wav", "text": "Look all you want. Uh, just so you know, it's cash at the counter."},
+ "shop_gun_b": {"wav": "V3/shop_gun_b_1.wav", "text": "Look all you want. Uh, just so you know, it's cash at the counter."},
+ "boat_shop": {"wav": "V2/boat_shop_2.wav", "text": "Bait's fresh. Well. Bait's bait. What do you need the anchor for? No. Don't tell me. Your boat's got holes in it. Little round ones. Seventy-five bucks. Somebody was in here asking about you. I sold him a hat."},
+ "job_contact": {"wav": "V1/job_contact_1.wav", "text": "Get it there in one piece. Cops are watching this one."},
+ "job_contact_man": {"wav": "V3/job_contact_man_1.wav", "text": "Get it there in one piece. Cops are watching this one."}
 }

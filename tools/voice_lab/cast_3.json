@@ -1,0 +1,44 @@
+[
+ {
+  "id": "street_cop_4",
+  "who": "Street cop 4 (man), second-car line, radio",
+  "voice": "Grown man about 35, low chest voice, clearly male, broad Australian accent. Relaxed, dry, a smile in it, not shouting. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "I've got the cross lane! Pinching them at the intersection!"
+ },
+ {
+  "id": "dispatcher_2",
+  "who": "Dispatcher 2 (man), police radio",
+  "voice": "Grown man about 45, deep steady baritone, clearly male, soft Dublin Irish accent. Calm and quick, words clipped short. A real working police officer recorded on duty, not an actor and not a cartoon: natural uneven pace, breaths between phrases. Clean close recording, no radio effect.",
+  "line": "All units, suspect fleeing in Downtown. Light 'em up!"
+ },
+ {
+  "id": "host_axel",
+  "who": "Axel Vance",
+  "voice": "Man about 50, very low, rough gravel bass voice, clearly male. Slow growl close to the microphone, grinning, never shouts. Rock radio host.",
+  "line": "Crank it past eleven, maniacs! The only station loud enough to drown out a siren!"
+ },
+ {
+  "id": "host_paco",
+  "who": "Don Paco",
+  "voice": "Man about 60, big warm low baritone, clearly male, Dominican accent in English. Jolly and unhurried, chuckles, never shouts. Party radio host.",
+  "line": "Buenas noches, mi gente! From classic bachata to heavy bass, we are partying all over Neon City!"
+ },
+ {
+  "id": "stop_wash_parkway",
+  "who": "Parkway Foam & Shine, attendant",
+  "voice": "Ordinary woman around fifty, low, warm, slightly hoarse voice, light Puerto Rican accent. Motherly and practical. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Yeah, pull straight in. Nice and slow, and she'll be good as new on the other side."
+ },
+ {
+  "id": "shop_gun_b",
+  "who": "Gun store clerk, second choice",
+  "voice": "Ordinary woman in her forties, dry, flat, low voice, New York accent. Short sentences, unimpressed. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Look all you want. Uh, just so you know, it's cash at the counter."
+ },
+ {
+  "id": "job_contact_man",
+  "who": "Cargo contact",
+  "voice": "Man about 35, low, rough, hushed voice, clearly male, Miami Cuban accent. Speaks close and fast, looking over his shoulder, impatient. Recorded like a real conversation at work, not a performance: natural uneven pace, small breaths and hesitations, no announcer tone, no character voice.",
+  "line": "Get it there in one piece. Cops are watching this one."
+ }
+]

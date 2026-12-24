@@ -124,6 +124,12 @@ static func walker(person: Node3D) -> String:
 	return id if PeopleCast.WHO.get(id, {}).get("walks", false) else ""
 
 
+## Two people hand out the cargo jobs, a woman and a man: each has a voice of their own.
+static func contact(person: Node3D) -> String:
+	var who: Dictionary = PeopleCast.WHO.get(str(person.get("model_kind")), {})
+	return "job_contact" if who.get("woman", true) else "job_contact_man"
+
+
 static func staff(person: Node3D) -> String:
 	if not is_instance_valid(person):
 		return ""
@@ -132,7 +138,7 @@ static func staff(person: Node3D) -> String:
 		"desk_sergeant", "precinct_desk":
 			return PeopleCast.SERGEANT
 		"cargo_contact", "cargo_receiver":
-			return "job_contact"
+			return contact(person)
 	var id := str(profile["shop_id"])
 	return SHOPS.get(id, id) if PeopleCast.SHOPS.has(id) or id.begins_with("stop_wash_") else ""
 
