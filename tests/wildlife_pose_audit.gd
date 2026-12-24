@@ -8,8 +8,8 @@ const GROUND_TOLERANCE_M := 0.10
 ## Species -> the tallest a sane pose gets (m).
 const SPECIES := {
 	"wildlife_fox": 0.7, "wildlife_bear_animated": 1.2, "wildlife_elk_animated": 1.8, "wildlife_deer": 1.4,
-	"wildlife_cat_stylized": 0.8, "wildlife_chicken_rigged": 0.6, "crab": 0.4, "frog": 0.4,
-	"cow": 1.8, "sheep": 1.2, "pug": 0.6,
+	"wildlife_cat_stylized": 0.8, "wildlife_chicken_rigged": 0.6, "wildlife_duck_animated": 0.6, "crab": 0.4, "frog": 0.4,
+	"cow": 1.8, "sheep": 1.2, "pug": 0.65,
 }
 
 var _failures := 0

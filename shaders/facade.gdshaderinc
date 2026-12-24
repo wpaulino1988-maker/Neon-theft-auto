@@ -31,6 +31,10 @@ uniform sampler2D shop_letters : FACADE_FILTER, repeat_disable; // only the name
 uniform vec4 deco_accent[6];
 uniform vec4 deco_neon[4];
 uniform vec4 palm_shutter[4];
+uniform vec4 havana_wood[4];
+uniform vec4 ranch_door[4];
+uniform bool has_wall_art = false;
+uniform sampler2D wall_art : source_color, FACADE_FILTER, repeat_disable; // tools/signs/make_wall_art.py
 
 const int KIND_DECO = 5; // DistrictLook
 const int KIND_PALM = 6;
@@ -39,6 +43,10 @@ const int KIND_LIMESTONE = 8;
 const int KIND_IRON = 9;
 const int KIND_TENEMENT = 10;
 const int KIND_TRIM = 11;
+const int KIND_LOFT = 12;
+const int KIND_HAVANA = 13;
+const int KIND_WAREHOUSE = 14;
+const int KIND_RANCH = 15;
 
 varying flat vec3 v_size;
 varying flat vec3 v_side;
@@ -102,7 +110,7 @@ Skin wall(vec2 p, vec2 dx, vec2 dy, int kind, vec3 colour, float seed, float up)
 		vec3 t = vec3(1.0);
 		vec3 b = vec3(0.5, 0.5, 1.0);
 		// 0 stone, 1 brick, 2 plaster, 3 sheet metal, 4 paint
-		int pic = kind < 4 ? kind : (kind == KIND_TENEMENT ? 1 : (kind == KIND_DECO || kind == KIND_PALM ? 2 : (kind == KIND_IRON ? 4 : 0)));
+		int pic = kind < 4 ? kind : (kind == KIND_TENEMENT || kind == KIND_LOFT || kind == KIND_WAREHOUSE ? 1 : (kind == KIND_DECO || kind == KIND_PALM || kind == KIND_HAVANA || kind == KIND_RANCH ? 2 : (kind == KIND_IRON ? 4 : 0)));
 		if (pic == 0) { t = textureGrad(wall_concrete, uv, gx, gy).rgb; }
 		else if (pic == 1) { t = textureGrad(wall_brick, uv, gx, gy).rgb; }
 		else if (pic == 2) { t = textureGrad(wall_stucco, uv, gx, gy).rgb; }
@@ -119,7 +127,7 @@ Skin wall(vec2 p, vec2 dx, vec2 dy, int kind, vec3 colour, float seed, float up)
 	k.a *= mix(0.84, 1.08, blotch(p * vec2(0.22, 0.16) + seed) * 0.6 + blotch(p * vec2(0.9, 0.5) + seed) * 0.4);
 	k.a *= mix(1.0 - 0.32 * blotch(vec2(p.x * 5.0, p.y * 0.35)), 1.0, clamp(up / 2.2, 0.0, 1.0));
 	// Rain leaves thin runs under the roof edge and splashes dirt on the foot of the wall. The coast keeps its walls clean.
-	float clean = kind == KIND_DECO || kind == KIND_PALM ? 0.3 : (kind == KIND_TRIM ? 0.0 : 1.0);
+	float clean = kind == KIND_DECO || kind == KIND_PALM || kind == KIND_HAVANA || kind == KIND_RANCH ? 0.3 : (kind == KIND_TRIM ? 0.0 : 1.0);
 	float run = smoothstep(0.52, 0.80, blotch(vec2(p.x * 3.4 + seed, p.y * 0.10))) * (1.0 - smoothstep(0.8, 5.5, up));
 	float splash = (1.0 - smoothstep(0.0, 0.95, p.y + 0.35 * blotch(vec2(p.x * 1.7 + seed, 3.0)))) * step(-0.5, p.y);
 	k.a *= (1.0 - 0.30 * clean * run) * mix(vec3(1.0), vec3(0.70, 0.66, 0.60), clean * splash);
@@ -353,6 +361,7 @@ vec4 display(vec2 q, int goods, float r, float fw) {
 #include "res://shaders/facade_street.gdshaderinc"
 #include "res://shaders/facade_city.gdshaderinc"
 #include "res://shaders/facade_coast.gdshaderinc"
+#include "res://shaders/facade_rest.gdshaderinc"
 
 // Sheet-metal sheds: roller doors with a yellow edge, a strip of windows under the roof.
 void shed(inout Skin k, vec2 p, vec2 dx, vec2 dy, vec2 slope, vec2 fw, float W, float H, vec3 colour, int seed, int face) {
@@ -436,11 +445,21 @@ void fragment() {
 			k = wall(p, dx, dy, kind, colour, 7.0, 99.0);
 		} else if (kind == 3) {
 			shed(k, p, dx, dy, slope, fw, W, H, colour, seed, face);
+		} else if (kind == KIND_LOFT && (face >> 1) != ((seed & 3) >> 1)) {
+			mural_wall(k, p, dx, dy, fw, W, H, colour, seed, face);
 		} else if (shops && p.y < base) {
 			if (kind == KIND_DECO) { deco_level(k, p, dx, dy, slope, fw, W, colour, seed, face, far); }
 			else if (kind == KIND_PALM) { arcade_level(k, p, dx, dy, slope, fw, W, colour, seed, face, far); }
 			else if (kind == KIND_PODIUM || kind == KIND_LIMESTONE) { grand_level(k, p, dx, dy, slope, fw, W, kind, colour, seed, face, far); }
 			else { street_level(k, p, dx, dy, slope, fw, W, kind, colour, seed, face, far); }
+		} else if (kind == KIND_LOFT) {
+			loft_floors(k, p, dx, dy, slope, fw, W, H, base, colour, seed);
+		} else if (kind == KIND_HAVANA) {
+			havana_floors(k, p, dx, dy, slope, fw, W, H, base, colour, seed, face);
+		} else if (kind == KIND_WAREHOUSE) {
+			warehouse(k, p, dx, dy, slope, fw, W, H, colour, seed, face);
+		} else if (kind == KIND_RANCH) {
+			ranch(k, p, dx, dy, slope, fw, W, H, colour, seed, face);
 		} else if (kind == KIND_LIMESTONE) {
 			limestone_floors(k, p, dx, dy, slope, fw, W, H, base, colour, seed);
 		} else if (kind == KIND_IRON) {

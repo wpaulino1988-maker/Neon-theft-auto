@@ -39,7 +39,7 @@ class Piece:
     def uv(self, band, u, v):
         y0, h, d = skin.BANDS[band]
         pad = 5.0
-        return (u * d / skin.SIZE, 1.0 - (y0 + pad + v * (h - 2 * pad)) / skin.SIZE)
+        return (u * d / skin.SIZE, 1.0 - (y0 + pad + v * (h - 2 * pad)) / skin.HIGH)
 
     def face(self, pts, uvs, normals=None):
         pts = [V(p) for p in pts]
@@ -909,12 +909,15 @@ _SLOPE = math.hypot(RUN, RISE)
 _COURSES = 6  # bands of four rows of tiles
 
 
+_TILES = "clay"  # the band the roof pieces take their tiles from
+
+
 def _tile_strip(p, a, b, c, d, t0, t1):
     """a-b eave side, d-c ridge side; t0, t1 = where the strip starts and ends up the slope (0 to 1)."""
-    y0, h, dens = skin.BANDS["clay"]
+    y0, h, dens = skin.BANDS[_TILES]
 
     def uv(q, v):
-        return (q * dens / skin.SIZE, 1.0 - (y0 + 2 + v * (h - 4)) / skin.SIZE)
+        return (q * dens / skin.SIZE, 1.0 - (y0 + 2 + v * (h - 4)) / skin.HIGH)
     p.face([a[0], b[0], c[0], d[0]] if (c[0] - d[0]).length > 1e-6 else [a[0], b[0], c[0]],
            [uv(a[1], 1.0), uv(b[1], 1.0), uv(c[1], 0.0), uv(d[1], 0.0)][:4 if (c[0] - d[0]).length > 1e-6 else 3])
 
@@ -929,9 +932,9 @@ def _tile_ends(p, a, b, out):
         r = step.length * 0.36
         s = step.normalized()
         ring = [m - s * r, m - s * r * 0.62 + up * r * 0.78, m + s * r * 0.62 + up * r * 0.78, m + s * r]
-        p.face([ring[0], ring[3], ring[2], ring[1]], [p.uv("clay", 0.1, 0.05), p.uv("clay", 0.2, 0.05), p.uv("clay", 0.2, 0.02), p.uv("clay", 0.1, 0.02)])
+        p.face([ring[0], ring[3], ring[2], ring[1]], [p.uv(_TILES, 0.1, 0.05), p.uv(_TILES, 0.2, 0.05), p.uv(_TILES, 0.2, 0.02), p.uv(_TILES, 0.1, 0.02)])
         back = -out * 0.30 + up * 0.13
-        p.quad(ring[1], ring[2], ring[2] + back, ring[1] + back, "clay", v0=0.14, v1=0.22, u0=0.09)
+        p.quad(ring[1], ring[2], ring[2] + back, ring[1] + back, _TILES, v0=0.14, v1=0.22, u0=0.09)
 
 
 def clay_roof_corner():
@@ -950,7 +953,7 @@ def clay_roof_corner():
         _tile_strip(p, (a, -a.z), (b, -b.z), (c, -c.z), (d, -d.z), t0, t1)
     _tile_ends(p, V((-RUN, 0, 0)), V((0, 0, 0)), V((0, 0, 1)))
     _tile_ends(p, V((0, 0, 0)), V((0, 0, -RUN)), V((1, 0, 0)))
-    p.bar(V((0.02, 0.06, 0.02)), top + V((0, 0.08, 0)), 0.30, "clay", sides=6)
+    p.bar(V((0.02, 0.06, 0.02)), top + V((0, 0.08, 0)), 0.30, _TILES, sides=6)
     _eave(p, -RUN, 0.0, corner=True)
     return p
 
@@ -984,7 +987,7 @@ def clay_roof_mid():
         q = [V((-0.5, RISE * t0, -RUN * t0)), V((0.5, RISE * t0, -RUN * t0)), V((0.5, RISE * t1, -RUN * t1)), V((-0.5, RISE * t1, -RUN * t1))]
         _tile_strip(p, (q[0], 0.0), (q[1], 1.0), (q[2], 1.0), (q[3], 0.0), t0, t1)
     _tile_ends(p, V((-0.5, 0, 0)), V((0.5, 0, 0)), V((0, 0, 1)))
-    p.bar(V((-0.5, RISE + 0.03, -RUN)), V((0.5, RISE + 0.03, -RUN)), 0.32, "clay", sides=6)
+    p.bar(V((-0.5, RISE + 0.03, -RUN)), V((0.5, RISE + 0.03, -RUN)), 0.32, _TILES, sides=6)
     _eave(p, -0.5, 0.5)
     return p
 
@@ -1151,8 +1154,322 @@ def chimney():
     return p
 
 
+# ------------------------------------------------------------------ Neon strip, Old Town, Harbor, Suburbs
+
+def sign_panel():
+    """A flat upright sign in a deep steel box on the front of a tower, 0.8 by 6.4 m. y = 0 is its lower edge."""
+    p = Piece("sign_panel", 110, wall=True)
+    z, h = 0.42, 6.46
+    p.box((-0.44, -0.06, 0.10), (0.44, h, z - 0.05), "steel", skip="nf")
+    p.tint = 1.0
+    for lo, hi in (((-0.44, -0.06), (-0.40, h)), ((0.40, -0.06), (0.44, h)), ((-0.40, -0.06), (0.40, 0.0)), ((-0.40, 6.40), (0.40, h))):
+        p.box((lo[0], lo[1], z - 0.05), (hi[0], hi[1], z + 0.02), "paint", skip="f")
+    _sign_face(p, -0.40, 0.40, 0.0, 6.4, z=z)
+    p.tint = 0.0
+    for y in (0.7, 3.2, 5.7):
+        p.bar((-0.30, y, 0.0), (-0.30, y, 0.12), 0.08, "iron")
+        p.bar((0.30, y, 0.0), (0.30, y, 0.12), 0.08, "iron")
+    return p
+
+
+def wood_balcony():
+    """One window's length (2.9 m) of a wooden balcony: joists, turned rails, posts and a tiled lean-to.
+    Its floor is at y = 0; pieces side by side make one long balcony."""
+    p = Piece("wood_balcony", 640, wall=True)
+    w, d, h = 1.45, 1.15, 2.55
+    p.tint = 1.0
+    p.box((-w, -0.09, 0.0), (w, 0.0, d), "paint", skip="flr")
+    for x in (-1.09, -0.36, 0.36, 1.09):  # joists with a curved end
+        p.box((x - 0.055, -0.27, 0.0), (x + 0.055, -0.09, d - 0.12), "paint", skip="tf")
+    for x in (-w, 0.0):  # posts, the next piece brings the last one
+        p.box((x - 0.05, 0.0, d - 0.12), (x + 0.05, h, d - 0.02), "paint", skip="tb")
+        for s in (-1, 1):
+            q = w if x == -w and s < 0 else x
+            p.bar((q + s * 0.03, h - 0.42, d - 0.07), (q + s * 0.40, h - 0.06, d - 0.07), 0.05, "paint", h=0.07)
+    for y, t in ((0.95, 0.09), (0.12, 0.06)):
+        p.box((-w, y - t / 2, d - 0.11), (w, y + t / 2, d - 0.03), "paint", skip="lrf")
+    n = 14
+    for i in range(n):  # turned balusters
+        x = -w + (i + 0.5) * 2 * w / n
+        p.lathe([(0.022, 0.15), (0.042, 0.36), (0.018, 0.52), (0.034, 0.74), (0.020, 0.91)], 4, "paint", centre=(x, 0, d - 0.07), v=[0.5, 0.45, 0.4, 0.35, 0.3])
+    p.box((-w, h - 0.02, d - 0.13), (w, h + 0.12, d - 0.01), "paint", skip="lr")
+    p.quad((-w, h + 0.02, 0.0), (w, h + 0.02, 0.0), (w, h + 0.02, d), (-w, h + 0.02, d), "paint")
+    p.tint = 0.0
+    a = [V((-w, h + 0.10, d + 0.16)), V((w, h + 0.10, d + 0.16)), V((w, h + 0.55, 0.0)), V((-w, h + 0.55, 0.0))]
+    _tile_strip(p, (a[0], 0.0), (a[1], 3.0), (a[2], 3.0), (a[3], 0.0), 0, 0)
+    _tile_ends(p, a[0], a[1], V((0, 0, 1)))
+    return p
+
+
+def balcony_end():
+    """The side rail and last post of a wooden balcony. x = 0 is the balcony's end."""
+    p = Piece("balcony_end", 210, wall=True)
+    d, h = 1.15, 2.55
+    p.tint = 1.0
+    p.box((-0.05, 0.0, d - 0.12), (0.05, h, d - 0.02), "paint", skip="tb")
+    p.box((-0.04, -0.27, 0.0), (0.04, 0.0, d), "paint", skip="f")
+    for y, t in ((0.95, 0.09), (0.12, 0.06)):
+        p.box((-0.04, y - t / 2, 0.0), (0.04, y + t / 2, d - 0.1), "paint", skip="fn")
+    for i in range(5):
+        p.lathe([(0.022, 0.15), (0.042, 0.36), (0.018, 0.52), (0.034, 0.74), (0.020, 0.91)], 4, "paint", centre=(0, 0, 0.14 + i * 0.2), v=[0.5, 0.45, 0.4, 0.35, 0.3])
+    for s in (-1, 1):  # the triangle under the tiles
+        q = [V((s * 0.03, h - 0.02, d)), V((s * 0.03, h - 0.02, 0.0)), V((s * 0.03, h + 0.52, 0.0)), V((s * 0.03, h + 0.12, d))]
+        p.face(q if s > 0 else q[::-1], [p.uv("paint", 0, .9), p.uv("paint", 1, .9), p.uv("paint", 1, .2), p.uv("paint", 0, .7)][::s])
+    return p
+
+
+def dock_canopy():
+    """Rusty corrugated roof over a loading door, 4 m wide, hung on two rods. y = 0 is its back edge."""
+    p = Piece("dock_canopy", 90, wall=True)
+    w, d = 2.0, 2.1
+    a = [V((-w, -0.38, d)), V((w, -0.38, d)), V((w, 0.0, 0.0)), V((-w, 0.0, 0.0))]
+    p.tint = 1.0
+    p.quad(*a, "roller", v0=0.0, v1=1.0, turn=False)
+    p.quad(a[1] - V((0, 0.03, 0)), a[0] - V((0, 0.03, 0)), a[3] - V((0, 0.03, 0)), a[2] - V((0, 0.03, 0)), "roller", v0=0.0, v1=1.0)
+    p.tint = 0.0
+    p.box((-w, -0.52, d - 0.06), (w, -0.38, d), "iron")
+    for x in (-w + 0.05, w - 0.05):
+        p.bar((x, -0.10, 0.0), (x, -0.46, d - 0.05), 0.07, "iron", h=0.10)
+        p.bar((x, 1.15, 0.0), (x, -0.40, d - 0.25), 0.035, "iron", sides=3)
+        p.box((x - 0.10, 1.02, 0.0), (x + 0.10, 1.28, 0.03), "iron", skip="f")
+    return p
+
+
+def roof_monitor():
+    """A saw-tooth skylight for a warehouse roof, 4 by 3 m: glass to one side, tin down the other."""
+    p = Piece("roof_monitor", 90, ground=0.0)
+    w, z0, z1, h = 2.0, 1.45, -1.55, 1.75
+    p.quad((-w, 0.0, z0), (w, 0.0, z0), (w, 0.35, z0), (-w, 0.35, z0), "steel")
+    p.glow = 0.35
+    p.quad((-w, 0.35, z0), (w, 0.35, z0), (w, h, z0 - 0.35), (-w, h, z0 - 0.35), "glassbrick")
+    p.glow = 0.0
+    p.tint = 1.0
+    p.quad((w, 0.05, z1), (-w, 0.05, z1), (-w, h + 0.03, z0 - 0.33), (w, h + 0.03, z0 - 0.33), "roller", v0=0.0, v1=1.0)
+    p.tint = 0.0
+    for s in (-1, 1):
+        q = [V((s * w, 0.0, z0)), V((s * w, 0.0, z1)), V((s * w, h, z0 - 0.35)), V((s * w, 0.35, z0))]
+        p.face(q if s > 0 else q[::-1], [p.uv("steel", 0, .9), p.uv("steel", 3, .9), p.uv("steel", 1, .1), p.uv("steel", 0, .7)][::s])
+    for i in range(5):
+        x = -w + 0.04 + i * (2 * w - 0.08) / 4
+        p.bar((x, 0.35, z0 + 0.03), (x, h, z0 - 0.32), 0.06, "iron")
+    p.box((-w - 0.06, h - 0.04, z0 - 0.42), (w + 0.06, h + 0.08, z0 - 0.26), "steel", skip="b")
+    return p
+
+
+def _in_cement(make, name):
+    def piece():
+        global _TILES
+        _TILES = "cement"
+        try:
+            p = make()
+        finally:
+            _TILES = "clay"
+        p.name = name
+        return p
+    return piece
+
+
+cement_roof_corner = _in_cement(clay_roof_corner, "cement_roof_corner")
+cement_roof_mid = _in_cement(clay_roof_mid, "cement_roof_mid")
+
+
+def carport():
+    """A flat roof on thin steel posts beside the house, 5.6 m long and 3.1 m out, a screen of pierced
+    blocks at its far end. x runs along the wall."""
+    p = Piece("carport", 260, wall=True, ground=0.0)
+    w, d, h = 2.8, 3.1, 2.45
+    p.tint = 1.0
+    p.box((-w, h, 0.0), (w, h + 0.24, d), "paint", skip="fb")
+    p.quad((-w, h, 0.0), (w, h, 0.0), (w, h, d), (-w, h, d), "stucco")
+    p.tint = 0.0
+    p.box((-w - 0.02, h + 0.22, -0.0), (w + 0.02, h + 0.27, d + 0.02), "stone", skip="f")
+    for x in (-w + 0.35, 0.0, w - 0.35):
+        for s in (-0.07, 0.07):  # pairs of posts with a zigzag between them
+            p.bar((x + s, 0.0, d - 0.18), (x + s, h, d - 0.18), 0.035, "iron")
+        for i in range(6):
+            y0, s = 0.1 + i * 0.38, -1 if i % 2 else 1
+            p.bar((x - 0.07 * s, y0, d - 0.18), (x + 0.07 * s, y0 + 0.38, d - 0.18), 0.022, "iron", sides=3)
+    p.tint = 1.0
+    for r in range(2):  # two bands of blocks
+        y0, y1 = r * 0.8, r * 0.8 + 0.8
+        for x, s in ((-w + 0.10, -1), (-w + 0.28, 1)):
+            q = [(x, y0, 0.0), (x, y0, 2.4), (x, y1, 2.4), (x, y1, 0.0)]
+            p.quad(*(q if s < 0 else [q[1], q[0], q[3], q[2]]), "breeze", v0=0.0, v1=1.0, u0=0.0)
+    p.box((-w + 0.08, 1.6, 0.0), (-w + 0.30, 1.68, 2.42), "stucco", skip="f")
+    p.quad((-w + 0.10, 0.0, 2.4), (-w + 0.28, 0.0, 2.4), (-w + 0.28, 1.6, 2.4), (-w + 0.10, 1.6, 2.4), "stucco")
+    p.tint = 0.0
+    p.quad((-w, 0.03, d), (w, 0.03, d), (w, 0.03, 0.0), (-w, 0.03, 0.0), "terrazzo")
+    return p
+
+
+def breeze_screen():
+    """A free-standing screen of pierced blocks beside the front door, 2 m wide, 2.4 m high, square to the wall."""
+    p = Piece("breeze_screen", 60, wall=True, ground=0.0)
+    p.tint = 1.0
+    for r in range(3):
+        y0, y1 = r * 0.8, r * 0.8 + 0.8
+        for x, s in ((-0.09, -1), (0.09, 1)):
+            q = [(x, y0, 0.0), (x, y0, 1.6), (x, y1, 1.6), (x, y1, 0.0)]
+            p.quad(*(q if s < 0 else [q[1], q[0], q[3], q[2]]), "breeze", v0=0.0, v1=1.0, u0=0.0)
+    p.quad((-0.09, 0.0, 1.6), (0.09, 0.0, 1.6), (0.09, 2.4, 1.6), (-0.09, 2.4, 1.6), "stucco")
+    p.box((-0.12, 2.4, 0.0), (0.12, 2.48, 1.64), "stucco", skip="f")
+    return p
+
+
+# ------------------------------------------------------------------ the old Florida roadside
+
+def zigzag_roof():
+    """One fold (3.35 m wide, 10.7 m deep) of a folded roof of the 1950s. y = 0 is the wall's top, z = 0 its front edge."""
+    p = Piece("zigzag_roof", 60, ground=-0.3)
+    w, h, z1, t = 3.35 / 2, 1.70, -10.7, 0.13
+    p.tint = 1.0
+    prof = [(-w, 0.0), (0.0, h), (w, 0.0)]
+    for (x0, y0), (x1, y1) in zip(prof, prof[1:]):
+        p.quad((x0, y0 + t, 0.0), (x1, y1 + t, 0.0), (x1, y1 + t, z1), (x0, y0 + t, z1), "stucco")
+        p.quad((x0, y0, 0.0), (x1, y1, 0.0), (x1, y1 + t, 0.0), (x0, y0 + t, 0.0), "paint")
+        p.quad((x1, y1, z1), (x0, y0, z1), (x0, y0 + t, z1), (x1, y1 + t, z1), "paint")
+        p.quad((x1, y1, 0.0), (x0, y0, 0.0), (x0, y0, z1), (x1, y1, z1), "stucco")
+    p.tint = 0.0
+    for z, s in ((-0.45, 1), (z1 + 0.45, -1)):  # glass under each fold
+        q = [V((-w, 0.0, z)), V((w, 0.0, z)), V((0.0, h, z))]
+        p.glow = 0.3
+        p.face(q if s > 0 else [q[1], q[0], q[2]], [p.uv("glassbrick", 0, .95), p.uv("glassbrick", 3.3, .95), p.uv("glassbrick", 1.6, .1)])
+        p.glow = 0.0
+    return p
+
+
+def sign_post():
+    """Two steel posts on a stone foot for a motel sign, 7 m high. The sign's lower edge is at y = 3.2."""
+    p = Piece("sign_post", 80, ground=0.0)
+    for x in (-0.62, 0.62):
+        p.bar((x, 0.0, 0.0), (x, 7.0, 0.0), 0.17, "steel")
+        p.box((x - 0.13, 6.98, -0.13), (x + 0.13, 7.10, 0.13), "steel", skip="b")
+    for y in (3.35, 5.0, 6.6):
+        p.bar((-0.62, y, 0.0), (0.62, y, 0.0), 0.10, "steel")
+    p.box((-1.0, 0.0, -0.40), (1.0, 0.55, 0.40), "stone", skip="b")
+    return p
+
+
+def sign_arm():
+    """A steel arm 1 m long that holds a sign out from the wall, with its plate."""
+    p = Piece("sign_arm", 24, wall=True)
+    p.bar((0, 0, 0), (0, 0, 1.0), 0.07, "iron", h=0.11, ends=True)
+    p.box((-0.12, -0.16, 0.0), (0.12, 0.16, 0.03), "iron", skip="f")
+    return p
+
+
+def moving_sign():
+    """A flat lit sign 1 m wide and 1 m high (CityBits stretches it): the picture in front (B = 1), two dark
+    layers behind it for its thickness. x = 0 is its middle, y = 0 its lower edge, seen from +z only."""
+    p = Piece("moving_sign", 8)
+    for z, glow in ((0.10, 1.0), (0.05, 0.0), (0.0, 0.0)):
+        p.glow = glow
+        p.face([(-0.5, 0.0, z), (0.5, 0.0, z), (0.5, 1.0, z), (-0.5, 1.0, z)], [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+    p.glow = 0.0
+    return p
+
+
+def bait_shack():
+    """A bait shop of faded boards, 5 m wide, 3.6 m high to the eave, 5.5 m deep, tin roof, a hatch over
+    the counter. Its floor is at y = 0, its middle at 0,0; the counter looks along +z."""
+    p = Piece("bait_shack", 900, ground=0.0)
+    w, d, h, top = 2.5, 2.75, 2.75, 3.95
+
+    def boards(a, b, y0, y1a, y1b):
+        """Upright boards from a to b, each its own shade and a little askew."""
+        a, b = V((a[0], 0, a[1])), V((b[0], 0, b[1]))
+        n = max(1, round((b - a).length / 0.27))
+        out = (b - a).normalized().cross(V((0, 1, 0)))
+        for i in range(n):
+            u, v = a.lerp(b, i / n), a.lerp(b, (i + 0.93) / n)
+            k = 0.012 + 0.022 * ((i * 7 + int(a.x * 3 + a.z * 5)) % 3)
+            ya, yb = y1a + (y1b - y1a) * i / n, y1a + (y1b - y1a) * (i + 1) / n
+            o = out * k
+            up = V((0, 1, 0))
+            p.tint = 1.0 if (i * 5 + int(b.x)) % 9 else 0.0
+            p.quad(u + o + up * y0, v + o + up * y0, v + o + up * yb, u + o + up * ya, "paint" if p.tint else "staves", turn=True)
+    # walls: the front has the counter's opening, the back a door
+    boards((-w, d), (-1.7, d), 0, h, h)
+    boards((1.7, d), (w, d), 0, h, h)
+    boards((-1.7, d), (1.7, d), 0, 1.05, 1.05)
+    boards((-1.7, d), (1.7, d), 2.35, h, h)
+    boards((w, d), (w, 0), 0, h, top)
+    boards((w, 0), (w, -d), 0, top, h)
+    boards((-w, -d), (-w, 0), 0, h, top)
+    boards((-w, 0), (-w, d), 0, top, h)
+    boards((w, -d), (-w, -d), 0, h, h)
+    p.tint = 0.0
+    for a, b in (((-w, -d), (w, -d)), ((-w, d), (w, d)), ((-w, -d), (-w, d)), ((w, -d), (w, d))):  # dark behind the gaps
+        n = V((b[1] - a[1], 0, a[0] - b[0])).normalized()
+        if n.dot(V((a[0] + b[0], 0, a[1] + b[1]))) < 0:
+            a, b = b, a
+        if a[1] == d and b[1] == d:
+            for x0, x1, y0, y1 in ((-w, -1.7, 0, h), (1.7, w, 0, h), (-1.7, 1.7, 0, 1.05), (-1.7, 1.7, 2.35, h)):
+                p.quad((x0, y0, d), (x1, y0, d), (x1, y1, d), (x0, y1, d), "staves", v0=0.1, v1=0.2)
+        else:
+            p.quad((a[0], 0, a[1]), (b[0], 0, b[1]), (b[0], h, b[1]), (a[0], h, a[1]), "staves", v0=0.1, v1=0.2)
+    # inside: back wall, shelves with tins, a lamp
+    p.glow = 0.45  # lit by its lamp at night
+    p.quad((-1.7, 1.05, d - 1.5), (1.7, 1.05, d - 1.5), (1.7, 2.35, d - 1.5), (-1.7, 2.35, d - 1.5), "staves", v0=0.3, v1=0.7)
+    p.quad((-1.7, 1.05, d), (1.7, 1.05, d), (1.7, 1.05, d - 1.5), (-1.7, 1.05, d - 1.5), "staves")
+    for x, s in ((-1.7, 1), (1.7, -1)):
+        q = [(x, 1.05, d), (x, 1.05, d - 1.5), (x, 2.35, d - 1.5), (x, 2.35, d)]
+        p.quad(*(q if s > 0 else [q[1], q[0], q[3], q[2]]), "staves", v0=0.3, v1=0.7)
+    p.box((-1.6, 1.62, d - 1.48), (1.6, 1.66, d - 1.18), "staves", skip="f")
+    p.glow = 0.2
+    for i in range(11):
+        x = -1.45 + i * 0.29
+        p.lathe([(0.07, 0.0), (0.07, 0.20), (0.0, 0.20)], 6, ("copper", "steel", "clay")[i % 3], centre=(x, 1.66, d - 1.33))
+    p.glow = 1.0
+    p.lathe([(0.0, 0.0), (0.07, 0.05), (0.0, 0.14)], 5, "stucco", centre=(0, 2.12, d - 0.7))
+    p.glow = 0.0
+    p.box((-1.85, 1.02, d), (1.85, 1.09, d + 0.42), "staves", skip="f")  # the counter
+    for x in (-1.4, 1.4):
+        p.bar((x, 0.62, d), (x, 1.02, d + 0.34), 0.06, "staves")
+    # the hatch, held up by two sticks
+    p.tint = 1.0
+    a = [V((-1.72, 2.36, d + 0.05)), V((1.72, 2.36, d + 0.05))]
+    up, out = 0.28, 1.12
+    q = [a[0] + V((0, up, out)), a[1] + V((0, up, out)), a[1], a[0]]
+    p.quad(*q, "paint")
+    p.quad(*[v - V((0, 0.05, 0)) for v in (q[1], q[0], q[3], q[2])], "paint")
+    p.quad(q[0] - V((0, 0.05, 0)), q[1] - V((0, 0.05, 0)), q[1], q[0], "paint")
+    p.tint = 0.0
+    for x in (-1.6, 1.6):
+        p.bar((x, 1.3, d + 0.03), (x, 2.36 + up * 0.9, d + 1.02), 0.045, "staves")
+    # corner posts, tin roof in two slopes with a rusty ridge
+    for x in (-w, w):
+        for z in (-d, d):
+            p.box((x - 0.07, 0, z - 0.07), (x + 0.07, h, z + 0.07), "staves", skip="tb")
+    e, over = 0.40, 0.35
+    slope = (top - h) / d
+    p.tint = 0.55
+    for s in (1, -1):
+        q = [V((-s * (w + over), h - slope * e + 0.10, s * (d + e))), V((s * (w + over), h - slope * e + 0.10, s * (d + e))), V((s * (w + over), top + 0.10, 0.0)), V((-s * (w + over), top + 0.10, 0.0))]
+        for i in range(5):  # sheets, each lapping over the last
+            t0, t1 = i / 5, (i + 1) / 5
+            l = V((0, 0.012 * (i % 2), 0))
+            p.quad(q[0].lerp(q[1], t0) + l, q[0].lerp(q[1], t1) + l, q[3].lerp(q[2], t1) + l, q[3].lerp(q[2], t0) + l, "roller", v0=0.0, v1=1.0, turn=True)
+        b = [v - V((0, 0.05, 0)) for v in q]
+        p.quad(b[1], b[0], b[3], b[2], "staves", v0=0.2, v1=0.9)
+    p.tint = 0.0
+    p.bar((-w - over, top + 0.12, 0), (w + over, top + 0.12, 0), 0.26, "copper", h=0.05)
+    for z in (-d - e, d + e):
+        p.box((-w - over, h - slope * e - 0.02, z - 0.03), (w + over, h - slope * e + 0.10, z + 0.03), "staves", skip="b")
+    # posts for the board with the name (RoadsideLook hangs it), an ice chest, coiled rope, two buoys on the wall
+    p.tint = 0.0
+    p.bar((-1.1, h, d + 0.02), (-1.1, top + 1.0, d + 0.02), 0.06, "staves")
+    p.bar((1.1, h, d + 0.02), (1.1, top + 1.0, d + 0.02), 0.06, "staves")
+    p.box((1.75, 0, d + 0.12), (2.6, 0.75, d + 0.62), "steel", skip="b")
+    for x, y, band in ((-2.15, 1.7, "clay"), (-2.30, 1.35, "stucco")):
+        p.lathe([(0.0, -0.18), (0.09, -0.13), (0.09, 0.10), (0.0, 0.18)], 7, band, centre=(x, y, d + 0.13))
+    return p
+
+
+ROADSIDE = [zigzag_roof, sign_post, sign_arm, moving_sign, bait_shack]
+REST = [sign_panel, wood_balcony, balcony_end, dock_canopy, roof_monitor, cement_roof_corner, cement_roof_mid, carport, breeze_screen]
 ESTATES = [clay_roof_corner, clay_roof_mid, arch_bay, arch_side, iron_balcony, shutters, lantern, hedge_pot, chimney]
-ALL = MIDTOWN + SOUTH_BEACH + DOWNTOWN + ESTATES
+ALL = MIDTOWN + SOUTH_BEACH + DOWNTOWN + ESTATES + REST + ROADSIDE
 
 
 # ------------------------------------------------------------------ into Blender and out again
@@ -1207,6 +1524,10 @@ def main(game):
         n = p.tris()
         print("%-20s %4d triangles (at most %d)%s" % (p.name, n, p.budget, "" if n <= p.budget else "  TOO MANY"))
         ok = ok and n <= p.budget
+        if "--boxes" in sys.argv:
+            q = [v for f in p.faces for v in f[0]]
+            lo, hi = [min(v[i] for v in q) for i in range(3)], [max(v[i] for v in q) for i in range(3)]
+            print("    box (%.2f, %.2f, %.2f) size (%.2f, %.2f, %.2f)" % (*lo, *(b - a for a, b in zip(lo, hi))))
         to_blender(p, mat)
     out = os.path.join(game, "assets/props_world/city_bits.glb")
     os.makedirs(os.path.dirname(out), exist_ok=True)

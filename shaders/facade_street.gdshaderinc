@@ -22,7 +22,7 @@ struct Shop {
 };
 
 int board_no(int kind, int id) {
-	if (kind < KIND_DECO || kind > KIND_LIMESTONE) { return id % 64; }
+	if (kind < KIND_DECO || (kind > KIND_LIMESTONE && kind != KIND_LOFT && kind != KIND_HAVANA)) { return id % 64; }
 	int i = id % 16;
 	return int(board_pick[kind * 4 + i / 4][i % 4] + 0.5);
 }
@@ -377,7 +377,8 @@ void street_level(inout Skin k, vec2 p, vec2 dx, vec2 dy, vec2 slope, vec2 fw, f
 	p.y *= q; dx.y *= q; dy.y *= q; slope.y *= q; fw.y *= q;
 	float x = b.x;
 	float hw = b.sw * 0.5 - 0.24;
-	vec3 paint = shop_paint[b.id % 64].rgb;
+	int no = kind >= KIND_LOFT ? board_no(kind, b.id) : b.id % 64;
+	vec3 paint = shop_paint[no].rgb;
 	float r = h1(float(b.id) + 0.5);
 	k = wall(p, dx, dy, kind, colour, float(seed), 99.0);
 	vec3 stone = STONE * mix(0.8, 1.08, blotch(p * vec2(1.4, 0.8) + float(seed)));
@@ -427,7 +428,6 @@ void street_level(inout Skin k, vec2 p, vec2 dx, vec2 dy, vec2 slope, vec2 fw, f
 		return;
 	}
 	if (abs(x) > hw || !b.row || p.y > 4.06) { return; }
-	int no = b.id % 64;
 	if (p.y > 3.02) { sign_beam(k, at, dx, dy, fw, 3.02, 4.06, hw, no, paint, r, b.shut ? 0.15 : 1.0); return; }
 	if (b.shut) { roller_shutter(k, at, slope, fw, hw, paint, stone, r); return; }
 	Shop s;

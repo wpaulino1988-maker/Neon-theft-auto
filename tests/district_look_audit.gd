@@ -13,11 +13,12 @@ extends Node3D
 ##     after dark, and Low draws them flat.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 116
+const EXPECTED_CHECKS := 143
 const LOOKS: Array = [ # look, style, width, depth, height, kind
 	[&"downtown", "concrete", 18.0, 16.0, 44.0, DistrictLook.LIMESTONE], [&"downtown", "glass", 18.0, 16.0, 50.0, DistrictLook.PODIUM],
 	[&"midtown", "brick", 17.0, 16.0, 22.0, DistrictLook.TENEMENT], [&"midtown", "concrete", 15.0, 16.0, 30.0, DistrictLook.IRON],
-	[&"marina", "stucco", 16.0, 12.0, 15.0, DistrictLook.DECO], [&"estates", "stucco", 17.0, 13.0, 9.6, DistrictLook.PALM]]
+	[&"marina", "stucco", 16.0, 12.0, 15.0, DistrictLook.DECO], [&"estates", "stucco", 17.0, 13.0, 9.6, DistrictLook.PALM],
+	[&"neon", "brick", 17.0, 16.0, 22.0, DistrictLook.LOFT], [&"civic", "stucco", 17.0, 15.0, 19.0, DistrictLook.HAVANA]]
 
 var _failures: int = 0
 var _checks: int = 0
@@ -39,6 +40,7 @@ func _ready() -> void:
 	BuildingArchitect._mat_cache.clear()
 	_audit_table()
 	_audit_same_city()
+	_audit_low_ones()
 	_audit_numbers()
 	_audit_street_side()
 	_audit_colours()
@@ -112,13 +114,13 @@ func _top(arch: BuildingArchitect) -> float:
 
 
 func _audit_table() -> void:
-	var n := DistrictLook.TRIM + 1
+	var n := DistrictLook.RANCH + 1
 	_check(DistrictLook.FORM.size() == n and DistrictLook.SHOPS_FROM.size() == n, "every wall kind has its sizes (%d and %d for %d)" % [DistrictLook.FORM.size(), DistrictLook.SHOPS_FROM.size(), n])
 	for l: Array in LOOKS:
 		var kind: int = l[5]
 		_check(DistrictLook.kind_of(l[0], l[1]) == kind, "%s %s is kind %d" % [l[0], l[1], kind])
 		_check((DistrictLook.COATS[kind] as Array).size() >= 5, "%s %s comes in at least five colours" % [l[0], l[1]])
-	_check(DistrictLook.kind_of(&"suburbs", "stucco") == -1 and DistrictLook.kind_of(&"", "brick") == -1, "an area without a look has none")
+	_check(DistrictLook.kind_of(&"airfield", "stucco") == -1 and DistrictLook.kind_of(&"", "brick") == -1, "an area without a look has none")
 	for kind: int in DistrictLook.BOARDS:
 		var list: Array = DistrictLook.BOARDS[kind]
 		var once := {}
@@ -160,6 +162,22 @@ func _audit_same_city() -> void:
 		on.free()
 
 
+## Harbor keeps one shed in three; a house in the suburbs is as low as it looks, and as solid.
+func _audit_low_ones() -> void:
+	var brick := 0
+	for i: int in 300:
+		brick += 1 if DistrictLook.kind_of(&"industrial", "industrial", i) == DistrictLook.WAREHOUSE else 0
+	_check(brick == 200, "Harbor: %d of 300 are brick warehouses" % brick)
+	for lot: float in [6.0, 9.0]:
+		var arch := _build([&"suburbs", "stucco", 12.0, 11.0, lot], &"suburbs")
+		var want := DistrictLook.height_of(DistrictLook.RANCH, lot)
+		var solid := 0.0
+		for c: Dictionary in arch._colliders:
+			solid = maxf(solid, (c["center"] as Vector3).y + (c["size"] as Vector3).y * 0.5 - 2.0)
+		_check(_walls(arch, DistrictLook.RANCH).size() == 1 and absf(solid - want) < 1.2 and absf(_top(arch) - 2.0 - want) < 1.2, "a house on a %.0f m lot is %.1f m high, solid to %.1f, seen to %.1f" % [lot, want, solid, _top(arch) - 2.0])
+		arch.free()
+
+
 func _audit_numbers() -> void:
 	var hit := 0
 	var loose := 0
@@ -187,7 +205,9 @@ func _audit_numbers() -> void:
 							hit += 1
 						edge = d.x + d.y
 					var shops: bool = kind != DistrictLook.PALM or not BuildingArchitect.is_villa(s)
-					if doors.size() != (int(row.x) if shops else (1 if face == (s & 3) else 0)):
+					if DistrictLook.mural(kind, s, face):
+						hit += doors.size() # a painted side has none
+					elif doors.size() != (int(row.x) if shops else (1 if face == (s & 3) else 0)):
 						hit += 1
 	_check(loose == 0, "%d rows of shops or windows don't fill their front" % loose)
 	_check(twins == 0, "%d neighbours share a sign board" % twins)
@@ -244,7 +264,7 @@ func _audit_street_side() -> void:
 			if arch.front_of(Vector3(30, 2, 30), l[2], l[3]) != side or (code.z & 3) != side:
 				wrong += 1
 			arch.free()
-	_check(wrong == 0, "%d of 24 buildings look away from their street" % wrong)
+	_check(wrong == 0, "%d of 32 buildings look away from their street" % wrong)
 
 
 ## Hotels, houses and blocks that stand together never wear the same colour.
@@ -302,8 +322,8 @@ func _audit_light_lines() -> void:
 					if (b["transforms"][i] as Transform3D).basis.x.length() > 1.0:
 						lines += 1
 						warm = warm and c.g > 0.7 and c.b > 0.4
-		var wanted: bool = l[0] == &"downtown"
-		_check((lines > 0) == wanted and warm, "%s %s: %s (%d)" % [l[0], l[1], "white and gold light lines" if wanted else "no light boxes, its neon is drawn or absent", lines])
+		var wanted: bool = l[0] in [&"downtown", &"neon"] # the strip has one tube along its roof
+		_check((lines > 0) == wanted and (warm or l[0] == &"neon"), "%s %s: %s (%d)" % [l[0], l[1], "white and gold light lines" if wanted else "no light boxes, its neon is drawn or absent", lines])
 		arch.free()
 	var bits := DistrictLook.LIGHT_LINES
 	_check((bits[&"estates"] as Array).is_empty(), "no neon at all in Palm Beach")

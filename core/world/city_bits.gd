@@ -15,6 +15,10 @@ const BLOCK := 64.0
 
 static var enabled := true
 
+## Will's five moving signs: their place on the sheet (make_moving_signs.py) and their shape, wide / high.
+const MOVING_SHEET := "res://assets/textures/signs/moving_signs.png"
+const MOVING := {&"karaoke": [0, 0.601], &"noodles": [1, 0.815], &"tattoo": [2, 0.660], &"gator_motel": [3, 0.806], &"sleepish_motel": [4, 1.436]}
+
 ## kind: the box round it (corner, size), which stands in without the model; for the open ones (porch,
 ## arcade, door canopy, clay roof, mast) only its main part. Then how far it is seen in metres on Medium / High / Low (0 = never), shadow.
 const KINDS := {
@@ -56,14 +60,29 @@ const KINDS := {
 	&"hedge_pot": [Vector3(-0.38, 0.0, -0.36), Vector3(0.76, 1.75, 0.75), 140.0, 260.0, 0.0, true],
 	&"chimney": [Vector3(-0.64, -1.61, -0.47), Vector3(1.28, 3.66, 0.94), 420.0, 800.0, 0.0, true],
 	&"deco_column": [Vector3(-0.14, 0.11, 2.09), Vector3(0.28, 2.62, 0.3), 220.0, 420.0, 60.0, false],
+	&"zigzag_roof": [Vector3(-1.68, 0.0, -10.7), Vector3(3.36, 1.83, 10.7), 420.0, 800.0, 200.0, true],
+	&"sign_post": [Vector3(-1.0, 0.0, -0.4), Vector3(2.0, 7.1, 0.8), 420.0, 800.0, 200.0, true],
+	&"sign_arm": [Vector3(-0.12, -0.16, 0.0), Vector3(0.24, 0.32, 1.0), 220.0, 420.0, 0.0, false],
+	&"moving_sign": [Vector3(-0.5, 0.0, 0.0), Vector3(1.0, 1.0, 0.1), 420.0, 800.0, 200.0, false],
+	&"bait_shack": [Vector3(-2.86, 0.0, -3.19), Vector3(5.72, 4.96, 7.12), 520.0, 900.0, 260.0, true],
+	&"sign_panel": [Vector3(-0.44, -0.06, 0.0), Vector3(0.88, 6.52, 0.44), 420.0, 800.0, 200.0, true],
+	&"wood_balcony": [Vector3(-1.5, -0.27, 0.0), Vector3(2.95, 3.4, 1.37), 220.0, 420.0, 60.0, true],
+	&"balcony_end": [Vector3(-0.05, -0.27, 0.0), Vector3(0.1, 3.34, 1.15), 120.0, 240.0, 0.0, false],
+	&"dock_canopy": [Vector3(-2.05, -0.52, 0.0), Vector3(4.1, 1.8, 2.1), 220.0, 420.0, 60.0, true],
+	&"roof_monitor": [Vector3(-2.06, 0.0, -1.55), Vector3(4.12, 1.83, 3.03), 420.0, 800.0, 0.0, true],
+	&"cement_roof_corner": [Vector3(-7.0, 0.0, -7.0), Vector3(7.0, 1.4, 7.0), 900.0, 1500.0, 620.0, true],
+	&"cement_roof_mid": [Vector3(-0.5, 0.0, -7.0), Vector3(1.0, 1.4, 7.0), 900.0, 1500.0, 620.0, true],
+	&"carport": [Vector3(-2.82, 2.45, 0.0), Vector3(5.64, 0.27, 3.12), 260.0, 500.0, 0.0, true],
+	&"breeze_screen": [Vector3(-0.12, 0.0, 0.0), Vector3(0.24, 2.48, 1.64), 160.0, 300.0, 0.0, true],
 	&"deco_porch_side": [Vector3(-0.03, 0.0, 0.0), Vector3(0.06, 3.01, 2.59), 160.0, 300.0, 0.0, false],
 }
 
-## On Low only what makes the outline is seen beyond 60 m: round corners, clay roofs, tower tops, fins and
-## water tanks. Without them a building would have holes or another shape.
+## On Low only what makes the outline is seen beyond 60 m: round corners, tiled roofs, tower tops, fins,
+## water tanks and the Neon strip's tall signs, four kinds or fewer in any one area. Without them a building would have holes or another shape.
 
 ## Which areas are dressed. The walls behind the pieces are DistrictLook's.
-const LOOKS := {&"midtown": true, &"marina": true, &"downtown": true, &"estates": true}
+const LOOKS := {&"midtown": true, &"marina": true, &"downtown": true, &"estates": true,
+	&"neon": true, &"civic": true, &"industrial": true, &"suburbs": true}
 
 ## The doorman's canopy and the flags Downtown.
 const CLOTH: Array[Color] = [Color(0.10, 0.24, 0.18), Color(0.36, 0.08, 0.10), Color(0.10, 0.14, 0.28), Color(0.14, 0.14, 0.15)]
@@ -84,7 +103,7 @@ static func dresses(look: StringName) -> bool:
 ## street side in its lowest two bits. The same building always gets the same pieces.
 static func dress(arch: Node3D, look: StringName, pos: Vector3, width: float, depth: float, height: float,
 		rot_y: float, seed_value: int) -> int:
-	if not dresses(look) or width < 6.0 or depth < 6.0 or height < 5.0:
+	if not dresses(look) or width < 6.0 or depth < 6.0 or height < 2.9:
 		return 0
 	var h := House.new(arch, pos, width, depth, height, rot_y, seed_value)
 	match h.kind:
@@ -93,9 +112,20 @@ static func dress(arch: Node3D, look: StringName, pos: Vector3, width: float, de
 		DistrictLook.DECO:
 			_south_beach(h)
 		DistrictLook.LIMESTONE, DistrictLook.PODIUM:
-			_downtown(h)
+			if look == &"neon":
+				_neon_tower(h)
+			else:
+				_downtown(h)
 		DistrictLook.PALM:
 			_estates(h)
+		DistrictLook.LOFT:
+			_loft(h)
+		DistrictLook.HAVANA:
+			_old_town(h)
+		DistrictLook.WAREHOUSE:
+			_warehouse(h)
+		DistrictLook.RANCH:
+			_ranch(h)
 	return h.placed
 
 
@@ -518,6 +548,187 @@ static func _downtown(h: House) -> void:
 					_post(h, h.on(face, d.x + x, 0.0), 1.6, 0.05, 2.6)
 
 
+# ---------------------------------------------------------------- Neon strip
+
+## A blade sign of the strip's own eight (24 to 31 on the sheet), never the same twice on one building.
+static func _strip_sign(h: House, n: int) -> float:
+	return (24.5 + float((h.pick(6, 8) + n) % 8)) / 32.0
+
+
+static func _loft(h: House) -> void:
+	_tanks(h)
+	if h.floors.z >= 3.0:
+		_fire_escape(h, h.front, h.roofs[0]["top"])
+	if not h.shops:
+		return
+	for face: int in [h.front, h.front ^ 1]:
+		_face_cloth(h, face)
+	if not signs_up:
+		return
+	# Signs stacked up both ends of the street side, over each other where there's room.
+	var w := h.wide(h.front)
+	var free := h.size.y - h.street - 0.9
+	var ends: Array[float] = [0.42, w - 0.42]
+	var moving: StringName = [&"karaoke", &"noodles", &"tattoo"][h.pick(8, 3)]
+	var with_moving := has_moving() and free >= 6.0 and h.pick(9, 3) < 2
+	if with_moving:
+		_moving_blade(h, ends[h.pick(5, 2)], h.street + 0.9, moving, clampf(free - 3.0, 3.6, 4.8))
+	for i: int in 2:
+		if with_moving and i == 0:
+			continue
+		var s := clampf(free / (7.6 if i == 0 else 9.0), 0.5, 1.15)
+		h.put(&"blade_sign", h.on(h.front, ends[(i + h.pick(5, 2)) % 2], h.street + 0.55 + float(i) * 0.9), Vector3(s, s, s), Color(0.05, 0.05, 0.07), _strip_sign(h, i * 3))
+
+
+## One of Will's moving signs standing out from the wall on two arms, lit on both sides.
+static func _moving_blade(h: House, x: float, y: float, sign_: StringName, high: float) -> void:
+	if y + high > h.size.y - 0.3:
+		return
+	var size := moving_size(sign_, high)
+	var at := h.on(h.front, x, y, 0.35 + size.x * 0.5)
+	for side: float in [-1.0, 1.0]:
+		h.put(&"moving_sign", at * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO), size, Color.WHITE, moving_number(sign_))
+	for arm: float in [0.12, 0.88]:
+		h.put(&"sign_arm", h.on(h.front, x, y + high * arm), Vector3(1.0, 1.0, 0.45 + size.x * 0.2))
+
+
+## The foot of a glass tower: a wall of tall lit signs over the doors, in two storeys.
+static func _neon_tower(h: House) -> void:
+	_downtown(h)
+	if not signs_up:
+		return
+	var w := h.wide(h.front)
+	var foot := DistrictLook.PODIUM_HEIGHT + 0.5
+	var y := foot
+	var n := 0
+	for tier: int in 2:
+		var s := clampf((h.size.y - 2.0 - y) / 6.6, 0.0, 1.55 if tier == 0 else 1.25)
+		if s < 0.8:
+			break
+		var across := int((w - 1.6) / (1.35 * s))
+		across = mini(across, 5 if tier == 0 else 3)
+		for i: int in across:
+			var x := w * 0.5 + (float(i) - float(across - 1) * 0.5) * 1.35 * s
+			h.put(&"sign_panel", h.on(h.front, x, y + (0.35 * s if (i + tier) % 2 == 1 else 0.0)), Vector3(s, s, 1.0), Color(0.05, 0.05, 0.07), _strip_sign(h, n))
+			n += 1
+		y += 6.6 * s + 0.9
+	if has_moving() and h.pick(9, 2) == 0:
+		_moving_blade(h, 0.5 if h.pick(5, 2) == 0 else w - 0.5, foot + 7.0 * clampf((h.size.y - foot - 1.0) / 6.8, 0.6, 1.7) + 0.6, [&"karaoke", &"noodles", &"tattoo"][h.pick(8, 3)], 4.8)
+	for x: float in [0.5, w - 0.5]:
+		var s := clampf((h.size.y - foot - 1.0) / 6.8, 0.6, 1.7)
+		h.put(&"blade_sign", h.on(h.front, x, foot), Vector3(s, s, s), Color(0.05, 0.05, 0.07), _strip_sign(h, n))
+		n += 1
+
+
+# ---------------------------------------------------------------- Old Town
+
+static func _old_town(h: House) -> void:
+	var wood := DistrictLook.HAVANA_WOOD[(h.number >> 2) % DistrictLook.HAVANA_WOOD.size()].lightened(0.08)
+	var side := h.front ^ 1
+	if h.shops:
+		_arcade(h, false)
+		for face: int in 4:
+			if face != h.front:
+				_face_cloth(h, face)
+	# Wooden balconies: along the whole second floor or a pair of them, higher up single ones in the middle.
+	var row := DistrictLook.window_row(h.kind, h.wide(h.front))
+	var n := int(row.x)
+	for k: int in int(h.floors.z):
+		if not h.shops and k == 0:
+			continue
+		var from := 0
+		var to := n
+		if k > 0 and k % 2 == 1: # every other floor has only its doors and shutters
+			continue
+		if k % 4 == 2 * h.pick(3, 2):
+			from = clampi(n / 2 - 1, 0, n - 1)
+			to = clampi(from + 1 + n % 2 + (1 if n > 4 else 0), 1, n)
+		if h.floors.y < 3.12:
+			break
+		var y := h.floors.x + float(k) * h.floors.y + (0.42 if h.shops and k == 0 else 0.02)
+		_balcony(h, h.front, from, to, row, y, wood)
+	var back := DistrictLook.window_row(h.kind, h.wide(side))
+	if h.floors.z >= 2.0 and h.floors.y >= 3.12:
+		_balcony(h, side, int(back.x) / 2, int(back.x) / 2 + 1, back, h.floors.x + h.floors.y + 0.02, wood)
+	for face: int in 2:
+		for d: Vector2 in h.doors(h.front):
+			if face == 0 and d.y > 0.8:
+				h.put(&"lantern", h.on(h.front, d.x - 1.45, 2.6))
+
+
+static func _balcony(h: House, face: int, from: int, to: int, row: Vector2, y: float, wood: Color) -> void:
+	var low := minf(1.0, (h.floors.y - 0.1) / 3.4)
+	var x0 := h.wide(face) * 0.5 + (float(from) - row.x * 0.5) * row.y
+	for i: int in to - from:
+		h.put(&"wood_balcony", h.on(face, x0 + (float(i) + 0.5) * row.y, y), Vector3(row.y / 2.9, low, 1.0), wood)
+	for x: float in [x0, x0 + float(to - from) * row.y]:
+		h.put(&"balcony_end", h.on(face, x, y), Vector3(1.0, low, 1.0), wood)
+
+
+## Awnings and shutter boxes of one face.
+static func _face_cloth(h: House, face: int) -> void:
+	var row := BuildingArchitect.shop_row(h.drawn(face), h.kind)
+	for bay: int in int(row.x):
+		var shop := BuildingArchitect.shop_at(h.number, face, bay, int(row.x), h.kind)
+		var x := 0.6 + row.y * (float(bay) + 0.5)
+		if shop["awning"]:
+			h.put(&"awning", h.on(face, x, 3.02), Vector3((row.y - 0.5) / 3.6, 1.0, 1.0), _shop_colour(h, int(shop["board"])))
+
+
+# ---------------------------------------------------------------- Harbor
+
+static func _warehouse(h: House) -> void:
+	var rust: Color = [Color(0.45, 0.30, 0.22), Color(0.50, 0.54, 0.54), Color(0.36, 0.46, 0.44)][h.pick(1, 3)]
+	# As warehouse() in facade_rest.gdshaderinc: every other bay of the two long street sides has a loading door.
+	for face: int in [h.front, h.front ^ 1]:
+		var w := h.wide(face)
+		var n := maxi(2, int((w - 0.8) / 4.6))
+		var bay := (w - 0.8) / float(n)
+		for i: int in n:
+			if (i + h.number / 4) % 2 == 0:
+				h.put(&"dock_canopy", h.on(face, 0.4 + (float(i) + 0.5) * bay, 4.35), Vector3(minf(1.0, (bay - 0.2) / 4.0), 1.0, 1.0), rust)
+	var top: float = h.roofs[-1]["top"]
+	var turned := h.size.z > h.size.x
+	var long := maxf(h.size.x, h.size.z)
+	var deep := minf(h.size.x, h.size.z)
+	var rows := int((long - 3.0) / 5.0)
+	if h.has(&"roof_monitor") and h.pick(2, 3) < 2:
+		var s := clampf((deep - 3.0) / 4.0, 1.0, 3.2)
+		for i: int in rows: # saw teeth in a row down the roof
+			var at := (float(i) - float(rows - 1) * 0.5) * 5.0
+			var t := h.roof(at if not turned else 0.0, 0.0 if not turned else at, top, PI * 0.5 if not turned else 0.0)
+			h.put(&"roof_monitor", t, Vector3(s, 1.25, 1.25), Color(0.52, 0.53, 0.52))
+			h.solid_box(t, Vector3(-2.0 * s, 0.0, -1.9), Vector3(4.0 * s, 1.6, 3.6))
+	else:
+		_tank(h, h.roof((long * 0.5 - 3.4) if not turned else 0.0, (long * 0.5 - 3.4) if turned else 0.0, top, 0.3), 0.92)
+
+
+# ---------------------------------------------------------------- Suburbs
+
+static func _ranch(h: House) -> void:
+	_clay_roof(h, "cement" if h.pick(1, 4) > 0 else "clay", 0.60)
+	var white := Color(0.94, 0.93, 0.88)
+	var w := h.wide(h.front)
+	var side := 1.0 if h.number & 4 == 0 else -1.0
+	var door := w * 0.5 + side * (w * 0.5 - 2.35)
+	h.put(&"breeze_screen", h.on(h.front, door - side * 1.25, 0.0), Vector3(1.0, 1.0, 0.85), white)
+	if h.has(&"breeze_screen"):
+		h.solid_box(h.on(h.front, door - side * 1.25, 0.0), Vector3(-0.1, 0.0, 0.0), Vector3(0.2, 2.4, 1.36))
+	# The carport is beside the door, out of the street's way.
+	var at_right := side > 0.0
+	var face: int = [2, 3, 1, 0][h.front] if at_right else [3, 2, 0, 1][h.front]
+	if not h.has(&"carport"):
+		return
+	var room := h.wide(face)
+	var x := (room - 3.2) if (h.on(face, room, 0.0).origin.distance_to(h.on(h.front, w * 0.5, 0.0).origin) < h.on(face, 0.0, 0.0).origin.distance_to(h.on(h.front, w * 0.5, 0.0).origin)) else 3.2
+	var t := h.on(face, x, 0.0)
+	h.put(&"carport", t if h.pick(3, 2) == 0 else t, Vector3.ONE, white)
+	h.solid_box(t, Vector3(-2.8, 2.45, 0.0), Vector3(5.6, 0.24, 3.1))
+	h.solid_box(t, Vector3(-2.72, 0.0, 0.0), Vector3(0.2, 1.65, 2.42))
+	for px: float in [-2.45, 0.0, 2.45]:
+		_post(h, t.translated_local(Vector3(px, 0.0, 0.0)), 2.92, 0.08, 2.4)
+
+
 # ---------------------------------------------------------------- Estates
 
 const ARCH_BAY := 3.0
@@ -552,7 +763,7 @@ static func _estates(h: House) -> void:
 
 
 ## Arches along the street side, one of them round the main door.
-static func _arcade(h: House) -> void:
+static func _arcade(h: House, hedges := true) -> void:
 	var w := h.wide(h.front)
 	var door := w * 0.5
 	var best := INF
@@ -570,10 +781,14 @@ static func _arcade(h: House) -> void:
 		h.put(&"arch_bay", h.on(h.front, x, 0.0), Vector3.ONE, h.wall)
 		_post(h, h.on(h.front, x - ARCH_BAY * 0.5, 0.0), 2.03, 0.2, 2.0)
 	var right := left + ARCH_BAY * float(bays)
-	h.put(&"arch_side", h.on(h.front, left, 0.0), Vector3.ONE, h.wall)
-	h.put(&"arch_side", h.on(h.front, right, 0.0), Vector3.ONE, h.wall)
+	for end: float in [left, right]: # an end stays open where it would stand before a door
+		var free := true
+		for d: Vector2 in h.doors(h.front):
+			free = free and absf(d.x - end) > d.y + 0.72
+		if free:
+			h.put(&"arch_side", h.on(h.front, end, 0.0), Vector3.ONE, h.wall)
 	_post(h, h.on(h.front, right, 0.0), 2.03, 0.2, 2.0)
-	if not h.has(&"hedge_pot"):
+	if not hedges or not h.has(&"hedge_pot"):
 		return
 	for i: int in bays + 1: # clipped hedges at both ends and beside the door
 		if i > 0 and i < bays and absf(absf(left + ARCH_BAY * float(i) - door) - ARCH_BAY * 0.5) > 0.1:
@@ -584,33 +799,33 @@ static func _arcade(h: House) -> void:
 
 
 ## A hipped clay roof over the whole box, with its true shape to land on.
-static func _clay_roof(h: House) -> void:
+static func _clay_roof(h: House, tiles := "clay", low := 1.0) -> void:
 	const RUN := 7.0
-	const RISE := 2.75
+	var rise := 2.75 * low
 	const EAVE := 0.75
 	var s := minf(h.size.x, h.size.z) / (2.0 * (RUN - EAVE))
 	var y := h.size.y + 0.05
 	var e := EAVE * s
 	for face: int in 4:
 		var w := h.wide(face)
-		h.put(&"clay_roof_corner", h.on(face, w + e, y, e), Vector3(s, s, s))
+		h.put(StringName(tiles + "_roof_corner"), h.on(face, w + e, y, e), Vector3(s, s * low, s))
 		var long := w + 2.0 * e - 2.0 * RUN * s
 		if long > 0.05:
 			var n := maxi(1, roundi(long / s))
 			for i: int in n:
-				h.put(&"clay_roof_mid", h.on(face, w * 0.5 + (float(i) - float(n - 1) * 0.5) * long / float(n), y, e), Vector3(long / float(n), s, s))
+				h.put(StringName(tiles + "_roof_mid"), h.on(face, w * 0.5 + (float(i) - float(n - 1) * 0.5) * long / float(n), y, e), Vector3(long / float(n), s * low, s))
 	var hw := Vector2(h.size.x * 0.5 + e, h.size.z * 0.5 + e)
 	var ridge := Vector2(maxf(0.0, hw.x - RUN * s), maxf(0.0, hw.y - RUN * s))
 	var hull := ConvexPolygonShape3D.new()
 	hull.points = PackedVector3Array([Vector3(-hw.x, 0, -hw.y), Vector3(hw.x, 0, -hw.y), Vector3(hw.x, 0, hw.y), Vector3(-hw.x, 0, hw.y),
-		Vector3(-ridge.x, RISE * s, -ridge.y), Vector3(ridge.x, RISE * s, ridge.y), Vector3(-hw.x, -0.16 * s, -hw.y), Vector3(hw.x, -0.16 * s, hw.y), Vector3(hw.x, -0.16 * s, -hw.y), Vector3(-hw.x, -0.16 * s, hw.y)])
+		Vector3(-ridge.x, rise * s, -ridge.y), Vector3(ridge.x, rise * s, ridge.y), Vector3(-hw.x, -0.16 * s, -hw.y), Vector3(hw.x, -0.16 * s, hw.y), Vector3(hw.x, -0.16 * s, -hw.y), Vector3(-hw.x, -0.16 * s, hw.y)])
 	h.solid(hull, h.roof(0.0, 0.0, y))
-	if not h.has(&"chimney"):
+	if tiles != "clay" or not h.has(&"chimney"):
 		return
 	var along := 1.0 if h.pick(2, 2) == 0 else -1.0
 	var at := Vector2(ridge.x * 0.6, 1.3) if h.size.x >= h.size.z else Vector2(1.3, ridge.y * 0.6)
-	h.put(&"chimney", h.roof(at.x * along, at.y * along, y + RISE * s - 0.35, 0.0 if h.size.x >= h.size.z else PI * 0.5), Vector3.ONE, h.wall)
-	h.solid_box(h.roof(at.x * along, at.y * along, y + RISE * s - 0.35), Vector3(-0.5, -1.0, -0.5), Vector3(1.0, 2.8, 1.0))
+	h.put(&"chimney", h.roof(at.x * along, at.y * along, y + rise * s - 0.35, 0.0 if h.size.x >= h.size.z else PI * 0.5), Vector3.ONE, h.wall)
+	h.solid_box(h.roof(at.x * along, at.y * along, y + rise * s - 0.35), Vector3(-0.5, -1.0, -0.5), Vector3(1.0, 2.8, 1.0))
 
 
 # ---------------------------------------------------------------- into the scene
@@ -661,12 +876,37 @@ static func commit(arch: Node3D) -> void:
 		node.name = "Bits_" + key
 		node.multimesh = mm
 		node.position = home
-		node.material_override = material(low)
+		node.material_override = moving_material(low) if what == &"moving_sign" else material(low)
 		# The distance counts from the middle of the block, so add half its diagonal.
 		node.visibility_range_end = float(KINDS[what][reach]) + BLOCK * 0.7
 		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if KINDS[what][5] and not low else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(node)
+
+
+## One piece by itself, for a building that isn't BuildingArchitect's (RoadsideLook). Null where Low leaves it out.
+static func single(what: StringName, colour: Color, number := 0.3) -> MultiMeshInstance3D:
+	var low := BuildingArchitect._is_low_quality()
+	var reach := 4 if low else (3 if BuildingArchitect._get_quality_name() in ["high", "ultra_high"] else 2)
+	if not enabled or float(KINDS[what][reach]) <= 0.0:
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh_of(what)
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	var c := colour.srgb_to_linear()
+	c.a = number
+	mm.set_instance_custom_data(0, c)
+	var node := MultiMeshInstance3D.new()
+	node.name = "Bit_" + what
+	node.multimesh = mm
+	node.material_override = moving_material(low) if what == &"moving_sign" else material(low)
+	node.visibility_range_end = float(KINDS[what][reach])
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if KINDS[what][5] and not low else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.set_meta(&"no_stop_batch", true)
+	return node
 
 
 static func mesh_of(what: StringName) -> Mesh:
@@ -696,6 +936,32 @@ static func _stand_in(corner: Vector3, box: Vector3) -> Mesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return m
+
+
+static func has_moving() -> bool:
+	return ResourceLoader.exists(MOVING_SHEET)
+
+
+## The number a moving sign carries in its custom data.
+static func moving_number(sign_: StringName) -> float:
+	return (float(MOVING[sign_][0]) + 0.5) / 8.0
+
+
+## How a sign this high stands in the world: stretched to its own shape.
+static func moving_size(sign_: StringName, high: float) -> Vector3:
+	return Vector3(high * float(MOVING[sign_][1]), high, 1.0)
+
+
+static var _moving: Dictionary = {}
+
+static func moving_material(low: bool) -> ShaderMaterial:
+	if not _moving.has(low):
+		var big := MOVING_SHEET.get_basename() + "_4k.png"
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/moving_sign.gdshader") as Shader
+		m.set_shader_parameter("sheet", Build._load_tex(big if not low and ResourceLoader.exists(big) else MOVING_SHEET))
+		_moving[low] = m
+	return _moving[low]
 
 
 static func material(low: bool) -> ShaderMaterial:

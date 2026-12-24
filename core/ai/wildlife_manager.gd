@@ -41,7 +41,7 @@ const FLYERS := {
 ## the file's rest pose, but the bear and elk only have lying clips. Checked by wildlife_pose_audit.
 const GROUND_DROP := {
 	"wildlife_bear_animated": 0.70, "wildlife_elk_animated": 0.85, "wildlife_deer": 0.85,
-	"wildlife_cat_stylized": 0.20, "wildlife_chicken_rigged": 0.21, "wildlife_duck_animated": 0.28,
+	"wildlife_cat_stylized": 0.20,
 	"crab": 0.08, "frog": 0.04,
 }
 ## One-shot clips played back and forth (the fox gets up, looks round and lies down again).

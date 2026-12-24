@@ -710,8 +710,11 @@ func _build_mystery_pier(root: Node3D) -> void:
 	_add_prop_batch(root, "palm_tree_curved", [_prop_tf(Vector3(-5.8, -0.1, -2.5), 0.4, 1.0), _prop_tf(Vector3(-12.0, -0.2, -5.0), 1.2, 0.9)])
 	_add_prop_batch(root, "palm_tree_tall", [_prop_tf(Vector3(5.8, -0.1, -2.0), -0.3, 1.08)])
 	_add_prop_batch(root, "coastal_boulder_b", [_prop_tf(Vector3(-14.5, -0.4, 2.5), 0.7, 1.7), _prop_tf(Vector3(15.0, -0.3, 1.5), 2.1, 1.6)])
-	_set_node_cull(Build.add_solid_box(root, Vector3(5.0, 3.6, 5.5), Vector3(0.0, 4.4, 32.0), shack), 520.0)
-	_set_node_cull(Build.put_box(root, Vector3(5.4, 0.35, 5.9), Vector3(0.0, 6.2, 32.0), neon), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	if RoadsideLook.bait_shop(root, Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 2.6, 32.0))):
+		root.add_child(Build.static_box_body(Vector3(5.0, 3.6, 5.5), Vector3(0.0, 4.4, 32.0), PhysicsLayers.STATIC))
+	else:
+		_set_node_cull(Build.add_solid_box(root, Vector3(5.0, 3.6, 5.5), Vector3(0.0, 4.4, 32.0), shack), 520.0)
+		_set_node_cull(Build.put_box(root, Vector3(5.4, 0.35, 5.9), Vector3(0.0, 6.2, 32.0), neon), 420.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var inter := Interactable3D.new()
 	inter.position = Vector3(0.0, 3.4, 28.0)
 	inter.prompt_text = "Mystery Pier Snack Stand (Heal)"

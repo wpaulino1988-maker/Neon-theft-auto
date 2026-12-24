@@ -12,23 +12,33 @@ extends Node3D
 ## (h) the model file, when it is there, has every kind, no bigger than the boxes these checks use.
 ## Runs without art: plain boxes stand in. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 74
+const EXPECTED_CHECKS := 123
 const ROAD_CLEAR := 4.5 # DistrictChunk3D keeps a building's circle this far from a road's edge
 const APART := 3.5 # and this far from the next one's circle
-const LOOKS := {&"midtown": ["brick", "concrete"], &"marina": ["stucco"], &"downtown": ["concrete", "glass"], &"estates": ["stucco"]}
+const LOOKS := {&"midtown": ["brick", "concrete"], &"marina": ["stucco"], &"downtown": ["concrete", "glass"], &"estates": ["stucco"],
+	&"neon": ["brick", "glass"], &"civic": ["stucco"], &"industrial": ["industrial"], &"suburbs": ["stucco"]}
 ## Width, depth, height of a row of buildings, as DistrictChunk3D rolls them.
 const SIZES := {
 	&"midtown": [[13.2, 13.9, 16.0], [18.2, 19.3, 24.0], [20.8, 14.5, 43.0], [12.5, 15.1, 20.0], [15.6, 20.1, 33.0], [21.7, 12.3, 27.5]],
 	&"marina": [[10.2, 14.5, 9.0], [14.2, 13.4, 17.0], [10.8, 15.7, 16.0], [15.6, 14.7, 12.0], [12.2, 10.7, 8.1], [13.8, 12.7, 13.0]],
 	&"downtown": [[20.0, 20.4, 99.0], [12.4, 13.1, 60.0], [18.1, 12.2, 39.0], [14.4, 14.9, 43.0], [13.8, 18.9, 28.0], [16.0, 19.4, 81.0]],
-	&"estates": [[14.2, 13.9, 8.0], [12.9, 12.4, 10.0], [17.9, 10.6, 11.0], [12.0, 15.0, 6.6], [16.5, 10.0, 9.0], [12.1, 13.6, 8.6]]}
+	&"estates": [[14.2, 13.9, 8.0], [12.9, 12.4, 10.0], [17.9, 10.6, 11.0], [12.0, 15.0, 6.6], [16.5, 10.0, 9.0], [12.1, 13.6, 8.6]],
+	&"neon": [[17.0, 16.0, 22.0], [18.0, 16.0, 30.0], [15.0, 16.0, 17.0], [16.0, 15.0, 20.0], [13.0, 14.0, 26.0], [20.0, 17.0, 34.0]],
+	&"civic": [[18.0, 15.0, 18.0], [15.0, 14.0, 13.0], [17.0, 15.0, 23.0], [13.0, 12.0, 11.0], [20.0, 16.0, 15.0], [16.0, 18.0, 20.0]],
+	&"industrial": [[26.0, 20.0, 14.0], [20.0, 18.0, 9.0], [24.0, 20.0, 15.5], [22.0, 18.0, 11.0], [18.0, 24.0, 12.0], [28.0, 19.0, 10.0]],
+	&"suburbs": [[12.0, 11.0, 6.5], [11.0, 12.0, 8.6], [13.0, 10.0, 7.0], [10.0, 10.0, 6.0], [14.0, 11.0, 9.0], [12.5, 12.0, 7.5]]}
 const OWN := { # what makes each area itself
 	&"midtown": [&"cornice", &"cornice_corner", &"fire_escape", &"fire_escape_low", &"water_tank", &"awning", &"shutter_box", &"ac_unit", &"blade_sign"],
 	&"marina": [&"eyebrow", &"eyebrow_corner", &"deco_corner", &"deco_corner_top", &"deco_fin", &"deco_fin_top", &"fin_sign", &"porthole", &"deco_porch", &"deco_porch_open", &"awning"],
 	&"downtown": [&"tower_crown", &"machine_room", &"mast", &"canopy_long", &"door_canopy", &"flagpole", &"cornice"],
-	&"estates": [&"clay_roof_corner", &"clay_roof_mid", &"arch_bay", &"arch_side", &"shutters", &"iron_balcony", &"lantern", &"hedge_pot", &"chimney"]}
+	&"estates": [&"clay_roof_corner", &"clay_roof_mid", &"arch_bay", &"arch_side", &"shutters", &"iron_balcony", &"lantern", &"hedge_pot", &"chimney"],
+	&"neon": [&"fire_escape", &"water_tank", &"awning", &"blade_sign", &"sign_panel"],
+	&"civic": [&"arch_bay", &"arch_side", &"wood_balcony", &"balcony_end", &"awning"],
+	&"industrial": [&"dock_canopy", &"roof_monitor", &"water_tank"],
+	&"suburbs": [&"cement_roof_corner", &"clay_roof_corner", &"carport", &"breeze_screen"]}
+const ONCE: Array[StringName] = [&"zigzag_roof", &"sign_post", &"bait_shack"] # stand once in the world (RoadsideLook), not in every block
 
-const OPEN: Array[StringName] = [&"arch_bay", &"arch_side", &"deco_porch", &"deco_porch_open", &"clay_roof_corner", &"clay_roof_mid", &"door_canopy", &"mast"] # the table holds only their main part
+const OPEN: Array[StringName] = [&"arch_bay", &"arch_side", &"deco_porch", &"deco_porch_open", &"clay_roof_corner", &"clay_roof_mid", &"door_canopy", &"mast", &"cement_roof_corner", &"cement_roof_mid", &"carport", &"moving_sign"] # the table holds only their main part
 
 var _failures: int = 0
 var _checks: int = 0
@@ -177,7 +187,7 @@ func _door_rooms(h: Dictionary, high: float, beside: float, far: float) -> Array
 
 func _audit_switch() -> void:
 	_check(CityBits.LOOKS.keys().all(func(k: StringName) -> bool: return DistrictLook.has(k) and CityBits.dresses(k)), "an area with pieces has no look, or isn't dressed")
-	_check(not CityBits.dresses(&"") and not CityBits.dresses(&"suburbs"), "an area without a look gets pieces")
+	_check(not CityBits.dresses(&"") and not CityBits.dresses(&"airfield"), "an area without a look gets pieces")
 	var plain := BuildingArchitect.new()
 	add_child(plain)
 	plain.add_building(Vector3(20, 0, 20), 15.0, 14.0, 20.0, "brick", Color(0.7, 0.4, 0.3))
@@ -214,13 +224,15 @@ func _audit_same() -> void:
 			arch.add_building(home.origin, 16.0, 13.0, SIZES[look][1][2], LOOKS[look][0], Color(0.8, 0.7, 0.6), turn, false, true, look)
 			got.append(_pieces(arch))
 			arch.free()
-		counts.append(got[0].size() == got[1].size() and got[0].size() > 20)
+		counts.append(got[0].size() == got[1].size() and got[0].size() >= (5 if look in [&"industrial", &"suburbs", &"neon", &"civic"] else 20))
+		if not counts[-1]:
+			print("  turned %s: %d and %d pieces" % [look, got[0].size(), got[1].size()])
 		for i: int in mini(got[0].size(), got[1].size()):
 			var there: Vector3 = home.basis * ((got[0][i]["at"] as Transform3D).origin - home.origin) + home.origin
 			worst = maxf(worst, there.distance_to((got[1][i]["at"] as Transform3D).origin))
 			var stands: Basis = home.basis * (got[0][i]["at"] as Transform3D).basis
 			worst = maxf(worst, stands.x.distance_to((got[1][i]["at"] as Transform3D).basis.x))
-	_check(counts == [true, true, true, true], "a turned building gets other pieces: %s" % [counts])
+	_check(counts.size() == LOOKS.size() and not counts.has(false), "a turned building gets other pieces: %s" % [counts])
 	_check(worst < 0.01, "on a turned building a piece sits %.2f m from its place" % worst)
 
 
@@ -296,6 +308,8 @@ func _audit_street(look: StringName) -> void:
 		_check(blocked == "" and unseen == "" and solids.size() >= (0 if low and look == &"downtown" else houses.size() / 3), tag + "something solid in the way out of a door (%s) or with nothing to see (%s)" % [blocked, unseen])
 		if low:
 			_check(kinds.keys().all(func(k: StringName) -> bool: return CityBits.KINDS[k][4] > 0.0), tag + "a kind Low should leave out")
+			var outline := kinds.keys().filter(func(k: StringName) -> bool: return CityBits.KINDS[k][4] > 60.0)
+			_check(outline.size() <= 5, tag + "more than the outline is seen beyond 60 m: %s" % [outline])
 		else:
 			var missing: Array = OWN[look].filter(func(k: StringName) -> bool: return not kinds.has(k))
 			_check(missing.is_empty(), tag + "never placed in twelve buildings: %s" % [missing])
@@ -353,10 +367,8 @@ func _cap(arch: BuildingArchitect, h: Dictionary) -> float:
 
 
 func _audit_speed() -> void:
-	var on_low := CityBits.KINDS.keys().filter(func(k: StringName) -> bool: return CityBits.KINDS[k][4] > 0.0).size()
-	var outline := CityBits.KINDS.keys().filter(func(k: StringName) -> bool: return CityBits.KINDS[k][4] > 60.0)
-	_check(on_low * 2 <= CityBits.KINDS.size() and on_low > 8, "Low has %d of %d kinds" % [on_low, CityBits.KINDS.size()])
-	_check(outline.size() <= 8, "on Low more than the outline is seen beyond 60 m: %s" % [outline])
+	var on_low := CityBits.KINDS.keys().filter(func(k: StringName) -> bool: return CityBits.KINDS[k][4] > 0.0 and k not in ONCE).size()
+	_check(on_low * 2 <= CityBits.KINDS.size() - ONCE.size() and on_low > 8, "Low has %d of %d kinds" % [on_low, CityBits.KINDS.size()])
 	var far := {}
 	for quality: String in ["low", "medium", "high"]:
 		SettingsManager.graphics_quality = quality
@@ -390,9 +402,9 @@ func _audit_speed() -> void:
 
 func _audit_landing() -> void:
 	var landed := {}
-	for look: StringName in [&"estates", &"midtown", &"downtown"]:
+	for look: StringName in [&"estates", &"suburbs", &"midtown", &"downtown"]:
 		var arch := _street(look)
-		var spots: Array[Dictionary] = _pieces(arch).filter(func(p: Dictionary) -> bool: return p["what"] in [&"clay_roof_corner", &"water_tank", &"tower_crown", &"machine_room"])
+		var spots: Array[Dictionary] = _pieces(arch).filter(func(p: Dictionary) -> bool: return p["what"] in [&"clay_roof_corner", &"cement_roof_corner", &"water_tank", &"tower_crown", &"machine_room"])
 		var houses := _houses(arch)
 		arch.commit()
 		await get_tree().physics_frame
@@ -406,18 +418,18 @@ func _audit_landing() -> void:
 			var hit := get_world_3d().direct_space_state.intersect_ray(q)
 			var gap := box.end.y - (hit["position"] as Vector3).y if not hit.is_empty() else INF
 			landed[p["what"]] = maxf(landed.get(p["what"], 0.0), gap / box.size.y if p["what"] == &"tower_crown" else gap)
-		if look == &"estates": # and in the middle of a clay roof, well over the flat one under it
+		if look in [&"estates", &"suburbs"]: # and in the middle of a clay roof, well over the flat one under it
 			var least := INF
 			for h: Dictionary in houses:
 				var over: Vector3 = h["pos"] + Vector3(0.0, h["size"].y, 0.0)
 				var q := PhysicsRayQueryParameters3D.create(over + Vector3(0.0, 9.0, 0.0), over - Vector3(0.0, 1.0, 0.0), PhysicsLayers.STATIC)
 				var hit := get_world_3d().direct_space_state.intersect_ray(q)
 				least = minf(least, (hit["position"] as Vector3).y - over.y if not hit.is_empty() else -INF)
-			_check(least > 1.2, "the ridge of a clay roof lets you through (%.2f m)" % least)
+			_check(least > (1.2 if look == &"estates" else 0.7), "the ridge of a clay roof lets you through (%.2f m)" % least)
 		arch.free()
 		await get_tree().physics_frame
 	# The roof piece is a hipped corner: its middle lies half way up. The others carry at their top.
-	_check(landed.get(&"clay_roof_corner", INF) < 1.6, "a clay roof lets you through (%s m)" % landed.get(&"clay_roof_corner"))
+	_check(landed.get(&"clay_roof_corner", INF) < 1.6 and landed.get(&"cement_roof_corner", INF) < 1.6, "a clay roof lets you through (%s m)" % landed.get(&"clay_roof_corner"))
 	_check(landed.get(&"water_tank", INF) < 0.5, "a water tank lets you through (%s m)" % landed.get(&"water_tank"))
 	# A tower's top ends in a needle no wider than a hand: solid up to its foot, two thirds of the way.
 	_check(landed.get(&"tower_crown", INF) < 0.4 and landed.get(&"machine_room", INF) < 0.5, "a tower top lets you through (%s)" % landed)

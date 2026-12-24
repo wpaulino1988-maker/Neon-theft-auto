@@ -200,6 +200,7 @@ func _build_robbable_store(root: Node3D) -> void:
 	clerk.position = Vector3(0.0, 0.28, -6.1)
 	root.add_child(clerk)
 	_add_interactable(root, Vector3(0.0, 1.3, -4.2), "Grab Register Cash (Instant Hold-Up)", "rob_register", 2.6)
+	RoadsideLook.dress_store(root, poi_id)
 	SignKit.mount(root, str(SignKit.STORE_SIGNS.get(poi_id, "six")), Vector3(0.0, 4.72, 4.0))
 	_add_interior_light(root, Vector3(0.0, 3.9, -2.0), Color(1.0, 0.92, 0.84), 1.9, 16.0)
 
@@ -253,5 +254,6 @@ func _build_pit_stop(root: Node3D) -> void:
 
 	_add_interactable(root, Vector3(-2.5, 1.3, -4.8), "Vending & First-Aid (Restore Health)", "heal", 2.2)
 	_add_interactable(root, Vector3(0.0, 1.3, 3.2), "Highway Pit Stop — Full Repair", "pit_service", 4.8)
+	RoadsideLook.dress_pit(root, poi_id)
 	SignKit.mount(root, "pit", Vector3(0.0, 4.92, 2.32) if has_coastal else Vector3(0.0, 5.2, 2.30))
 	_add_interior_light(root, Vector3(0.0, 4.1, -1.5), Color(0.88, 0.95, 1.0), 2.1, 18.0)

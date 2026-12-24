@@ -194,6 +194,7 @@ func rebuild() -> void:
 	if not Engine.is_editor_hint():
 		_spawn_static_kits(exclusions)
 		DistrictServiceDressing.build(self)
+		TrashTruck.build(self)
 		DowntownBlockDresser.build(self)
 
 	_commit_static_batches()

@@ -244,6 +244,14 @@ void fragment() {
 		if (has_shoulder_albedo) {
 			shoulder_col = textureGrad(shoulder_albedo_tex, sh_uv, sh_dx, sh_dy).rgb * 0.72 * mix(0.85, 1.1, macro_a);
 		}
+		// Crushed shell beside the low roads along the coast (Highway A1A): pale, with broken bits in it.
+		float shell = smoothstep(640.0, 740.0, length(v_world_pos.xz)) * (1.0 - smoothstep(9.0, 15.0, v_world_pos.y));
+		if (shell > 0.01) {
+			float bits = is_far ? 0.5 : mix(value_noise(v_world_pos.xz * 27.0), 0.5, smoothstep(12.0, 30.0, v_cam_dist));
+			float ground = clamp(dot(shoulder_col, vec3(0.333)) * 4.0, 0.62, 1.15);
+			vec3 pale = vec3(0.50, 0.44, 0.35) * ground * mix(0.86, 1.10, macro_a) * mix(0.82, 1.22, smoothstep(0.35, 0.80, bits));
+			shoulder_col = mix(shoulder_col, pale, shell * 0.92);
+		}
 		final_albedo = mix(asphalt_col, shoulder_col, shoulder_mask);
 	}
 

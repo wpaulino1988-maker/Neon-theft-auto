@@ -1,24 +1,26 @@
 """The one shared picture of the city pieces: colour, normal and "orm" (shade, roughness, metal).
 
-2048 x 2048, made from code, nothing downloaded. It is a trim sheet: every material is a band that
+2048 wide, 2560 high, made from code, nothing downloaded. It is a trim sheet: every material is a band that
 runs the full width and repeats sideways without a seam. BANDS says where each band is; the pieces in
 make_city_bits.py pick their bands by name. Bands marked T are nearly white and take the building's
 own colour in the game (shaders/city_bits.gdshader).
 """
 import numpy as np
 
-SIZE = 2048
+SIZE = 2048  # across
+HIGH = 2560
 #        name        pixels high   pixels per metre
 _ROWS = [("iron", 64, 256), ("steel", 64, 256), ("staves", 192, 192), ("stone", 160, 192),
          ("paint", 144, 192), ("cloth", 80, 192), ("stucco", 160, 192), ("terrazzo", 64, 256),
          ("glassbrick", 192, 320), ("clay", 320, 256), ("louvre", 160, 256), ("roller", 64, 192),
-         ("hedge", 128, 192), ("grille", 64, 256), ("copper", 48, 192), ("bronze", 48, 192), ("frieze", 96, 192)]
+         ("hedge", 128, 192), ("grille", 64, 256), ("copper", 48, 192), ("bronze", 48, 192), ("frieze", 96, 192),
+         ("cement", 320, 256), ("breeze", 192, 240)]
 BANDS = {}
 _y = 0
 for _n, _h, _d in _ROWS:
     BANDS[_n] = (_y, _h, _d)
     _y += _h
-assert _y == SIZE
+assert _y == HIGH
 
 rng = np.random.default_rng(1935)
 
@@ -198,6 +200,33 @@ def clay(h):
     return c, height, 0.80 + 0.1 * g, 0.0, shade
 
 
+def cement(h):
+    """The same tiles in white cement, as South Florida's houses of the 1960s have them, grey with age."""
+    c, height, rough, metal, shade = clay(h)
+    lum = c.mean(2, keepdims=True)
+    n = noise(h, SIZE, 1.3, seed=41)
+    c = np.clip(lum * 1.62, 0, 0.93) * rgb(246, 240, 226)
+    c = mix(c, c * rgb(150, 146, 132) * 1.25, smooth(n, 0.50, 0.80) * 0.75)
+    return c, height, rough, metal, shade
+
+
+def breeze(h):  # T: pierced blocks of 0.4 m, two rows: a ring with a leaf in each corner
+    x, y = grid(h)
+    b = 96.0
+    u, v = np.abs((x % b) - b / 2) / (b / 2), np.abs((y % b) - b / 2) / (b / 2)
+    d = np.hypot(u, v)
+    ring = (d > 0.46) & (d < 0.70)
+    rim = np.maximum(u, v) > 0.85
+    bars = np.minimum(u, v) < 0.10
+    solid = ring | rim | (bars & (d >= 0.60))
+    joint = np.maximum(u, v) > 0.975
+    n = noise(h, SIZE, 1.3, seed=42)
+    c = flat(h, rgb(232, 230, 222)) * (0.86 + 0.16 * n[..., None])
+    c = np.where(solid[..., None], c, rgb(112, 106, 94) * (0.7 + 0.8 * v[..., None]))
+    c = np.where(joint[..., None], c * 0.72, c)
+    return c, np.where(solid, 3.5, 0.0) - joint * 2.0, np.full((h, SIZE), 0.85), 0.0, np.where(solid, 1.0, 0.75)
+
+
 def louvre(h):  # T: one shutter leaf per 128 pixels
     x, y = grid(h)
     w = 128.0
@@ -285,7 +314,7 @@ def frieze(h):  # T: pressed panels with a round boss, one every 0.6 m
 
 def build():
     """colour, normal (OpenGL, green up), orm: float arrays 0..1, row 0 at the top."""
-    colour, normal, orm = np.zeros((SIZE, SIZE, 3)), np.zeros((SIZE, SIZE, 3)), np.zeros((SIZE, SIZE, 3))
+    colour, normal, orm = (np.zeros((HIGH, SIZE, 3)) for _ in range(3))
     for name, (y0, h, _) in BANDS.items():
         c, z, rough, metal, shade = globals()[name](h)
         z = np.asarray(z, float)

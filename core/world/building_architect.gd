@@ -35,6 +35,7 @@ static var facade_enabled := true
 const FACADE_KINDS := {"concrete": 0, "brick": 1, "stucco": 2, "industrial": 3}
 const FACADE_AWNING := 4
 const LETTERS_PATH := "res://assets/textures/signs/shop_letters.png"
+const WALL_ART_PATH := "res://assets/textures/signs/wall_art.png" # murals, faded adverts, painted signs
 const BOARD_BOTTOM := 3.07 # the sign board over a shop: 3.68 x 0.92 m, 4 : 1 like the shared picture
 const BOARDS_PATH := "res://assets/textures/signs/shop_boards.png"
 const BOARDS_LIST_PATH := "res://assets/textures/signs/shop_boards.json"
@@ -69,21 +70,28 @@ static func shop_at(s: int, face: int, bay: int, bays: int, kind := 0) -> Dictio
 	var id := s * 5 + face * 13 + bay * 7
 	var h := (id * 73 + s * 31 + 17) % 97
 	var entrance := bays >= 3 and bay == (s + face) % bays
+	var painted := DistrictLook.mural(kind, s, face)
 	if kind == DistrictLook.DECO: # a hotel: its door in the middle, on the street side
 		entrance = face == (s & 3) and bay == bays / 2
-	var shut := not entrance and h % 6 == 0 and kind not in [DistrictLook.DECO, DistrictLook.PALM, DistrictLook.PODIUM, DistrictLook.LIMESTONE]
+	var shut := not entrance and not painted and h % 6 == 0 and kind not in [DistrictLook.DECO, DistrictLook.PALM, DistrictLook.PODIUM, DistrictLook.LIMESTONE]
 	return {
 		"board": DistrictLook.board_of(kind, id),
 		"door": (h / 2) % 3,
 		"entrance": entrance,
 		"shut": shut,
-		"awning": not entrance and not shut and (h / 7) % 5 < 2 and kind not in [DistrictLook.PODIUM, DistrictLook.LIMESTONE, DistrictLook.PALM],
+		"awning": not entrance and not painted and not shut and (h / 7) % 5 < 2 and kind not in [DistrictLook.PODIUM, DistrictLook.LIMESTONE, DistrictLook.PALM],
 		"id": id,
 	}
 
 ## Street and house doors of a face: x = middle in metres from its left corner, y = half the opening.
 static func doors_of(s: int, width: float, height: float, kind: int, face: int) -> PackedVector2Array:
 	var out := PackedVector2Array()
+	if DistrictLook.mural(kind, s, face):
+		return out
+	if kind == DistrictLook.RANCH: # one, at the end of the street side: ranch() in facade_rest.gdshaderinc
+		if face == (s & 3):
+			out.append(Vector2(width * 0.5 + (1.0 if s & 4 == 0 else -1.0) * (width * 0.5 - 2.35), 0.5))
+		return out
 	var villa := kind == DistrictLook.PALM and is_villa(s)
 	if DistrictLook.has_shops(kind, height) and not villa:
 		var row := DistrictLook.shop_row(width, kind)
@@ -341,7 +349,8 @@ static func _facade_mat(low_q: bool) -> ShaderMaterial:
 	# gives the grain: its own colour is divided out, so a wall gets the colour DistrictLook says.
 	var tints := PackedVector4Array()
 	for t: Array in [[Color(0.98, 0.96, 0.92), 0.36], [Color(0.99, 0.93, 0.89), 0.50], [Color(0.99, 0.96, 0.91), 0.55], [Color(1.0, 1.0, 1.0), 0.38], [Color.WHITE, 1.0],
-			[stucco, 0.30], [stucco, 0.44], [concrete, 0.30], [concrete, 0.40], [null, 1.0], [brick, 0.60], [concrete, 0.40]]:
+			[stucco, 0.30], [stucco, 0.44], [concrete, 0.30], [concrete, 0.40], [null, 1.0], [brick, 0.60], [concrete, 0.40],
+			[brick, 0.56], [stucco, 0.36], [brick, 0.50], [stucco, 0.34]]:
 		var c := (t[0] as Color).srgb_to_linear() if t[0] is Color else Color.WHITE
 		if t[0] is Texture2D:
 			var grey := SurfaceTone.average(t[0] as Texture2D)
@@ -350,7 +359,8 @@ static func _facade_mat(low_q: bool) -> ShaderMaterial:
 		tints.append(Vector4(c.r, c.g, c.b, t[1]))
 	fm.set_shader_parameter("wall_tint", tints)
 	fm.set_shader_parameter("wall_look", PackedVector4Array([Vector4(0.72, 0.86, 0.0, 0.0), Vector4(0.92, 0.88, 0.0, 0.0), Vector4(0.75, 0.84, 0.0, 0.0), Vector4(0.90, 0.62, 0.14, 0.0), Vector4(0.0, 0.9, 0.0, 0.0),
-		Vector4(0.25, 0.70, 0.0, 0.0), Vector4(0.70, 0.86, 0.0, 0.0), Vector4(0.0, 0.16, 0.0, 0.0), Vector4(0.45, 0.80, 0.0, 0.0), Vector4(0.0, 0.42, 0.0, 0.0), Vector4(0.95, 0.88, 0.0, 0.0), Vector4(0.40, 0.80, 0.0, 0.0)]))
+		Vector4(0.25, 0.70, 0.0, 0.0), Vector4(0.70, 0.86, 0.0, 0.0), Vector4(0.0, 0.16, 0.0, 0.0), Vector4(0.45, 0.80, 0.0, 0.0), Vector4(0.0, 0.42, 0.0, 0.0), Vector4(0.95, 0.88, 0.0, 0.0), Vector4(0.40, 0.80, 0.0, 0.0),
+		Vector4(0.90, 0.88, 0.0, 0.0), Vector4(0.80, 0.86, 0.0, 0.0), Vector4(1.0, 0.90, 0.0, 0.0), Vector4(0.55, 0.84, 0.0, 0.0)]))
 	var forms := PackedVector4Array()
 	var picks := PackedVector4Array()
 	for k: int in 16:
@@ -361,7 +371,7 @@ static func _facade_mat(low_q: bool) -> ShaderMaterial:
 			picks.append(Vector4(DistrictLook.board_of(k, i * 4), DistrictLook.board_of(k, i * 4 + 1), DistrictLook.board_of(k, i * 4 + 2), DistrictLook.board_of(k, i * 4 + 3)))
 	fm.set_shader_parameter("form", forms)
 	fm.set_shader_parameter("board_pick", picks)
-	for paint: Array in [["deco_accent", DistrictLook.DECO_ACCENTS], ["deco_neon", DistrictLook.DECO_NEON], ["palm_shutter", DistrictLook.PALM_SHUTTERS]]:
+	for paint: Array in [["deco_accent", DistrictLook.DECO_ACCENTS], ["deco_neon", DistrictLook.DECO_NEON], ["palm_shutter", DistrictLook.PALM_SHUTTERS], ["havana_wood", DistrictLook.HAVANA_WOOD], ["ranch_door", DistrictLook.RANCH_DOORS]]:
 		var row := PackedVector4Array()
 		for c: Color in paint[1]:
 			var l := c.srgb_to_linear()
@@ -375,6 +385,9 @@ static func _facade_mat(low_q: bool) -> ShaderMaterial:
 	var boards := Build._load_tex(Build.sign_sheet(BOARDS_PATH, _get_quality_name()))
 	fm.set_shader_parameter("has_boards", boards != null)
 	fm.set_shader_parameter("shop_boards", boards)
+	var wall_art := Build._load_tex(Build.sign_sheet(WALL_ART_PATH, _get_quality_name()))
+	fm.set_shader_parameter("has_wall_art", wall_art != null)
+	fm.set_shader_parameter("wall_art", wall_art)
 	var letters := Build._load_tex(LETTERS_PATH)
 	fm.set_shader_parameter("has_letters", letters != null)
 	fm.set_shader_parameter("shop_letters", letters)
@@ -517,7 +530,9 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
 	var b_hash := int(absf(pos.x * 7.3 + pos.z * 13.7 + height * 3.1)) % 4
 
 	var facade_tint := _harmonize_facade_tint(style, tint, p_hash)
-	var look_kind := DistrictLook.kind_of(look, style) if facade_enabled else -1
+	var look_kind := DistrictLook.kind_of(look, style, p_hash) if facade_enabled else -1
+	if look_kind >= 0:
+		height = DistrictLook.height_of(look_kind, height)
 	if not facade_enabled:
 		look = &""
 	var trim_pal := _trim_palette_for(style, facade_tint, p_hash)
@@ -672,18 +687,18 @@ func add_building(pos: Vector3, width: float, depth: float, height: float,
 	var cap_overhang := 0.48 + float((p_hash >> 1) % 3) * 0.16
 	if look_kind >= 0 and fronts:
 		coping_col = _coping_of(kind, facade_tint)
-		cap_overhang = [0.16, 0.0, 0.0, 0.5, 0.9, 0.7][kind - DistrictLook.DECO]
+		cap_overhang = [0.16, 0.0, 0.0, 0.5, 0.9, 0.7, 0.0, 0.4, 0.4, 0.3, 0.0][kind - DistrictLook.DECO]
 	if dressed:
 		cap_overhang = 0.0 # CityBits hangs its cornices and eaves here
 	var cap_tf := Transform3D(base_basis, pos + Vector3(0.0, height + cap_h * 0.5, 0.0)).scaled_local(Vector3(width + cap_overhang, cap_h, depth + cap_overhang))
 	if round_:
 		for slim: Vector3 in [Vector3(width - 2.0 * DistrictLook.CORNER, cap_h, depth), Vector3(width, cap_h, depth - 2.0 * DistrictLook.CORNER)]:
 			_push_box(cx, cz, "facade", Transform3D(base_basis, cap_tf.origin).scaled_local(slim), Color(coping_col, facade_code(DistrictLook.TRIM, 0, true)))
-	elif look_kind >= 0 and fronts and kind != DistrictLook.PALM:
+	elif look_kind >= 0 and fronts and not DistrictLook.pitched(kind):
 		_push_box(cx, cz, "facade", cap_tf, Color(coping_col, facade_code(DistrictLook.TRIM, 0, true)))
-	elif kind != DistrictLook.PALM or not dressed:
+	elif not DistrictLook.pitched(kind) or not dressed:
 		_push_box(cx, cz, "roof:trim", cap_tf, coping_col)
-	var clay := dressed and kind == DistrictLook.PALM # a hipped roof stands here: no flat one through it
+	var clay := dressed and DistrictLook.pitched(kind) # a hipped roof stands here: no flat one through it
 	var total_h := height + (0.05 if clay else cap_h)
 	if width >= 8.0 and depth >= 8.0 and height >= 10.0 and not clay:
 		var deck_tf := Transform3D(base_basis, pos + Vector3(0.0, total_h + 0.02, 0.0)).scaled_local(Vector3(width - (1.1 if round_ else 0.5), 0.04, depth - (1.1 if round_ else 0.5)))
@@ -868,6 +883,12 @@ static func _coping_of(kind: int, wall: Color) -> Color:
 			return Color(0.62, 0.27, 0.16)
 		DistrictLook.TENEMENT:
 			return Color(0.10, 0.085, 0.07)
+		DistrictLook.LOFT:
+			return Color(0.09, 0.09, 0.10)
+		DistrictLook.HAVANA:
+			return Color(0.56, 0.25, 0.15)
+		DistrictLook.WAREHOUSE:
+			return Color(0.30, 0.28, 0.25)
 	return wall
 
 ## Round two's trim: only what the wall shader can't draw flat, and what CityBits doesn't hang there.
