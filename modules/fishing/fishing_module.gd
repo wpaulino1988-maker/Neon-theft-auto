@@ -24,6 +24,7 @@ var bait := {"shrimp": 0, "squid": 0}
 var bag: Array[Dictionary] = [] # {id, kg, worth}
 var best := {} # id -> heaviest kg
 var finds: Array = [] # odd finds on Steve's wall
+var sets_done: Array[String] = []
 var edge_bites := 0 # so far; the turtle leaves beginners alone
 var said := "" # what the last find did to you
 
@@ -311,9 +312,13 @@ func shop_do(what: String, price: int) -> String:
 		bag.clear()
 		if finds.is_empty() and get_tree().has_group(EdgeScenery.GROUP):
 			return "%s. The odd ones bite at Last Chance, past the last buoy. Don't lean over." % GameSession.format_money(got)
+		if finds.size() != before:
+			_hang_finds()
+		var economy := get_tree().get_first_node_in_group(&"player_economy") as PlayerEconomy
+		if SecretSets.reward(finds, sets_done, economy):
+			return SecretSets.LINE
 		if finds.size() == before:
 			return "%s. I've seen worse. I've eaten worse." % GameSession.format_money(got)
-		_hang_finds()
 		if finds.size() == FishingCatches.odd_count():
 			return "%s. That's all %d. The wall is full. Now I have questions." % [GameSession.format_money(got), finds.size()]
 		return "%s. This one goes on the wall. I won't ask." % GameSession.format_money(got)
@@ -331,7 +336,8 @@ func shop_do(what: String, price: int) -> String:
 # --- Saved with the game -----------------------------------------------------------------------
 
 func serialize_state() -> Dictionary:
-	return {"rod": rod, "bait": bait.duplicate(), "bag": bag.duplicate(true), "best": best.duplicate(), "finds": finds.duplicate(), "edge_bites": edge_bites}
+	return {"rod": rod, "bait": bait.duplicate(), "bag": bag.duplicate(true), "best": best.duplicate(), "finds": finds.duplicate(), "edge_bites": edge_bites,
+		"sets_done": sets_done.duplicate()}
 
 
 func deserialize_state(d: Dictionary) -> void:
@@ -352,6 +358,13 @@ func deserialize_state(d: Dictionary) -> void:
 	for id: Variant in (hung as Array if hung is Array else []):
 		if FishingCatches.by_id(str(id)).has("set") and not str(id) in finds:
 			finds.append(str(id))
+	sets_done.clear()
+	var done: Variant = d.get("sets_done", [])
+	if done is Array:
+		var counts := SecretSets.counts(finds)
+		for key: String in counts:
+			if counts[key] == 4 and key in done:
+				sets_done.append(key)
 	var bites: Variant = d.get("edge_bites", 0)
 	edge_bites = maxi(0, int(bites)) if bites is float or bites is int else 0
 	if is_inside_tree():

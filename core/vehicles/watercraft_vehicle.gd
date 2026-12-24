@@ -47,6 +47,8 @@ var _prop_out := false # both stern points are clear of the water
 var _start_due := false # someone got in: the engine starts with the first tick of driving
 var _prev_hspeed := 0.0
 var _last_steer := 0.0
+var _tank := SecretSets.Tank.new()
+var _chicken: Node3D
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -213,6 +215,10 @@ func enter_seat(actor: Node3D) -> void:
 	if wrecked:
 		return
 	driver = actor
+	if "full_of_gas" in SecretSets.for_driver(driver):
+		_chicken = SecretSets.chicken(_size_m)
+		if _chicken != null:
+			add_child(_chicken)
 	freeze = false
 	can_sleep = false
 	sleeping = false
@@ -220,12 +226,21 @@ func enter_seat(actor: Node3D) -> void:
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
+	_tank.active = false
+	if _chicken != null:
+		_chicken.free()
+		_chicken = null
 	moored = false # stays frozen and bobbing at the berth, as any parked boat near the player
 	_dock_plan = {}
 	_dock_offer = {}
 	can_sleep = true
 	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.4, _size_m.y + 1.2, 1.0, 1.1)
+
+func get_nitro_state() -> Dictionary:
+	var unlocked := "full_of_gas" in SecretSets.for_driver(driver)
+	return {"unlocked": unlocked, "fuel": _tank.fuel, "active": unlocked and _tank.active}
+
 
 func get_telemetry() -> Dictionary:
 	var is_trawler := model_id == "boat_fishing_ship"
@@ -283,6 +298,8 @@ func _physics_process(_delta: float) -> void:
 ## Buoyancy at four corners on the waves, directional water drag, bow lift and bank (Task 1.6).
 func _apply_hull_forces(draft: float) -> void:
 	var b := global_transform.basis
+	var sets := SecretSets.for_driver(driver)
+	var damping := 3.3 / HullForces.BUOY_DAMP if "cant_sink" in sets else 1.0
 	var per := mass / 4.0
 	_aground_bow = 0
 	_aground_stern = 0
@@ -308,7 +325,7 @@ func _apply_hull_forces(draft: float) -> void:
 		var pv := linear_velocity + angular_velocity.cross(wp - global_position)
 		# Each point carries its share of the weight at its waterline (the old single spring sat the
 		# hull 0.6 m low while driven, a jetski almost under); a point out of the water pushes nothing.
-		var lift := maxf(0.0, (d * HullForces.BUOY_K + 9.81) * per) - pv.y * per * HullForces.BUOY_DAMP
+		var lift := maxf(0.0, (d * HullForces.BUOY_K + 9.81) * per) - pv.y * per * HullForces.BUOY_DAMP * damping
 		apply_force(Vector3(0.0, lift, 0.0), wp - global_position)
 	# A long hull noses into a beach well ahead of its float points (3.8 m out on the 10 m
 	# speedboat, the bow at 5 m), so its box stopped on the sand without ever reading aground
@@ -334,6 +351,10 @@ func _apply_hull_forces(draft: float) -> void:
 		v_local = Vector3.ZERO # the docking autopilot sets the speed itself
 	var profile := HullForces.drive_profile(model_id, craft_kind)
 	var drag := HullForces.drag_local(v_water, HullForces.fwd_drag_k(profile), float(profile.get("linear_to", INF))) * mass
+	drag.x *= 9.3 / HullForces.DRAG_SIDE if "all_green" in sets else 1.0
+	if "full_of_gas" in sets and not _tank.active:
+		# Shed excess forward speed smoothly in about two seconds.
+		drag.z -= maxf(0.0, v_water.z - float(profile["top"])) * mass * 2.0
 	apply_central_force(b * drag)
 	var aground := _aground_bow + _aground_stern
 	if aground > 0:
@@ -361,13 +382,19 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked or falling:
 		return
 	var profile := HullForces.drive_profile(model_id, craft_kind)
+	var sets := SecretSets.for_driver(driver)
+	if cmd.horn_just_pressed and "cant_sink" in sets:
+		SecretSets.cow_horn()
 	var speed_now := linear_velocity.length()
 	var voice := audio_profile_for(model_id, craft_kind)
 	AudioManager.set_boat_engine(voice, BoatAudio.demand(cmd.throttle, speed_now / float(profile["top"])), speed_now, float(profile["top"]), _prop_out, delta)
 	if _start_due:
 		_start_due = false
 		AudioManager.boat_audio.play_start(voice)
-	if not is_finite(WorldRegistry.get_water_level_at(global_position)):
+	var afloat := is_finite(WorldRegistry.get_water_level_at(global_position))
+	if "full_of_gas" in sets:
+		_tank.step(cmd.sprint and cmd.throttle > 0.04 and afloat and not _prop_out, delta)
+	if not afloat:
 		return
 
 	var throttle := cmd.throttle
@@ -385,11 +412,22 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		throttle *= _damage.sputter(delta)
 	# The rudder needs water flowing past it: a stopped boat barely turns (Task 1.6).
 	var fwd_speed := linear_velocity.dot(global_transform.basis.z)
-	var thrust := float(profile["accel"]) * mass * HullForces.reverse_share(profile, fwd_speed, throttle)
+	var top := float(profile["top"])
+	var accel := float(profile["accel"])
+	var burning := "full_of_gas" in sets and _tank.active
+	if "cant_sink" in sets:
+		accel *= 1.0 + 0.15 * clampf(1.0 - absf(fwd_speed) / top, 0.0, 1.0)
+	if burning:
+		accel += _tank.extra_push(accel, fwd_speed, top, delta)
+	if "full_of_gas" in sets and _prop_out:
+		accel = 0.0
+	var thrust := accel * mass * HullForces.reverse_share(profile, fwd_speed, throttle)
 	thrust *= HullForces.aground_thrust(throttle, _aground_bow, _aground_stern)
 	apply_central_force(global_transform.basis.z * throttle * thrust)
 	var flow := HullForces.rudder_flow(fwd_speed, throttle)
-	apply_torque(Vector3(0.0, steer * mass * HullForces.RUDDER_K * flow, 0.0))
+	var rudder := 6.5 / HullForces.RUDDER_K if "all_green" in sets else 1.0
+	rudder *= 0.7 if burning else 1.0
+	apply_torque(Vector3(0.0, steer * mass * HullForces.RUDDER_K * flow * rudder, 0.0))
 	_last_throttle = throttle
 	_last_steer = steer
 

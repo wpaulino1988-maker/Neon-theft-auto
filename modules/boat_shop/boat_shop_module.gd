@@ -62,7 +62,10 @@ func _on_interaction(_actor: Node3D, _interactable: Node3D, action_id: StringNam
 func open_shop() -> void:
 	var pol := GameSession.get_module("police")
 	var lines := HELLO_WANTED if pol != null and int(pol.get("wanted_stars")) > 0 else HELLO
-	line = lines[randi() % lines.size()]
+	var fishing := GameSession.get_module("fishing") as FishingModule
+	line = SecretSets.hint(fishing.finds, fishing.sets_done) if fishing != null and randi() % 3 == 0 else ""
+	if line.is_empty():
+		line = lines[randi() % lines.size()]
 	_menu.open_shop(self)
 
 

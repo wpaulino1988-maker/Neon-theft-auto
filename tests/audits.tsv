@@ -6,6 +6,7 @@ boat_board_audit	area	boats	You can board a boat from where you really stand on 
 boat_feel_audit	area	boats	Boats turn, lift their bow and ride waves like boats
 boat_shop_audit	area	boats city	Knot My Boat: you can walk in, Steve is there, fixing and fetching boats costs what the board says
 fishing_rules_audit	area	fishing boats	The tug of war: fair for a good player, hard on a trigger holder
+secret_sets_audit	area	fishing boats	Steve pays once per wall set and only the player gets her boat upgrades
 fishing_audit	area	fishing boats city	Fishing off the jetty from throw to bag, and the player back in one piece
 fishing_edge_audit	area	fishing boats edge	Fishing at the edge of the world: the finds, her wall and the turtle
 map_toys_audit	area	boats sea city	The toys on the map: each stands free and does its trick, the Long Jump with the real speedboat

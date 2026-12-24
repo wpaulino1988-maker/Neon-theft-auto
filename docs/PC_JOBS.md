@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Lead dev's file. Version 35, 2026-12-24, 10:00 AM. The newest one is always on `main`. **F1 is closed: all 125 tests pass in the game folder on `ba3eb97`. The next visit is F2: go.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work in its order: [LATER.md](LATER.md).
+Lead dev's file. Version 36, 2026-12-24, 10:13 AM. The newest one is always on `main`. **F1 is closed: all 125 tests pass in the game folder on `ba3eb97`. F2 is running, on `1d1c596`, and nothing in it changed. F3 comes after it and is short.** Older jobs, all closed: `docs/PC_JOBS_DONE.md`. Later work in its order: [LATER.md](LATER.md).
 
 **Bring in: F2 below, everything on `main` since `ba3eb97`.** Before that: all ten batches (`B2-city`, `B3-traffic`, `B3b-four-cars`, `B4-people`, `B4b-boat-shop`, `B5-signs`, `B8-shop-insides`, `B9-levels`, `B10-trees-guns`, `B6-sound`), the badge fix and the mends are in Will's game folder since the evening of 23 December (`9a0dde3` first, then `ba3eb97`). The game started, his saves, settings and 19 recordings didn't change, the old art is in `C:\Dev\nta-look\originals\F1`.
 
@@ -102,6 +102,48 @@ One picture per line, `.jpg`, into `G:\My Drive\Neon-theft-auto-reviews\F2\`, wi
 F1 step 12 below, points 1 to 8, with these changes: the new folder for old files is `C:\Dev\nta-look\originals\F2`; the list of new and different art may hold only what F2.1 made or brought; point 5 is only `git pull --ff-only` and copying that list; point 6 is as in F2.2; point 7 is one start with the empty `APPDATA`, without the full test set.
 
 **Then report "F2 passed", or what failed,** in ten lines or fewer.
+
+## F3. Steve's five sets (after F2 has passed)
+
+New in the code only: no new art, no new sounds, nothing that draws in the city. No Low run. If F2.5's `git pull` already brought `modules/fishing/secret_sets.gd` into the game folder, that is fine: skip the pull in F3.3.
+
+### F3.1 In the copy
+
+`git pull --ff-only`, one import, then only these, once each: `compile_audit`, `secret_sets_audit`, `fishing_audit`, `boat_shop_audit`, `boat_feel_audit`, `save_load_audit`.
+
+### F3.2 The chicken on the real boats
+
+The cloud has no boat models, so this is the one thing only the PC can see. In the copy, not in Git: save this as `tests/zz_c.gd`, with a scene `tests/zz_c.tscn` whose root is a `Node3D` holding it, and start that scene in a window.
+
+```gdscript
+extends Node3D
+func _ready() -> void:
+	GameSession.started = true
+	var fish := FishingModule.new(); add_child(fish); fish.sets_done.assign(["full_of_gas"])
+	var me := Node3D.new(); add_child(me); GameSession.player = me
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-45, 30, 0); add_child(sun)
+	var cam := Camera3D.new(); add_child(cam); cam.current = true; cam.fov = 45
+	var x := 0.0
+	for id: String in ["speedboat", "skiff", "boat_old_rowboat"]:
+		var b := WatercraftVehicle.new()
+		if id == "boat_old_rowboat": b.model_id = id
+		else: b.craft_kind = id
+		b.position.x = x; add_child(b); b.enter_seat(me); b.freeze = true; b.set_physics_process(false)
+		var s: Vector3 = b.get("_size_m"); var t := b.position + Vector3(0, s.y * 0.5, s.z * 0.2)
+		cam.position = t + Vector3(s.z * 0.55, s.z * 0.3, s.z * 0.5); cam.look_at(t)
+		for i in 12: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("C:/Dev/nta-look/F3/chicken_%s.png" % id); x += 40.0
+	get_tree().quit()
+```
+
+Make `C:\Dev\nta-look\F3` first. If the skiff shows as a plain block, use the `craft_kind` and `model_id` that `core/world/south_beach_jetty.gd` gives it. Say for each boat: does the chicken stand on the deck, float above it, or sink into it, and by about how many centimetres. Put the three pictures in Drive `Neon-theft-auto-reviews/F3`. Don't change the code. Also say whether `assets/audio/world/cow_01.ogg` is there: it is the horn.
+
+### F3.3 Into the game folder
+
+Only with F2 passed, F3.1 passed and the game closed: `git pull --ff-only`, one import, one start with the empty `APPDATA`. His saves are not touched: an old save loads as it is.
+
+**Then report "F3 passed", or what failed,** in five lines.
 
 ## F1. Everything Will approved, in one sitting
 

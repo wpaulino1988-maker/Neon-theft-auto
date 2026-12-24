@@ -513,7 +513,7 @@ func _process(delta: float) -> void:
 		_vehicle_label.text = "On Foot  |  %s\n[J] Job   [%s] Map   [%s] Sandbox   [%s] Exo-Suit" % [w_name, map_lbl, sb_lbl, suit_lbl]
 
 	var show_nitro := false
-	if pawn is CarVehicle and pawn.has_method("get_nitro_state"):
+	if pawn is CarVehicle or pawn is WatercraftVehicle:
 		var ns: Dictionary = pawn.call("get_nitro_state") as Dictionary
 		show_nitro = bool(ns.get("unlocked", false))
 		if show_nitro:
