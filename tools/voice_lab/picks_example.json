@@ -1,0 +1,13 @@
+{
+ "street_cop_1": {
+  "wav": "V1/street_cop_1_1.wav",
+  "text": "Pull over, hotshot! Your bumper's about to meet my pushbar!"
+ },
+ "shop_mechanic": {
+  "wav": "V1/shop_mechanic_1.wav"
+ },
+ "host_honey_b": {
+  "wav": "V1/host_honey_b_2.wav",
+  "text": "Mornin', baby! Honey B back on one oh seven nine. Y'all pour some coffee and ride with me."
+ }
+}
