@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Version 41, 2026-12-24. The newest one is always on `main`. F1, F2 and F3 are done. **Left, in this order: F7, F5 part A, F4, the recorder program (LATER.md, step 4), F5 part B, then stop for Will, then F6.**
+Version 42, 2026-12-24. **All baseline PC jobs (F1–F7, plus the Drive art backup `Neon-theft-auto-backups\art-2026-12-24`) are DONE.** Full F6 baseline passed on `815dbda` (2026-12-24) with all 296 voice recordings (44 voices, 0 problems) installed in both `C:\Dev\nta-before-1cc1280` and `C:\Dev\Neon-theft-auto` and backed up to Drive (`Neon-theft-auto-reviews\voice\voices.zip`). Burnouts confirmed staying. See `HANDOFF.md` and `C:\Dev\nta-look\HANDOVER.md`.
 
 **Who does it: the takeover agent on Will's laptop** (his Antigravity; "Codex" on this page means it too). First the check in [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md); several agents at once: the rules in [LATER.md](LATER.md). The prompt Will pastes is his go for F7, F4 and F5. F6 waits for his word. "The lead dev", "the PC agent" and "the main chat" in older pages are Claude sessions that may be out of usage: don't wait for them, ask Will.
 

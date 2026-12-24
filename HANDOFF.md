@@ -4,10 +4,10 @@ The one status note. It assumes you know nothing about the project. Read this pa
 
 ## Where it stands (2026-12-24)
 
-- **Everything Will approved is built and on `main`, except the voice recordings.** Burnouts are in since 24 December and stay only if Will likes them. What is left for the baseline, step by step: **[docs/LATER.md](docs/LATER.md)**. Don't start anything that isn't on that page.
-- **In his game folder:** `8b3eabf` since 24 December, 10:51 AM: everything on `main` but the burnouts and the changes after them. 115 FPS or more on Low at all four spots. The next laptop jobs are ready and wait for his go: [docs/PC_JOBS.md](docs/PC_JOBS.md).
-- **Will, 24 December: "I need this all done to get a base line of the game down. Stop with all the over and over testing we are wasting almost all tokens on test at this point."** A change gets the one or few tests that cover it, once. What passed is never run again. The full set runs one time, at the very end.
-- **Baseline: not yet.** When the full set has passed, its commit and result stand here.
+- **BASELINE COMPLETE (2026-12-24, code commit `815dbda` + this docs commit on `main`).** Full F6 audit suite (`.\tools\check.cmd -Audit`) passed on Will's PC with the complete art and all 296 voice recordings installed (`154` passed in the parallel run; `police_reactions_audit`, `solid_scenery_audit`, and `people_cast_audit` passed solo; `secret_sets_audit` fixed in `815dbda` so test boats start below wave troughs and passed `59 checks`).
+- **What is in the game folder (`C:\Dev\Neon-theft-auto`):** newest `main`, burnouts confirmed staying (F7), all **296 voice recordings** (44 voices, 0 problems; `voices.zip` in Drive `Neon-theft-auto-reviews\voice`), Rex Calder's 15 rewritten stand-up lines & updated persona/few-shots, voice credits in `assets/audio/CREDITS.md` (Qwen3-TTS Apache 2.0, VCTK CC BY 4.0, Wikitongues — Omar CC BY 3.0), and complete non-Git art backed up to Drive (`Neon-theft-auto-backups\art-2026-12-24`, 4,930 files / 7.60 GB verified).
+- **Deferred until after the baseline (Will, 24 December):** voices for the 33 walkers (825 lines) and "Seen in F2, not for now" in [docs/LATER.md](docs/LATER.md).
+- **Will, 24 December: "Stop with all the over and over testing we are wasting almost all tokens on test at this point."** A change gets the one or few tests that cover it, once. What passed is never run again.
 
 ## 0. Who's working on what (2026-12-24)
 

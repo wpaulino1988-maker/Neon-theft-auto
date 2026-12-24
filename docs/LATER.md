@@ -56,18 +56,18 @@ git fetch origin; git rebase origin/main; git push origin HEAD:main
 
 Until he says it, commit in the copy after each step and keep a patch beside it: `cmd /c "git diff --binary origin/main HEAD > C:\Dev\nta-look\patches\<name>.patch"`. **Commit before any `git checkout -f`: that command throws away what isn't committed.**
 
-## The steps, in order
+## The steps, in order — BASELINE CLOSED (2026-12-24)
 
 | # | What | Who | Waits on | State |
 |---|---|---|---|---|
 | 1 | F2: everything built since 23 December into his game folder | PC agent | | **Done, 24 December** |
 | 2 | F3: the practice save for Steve's boats | PC agent | | **Done, 24 December** |
-| 3 | Burnouts: into his game folder, then he drives one | Codex, then Will | Nothing | On `main`, not on his PC |
-| 4 | The program that records the lines | Codex, unless Will has `voice_recorder.patch` from Astra | Nothing | Not begun |
-| 5 | Seven voices made again | Codex | Nothing | Ready |
-| 6 | The voice model, 4.5 GB, and the recordings | Codex | The download: nothing. The recordings: 4 and 5 | Ready |
+| 3 | Burnouts: into his game folder, then he drives one | Takeover agent, then Will | Nothing | **Done, 24 December (stays)** |
+| 4 | The program that records the lines (`record_lines.py`) | Takeover agent | Nothing | **Done, 24 December (6/6 unittest)** |
+| 5 | Seven voices made again (`V3`, plus redos for `street_cop_6`, `dispatcher_1`, `host_boone`, `host_rex`, `host_judah` Omar CC BY 3.0, and 4 shop/wash voices) | Takeover agent | Nothing | **Done, 24 December** |
+| 6 | The voice model, 4.5 GB, and the 296 recordings (44 voices) | Takeover agent | Nothing | **Done, 24 December (296/296, 0 problems, `spoken_lines_audit` PASS)** |
 | 7 | Voices for the 33 walkers | | | **After the baseline** (Will, 24 December) |
-| 8 | The one full test, then the baseline | Codex | 6 in the game, and 3 driven | Written down |
+| 8 | The one full test (F6), then the baseline | Takeover agent | Nothing | **Done, 24 December (`815dbda`, all audits pass)** |
 
 **Will, 24 December, 10:50 AM: "yes to all choices, tell leaddev get it all ready to start for the other agents."** That is: the 4.5 GB download; the best take of each voice, and the seven wrong ones again; burnouts onto `main`, and he drives one before they stay; the walkers silent until after the baseline. Nobody asks him these again. Codex starts when he pastes the prompt, in this order: 3, the download of 6, 5, 4, the recordings of 6, then it stops for him, then 8.
 
