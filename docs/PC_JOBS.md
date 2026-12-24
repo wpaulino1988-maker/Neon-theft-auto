@@ -166,12 +166,28 @@ Say only what is wrong.
 Will's standing yes, 7:29 AM, and tonight, 6:22 PM: "have them finish this up on my PC". **Bring in** at the top of this page names the batches: go.
 
 1. The game and the Godot editor are closed. If not, wait. Never close them for him.
-2. `$keep = 'C:\Dev\nta-look\originals\F1'`. List every art file that is new or different in the copy: compare `$copy\assets` with `$game\assets` by hash, `.import` files left out. It may hold only what steps 2 to 8 made or brought: signs, city bits, badges (the 49 pictures and the four cars' own), traffic, the four cars and the Maybach's wheels, people, the player's own clothes, props, shop fittings, boat shop, tower rooms, sounds. **Anything else in that list stays out and goes into the report.**
-3. Copy every file of the game folder that will be replaced to `$keep`, same folders, and compare the copies by hash. The old `body_*.png` pictures of the four cars are *moved* there: the import makes new ones.
-4. In the game folder, `git status -sb`. Anything there that isn't on `main` stays: stop and say what it is. Otherwise `git pull --ff-only`.
-5. Copy the files of the list from the copy. Import twice, `git checkout -- "*.import"`, import once more.
-6. `.\tools\check.cmd -Audit`, then start the game once: he stands there in his clothes, the city is there. Close it. His settings and saves are not touched: compare the date of `settings.json` and the save files before and after.
-7. Report which files were replaced, where the old ones are, and what the tests said.
+2. **First** `git status -sb` in the game folder, before any art is touched. Anything there that isn't on `main` stays: stop and say what it is.
+3. `$keep = 'C:\Dev\nta-look\originals\F1'` (a new folder name for every install). List every art file that is new or different in the copy: compare `$copy\assets` with `$game\assets` by hash, `.import` files left out. It may hold only what steps 2 to 8 made or brought: signs, city bits, badges (the 49 pictures and the four cars' own), traffic, the four cars and the Maybach's wheels, people, the player's own clothes, props, shop fittings, boat shop, tower rooms, sounds. **Anything else in that list stays out and goes into the report.** Will's own 19 vehicle recordings always stay out, the jet (`plane_jet_loop.ogg`) too: the names are in `KEEP` at the top of `tools\sounds\build_sounds.py`.
+4. *Copy* every file of the game folder that will be replaced to `$keep`, same folders, and compare the copies by hash. The old `body_*.png` pictures of the four cars are copied too, not moved.
+5. `git pull --ff-only`, then copy the files of the list from the copy. Before the first import, this block: the settings of his clothes aren't on `main`, and Godot makes a car's pictures again only when the checksum in their `.import` file doesn't fit.
+
+```powershell
+$game = 'C:\Dev\Neon-theft-auto'; $out = 'C:\Dev\nta-look\F1'; Set-Location $game
+Copy-Item "$out\art\assets\characters\peter\scene_own.gltf.import" assets\characters\peter\
+Copy-Item "$out\art\assets\characters\peter\textures_own\*.import" assets\characters\peter\textures_own\
+foreach ($c in 'bmw_m3_e30','tesla_model_3','toyota_hilux','mercedes_maybach_2022') {
+  Get-ChildItem "assets\vehicles\cars\$c\body_*.png.import" | ForEach-Object {
+    $t = [IO.File]::ReadAllText($_.FullName)
+    [IO.File]::WriteAllText($_.FullName, ($t -replace '"md5": "\w+"', ('"md5": "' + ('0' * 32) + '"')))
+  }
+}
+```
+
+6. Import twice, `git checkout -- "*.import"`, import once more. Then every `body_*.png.import` on `main` in those four folders has its `body_*.png` beside it: 14, 12, 8 and 2 of them.
+7. `.\tools\check.cmd -Audit`. Then start the game once, **never on his own saves**: it goes on with his newest one and saves over it after 30 seconds and on closing. In that one PowerShell window first `$env:APPDATA = 'C:\Dev\nta-look\empty-appdata'` (a new, empty folder), and start the game from there. He stands there in his clothes, the city is there. Close it, close the window. Compare the date of his real `settings.json` and save files before and after: they must be the same.
+8. Report which files were replaced, where the old ones are, and what the tests said.
+
+When only code is new on `main` and no art: steps 1, 2, `git pull --ff-only`, one import, `git checkout -- "*.import"`, 7 and 8.
 
 ## Later
 
