@@ -16,6 +16,7 @@ edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back an
 vehicle_edge_audit	area	cars boats planes sea	Cars in water, sinking, boats and mines, boxed in
 drive_feel_audit	area	cars	How each class drives: 0 to 100, braking, steering, reverse
 vehicle_names_audit	area	cars menus	Every vehicle has its own funny name everywhere, no real maker or model shows
+car_burnout_audit	area	cars graphics	Burnouts: gas and brake at a stop spin the right wheels and smoke, and everything is back as it was after
 car_specs_and_mods_audit	area	cars menus	Real specs and speed shop upgrades add up
 crash_audit	area	cars	Kerbs, walls and drops don't launch or spin a car
 crash_damage_audit	area	cars	Crashes cost the right amount of health

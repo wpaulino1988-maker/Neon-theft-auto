@@ -11,6 +11,11 @@ const TYRE_SMOKE_M := Vector2(1.2, 2.5)
 const ROAD_SPRAY_COLOR := Color(0.80, 0.87, 0.95, 0.17)
 const DUST_COLOR := Color(0.76, 0.65, 0.50, 0.30)
 const TYRE_SMOKE_COLOR := Color(0.86, 0.88, 0.90, 0.30)
+const BURNOUT_SMOKE_M := Vector2(2.4, 4.6)
+const BURNOUT_SMOKE_COLOR := Color(0.88, 0.89, 0.90, 0.42)
+const BURNOUT_SMOKE_S := 3.2 # how long a puff hangs
+const BURNOUT_PUFFS := 90 # per wheel ...
+const BURNOUT_PUFFS_LOW := 30 # ... and on Low: the cloud hangs around the camera, so it is drawn in many layers
 const PUFF_OPENS_AT := 0.55 # share of its full size a puff starts at
 const ROAD_SPRAY_PUFFS := 96 # per wheel on Medium and High ...
 const DUST_PUFFS := 72
@@ -50,6 +55,8 @@ var _smoke_left: GPUParticles3D = null
 var _smoke_right: GPUParticles3D = null
 var _smoke_mat_l: ParticleProcessMaterial = null
 var _smoke_mat_r: ParticleProcessMaterial = null
+var burnout_smoke: Array[GPUParticles3D] = [] # front left, front right, rear left, rear right
+var _burnout_mat: ParticleProcessMaterial = null
 var _nitro_flame: GPUParticles3D = null
 var _nitro_mat: ParticleProcessMaterial = null
 var water_spray: WheelWaterSpray = null
@@ -114,6 +121,21 @@ func _setup_emitters() -> void:
 	_smoke_mat_r = _make_smoke_proc_mat()
 	_smoke_left = _make_gpu_emitter("DriftSmokeLeft", TYRE_SMOKE_PUFFS, 1.15, _smoke_mat_l, smoke_quad)
 	_smoke_right = _make_gpu_emitter("DriftSmokeRight", TYRE_SMOKE_PUFFS, 1.15, _smoke_mat_r, smoke_quad)
+
+	# Burnouts: a cloud that hangs around the car
+	_burnout_mat = _make_smoke_proc_mat()
+	_burnout_mat.initial_velocity_min = 1.0
+	_burnout_mat.initial_velocity_max = 4.2
+	_burnout_mat.spread = 62.0
+	_burnout_mat.damping_min = 0.8
+	_burnout_mat.damping_max = 1.6
+	_burnout_mat.scale_min = BURNOUT_SMOKE_M.x
+	_burnout_mat.scale_max = BURNOUT_SMOKE_M.y
+	_burnout_mat.scale_curve = make_growth(0.22)
+	_burnout_mat.color_ramp = make_fade(0.08, 0.35)
+	var burnout_quad := make_puff_quad(_get_soft_puff_tex(), BURNOUT_SMOKE_COLOR, 0.96)
+	for wheel_name: String in ["FrontLeft", "FrontRight", "RearLeft", "RearRight"]:
+		burnout_smoke.append(_make_gpu_emitter("Burnout" + wheel_name, BURNOUT_PUFFS, BURNOUT_SMOKE_S, _burnout_mat, burnout_quad))
 
 	# Nitrous exhaust flame burst emitter
 	var nitro_quad := QuadMesh.new()
@@ -197,6 +219,7 @@ func _apply_quality() -> void:
 	_set_puffs([_spray_left, _spray_right], ROAD_SPRAY_PUFFS, share)
 	_set_puffs([_dust_left, _dust_right], DUST_PUFFS, share)
 	_set_puffs([_smoke_left, _smoke_right], TYRE_SMOKE_PUFFS, share)
+	_set_puffs(burnout_smoke, BURNOUT_PUFFS if share == 1.0 else BURNOUT_PUFFS_LOW, 1.0)
 
 func _set_puffs(emitters: Array[GPUParticles3D], full: int, share: float) -> void:
 	var n := roundi(full * share)
@@ -282,7 +305,7 @@ func _get_tracked_vehicle() -> Node3D:
 		return _vehicle
 	if _gs != null:
 		var pawn: Variant = _gs.get("active_pawn")
-		if pawn is Node3D and is_instance_valid(pawn) and pawn != _gs.get("player"):
+		if is_instance_valid(pawn) and pawn is Node3D and pawn != _gs.get("player"):
 			return pawn as Node3D
 	return null
 
@@ -408,6 +431,8 @@ func _process(delta: float) -> void:
 		_smoke_left.amount_ratio = 0.0
 		_smoke_right.amount_ratio = 0.0
 
+	_draw_burnout(target as CarVehicle, is_asphalt and grounded, back_dir, wind_vel, dry_share)
+
 	# Nitrous exhaust flame burst
 	var nitro_on := false
 	if target.has_method("get_nitro_state"):
@@ -421,9 +446,25 @@ func _process(delta: float) -> void:
 		_nitro_flame.emitting = false
 		_nitro_flame.amount_ratio = 0.0
 
+## Smoke from each wheel that spins in a burnout.
+func _draw_burnout(car: CarVehicle, on_road: bool, back_dir: Vector3, wind: Vector3, dry_share: float) -> void:
+	var thick := car.burnout.smoke * dry_share if car != null and car.burnout != null and on_road else 0.0
+	for i in burnout_smoke.size():
+		var p := burnout_smoke[i]
+		var on := thick > 0.03 and (i >= 2 or car.burnout.all_wheels)
+		p.amount_ratio = thick if on else 0.0
+		p.emitting = on
+		if on:
+			var wheel: Wheel = [car.front_left_wheel, car.front_right_wheel, car.rear_left_wheel, car.rear_right_wheel][i]
+			p.global_position = wheel.last_collision_point + Vector3(0.0, 0.3, 0.0)
+	if thick > 0.0:
+		_burnout_mat.direction = (back_dir + Vector3(0.0, 0.35, 0.0)).normalized()
+		_burnout_mat.gravity = Vector3(wind.x * 0.12, 0.28, wind.z * 0.12)
+
+
 func _disable_all() -> void:
 	water_spray.rest()
-	for p: GPUParticles3D in [_spray_left, _spray_right, _dust_left, _dust_right, _smoke_left, _smoke_right, _nitro_flame]:
+	for p: GPUParticles3D in [_spray_left, _spray_right, _dust_left, _dust_right, _smoke_left, _smoke_right, _nitro_flame] + burnout_smoke:
 		if p != null:
 			p.emitting = false
 			p.amount_ratio = 0.0

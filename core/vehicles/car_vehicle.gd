@@ -51,6 +51,7 @@ var wrecked := false
 var custom_painted := false
 var wears_light := false # stands there in its light copy until someone gets in (ParkedLightCar)
 var _resting := false
+var burnout: CarBurnout = null # only while it burns rubber
 
 var _visual: Node3D = null
 var _size_m := Vector3(2.05, 1.15, 4.35)
@@ -613,6 +614,9 @@ func _physics_process(delta: float) -> void:
 	_update_water(delta)
 
 	var parked := (driver == null or wrecked or controls_locked)
+	if burnout != null and (parked or burnout.left_alone()):
+		burnout.stop()
+		burnout = null
 	if parked:
 		if sleeping:
 			_set_npc_sensor_active(false)
@@ -820,6 +824,8 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	_hit_vel = linear_velocity
 	_hit_spin = angular_velocity
 	var speed_frac: float = spd / maxf(1.0, max_speed_mps)
+	if burnout != null:
+		speed_frac = maxf(speed_frac, burnout.spin_mps() / CarBurnout.SPIN_MPS * 0.45) # the engine is heard revving
 	var base_prof: String = get_base_audio_profile()
 	var shop_turbo: bool = is_turbo_tuned()
 	var factory_turbo: bool = is_factory_turbo() and not is_electric_car()
@@ -915,6 +921,10 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	else:
 		throttle_input = 0.0
 		brake_input = 0.08 if spd < 2.0 else 0.0
+	if burnout == null and CarBurnout.wanted(self, cmd, fwd_speed):
+		burnout = CarBurnout.new(self)
+	if burnout != null and not burnout.step(cmd, fwd_speed, delta):
+		burnout = null
 	_apply_top_speed_governor(fwd_speed)
 	if _damage != null and throttle_input > 0.0:
 		throttle_input *= _damage.sputter(delta, not is_electric_car())

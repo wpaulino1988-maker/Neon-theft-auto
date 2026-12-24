@@ -5,6 +5,8 @@ extends RefCounted
 
 var move_vec: Vector2 = Vector2.ZERO
 var throttle: float = 0.0
+var gas: float = 0.0 # the two pedals on their own: throttle is gas minus brake, 0 with both down
+var brake: float = 0.0
 var steer: float = 0.0
 var yaw: float = 0.0 # rudder for aircraft: L1/R1 or Q/E (-1 left, 1 right)
 var trigger_r: float = 0.0
@@ -30,6 +32,8 @@ var primary_fire_just_pressed: bool = false
 func reset() -> void:
 	move_vec = Vector2.ZERO
 	throttle = 0.0
+	gas = 0.0
+	brake = 0.0
 	flip_held = false
 	steer = 0.0
 	yaw = 0.0

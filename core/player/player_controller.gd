@@ -365,6 +365,8 @@ func _populate_pawn_input() -> void:
 	var ix: float = Input.get_axis("move_left", "move_right")
 	var iz: float = Input.get_axis("move_forward", "move_back")
 	var throttle: float = Input.get_axis("move_back", "move_forward")
+	var gas := Input.get_action_strength("move_forward")
+	var brake := Input.get_action_strength("move_back")
 	var steer: float = Input.get_axis("move_right", "move_left")
 	var pad_l: Vector2 = Gamepad.left_stick()
 	if pad_l.length() > 0.05:
@@ -389,6 +391,8 @@ func _populate_pawn_input() -> void:
 			rt = rtr
 			lt = ltr
 			throttle = rt - lt
+			gas = rt
+			brake = lt
 		if current_vehicle is PlaneVehicle or current_vehicle is HelicopterVehicle:
 			if current_vehicle is PlaneVehicle:
 				iz = InputCurves.flight_pitch(iz, SettingsManager.invert_flight_pitch)
@@ -397,6 +401,8 @@ func _populate_pawn_input() -> void:
 			_pawn_input.yaw = clampf(Gamepad.shoulder_axis() + keys, -1.0, 1.0)
 	_pawn_input.move_vec = Vector2(ix, iz)
 	_pawn_input.throttle = throttle
+	_pawn_input.gas = gas
+	_pawn_input.brake = brake
 	_pawn_input.steer = steer
 	_pawn_input.trigger_r = rt
 	_pawn_input.trigger_l = lt
