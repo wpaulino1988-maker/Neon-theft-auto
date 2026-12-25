@@ -20,7 +20,8 @@ func _ready() -> void:
 		print("COMPILE FAIL: %s" % f)
 	print("%s compile_audit: %d scripts, %d scenes, %d failed" % [
 		"PASS" if _failures.is_empty() else "FAIL", _scripts, _scenes, _failures.size()])
-	assert(_failures.is_empty(), "%d scripts or scenes failed to load (see COMPILE FAIL lines)" % _failures.size())
+	if not _failures.is_empty():
+		push_error("%d scripts or scenes failed to load (see COMPILE FAIL lines)" % _failures.size())
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 func _walk(dir_path: String) -> void:

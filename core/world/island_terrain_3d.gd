@@ -252,7 +252,33 @@ func _sample_base_height(x: float, z: float) -> float:
 		rw = smoothstep(0.0, 1.0, rw)
 		h = lerpf(h, -6.2, rw)
 
+	# 5) Carve dry rocky gully/wash perpendicularly under HighlandsWoodenBridge (-620, -570)
+	h = _apply_highlands_gully(x, z, h)
+
 	return h
+
+const GULLY_CENTER := Vector2(-620.0, -570.0)
+const GULLY_YAW := 0.42
+const GULLY_DEPTH := 2.4
+
+static func _apply_highlands_gully(x: float, z: float, h: float) -> float:
+	var dx := x - GULLY_CENTER.x
+	var dz := z - GULLY_CENTER.y
+	if dx * dx + dz * dz > 1600.0: # fast reject > 40 m away
+		return h
+	var c := cos(GULLY_YAW)
+	var s := sin(GULLY_YAW)
+	# Bridge forward is (s, c); gully runs perpendicularly along (c, -s)
+	var along := dx * c - dz * s
+	var across := dx * s + dz * c - sin(along * 0.11) * 2.2
+	var len_w := 1.0 - smoothstep(14.0, 27.5, absf(along))
+	var lat_w := 1.0 - smoothstep(4.5, 10.5, absf(across))
+	if len_w <= 0.0 or lat_w <= 0.0:
+		return h
+	# Protect barn (-635, -585) and shed (-645, -600) pads
+	var barn_w := smoothstep(9.0, 15.0, Vector2(x + 635.0, z + 585.0).length())
+	var shed_w := smoothstep(6.0, 11.0, Vector2(x + 645.0, z + 600.0).length())
+	return h - GULLY_DEPTH * len_w * lat_w * barn_w * shed_w
 
 ## Deterministic world height query at any (x, z) in meters (includes road-corridor carving).
 func sample_height(x: float, z: float) -> float:

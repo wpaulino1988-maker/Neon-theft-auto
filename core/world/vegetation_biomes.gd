@@ -17,6 +17,8 @@ const HIGHLANDS_SHED_XZ := Vector2(-645.0, -600.0)
 const HIGHLANDS_SHED_R := 7.0
 const HIGHLANDS_BRIDGE_XZ := Vector2(-620.0, -570.0)
 const HIGHLANDS_BRIDGE_R := 9.5
+const HIGHLANDS_GULLY_RAMP_XZ := Vector2(-604.0, -577.0)
+const HIGHLANDS_GULLY_RAMP_R := 10.5
 const HIGHLANDS_CABIN_XZ := Vector2(-432.0, -622.0)
 const HIGHLANDS_CABIN_R := 10.0
 const SEED := 52001
@@ -1010,6 +1012,9 @@ static func _is_clear_of_highlands_structures(x: float, z: float, pad: float) ->
 		return false
 	var r2c := HIGHLANDS_BRIDGE_R + pad
 	if p.distance_squared_to(HIGHLANDS_BRIDGE_XZ) < r2c * r2c:
+		return false
+	var r2d := HIGHLANDS_GULLY_RAMP_R + pad
+	if p.distance_squared_to(HIGHLANDS_GULLY_RAMP_XZ) < r2d * r2d:
 		return false
 	var r3 := HIGHLANDS_CABIN_R + pad
 	if p.distance_squared_to(HIGHLANDS_CABIN_XZ) < r3 * r3:
