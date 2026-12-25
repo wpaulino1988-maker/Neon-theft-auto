@@ -1,6 +1,6 @@
 # NTA project plan
 
-**Steps 1 to 4 are built and on `main`; Will hasn't judged 2 to 4 yet. Step 5 comes next, on his go.** Checked on 25 December: three faults in steps 3 and 4 come first, see [docs/LATER.md](docs/LATER.md), the one list of open work.
+**Steps 1 to 4 are built, fault-fixed, and on `main`; Will hasn't judged 2 to 4 yet. Step 5 comes next, on his go.** All three 25 December faults in steps 3 and 4 are fixed and verified by `step_overlap_audit` (17 checks); see [docs/LATER.md](docs/LATER.md), the one list of open work.
 
 Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current state and the next steps; [LEAD_DEV.md](LEAD_DEV.md) has the rules and decisions. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
@@ -21,31 +21,34 @@ Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vege
 - [x] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas. *(Built, pushed in `bfd81bf`, and synced to `C:\Dev\Neon-theft-auto` with 23 atlas-shared GLBs + `veg_atlas.png` across all biome tasks 6–8, 23 Downtown planters intact, awaiting Will's look; `env_plants_kit`, `env_stylized_stones` and `env_grass_cluster` replaced/rejected per the detailed plan.)*
 - [x] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions. *(Built, pushed in `bfd81bf`, and synced: 3 watertight `-0.8 m`-skirted rock variants using `cliff_rock` material, upgraded golden-angle spiral 3D `alpine_pine_tree` with mid/far bands, terrain-ray grounding, `vegetation_audit` 69 checks PASS, `look_review.cmd` & `fps_gate.cmd` PASS; awaiting Will's look.)*
 
-### 3. Rural buildings and neighborhoods — built & pushed, two faults open, awaiting Will's look
+### 3. Rural buildings and neighborhoods — built, fault-fixed & pushed, awaiting Will's look
 
-**Checked 25 December.** Open: the wooden bridge can't be crossed and spans nothing; a tree and bushes stand in the barn's yard. Of the eight models prepared, the shed, the store and the Quonset hut are placed; barn, cabin, bridge and trailers are built from textured boxes. The places have gravel yards but no paths leading to them.
+**Faults fixed 25 December.** Added sloped solid `BoxShape3D` colliders under both `HighlandsWoodenBridge` gravel ramps (drivable & walkable; main river at `river_x=-290` is ~100 m wide, so keeping the 9.2 m bridge on the trail approach until Will asks for a carved creek), updated `VegetationBiomes.HIGHLANDS_BARN_XZ` to `(-635, -585)` plus `HIGHLANDS_SHED_XZ (-645, -600)` and `HIGHLANDS_BRIDGE_XZ (-620, -570)` clearings, and split the Highlands cabin porch collider (`0.22 m` step-on deck). Verified with `step_overlap_audit` (`17` checks), `road_clearance_audit` (`964` bodies, `0` on road), `vegetation_audit` (`69` checks), and D3D12 shots in `C:\Dev\nta-look\fix_shots\`. Of the eight models prepared, the shed, the store and the Quonset hut are placed; barn, cabin, bridge and trailers are built from textured boxes.
 
 - [x] Retain the airfield diner and Highlands house. Extract more stores, diners, sheds and cabins individually from the rural kit. Check the autumn wooden house and trailer park at human scale. Give each location access paths and appropriate dressing. *(Built with 7× 1K Banana 3 AI PBR sets + 3 atlases + 6 extracted real-scale GLBs from `building_rural_set.glb`; `Flightline Diner`, `HighlandsBarnPBR`, `HighlandsCabinPBR`, `HighlandsHouse`, `Shady Pines Estates`, `Last Chance General`, `rural_quonset_hut`, and `rural_wooden_shed_2` placed with pads/signs/props. Raw `building_autumn_wooden_house.glb` is miniature `3.35×1.01×1.94 m` / 466 meshes and raw `building_trailer_park.glb` is 2,250 meshes / 97 mats, so kept unused raw.)*
 - [x] Assess the million-triangle barn for simplification and restoration use. Separate wooden bridge sections for trails and river crossings. Verify collision, foundations and clearance before opening paths. *(Simplified `barn_restoration.glb` `1,004,705 → 14,000` tris cleanly with zero import errors; extracted `wooden_bridge_section.glb` (`492` tris) and placed `HighlandsWoodenBridge` with stone abutments, gravel ramps, guardrails, and `ONE LANE BRIDGE` sign. Verified: `compile_audit`, `road_clearance_audit` 944 bodies / 0 on road, `world_collision_audit`, `vegetation_audit`, `road_sign_audit`, and 8× D3D12 `1920×1080` `look_shot` stills.)*
 
-### 4. Industrial and harbor detail — built & pushed, one fault open, awaiting Will's look
+### 4. Industrial and harbor detail — built, fault-fixed & pushed, awaiting Will's look
 
-**Checked 25 December.** Open: the fuel yard stands inside the brick building behind it. Eight of the twelve models prepared are placed.
+**Fault fixed 25 December.** Moved `FuelStorageYard` first candidate to `(-76, 0, -6)` local, added `chunk.building_rects` intersection check so it can never overlap any building, and added solid containment curb colliders. Eight of the twelve models prepared are placed; verified with `step_overlap_audit` (`17` checks), `road_clearance_audit` (`964` bodies, `0` on road), and D3D12 shot `fuel_yard_fixed.png` in `C:\Dev\nta-look\fix_shots\`.
 
 - [x] Separate modular pipes and fittings for factories, rooftops, maintenance areas and fuel storage. Reuse cargo pieces, covered crates, pallets, boxes and barrels around loading bays. Preserve navigation and working space. Hold forklift changes with the other vehicles. *(Built with 6× 1K Banana 3 AI PBR sets + 3 atlases + 12 real-scale GLBs from `prop_industrial_modular_pipes.glb` and `prop_cargo_asset_set.glb`, hooked statically in `DistrictChunk3D._spawn_static_kits()` via `core/world/harbor_dressing.gd`: warehouse loading bays/signs/cargo/wall pipes, rooftop pipes + diamond-plate crossover bridge, `FuelStorageYard` twin tanks/manifold/platform/sign, and `HarborContainers` outer signs + tarp cargo. 0 forklifts touched. Verified: `compile_audit` 431/178, `road_clearance_audit` 957/0 on road, `harbor_containers_audit` 14 checks, `harbor_life_audit` 15 checks, 6× D3D12 `1920×1080` `look_shot` stills.)*
 
-### 5. NPC activities — next
+### 5. NPC activities — next (Banana 3 art ready)
 
 - [ ] Match fishing rods to anglers, cameras to tourists, guitars to performers, umbrellas and volleyballs to beach activities, and mowers to gardeners. Add seating, queues, vending-machine and ATM interactions near suitable props. Review fountain placement and delivery work.
 - [ ] Prefer existing animation clips. Verify hand contact, interrupted actions, pooling resets and distance limits. Evaluate the static people pack for distant crowds only. Hold bicycles and moving equipment until vehicle work resumes.
+- *Art status (2026-12-25):* All 11 Banana 3 source images (9 textures/atlases + 2 concept refs) saved in `C:\Dev\nta-look\step5_textures\` and backed up to Drive `Neon-theft-auto-backups/banana3-steps5-10` (ID `1CCOiwEgAA1WYZkPC-57lyYmvQEJwtpyP`).
 
-### 6. Road details
+### 6. Road details (Banana 3 art ready)
 
 - [ ] Inspect the road sign collection, stop and yield signs, warning signs, poles, modular roads and road section. Match signs to actual junction rules. Use compatible sections for driveways, service roads and parking lots. Check markings and avoid duplicate surfaces, collision or changes to the existing road graph.
+- *Art status (2026-12-25):* All 6 Banana 3 source images saved in `C:\Dev\nta-look\step6_textures\originals\` and backed up to Drive `banana3-steps5-10`.
 
-### 7. Wildlife
+### 7. Wildlife (Banana 3 art ready)
 
 - [ ] Test the animated Nile crocodile at suitable wetlands, compare both bear rigs and review existing animal habitats, behavior, sound and animation. Keep the werewolf out of normal spawning unless Will approves a separate encounter.
+- *Art status (2026-12-25):* All 4 Banana 3 source images (3 textures + 1 wetland ref) saved in `C:\Dev\nta-look\step7_textures\` and backed up to Drive `banana3-steps5-10`.
 
 ### 8. Passenger and service traffic — HOLD
 
@@ -56,9 +59,10 @@ Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vege
 
 - [ ] Assess Ferrari F40, GHS sports car, McLaren Elva, their 12 wheels and the business jet. Verify licenses, scale, wheel alignment, vehicle axes and LODs. Optimize the 1.32-million-triangle Elva before any showcase or dealership use.
 
-### 10. Hidden locations and missions
+### 10. Hidden locations and missions (Banana 3 art ready)
 
 - [ ] Evaluate the abandoned tunnel, shipwreck hideout, lakeside exterior and restored barn for exploration, fishing, hideouts and discoveries. Verify access, interiors, collision and streaming before adding jobs. Hold driving, boating and barn-find vehicle gameplay.
+- *Art status (2026-12-25):* All 9 Banana 3 source images (7 textures/atlases + 2 concept refs) saved in `C:\Dev\nta-look\step10_textures\` and backed up to Drive `banana3-steps5-10`. (3 optional vehicle textures for HOLD Steps 8–9 not generated.)
 
 ### Verification and asset housekeeping
 

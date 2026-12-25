@@ -127,7 +127,7 @@ func _check_low_quality() -> bool:
 
 ## How wide the batches of something drawn to this distance may be. The distance counts from the
 ## middle of the batch, so a wide batch with a short range vanished while you stood in it.
-## On Low, grass and bushes keep the old wide batches until Will decides (more of them would show).
+## On Low, grass and bushes use the tighter cell size since d48ecd7 (all grass and bushes show).
 static func cell_size_for(cull: float, low: bool = false, solid: bool = false) -> float:
 	var widest := LOW_QUALITY_CELL_SIZE if low else CELL_SIZE
 	if cull >= widest:

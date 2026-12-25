@@ -12,12 +12,14 @@ const WAREHOUSE_ROOF_Y := 9.45
 const CONTAINERS_LOCAL := Vector3(82.0, 0.0, -96.0)
 const CONTAINERS_YAW := 0.20
 
-# Candidate local offsets for the Fuel Storage Tank Yard (picked dynamically by road/footpath checks).
+# Candidate local offsets for the Fuel Storage Tank Yard (picked dynamically by road/building checks).
 const FUEL_YARD_CANDIDATES: Array[Vector3] = [
+	Vector3(-76.0, 0.0, -6.0),
+	Vector3(-78.0, 0.0, -6.0),
+	Vector3(-72.0, 0.0, -6.0),
 	Vector3(-56.0, 0.0, -78.0),
 	Vector3(-12.0, 0.0, -78.0),
 	Vector3(58.0, 0.0, -56.0),
-	Vector3(-76.0, 0.0, -18.0),
 ]
 
 
@@ -80,7 +82,7 @@ static func _spawn_glb(parent: Node3D, name_hint: String, res_path: String, pos:
 	vis.position = pos
 	vis.rotation = rot
 	vis.scale = scale_vec
-	var low := SettingsManager.graphics_quality == "low" if not Engine.is_editor_hint() else false
+	var low := SettingsManager.get_effective_quality() == "low" if not Engine.is_editor_hint() else false
 	VehicleVisuals.apply_lod_culling(vis, 130.0 if low else 260.0, not low)
 	parent.add_child(vis)
 	if col_size.length_squared() > 0.05:
@@ -190,15 +192,26 @@ static func _dress_warehouse(root: Node3D, chunk: DistrictChunk3D) -> void:
 
 
 static func _build_fuel_yard(root: Node3D, chunk: DistrictChunk3D, exclusions: Array[Vector3]) -> void:
+	var w := 13.4
+	var d := 9.8
 	var chosen := Vector3.ZERO
 	var found := false
 	for cand: Vector3 in FUEL_YARD_CANDIDATES:
 		var ty := chunk._sample_local_terrain_y(cand.x, cand.z)
 		var p := Vector3(cand.x, ty, cand.z)
-		if not chunk._is_excluded(p, exclusions) and chunk._is_clear_of_roads(p, 11.5) and chunk._is_on_dry_land(p, 0.85):
-			chosen = p
-			found = true
-			break
+		if chunk._is_excluded(p, exclusions) or not chunk._is_clear_of_roads(p, 11.5) or not chunk._is_on_dry_land(p, 0.85):
+			continue
+		var pad_rect := Rect2(cand.x - w * 0.5 - 1.0, cand.z - d * 0.5 - 1.0, w + 2.0, d + 2.0)
+		var hits_bld := false
+		for br: Rect2 in chunk.building_rects:
+			if pad_rect.intersects(br):
+				hits_bld = true
+				break
+		if hits_bld:
+			continue
+		chosen = p
+		found = true
+		break
 	if not found:
 		return
 
@@ -215,13 +228,15 @@ static func _build_fuel_yard(root: Node3D, chunk: DistrictChunk3D, exclusions: A
 	var post_mat := Build.metal(Color(0.34, 0.36, 0.38), 0.72, 0.50)
 
 	# Containment pad & low concrete curb walls with hazard corners
-	var w := 13.4
-	var d := 9.8
 	_add_box(fy, Vector3(w, 0.50, d), Vector3(0.0, -0.22, 0.0), dock, Vector3.ZERO, false)
 	_add_box(fy, Vector3(w, 0.55, 0.36), Vector3(0.0, 0.25, -d * 0.5 + 0.18), concrete)
 	_add_box(fy, Vector3(0.36, 0.55, d), Vector3(-w * 0.5 + 0.18, 0.25, 0.0), concrete)
 	_add_box(fy, Vector3(0.36, 0.55, d), Vector3(w * 0.5 - 0.18, 0.25, 0.0), concrete)
 	_add_box(fy, Vector3(w * 0.65, 0.55, 0.36), Vector3(-w * 0.175, 0.25, d * 0.5 - 0.18), concrete)
+	_add_collider(fy, Vector3(w, 0.60, 0.40), Vector3(0.0, 0.30, -d * 0.5 + 0.18))
+	_add_collider(fy, Vector3(0.40, 0.60, d), Vector3(-w * 0.5 + 0.18, 0.30, 0.0))
+	_add_collider(fy, Vector3(0.40, 0.60, d), Vector3(w * 0.5 - 0.18, 0.30, 0.0))
+	_add_collider(fy, Vector3(w * 0.65, 0.60, 0.40), Vector3(-w * 0.175, 0.30, d * 0.5 - 0.18))
 	_add_box(fy, Vector3(2.2, 0.16, 0.40), Vector3(w * 0.5 - 1.1, 0.55, d * 0.5 - 0.18), hazard, Vector3.ZERO, false)
 	_add_box(fy, Vector3(2.2, 0.16, 0.40), Vector3(-w * 0.5 + 1.1, 0.55, d * 0.5 - 0.18), hazard, Vector3.ZERO, false)
 

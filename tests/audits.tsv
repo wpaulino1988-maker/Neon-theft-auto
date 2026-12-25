@@ -133,3 +133,4 @@ district_look_audit	area	city graphics	Manhattan, South Beach and Palm Beach: fr
 city_bits_audit	area	city graphics	Fire escapes, water tanks, porches, clay roofs: clear of doors, roads and neighbours, solid where they look solid	batch_light
 repaired_cars_audit	area	cars traffic	The four repaired cars: triangles, materials, paint by name, size	batch_light
 shop_fittings_audit	area	city graphics people	The insides of garages, the pawn shop and corner stores: the clerk, the till, the doors and the car keep their room	batch_light
+step_overlap_audit	area	city nature	Nothing the rural and harbor dressing adds (barn, cabin, trailers, bridge, fuel yard, warehouse, containers) stands inside a building or inside another dressing group, and no tree stands in the barn, shed or bridge clearings	heavy

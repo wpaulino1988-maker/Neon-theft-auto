@@ -37,12 +37,12 @@ static func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material,
 	return mi
 
 
-static func _add_collider(parent: Node3D, size: Vector3, pos: Vector3, rot_y := 0.0) -> void:
+static func _add_collider(parent: Node3D, size: Vector3, pos: Vector3, rot_y := 0.0, rot_x := 0.0) -> void:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = PhysicsLayers.STATIC
 	sb.collision_mask = 0
 	sb.position = pos
-	sb.rotation.y = rot_y
+	sb.rotation = Vector3(rot_x, rot_y, 0.0)
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
 	sh.size = size
@@ -170,7 +170,7 @@ static func _spawn_glb(parent: Node3D, res_path: String, pos: Vector3, yaw: floa
 		return false
 	vis.position = pos
 	vis.rotation.y = yaw
-	var low := SettingsManager.graphics_quality == "low" if not Engine.is_editor_hint() else false
+	var low := SettingsManager.get_effective_quality() == "low" if not Engine.is_editor_hint() else false
 	VehicleVisuals.apply_lod_culling(vis, 140.0 if low else 280.0, not low)
 	parent.add_child(vis)
 	if fallback_size.length_squared() > 0.1:
@@ -226,9 +226,23 @@ static func _build_wooden_bridge(root: Node3D, pos: Vector3, yaw: float) -> void
 		for pz: float in [-4.2, -2.1, 0.0, 2.1, 4.2]:
 			_add_box(br, Vector3(0.16, 1.12, 0.16), Vector3(sx, deck_y + 0.52, pz), planks, Vector3.ZERO, false)
 
-	# Solid deck collider + rail colliders
-	_add_collider(root, Vector3(width, 0.26, length), pos + Vector3(0.0, deck_y - 0.06, 0.0), yaw)
+	# Solid deck collider + sloped ramp colliders + rail colliders (walkable & drivable)
 	var b := Basis(Vector3.UP, yaw)
+	_add_collider(root, Vector3(width, 0.26, length), pos + Vector3(0.0, deck_y - 0.06, 0.0), yaw)
+	for side: float in [-1.0, 1.0]:
+		var rz := side * (length * 0.5 + 2.35)
+		var local_ramp := Vector3(0.0, deck_y * 0.5 - 0.08, rz)
+		var ramp_sb := StaticBody3D.new()
+		ramp_sb.collision_layer = PhysicsLayers.STATIC
+		ramp_sb.collision_mask = 0
+		ramp_sb.position = pos + b * local_ramp
+		ramp_sb.basis = b * Basis(Vector3.RIGHT, side * 0.16)
+		var ramp_cs := CollisionShape3D.new()
+		var ramp_sh := BoxShape3D.new()
+		ramp_sh.size = Vector3(width + 0.4, 0.26, 3.8)
+		ramp_cs.shape = ramp_sh
+		ramp_sb.add_child(ramp_cs)
+		root.add_child(ramp_sb)
 	for sx: float in [-width * 0.5 + 0.12, width * 0.5 - 0.12]:
 		_add_collider(root, Vector3(0.22, 1.05, length), pos + b * Vector3(sx, deck_y + 0.52, 0.0), yaw)
 
@@ -339,7 +353,10 @@ static func _build_highlands_cabin(root: Node3D, pos: Vector3, yaw: float) -> vo
 	# Stacked firewood next to porch
 	_add_firewood_stack(cabin, Vector3(w * 0.5 + 0.65, 0.0, 0.4), PI * 0.5, deck)
 
-	_add_collider(root, Vector3(w, h + 0.8, d + 2.0), pos + Basis(Vector3.UP, yaw) * Vector3(0.0, h * 0.5, 1.0), yaw)
+	# Cabin wall collider + walkable front porch deck collider
+	var cb := Basis(Vector3.UP, yaw)
+	_add_collider(root, Vector3(w, h + 0.8, d), pos + Vector3(0.0, h * 0.5 - 0.4, 0.0), yaw)
+	_add_collider(root, Vector3(w, 0.22, 2.0), pos + cb * Vector3(0.0, 0.11, d * 0.5 + 1.0), yaw)
 
 
 static func _build_trailer(parent: Node3D, pos: Vector3, yaw: float, tint: Color, has_awning: bool) -> void:
