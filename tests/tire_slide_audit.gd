@@ -108,7 +108,7 @@ func _ready() -> void:
 	AudioManager.set_muted(was_muted)
 	_check(_checks == EXPECTED_CHECKS - 1, "ran %d of %d checks" % [_checks + 1, EXPECTED_CHECKS])
 	print("PASS tire_slide_audit: %d checks" % _checks if _failures == 0 else "FAIL tire_slide_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _car(key: String, tires: SurfaceTireAudio) -> CarVehicle:

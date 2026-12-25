@@ -150,7 +150,7 @@ func _ready() -> void:
 		print("PASS crash_damage_audit: %d checks" % _checks)
 	else:
 		print("FAIL crash_damage_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _audit_walls() -> void:

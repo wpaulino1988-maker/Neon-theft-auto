@@ -25,12 +25,10 @@ func _nearest_road_dist(graph: RoadGraph, pos: Vector3, max_dy: float = 4.0) -> 
 	return min_d
 
 func _ready() -> void:
-	var world_scene := load("res://scenes/world/base_island_world.tscn") as PackedScene
-	assert(world_scene != null, "Failed to load base_island_world.tscn")
-	var world := world_scene.instantiate()
-	add_child(world)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 	var wr := get_node("/root/WorldRegistry")
 	var graph: RoadGraph = wr.get("road_graph") as RoadGraph
@@ -131,7 +129,7 @@ func _ready() -> void:
 	for what: String in checked:
 		if int(checked[what]) == 0:
 			print("FAIL road_graph_audit: nothing was checked (0 %s)" % what)
-			get_tree().quit(1)
+			AuditRun.finish(get_tree(), 1)
 			return
 
 	var on_road := bool(wr.call("is_point_on_road", Vector3(0.0, 1.5, 0.0)))
@@ -302,11 +300,11 @@ func _ready() -> void:
 
 	if total_junc_crossings < 3:
 		printerr("FAIL road_graph_audit: Gate 3 soak: expected >=3 Bezier junction crossings in 600 frames, got %d" % total_junc_crossings)
-		get_tree().quit(1)
+		AuditRun.finish(get_tree(), 1)
 		return
 	if max_non_red_stuck > 8.0:
 		printerr("FAIL road_graph_audit: Gate 3 soak: traffic agent stuck %.2fs outside red light (>8.0s)" % max_non_red_stuck)
-		get_tree().quit(1)
+		AuditRun.finish(get_tree(), 1)
 		return
 	print("[GATE3] all_red=%s police_api=OK soak_crossings=%d max_non_red_stuck=%.2fs" % [
 		str(saw_all_red), total_junc_crossings, max_non_red_stuck
@@ -322,4 +320,4 @@ func _ready() -> void:
 		hero_pois_checked, coast_checked,
 		coast_max,
 	])
-	get_tree().quit(0)
+	AuditRun.finish(get_tree(), 0)

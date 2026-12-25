@@ -14,5 +14,5 @@ static func skip(test: Node, audit: String, path: String) -> bool:
 	if here(path):
 		return false
 	print("SKIP %s: no art in this copy (%s)" % [audit, path])
-	test.get_tree().quit(0)
+	AuditRun.finish(test.get_tree(), 0)
 	return true

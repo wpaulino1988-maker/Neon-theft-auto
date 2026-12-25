@@ -41,4 +41,4 @@ func _ready() -> void:
 	_check(SpeedShop.rim_label("wheel_07") == "Rim Style 7", "rims read as 'Rim Style 7'")
 	_check(SpeedShop.stage_label("ecu") == "ECU Tune" and SpeedShop.stage_label("brakes") == "Brakes", "speed shop stages read as names, not shouting ids")
 	print("PASS shop_labels_audit: %d checks" % _checks if _failures == 0 else "FAIL shop_labels_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

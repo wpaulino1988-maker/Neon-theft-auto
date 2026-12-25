@@ -57,7 +57,7 @@ func _ready() -> void:
 		a.queue_free()
 	_check(skipped == 0 or skipped == SPECIES.size(), "%d of %d animal models are missing" % [skipped, SPECIES.size()])
 	print("%s wildlife_pose_audit: %d checks, %d failed, %d species skipped (no model)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures, skipped])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _check_pose(a: Node3D, species: String, when: String) -> void:

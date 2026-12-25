@@ -37,7 +37,7 @@ func _ready() -> void:
 	GameSession.started = started_was
 	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
 	print("PASS traffic_glide_audit: %d checks" % _checks if _failures == 0 else "FAIL traffic_glide_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _road(from: Vector3, to: Vector3) -> void:

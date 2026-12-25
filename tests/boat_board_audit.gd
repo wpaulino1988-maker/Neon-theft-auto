@@ -36,4 +36,4 @@ func _ready() -> void:
 	_check(PlayerController.nearest_vehicle(s.to_global(Vector3(-6.0, 0, 0))) == null, "not from 4.8 m off its side")
 	_check(PlayerController.nearest_vehicle(s.to_global(Vector3(0, 0, 9.0))) == null, "not from 4 m ahead of its bow")
 	print("%s boat_board_audit: %d checks, %d failed" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

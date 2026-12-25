@@ -69,10 +69,10 @@ func _check(ok: bool, msg: String) -> void:
 
 func _ready() -> void:
 	_list = "--list" in OS.get_cmdline_user_args()
-	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
-	add_child(world)
-	for i in 12:
-		await get_tree().physics_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 12:
+			await get_tree().physics_frame
 	_space = world.get_world_3d().direct_space_state
 	_graph = WorldRegistry.road_graph as RoadGraph
 	_check(_graph != null and _graph.edges.size() > 50, "the road graph is built")
@@ -100,7 +100,7 @@ func _ready() -> void:
 		_report(g, _found[g], int(known[g]))
 	print("%s road_surface_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 ## Findings near each other count once (the worst of them): a step is one fault, not ten samples.

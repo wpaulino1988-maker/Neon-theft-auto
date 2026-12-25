@@ -88,7 +88,7 @@ func _ready() -> void:
 	print("  good small %s | good big %s | hold small %s | hold big %s | nervous %s" % [small, big, mash_small, mash_big, nervous])
 	_audit_list()
 	print("PASS fishing_rules_audit: %d checks" % _checks if _failures == 0 else "FAIL fishing_rules_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _audit_list() -> void:

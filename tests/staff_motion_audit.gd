@@ -31,7 +31,7 @@ func _ready() -> void:
 			missing.append(StaffMotions.clip_constant(m))
 	print("staff motions still on the idle clip until the PC adds: %s" % ", ".join(missing))
 	print("PASS staff_motion_audit: %d checks" % _checks if _failures == 0 else "FAIL staff_motion_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _audit_intent_table() -> void:

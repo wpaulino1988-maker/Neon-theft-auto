@@ -25,4 +25,4 @@ func _ready() -> void:
 	assert(min_gap >= 340.0, "Coastal landmarks bunched too close: min_gap=%.1fm" % min_gap)
 	print("PASS natural_world_audit: downtown=%.1fm river=%.1fm highlands=%.1fm ocean=%.1fm coast_lms=%d min_gap=%.0fm" % [
 		downtown_h, river_h, highlands_h, ocean_h, lm_count, min_gap])
-	get_tree().quit(0)
+	AuditRun.finish(get_tree(), 0)

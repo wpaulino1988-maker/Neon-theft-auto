@@ -80,7 +80,7 @@ func _ready() -> void:
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	print("PASS drive_feel_audit: %d checks" % _checks if _failures == 0 else "FAIL drive_feel_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _drive_one(key: String) -> void:

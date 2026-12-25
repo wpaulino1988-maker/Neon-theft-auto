@@ -127,7 +127,7 @@ func _ready() -> void:
 		print("PASS vehicle_edge_audit: %d checks" % _checks)
 	else:
 		print("FAIL vehicle_edge_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 # --- 1. Car into the sea: floats nose-down, sinks, the player gets out and swims ---

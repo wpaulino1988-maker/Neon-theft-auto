@@ -104,7 +104,7 @@ func _ready() -> void:
 	SettingsManager.graphics_quality = prev_q
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS weather_perf_audit: %d checks" % _checks if _failures == 0 else "FAIL weather_perf_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _set_quality(q: String) -> void:

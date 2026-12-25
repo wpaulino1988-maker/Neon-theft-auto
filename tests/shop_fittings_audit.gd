@@ -58,7 +58,7 @@ func _ready() -> void:
 	SettingsManager.graphics_quality = was
 	_check(_checks == EXPECTED_CHECKS - 1, "only %d of %d checks ran (a script error stopped one part)" % [_checks + 1, EXPECTED_CHECKS])
 	print("%s shop_fittings_audit: %d checks, %s" % ["FAIL" if _failures > 0 else "PASS", _checks, "with the model file" if art else "without the model file: the plain boxes"])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _shop(what: String) -> HeroBuildingBase:

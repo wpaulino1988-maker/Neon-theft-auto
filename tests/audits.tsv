@@ -1,133 +1,134 @@
-# audit	when	areas	what it guards, in game terms
+# audit	when	areas	what it guards, in game terms	mode
 # when: always = every patch, area = only when a named area changes, main = once before a batch goes on main
-compile_audit	always	*	Every script and scene loads
-systems_audit	always	*	The game starts with modules on or off; getting in and out of all five kinds of vehicle
-boat_board_audit	area	boats	You can board a boat from where you really stand on the dock
-boat_feel_audit	area	boats	Boats turn, lift their bow and ride waves like boats
-boat_shop_audit	area	boats city	Knot My Boat: you can walk in, Steve is there, fixing and fetching boats costs what the board says
-fishing_rules_audit	area	fishing boats	The tug of war: fair for a good player, hard on a trigger holder
-secret_sets_audit	area	fishing boats	Steve pays once per wall set and only the player gets her boat upgrades
-fishing_audit	area	fishing boats city	Fishing off the jetty from throw to bag, and the player back in one piece
-fishing_edge_audit	area	fishing boats edge	Fishing at the edge of the world: the finds, her wall and the turtle
-map_toys_audit	area	boats sea city	The toys on the map: each stands free and does its trick, the Long Jump with the real speedboat
-dock_audit	area	boats	Holding Square docks the boat without hitting the dock
-water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far out
-edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill
-vehicle_edge_audit	area	cars boats planes sea	Cars in water, sinking, boats and mines, boxed in
-drive_feel_audit	area	cars	How each class drives: 0 to 100, braking, steering, reverse
-vehicle_names_audit	area	cars menus	Every vehicle has its own funny name everywhere, no real maker or model shows
-car_burnout_audit	area	cars graphics	Burnouts: gas and brake at a stop spin the right wheels and smoke, and everything is back as it was after
-car_specs_and_mods_audit	area	cars menus	Real specs and speed shop upgrades add up
-crash_audit	area	cars	Kerbs, walls and drops don't launch or spin a car
-crash_damage_audit	area	cars	Crashes cost the right amount of health
-damage_visuals_audit	area	cars	Smoke, bent wheels, damage you can see
-jump_audit	area	cars	Ramps and jumps fly as they should
-repair_colour_audit	area	cars	A repair brings back the right colours
-car_paint_audit	area	cars traffic	New paint goes on the paint only, and a stolen car keeps its street colour
-vehicle_badges_audit	area	cars boats planes traffic	No real maker's name on a vehicle: our own badges and plates are on, each model at most one draw more
-wreck_tow_audit	area	cars traffic	Wrecks stay in sight and are towed later
-water_spray_audit	area	cars sea	Wheels throw up water
-haptics_audit	area	cars menus	The pad's rumble
-input_curves_audit	area	cars planes boats	Stick feel and dead zones
-control_map_audit	area	cars planes boats menus	No two controls on one button
-transitions_audit	area	cars boats planes foot	Getting in and out beside walls, slopes and docks, 20 times each
-vehicle_exit_audit	area	cars boats planes foot	You never get out inside a wall or over a drop
-starter_fleet_audit	area	cars boats planes city	The vehicles at the start stand free and on the ground
-flight_feel_audit	area	planes	Planes climb, dive and stall
-heli_feel_audit	area	planes	Helicopter momentum
-camera_rig_audit	area	cars camera	The chase camera
-movement_audit	area	foot cars people	Walking, all five vehicles, cars hitting people
-interact_button_audit	area	foot city	One press does what you stand at: the counter for a customer, the robbery only at the till
-locomotion_audit	area	foot people	Your walk: feet on kerbs and slopes, no sliding
-swim_audit	area	foot sea people	Your swimming: strokes, treading water, dive, wading, climbing out
-beach_life_audit	area	people sea	People at the beach: who does what by hour and weather, catch, swimmers, up and run, back to the pool
-crouch_pose_audit	area	foot	Crouching looks like crouching
-people_look_audit	area	people	Walkers settle into a pose, beachwear stays at the beach
-people_cast_audit	area	people police voice	Six different street cops in one uniform, who walks where, loaded before you play (needs the real art)
-shop_people_audit	area	people city voice	Every shop has its own person, fetched when you come near and let go when you leave (needs the real art)
-player_clothes_audit	area	people foot	Your jacket, shirt and shoes wear our own marks, and nothing else about you changed
-ped_hold_audit	area	people	Phone, umbrella and bench seat fit every body
-ped_steps_audit	area	people	People set off, stop and turn round without a foot sliding
-pedestrian_bark_audit	area	people voice	People speak only under your voice rules
-pedestrian_crossing_audit	area	people traffic	Crossings: cars stop, people wait for green
-pedestrian_edge_audit	area	people weather	People step aside, rain, blocked crossings
-pedestrian_reactions_audit	area	people police	Panic, and crowds by hour and weather
-routine_audit	area	people	Commuters, night crowd, shop hours
-staff_motion_audit	area	people	Shop workers' gestures
-staff_npc_audit	area	people city	Every shop has its people, standing where there's room
-harbor_life_audit	area	people roads	People can walk the whole harbor
-harbor_containers_audit	area	city people	Will's own props: the containers stand and hide you, the others have a free place and their real size
-witness_memory_audit	area	people police	Witnesses remember you and report once
-npc_perf_audit	main	people	What people cost in script time (runs in real time)
-police_pursuit_audit	area	police	Cruisers follow without ramming a stopped player
-police_reactions_audit	area	police	Who reports a crime, how fast, and the search
-police_roadblock_audit	area	police roads	Roadblocks stand sensibly on the road ahead
-police_tactics_audit	area	police	Boxing in, PIT only at three stars, the search
-police_water_audit	area	police boats	Police lose you out on the water
-traffic_awareness_audit	area	traffic	Drivers notice bikes and cars off their line
-traffic_blocked_audit	area	traffic	Traffic finds a way round a wreck
-traffic_night_audit	area	traffic menus	Cars per graphics level and hour, the slider, none vanish in view, waiting cars rest
-traffic_glide_audit	area	traffic roads	Far cars drive just the same without collision sums, and get them back before you are there
-traffic_parked_audit	area	traffic cars	Nobody drives into parked cars
-traffic_temperament_audit	area	traffic people	Hotheads honk, patient drivers wait
-traffic_light_car_audit	area	traffic cars graphics	Light copies of the cars: right place, paint, lamps, wheels, no freeze, no gap
-parked_cars_audit	area	traffic cars	A parked car: light until you get in, at rest it costs nothing, stays where it was left
-trash_truck_audit	area	city roads	The parked trash truck stands by its dumpster, clear of lanes, walkers and doors
-parked_spots_audit	area	traffic city roads	All 40 parked cars stand clear of lanes, doors, crossings and each other
-road_clearance_audit	area	roads city nature	No wall, prop or tree stands on a road
-road_drop_rail_audit	area	roads	Guard rails at every drop
-road_graph_audit	area	roads traffic	Every place can be reached by road
-road_surface_audit	area	roads	No steps, gaps or bumps in the road surface
-roadside_drive_audit	area	roads city	Driveways to the 16 roadside stops
-road_sign_audit	area	city roads nature	Shop signs, store road signs and billboards: every letter whole, clear of roads, doors and trees, facing the traffic
-sidewalk_level_audit	area	roads city foot	Pavements meet the ground
-coastal_spur_audit	area	roads nature	Coast roads end on dry land
-roadside_look_audit	area	city graphics	Pit stops and car washes aren't black or bare
-mesh_merge_audit	area	city	Merged buildings look the same
-street_furniture_audit	area	city	Lamps, benches and bins stand right (needs the real art)
-street_tree_audit	area	city nature	Trees on the Downtown pavements
-boulevard_trees_audit	area	city nature	Trees along Central Boulevard
-verge_colour_audit	area	nature graphics	Grass strips match the ground beside them
-solid_scenery_audit	area	nature	Every tree and rock is solid (needs the real art)
-solid_scenery_low_audit	main	nature	The same on Low (needs the real art)
-coastal_models_audit	area	nature city	Your 38 new models load right (needs the real art)
-natural_world_audit	area	nature	Coast, river and hills have the right height
-district_streaming_audit	area	city	Street props appear in time and go when far
-world_collision_audit	area	city cars	The island, buildings and vehicles are solid and load
-wildlife_pose_audit	area	animals	Animals stand on their feet (needs the real art)
-wildlife_audio_audit	area	animals sound	Animal calls
-vehicle_audio_audit	area	sound cars	Every vehicle has its own sound (needs the real art)
-tire_slide_audit	area	sound cars	Drifts, handbrake, skids and burnouts are heard, and stop when they should
-boat_audio_audit	area	sound boats	Each boat has its own engine, from idle to flat out
-sfx_files_audit	area	sound	Every basic effect takes its recording when the file is there
-foley_audit	area	sound foot animals	Footsteps match the ground, landing, swimming, car doors, gear changes, the steps of people near you, five animal calls
-world_audio_audit	area	sound	World sounds, how many at once
-radio_audit	area	sound voice	Radio stations and their lines
-voice_npc_audit	area	voice	Voice chat is off until you turn it on
-spoken_lines_audit	area	sound voice people	Recorded lines match the cast and text with voice chat off
-weather_perf_audit	area	weather graphics	Rain and fog per graphics level
-weather_transition_audit	area	weather graphics	Weather changes gently
-surface_tone_audit	area	graphics roads	Roads, pavements and grass have their real brightness by day, dusk and night
-graphics_preset_audit	area	graphics	What each graphics level switches on
-visual_audit	area	graphics city cars police	One long run through the whole game: drive, shop, shoot, chase, race, save
-perf_audit	main	*	Memory and the city's size
-fps_gate_rules_audit	area	tools	The speed test follows your law
-hud_layout_audit	area	menus	Nothing on the screen covers something else
-sidewalk_level_low_audit	area	city roads	The same on Low: footpaths, paving and its edges on the laptop level
-paving_drive_low_audit	area	city roads cars	The same drive on Low
-paving_drive_audit	area	city roads cars	Cars roll from the road onto the paving without a ditch or a jolt
-menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting
-shop_labels_audit	area	menus	Shop categories read as proper names
-weapon_names_audit	area	menus	Every weapon has its own funny name in the gun store and on screen, no real maker, model or caliber shows
-save_load_audit	area	saves	Saving and loading puts you back where you were
-player_economy_audit	area	saves	A broken save never eats your money
-demo_slice_audit	area	demo	The demo starts and its goals tick off
-demo_wanted_audit	main	demo police	A seen carjack gives one star
-demo_escape_audit	main	demo police	The three ways to lose the police
-demo_chase_audit	main	demo police	A whole chase down the demo route
-surface_box_audit	area	city graphics	The one-read wall and pavement material looks like the old one
-facade_audit	area	city graphics	Windows, shops and sign boards on every plain building
-district_look_audit	area	city graphics	Manhattan, South Beach and Palm Beach: fronts, street side, paving
-city_bits_audit	area	city graphics	Fire escapes, water tanks, porches, clay roofs: clear of doors, roads and neighbours, solid where they look solid
-repaired_cars_audit	area	cars traffic	The four repaired cars: triangles, materials, paint by name, size
-shop_fittings_audit	area	city graphics people	The insides of garages, the pawn shop and corner stores: the clerk, the till, the doors and the car keep their room
+# mode: batch_light = shared light process, shared_island = shared BaseIslandWorld, light = standalone light, heavy = full world (max 2 concurrent), solo = alone (measures real time)
+compile_audit	always	*	Every script and scene loads	light
+systems_audit	always	*	The game starts with modules on or off; getting in and out of all five kinds of vehicle	heavy
+boat_board_audit	area	boats	You can board a boat from where you really stand on the dock	batch_light
+boat_feel_audit	area	boats	Boats turn, lift their bow and ride waves like boats	batch_light
+boat_shop_audit	area	boats city	Knot My Boat: you can walk in, Steve is there, fixing and fetching boats costs what the board says	heavy
+fishing_rules_audit	area	fishing boats	The tug of war: fair for a good player, hard on a trigger holder	batch_light
+secret_sets_audit	area	fishing boats	Steve pays once per wall set and only the player gets her boat upgrades	light
+fishing_audit	area	fishing boats city	Fishing off the jetty from throw to bag, and the player back in one piece	heavy
+fishing_edge_audit	area	fishing boats edge	Fishing at the edge of the world: the finds, her wall and the turtle	heavy
+map_toys_audit	area	boats sea city	The toys on the map: each stands free and does its trick, the Long Jump with the real speedboat	heavy
+dock_audit	area	boats	Holding Square docks the boat without hitting the dock	batch_light
+water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far out	light
+edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill	light
+vehicle_edge_audit	area	cars boats planes sea	Cars in water, sinking, boats and mines, boxed in	light
+drive_feel_audit	area	cars	How each class drives: 0 to 100, braking, steering, reverse	batch_light
+vehicle_names_audit	area	cars menus	Every vehicle has its own funny name everywhere, no real maker or model shows	batch_light
+car_burnout_audit	area	cars graphics	Burnouts: gas and brake at a stop spin the right wheels and smoke, and everything is back as it was after	batch_light
+car_specs_and_mods_audit	area	cars menus	Real specs and speed shop upgrades add up	batch_light
+crash_audit	area	cars	Kerbs, walls and drops don't launch or spin a car	batch_light
+crash_damage_audit	area	cars	Crashes cost the right amount of health	light
+damage_visuals_audit	area	cars	Smoke, bent wheels, damage you can see	light
+jump_audit	area	cars	Ramps and jumps fly as they should	batch_light
+repair_colour_audit	area	cars	A repair brings back the right colours	batch_light
+car_paint_audit	area	cars traffic	New paint goes on the paint only, and a stolen car keeps its street colour	batch_light
+vehicle_badges_audit	area	cars boats planes traffic	No real maker's name on a vehicle: our own badges and plates are on, each model at most one draw more	batch_light
+wreck_tow_audit	area	cars traffic	Wrecks stay in sight and are towed later	batch_light
+water_spray_audit	area	cars sea	Wheels throw up water	light
+haptics_audit	area	cars menus	The pad's rumble	light
+input_curves_audit	area	cars planes boats	Stick feel and dead zones	batch_light
+control_map_audit	area	cars planes boats menus	No two controls on one button	batch_light
+transitions_audit	area	cars boats planes foot	Getting in and out beside walls, slopes and docks, 20 times each	light
+vehicle_exit_audit	area	cars boats planes foot	You never get out inside a wall or over a drop	batch_light
+starter_fleet_audit	area	cars boats planes city	The vehicles at the start stand free and on the ground	heavy
+flight_feel_audit	area	planes	Planes climb, dive and stall	light
+heli_feel_audit	area	planes	Helicopter momentum	light
+camera_rig_audit	area	cars camera	The chase camera	batch_light
+movement_audit	area	foot cars people	Walking, all five vehicles, cars hitting people	light
+interact_button_audit	area	foot city	One press does what you stand at: the counter for a customer, the robbery only at the till	heavy
+locomotion_audit	area	foot people	Your walk: feet on kerbs and slopes, no sliding	light
+swim_audit	area	foot sea people	Your swimming: strokes, treading water, dive, wading, climbing out	light
+beach_life_audit	area	people sea	People at the beach: who does what by hour and weather, catch, swimmers, up and run, back to the pool	light
+crouch_pose_audit	area	foot	Crouching looks like crouching	batch_light
+people_look_audit	area	people	Walkers settle into a pose, beachwear stays at the beach	heavy
+people_cast_audit	area	people police voice	Six different street cops in one uniform, who walks where, loaded before you play (needs the real art)	heavy
+shop_people_audit	area	people city voice	Every shop has its own person, fetched when you come near and let go when you leave (needs the real art)	light
+player_clothes_audit	area	people foot	Your jacket, shirt and shoes wear our own marks, and nothing else about you changed	batch_light
+ped_hold_audit	area	people	Phone, umbrella and bench seat fit every body	batch_light
+ped_steps_audit	area	people	People set off, stop and turn round without a foot sliding	batch_light
+pedestrian_bark_audit	area	people voice	People speak only under your voice rules	light
+pedestrian_crossing_audit	area	people traffic	Crossings: cars stop, people wait for green	heavy
+pedestrian_edge_audit	area	people weather	People step aside, rain, blocked crossings	heavy
+pedestrian_reactions_audit	area	people police	Panic, and crowds by hour and weather	light
+routine_audit	area	people	Commuters, night crowd, shop hours	heavy
+staff_motion_audit	area	people	Shop workers' gestures	batch_light
+staff_npc_audit	area	people city	Every shop has its people, standing where there's room	heavy
+harbor_life_audit	area	people roads	People can walk the whole harbor	heavy
+harbor_containers_audit	area	city people	Will's own props: the containers stand and hide you, the others have a free place and their real size	heavy
+witness_memory_audit	area	people police	Witnesses remember you and report once	light
+npc_perf_audit	main	people	What people cost in script time (runs in real time)	solo
+police_pursuit_audit	area	police	Cruisers follow without ramming a stopped player	light
+police_reactions_audit	area	police	Who reports a crime, how fast, and the search	light
+police_roadblock_audit	area	police roads	Roadblocks stand sensibly on the road ahead	light
+police_tactics_audit	area	police	Boxing in, PIT only at three stars, the search	light
+police_water_audit	area	police boats	Police lose you out on the water	heavy
+traffic_awareness_audit	area	traffic	Drivers notice bikes and cars off their line	light
+traffic_blocked_audit	area	traffic	Traffic finds a way round a wreck	light
+traffic_night_audit	area	traffic menus	Cars per graphics level and hour, the slider, none vanish in view, waiting cars rest	light
+traffic_glide_audit	area	traffic roads	Far cars drive just the same without collision sums, and get them back before you are there	batch_light
+traffic_parked_audit	area	traffic cars	Nobody drives into parked cars	heavy
+traffic_temperament_audit	area	traffic people	Hotheads honk, patient drivers wait	light
+traffic_light_car_audit	area	traffic cars graphics	Light copies of the cars: right place, paint, lamps, wheels, no freeze, no gap	light
+parked_cars_audit	area	traffic cars	A parked car: light until you get in, at rest it costs nothing, stays where it was left	batch_light
+trash_truck_audit	area	city roads	The parked trash truck stands by its dumpster, clear of lanes, walkers and doors	heavy
+parked_spots_audit	area	traffic city roads	All 40 parked cars stand clear of lanes, doors, crossings and each other	heavy
+road_clearance_audit	area	roads city nature	No wall, prop or tree stands on a road	shared_island
+road_drop_rail_audit	area	roads	Guard rails at every drop	shared_island
+road_graph_audit	area	roads traffic	Every place can be reached by road	shared_island
+road_surface_audit	area	roads	No steps, gaps or bumps in the road surface	shared_island
+roadside_drive_audit	area	roads city	Driveways to the 16 roadside stops	shared_island
+road_sign_audit	area	city roads nature	Shop signs, store road signs and billboards: every letter whole, clear of roads, doors and trees, facing the traffic	heavy
+sidewalk_level_audit	area	roads city foot	Pavements meet the ground	shared_island
+coastal_spur_audit	area	roads nature	Coast roads end on dry land	shared_island
+roadside_look_audit	area	city graphics	Pit stops and car washes aren't black or bare	batch_light
+mesh_merge_audit	area	city	Merged buildings look the same	batch_light
+street_furniture_audit	area	city	Lamps, benches and bins stand right (needs the real art)	heavy
+street_tree_audit	area	city nature	Trees on the Downtown pavements	shared_island
+boulevard_trees_audit	area	city nature	Trees along Central Boulevard	shared_island
+verge_colour_audit	area	nature graphics	Grass strips match the ground beside them	shared_island
+solid_scenery_audit	area	nature	Every tree and rock is solid (needs the real art)	heavy
+solid_scenery_low_audit	main	nature	The same on Low (needs the real art)	heavy
+coastal_models_audit	area	nature city	Your 38 new models load right (needs the real art)	heavy
+natural_world_audit	area	nature	Coast, river and hills have the right height	batch_light
+district_streaming_audit	area	city	Street props appear in time and go when far	light
+world_collision_audit	area	city cars	The island, buildings and vehicles are solid and load	heavy
+wildlife_pose_audit	area	animals	Animals stand on their feet (needs the real art)	batch_light
+wildlife_audio_audit	area	animals sound	Animal calls	light
+vehicle_audio_audit	area	sound cars	Every vehicle has its own sound (needs the real art)	batch_light
+tire_slide_audit	area	sound cars	Drifts, handbrake, skids and burnouts are heard, and stop when they should	light
+boat_audio_audit	area	sound boats	Each boat has its own engine, from idle to flat out	light
+sfx_files_audit	area	sound	Every basic effect takes its recording when the file is there	light
+foley_audit	area	sound foot animals	Footsteps match the ground, landing, swimming, car doors, gear changes, the steps of people near you, five animal calls	light
+world_audio_audit	area	sound	World sounds, how many at once	light
+radio_audit	area	sound voice	Radio stations and their lines	light
+voice_npc_audit	area	voice	Voice chat is off until you turn it on	light
+spoken_lines_audit	area	sound voice people	Recorded lines match the cast and text with voice chat off	light
+weather_perf_audit	area	weather graphics	Rain and fog per graphics level	batch_light
+weather_transition_audit	area	weather graphics	Weather changes gently	light
+surface_tone_audit	area	graphics roads	Roads, pavements and grass have their real brightness by day, dusk and night	batch_light
+graphics_preset_audit	area	graphics	What each graphics level switches on	batch_light
+visual_audit	area	graphics city cars police	One long run through the whole game: drive, shop, shoot, chase, race, save	heavy
+perf_audit	main	*	Memory and the city's size	heavy
+fps_gate_rules_audit	area	tools	The speed test follows your law	batch_light
+hud_layout_audit	area	menus	Nothing on the screen covers something else	batch_light
+sidewalk_level_low_audit	area	city roads	The same on Low: footpaths, paving and its edges on the laptop level	heavy
+paving_drive_low_audit	area	city roads cars	The same drive on Low	heavy
+paving_drive_audit	area	city roads cars	Cars roll from the road onto the paving without a ditch or a jolt	heavy
+menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting	light
+shop_labels_audit	area	menus	Shop categories read as proper names	batch_light
+weapon_names_audit	area	menus	Every weapon has its own funny name in the gun store and on screen, no real maker, model or caliber shows	batch_light
+save_load_audit	area	saves	Saving and loading puts you back where you were	heavy
+player_economy_audit	area	saves	A broken save never eats your money	batch_light
+demo_slice_audit	area	demo	The demo starts and its goals tick off	heavy
+demo_wanted_audit	main	demo police	A seen carjack gives one star	heavy
+demo_escape_audit	main	demo police	The three ways to lose the police	heavy
+demo_chase_audit	main	demo police	A whole chase down the demo route	heavy
+surface_box_audit	area	city graphics	The one-read wall and pavement material looks like the old one	batch_light
+facade_audit	area	city graphics	Windows, shops and sign boards on every plain building	batch_light
+district_look_audit	area	city graphics	Manhattan, South Beach and Palm Beach: fronts, street side, paving	batch_light
+city_bits_audit	area	city graphics	Fire escapes, water tanks, porches, clay roofs: clear of doors, roads and neighbours, solid where they look solid	batch_light
+repaired_cars_audit	area	cars traffic	The four repaired cars: triangles, materials, paint by name, size	batch_light
+shop_fittings_audit	area	city graphics people	The insides of garages, the pawn shop and corner stores: the clerk, the till, the doors and the car keep their room	batch_light

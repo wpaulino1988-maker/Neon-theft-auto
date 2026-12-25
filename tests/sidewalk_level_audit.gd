@@ -39,10 +39,10 @@ var _districts: Array[DistrictChunk3D] = []
 
 
 func _ready() -> void:
-	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
-	add_child(world)
-	for i in 12:
-		await get_tree().physics_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 12:
+			await get_tree().physics_frame
 	_space = world.get_world_3d().direct_space_state
 	for d in world.get_node("Districts").get_children():
 		if d is DistrictChunk3D:
@@ -62,7 +62,7 @@ func _ready() -> void:
 	_check_roads(world)
 	print("%s %s: %s" % ["PASS" if _failures == 0 else "FAIL", scene_file_path.get_file().get_basename(),
 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _check(ok: bool, msg: String) -> void:

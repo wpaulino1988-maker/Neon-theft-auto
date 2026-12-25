@@ -37,7 +37,7 @@ func _ready() -> void:
 	_pictures()
 	_worn()
 	print("%s player_clothes_audit: %d checks, %d failed" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _model(file: String) -> Dictionary:

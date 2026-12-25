@@ -32,12 +32,10 @@ var _unreadable_batches := 0
 var _unverifiable := 0
 
 func _ready() -> void:
-	var world_scene := load("res://scenes/world/base_island_world.tscn") as PackedScene
-	assert(world_scene != null, "Failed to load base_island_world.tscn")
-	var world := world_scene.instantiate()
-	add_child(world)
-	for _i in 12:
-		await get_tree().process_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for _i in 12:
+			await get_tree().process_frame
 	_graph = WorldRegistry.road_graph as RoadGraph
 	assert(_graph != null and not _graph.edges.is_empty(), "Road graph missing")
 	var bodies := 0
@@ -80,7 +78,7 @@ func _ready() -> void:
 	assert(bodies > 0 and vis_checked > 0, "nothing was checked (%d bodies, %d shapes)" % [bodies, vis_checked])
 	assert(paths.is_empty(), "%d buildings or props stand on a road (see ROAD OVERLAP lines)" % paths.size())
 	assert(inv.is_empty(), "%d solid colliders have nothing visible on them (see INVISIBLE COLLIDER lines)" % inv.size())
-	get_tree().quit(0)
+	AuditRun.finish(get_tree(), 0)
 
 
 func _skip_invisible_check(body: StaticBody3D) -> bool:

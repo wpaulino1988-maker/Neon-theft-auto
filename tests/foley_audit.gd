@@ -59,7 +59,7 @@ func _ready() -> void:
 	Human._scene_cache.erase("peter")
 	_check(_checks == EXPECTED_CHECKS - 1, "ran %d of %d checks" % [_checks + 1, EXPECTED_CHECKS])
 	print("PASS foley_audit: %d checks" % _checks if _failures == 0 else "FAIL foley_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _floor(at: Vector3, size: Vector3, meta := {}) -> StaticBody3D:

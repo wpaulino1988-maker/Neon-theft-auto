@@ -43,7 +43,7 @@ func _ready() -> void:
 		print("PASS surface_box_audit: %d checks (%s)" % [_checks, seen])
 	else:
 		print("FAIL surface_box_audit: %d of %d checks failed (%s)" % [_failures, _checks, seen])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _clear() -> void:

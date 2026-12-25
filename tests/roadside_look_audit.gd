@@ -102,4 +102,4 @@ func _ready() -> void:
 	_check(stripes >= 2, "the car wash's long walls carry a coloured band, not bare white (%d)" % stripes)
 	print("%s roadside_look_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

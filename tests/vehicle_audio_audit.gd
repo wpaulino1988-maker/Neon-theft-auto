@@ -52,7 +52,7 @@ func _ready() -> void:
 		print("PASS vehicle_audio_audit: %d checks, recordings installed: %s" % [_checks, "yes" if installed > 0 else "no (not in Git)"])
 	else:
 		print("FAIL vehicle_audio_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _profile_for(id: String, category: String) -> String:

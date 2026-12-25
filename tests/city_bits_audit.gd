@@ -69,7 +69,7 @@ func _ready() -> void:
 	CityBits.enabled = true
 	_check(_checks == EXPECTED_CHECKS - 1, "only %d of %d checks ran (a script error stopped one part)" % [_checks + 1, EXPECTED_CHECKS])
 	print("%s city_bits_audit: %d checks, %d failed (%s)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures, model])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 # ---------------------------------------------------------------- building and reading back

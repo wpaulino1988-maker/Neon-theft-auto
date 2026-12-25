@@ -140,7 +140,7 @@ func _ready() -> void:
 	Gamepad.device = prev_device
 	GameSession.player = prev_player
 	print("PASS haptics_audit: %d checks" % _checks if _failures == 0 else "FAIL haptics_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _prime(hap: VehicleHaptics, body: RigidBody3D) -> void:

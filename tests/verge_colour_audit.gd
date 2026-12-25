@@ -16,10 +16,10 @@ func _check(ok: bool, msg: String) -> void:
 
 
 func _ready() -> void:
-	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
-	add_child(world)
-	for i in 20:
-		await get_tree().process_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 20:
+			await get_tree().process_frame
 	var terrain := world.find_children("*", "IslandTerrain3D", true, false)[0] as IslandTerrain3D
 	var verts := 0
 	var worst := 0.0
@@ -56,4 +56,4 @@ func _ready() -> void:
 	_check(worst < 0.05, "verge ground mix matches the terrain's (worst off by %.2f at %s)" % [worst, str(worst_at.snapped(Vector3.ONE * 0.1))])
 	print("%s verge_colour_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks (%d verge vertices)" % [_checks, verts] if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

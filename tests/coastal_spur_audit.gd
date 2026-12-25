@@ -41,10 +41,10 @@ func _ground(p: Vector3) -> float:
 
 
 func _ready() -> void:
-	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
-	add_child(world)
-	for i in 12:
-		await get_tree().physics_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 12:
+			await get_tree().physics_frame
 	_space = world.get_world_3d().direct_space_state
 	var seen := 0
 	for ch in world.get_node("_ArterialRoads").get_children():
@@ -96,4 +96,4 @@ func _ready() -> void:
 	_check(seen == 9, "expected 9 coast spurs, found %d" % seen)
 	print("%s coastal_spur_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

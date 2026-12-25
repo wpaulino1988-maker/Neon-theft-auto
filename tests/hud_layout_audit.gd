@@ -25,7 +25,7 @@ func _ready() -> void:
 		for convo: bool in [false, true]:
 			await _one(size, convo)
 	print("PASS hud_layout_audit: %d checks" % _checks if _failures == 0 else "FAIL hud_layout_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _one(size: Vector2i, convo: bool) -> void:

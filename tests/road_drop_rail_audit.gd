@@ -22,11 +22,10 @@ func _check(cond: bool, msg: String) -> void:
 
 
 func _ready() -> void:
-	var world_scene := load("res://scenes/world/base_island_world.tscn") as PackedScene
-	var world := world_scene.instantiate()
-	add_child(world)
-	for i in 4:
-		await get_tree().physics_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 4:
+			await get_tree().physics_frame
 	var wr := get_node("/root/WorldRegistry")
 	var graph: RoadGraph = wr.get("road_graph") as RoadGraph
 	var roads: Array[RoadSpline3D] = []
@@ -176,7 +175,7 @@ func _ready() -> void:
 		print("PASS road_drop_rail_audit: %d checks" % _checks)
 	else:
 		print("FAIL road_drop_rail_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _collect(n: Node, out: Array[RoadSpline3D]) -> void:

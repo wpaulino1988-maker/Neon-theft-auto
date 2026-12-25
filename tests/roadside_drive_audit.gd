@@ -70,10 +70,10 @@ func _check_lot(world: Node3D, stop: Node3D) -> void:
 
 
 func _ready() -> void:
-	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
-	add_child(world)
-	for i in 12:
-		await get_tree().physics_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 12:
+			await get_tree().physics_frame
 	_space = world.get_world_3d().direct_space_state
 	var drives := world.get_node("_RoadsideDriveways").get_children()
 	_check(drives.size() == 16, "expected 16 driveways, found %d" % drives.size())
@@ -135,4 +135,4 @@ func _ready() -> void:
 		_check_lot(world, s as Node3D)
 	print("%s roadside_drive_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

@@ -64,4 +64,4 @@ func _ready() -> void:
 	var combat := FileAccess.get_file_as_string("res://modules/combat/combat_module.gd")
 	_check("_orient_mount_for_aim()" in combat, "the gun points along the aim while the arm is up")
 	print("PASS crouch_pose_audit: %d checks" % _checks if _failures == 0 else "FAIL crouch_pose_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

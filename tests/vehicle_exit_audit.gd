@@ -104,4 +104,4 @@ func _ready() -> void:
 	GameSession.paused = prev_paused
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS vehicle_exit_audit: %d checks" % _checks if _failures == 0 else "FAIL vehicle_exit_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

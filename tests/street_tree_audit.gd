@@ -28,10 +28,10 @@ func _check(ok: bool, msg: String) -> void:
 
 
 func _ready() -> void:
-	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
-	add_child(world)
-	for i in 20:
-		await get_tree().physics_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 20:
+			await get_tree().physics_frame
 	var space := world.get_world_3d().direct_space_state
 	var total := 0
 	var avenue_east := 0
@@ -61,4 +61,4 @@ func _ready() -> void:
 	_check(planted.trees.keys() == ["urban_tree_broadleaf"] and planted.trees["urban_tree_broadleaf"] >= total, "Downtown has only leafy trees: %s" % str(planted.trees))
 	print("%s street_tree_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks (%d trees, %d on the avenue east side)" % [_checks, total, avenue_east] if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

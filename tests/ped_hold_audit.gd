@@ -22,13 +22,13 @@ func _ready() -> void:
 		kinds = kinds + PeopleCast.walkers("downtown") + PeopleCast.walkers("marina_beach").filter(func(k: String) -> bool: return not PeopleCast.fits(k, "downtown"))
 	if kinds.is_empty():
 		print("PASS ped_hold_audit: skipped, no character models")
-		get_tree().quit()
+		AuditRun.finish(get_tree(), 0)
 		return
 	for kind: String in kinds:
 		for gender in ([0, 1] if kind == "ubc" else [0]):
 			await _person(kind, gender)
 	print("%s ped_hold_audit: %d checks, %d failed" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _pose(a: PedestrianAgent, clip: Array, secs := 1.2) -> void:

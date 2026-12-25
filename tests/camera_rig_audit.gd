@@ -59,7 +59,7 @@ func _ready() -> void:
 		print("PASS camera_rig_audit: %d checks" % _checks)
 	else:
 		print("FAIL camera_rig_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _audit_camera_chase_math() -> void:

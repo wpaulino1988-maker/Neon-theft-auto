@@ -29,7 +29,7 @@ func _ready() -> void:
 		print("PASS player_economy_audit: %d checks" % _checks)
 	else:
 		print("FAIL player_economy_audit: %d/%d checks failed" % [_failures.size(), _checks])
-	get_tree().quit(0 if _failures.is_empty() else 1)
+	AuditRun.finish(get_tree(), 0 if _failures.is_empty() else 1)
 
 func _case_round_trip() -> void:
 	_purge()

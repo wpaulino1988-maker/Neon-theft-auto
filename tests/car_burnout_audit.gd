@@ -51,7 +51,7 @@ func _ready() -> void:
 		await _table()
 	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
 	print("PASS car_burnout_audit: %d checks" % _checks if _failures == 0 else "FAIL car_burnout_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _car(id: String) -> CarVehicle:

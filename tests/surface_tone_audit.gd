@@ -36,7 +36,7 @@ func _ready() -> void:
 		print("PASS surface_tone_audit: %d checks%s" % [_checks, "" if _has_art() else " (no art on disk: made-up pictures only)"])
 	else:
 		print("FAIL surface_tone_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _has_art() -> bool:

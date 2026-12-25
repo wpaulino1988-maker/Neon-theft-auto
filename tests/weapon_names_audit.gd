@@ -20,7 +20,7 @@ func _ready() -> void:
 	_test_catalogue()
 	_test_gun_store()
 	print("%s weapon_names_audit: %d checks" % ["PASS" if _fails == 0 else "FAIL", _checks])
-	get_tree().quit(1 if _fails > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _fails > 0 else 0)
 
 
 func _check(ok: bool, what: String) -> void:

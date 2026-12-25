@@ -16,10 +16,10 @@ func _check(ok: bool, msg: String) -> void:
 
 
 func _ready() -> void:
-	var world := (load("res://scenes/world/base_island_world.tscn") as PackedScene).instantiate() as Node3D
-	add_child(world)
-	for i in 20:
-		await get_tree().physics_frame
+	var world := AuditRun.acquire_world(self)
+	if not AuditRun.is_shared_world(world):
+		for i in 20:
+			await get_tree().physics_frame
 	var deco := world.find_children("*", "WorldBiomeDecorator", true, false)[0] as WorldBiomeDecorator
 	var space := world.get_world_3d().direct_space_state
 	var west := 0
@@ -48,4 +48,4 @@ func _ready() -> void:
 	_check(bad.is_empty(), "every boulevard tree stands on open ground (%d bad: %s)" % [bad.size(), ", ".join(bad.slice(0, 6))])
 	print("%s boulevard_trees_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks (west %d, east %d)" % [_checks, west, east] if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

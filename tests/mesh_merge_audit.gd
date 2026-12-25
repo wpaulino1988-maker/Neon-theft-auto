@@ -59,7 +59,7 @@ func _ready() -> void:
 		_check(int(sa["unsafe"]) == int(sb["unsafe"]), "%s: transparent, billboard and scripted meshes left alone (%d vs %d)" % [name, sa["unsafe"], sb["unsafe"]])
 	print("MESH_MERGE hero mesh draws %d -> %d" % [total_before, total_after])
 	print("PASS mesh_merge_audit: %d checks" % _checks if _failures == 0 else "FAIL mesh_merge_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _stats(root: Node3D) -> Dictionary:
