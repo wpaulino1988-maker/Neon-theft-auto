@@ -86,6 +86,7 @@ var _solids := {} # cell -> [[asset, tf]] trees and boulders (SolidScenery)
 var _driftwood_mesh: Mesh = null
 var _driftwood_mat: Material = null
 var _boulder_mat: StandardMaterial3D = null
+var _umbrella_mat: StandardMaterial3D = null
 var _lamp_positions: PackedVector3Array = PackedVector3Array()
 var _lamp_colors: Array[Color] = []
 var _lamp_energy := PackedFloat32Array()
@@ -217,6 +218,32 @@ func _get_boulder_mat() -> StandardMaterial3D:
 	_boulder_mat = m
 	return m
 
+func _get_umbrella_mat() -> StandardMaterial3D:
+	if _umbrella_mat != null:
+		return _umbrella_mat
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color.WHITE
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.84
+	m.metallic = 0.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var alb := Build._load_tex("res://assets/textures/npc/beach_umbrella_fabric/albedo.png")
+	if alb != null:
+		m.albedo_texture = alb
+	var nrm := Build._load_tex("res://assets/textures/npc/beach_umbrella_fabric/normal.png")
+	if nrm != null:
+		m.normal_enabled = true
+		m.normal_texture = nrm
+		m.normal_scale = 0.75
+	if not _low_quality:
+		var rgh := Build._load_tex("res://assets/textures/npc/beach_umbrella_fabric/roughness.png")
+		if rgh != null:
+			m.roughness_texture = rgh
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if _low_quality else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_umbrella_mat = m
+	return m
+
 func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, tint := Color.WHITE, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
 	if HANDOVER_ASSETS.has(asset_name) and VegetationBiomes.covers(world_tf.origin.x, world_tf.origin.z):
 		return
@@ -248,19 +275,21 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 			_solids[group] = []
 		(_solids[group] as Array).append([asset_name, world_tf])
 	var is_boulder := (asset_name == "coastal_boulder_a" or asset_name == "coastal_boulder_b")
+	var is_umbrella := (asset_name == "beach_umbrella")
 	var force_no_shadow := NO_SHADOW_ASSETS.has(asset_name) or (_low_quality and LOW_QUAL_NO_SHADOW_ASSETS.has(asset_name))
 	var submeshes := WorldPropAssets.get_submeshes(asset_name, lamp_color)
 	for sm: Dictionary in submeshes:
 		var mesh: Mesh = sm["mesh"] as Mesh
-		var mat: Material = _get_boulder_mat() if is_boulder else (sm["material"] as Material)
 		var tintable := true if is_boulder else bool(sm["tintable"])
+		var use_umb_mat := is_umbrella and tintable
+		var mat: Material = _get_boulder_mat() if is_boulder else (_get_umbrella_mat() if use_umb_mat else (sm["material"] as Material))
 		var allow_shadow := (not force_no_shadow) and bool(sm["cast_shadow"])
 		var cs := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if allow_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var near_d := float(sm.get("near_dist", 0.0))
 		var far_m: Mesh = sm.get("far_mesh", null) as Mesh
 		if near_d > 0.01 and far_m != null and near_d < eff_cull:
 			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, mesh, mat, near_d, cs, tintable, world_tf * (sm["local_tf"] as Transform3D), tint, 0.0))
-			var far_mat: Material = _get_boulder_mat() if is_boulder else (sm.get("far_material", mat) as Material)
+			var far_mat: Material = _get_boulder_mat() if is_boulder else (_get_umbrella_mat() if use_umb_mat else (sm.get("far_material", mat) as Material))
 			var far_tf: Transform3D = sm.get("far_local_tf", sm["local_tf"]) as Transform3D
 			_seat(asset_name, world_tf, _push_bucket(cell, cell_sz, far_m, far_mat, eff_cull, cs, tintable, world_tf * far_tf, tint, near_d))
 		else:

@@ -37,7 +37,10 @@ const THROWS := [[0.3, 1, 0.75], [1.45, 0, 1.8], [2.35, 1, 2.65], [3.65, 0, 3.95
 	[9.25, 0, 9.6], [10.0, 1, 10.4], [11.0, 0, 11.35], [11.85, 1, 12.3], [12.9, 0, 13.4], [13.9, 1, 14.3], [15.3, 0, 15.6], [16.5, 1, 16.95], [17.7, 0, 18.2], [18.5, 1, 18.9], [19.7, 0, 20.05]]
 
 static var _towel_meshes: Array[ArrayMesh] = []
-static var _ball_mesh: SphereMesh = null
+static var _ball_mesh: Mesh = null
+static var _ball_mat: StandardMaterial3D = null
+const VOLLEYBALL_MODEL := "res://assets/immersion/volleyball.glb"
+const VOLLEYBALL_TEX_DIR := "res://assets/textures/npc/volleyball_leather/"
 
 var kind: StringName
 var at := Vector3.ZERO
@@ -412,18 +415,12 @@ func _catch(a: PedestrianAgent, dt: float) -> void:
 
 func _throw(a: PedestrianAgent, b: PedestrianAgent, t: float) -> void:
 	if _ball == null:
-		if _ball_mesh == null:
-			_ball_mesh = SphereMesh.new()
-			_ball_mesh.radius = 0.105
-			_ball_mesh.height = 0.21
-			_ball_mesh.radial_segments = 14
-			_ball_mesh.rings = 7
-			var m := StandardMaterial3D.new()
-			m.albedo_color = Color(0.96, 0.82, 0.30)
-			m.roughness = 0.6
-			_ball_mesh.material = m
 		_ball = MeshInstance3D.new()
-		_ball.mesh = _ball_mesh
+		_ball.mesh = _get_ball_mesh()
+		var mat := _get_ball_mat()
+		if mat != null:
+			_ball.material_override = mat
+		_ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_ball.visibility_range_end = 70.0
 		a.get_parent().add_child(_ball)
 	_ball.visible = true
@@ -438,6 +435,51 @@ func _throw(a: PedestrianAgent, b: PedestrianAgent, t: float) -> void:
 		if t >= float(th[2]):
 			holder = 1 - int(th[1])
 	_ball.global_position = hands[holder]
+
+
+static func _get_ball_mesh() -> Mesh:
+	if _ball_mesh != null:
+		return _ball_mesh
+	if ResourceLoader.exists(VOLLEYBALL_MODEL):
+		var glb := VehicleVisuals.instantiate_glb(VOLLEYBALL_MODEL)
+		if glb != null:
+			for n: Node in glb.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				if mi != null and mi.mesh != null:
+					_ball_mesh = mi.mesh
+					break
+			glb.free()
+	if _ball_mesh == null:
+		var sm := SphereMesh.new()
+		sm.radius = 0.105
+		sm.height = 0.21
+		sm.radial_segments = 14
+		sm.rings = 7
+		_ball_mesh = sm
+	return _ball_mesh
+
+
+static func _get_ball_mat() -> StandardMaterial3D:
+	if _ball_mat != null:
+		return _ball_mat
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.65
+	var alb := Build._load_tex(VOLLEYBALL_TEX_DIR + "albedo.png")
+	if alb != null:
+		m.albedo_texture = alb
+		m.albedo_color = Color.WHITE
+	else:
+		m.albedo_color = Color(0.96, 0.82, 0.30)
+	var nrm := Build._load_tex(VOLLEYBALL_TEX_DIR + "normal.png")
+	if nrm != null:
+		m.normal_enabled = true
+		m.normal_texture = nrm
+	var rgh := Build._load_tex(VOLLEYBALL_TEX_DIR + "roughness.png")
+	if rgh != null:
+		m.roughness_texture = rgh
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_ball_mat = m
+	return _ball_mat
 
 
 static func _hands(a: PedestrianAgent) -> Vector3:

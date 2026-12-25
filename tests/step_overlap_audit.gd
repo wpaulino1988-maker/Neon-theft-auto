@@ -2,7 +2,7 @@
 ## Audits Step 3/4 rural & harbor dressing colliders against district building footprints,
 ## between separate Step child groups, and against VegetationBiomes Highlands clearings.
 
-const STEP_NAMES: Array[String] = ["Step3_Highlands", "Step3_AirfieldRural", "Step4_HarborIndustrial"]
+const STEP_NAMES: Array[String] = ["Step3_Highlands", "Step3_AirfieldRural", "Step4_HarborIndustrial", "Step5_NpcActivities"]
 const MAX_PEN := 0.3
 
 var _failures := 0
@@ -22,14 +22,16 @@ func _ready() -> void:
 	for i in 25:
 		await get_tree().physics_frame
 
-	# 1. Collect solid StaticBody3D BoxShape3D colliders under Step3/4 roots.
+	# 1. Collect solid StaticBody3D BoxShape3D colliders under Step3/4/5 roots.
 	var solids: Array[Dictionary] = []
 	var groups_seen: Dictionary = {}
 	for step_name: String in STEP_NAMES:
-		var root := world.find_child(step_name, true, false) as Node3D
-		_check(root != null, step_name + " is not in the world")
-		if root != null:
-			_collect_colliders(root, root, solids, groups_seen)
+		var roots := world.find_children(step_name, "Node3D", true, false)
+		_check(not roots.is_empty(), step_name + " is not in the world")
+		for r_node: Node in roots:
+			var root := r_node as Node3D
+			if root != null:
+				_collect_colliders(root, root, solids, groups_seen)
 	_check(solids.size() > 0, "no Step 3/4 StaticBody3D box colliders found")
 	for req_grp: String in ["Step4_HarborIndustrial/FuelStorageYard", "Step4_HarborIndustrial/WarehouseStep4"]:
 		_check(groups_seen.has(req_grp), req_grp + " collider group missing")

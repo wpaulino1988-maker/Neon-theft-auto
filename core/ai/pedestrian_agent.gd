@@ -261,7 +261,7 @@ func reset_pooled_state() -> void:
 	_kerb_return = false
 	reroutes = 0
 	_flee_check_t = 0.0
-	hold.clear()
+	hold.drop_all_props(self)
 	sense_cooldown_until = 0.0
 	close_stand_t = 0.0
 	crossings_done = 0
@@ -285,7 +285,6 @@ func reset_pooled_state() -> void:
 	_spot_timer = 0.0
 	_spot_cooldown = 0.0
 	_spot_target = null
-	_set_phone_visible(false)
 	_avoid_accum = 0.0
 	_cached_avoid_vec = Vector3.ZERO
 	_avoid_steer_ok = true
@@ -360,6 +359,7 @@ func _end_activity() -> void:
 	if _activity != null:
 		_activity.finish(self)
 	_activity = null
+	PedPoi.release_slot(get_instance_id())
 
 
 func _begin_crossing(pl: Dictionary) -> void:
@@ -563,7 +563,7 @@ func alert_flee(threat_pos: Vector3) -> void:
 	stop_call()
 	_spot_timer = 0.0
 	_spot_target = null
-	_set_phone_visible(false)
+	hold.drop_all_props(self)
 	_flee_from = threat_pos
 	_flee_timer = 8.0
 	_flee_check_t = 0.0
@@ -579,7 +579,9 @@ func take_damage(amount: float) -> void:
 		_end_crossing()
 		_forget_kerb()
 		_end_activity()
+		_end_spotting()
 		stop_call()
+		hold.drop_all_props(self)
 		_flee_timer = 10.0
 		if _state == PedState.PATROL:
 			_state = PedState.FLEE
@@ -588,6 +590,16 @@ func take_damage(amount: float) -> void:
 			pool_return_requested.emit(self)
 		else:
 			queue_free()
+
+
+func _interrupt_for_hit() -> void:
+	_end_spotting()
+	_end_crossing()
+	_end_activity()
+	stop_call()
+	hold.drop_all_props(self)
+	if _dog != null: _dog.visible = false
+	steps.drop(self, false)
 
 
 ## Called by VehicleNpcHitSensor on bumper/swept vehicle impact.
@@ -632,11 +644,7 @@ func apply_vehicle_impact(
 		if hp <= 0.0:
 			_enter_lethal_tumble(veh, veh_vel * 1.1 + away_kick + Vector3(0.0, 4.2, 0.0))
 			return 3
-		_end_spotting()
-		_end_crossing()
-		_end_activity()
-		stop_call()
-		steps.drop(self, false)
+		_interrupt_for_hit()
 		_state = PedState.KNOCKDOWN_RECOVER
 		_tumble_vel = veh_vel * 0.95 + away_kick + Vector3(0.0, 3.2, 0.0)
 		_tumble_timer = KNOCKDOWN_RECOVER_SEC
@@ -659,11 +667,7 @@ func apply_vehicle_impact(
 
 
 func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
-	_end_spotting()
-	_end_crossing()
-	_end_activity()
-	stop_call()
-	steps.drop(self, false)
+	_interrupt_for_hit()
 	_state = PedState.LETHAL_TUMBLE
 	_tumble_vel = launch_vel
 	_tumble_timer = LETHAL_TUMBLE_SEC

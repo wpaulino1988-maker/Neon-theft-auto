@@ -12,18 +12,24 @@ var kind: StringName = &"walk"
 var spot := Vector3.ZERO
 var face := Vector3.ZERO
 var dwell_s := 0.0
+var queue_slot := 0
 var _t := 0.0
 var _arrived := false
 var done := false
 
 
-static func make(goal_kind: StringName, at: Vector3, face_dir: Vector3, dwell: float) -> PedActivity:
+static func make(goal_kind: StringName, at: Vector3, face_dir: Vector3, dwell: float, slot := 0) -> PedActivity:
 	var act := PedActivity.new()
 	act.kind = goal_kind
 	act.spot = at
 	act.face = face_dir
 	act.dwell_s = dwell
+	act.queue_slot = slot
 	return act
+
+
+func is_non_umbrella() -> bool:
+	return kind in [&"fish", &"busk", &"photo", &"garden"]
 
 
 func arrived() -> bool:
@@ -59,7 +65,10 @@ func step(a: PedestrianAgent, dt: float) -> void:
 func _begin_pose(a: PedestrianAgent) -> void:
 	match kind:
 		&"sit_or_lean":
-			a.hold_pose = Human.Gaits.SIT_BENCH_LOOP if a.hold.take_seat(spot, face, a.get_instance_id()) else Human.Gaits.LEAN_LOOP
+			if a.hold.take_seat(spot, face, a.get_instance_id()):
+				a.hold_pose = Human.Gaits.SIT_TALK_LOOP if PedHold.seat_count(spot, face) >= 2 else Human.Gaits.SIT_BENCH_LOOP
+			else:
+				a.hold_pose = Human.Gaits.LEAN_LOOP
 		&"chat":
 			a.hold_pose = Human.Gaits.TALK_LOOP if nearest_civilian(a, CHAT_PARTNER_M) != null else []
 			if a.hold_pose.is_empty():
@@ -69,13 +78,38 @@ func _begin_pose(a: PedestrianAgent) -> void:
 		&"wait_transit":
 			if a.rng.randf() < 0.4:
 				a._set_phone_visible(true)
+		&"use_atm", &"use_vending":
+			if queue_slot == 0:
+				a.hold_pose = Human.Gaits.HAND_OVER_LOOP
+			elif a.rng.randf() < 0.35:
+				a._set_phone_visible(true)
+		&"photo":
+			a.hold.show_umbrella(a, false)
+			a.hold.show_camera(a, true)
+			if a.hold.camera == null or not a.hold.camera.visible:
+				a._set_phone_visible(true)
+		&"fish":
+			a.hold.show_umbrella(a, false)
+			a.hold.show_fishing_rod(a, true)
+			a.hold_pose = Human.Gaits.IDLE_LOOP
+		&"busk":
+			a.hold.show_umbrella(a, false)
+			a.hold.show_guitar(a, true)
+			a.hold_pose = Human.Gaits.IDLE_LOOP
+		&"garden":
+			a.hold.show_umbrella(a, false)
+			a.hold_pose = Human.Gaits.CROUCH_WRENCH_LOOP if a.rng.randf() < 0.6 else Human.Gaits.IDLE_LOOP
 		_:
 			pass
 
 
 func finish(a: PedestrianAgent) -> void:
 	done = true
+	PedPoi.release_slot(a.get_instance_id())
 	a.hold.leave_seat()
+	a.hold.show_fishing_rod(a, false)
+	a.hold.show_camera(a, false)
+	a.hold.show_guitar(a, false)
 	a.hold_pose = []
 	if a._spot_timer <= 0.0:
 		a._set_phone_visible(false)

@@ -116,6 +116,10 @@ static func start(a: PedestrianAgent, reaction: StringName, threat: Node3D, thre
 	a._end_activity()
 	a._end_spotting()
 	a.hold_pose = []
+	if reaction in [&"hands_up", &"cower", &"flee", &"confront"] or kind == &"bump":
+		a.hold.drop_all_props(a)
+	else:
+		a.hold.drop_activity_props(a)
 	match reaction:
 		&"flee":
 			a.alert_flee(threat_pos)

@@ -5,7 +5,10 @@ extends RefCounted
 ## Shares and dwell times are look-and-feel numbers: Will's call.
 
 const ROLES: Array[StringName] = [&"commuter", &"shopper", &"office_worker", &"jogger", &"tourist", &"night_out", &"dock_worker", &"dog_walker"]
-const KINDS: Array[StringName] = [&"walk", &"wait_transit", &"sit_or_lean", &"chat", &"phone", &"window_shop", &"go_home"]
+const KINDS: Array[StringName] = [
+	&"walk", &"wait_transit", &"sit_or_lean", &"chat", &"phone", &"window_shop", &"go_home",
+	&"use_atm", &"use_vending", &"photo", &"fish", &"busk", &"garden",
+]
 
 ## Hour bands: 0 morning 05-09, 1 day 09-16, 2 evening 16-20, 3 night 20-01, 4 late 01-05.
 static func band(hour: float) -> int:
@@ -76,59 +79,69 @@ const ROLE_MIX := {
 ## [role][band] -> {kind: weight}.
 const GOAL_WEIGHTS := {
 	&"commuter": [
-		{&"wait_transit": 0.8, &"walk": 0.15, &"phone": 0.05},
-		{&"walk": 0.4, &"window_shop": 0.15, &"phone": 0.2, &"sit_or_lean": 0.15, &"chat": 0.05, &"wait_transit": 0.05},
-		{&"wait_transit": 0.8, &"walk": 0.15, &"phone": 0.05},
-		{&"walk": 0.45, &"wait_transit": 0.3, &"phone": 0.25},
+		{&"wait_transit": 0.78, &"walk": 0.14, &"phone": 0.04, &"use_vending": 0.04},
+		{&"walk": 0.34, &"window_shop": 0.12, &"phone": 0.18, &"sit_or_lean": 0.14, &"chat": 0.05, &"wait_transit": 0.05, &"use_atm": 0.06, &"use_vending": 0.06},
+		{&"wait_transit": 0.78, &"walk": 0.14, &"phone": 0.04, &"use_atm": 0.04},
+		{&"walk": 0.40, &"wait_transit": 0.28, &"phone": 0.20, &"use_atm": 0.06, &"use_vending": 0.06},
 		{&"go_home": 0.6, &"walk": 0.4},
 	],
 	&"shopper": [
-		{&"walk": 0.5, &"window_shop": 0.5},
-		{&"window_shop": 0.5, &"walk": 0.25, &"chat": 0.1, &"sit_or_lean": 0.1, &"phone": 0.05},
-		{&"window_shop": 0.45, &"walk": 0.3, &"chat": 0.15, &"phone": 0.1},
-		{&"walk": 0.5, &"window_shop": 0.3, &"go_home": 0.2},
+		{&"walk": 0.45, &"window_shop": 0.45, &"use_atm": 0.05, &"use_vending": 0.05},
+		{&"window_shop": 0.40, &"walk": 0.20, &"chat": 0.10, &"sit_or_lean": 0.10, &"phone": 0.05, &"use_atm": 0.06, &"use_vending": 0.05, &"busk": 0.04},
+		{&"window_shop": 0.38, &"walk": 0.25, &"chat": 0.12, &"phone": 0.08, &"use_atm": 0.06, &"use_vending": 0.06, &"busk": 0.05},
+		{&"walk": 0.45, &"window_shop": 0.25, &"use_vending": 0.10, &"go_home": 0.20},
 		{&"go_home": 1.0},
 	],
 	&"office_worker": [
-		{&"walk": 0.6, &"phone": 0.4},
-		{&"walk": 0.4, &"phone": 0.3, &"chat": 0.2, &"sit_or_lean": 0.1},
-		{&"walk": 0.5, &"wait_transit": 0.3, &"phone": 0.2},
+		{&"walk": 0.55, &"phone": 0.35, &"use_vending": 0.10},
+		{&"walk": 0.35, &"phone": 0.25, &"chat": 0.16, &"sit_or_lean": 0.10, &"use_atm": 0.08, &"use_vending": 0.06},
+		{&"walk": 0.44, &"wait_transit": 0.28, &"phone": 0.16, &"use_atm": 0.06, &"use_vending": 0.06},
 		{&"go_home": 0.7, &"walk": 0.3},
 		{&"go_home": 1.0},
 	],
 	&"jogger": [{&"walk": 1.0}, {&"walk": 1.0}, {&"walk": 1.0}, {&"walk": 1.0}, {&"go_home": 1.0}],
 	&"tourist": [
-		{&"walk": 0.7, &"phone": 0.3},
-		{&"walk": 0.35, &"phone": 0.25, &"window_shop": 0.2, &"sit_or_lean": 0.1, &"chat": 0.1},
-		{&"walk": 0.4, &"phone": 0.25, &"window_shop": 0.2, &"sit_or_lean": 0.15},
-		{&"walk": 0.5, &"chat": 0.3, &"go_home": 0.2},
+		{&"walk": 0.50, &"photo": 0.25, &"phone": 0.15, &"fish": 0.10},
+		{&"walk": 0.25, &"photo": 0.28, &"phone": 0.12, &"window_shop": 0.12, &"sit_or_lean": 0.08, &"chat": 0.05, &"use_vending": 0.05, &"fish": 0.05},
+		{&"walk": 0.28, &"photo": 0.25, &"phone": 0.15, &"window_shop": 0.12, &"sit_or_lean": 0.10, &"use_atm": 0.05, &"fish": 0.05},
+		{&"walk": 0.45, &"chat": 0.25, &"photo": 0.10, &"go_home": 0.20},
 		{&"go_home": 1.0},
 	],
 	&"night_out": [
 		{&"go_home": 1.0},
-		{&"walk": 0.6, &"chat": 0.4},
-		{&"walk": 0.5, &"chat": 0.5},
-		{&"chat": 0.45, &"walk": 0.3, &"sit_or_lean": 0.15, &"phone": 0.1},
+		{&"walk": 0.55, &"chat": 0.35, &"busk": 0.10},
+		{&"walk": 0.42, &"chat": 0.38, &"use_atm": 0.06, &"use_vending": 0.06, &"busk": 0.08},
+		{&"chat": 0.38, &"walk": 0.25, &"sit_or_lean": 0.12, &"phone": 0.08, &"use_atm": 0.06, &"use_vending": 0.06, &"busk": 0.05},
 		{&"chat": 0.4, &"walk": 0.3, &"go_home": 0.3},
 	],
 	&"dock_worker": [
-		{&"walk": 0.5, &"sit_or_lean": 0.3, &"chat": 0.2},
-		{&"walk": 0.5, &"sit_or_lean": 0.25, &"chat": 0.25},
-		{&"walk": 0.4, &"chat": 0.3, &"go_home": 0.3},
+		{&"walk": 0.42, &"sit_or_lean": 0.22, &"chat": 0.16, &"fish": 0.14, &"use_vending": 0.06},
+		{&"walk": 0.42, &"sit_or_lean": 0.20, &"chat": 0.18, &"fish": 0.14, &"use_vending": 0.06},
+		{&"walk": 0.35, &"chat": 0.25, &"fish": 0.10, &"go_home": 0.30},
 		{&"go_home": 1.0},
 		{&"go_home": 1.0},
 	],
-	&"dog_walker": [{&"walk": 1.0}, {&"walk": 0.85, &"chat": 0.15}, {&"walk": 0.85, &"chat": 0.15}, {&"walk": 1.0}, {&"go_home": 1.0}],
+	&"dog_walker": [
+		{&"walk": 0.85, &"garden": 0.15},
+		{&"walk": 0.70, &"chat": 0.15, &"garden": 0.15},
+		{&"walk": 0.75, &"chat": 0.15, &"garden": 0.10},
+		{&"walk": 1.0},
+		{&"go_home": 1.0},
+	],
 }
 
 const POI_FOR_KIND := {
 	&"wait_transit": &"bus_shelter", &"sit_or_lean": &"bench", &"window_shop": &"shop_front",
+	&"use_atm": &"atm", &"use_vending": &"vending", &"photo": &"tourist_spot",
+	&"fish": &"angler", &"busk": &"performer", &"garden": &"gardener",
 	&"chat": &"none", &"phone": &"none", &"walk": &"none", &"go_home": &"none",
 }
 ## kind -> [min, max] seconds spent there.
 const DWELL := {
 	&"wait_transit": [20.0, 45.0], &"sit_or_lean": [15.0, 40.0], &"chat": [12.0, 30.0],
 	&"phone": [6.0, 15.0], &"window_shop": [6.0, 14.0], &"walk": [0.0, 0.0], &"go_home": [0.0, 0.0],
+	&"use_atm": [8.0, 16.0], &"use_vending": [6.0, 12.0], &"photo": [8.0, 18.0],
+	&"fish": [25.0, 55.0], &"busk": [25.0, 60.0], &"garden": [20.0, 45.0],
 }
 ## Walk speed by role (m/s, before rain hurry); a role not listed keeps the walker's own.
 const ROLE_SPEED := {&"jogger": 3.0, &"tourist": 1.45, &"dog_walker": 1.4}

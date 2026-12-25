@@ -13,7 +13,7 @@ Lead dev's page, 25 December 2026, checked against `main` at `b018ccd`. **The on
 | 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
 | 4 | **Will plays** and says what he thinks of the plants, the rural buildings, the harbor, the shop, the jetty and the boats | Will | 1 to 3 help, but he can start any time |
 | 5 | His notes from 4 | Antigravity | 4 |
-| 6 | Model plan, step 5: people's activities | Antigravity | Will's go. Then steps 6, 7 and 10. Steps 8 and 9 are on hold |
+| 6 | Model plan, step 5: people's activities | Antigravity | **Built locally & verified (2026-12-25, uncommitted), awaiting Will's review** — 9/9 audits + 9/9 D3D12 `look_shot` stills in `C:\Dev\nta-look\step5_shots\`. Next on his go: steps 6, 7 and 10. Steps 8 and 9 are on hold |
 
 ## The three faults (lead dev's check, 25 December)
 

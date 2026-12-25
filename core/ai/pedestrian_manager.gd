@@ -85,6 +85,7 @@ var _lod_timer: float = 0.0
 func _ready() -> void:
 	current = self
 	PedCrossing.clear_all()
+	PedPoi.clear_claims()
 	PeopleCast.load_all()
 	_pool = NodePool.new(self, _create_ped, Callable(), _on_ped_release)
 	_pool.prewarm(PREWARM_COUNT)
@@ -188,18 +189,53 @@ func send_to_shelter() -> int:
 ## home, or null when the goal is a plain stroll or no spot fits.
 func make_activity(ped: PedestrianAgent) -> PedActivity:
 	var district := district_id_at(ped._home)
-	var goal := RoutinePlanner.next_goal(ped.role, GameSession.time_hours, district, ped.rng.randi())
+	var hour := GameSession.time_hours
+	var goal := RoutinePlanner.next_goal(ped.role, hour, district, ped.rng.randi())
 	var kind: StringName = goal["kind"]
 	if kind == &"walk" or kind == &"go_home":
+		return null
+	var fair := not _raining and _storm < 0.15
+	if kind == &"fish" and (not fair or hour < 5.0 or hour >= 20.5):
+		return null
+	if kind == &"garden" and (not fair or hour < 6.0 or hour >= 19.0):
+		return null
+	if kind == &"busk" and not fair:
 		return null
 	var poi: StringName = goal["poi"]
 	if poi == &"none":
 		var face := Vector3(sin(ped.rotation.y), 0.0, cos(ped.rotation.y))
 		return PedActivity.make(kind, ped.global_position, face, float(goal["dwell_s"]))
-	var spot := resolve_spot(poi, ped.global_position, ped._home, ped.rng)
+	var try_pois: Array[StringName] = [poi]
+	if kind == &"photo":
+		try_pois = [&"tourist_spot", &"fountain", &"quay"]
+	elif kind == &"fish":
+		try_pois = [&"angler", &"quay"]
+	var spot: Array = []
+	var used_poi: StringName = poi
+	for p_kind in try_pois:
+		spot = resolve_spot(p_kind, ped.global_position, ped._home, ped.rng)
+		if not spot.is_empty():
+			used_poi = p_kind
+			break
 	if spot.is_empty():
 		return null
-	return PedActivity.make(kind, spot[0] as Vector3, spot[1] as Vector3, float(goal["dwell_s"]))
+	var pos := spot[0] as Vector3
+	var face_dir := spot[1] as Vector3
+	if kind == &"window_shop" and not ShopHours.open_at(ShopHours.kind_near(pos, 40.0), hour):
+		return null
+	var slot := 0
+	if kind == &"use_atm" or kind == &"use_vending":
+		var claim := PedPoi.claim_slot(used_poi, pos, face_dir, ped.get_instance_id(), 2)
+		if not bool(claim.get("ok", false)):
+			return null
+		var qpos := claim["pos"] as Vector3
+		var qfloor := WorldRegistry.walk_floor(Vector3(qpos.x, pos.y, qpos.z))
+		if not qfloor.is_finite() or WorldRegistry.is_point_on_road(qfloor, 0.2):
+			PedPoi.release_slot(ped.get_instance_id())
+			return null
+		pos = qfloor
+		slot = int(claim["slot"])
+	return PedActivity.make(kind, pos, face_dir, float(goal["dwell_s"]), slot)
 
 
 ## [pos, face] of a spot of this type near from, on paved ground off the road, reachable
@@ -520,7 +556,11 @@ func _sync_population() -> void:
 	for p in _peds:
 		if is_instance_valid(p):
 			p.hurry = _hurry
-			PedUpkeep.set_umbrella(p, _raining and (p._beach == null or p._beach.on_foot()))
+			var can_umbrella := _raining and p._state == PedestrianAgent.PedState.PATROL \
+				and p._flee_timer <= 0.0 and p.memory.role == &"" \
+				and (p._beach == null or p._beach.on_foot()) \
+				and (p._activity == null or not p._activity.is_non_umbrella())
+			PedUpkeep.set_umbrella(p, can_umbrella)
 	if _storm >= PedUpkeep.STORM_SHELTER:
 		send_to_shelter()
 

@@ -25,6 +25,8 @@ const DRAW_M := 105.0
 const LOAD_M := 180.0
 const HIDE_M := 220.0
 const FAIR_WEATHER := [&"umbrella", &"volleyball", &"mower", &"fishing_rod"]
+static var _pbr_cache: Dictionary = {}
+static var _box_decal_mat: StandardMaterial3D = null
 var _timer := 0.0
 var _sites: Array[Node3D] = []
 
@@ -46,7 +48,7 @@ func _ready() -> void:
 		site.global_position = point
 		site.rotation.y = deg_to_rad(spec[3])
 		_sites.append(site)
-		if key in ["forklift", "vending", "fountain", "barrier", "boxes"]:
+		if key in ["forklift", "vending", "fountain", "barrier", "boxes", "pallet"]:
 			var solid := StaticBody3D.new()
 			solid.collision_layer = PhysicsLayers.STATIC
 			solid.collision_mask = 0
@@ -54,13 +56,23 @@ func _ready() -> void:
 			var box := BoxShape3D.new()
 			box.size = {"forklift": Vector3(1.3, 2.0, 2.6), "vending": Vector3(1.0, 1.9, 0.75),
 					"fountain": Vector3(4.0, 0.8, 4.0), "barrier": Vector3(1.3, 0.9, 0.65),
-					"boxes": Vector3(0.45, 0.8, 0.45)}[key]
+					"boxes": Vector3(0.45, 0.8, 0.45), "pallet": Vector3(1.22, 0.14, 1.02)}[key]
 			shape.shape = box
 			shape.position.y = box.size.y * 0.5
 			solid.add_child(shape)
 			site.add_child(solid)
+		_register_pois(key, point, site.rotation.y)
 	print("DISTRICT_PROPS placed ", get_child_count(), "/", SITES.size())
 	_process(0.0)
+
+
+static func _register_pois(key: String, point: Vector3, yaw: float) -> void:
+	if key == "fountain":
+		PedPoi.register_world_spot(&"fountain", point + Vector3(0.0, 0.0, 2.8), Vector3(0.0, 0.0, -1.0))
+		PedPoi.register_world_spot(&"tourist_spot", point + Vector3(2.8, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0))
+	elif key == "vending":
+		var out := Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 1.0)
+		PedPoi.register_world_spot(&"vending", point + out * 1.15, -out)
 
 
 func _load_visual(site: Node3D) -> void:
@@ -84,7 +96,76 @@ func _load_visual(site: Node3D) -> void:
 			pole.position.y -= 0.05
 			pole.material_override = Build.metal(Color(0.16, 0.17, 0.18), 0.5, 0.55)
 		model.add_child(pole)
+	_apply_step5_materials(site.name, model)
 	VehicleVisuals.apply_lod_culling(model, DRAW_M, false)
+
+
+static func _get_pbr(tex_name: String, rough := 0.78, metal := 0.0) -> StandardMaterial3D:
+	if _pbr_cache.has(tex_name):
+		return _pbr_cache[tex_name] as StandardMaterial3D
+	var dir := "res://assets/textures/npc/%s/" % tex_name
+	var alb := Build._load_tex(dir + "albedo.png")
+	if alb == null:
+		return null
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = alb
+	m.albedo_color = Color.WHITE
+	m.roughness = rough
+	m.metallic = metal
+	var nrm := Build._load_tex(dir + "normal.png")
+	if nrm != null:
+		m.normal_enabled = true
+		m.normal_texture = nrm
+	var low := SettingsManager.get_effective_quality() == "low" if not Engine.is_editor_hint() else false
+	if not low:
+		var rgh := Build._load_tex(dir + "roughness.png")
+		if rgh != null:
+			m.roughness_texture = rgh
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_pbr_cache[tex_name] = m
+	return m
+
+
+static func _get_box_decal_mat() -> StandardMaterial3D:
+	if _box_decal_mat != null:
+		return _box_decal_mat
+	var atlas := Build._load_tex("res://assets/textures/architecture/npc_props_decals.png")
+	if atlas == null:
+		return null
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = atlas
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.85
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.uv1_scale = Vector3(0.5, 0.5, 1.0)
+	m.uv1_offset = Vector3(0.0, 0.5, 0.0) # (0,1) shipping box icons
+	_box_decal_mat = m
+	return m
+
+
+static func _apply_step5_materials(key: StringName, model: Node3D) -> void:
+	var mat: StandardMaterial3D = null
+	if key == &"fountain":
+		mat = _get_pbr("fountain_stone_wet", 0.52, 0.0)
+	elif key == &"vending":
+		mat = _get_pbr("vending_machine_trim", 0.45, 0.35)
+	elif key == &"boxes" or key == &"pallet":
+		mat = _get_pbr("delivery_cardboard", 0.88, 0.0)
+	if mat != null:
+		for n: Node in model.find_children("*", "MeshInstance3D", true, false):
+			(n as MeshInstance3D).material_override = mat
+	if key == &"boxes":
+		var dmat := _get_box_decal_mat()
+		if dmat != null:
+			var dq := MeshInstance3D.new()
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.30, 0.30)
+			dq.mesh = qm
+			dq.material_override = dmat
+			dq.position = Vector3(0.0, 0.40, 0.235)
+			dq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dq.visibility_range_end = DRAW_M
+			model.add_child(dq)
 
 
 func _site(center: Vector2, radius: float) -> Vector3:
@@ -97,7 +178,7 @@ func _site(center: Vector2, radius: float) -> Vector3:
 	for i in 33:
 		var p := center + Vector2.RIGHT.rotated(i * 2.4) * sqrt(float(i)) * 2.0
 		var pos := Vector3(p.x, WorldRegistry.get_terrain_height(p.x, p.y), p.y)
-		if pos.y < 0.7 or WorldRegistry.is_point_on_road(pos, radius + 3.5):
+		if pos.y < 0.7 or WorldRegistry.is_point_on_road(pos, radius + 3.5) or _hits_building_rect(pos, radius):
 			continue
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(pos + Vector3.UP, pos - Vector3.UP, PhysicsLayers.WORLD_SOLID))
 		if hit.is_empty() or hit["normal"].y < 0.99 or absf(hit["position"].y - pos.y) > 0.15:
@@ -107,6 +188,21 @@ func _site(center: Vector2, radius: float) -> Vector3:
 		if space.intersect_shape(probe, 1).is_empty():
 			return pos
 	return Vector3.INF
+
+
+static func _hits_building_rect(pos: Vector3, radius: float) -> bool:
+	var pad := radius + 0.5
+	for d: Dictionary in WorldRegistry.districts:
+		var chunk := d.get("node") as DistrictChunk3D
+		if chunk == null or not is_instance_valid(chunk):
+			continue
+		var lx := pos.x - chunk.global_position.x
+		var lz := pos.z - chunk.global_position.z
+		var local_pt := Vector2(lx, lz)
+		for r: Rect2 in chunk.building_rects:
+			if r.grow(pad).has_point(local_pt):
+				return true
+	return false
 
 
 func _process(delta: float) -> void:

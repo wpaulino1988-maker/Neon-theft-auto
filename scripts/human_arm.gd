@@ -5,17 +5,22 @@ extends RefCounted
 ## then only two rotations are set a frame. Body space: +Z forward, +X the person's left.
 
 ## hand: the wrist (m): x outward from the middle of the body, y and z from the shoulder. palm: where
-## the palm faces. face: where the screen looks, when not simply along the palm. elbow: which way the
-## elbow points. x is outward in all three. curl: finger bend (radians a joint).
+## the palm faces. face: where the screen/front looks, when not simply along the palm. elbow: which way
+## the elbow points. x is outward in all three. curl: finger bend (radians a joint).
+## Optional grip keys: mode ("palm" default or "shaft"), lean (shaft +Y dir), reach (along fingers),
+## lift (along palm normal).
 const POSES := {
 	&"ear": {"hand": Vector3(0.135, 0.10, 0.12), "palm": Vector3(-1.0, 0.0, -0.15), "elbow": Vector3(0.35, -1.0, 0.45), "curl": 0.45},
 	&"film": {"hand": Vector3(0.09, 0.0, 0.38), "palm": Vector3(-0.1, 0.0, -1.0), "face": Vector3(0.0, 0.08, -1.0), "elbow": Vector3(0.35, -1.0, 0.0), "curl": 0.45},
 	&"read": {"hand": Vector3(0.10, -0.25, 0.28), "palm": Vector3(-0.15, 0.55, -0.8), "face": Vector3(0.0, 0.7, -0.7), "elbow": Vector3(0.25, -1.0, -0.2), "curl": 0.45},
-	&"umbrella": {"hand": Vector3(0.17, -0.26, 0.24), "palm": Vector3(-1.0, 0.0, 0.0), "elbow": Vector3(0.2, -1.0, -0.3), "curl": 1.25},
-	# Fishing (FishingRig): the rod in the right hand, the left on the reel, both under a catch.
+	&"umbrella": {"hand": Vector3(0.17, -0.26, 0.24), "palm": Vector3(-1.0, 0.0, 0.0), "elbow": Vector3(0.2, -1.0, -0.3), "curl": 1.25, "mode": &"shaft", "lean": Vector3(-0.11, 1.0, -0.20), "reach": 0.085},
+	# Fishing (FishingRig / PedHold): the rod in the right hand, the left on the reel, both under a catch.
 	&"rod": {"hand": Vector3(0.10, -0.38, 0.27), "palm": Vector3(-1.0, 0.0, 0.1), "elbow": Vector3(0.45, -1.0, -0.4), "curl": 1.25},
 	&"reel": {"hand": Vector3(-0.02, -0.32, 0.36), "palm": Vector3(-0.9, -0.2, -0.2), "elbow": Vector3(0.6, -1.0, 0.0), "curl": 1.0},
 	&"show": {"hand": Vector3(0.20, -0.24, 0.36), "palm": Vector3(-0.35, 1.0, 0.0), "elbow": Vector3(0.6, -1.0, -0.1), "curl": 0.5},
+	# Step 5 activities: tourist camera at eye level, busker guitar across torso.
+	&"camera": {"hand": Vector3(0.11, 0.06, 0.34), "palm": Vector3(-0.2, 0.0, -1.0), "face": Vector3(0.0, 0.0, 1.0), "elbow": Vector3(0.45, -1.0, 0.1), "curl": 0.65, "reach": 0.09, "lift": 0.04},
+	&"guitar": {"hand": Vector3(0.06, -0.34, 0.26), "palm": Vector3(-0.3, 0.2, -0.9), "elbow": Vector3(0.45, -1.0, -0.15), "curl": 0.9, "mode": &"shaft", "lean": Vector3(-0.78, 0.62, 0.05), "reach": 0.07, "lift": 0.05},
 }
 const PALM_M := 0.085         # wrist to the middle of the palm
 const PHONE_M := 0.115
@@ -177,14 +182,22 @@ func _solve(pose: StringName) -> Array:
 	var fingers := (b * (q_f * _dir)).normalized()
 	var face := (b * (q_f * _palm)).normalized()
 	var item: Transform3D
-	if pose == &"umbrella":
-		var up := _out(UMBRELLA_LEAN).normalized()
-		var x := up.cross(Vector3.BACK).normalized()
-		item = Transform3D(Basis(x, up, x.cross(up)), wrist + fingers * PALM_M + face * 0.03)
+	var mode: StringName = cfg.get("mode", &"palm")
+	var lift_m: float = float(cfg.get("lift", 0.03))
+	if mode == &"shaft":
+		var lean: Vector3 = cfg.get("lean", UMBRELLA_LEAN)
+		var reach_m: float = float(cfg.get("reach", PALM_M))
+		var up := _out(lean).normalized()
+		var ref_z := Vector3.BACK if absf(up.dot(Vector3.BACK)) < 0.95 else Vector3.RIGHT
+		var x := up.cross(ref_z).normalized()
+		item = Transform3D(Basis(x, up, x.cross(up)), wrist + fingers * reach_m + face * lift_m)
 	else:
+		var reach_m: float = float(cfg.get("reach", PHONE_M))
 		var look := _out(cfg["face"]).normalized() if cfg.has("face") else face
 		var up := (fingers - look * fingers.dot(look)).normalized()
-		item = Transform3D(Basis(up.cross(look), up, look), wrist + fingers * PHONE_M + face * 0.03)
+		if up.length_squared() < 0.0001:
+			up = Vector3.UP
+		item = Transform3D(Basis(up.cross(look), up, look), wrist + fingers * reach_m + face * lift_m)
 	var out := [rots, Transform3D(b * hand_rot, wrist).affine_inverse() * item]
 	_solved[pose] = out
 	return out

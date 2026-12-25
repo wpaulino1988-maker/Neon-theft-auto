@@ -112,6 +112,23 @@ static func prepare(height: Callable) -> void:
 			_pair(&"stroll", wet - out * 0.8, _yaw(along), wet - out * 1.7, _yaw(along), i)
 		if i % 9 == 7:
 			_add(&"jog", wet - out * 1.6, _yaw(along), i)
+	_register_angler_spots()
+
+
+## Registers South Beach jetty and dry-shoreline angler POIs without touching CLEAR boat rects.
+static func _register_angler_spots() -> void:
+	# Fixed pier sides (deck top y = 0.85, x = 475 +- 1.35, clear of gangway and boat berths).
+	PedPoi.register_world_spot(&"angler", Vector3(SouthBeachJetty.PIER_X - 1.35, SouthBeachJetty.PIER_TOP, 712.0), Vector3(-1.0, 0.0, 0.0))
+	PedPoi.register_world_spot(&"angler", Vector3(SouthBeachJetty.PIER_X + 1.35, SouthBeachJetty.PIER_TOP, 724.0), Vector3(1.0, 0.0, 0.0))
+	# Surf-casting shoreline spots well clear of jetty/dock CLEAR rects and roads.
+	if shore.size() >= 12:
+		for frac: float in [0.22, 0.78]:
+			var idx := clampi(int(round(float(shore.size() - 1) * frac)), 0, shore.size() - 1)
+			var s: Dictionary = shore[idx]
+			var out: Vector3 = s["out"]
+			var p: Vector3 = (s["wet"] as Vector3) - out * 1.6
+			if _fits(&"sit", p):
+				PedPoi.register_world_spot(&"angler", _on(p), out)
 
 
 static func _on(p: Vector3) -> Vector3:
