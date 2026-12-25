@@ -1,12 +1,12 @@
 # NTA project plan
 
-**Done & on `main` (`bfd81bf`, 2026-12-24).** Baseline complete (`815dbda`), audit suite tightened (`3b77354`), and Step 2 Vegetation & Landscapes rolled out and synced (`bfd81bf`). Next is **Step 3: Rural buildings and neighborhoods** (when Will asks).
+**Done & on `main` (`bfd81bf` + Step 3, 2026-12-24).** Baseline complete (`815dbda`), audit suite tightened (`3b77354`), Step 2 Vegetation & Landscapes synced (`bfd81bf`), and **Step 3 Rural buildings and neighborhoods** built & verified. Next is **Step 4: Industrial and harbor detail** (when Will asks).
 
 Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current state and the next steps; [LEAD_DEV.md](LEAD_DEV.md) has the rules and decisions. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
 ## Model integration plan
 
-Will approved this order on December 21. Step 1 is built (`1712cbc`) and Step 2 is built, pushed, and synced (`bfd81bf`), both awaiting Will's look; **Step 3 is next**. Will released vehicle code work on December 22. The model steps marked HOLD, and the vehicle parts of steps 4, 5 and 10, add or change vehicle models: ask Will before starting those. The earlier gameplay milestones remain open.
+Will approved this order on December 21. Step 1 is built (`1712cbc`), Step 2 is built & synced (`bfd81bf`), and **Step 3 is built & pushed**, all awaiting Will's look; **Step 4 is next**. Will released vehicle code work on December 22. The model steps marked HOLD, and the vehicle parts of steps 4, 5 and 10, add or change vehicle models: ask Will before starting those. The earlier gameplay milestones remain open.
 
 Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local inventory at `C:\Dev\nta-models.tsv`. Check actual runtime use before adding anything. A missing literal reference can still mean a dynamic spawn. Prefer improving an existing model over making a replacement. Keep source files intact and binary assets local.
 
@@ -21,12 +21,12 @@ Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vege
 - [x] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas. *(Built, pushed in `bfd81bf`, and synced to `C:\Dev\Neon-theft-auto` with 23 atlas-shared GLBs + `veg_atlas.png` across all biome tasks 6–8, 23 Downtown planters intact, awaiting Will's look; `env_plants_kit`, `env_stylized_stones` and `env_grass_cluster` replaced/rejected per the detailed plan.)*
 - [x] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions. *(Built, pushed in `bfd81bf`, and synced: 3 watertight `-0.8 m`-skirted rock variants using `cliff_rock` material, upgraded golden-angle spiral 3D `alpine_pine_tree` with mid/far bands, terrain-ray grounding, `vegetation_audit` 69 checks PASS, `look_review.cmd` & `fps_gate.cmd` PASS; awaiting Will's look.)*
 
-### 3. Rural buildings and neighborhoods — next
+### 3. Rural buildings and neighborhoods — built & pushed, awaiting Will's look
 
-- [ ] Retain the airfield diner and Highlands house. Extract more stores, diners, sheds and cabins individually from the rural kit. Check the autumn wooden house and trailer park at human scale. Give each location access paths and appropriate dressing.
-- [ ] Assess the million-triangle barn for simplification and restoration use. Separate wooden bridge sections for trails and river crossings. Verify collision, foundations and clearance before opening paths.
+- [x] Retain the airfield diner and Highlands house. Extract more stores, diners, sheds and cabins individually from the rural kit. Check the autumn wooden house and trailer park at human scale. Give each location access paths and appropriate dressing. *(Built with 7× 1K Banana 3 AI PBR sets + 3 atlases + 6 extracted real-scale GLBs from `building_rural_set.glb`; `Flightline Diner`, `HighlandsBarnPBR`, `HighlandsCabinPBR`, `HighlandsHouse`, `Shady Pines Estates`, `Last Chance General`, `rural_quonset_hut`, and `rural_wooden_shed_2` placed with pads/signs/props. Raw `building_autumn_wooden_house.glb` is miniature `3.35×1.01×1.94 m` / 466 meshes and raw `building_trailer_park.glb` is 2,250 meshes / 97 mats, so kept unused raw.)*
+- [x] Assess the million-triangle barn for simplification and restoration use. Separate wooden bridge sections for trails and river crossings. Verify collision, foundations and clearance before opening paths. *(Simplified `barn_restoration.glb` `1,004,705 → 14,000` tris cleanly with zero import errors; extracted `wooden_bridge_section.glb` (`492` tris) and placed `HighlandsWoodenBridge` with stone abutments, gravel ramps, guardrails, and `ONE LANE BRIDGE` sign. Verified: `compile_audit`, `road_clearance_audit` 944 bodies / 0 on road, `world_collision_audit`, `vegetation_audit`, `road_sign_audit`, and 8× D3D12 `1920×1080` `look_shot` stills.)*
 
-### 4. Industrial and harbor detail
+### 4. Industrial and harbor detail — next
 
 - [ ] Separate modular pipes and fittings for factories, rooftops, maintenance areas and fuel storage. Reuse cargo pieces, covered crates, pallets, boxes and barrels around loading bays. Preserve navigation and working space. Hold forklift changes with the other vehicles.
 

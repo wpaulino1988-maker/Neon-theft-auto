@@ -195,6 +195,7 @@ static func build_airfield_features(chunk: DistrictChunk3D, arch: BuildingArchit
 	var hangar_b_r := sqrt(12.0 * 12.0 + 10.0 * 10.0)
 	if chunk._is_clear_of_roads(hangar_b, hangar_b_r + 4.5) and chunk._is_clear_of_airfield(hangar_b, hangar_b_r + 6.0):
 		arch.add_building(hangar_b, 24.0, 20.0, 10.0, "industrial", Color(0.72, 0.76, 0.80))
+	RuralDressing.dress_airfield(chunk, _exclusions)
 
 
 static func add_pine_cluster(chunk: DistrictChunk3D, center: Vector3, offsets: PackedVector2Array, sample_terrain: bool) -> void:
@@ -255,12 +256,7 @@ static func build_highlands_features(chunk: DistrictChunk3D, arch: BuildingArchi
 				if not VegetationBiomes.covers(chunk.global_position.x + gx, chunk.global_position.z + gz):
 					chunk._push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, grass_yaw), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * grass_sc), 110.0)
 	if not Engine.is_editor_hint():
-		var barn_pos := Vector3(-95.0, chunk._sample_local_terrain_y(-95.0, -75.0), -75.0)
-		if not chunk._is_excluded(barn_pos, exclusions) and chunk._is_clear_of_roads(barn_pos, 13.8):
-			arch.add_building(barn_pos, 14.0, 12.0, 5.0, "brick", Color(0.68, 0.26, 0.22), 0.3)
-		var cabin_pos := Vector3(88.0, chunk._sample_local_terrain_y(88.0, -82.0), -82.0)
-		if not chunk._is_excluded(cabin_pos, exclusions) and chunk._is_clear_of_roads(cabin_pos, 10.2):
-			arch.add_building(cabin_pos, 9.0, 7.0, 4.5, "stucco", Color(0.72, 0.56, 0.40), -0.6)
+		RuralDressing.dress_highlands(chunk, exclusions)
 		var grove_pos := Vector3(-110.0, 0.0, 95.0)
 		var grove_y := chunk._sample_local_terrain_y(grove_pos.x, grove_pos.z)
 		if not chunk._is_excluded(grove_pos, exclusions) and chunk._is_clear_of_roads(grove_pos, 8.0) and (wr_h == null or not bool(wr_h.call("is_point_on_road", chunk.global_position + Vector3(grove_pos.x, grove_y, grove_pos.z), 16.0))):

@@ -528,10 +528,124 @@ static func facade(color: Color, style := "stucco") -> Material:
 			return painted_sheet(color)
 		"stucco":
 			return _boxed(arch_pbr("architecture/stucco_plaster", color, 0.36, 0.84, 0.0, 0.70))
+		"barn_red":
+			return _boxed(arch_pbr("architecture/barn_red_boards", Color.WHITE.lerp(color, 0.20), 0.32, 0.88, 0.0, 0.90))
+		"cabin_wood":
+			return _boxed(arch_pbr("architecture/cabin_wood_siding", Color.WHITE.lerp(color, 0.20), 0.36, 0.86, 0.0, 0.85))
+		"trailer":
+			return _boxed(arch_pbr("architecture/trailer_siding", color, 0.34, 0.62, 0.10, 0.75))
+		"rusted_tin":
+			return arch_pbr("architecture/rusted_tin_roof", Color.WHITE.lerp(color, 0.25), 0.38, 0.68, 0.22, 0.95)
+		"bridge_wood":
+			return arch_pbr("architecture/bridge_planks", Color.WHITE.lerp(color, 0.20), 0.34, 0.88, 0.0, 0.90)
+		"gravel_drive":
+			return arch_pbr("terrain/rural_gravel_drive", Color.WHITE.lerp(color, 0.18), 0.28, 0.94, 0.0, 0.95)
+		"rural_concrete":
+			return _boxed(arch_pbr("architecture/rural_concrete_pad", Color.WHITE.lerp(color, 0.18), 0.25, 0.86, 0.0, 0.72))
 		"sidewalk", "tile":
 			return _boxed(arch_pbr("roads/concrete_sidewalk", color, 0.42, 0.72, 0.0, 0.70))
 		_:
 			return _boxed(pbr("Concrete034", color, 0.38, 0.86))
+
+static var _rural_signs_uv: Dictionary = {}
+static var _rural_windows_uv: Dictionary = {}
+
+static func _load_json_dict(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var txt := FileAccess.get_file_as_string(path)
+	var parsed: Variant = JSON.parse_string(txt)
+	return parsed as Dictionary if parsed is Dictionary else {}
+
+static func rural_sign_mat(sign_key: String, fallback_color := Color(0.65, 0.22, 0.18)) -> StandardMaterial3D:
+	var key := "rural_sign:" + sign_key
+	if _surface_cache.has(key):
+		return _surface_cache[key] as StandardMaterial3D
+	var atlas_path := "res://assets/textures/signs/rural_signs_atlas.png"
+	var atlas := _load_tex(atlas_path)
+	if atlas == null:
+		var fb := matte(fallback_color, 0.72)
+		_surface_cache[key] = fb
+		return fb
+	if _rural_signs_uv.is_empty():
+		_rural_signs_uv = _load_json_dict("res://assets/textures/signs/rural_signs_atlas.json")
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = atlas
+	m.roughness = 0.68
+	m.metallic = 0.08
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.35
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if _rural_signs_uv.has(sign_key):
+		var r: Dictionary = _rural_signs_uv[sign_key]
+		var u0 := float(r.get("u0", 0.0))
+		var v0 := float(r.get("v0", 0.0))
+		var u1 := float(r.get("u1", 1.0))
+		var v1 := float(r.get("v1", 1.0))
+		m.uv1_scale = Vector3(u1 - u0, v1 - v0, 1.0)
+		m.uv1_offset = Vector3(u0, v0, 0.0)
+	_surface_cache[key] = m
+	return m
+
+static func rural_window_mat(pane_key: String, night_glow := false) -> StandardMaterial3D:
+	var key := "rural_win:%s:%s" % [pane_key, str(night_glow)]
+	if _surface_cache.has(key):
+		return _surface_cache[key] as StandardMaterial3D
+	var atlas := _load_tex("res://assets/textures/architecture/rural_windows.png")
+	if atlas == null:
+		var fb := matte(Color(0.22, 0.28, 0.34), 0.18)
+		_surface_cache[key] = fb
+		return fb
+	if _rural_windows_uv.is_empty():
+		_rural_windows_uv = _load_json_dict("res://assets/textures/architecture/rural_windows.json")
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = atlas
+	m.roughness = 0.16
+	m.metallic = 0.10
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if _rural_windows_uv.has(pane_key):
+		var r: Dictionary = _rural_windows_uv[pane_key]
+		var u0 := float(r.get("u0", 0.0))
+		var v0 := float(r.get("v0", 0.0))
+		var u1 := float(r.get("u1", 1.0))
+		var v1 := float(r.get("v1", 1.0))
+		m.uv1_scale = Vector3(u1 - u0, v1 - v0, 1.0)
+		m.uv1_offset = Vector3(u0, v0, 0.0)
+	if night_glow:
+		m.emission_enabled = true
+		m.emission_texture = atlas
+		m.emission = Color(1.0, 0.86, 0.68)
+		m.emission_energy_multiplier = 0.22
+	_surface_cache[key] = m
+	return m
+
+static func rural_decal_mat(decal_key: String) -> StandardMaterial3D:
+	var key := "rural_decal:" + decal_key
+	if _surface_cache.has(key):
+		return _surface_cache[key] as StandardMaterial3D
+	var atlas := _load_tex("res://assets/textures/architecture/rural_decals.png")
+	if atlas == null:
+		var fb := matte(Color(0.18, 0.16, 0.14), 0.92)
+		_surface_cache[key] = fb
+		return fb
+	var rects := {
+		"rust_drip": Rect2(0.0, 0.0, 0.5, 0.5),
+		"moss_edge": Rect2(0.5, 0.0, 0.5, 0.5),
+		"oil_stain": Rect2(0.0, 0.5, 0.5, 0.5),
+		"peeling_paint": Rect2(0.5, 0.5, 0.5, 0.5),
+	}
+	var r: Rect2 = rects.get(decal_key, rects["oil_stain"])
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = atlas
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.78 if decal_key == "oil_stain" else 0.92
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.uv1_scale = Vector3(r.size.x, r.size.y, 1.0)
+	m.uv1_offset = Vector3(r.position.x, r.position.y, 0.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_surface_cache[key] = m
+	return m
 
 ## The one-read copy of a wall material, one per original, so walls that shared a material still do.
 static func _boxed(std: StandardMaterial3D) -> Material:
