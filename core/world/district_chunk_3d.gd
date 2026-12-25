@@ -617,6 +617,8 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 				var pp := Vector3(px, 0.2, 128.0)
 				if _is_clear_of_roads(pp, 2.5) and _is_clear_of_airfield(pp, 10.0):
 					_push_world_prop("pier_bollard_lamp", Transform3D(Basis.IDENTITY, pp), 150.0)
+		"industrial":
+			HarborDressing.dress_industrial(self, exclusions)
 
 func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3], part := "") -> void:
 	if _props_root == null or not is_instance_valid(_props_root):

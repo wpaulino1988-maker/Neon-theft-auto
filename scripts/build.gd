@@ -542,6 +542,18 @@ static func facade(color: Color, style := "stucco") -> Material:
 			return arch_pbr("terrain/rural_gravel_drive", Color.WHITE.lerp(color, 0.18), 0.28, 0.94, 0.0, 0.95)
 		"rural_concrete":
 			return _boxed(arch_pbr("architecture/rural_concrete_pad", Color.WHITE.lerp(color, 0.18), 0.25, 0.86, 0.0, 0.72))
+		"harbor_dock":
+			return _boxed(arch_pbr("architecture/harbor_asphalt_dock", Color.WHITE.lerp(color, 0.15), 0.22, 0.88, 0.0, 0.82))
+		"painted_steel":
+			return arch_pbr("architecture/painted_steel_industrial", Color.WHITE.lerp(color, 0.22), 0.32, 0.58, 0.45, 0.75)
+		"hazard_stripes":
+			return _boxed(arch_pbr("architecture/hazard_stripes_concrete", Color.WHITE.lerp(color, 0.10), 0.48, 0.82, 0.0, 0.65))
+		"canvas_tarp":
+			return arch_pbr("architecture/canvas_tarp_olive", Color.WHITE.lerp(color, 0.15), 0.42, 0.90, 0.0, 0.80)
+		"diamond_plate":
+			return arch_pbr("architecture/steel_diamond_plate", Color.WHITE.lerp(color, 0.18), 0.55, 0.46, 0.62, 0.95)
+		"shipping_crate":
+			return _boxed(arch_pbr("architecture/shipping_crate_wood", Color.WHITE.lerp(color, 0.15), 0.40, 0.88, 0.0, 0.82))
 		"sidewalk", "tile":
 			return _boxed(arch_pbr("roads/concrete_sidewalk", color, 0.42, 0.72, 0.0, 0.70))
 		_:
@@ -640,6 +652,92 @@ static func rural_decal_mat(decal_key: String) -> StandardMaterial3D:
 	m.albedo_texture = atlas
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.78 if decal_key == "oil_stain" else 0.92
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.uv1_scale = Vector3(r.size.x, r.size.y, 1.0)
+	m.uv1_offset = Vector3(r.position.x, r.position.y, 0.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_surface_cache[key] = m
+	return m
+
+static var _harbor_signs_uv: Dictionary = {}
+
+static func harbor_sign_mat(sign_key: String, fallback_color := Color(0.24, 0.32, 0.46)) -> StandardMaterial3D:
+	var key := "harbor_sign:" + sign_key
+	if _surface_cache.has(key):
+		return _surface_cache[key] as StandardMaterial3D
+	var atlas := _load_tex("res://assets/textures/signs/harbor_signs_atlas.png")
+	if atlas == null:
+		var fb := matte(fallback_color, 0.68)
+		_surface_cache[key] = fb
+		return fb
+	if _harbor_signs_uv.is_empty():
+		_harbor_signs_uv = _load_json_dict("res://assets/textures/signs/harbor_signs_atlas.json")
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = atlas
+	m.roughness = 0.62
+	m.metallic = 0.14
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.35
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if _harbor_signs_uv.has(sign_key):
+		var r: Dictionary = _harbor_signs_uv[sign_key]
+		var u0 := float(r.get("u0", 0.0))
+		var v0 := float(r.get("v0", 0.0))
+		var u1 := float(r.get("u1", 1.0))
+		var v1 := float(r.get("v1", 1.0))
+		m.uv1_scale = Vector3(u1 - u0, v1 - v0, 1.0)
+		m.uv1_offset = Vector3(u0, v0, 0.0)
+	_surface_cache[key] = m
+	return m
+
+static func harbor_decal_mat(decal_key: String) -> StandardMaterial3D:
+	var key := "harbor_decal:" + decal_key
+	if _surface_cache.has(key):
+		return _surface_cache[key] as StandardMaterial3D
+	var atlas := _load_tex("res://assets/textures/architecture/harbor_decals.png")
+	if atlas == null:
+		var fb := matte(Color(0.20, 0.16, 0.14), 0.90)
+		_surface_cache[key] = fb
+		return fb
+	var rects := {
+		"drum_ring": Rect2(0.0, 0.0, 0.5, 0.5),
+		"salt_streak": Rect2(0.5, 0.0, 0.5, 0.5),
+		"tire_skid": Rect2(0.0, 0.5, 0.5, 0.5),
+		"bay_arrow": Rect2(0.5, 0.5, 0.5, 0.5),
+	}
+	var r: Rect2 = rects.get(decal_key, rects["drum_ring"])
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = atlas
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.85
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.uv1_scale = Vector3(r.size.x, r.size.y, 1.0)
+	m.uv1_offset = Vector3(r.position.x, r.position.y, 0.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_surface_cache[key] = m
+	return m
+
+static func cargo_stencil_mat(stencil_key: String) -> StandardMaterial3D:
+	var key := "cargo_stencil:" + stencil_key
+	if _surface_cache.has(key):
+		return _surface_cache[key] as StandardMaterial3D
+	var atlas := _load_tex("res://assets/textures/architecture/cargo_stencils_atlas.png")
+	if atlas == null:
+		var fb := matte(Color(0.18, 0.18, 0.18), 0.85)
+		_surface_cache[key] = fb
+		return fb
+	var rects := {
+		"fragile": Rect2(0.0, 0.0, 0.5, 0.5),
+		"flammable_diamond": Rect2(0.5, 0.0, 0.5, 0.5),
+		"port_harbor": Rect2(0.0, 0.5, 0.5, 0.5),
+		"lot_408": Rect2(0.5, 0.5, 0.5, 0.5),
+	}
+	var r: Rect2 = rects.get(stencil_key, rects["fragile"])
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = atlas
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.88
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	m.uv1_scale = Vector3(r.size.x, r.size.y, 1.0)
 	m.uv1_offset = Vector3(r.position.x, r.position.y, 0.0)

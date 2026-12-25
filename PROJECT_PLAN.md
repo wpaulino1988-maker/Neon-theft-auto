@@ -1,12 +1,12 @@
 # NTA project plan
 
-**Done & on `main` (`bfd81bf` + Step 3, 2026-12-24).** Baseline complete (`815dbda`), audit suite tightened (`3b77354`), Step 2 Vegetation & Landscapes synced (`bfd81bf`), and **Step 3 Rural buildings and neighborhoods** built & verified. Next is **Step 4: Industrial and harbor detail** (when Will asks).
+**Done & on `main` (`b0c4a09` + Step 4, 2026-12-25).** Baseline complete (`815dbda`), audit suite tightened (`3b77354`), Step 2 synced (`bfd81bf`), Step 3 pushed (`b0c4a09`), and **Step 4 Industrial and harbor detail** built & verified. Next is **Step 5: NPC activities** (when Will asks).
 
 Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current state and the next steps; [LEAD_DEV.md](LEAD_DEV.md) has the rules and decisions. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
 ## Model integration plan
 
-Will approved this order on December 21. Step 1 is built (`1712cbc`), Step 2 is built & synced (`bfd81bf`), and **Step 3 is built & pushed**, all awaiting Will's look; **Step 4 is next**. Will released vehicle code work on December 22. The model steps marked HOLD, and the vehicle parts of steps 4, 5 and 10, add or change vehicle models: ask Will before starting those. The earlier gameplay milestones remain open.
+Will approved this order on December 21. Step 1 is built (`1712cbc`), Step 2 (`bfd81bf`), Step 3 (`b0c4a09`), and **Step 4** are built & pushed, all awaiting Will's look; **Step 5 is next**. Will released vehicle code work on December 22. The model steps marked HOLD, and the vehicle parts of steps 4, 5 and 10, add or change vehicle models: ask Will before starting those. The earlier gameplay milestones remain open.
 
 Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local inventory at `C:\Dev\nta-models.tsv`. Check actual runtime use before adding anything. A missing literal reference can still mean a dynamic spawn. Prefer improving an existing model over making a replacement. Keep source files intact and binary assets local.
 
@@ -26,11 +26,11 @@ Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vege
 - [x] Retain the airfield diner and Highlands house. Extract more stores, diners, sheds and cabins individually from the rural kit. Check the autumn wooden house and trailer park at human scale. Give each location access paths and appropriate dressing. *(Built with 7× 1K Banana 3 AI PBR sets + 3 atlases + 6 extracted real-scale GLBs from `building_rural_set.glb`; `Flightline Diner`, `HighlandsBarnPBR`, `HighlandsCabinPBR`, `HighlandsHouse`, `Shady Pines Estates`, `Last Chance General`, `rural_quonset_hut`, and `rural_wooden_shed_2` placed with pads/signs/props. Raw `building_autumn_wooden_house.glb` is miniature `3.35×1.01×1.94 m` / 466 meshes and raw `building_trailer_park.glb` is 2,250 meshes / 97 mats, so kept unused raw.)*
 - [x] Assess the million-triangle barn for simplification and restoration use. Separate wooden bridge sections for trails and river crossings. Verify collision, foundations and clearance before opening paths. *(Simplified `barn_restoration.glb` `1,004,705 → 14,000` tris cleanly with zero import errors; extracted `wooden_bridge_section.glb` (`492` tris) and placed `HighlandsWoodenBridge` with stone abutments, gravel ramps, guardrails, and `ONE LANE BRIDGE` sign. Verified: `compile_audit`, `road_clearance_audit` 944 bodies / 0 on road, `world_collision_audit`, `vegetation_audit`, `road_sign_audit`, and 8× D3D12 `1920×1080` `look_shot` stills.)*
 
-### 4. Industrial and harbor detail — next
+### 4. Industrial and harbor detail — built & pushed, awaiting Will's look
 
-- [ ] Separate modular pipes and fittings for factories, rooftops, maintenance areas and fuel storage. Reuse cargo pieces, covered crates, pallets, boxes and barrels around loading bays. Preserve navigation and working space. Hold forklift changes with the other vehicles.
+- [x] Separate modular pipes and fittings for factories, rooftops, maintenance areas and fuel storage. Reuse cargo pieces, covered crates, pallets, boxes and barrels around loading bays. Preserve navigation and working space. Hold forklift changes with the other vehicles. *(Built with 6× 1K Banana 3 AI PBR sets + 3 atlases + 12 real-scale GLBs from `prop_industrial_modular_pipes.glb` and `prop_cargo_asset_set.glb`, hooked statically in `DistrictChunk3D._spawn_static_kits()` via `core/world/harbor_dressing.gd`: warehouse loading bays/signs/cargo/wall pipes, rooftop pipes + diamond-plate crossover bridge, `FuelStorageYard` twin tanks/manifold/platform/sign, and `HarborContainers` outer signs + tarp cargo. 0 forklifts touched. Verified: `compile_audit` 431/178, `road_clearance_audit` 957/0 on road, `harbor_containers_audit` 14 checks, `harbor_life_audit` 15 checks, 6× D3D12 `1920×1080` `look_shot` stills.)*
 
-### 5. NPC activities
+### 5. NPC activities — next
 
 - [ ] Match fishing rods to anglers, cameras to tourists, guitars to performers, umbrellas and volleyballs to beach activities, and mowers to gardeners. Add seating, queues, vending-machine and ATM interactions near suitable props. Review fountain placement and delivery work.
 - [ ] Prefer existing animation clips. Verify hand contact, interrupted actions, pooling resets and distance limits. Evaluate the static people pack for distant crowds only. Hold bicycles and moving equipment until vehicle work resumes.
