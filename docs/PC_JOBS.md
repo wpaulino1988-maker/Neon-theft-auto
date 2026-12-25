@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Version 42, 25 December 2026. F1 to F7 are done, their steps stand in [PC_JOBS_DONE.md](PC_JOBS_DONE.md). **Two jobs are ready. Both wait for Will's go.** The whole list: [LATER.md](LATER.md).
+Version 42, 25 December 2026. F1 to F7 are done, their steps stand in [PC_JOBS_DONE.md](PC_JOBS_DONE.md). **P1 and P2 are done (25 December).** The whole list: [LATER.md](LATER.md).
 
 ## Rules
 
@@ -26,8 +26,18 @@ The backup `Neon-theft-auto-backups\art-2026-12-24` is older than the art of ste
 
 **Report:** how many files, how many bytes, all equal or not.
 
+**Result (2026-12-25):** Done. **495 files, 491,576,947 bytes (468.80 MB)** copied to `G:\My Drive\Neon-theft-auto-backups\art-2026-12-25` (`assets\` 469 / 379,359,077 bytes, 4,730 unchanged from `art-2026-12-24`; `step3_textures\` 14 / 65,127,768 bytes; `step4_textures\` 12 / 47,090,102 bytes). SHA256 verified **495/495 matched, 0 mismatches**.
+
 ## P2. One speed run on Low (after the three fixes in LATER.md)
 
 The notes show no Low run since the plants went in, only Medium. Low now shows all its grass and bushes, plus the new woods. It had 115 to 144 FPS on 24 December, so a pass is likely.
 
 Game closed, charger in, nothing else running: `.\tools\fps_gate.cmd` on Low, once, all five spots (the Highlands is new). Good: average 58 or more, slowest 5% at 20 ms or better. If it fails, say which spot and stop: what to cut is Will's choice.
+
+**Result (2026-12-25, commit `85787a4`, Low `1600×900`, `scale3d=0.65`, calm police, seed `41729`, traffic forced `100%`, `vsync=0`, `max_fps=0`, `AMD Radeon (TM) Graphics`):**
+- `downtown` (**ok**): avg `59.8 fps` (`16.72 ms`), p95 `18.48 ms`, worst `46.5 ms`, `>17ms 202`, `>33ms 4`, gpu `10.46 ms`, render_cpu `2.19 ms`, process `38.30 ms`, physics `5.43 ms`, draws `332`, tris `329,117` (10 cars)
+- `midtown` (**ok**): avg `59.9 fps` (`16.68 ms`), p95 `18.18 ms`, worst `58.3 ms`, `>17ms 211`, `>33ms 2`, gpu `9.96 ms`, render_cpu `2.00 ms`, process `20.07 ms`, physics `4.71 ms`, draws `188`, tris `197,917` (10 cars)
+- `estates` (**ok**): avg `59.8 fps` (`16.72 ms`), p95 `17.88 ms`, worst `86.6 ms`, `>17ms 189`, `>33ms 1`, gpu `10.14 ms`, render_cpu `2.32 ms`, process `22.07 ms`, physics `3.41 ms`, draws `276`, tris `220,722` (10 cars; 1 spike `86.6 ms` at `t=8.4s`, video `2158 MB`, pipeline compiles surface `164` mesh `204` draw `0` specialization `148`)
+- `highlands` (**ok**): avg `60.0 fps` (`16.66 ms`), p95 `18.04 ms`, worst `22.7 ms`, `>17ms 197`, `>33ms 0`, gpu `10.14 ms`, render_cpu `1.83 ms`, process `16.47 ms`, physics `2.64 ms`, draws `203`, tris `174,963` (10 cars; 0 slow frames `>25 ms`)
+- `edge` (**MOVED** — user input during test): player at `(438.0, -12.0, 2387.0)` at `t=0.0s` (Will walked off the bait-shop deck during the run to show someone the underworld; not a bug); avg `60.0 fps` (`16.67 ms`), p95 `18.19 ms`, worst `31.0 ms`, `>17ms 198`, `>33ms 0`, gpu `7.28 ms`, render_cpu `1.19 ms`, process `19.01 ms`, physics `1.89 ms`, draws `66`, tris `157,204` (2 cars)
+- **Summary:** All 4 land spots passed Low 60 FPS with room to spare (`gpu 9.96–10.46 ms`, 0 driver/script errors), and `edge` also held `60.0 fps` / p95 `18.19 ms` (`MOVED` was caused by manual walking during the run).

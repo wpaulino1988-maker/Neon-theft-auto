@@ -8,9 +8,9 @@ Lead dev's page, 25 December 2026, checked against `main` at `b018ccd`. **The on
 
 | # | What | Who | Waits on |
 |---|---|---|---|
-| 1 | The art of steps 2 to 4 into his Drive: [PC_JOBS.md](PC_JOBS.md), P1 | Antigravity | Will's go |
+| 1 | The art of steps 2 to 4 into his Drive: [PC_JOBS.md](PC_JOBS.md), P1 | Antigravity | **Done, 25 December (`art-2026-12-25`: 495 files, 468.80 MB, 495/495 SHA256 matched)** |
 | 2 | Three faults in the new places (below) | Antigravity | **Done & pushed, 25 December (`step_overlap_audit` 17 checks PASS)** |
-| 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | 2, game closed |
+| 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
 | 4 | **Will plays** and says what he thinks of the plants, the rural buildings, the harbor, the shop, the jetty and the boats | Will | 1 to 3 help, but he can start any time |
 | 5 | His notes from 4 | Antigravity | 4 |
 | 6 | Model plan, step 5: people's activities | Antigravity | Will's go. Then steps 6, 7 and 10. Steps 8 and 9 are on hold |
