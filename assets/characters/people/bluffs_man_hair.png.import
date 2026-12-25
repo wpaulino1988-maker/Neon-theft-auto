@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvlvolvknjsj4"
-path="res://.godot/imported/bluffs_man_hair.png-a07ef52708027d56ffe5981870e6b1a0.ctex"
+path.s3tc="res://.godot/imported/bluffs_man_hair.png-a07ef52708027d56ffe5981870e6b1a0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/bluffs_man_hair.png"
-dest_files=["res://.godot/imported/bluffs_man_hair.png-a07ef52708027d56ffe5981870e6b1a0.ctex"]
+dest_files=["res://.godot/imported/bluffs_man_hair.png-a07ef52708027d56ffe5981870e6b1a0.s3tc.ctex"]
 
 [params]
 

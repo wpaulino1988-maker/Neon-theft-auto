@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://phi51nlmk5m6"
-path="res://.godot/imported/veloce_man_color.png-cec5205b2c0bc1e2c9e51eb6747e53ee.ctex"
+path.s3tc="res://.godot/imported/veloce_man_color.png-cec5205b2c0bc1e2c9e51eb6747e53ee.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/veloce_man_color.png"
-dest_files=["res://.godot/imported/veloce_man_color.png-cec5205b2c0bc1e2c9e51eb6747e53ee.ctex"]
+dest_files=["res://.godot/imported/veloce_man_color.png-cec5205b2c0bc1e2c9e51eb6747e53ee.s3tc.ctex"]
 
 [params]
 

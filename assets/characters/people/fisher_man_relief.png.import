@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfnoam1o2kt32"
-path="res://.godot/imported/fisher_man_relief.png-b3a56026118b89e2d3af9d388b9ef1d6.ctex"
+path.s3tc="res://.godot/imported/fisher_man_relief.png-b3a56026118b89e2d3af9d388b9ef1d6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/fisher_man_relief.png"
-dest_files=["res://.godot/imported/fisher_man_relief.png-b3a56026118b89e2d3af9d388b9ef1d6.ctex"]
+dest_files=["res://.godot/imported/fisher_man_relief.png-b3a56026118b89e2d3af9d388b9ef1d6.s3tc.ctex"]
 
 [params]
 

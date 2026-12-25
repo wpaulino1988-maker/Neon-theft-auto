@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd7lvyw5pr60x"
-path="res://.godot/imported/gun_man_color.png-07fdb8e809a8d8cd9659e89e59efd1c4.ctex"
+path.s3tc="res://.godot/imported/gun_man_color.png-07fdb8e809a8d8cd9659e89e59efd1c4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/gun_man_color.png"
-dest_files=["res://.godot/imported/gun_man_color.png-07fdb8e809a8d8cd9659e89e59efd1c4.ctex"]
+dest_files=["res://.godot/imported/gun_man_color.png-07fdb8e809a8d8cd9659e89e59efd1c4.s3tc.ctex"]
 
 [params]
 

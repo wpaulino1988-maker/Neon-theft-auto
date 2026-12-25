@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7343empic6ou"
-path="res://.godot/imported/surf_man_color.png-efd39dff01c777b8b325637424b46dc6.ctex"
+path.s3tc="res://.godot/imported/surf_man_color.png-efd39dff01c777b8b325637424b46dc6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/surf_man_color.png"
-dest_files=["res://.godot/imported/surf_man_color.png-efd39dff01c777b8b325637424b46dc6.ctex"]
+dest_files=["res://.godot/imported/surf_man_color.png-efd39dff01c777b8b325637424b46dc6.s3tc.ctex"]
 
 [params]
 

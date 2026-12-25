@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcbbjptutvfwh"
-path="res://.godot/imported/dock_man_4_relief.png-465210899afbef1227f56c6ac149b84e.ctex"
+path.s3tc="res://.godot/imported/dock_man_4_relief.png-465210899afbef1227f56c6ac149b84e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/dock_man_4_relief.png"
-dest_files=["res://.godot/imported/dock_man_4_relief.png-465210899afbef1227f56c6ac149b84e.ctex"]
+dest_files=["res://.godot/imported/dock_man_4_relief.png-465210899afbef1227f56c6ac149b84e.s3tc.ctex"]
 
 [params]
 

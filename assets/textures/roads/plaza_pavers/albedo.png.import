@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bbk18r42q8wfh"
+path.s3tc="res://.godot/imported/albedo.png-706ffae47a1dc1261f999a720adeccf2.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -10,6 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/roads/plaza_pavers/albedo.png"
+dest_files=["res://.godot/imported/albedo.png-706ffae47a1dc1261f999a720adeccf2.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1q3nv7ql5rfr"
-path="res://.godot/imported/pawn_man_color.png-197b26f3cd5d713436117b9b93e4da82.ctex"
+path.s3tc="res://.godot/imported/pawn_man_color.png-197b26f3cd5d713436117b9b93e4da82.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/pawn_man_color.png"
-dest_files=["res://.godot/imported/pawn_man_color.png-197b26f3cd5d713436117b9b93e4da82.ctex"]
+dest_files=["res://.godot/imported/pawn_man_color.png-197b26f3cd5d713436117b9b93e4da82.s3tc.ctex"]
 
 [params]
 

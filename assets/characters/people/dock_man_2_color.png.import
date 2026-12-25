@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm5hc0l18ads5"
-path="res://.godot/imported/dock_man_2_color.png-35234240d2b7fd815940659721a03e6b.ctex"
+path.s3tc="res://.godot/imported/dock_man_2_color.png-35234240d2b7fd815940659721a03e6b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/dock_man_2_color.png"
-dest_files=["res://.godot/imported/dock_man_2_color.png-35234240d2b7fd815940659721a03e6b.ctex"]
+dest_files=["res://.godot/imported/dock_man_2_color.png-35234240d2b7fd815940659721a03e6b.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdr0txia4f7ro"
-path="res://.godot/imported/market_woman_color.png-fdbade27b6db7df1b3c4016709dbf62d.ctex"
+path.s3tc="res://.godot/imported/market_woman_color.png-fdbade27b6db7df1b3c4016709dbf62d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/market_woman_color.png"
-dest_files=["res://.godot/imported/market_woman_color.png-fdbade27b6db7df1b3c4016709dbf62d.ctex"]
+dest_files=["res://.godot/imported/market_woman_color.png-fdbade27b6db7df1b3c4016709dbf62d.s3tc.ctex"]
 
 [params]
 

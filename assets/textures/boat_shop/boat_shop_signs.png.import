@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2fkmfy18eku"
-path="res://.godot/imported/boat_shop_signs.png-69187b7701b6843b838b7550dd2db292.ctex"
+path.s3tc="res://.godot/imported/boat_shop_signs.png-69187b7701b6843b838b7550dd2db292.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/boat_shop/boat_shop_signs.png"
-dest_files=["res://.godot/imported/boat_shop_signs.png-69187b7701b6843b838b7550dd2db292.ctex"]
+dest_files=["res://.godot/imported/boat_shop_signs.png-69187b7701b6843b838b7550dd2db292.s3tc.ctex"]
 
 [params]
 

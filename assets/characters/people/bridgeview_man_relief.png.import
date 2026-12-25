@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2ocw1grkqoa2"
-path="res://.godot/imported/bridgeview_man_relief.png-e3cdddd9e55cdf8a5b224e4f0ce19a0e.ctex"
+path.s3tc="res://.godot/imported/bridgeview_man_relief.png-e3cdddd9e55cdf8a5b224e4f0ce19a0e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/bridgeview_man_relief.png"
-dest_files=["res://.godot/imported/bridgeview_man_relief.png-e3cdddd9e55cdf8a5b224e4f0ce19a0e.ctex"]
+dest_files=["res://.godot/imported/bridgeview_man_relief.png-e3cdddd9e55cdf8a5b224e4f0ce19a0e.s3tc.ctex"]
 
 [params]
 

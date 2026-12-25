@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1n3ftdfpc2bn"
-path="res://.godot/imported/cargo_man_color.png-d916c1a24367421aa13a6a929ecdfd10.ctex"
+path.s3tc="res://.godot/imported/cargo_man_color.png-d916c1a24367421aa13a6a929ecdfd10.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/cargo_man_color.png"
-dest_files=["res://.godot/imported/cargo_man_color.png-d916c1a24367421aa13a6a929ecdfd10.ctex"]
+dest_files=["res://.godot/imported/cargo_man_color.png-d916c1a24367421aa13a6a929ecdfd10.s3tc.ctex"]
 
 [params]
 

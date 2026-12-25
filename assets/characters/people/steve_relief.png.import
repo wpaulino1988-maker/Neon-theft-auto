@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ch0iv4oe3e6h0"
-path="res://.godot/imported/steve_relief.png-5ecac237694342d065ace6579a660193.ctex"
+path.s3tc="res://.godot/imported/steve_relief.png-5ecac237694342d065ace6579a660193.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/steve_relief.png"
-dest_files=["res://.godot/imported/steve_relief.png-5ecac237694342d065ace6579a660193.ctex"]
+dest_files=["res://.godot/imported/steve_relief.png-5ecac237694342d065ace6579a660193.s3tc.ctex"]
 
 [params]
 

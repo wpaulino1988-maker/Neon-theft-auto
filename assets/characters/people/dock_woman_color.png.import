@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d34pbxfs5fi7d"
-path="res://.godot/imported/dock_woman_color.png-689b303f9dee1a6b17fc22d9ae85123f.ctex"
+path.s3tc="res://.godot/imported/dock_woman_color.png-689b303f9dee1a6b17fc22d9ae85123f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/dock_woman_color.png"
-dest_files=["res://.godot/imported/dock_woman_color.png-689b303f9dee1a6b17fc22d9ae85123f.ctex"]
+dest_files=["res://.godot/imported/dock_woman_color.png-689b303f9dee1a6b17fc22d9ae85123f.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6mna7wmv0mi5"
-path="res://.godot/imported/fisher_woman_color.png-b15f40fcb5dd9f7d8f16e80f43f2096d.ctex"
+path.s3tc="res://.godot/imported/fisher_woman_color.png-b15f40fcb5dd9f7d8f16e80f43f2096d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/fisher_woman_color.png"
-dest_files=["res://.godot/imported/fisher_woman_color.png-b15f40fcb5dd9f7d8f16e80f43f2096d.ctex"]
+dest_files=["res://.godot/imported/fisher_woman_color.png-b15f40fcb5dd9f7d8f16e80f43f2096d.s3tc.ctex"]
 
 [params]
 

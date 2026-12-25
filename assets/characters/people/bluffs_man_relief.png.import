@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0862tfbj60xf"
-path="res://.godot/imported/bluffs_man_relief.png-234b40795e593b9ae2f7a674eac0fe58.ctex"
+path.s3tc="res://.godot/imported/bluffs_man_relief.png-234b40795e593b9ae2f7a674eac0fe58.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/bluffs_man_relief.png"
-dest_files=["res://.godot/imported/bluffs_man_relief.png-234b40795e593b9ae2f7a674eac0fe58.ctex"]
+dest_files=["res://.godot/imported/bluffs_man_relief.png-234b40795e593b9ae2f7a674eac0fe58.s3tc.ctex"]
 
 [params]
 

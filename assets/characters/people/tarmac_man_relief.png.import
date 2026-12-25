@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkvnrhwmjp12q"
-path="res://.godot/imported/tarmac_man_relief.png-3f1a781e5713e41e9e8668323f134654.ctex"
+path.s3tc="res://.godot/imported/tarmac_man_relief.png-3f1a781e5713e41e9e8668323f134654.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/tarmac_man_relief.png"
-dest_files=["res://.godot/imported/tarmac_man_relief.png-3f1a781e5713e41e9e8668323f134654.ctex"]
+dest_files=["res://.godot/imported/tarmac_man_relief.png-3f1a781e5713e41e9e8668323f134654.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjlbh6rbat5kg"
-path="res://.godot/imported/diner_woman_hair.png-d31db4f9af57de7cc0737325e28fe887.ctex"
+path.s3tc="res://.godot/imported/diner_woman_hair.png-d31db4f9af57de7cc0737325e28fe887.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/diner_woman_hair.png"
-dest_files=["res://.godot/imported/diner_woman_hair.png-d31db4f9af57de7cc0737325e28fe887.ctex"]
+dest_files=["res://.godot/imported/diner_woman_hair.png-d31db4f9af57de7cc0737325e28fe887.s3tc.ctex"]
 
 [params]
 

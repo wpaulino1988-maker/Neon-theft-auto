@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://wfay58f6qurk"
+path.s3tc="res://.godot/imported/roughness.png-eee6bb8ae90d481497b607be9902e5f1.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -10,6 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/textures/roads/plaza_pavers/roughness.png"
+dest_files=["res://.godot/imported/roughness.png-eee6bb8ae90d481497b607be9902e5f1.s3tc.ctex"]
 
 [params]
 

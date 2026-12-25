@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diumfxqwklm7d"
-path="res://.godot/imported/volt_man_color.png-b16fc15524ad65fc833e5df800eb6284.ctex"
+path.s3tc="res://.godot/imported/volt_man_color.png-b16fc15524ad65fc833e5df800eb6284.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/volt_man_color.png"
-dest_files=["res://.godot/imported/volt_man_color.png-b16fc15524ad65fc833e5df800eb6284.ctex"]
+dest_files=["res://.godot/imported/volt_man_color.png-b16fc15524ad65fc833e5df800eb6284.s3tc.ctex"]
 
 [params]
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwegjpd7neohr"
-path="res://.godot/imported/junction_man_relief.png-26db31e272c29c8f2a212a63b02338b3.ctex"
+path.s3tc="res://.godot/imported/junction_man_relief.png-26db31e272c29c8f2a212a63b02338b3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "00000000000000000000000000000000"
@@ -14,7 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/people/junction_man_relief.png"
-dest_files=["res://.godot/imported/junction_man_relief.png-26db31e272c29c8f2a212a63b02338b3.ctex"]
+dest_files=["res://.godot/imported/junction_man_relief.png-26db31e272c29c8f2a212a63b02338b3.s3tc.ctex"]
 
 [params]
 

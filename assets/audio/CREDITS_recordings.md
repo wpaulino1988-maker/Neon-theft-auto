@@ -1,0 +1,140 @@
+# Recordings in the game
+
+Real recordings, cut and levelled by tools/sounds/build_sounds.py. CC BY means the maker's name must stay here.
+
+- **world/gravel_tire_loop**: *Car driving on a gravel dirt road, close recording of front wheel from outside* by felix.blume, CC0, https://freesound.org/people/felix.blume/sounds/685231/
+- **world/wind_rush_loop**: *Wind Whipping By.wav* by FunWithSound, CC0, https://freesound.org/people/FunWithSound/sounds/361487/
+- **world/siren_01**: *Whelen Wail.wav* by Jefflix, CC0, https://freesound.org/people/Jefflix/sounds/157867/
+- **world/siren_02**: *Whelen Yelp.wav* by Jefflix, CC0, https://freesound.org/people/Jefflix/sounds/157866/
+- **world/horn_01**: *Car Horn* by danlucaz, CC0, https://freesound.org/people/danlucaz/sounds/517673/
+- **world/horn_02**: *air horn close and loud.WAV* by goose278, CC0, https://freesound.org/people/goose278/sounds/174819/
+- **world/splash_01, world/splash_02, world/splash_03**: *Cars running over puddles. [ Close traffic, cars, wet road, puddle sounds, after rain ]* by Milkybread, CC0, https://freesound.org/people/Milkybread/sounds/830376/
+- **world/seagull_01**: *Seagull on beach* by squashy555, CC0, https://freesound.org/people/squashy555/sounds/353416/
+- **world/seagull_02**: *Herring Gull 1.wav* by Canardo55, CC0, https://freesound.org/people/Canardo55/sounds/538016/
+- **world/seagull_03**: *Seagull Cry Close* by nomentero, CC0, https://freesound.org/s/784947/
+- **world/bird_01**: *Northern Cardinal machine gun song longer 6am 180522.mp3* by TRP, CC0, https://freesound.org/people/TRP/sounds/572738/
+- **world/bird_02**: *Songbirds - House Sparrow; Several Sparrows Chirping* by TheKingOfGeeks360, CC0, https://freesound.org/people/TheKingOfGeeks360/sounds/861888/
+- **world/bird_03**: *American Robin* by NPS (US National Park Service), public domain, https://www.nps.gov/subjects/sound/sounds-american-robin.htm
+- **world/bird_04**: *Bird_Chirping.WAV* by georgisound, CC0, https://freesound.org/people/georgisound/sounds/466172/
+- **world/owl_01**: *Great Horned Owl Duet at Canaveral Seashore* by felix.blume, CC0, https://freesound.org/people/felix.blume/sounds/612651/
+- **world/owl_02**: *Barred Owl Calling* by danielmcadams, CC0, https://freesound.org/people/danielmcadams/sounds/486390/
+- **world/frog_01**: *Green frog, croaking.wav* by SpliceSound, CC0, https://freesound.org/people/SpliceSound/sounds/188195/
+- **world/frog_02**: *American Green Tree Frog* by NPS / Theresa Thom, public domain, https://www.nps.gov/subjects/sound/sounds-green-treefrog.htm
+- **world/crow_01**: *Hooded Crow: Cawing* by Mish7913, CC0, https://freesound.org/people/Mish7913/sounds/741366/
+- **world/crow_02**: *crow.wav* by nigelcoop, CC0, https://freesound.org/people/nigelcoop/sounds/75162/
+- **world/cat_01**: *cat meow* by tuberatanka, CC0, https://freesound.org/people/tuberatanka/sounds/110011/
+- **world/cat_02**: *Cat_Meow* by Countrygirls13, CC0, https://freesound.org/people/Countrygirls13/sounds/763906/
+- **world/chicken_01, world/chicken_02**: *Chicken clucking* by Breviceps, CC0, https://freesound.org/people/Breviceps/sounds/456803/
+- **world/dog_01**: *Pug Woof 2* by RICHERlandTV, CC0, https://freesound.org/s/273688/
+- **world/cow_01**: *Cow mooing in south of France (Limousin)* by felix.blume, CC0, https://freesound.org/people/felix.blume/sounds/163727/
+- **world/cow_02**: *Cow - Moo 2 - 96kHz.wav* by JarredGibb, CC0, https://freesound.org/people/JarredGibb/sounds/233129/
+- **world/sheep_01**: *sheep bleat outdoors* by Yuval, CC0, https://freesound.org/people/Yuval/sounds/210511/
+- **world/bee_01**: *Bee recorded individually | Constance* by felix.blume, CC0, https://freesound.org/people/felix.blume/sounds/568698/
+- **vehicles/car_ev_loop**: *electric car - bmw i3 - driving - M+S 48k24b.WAV* by tferrino, CC0, https://freesound.org/people/tferrino/sounds/405285/
+- **vehicles/plane_hover_loop**: *Electric motor* by felix.blume, CC0, https://freesound.org/people/felix.blume/sounds/414060/
+- **vehicles/plane_jet_loop**: *Jet Turbine Noise.flac* by qubodup, CC0, https://freesound.org/people/qubodup/sounds/205581/
+- **vehicles/exhaust_pop_03**: *Audi R8 Idling Reving Backfire.wav* by Jonas_Jocys, CC BY (Creative Commons Attribution, its text is on the page), cut and levelled, https://freesound.org/people/Jonas_Jocys/sounds/457733/
+- **weather/rain_loop**: *Rain (Heavy)_From open window.wav* by KaleidacousticsAudio, CC0, https://freesound.org/people/KaleidacousticsAudio/sounds/630424/
+- **weather/rain_light_loop**: *Light rain on street.wav* by BonnyOrbit, CC0, https://freesound.org/people/BonnyOrbit/sounds/380651/
+- **weather/rain_inside_loop**: *Heavy Rain on Windshield.mp3* by Fabrizio84, CC0, https://freesound.org/people/Fabrizio84/sounds/458389/
+- **weather/wind_loop**: *Storm_Boelo_Heavy_Wind_Gusts_3* by SignatureSoundsOrg, CC0, https://freesound.org/people/SignatureSoundsOrg/sounds/876000/
+- **weather/wind_light_loop**: *Soft Wind Ambience.wav* by cribbler, CC0, https://freesound.org/people/cribbler/sounds/380379/
+- **weather/thunder_01**: *thunder crack.wav* by cognito perceptu, CC0, https://freesound.org/people/cognito%20perceptu/sounds/347853/
+- **weather/thunder_02**: *big thunder clap* by seth-m, CC0, https://freesound.org/people/seth-m/sounds/458015/
+- **weather/thunder_03**: *thunder sharp dry crack w rumble.wav* by cognito perceptu, CC0, https://freesound.org/people/cognito%20perceptu/sounds/536901/
+- **weather/thunder_04**: *Thunder, Close* by Fission9, CC0, https://freesound.org/people/Fission9/sounds/505113/
+- **weather/thunder_05**: *Clean Thunder* by damsur, CC0, https://freesound.org/people/damsur/sounds/443238/
+- **weather/thunder_06**: *THUNDER long rumbling - no Rain - 4-CHANNEL-44kHz.wav* by BlueDelta, CC0, https://freesound.org/people/BlueDelta/sounds/367702/
+- **weather/thunder_07**: *Distant Thunder 3* by Fission9, CC0, https://freesound.org/people/Fission9/sounds/581124/
+- **sfx/player_horn_01**: *Car Honk* by qubodup, CC0, https://freesound.org/people/qubodup/sounds/185479/
+- **sfx/crash_01**: *Scrap metal dropping / crashing* by SamsterBirdies, CC0, https://freesound.org/people/SamsterBirdies/sounds/587443/
+- **sfx/crash_02**: *Car Crash (with Glass)* by magnuswaker, CC0, https://freesound.org/people/magnuswaker/sounds/592388/
+- **sfx/hit_01, sfx/hit_02, sfx/hit_03**: *Face Punch, Body Impact, 4x* by Kinoton, CC0, https://freesound.org/people/Kinoton/sounds/503277/
+- **sfx/hit_04, sfx/hit_05, sfx/hit_06**: *Power Kick, Body Impact, 7x* by Kinoton, CC0, https://freesound.org/people/Kinoton/sounds/586841/
+- **sfx/explode_01**: *Dynamite explosion in the mountain* by felix.blume, CC0, https://freesound.org/people/felix.blume/sounds/251401/
+- **sfx/explode_02**: *Explosion* by qubodup, CC0, https://freesound.org/people/qubodup/sounds/182429/
+- **sfx/explode_03**: *Sharp Explosion 3 (of 5)* by Rudmer_Rotteveel, CC0, https://freesound.org/people/Rudmer_Rotteveel/sounds/336004/
+- **sfx/explode_low_01**: *Explosion far Away #1* by Joseph SARDIN, CC0, https://bigsoundbank.com/explosion-far-away-s1023.html
+- **sfx/jump_01, sfx/land_01, sfx/land_02, sfx/land_03**: *Footsteps_Mountain_Boots_Rock_Jump_Sequence_Mono.wav* by Nox_Sound, CC0, https://freesound.org/people/Nox_Sound/sounds/558477/
+- **sfx/jump_02, sfx/step_grass_01, sfx/step_grass_02, sfx/step_grass_03, sfx/step_grass_04, sfx/step_grass_05, sfx/step_grass_06**: *Footsteps_Mountain_Boots_Grass_Mono.wav* by Nox_Sound, CC0, https://freesound.org/people/Nox_Sound/sounds/556042/
+- **sfx/coin_01**: *cash register old antique open close drawer with bell ring various combinations.wav* by kyles, CC0, https://freesound.org/people/kyles/sounds/452572/
+- **sfx/ui_click_01**: *soft button click 1* by FOSSarts, CC0, https://freesound.org/people/FOSSarts/sounds/740266/
+- **sfx/radio_squelch_01**: *Walkie-talkie end of transmission* by LukaCafuka, CC0, https://freesound.org/people/LukaCafuka/sounds/760245/
+- **sfx/radio_squelch_02**: *End radio transmission* by ReadeOnly, CC0, https://freesound.org/people/ReadeOnly/sounds/47646/
+- **sfx/fm_static_01**: *FM Radio Tuning Sweep* by davidbain, CC0, https://freesound.org/people/davidbain/sounds/259706/
+- **sfx/fm_static_02**: *Radio tuning-static-interference* by quantumriver, CC0, https://freesound.org/people/quantumriver/sounds/552160/
+- **sfx/radio_cut_click_01**: *Old radio switch.wav* by eneibol, CC0, https://freesound.org/people/eneibol/sounds/369964/
+- **sfx/nitro_01**: *Gas Release* by adgawrhbshbffsfgvsrf, CC0, https://freesound.org/people/adgawrhbshbffsfgvsrf/sounds/494044/
+- **sfx/boat_splashdown_01**: *Water Splosh* by benj500, CC0, https://freesound.org/people/benj500/sounds/545823/
+- **sfx/step_asphalt_01, sfx/step_asphalt_02, sfx/step_asphalt_03, sfx/step_asphalt_04, sfx/step_asphalt_05, sfx/step_asphalt_06**: *Walking on pavement.wav* by JohnsonBrandEditing, CC0, https://freesound.org/people/JohnsonBrandEditing/sounds/244310/
+- **sfx/step_sand_01, sfx/step_sand_02, sfx/step_sand_03, sfx/step_sand_04, sfx/step_sand_05, sfx/step_sand_06**: *Foot steps on sand FF661.aif* by martinimeniscus, CC0, https://freesound.org/people/martinimeniscus/sounds/164459/
+- **sfx/step_dirt_01, sfx/step_dirt_02, sfx/step_dirt_03, sfx/step_dirt_04, sfx/step_dirt_05, sfx/step_dirt_06**: *Footsteps Dirt Gravel* by PotatokingXII, CC0, https://freesound.org/people/PotatokingXII/sounds/352870/
+- **sfx/step_wood_01, sfx/step_wood_02, sfx/step_wood_03, sfx/step_wood_04, sfx/step_wood_05, sfx/step_wood_06**: *Footsteps_Wood_Walk_Mono.wav* by Nox_Sound, CC0, https://freesound.org/people/Nox_Sound/sounds/543685/
+- **sfx/step_metal_01, sfx/step_metal_02, sfx/step_metal_03, sfx/step_metal_04, sfx/step_metal_05, sfx/step_metal_06**: *Metal Footsteps* by SoftDistortionFX, CC0, https://freesound.org/people/SoftDistortionFX/sounds/398937/
+- **sfx/step_water_01, sfx/step_water_02, sfx/step_water_03, sfx/step_water_04, sfx/step_water_05, sfx/step_water_06**: *Footsteps_Walk.wav* by Nox_Sound, CC0, https://freesound.org/people/Nox_Sound/sounds/490951/
+- **sfx/swim_01, sfx/swim_02, sfx/swim_03, sfx/swim_04, sfx/swim_05**: *POOL SWIMMING R-L* by tbsounddesigns, CC0, https://freesound.org/people/tbsounddesigns/sounds/530153/
+- **sfx/car_door_open_01, sfx/car_door_close_01**: *Car door #2* by Joseph SARDIN (BigSoundBank), CC0, https://bigsoundbank.com/car-door-2-s1276.html
+- **sfx/car_door_open_02, sfx/car_door_close_02**: *Car Door #4* by Joseph SARDIN (BigSoundBank), CC0, https://bigsoundbank.com/car-door-4-s1526.html
+- **sfx/gear_shift_01**: *Column Gear Select Up (mono).wav* by E-Audio, CC0, https://freesound.org/people/E-Audio/sounds/118243/
+- **sfx/gear_shift_02, sfx/gear_shift_03**: *Gear Shift - Park Reverse Drive - Interior Honda.wav* by UnplugTheFridge, CC0, https://freesound.org/people/UnplugTheFridge/sounds/529222/
+- **sfx/shop_door_01, sfx/shop_door_02**: *Office/Store Door Bell Jingle (on a string)* by EpicWizard, CC0, https://freesound.org/people/EpicWizard/sounds/325191/
+- **world/duck_01**: *Ducks Quacking To Each Other* by OwennewO, CC0, https://freesound.org/people/OwennewO/sounds/719115/
+- **world/duck_02**: *single quack from a duck* by Mikes-MultiMedia, CC0, https://freesound.org/people/Mikes-MultiMedia/sounds/418509/
+- **world/elk_01**: *Elk Bugle One* by NPS / Neal Herbert, public domain, https://www.nps.gov/yell/learn/photosmultimedia/sounds-elk.htm
+- **world/bear_01**: *Bear Angry Growl* by celldroid, CC0, https://freesound.org/people/celldroid/sounds/763026/
+- **world/bear_02**: *Grizzly Bear (vocalizations)* by NPS / Dan Bergum, public domain, https://www.nps.gov/yell/learn/photosmultimedia/grizzlysounds.htm
+- **world/fox_01**: *Fox screaming during the night* by felix.blume, CC0, https://freesound.org/people/felix.blume/sounds/832436/
+- **world/fox_02**: *Red Fox* by NPS / Shan Burson, public domain, https://www.nps.gov/yell/learn/photosmultimedia/sounds-redfox.htm
+- **world/rat_01**: *Rodents - Brown Rats; Several Babies Squeaking, Close Perspective* by TheKingOfGeeks360, CC0, https://freesound.org/people/TheKingOfGeeks360/sounds/841571/
+- **sfx/drift_loop_01**: *Chrysler LHS tire squeal 04 (04-25-2009).wav* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/71739/
+- **sfx/drift_loop_02**: *Drift Car.WAV* by nonameuser121, CC0, https://freesound.org/people/nonameuser121/sounds/699840/
+- **sfx/drift_end_01**: *race car subaru screeching tires* by pawelbas, CC0, https://freesound.org/people/pawelbas/sounds/165076/
+- **sfx/drift_start_01**: *Chrysler LHS tire squeal 02 (04-25-2009).wav* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/71737/
+- **sfx/drift_start_02**: *Chrysler LHS tire squeal 03 (04-25-2009).wav* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/71738/
+- **sfx/drift_end_02, sfx/handbrake_01**: *AE0091 Volvo 740 GLE handbrake turn 02.flac* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/76805/
+- **sfx/handbrake_02**: *AE0090 Volvo 740 GLE handbrake turn 01.flac* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/76804/
+- **sfx/handbrake_04**: *AE0092 Volvo 740 GLE handbrake turn 03.flac* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/76806/
+- **sfx/handbrake_03**: *Nissan Maxima handbrake turn (04-25-2009).wav* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/71741/
+- **sfx/burnout_loop_01, sfx/burnout_start_02**: *Nissan Maxima burnout (04-25-2009).wav* by audible-edge, CC0, https://freesound.org/people/audible-edge/sounds/71740/
+- **sfx/burnout_loop_02**: *Drift race car, Donut* by OroborosNZ, CC BY (Creative Commons Attribution, its text is on the page), cut and levelled, https://freesound.org/people/OroborosNZ/sounds/662820/
+- **sfx/burnout_start_01**: *Car peels off* by therisingorder, CC0, https://freesound.org/people/therisingorder/sounds/271337/
+- **sfx/drift_wet_loop_01**: *VW Golf GTI Water Skid (Zoom H2n M&S).wav* by EverydaySounds, CC0, https://freesound.org/people/EverydaySounds/sounds/268625/
+- **sfx/drift_gravel_loop_01**: *Wheel Spin on Gravel.wav* by alexftw123, CC0, https://freesound.org/people/alexftw123/sounds/152657/
+- **sfx/brake_skid_01**: *Tires Squeaking.aif* by RutgerMuller, CC0, https://freesound.org/people/RutgerMuller/sounds/104026/
+- **sfx/brake_skid_02**: *VW Golf GTI Emergency Stop (Zoom H2n M&S).wav* by EverydaySounds, CC0, https://freesound.org/people/EverydaySounds/sounds/268624/
+- **vehicles/speedboat_loop**: *Speedboat Outboard Motors, Tidore, Indonesia* by RTB45, CC BY (Creative Commons Attribution, its text is on the page), cut and levelled, https://freesound.org/people/RTB45/sounds/257730/
+- **vehicles/speedboat_idle_loop**: *R05-51-Large Boat Motor Idling.wav* by craigsmith (USC film sound library), CC0, https://freesound.org/people/craigsmith/sounds/481136/
+- **sfx/speedboat_start_01**: *R05-48-Boat Motor Starting, Idling.wav* by craigsmith (USC film sound library), CC0, https://freesound.org/people/craigsmith/sounds/481133/
+- **vehicles/jetski_loop, vehicles/jetski_idle_loop**: *Jetski.wav* by wjauch, CC0, https://freesound.org/people/wjauch/sounds/212441/
+- **vehicles/skiff_loop**: *outboard motor boat onboard high speed.flac* by kyles, CC0, https://freesound.org/people/kyles/sounds/637744/
+- **vehicles/skiff_idle_loop**: *Small Boat Engine.wav* by lolamadeus, CC0, https://freesound.org/people/lolamadeus/sounds/179362/
+- **vehicles/trawler_loop**: *Diesel motor on Fishing Boat.MP3* by Bansemer, CC0, https://freesound.org/people/Bansemer/sounds/35499/
+- **vehicles/rowboat_loop**: *rowing boat from inside.wav* by Fenodyrie, CC0, https://freesound.org/people/Fenodyrie/sounds/588307/
+- **vehicles/minisub_loop**: *underwater ship propeller 3.45 PM 220920_0532.wav* by klankbeeld, CC BY (Creative Commons Attribution, its text is on the page), cut and levelled, https://freesound.org/people/klankbeeld/sounds/680037/
+- **sfx/boat_wash_loop_01**: *Sailing boat, bow wave (close perspective)* by Pfannkuchn, CC0, https://freesound.org/people/Pfannkuchn/sounds/360631/
+- **sfx/hull_slap_01, sfx/hull_slap_02**: *R23-36-Water Against Wooden Boat.wav* by craigsmith (USC film sound library), CC0, https://freesound.org/people/craigsmith/sounds/480838/
+- **sfx/till_drawer_01**: *Metal Till Cash Drawer Slide In And Out.wav* by lolamadeus, CC0, https://freesound.org/people/lolamadeus/sounds/217173/
+- **sfx/screen_door_01**: *Screen Door Opening and Closing.mp3* by snardin42, CC0, https://freesound.org/people/snardin42/sounds/45643/
+- **sfx/screen_door_02**: *Cabin Porch Screen Door slamming* by lukiacostello, CC0, https://freesound.org/people/lukiacostello/sounds/446228/
+- **sfx/bait_tank_loop_01**: *Aquarium Lobster Filter.wav* by vero.marengere, CC0, https://freesound.org/people/vero.marengere/sounds/522987/
+- **sfx/neon_buzz_loop_01**: *JM_NOIZ_Buzz 01 - Neon Light.wav* by Julien_Matthey, CC0, https://freesound.org/people/Julien_Matthey/sounds/118340/
+- **sfx/ice_chest_01, sfx/ice_chest_02**: *Metal box lid* by Joseph SARDIN (BigSoundBank), CC0, https://bigsoundbank.com/metal-box-lid-s0053.html
+- **sfx/ice_chest_03**: *icebin.wav* by mixtus, CC0, https://freesound.org/people/mixtus/sounds/351140/
+- **sfx/ratchet_01, sfx/ratchet_02, sfx/ratchet_03**: *Tools Ratchet.wav* by CapsLok, CC0, https://freesound.org/people/CapsLok/sounds/181634/
+- **sfx/hull_bump_01, sfx/hull_bump_02**: *Boats stranded on jetty.wav* by Oscar de Ávila, CC0, https://freesound.org/people/Oscar%20de%20%C3%81vila/sounds/139328/
+- **sfx/fishing_cast_01**: *Fishing Rod Cast - Swoosh* by mwchristian95, CC0, https://freesound.org/people/mwchristian95/sounds/725426/
+- **sfx/fishing_reel_free_loop_01**: *fishing reel.wav* by fennelliott, CC0, https://freesound.org/people/fennelliott/sounds/347840/
+- **sfx/fishing_plop_01**: *Splash 1* by lurpsis, CC0, https://freesound.org/people/lurpsis/sounds/444017/
+- **sfx/fishing_plop_02**: *Splash 4* by lurpsis, CC0, https://freesound.org/people/lurpsis/sounds/444018/
+- **sfx/fishing_creak_01, sfx/fishing_creak_02, sfx/fishing_creak_03**: *Bamboo Creaking in Wind* by Yoyodaman234, CC0, https://freesound.org/people/Yoyodaman234/sounds/335891/
+- **sfx/fishing_reel_slow_loop_01**: *Fishing reel, slow* by Joseph SARDIN (BigSoundBank), CC0, https://bigsoundbank.com/fishing-reel-slow-s1437.html
+- **sfx/fishing_reel_fast_loop_01**: *Fishing reel, medium* by Joseph SARDIN (BigSoundBank), CC0, https://bigsoundbank.com/fishing-reel-medium-s1436.html
+- **sfx/fishing_drag_loop_01**: *Fishing reel, fast* by Joseph SARDIN (BigSoundBank), CC0, https://bigsoundbank.com/fishing-reel-fast-s1435.html
+- **sfx/fishing_line_snap_01, sfx/fishing_line_snap_02, sfx/fishing_line_snap_03**: *Guitar string snap or breaks - various sounds* by khenshom, CC0, https://freesound.org/people/khenshom/sounds/537084/
+- **sfx/fish_flap_01, sfx/fish_slap_01, sfx/fish_slap_02, sfx/fish_slap_03**: *fish slap ground or snow writhing wet.flac* by kyles, CC0, https://freesound.org/people/kyles/sounds/637530/
+- **sfx/metal_on_wood_01**: *Metal falling* by xkeril, CC0, https://freesound.org/people/xkeril/sounds/612079/
+- **sfx/ball_bounce_01, sfx/ball_bounce_02, sfx/ball_bounce_03, sfx/ball_bounce_04**: *large ball bounce.wav* by impulse94, CC0, https://freesound.org/people/impulse94/sounds/264127/
+- **sfx/vending_coin_01**: *Inserting coin into vending machine* by Nomracer, CC0, https://freesound.org/people/Nomracer/sounds/750483/
+- **sfx/vending_drop_01**: *Vending machine* by Emma7073, CC0, https://freesound.org/people/Emma7073/sounds/250194/
+- **sfx/vending_hit_01**: *Locker Slam 1.mp3* by chripei, CC0, https://freesound.org/people/chripei/sounds/393659/
+- **sfx/drum_knock_01, sfx/drum_knock_02, sfx/drum_knock_03, sfx/drum_knock_04, sfx/drum_knock_05**: *Plastic Hit 1.wav* by bellick, CC0, https://freesound.org/people/bellick/sounds/151470/
