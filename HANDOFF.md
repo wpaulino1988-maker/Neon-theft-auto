@@ -2,22 +2,23 @@
 
 The one status note. It assumes you know nothing about the project. Read this page's first two sections, then [docs/LATER.md](docs/LATER.md) (what is left, who does it, when it's done), then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions). The rest of this page is for looking things up. Update it before you stop.
 
-## Where it stands (2026-12-24)
+## Where it stands (2026-12-24, end of day)
 
-- **BASELINE COMPLETE (2026-12-24, code commit `815dbda` + this docs commit on `main`).** Full F6 audit suite (`.\tools\check.cmd -Audit`) passed on Will's PC with the complete art and all 296 voice recordings installed (`154` passed in the parallel run; `police_reactions_audit`, `solid_scenery_audit`, and `people_cast_audit` passed solo; `secret_sets_audit` fixed in `815dbda` so test boats start below wave troughs and passed `59 checks`).
-- **What is in the game folder (`C:\Dev\Neon-theft-auto`):** newest `main`, burnouts confirmed staying (F7), all **296 voice recordings** (44 voices, 0 problems; `voices.zip` in Drive `Neon-theft-auto-reviews\voice`), Rex Calder's 15 rewritten stand-up lines & updated persona/few-shots, voice credits in `assets/audio/CREDITS.md` (Qwen3-TTS Apache 2.0, VCTK CC BY 4.0, Wikitongues — Omar CC BY 3.0), and complete non-Git art backed up to Drive (`Neon-theft-auto-backups\art-2026-12-24`, 4,930 files / 7.60 GB verified).
-- **Deferred until after the baseline (Will, 24 December):** voices for the 33 walkers (825 lines) and "Seen in F2, not for now" in [docs/LATER.md](docs/LATER.md).
-- **Will, 24 December: "Stop with all the over and over testing we are wasting almost all tokens on test at this point."** A change gets the one or few tests that cover it, once. What passed is never run again.
+- **Current `main` & live game (`C:\Dev\Neon-theft-auto`): `bfd81bf`.** Both repos are clean and synced (23 Step 2 vegetation GLBs + `veg_atlas.png` copied and imported in `C:\Dev\Neon-theft-auto`, `s3tc_bptc` VRAM confirmed).
+- **Baseline complete (`815dbda` / `0237dd1`):** Full F6 audit suite passed on Will's PC with complete art and all **296 voice recordings** (44 voices, 0 problems; `voices.zip` in Drive `Neon-theft-auto-reviews\voice`). Burnouts confirmed staying (F7). Rex Calder's 15 stand-up lines & updated persona/few-shots are in. Voice credits recorded in `assets/audio/CREDITS.md` (Qwen3-TTS Apache 2.0, VCTK CC BY 4.0, Wikitongues — Omar CC BY 3.0). Complete non-Git art backed up to Drive (`Neon-theft-auto-backups\art-2026-12-24`, 4,930 files / 7.60 GB verified).
+- **Test suite tightened (`3b77354`):** Rolling worker queue (`-Jobs 4`, `-HeavyJobs 2` LPT-scheduled), `-Fast`, `-SkipImport`, `batch_light` (44) and `shared_island` (10) shared-process runners, `audits.tsv` 5th `mode` column (131 audits). Full `-Audit` dropped `18m14s → 11m47s`.
+- **Model Integration Step 2 complete (`d48ecd7` + `bfd81bf`, pushed & synced):** Upgraded spiral 3D `alpine_pine_tree` (zero flat horizontal rings), 23 single-surface texture-free GLBs sharing one 2048 VRAM-compressed atlas (`veg_atlas.png`), full 240 m Highlands woodland disc with thicker undergrowth, outcrop rock replacements, Suburbs/Estates gardens/hedges/ivy, Marina drifts, Harbor Industrial weeds, and Downtown/Midtown/Neon/Civic hedges (23 Downtown planters kept intact, 2 swapped to `veg_tree_b`). `env_stylized_stones` and `env_grass_cluster` removed from `district_chunk_3d.gd`.
+- **Deferred until Will asks:** voices for the 33 walkers (825 lines) and "Seen in F2, not for now" in [docs/LATER.md](docs/LATER.md).
+- **Will's testing rule (24 December):** A change gets the one or few tests that cover it, once. What passed is never run again.
 
 ## 0. Who's working on what (2026-12-24)
 
 | Worker | What it does | It doesn't |
 | --- | --- | --- |
-| The takeover agent on Will's laptop: his Antigravity (Gemini) | Everything that is left: burnouts, voices, the recorder program, recordings, the full test. Start: [docs/LATER.md](docs/LATER.md). Every folder and what is where: [docs/WHERE_EVERYTHING_IS.md](docs/WHERE_EVERYTHING_IS.md) | Push before Will says "push", open branches or pull requests, do anything beyond docs/PC_JOBS.md |
-| Lead dev and PC agent (Claude) | Handed over on 24 December, 11 AM: usage nearly gone. Nothing of theirs is half done | |
-| Will | Decisions and playing: the list in docs/LATER.md | |
+| Active agent on Will's laptop (Antigravity / Gemini) | Takes Will's next direction (next model step is **Step 3: Rural buildings and neighborhoods** in [PROJECT_PLAN.md](PROJECT_PLAN.md)). Every folder and local backup: [docs/WHERE_EVERYTHING_IS.md](docs/WHERE_EVERYTHING_IS.md) and `C:\Dev\nta-look\HANDOVER.md` | Push before Will says "push", open branches/PRs, or delete/overwrite Will's saves, settings, recordings, or art |
+| Will | Reviews Step 2 in-game and chooses what starts next | |
 
-All older helpers are finished and parked. One owner per job; the main chat hands them out. In `C:\Dev\Neon-theft-auto`: never `git add -A`, stash, reset or clean, because Will's own unsaved work may be there. One Godot at a time.
+All baseline jobs (F1–F7) and Step 2 `/swarm` workers are finished and cleaned up. In `C:\Dev\Neon-theft-auto`: never `git add -A`, stash, reset or clean, because Will's own unsaved work may be there. One Godot at a time.
 
 ## 1. Orientation
 
@@ -39,7 +40,7 @@ Everything from every branch is on `main`, including the independent review. The
 | Police tactics (Task 3.4) | Box-in, PIT, widening search | No |
 | Roads and sidewalks | Sidewalks level with roads, solid ground behind them, road shoulders that meet the ground | No |
 | Downtown street furniture (model step 1) | Every Downtown block: shelters, benches, bins, meters, bollards, ATMs, post boxes, drains, dumpsters, worksites, 8 parked cars. Low has no parked cars or service groups | No |
-| Vegetation and landscapes (model step 2) | Built locally on PC (pine upgrade + Tasks 6–8): 23 pilot/biome GLBs in one 2048 atlas (`veg_atlas.png`), spiral 3D `alpine_pine_tree` (near/mid/far), 240 m Highlands disc with lookout/house/barn/cabin clearances, outcrop rock replacements, Suburbs/Estates gardens/hedges/ivy, Marina drifts, Harbor Industrial weeds, Downtown planter hedges + 2 swapped `veg_tree_b` trees, Midtown/Neon/Civic hedges. `env_stylized_stones` and `env_grass_cluster` removed from `district_chunk_3d.gd`. Source kits (4): `env_lowpoly_trees`, `env_grass_chunks`, `env_rock_terrain_snow`, `building_autumn_wooden_house`. **Licences for these 4 kits remain unrecorded and must be cleared before public distribution.** | No |
+| Vegetation and landscapes (model step 2) | **On `main` (`bfd81bf`) and in game folder** (pine upgrade + Tasks 6–8): 23 pilot/biome GLBs in one 2048 atlas (`veg_atlas.png`), spiral 3D `alpine_pine_tree` (near/mid/far), 240 m Highlands disc with lookout/house/barn/cabin clearances, outcrop rock replacements, Suburbs/Estates gardens/hedges/ivy, Marina drifts, Harbor Industrial weeds, Downtown planter hedges + 2 swapped `veg_tree_b` trees (all 23 planters intact), Midtown/Neon/Civic hedges. `env_stylized_stones` and `env_grass_cluster` removed from `district_chunk_3d.gd`. Source kits (4): `env_lowpoly_trees`, `env_grass_chunks`, `env_rock_terrain_snow`, `building_autumn_wooden_house`. **Licences for these 4 kits remain unrecorded and must be cleared before public distribution.** | No |
 | Solid trees and boulders | Trunks and boulders stop cars; the chase camera passes trunks | No |
 | Road fixes (2026-12-22, [plan](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3) | Coast roads end on dry land (Shipwreck Cove 194 m to 96 m); gas station and shop lots level with their road, driveways at most 12% (Lookout gas moved 44 m, 7 more stops 6-60 m); guard rails run up to junction mouths, junction pads railed, rail colliders solid from both sides. Gaps at openings 84 to 32 | No |
 | Edge of the World | The sea ends in a waterfall 2,400 m out: signs, a bait shop, three falls by speed, back at the jetty with a bill. See [docs/HANDOFF_HISTORY.md](docs/HANDOFF_HISTORY.md) | No |
@@ -49,7 +50,13 @@ Everything from every branch is on `main`, including the independent review. The
 
 ## 3. Test status
 
-Figures below are from earlier runs on Will's PC (integrated Radeon), except the first line.
+Latest results on Will's PC (integrated Radeon, Direct3D 12, Forward+):
+
+- **Step 2 (`bfd81bf`, 2026-12-24):** `check.cmd` PASS (`compile_audit`: 429 scripts, 178 scenes, 0 failed; `check-only` PASS). **11/11 headless audits PASS:** `vegetation_audit` (69 checks), `street_furniture_audit` (13 known baseline, 0 new), `street_tree_audit` (7 checks, 23 trees), `dock_audit`, `harbor_life_audit`, `road_clearance_audit` (931 bodies, 0 on road), `road_sign_audit` (5,350 checks), `solid_scenery_audit` & `solid_scenery_low_audit` (775 trees, 167 boulders), `world_collision_audit`, `perf_audit` (`static_mb=1454.2`). Windowed checks: `look_review.cmd -Quality medium -Set pilot` PASS, `look_shot.tscn` biome shots PASS, `fps_gate.cmd -Quality medium -Res 1920x1080` PASS (0 `VkResult`/driver/script errors), `visual_test.cmd` saved all 21 shots (`bad_artifacts=0`, `orphans=0`; only legacy VRAM cap `1580.5MB >= 1050.0MB` tripped, baseline `spawn_day` is already `1485.0MB`).
+- **Test suite tightening (`3b77354`, 2026-12-24):** Full `-Audit -SkipImport` ran in `11m47s` (down from `18m14s` baseline, 0 parallel OOM flakes; `130/131` PASS, `pedestrian_crossing_audit` passed `20 checks` on re-check — intermittent unseeded flake noted in section 8).
+- **Baseline (`815dbda` / `0237dd1`, 2026-12-24):** Full F6 audit suite PASS with complete art and all 296 voice recordings (`spoken_lines_audit`: 2,570 checks).
+
+Older history (2026-12-22, kept for reference only — do not re-run):
 
 - `tools\check.cmd` passed on 2026-12-22 after the last branch merge: 254 scripts and 93 scenes load, the game boots.
 - All 59 headless audits passed on the PC on 2026-12-22 with the walking, police and road branches in and the real art. The full suite takes about 16 minutes.
@@ -66,12 +73,13 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 
 ## 4. What is next, in order
 
-**First the baseline: [docs/LATER.md](docs/LATER.md), all of it, and nothing from the list below.** What follows here is for the fresh start after it, and only what Will then asks for.
+Baseline (`815dbda`) and Step 2 (`bfd81bf`) are complete and on `main` + in `C:\Dev\Neon-theft-auto`. Next work waits for Will's go:
 
-1. **Will plays** (list in section 6). His notes come first.
-2. **Vegetation, model step 2:** [the plan](docs/superpowers/plans/2026-12-22-vegetation.md). **Built locally on PC, awaiting Will's look** (pine upgrade + Tasks 6–8: 23 pilot/biome GLBs in one 2048 atlas `assets/textures/foliage/veg_atlas.png`). Sources: `env_lowpoly_trees`, `env_grass_chunks`, `env_rock_terrain_snow`, `building_autumn_wooden_house` — licences remain unrecorded and must be cleared before public distribution. Verify in Godot with `vegetation_audit`, `street_tree_audit` and `.\tools\look_review.cmd -Set pilot`.
-3. **Rest of the model order**, steps 3 to 10 in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
-4. **Gameplay milestones** still to build. Write the failing test first, bring Will a short plan before each:
+1. **Will plays** (burnouts, voices, Step 2 upgraded spiral pines / gardens / Marina / Harbor / Downtown planters, plus section 6 items). His notes come first.
+2. **Model integration Step 3 — Rural buildings and neighborhoods:** [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan) (airfield diner, Highlands house, rural stores/diners/sheds/cabins, autumn wooden house, trailer park, million-triangle barn, wooden bridge sections).
+3. **Rest of the model order**, steps 4 to 10 in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan) (Steps 8–9 vehicles/aircraft and forklifts/vehicle parts in 4, 5, 10 remain on **HOLD**).
+4. **Deferred voice & F2 notes:** 33 walker voices (825 lines) and "Seen in F2, not for now" in [docs/LATER.md](docs/LATER.md).
+5. **Gameplay milestones** still to build (write the failing test first, bring Will a short plan before each):
 
    Will approved both plans on 2026-12-22 with all the recommended picks: [road fixes](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3 are built (Task 4, the small ditches, left as real drainage ditches); [NPC behavior](docs/superpowers/plans/2026-12-22-npc-behavior.md) Tasks 0 to 7 are built (see section 5, NPCs); what is left of it is PC art and the FPS gate (section 6, item 10).
 
@@ -208,7 +216,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 
 - Demo traffic: the demo runs its own 35% traffic (about 8 cars by day, 6 at dusk) so there is a car to carjack at the lights; your own setting (5% in your settings file) comes back when you load a slot or start a new game and is never overwritten. If the FPS gate misses 60 in the demo, lower `TRAFFIC_DENSITY` in `core/demo/demo_director.gd` first.
 - Demo light: the demo runs in clear weather (Will's pick: dusk and dry). Sunset haze is also dry and is what the standard look review uses for dusk. `tools\look_review.cmd -Set demo` shows both at 17:54; lead dev's pick is to keep clear unless the haze pictures look better to Will.
-- Grass and bushes on Low, and vegetation decisions 2 to 6 (in the vegetation plan).
+- **Settled (2026-12-24):** Burnouts stay (F7). All Step 2 vegetation decisions approved and built (`bfd81bf`: skip `env_plants_kit`, replace `env_stylized_stones`/`env_grass_cluster`, 150k/75k in-range budget, broadleaf < 18 m + 75% spiral spruce pine >= 18 m, Low grass/bush range enabled, upgraded pine + thicker undergrowth).
 - Crouching is 3.1 m/s, almost jog speed. A running jump is 4.1 m, was 6.7 m, because sprint is slower. Foot officers run 4.2 m/s and fleeing people 4.9 m/s, so they catch a jogger but not a sprinter.
 - The look of damage smoke, bent wheels and spray.
 - Boats pull away more slowly so the bow can rise; raise `accel` in `HullForces.drive_profile` if it feels slow.

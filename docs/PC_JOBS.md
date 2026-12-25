@@ -1,6 +1,6 @@
-# Jobs for Will's PC
+# Jobs for Will's PC — CLOSED (2026-12-24)
 
-Version 42, 2026-12-24. **All baseline PC jobs (F1–F7, plus the Drive art backup `Neon-theft-auto-backups\art-2026-12-24`) are DONE.** Full F6 baseline passed on `815dbda` (2026-12-24) with all 296 voice recordings (44 voices, 0 problems) installed in both `C:\Dev\nta-before-1cc1280` and `C:\Dev\Neon-theft-auto` and backed up to Drive (`Neon-theft-auto-reviews\voice\voices.zip`). Burnouts confirmed staying. See `HANDOFF.md` and `C:\Dev\nta-look\HANDOVER.md`.
+> **All baseline PC jobs (F1–F7, plus the Drive art backup `Neon-theft-auto-backups\art-2026-12-24`) are DONE.** Full F6 baseline passed on `815dbda` (2026-12-24) with all 296 voice recordings (44 voices, 0 problems) installed in both `C:\Dev\nta-before-1cc1280` and `C:\Dev\Neon-theft-auto` and backed up to Drive (`Neon-theft-auto-reviews\voice\voices.zip`). Burnouts confirmed staying. Subsequent work (`3b77354` audit suite tightening, `bfd81bf` Step 2 Vegetation & Landscapes) is also on `main` and synced to `C:\Dev\Neon-theft-auto`. Current status: [../HANDOFF.md](../HANDOFF.md) and `C:\Dev\nta-look\HANDOVER.md`. The step-by-step instructions below are kept for history only.
 
 **Who does it: the takeover agent on Will's laptop** (his Antigravity; "Codex" on this page means it too). First the check in [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md); several agents at once: the rules in [LATER.md](LATER.md). The prompt Will pastes is his go for F7, F4 and F5. F6 waits for his word. "The lead dev", "the PC agent" and "the main chat" in older pages are Claude sessions that may be out of usage: don't wait for them, ask Will.
 

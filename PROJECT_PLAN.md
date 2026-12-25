@@ -1,12 +1,12 @@
 # NTA project plan
 
-**Resting since 24 December 2026.** The baseline comes first: [docs/LATER.md](docs/LATER.md). Nothing here starts before Will asks.
+**Done & on `main` (`bfd81bf`, 2026-12-24).** Baseline complete (`815dbda`), audit suite tightened (`3b77354`), and Step 2 Vegetation & Landscapes rolled out and synced (`bfd81bf`). Next is **Step 3: Rural buildings and neighborhoods** (when Will asks).
 
 Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current state and the next steps; [LEAD_DEV.md](LEAD_DEV.md) has the rules and decisions. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
 ## Model integration plan
 
-Will approved this order on December 21. Step 1 is built and awaits his look; step 2 is next. Will released vehicle code work on December 22. The model steps marked HOLD, and the vehicle parts of steps 4, 5 and 10, add or change vehicle models: ask Will before starting those. The earlier gameplay milestones remain open.
+Will approved this order on December 21. Step 1 is built (`1712cbc`) and Step 2 is built, pushed, and synced (`bfd81bf`), both awaiting Will's look; **Step 3 is next**. Will released vehicle code work on December 22. The model steps marked HOLD, and the vehicle parts of steps 4, 5 and 10, add or change vehicle models: ask Will before starting those. The earlier gameplay milestones remain open.
 
 Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local inventory at `C:\Dev\nta-models.tsv`. Check actual runtime use before adding anything. A missing literal reference can still mean a dynamic spawn. Prefer improving an existing model over making a replacement. Keep source files intact and binary assets local.
 
@@ -14,14 +14,14 @@ Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local 
 
 Shelters, signs, benches, bins, meters, bollards, ATMs, post boxes, drains, manholes, dumpsters and worksites on every Downtown block, from `core/world/downtown_layout_north.gd` and `downtown_layout_south.gd` through `downtown_block_dresser.gd`. Test: `street_furniture_audit`. Parked cars stand in painted bays with meters (not on Low).
 
-### 2. Vegetation and landscapes — built locally on PC, awaiting Will's look
+### 2. Vegetation and landscapes — built & pushed (`bfd81bf`), awaiting Will's look
 
 Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vegetation.md). It rejects some of the kits named below after inspection; where they differ, the detailed plan counts.
 
-- [x] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas. *(Built locally on PC with 23 atlas-shared GLBs across all biome tasks 6–8, awaiting Will's look; `env_plants_kit`, `env_stylized_stones` and `env_grass_cluster` replaced/rejected per the detailed plan.)*
-- [x] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions. *(Built locally on PC: 3 watertight skirted rock variants using `cliff_rock` material, spiral 3D pine with mid/far bands, terrain-ray grounding and `vegetation_audit` checks; awaiting Will's look.)*
+- [x] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas. *(Built, pushed in `bfd81bf`, and synced to `C:\Dev\Neon-theft-auto` with 23 atlas-shared GLBs + `veg_atlas.png` across all biome tasks 6–8, 23 Downtown planters intact, awaiting Will's look; `env_plants_kit`, `env_stylized_stones` and `env_grass_cluster` replaced/rejected per the detailed plan.)*
+- [x] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions. *(Built, pushed in `bfd81bf`, and synced: 3 watertight `-0.8 m`-skirted rock variants using `cliff_rock` material, upgraded golden-angle spiral 3D `alpine_pine_tree` with mid/far bands, terrain-ray grounding, `vegetation_audit` 69 checks PASS, `look_review.cmd` & `fps_gate.cmd` PASS; awaiting Will's look.)*
 
-### 3. Rural buildings and neighborhoods
+### 3. Rural buildings and neighborhoods — next
 
 - [ ] Retain the airfield diner and Highlands house. Extract more stores, diners, sheds and cabins individually from the rural kit. Check the autumn wooden house and trailer park at human scale. Give each location access paths and appropriate dressing.
 - [ ] Assess the million-triangle barn for simplification and restoration use. Separate wooden bridge sections for trails and river crossings. Verify collision, foundations and clearance before opening paths.

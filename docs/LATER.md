@@ -1,4 +1,6 @@
-# What is left for the baseline
+# What is left for the baseline — CLOSED (2026-12-24)
+
+> **Baseline complete (`815dbda` / `0237dd1`, 2026-12-24).** All baseline jobs on this page (1–6 and 8) are **DONE** and pushed to `main`. Since then, the audit suite was tightened (`3b77354`) and **Model Integration Step 2 (Vegetation & Landscapes)** was built, pushed, and synced (`bfd81bf`). Current status and next step (**Step 3: Rural buildings and neighborhoods**) are in [../HANDOFF.md](../HANDOFF.md). Only **item 7 (33 walker voices, 825 lines)** and **"Seen in F2, not for now"** remain deferred until Will asks. The original baseline notes below are kept for history only.
 
 Written 2026-12-24 by the lead dev (Claude). **For a model that knows nothing yet, and can see only this public repo:** this page tells you what is left, in what order and when it's done. Everything the open steps need is in this repo, on Will's laptop or in his Drive; each step says which.
 
