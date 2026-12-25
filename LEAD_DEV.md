@@ -51,13 +51,13 @@ Ideas for animals, everyday objects and routines, by area, with easy wins first:
 
 ## Order of work
 
-**The baseline first: [docs/LATER.md](docs/LATER.md), nothing else.** Then Will plays, and his notes go ahead of everything. Older plans ([HANDOFF.md](HANDOFF.md) section 4, [PROJECT_PLAN.md](PROJECT_PLAN.md)) rest until he asks for them.
+**[docs/LATER.md](docs/LATER.md) has the order.** The baseline is done (24 December). Will plays next, and his notes go ahead of everything. Older plans ([HANDOFF.md](HANDOFF.md) section 4, [PROJECT_PLAN.md](PROJECT_PLAN.md)) rest until he asks for them.
 
 ## How Will wants agents to work
 
 - **Plan first:** "come to me to make a plan before working on the code". Bring a short plan for a new feature and wait for his go.
 - Changes to look or feel he has not asked for go to him as a decision, with pictures where it is a look (HANDOFF.md section 7).
-- **No repeated testing.** Will, 24 December: "Stop with all the over and over testing we are wasting almost all tokens on test at this point." A change gets the one or few audits that cover it, once. What passed is never run again, by nobody, also not on the PC after the cloud. No extra measuring. A patch from Astra or Codex: read the code, run its one test once. The full set runs one time, for the baseline ([docs/LATER.md](docs/LATER.md), step 8). Saves stay safe: copy old files before replacing them.
+- **No repeated testing.** Will, 24 December: "Stop with all the over and over testing we are wasting almost all tokens on test at this point." A change gets the one or few audits that cover it, once. What passed is never run again, by nobody, also not on the PC after the cloud. No extra measuring. A patch from Astra or Codex: read the code, run its one test once. The full set ran for the baseline and runs again only when Will asks. Saves stay safe: copy old files before replacing them.
 - Will's PC is for what needs it: GPU, window, FPS, art, Blender and animation.
 - Prefer his own model library (`C:\Users\wpaul\Desktop\Raw Game 3D models`) and pick the best-looking asset. Check scenery at walking height by day, dusk, night and wet night.
 - Never lose work: bring old work in as a diff onto main, never unpack it over main.

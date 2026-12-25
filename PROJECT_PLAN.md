@@ -1,6 +1,6 @@
 # NTA project plan
 
-**Done & on `main` (`b0c4a09` + Step 4, 2026-12-25).** Baseline complete (`815dbda`), audit suite tightened (`3b77354`), Step 2 synced (`bfd81bf`), Step 3 pushed (`b0c4a09`), and **Step 4 Industrial and harbor detail** built & verified. Next is **Step 5: NPC activities** (when Will asks).
+**Steps 1 to 4 are built and on `main`; Will hasn't judged 2 to 4 yet. Step 5 comes next, on his go.** Checked on 25 December: three faults in steps 3 and 4 come first, see [docs/LATER.md](docs/LATER.md), the one list of open work.
 
 Adopted 2026-12-19, updated 2026-12-22. [HANDOFF.md](HANDOFF.md) has the current state and the next steps; [LEAD_DEV.md](LEAD_DEV.md) has the rules and decisions. Use [the tool guide](tools/TOOLKIT.md) for commands and evidence.
 
@@ -21,12 +21,16 @@ Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vege
 - [x] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas. *(Built, pushed in `bfd81bf`, and synced to `C:\Dev\Neon-theft-auto` with 23 atlas-shared GLBs + `veg_atlas.png` across all biome tasks 6–8, 23 Downtown planters intact, awaiting Will's look; `env_plants_kit`, `env_stylized_stones` and `env_grass_cluster` replaced/rejected per the detailed plan.)*
 - [x] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions. *(Built, pushed in `bfd81bf`, and synced: 3 watertight `-0.8 m`-skirted rock variants using `cliff_rock` material, upgraded golden-angle spiral 3D `alpine_pine_tree` with mid/far bands, terrain-ray grounding, `vegetation_audit` 69 checks PASS, `look_review.cmd` & `fps_gate.cmd` PASS; awaiting Will's look.)*
 
-### 3. Rural buildings and neighborhoods — built & pushed, awaiting Will's look
+### 3. Rural buildings and neighborhoods — built & pushed, two faults open, awaiting Will's look
+
+**Checked 25 December.** Open: the wooden bridge can't be crossed and spans nothing; a tree and bushes stand in the barn's yard. Of the eight models prepared, the shed, the store and the Quonset hut are placed; barn, cabin, bridge and trailers are built from textured boxes. The places have gravel yards but no paths leading to them.
 
 - [x] Retain the airfield diner and Highlands house. Extract more stores, diners, sheds and cabins individually from the rural kit. Check the autumn wooden house and trailer park at human scale. Give each location access paths and appropriate dressing. *(Built with 7× 1K Banana 3 AI PBR sets + 3 atlases + 6 extracted real-scale GLBs from `building_rural_set.glb`; `Flightline Diner`, `HighlandsBarnPBR`, `HighlandsCabinPBR`, `HighlandsHouse`, `Shady Pines Estates`, `Last Chance General`, `rural_quonset_hut`, and `rural_wooden_shed_2` placed with pads/signs/props. Raw `building_autumn_wooden_house.glb` is miniature `3.35×1.01×1.94 m` / 466 meshes and raw `building_trailer_park.glb` is 2,250 meshes / 97 mats, so kept unused raw.)*
 - [x] Assess the million-triangle barn for simplification and restoration use. Separate wooden bridge sections for trails and river crossings. Verify collision, foundations and clearance before opening paths. *(Simplified `barn_restoration.glb` `1,004,705 → 14,000` tris cleanly with zero import errors; extracted `wooden_bridge_section.glb` (`492` tris) and placed `HighlandsWoodenBridge` with stone abutments, gravel ramps, guardrails, and `ONE LANE BRIDGE` sign. Verified: `compile_audit`, `road_clearance_audit` 944 bodies / 0 on road, `world_collision_audit`, `vegetation_audit`, `road_sign_audit`, and 8× D3D12 `1920×1080` `look_shot` stills.)*
 
-### 4. Industrial and harbor detail — built & pushed, awaiting Will's look
+### 4. Industrial and harbor detail — built & pushed, one fault open, awaiting Will's look
+
+**Checked 25 December.** Open: the fuel yard stands inside the brick building behind it. Eight of the twelve models prepared are placed.
 
 - [x] Separate modular pipes and fittings for factories, rooftops, maintenance areas and fuel storage. Reuse cargo pieces, covered crates, pallets, boxes and barrels around loading bays. Preserve navigation and working space. Hold forklift changes with the other vehicles. *(Built with 6× 1K Banana 3 AI PBR sets + 3 atlases + 12 real-scale GLBs from `prop_industrial_modular_pipes.glb` and `prop_cargo_asset_set.glb`, hooked statically in `DistrictChunk3D._spawn_static_kits()` via `core/world/harbor_dressing.gd`: warehouse loading bays/signs/cargo/wall pipes, rooftop pipes + diamond-plate crossover bridge, `FuelStorageYard` twin tanks/manifold/platform/sign, and `HarborContainers` outer signs + tarp cargo. 0 forklifts touched. Verified: `compile_audit` 431/178, `road_clearance_audit` 957/0 on road, `harbor_containers_audit` 14 checks, `harbor_life_audit` 15 checks, 6× D3D12 `1920×1080` `look_shot` stills.)*
 

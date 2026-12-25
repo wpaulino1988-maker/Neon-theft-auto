@@ -1,3 +1,5 @@
+> **Used up, 24 December 2026: this job is done.** Kept as a record. What is open: [LATER.md](../LATER.md).
+
 You are finishing one approved job for a Godot 4.7.2 game: the Python program that speaks the game's lines. No game code this time.
 Repo: https://github.com/wpaulino1988-maker/Neon-theft-auto (public). Start from the newest main and tell me its commit.
 Deliver ONE file, voice_recorder.patch, that `git apply --check` accepts on that commit. Don't push, branch or open a PR.

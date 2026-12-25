@@ -1,3 +1,5 @@
+> **Used up, 24 December 2026: this job is done.** Kept as a record. What is open: [LATER.md](../LATER.md).
+
 You are taking over the last work on my game Neon Theft Auto (Godot 4.7.2) from another team of agents. You work on my Windows laptop, in C:\Dev. Finish what is listed here and nothing else. This prompt is my go for jobs F7, F4 and F5, also where the files still say they wait for me.
 
 READ FIRST, from the newest main of https://github.com/wpaulino1988-maker/Neon-theft-auto (git fetch, then git show origin/main:<file>):

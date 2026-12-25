@@ -2,7 +2,7 @@
 
 Shared repo rules for every coding agent. Several at once: only by the rules in [docs/LATER.md](docs/LATER.md), "When several agents work at once".
 
-**Since 24 December 2026 the only open work is [docs/LATER.md](docs/LATER.md): read that page and its standing rules first, and do nothing that isn't on it.** Where every folder is, and what must not get lost: [docs/WHERE_EVERYTHING_IS.md](docs/WHERE_EVERYTHING_IS.md). For background: [HANDOFF.md](HANDOFF.md) (current state and next steps), then [LEAD_DEV.md](LEAD_DEV.md) (rules, decisions, open requests), [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
+**The one list of open work is [docs/LATER.md](docs/LATER.md): read that page and its standing rules first, and do nothing that isn't on it.** Where every folder is, and what must not get lost: [docs/WHERE_EVERYTHING_IS.md](docs/WHERE_EVERYTHING_IS.md). For background: [HANDOFF.md](HANDOFF.md) (current state and next steps), then [LEAD_DEV.md](LEAD_DEV.md) (rules, decisions, open requests), [PROJECT_PLAN.md](PROJECT_PLAN.md) for the roadmap and [tools/TOOLKIT.md](tools/TOOLKIT.md) for setup, checks and recovery.
 
 ## Project Map (Do Not Re-Discover)
 - **Stack:** Godot 4.7, GDScript (strict typing), Forward+ (Direct3D 12 on Win; Vulkan runs out of its 4,096 allocations here), Jolt 3D, Windows PowerShell. Main: `res://scenes/main.tscn` (`core/main.gd` -> `MainBootstrapper`).
@@ -35,6 +35,6 @@ Shared repo rules for every coding agent. Several at once: only by the rules in 
 - **Wrappers only:** Always run `.cmd` wrappers (`.\tools\check.cmd`, `.\tools\lookup.cmd`, `.\tools\rebuild_indexes.cmd`, `.\tools\visual_test.cmd`); never dot-source `.ps1` scripts directly.
 - **Check order:**
   1. `.\tools\check.cmd` (`--check-only`, `$env:GODOT` -> `Godot_*_console.exe`) — run first.
-  2. Audits: run only those of the areas you changed. The areas are in `tests/audits.tsv`, what each one guards is in `docs/AUDITS.md`. In the cloud: `tools/audits.sh cars traffic` (about a minute). On the PC: `.\tools\check.cmd -Scene res://tests/<name>.tscn`. Each once; never run again what passed. The whole set runs one time, for the baseline (docs/LATER.md, step 8).
+  2. Audits: run only those of the areas you changed. The areas are in `tests/audits.tsv`, what each one guards is in `docs/AUDITS.md`. In the cloud: `tools/audits.sh cars traffic` (about a minute). On the PC: `.\tools\check.cmd -Scene res://tests/<name>.tscn`. Each once; never run again what passed. The whole set runs only when Will asks: it passed for the baseline on 24 December.
   3. Only when LATER.md or PC_JOBS.md asks for it: `.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729` for vehicle changes and `.\tools\demo_audit.cmd -Stage Roads -Seed 41729` for road changes. Review stage results.
   4. `.\tools\visual_test.cmd -OutDir <dir>` (real GPU visual, Direct3D 12 on Windows, + chase-cam + steering + exit + hero-showcase + catalog QA + strict zero-error/valid-PNG gate) — after a visual, vehicle, camera, or world change, but only when Will asks (HANDOFF.md section 3); visually inspect captured PNGs before signing off.

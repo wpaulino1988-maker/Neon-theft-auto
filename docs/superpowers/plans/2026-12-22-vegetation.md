@@ -1,5 +1,7 @@
 # Vegetation and Landscapes (model plan step 2) Implementation Plan
 
+> **Built, 24 December 2026 (`d48ecd7`, `bfd81bf`), checked by the lead dev on 25 December.** Tasks 1 to 4 and 6 to 8 are in the code as written here: the same assets, distances, clearances and limits, and `vegetation_audit` tests them. Task 5: the Medium run is done, the **Low run is not in the notes** (docs/PC_JOBS.md, P2). Task 9: the **licenses are not recorded**. The build script is `tools/blender/build_vegetation_pilot.py`. The tick boxes below were never kept up; they are no list of open work.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the sparse, repeated planting with believable vegetation per biome, starting with one Highlands woodland pilot, inside the current frame and memory limits.

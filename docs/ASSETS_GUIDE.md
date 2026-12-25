@@ -1,6 +1,6 @@
 # Assets Guide (`Neon-theft-auto` — Godot 4.7 / Jolt 3D)
 
-> **Low-Token Lookup:** Use `INDEX.tsv` files first; only read `vehicle_catalog.json` for a single `id`'s `wheel_sockets`. Rules for new imports live in [AGENTS.md](AGENTS.md) and [IMPORT_NEW_MODELS/README.md](IMPORT_NEW_MODELS/README.md).
+> **Low-Token Lookup:** Use `INDEX.tsv` files first; only read `vehicle_catalog.json` for a single `id`'s `wheel_sockets`. Rules for new imports live in [AGENTS.md](../AGENTS.md) and [IMPORT_NEW_MODELS/README.md](IMPORT_NEW_MODELS/README.md).
 
 ## 1. Asset Library Map
 
