@@ -9,25 +9,29 @@ const CELL_SIZE := 60.0
 const CELL_AABB_PAD := 1.5
 const ROCK_FAR_TINT := Color(0.82, 0.80, 0.77)
 
-## World-space placement records: {"asset": String, "tf": Transform3D, "tint": float}
+## World-space placement records: {"asset": String, "tf": Transform3D, "tint": float, "tag": String}
 var records: Array[Dictionary] = []
+## World-space garden hedge sides: {"district": String, "lot_idx": int, "a": Vector3, "b": Vector3, "centers": PackedVector3Array, "seg_len": float}
+var hedge_sides: Array[Dictionary] = []
 
 static var _rock_hulls: Dictionary = {} # asset -> PackedVector3Array (from _mid mesh)
 
 
 func clear() -> void:
 	records.clear()
+	hedge_sides.clear()
 	while get_child_count() > 0:
 		var ch := get_child(0)
 		remove_child(ch)
 		ch.free()
 
 
-func add(asset: String, world_tf: Transform3D, tint: float = 0.5) -> void:
+func add(asset: String, world_tf: Transform3D, tint: float = 0.5, tag: String = "") -> void:
 	records.append({
 		"asset": asset,
 		"tf": world_tf,
 		"tint": tint,
+		"tag": tag,
 	})
 
 
@@ -43,6 +47,7 @@ func commit(quality: String) -> void:
 	var p_mid := float(p.get("mid", 160.0))
 	var p_far := float(p.get("far", 420.0))
 	var p_plants := float(p.get("plants", 85.0))
+	var p_hedge := float(p.get("hedge", 180.0))
 	var p_rock := float(p.get("rock", 240.0))
 	var tree_shadows := bool(p.get("tree_shadows", true))
 	var rock_shadows := str(p.get("rock_shadows", "all"))
@@ -88,6 +93,7 @@ func commit(quality: String) -> void:
 		var buckets: Dictionary = {}
 		var trunk_items: Array = []
 		var rock_items: Array = []
+		var hedge_items: Array = []
 		var has_aabb := false
 		var cell_aabb := AABB()
 
@@ -105,8 +111,10 @@ func commit(quality: String) -> void:
 				trunk_items.append([asset, local_tf])
 			elif collider_kind == "hull":
 				rock_items.append([asset, local_tf])
+			elif collider_kind == "box":
+				hedge_items.append([asset, local_tf])
 
-			var bands := _bands_for(spec, kind, p_near, p_mid, p_far, p_plants, p_rock, tree_shadows, rock_shadows)
+			var bands := _bands_for(spec, kind, p_near, p_mid, p_far, p_plants, p_hedge, p_rock, tree_shadows, rock_shadows)
 			for bdef: Dictionary in bands:
 				var mesh_path := str(bdef["path"])
 				var mesh := VegetationCatalog.load_mesh(mesh_path)
@@ -137,7 +145,7 @@ func commit(quality: String) -> void:
 				(bk["tfs"] as Array[Transform3D]).append(local_tf)
 				(bk["tints"] as Array[float]).append(tint)
 
-		if buckets.is_empty() and trunk_items.is_empty() and rock_items.is_empty():
+		if buckets.is_empty() and trunk_items.is_empty() and rock_items.is_empty() and hedge_items.is_empty():
 			continue
 
 		if has_aabb:
@@ -194,6 +202,8 @@ func commit(quality: String) -> void:
 			_add_trunk_body(cell_node, trunk_items)
 		if not rock_items.is_empty():
 			_add_rock_body(cell_node, rock_items)
+		if not hedge_items.is_empty():
+			_add_hedge_body(cell_node, hedge_items)
 
 	if GameSession != null and GameSession.camera_rig != null:
 		GameSession.camera_rig._ignore_trunks()
@@ -206,6 +216,7 @@ static func _bands_for(
 	p_mid: float,
 	p_far: float,
 	p_plants: float,
+	p_hedge: float,
 	p_rock: float,
 	tree_shadows: bool,
 	rock_shadows: String
@@ -225,7 +236,7 @@ static func _bands_for(
 					out.append({"band": "mid", "path": mid_path, "begin": 0.0, "end": p_mid, "shadow": tree_shadows})
 					out.append({"band": "far", "path": far_path, "begin": p_mid, "end": p_far, "shadow": false})
 			else:
-				# Trees without a mid mesh (alpine_pine_tree) keep near mesh through [0, p_mid] on all presets.
+				# Trees without a mid mesh keep near mesh through [0, p_mid] on all presets.
 				out.append({"band": "near", "path": near_path, "begin": 0.0, "end": p_mid, "shadow": tree_shadows})
 				out.append({"band": "far", "path": far_path, "begin": p_mid, "end": p_far, "shadow": false})
 		"rock":
@@ -236,6 +247,14 @@ static func _bands_for(
 				out.append({"band": "mid", "path": mid_path, "begin": p_near, "end": p_rock, "shadow": mid_sh})
 			else:
 				out.append({"band": "mid", "path": mid_path, "begin": 0.0, "end": p_rock, "shadow": (rock_shadows == "all")})
+		"hedge":
+			if p_near > 0.0 and not mid_path.is_empty():
+				out.append({"band": "near", "path": near_path, "begin": 0.0, "end": p_near, "shadow": false})
+				out.append({"band": "mid", "path": mid_path, "begin": p_near, "end": p_hedge, "shadow": false})
+			elif not mid_path.is_empty():
+				out.append({"band": "mid", "path": mid_path, "begin": 0.0, "end": p_hedge, "shadow": false})
+			else:
+				out.append({"band": "near", "path": near_path, "begin": 0.0, "end": p_hedge, "shadow": false})
 		"plant":
 			out.append({"band": "near", "path": near_path, "begin": 0.0, "end": p_plants, "shadow": false})
 	return out
@@ -302,6 +321,32 @@ static func _add_rock_body(cell_node: Node3D, items: Array) -> void:
 		var cs := CollisionShape3D.new()
 		cs.shape = hull
 		cs.position = tf.origin
+		body.add_child(cs)
+	cell_node.add_child(body)
+
+
+static func _add_hedge_body(cell_node: Node3D, items: Array) -> void:
+	var body := StaticBody3D.new()
+	body.name = "VegHedges"
+	body.collision_layer = PhysicsLayers.STATIC
+	body.collision_mask = 0
+	body.set_meta(&"surface", "offroad")
+	body.set_meta(&"veg_scatter", true)
+	body.set_meta(&"items", items)
+	body.add_to_group(&"solid_hedges")
+	for it: Array in items:
+		var asset := str(it[0])
+		var tf := it[1] as Transform3D
+		var spec: Dictionary = VegetationCatalog.ASSETS.get(asset, {})
+		var base_size := spec.get("box_size", Vector3(2.0, 1.1, 0.7)) as Vector3
+		var sx := tf.basis.x.length()
+		var sy := tf.basis.y.length()
+		var sz := tf.basis.z.length()
+		var box := BoxShape3D.new()
+		box.size = Vector3(base_size.x * sx, base_size.y * sy, base_size.z * sz)
+		var cs := CollisionShape3D.new()
+		cs.shape = box
+		cs.transform = Transform3D(tf.basis.orthonormalized(), tf * Vector3(0.0, base_size.y * 0.5, 0.0))
 		body.add_child(cs)
 	cell_node.add_child(body)
 

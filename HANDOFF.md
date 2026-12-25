@@ -39,6 +39,7 @@ Everything from every branch is on `main`, including the independent review. The
 | Police tactics (Task 3.4) | Box-in, PIT, widening search | No |
 | Roads and sidewalks | Sidewalks level with roads, solid ground behind them, road shoulders that meet the ground | No |
 | Downtown street furniture (model step 1) | Every Downtown block: shelters, benches, bins, meters, bollards, ATMs, post boxes, drains, dumpsters, worksites, 8 parked cars. Low has no parked cars or service groups | No |
+| Vegetation and landscapes (model step 2) | Built locally on PC (pine upgrade + Tasks 6–8): 23 pilot/biome GLBs in one 2048 atlas (`veg_atlas.png`), spiral 3D `alpine_pine_tree` (near/mid/far), 240 m Highlands disc with lookout/house/barn/cabin clearances, outcrop rock replacements, Suburbs/Estates gardens/hedges/ivy, Marina drifts, Harbor Industrial weeds, Downtown planter hedges + 2 swapped `veg_tree_b` trees, Midtown/Neon/Civic hedges. `env_stylized_stones` and `env_grass_cluster` removed from `district_chunk_3d.gd`. Source kits (4): `env_lowpoly_trees`, `env_grass_chunks`, `env_rock_terrain_snow`, `building_autumn_wooden_house`. **Licences for these 4 kits remain unrecorded and must be cleared before public distribution.** | No |
 | Solid trees and boulders | Trunks and boulders stop cars; the chase camera passes trunks | No |
 | Road fixes (2026-12-22, [plan](docs/superpowers/plans/2026-12-22-road-fixes.md) Tasks 1-3) | Coast roads end on dry land (Shipwreck Cove 194 m to 96 m); gas station and shop lots level with their road, driveways at most 12% (Lookout gas moved 44 m, 7 more stops 6-60 m); guard rails run up to junction mouths, junction pads railed, rail colliders solid from both sides. Gaps at openings 84 to 32 | No |
 | Edge of the World | The sea ends in a waterfall 2,400 m out: signs, a bait shop, three falls by speed, back at the jetty with a bill. See [docs/HANDOFF_HISTORY.md](docs/HANDOFF_HISTORY.md) | No |
@@ -68,7 +69,7 @@ Figures below are from earlier runs on Will's PC (integrated Radeon), except the
 **First the baseline: [docs/LATER.md](docs/LATER.md), all of it, and nothing from the list below.** What follows here is for the fresh start after it, and only what Will then asks for.
 
 1. **Will plays** (list in section 6). His notes come first.
-2. **Vegetation, model step 2:** [the plan](docs/superpowers/plans/2026-12-22-vegetation.md). Still an open plan. Done from it: solid trees and boulders, and Task 1 for Medium and up (plants no longer vanish beside you). Next is Task 2, building the pilot assets in Blender. Decisions 2 to 6 at the end of the plan wait for Will.
+2. **Vegetation, model step 2:** [the plan](docs/superpowers/plans/2026-12-22-vegetation.md). **Built locally on PC, awaiting Will's look** (pine upgrade + Tasks 6–8: 23 pilot/biome GLBs in one 2048 atlas `assets/textures/foliage/veg_atlas.png`). Sources: `env_lowpoly_trees`, `env_grass_chunks`, `env_rock_terrain_snow`, `building_autumn_wooden_house` — licences remain unrecorded and must be cleared before public distribution. Verify in Godot with `vegetation_audit`, `street_tree_audit` and `.\tools\look_review.cmd -Set pilot`.
 3. **Rest of the model order**, steps 3 to 10 in [PROJECT_PLAN.md](PROJECT_PLAN.md#model-integration-plan).
 4. **Gameplay milestones** still to build. Write the failing test first, bring Will a short plan before each:
 
@@ -247,7 +248,7 @@ Feel and look numbers are named constants at the top of the file named here. Cha
 - 109 ammo and attachment models named in `weapon_catalog.json` have no file under that name (other encodings are installed).
 - The review found no test for police sight with several units at once; check `police_*_audit` before relying on it.
 
-**Before anyone else gets the game:** replace the dumpster texture (a real company's logo and phone number), the private shop photos and the Drift HQ product photos; clear or rename the shops named after real brands (fallbacks: HKX Power, Apex Eye, Kusco, Tien, Drift Base); find the licences of the vegetation source models. To ship voice chat: `winget install llama.cpp`, run `tools\voice_sidecar\build_release_runtime.cmd`, and put `build\ai_runtime\` beside the game's exe.
+**Before anyone else gets the game:** replace the dumpster texture (a real company's logo and phone number), the private shop photos and the Drift HQ product photos; clear or rename the shops named after real brands (fallbacks: HKX Power, Apex Eye, Kusco, Tien, Drift Base); clear licences for the 4 Step 2 vegetation source kits (`env_lowpoly_trees`, `env_grass_chunks`, `env_rock_terrain_snow`, `building_autumn_wooden_house`) and the 4 pre-existing foliage textures in `assets/textures/foliage` (all remain unrecorded and must be cleared before public distribution). To ship voice chat: `winget install llama.cpp`, run `tools\voice_sidecar\build_release_runtime.cmd`, and put `build\ai_runtime\` beside the game's exe.
 
 ## 9. Traps
 

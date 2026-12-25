@@ -963,5 +963,21 @@ func rebuild_vegetation(quality: String = "") -> void:
 		else:
 			q = "high"
 	veg.clear()
-	VegetationBiomes.build_highlands(veg, terrain, VegetationBiomes.PILOT)
+	VegetationBiomes.build_highlands_disc(veg, terrain)
+	VegetationBiomes.build_stone_replacements(veg, terrain, self)
+	var districts_node := get_node_or_null("Districts")
+	if districts_node != null:
+		for ch in districts_node.get_children():
+			var dc := ch as DistrictChunk3D
+			if dc == null:
+				continue
+			match dc.architectural_style:
+				"suburbs", "estates":
+					VegetationBiomes.build_gardens(veg, terrain, dc)
+				"marina":
+					VegetationBiomes.build_marina(veg, terrain, dc)
+				"industrial":
+					VegetationBiomes.build_industrial_weeds(veg, terrain, dc)
+				"downtown", "midtown", "neon", "civic":
+					VegetationBiomes.build_city_hedges(veg, terrain, dc)
 	veg.commit(q)

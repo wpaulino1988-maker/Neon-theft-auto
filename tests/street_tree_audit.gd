@@ -55,10 +55,24 @@ func _ready() -> void:
 	_check(avenue_east >= 2, "trees line the avenue's east side by the parking garage (%d)" % avenue_east)
 	_check(covered.is_empty(), "every street tree stands in the open (%d under something: %s)" % [covered.size(), ", ".join(covered.slice(0, 6))])
 	var downtown := world.get_node("Districts/DistrictDowntown") as DistrictChunk3D
+	_check(downtown.street_tree_spots.size() >= 8, "Downtown planter spots preserved (%d)" % downtown.street_tree_spots.size())
 	var planted := Planted.new()
 	downtown._batch = planted
 	downtown.rebuild()
-	_check(planted.trees.keys() == ["urban_tree_broadleaf"] and planted.trees["urban_tree_broadleaf"] >= total, "Downtown has only leafy trees: %s" % str(planted.trees))
+	var has_palms := false
+	for k_var: Variant in planted.trees.keys():
+		if "palm" in str(k_var):
+			has_palms = true
+	_check(not has_palms, "Downtown has 0 palms: %s" % str(planted.trees))
+	var scatter := world.get_node_or_null("_Vegetation") as VegetationScatter
+	var swapped_b := 0
+	if scatter != null:
+		for r: Dictionary in scatter.records:
+			if str(r.get("tag", "")) == "downtown_planter" and str(r.get("asset", "")) == "veg_tree_b":
+				swapped_b += 1
+	var broadleaf_n := int(planted.trees.get("urban_tree_broadleaf", 0))
+	_check(swapped_b == 2, "Downtown has exact 2 swapped veg_tree_b in planters (%d)" % swapped_b)
+	_check(broadleaf_n + swapped_b >= total, "Downtown leafy trees (%d broadleaf + %d veg_tree_b) >= %d planters" % [broadleaf_n, swapped_b, total])
 	print("%s street_tree_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
 			"%d checks (%d trees, %d on the avenue east side)" % [_checks, total, avenue_east] if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)

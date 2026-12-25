@@ -501,6 +501,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 		var lamp_rng := RandomNumberGenerator.new()
 		lamp_rng.seed = chunk.district_seed + 4099
 		chunk.street_tree_spots.clear()
+		chunk.downtown_veg_tree_spots.clear()
 		while t_pos < max_t:
 			for dir_s: float in [-1.0, 1.0]:
 				for side: float in [-1.0, 1.0]:
@@ -509,15 +510,18 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 						var p_tree := Vector3(dir_s * t_pos, 0.0, side * tree_offset) if is_ew else Vector3(side * tree_offset, 0.0, dir_s * t_pos)
 						if chunk._is_prop_spot_valid(p_tree, 3.2, 1.0, chunk._exclusions, TREE_HERO_CLEAR_M):
 							chunk.street_tree_spots.append(p_tree)
+							var planter_num := chunk.street_tree_spots.size()
 							var yaw_t := lamp_rng.randf_range(0.0, TAU)
 							var sc_t := lamp_rng.randf_range(0.88, 1.18)
 							# Planter keeps its 0.55 top but reaches 0.45 m down: the deferred road carve
 							# lowers this verge by up to 0.31 m after the build, so a shallow box floated.
 							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.05, 0.0)).scaled_local(Vector3(2.0, 1.0, 2.0)), empty_mats, planter_mat, 115.0 if chunk._low_quality else 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 80.0 if chunk._low_quality else 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-							chunk._push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.32, 0.54, 0.25)).scaled_local(Vector3.ONE * 0.68), 130.0)
 							# Will, 2026-12-23: leafy trees, as Manhattan has them. The palms belong to South Beach and the Estates.
-							chunk._push_world_prop("urban_tree_broadleaf", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 280.0)
+							if planter_num == 3 or planter_num == 10:
+								chunk.downtown_veg_tree_spots.append(Vector3(p_tree.x, yaw_t, p_tree.z))
+							else:
+								chunk._push_world_prop("urban_tree_broadleaf", Transform3D(Basis(Vector3.UP, yaw_t), p_tree + Vector3(0.0, 0.48, 0.0)).scaled_local(Vector3.ONE * sc_t), 280.0)
 							if t_idx % 2 == 1 and not (t_idx == 1 and is_ew):
 								# On the walk's paved back strip (10.05-11.10), seat toward the road. They used to
 								# stand at lateral 12.65 on bare ground, floating 0.3-0.5 m at the slab's height.

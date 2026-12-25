@@ -1,8 +1,11 @@
 extends Node3D
-## Headless audit for Step 2 (Vegetation & Landscapes, Highlands pilot).
+## Headless audit for Step 2 (Vegetation & Landscapes, pilot + full-island biomes).
 ## Task 1: RANGE (no decorator instance hidden at its own position on High or Low).
-## Task 3: MODEL & HEIGHT checks.
-## Task 4: PRESET, ROAD, GROUND, WATER, SPACING, COLLIDER, BANDS, OLD, BUDGET.
+## Task 3: MODEL (all 23 catalog meshes) & HEIGHT checks.
+## Task 4: PRESET, ROAD, GROUND, WATER, SPACING, COLLIDER, BANDS, OLD, PILOT BUDGET.
+## Task 6: SPOT_BUDGETS (7 Part A spots), Highlands clearances, decorator pine far band, legacy paths removed.
+## Task 7: Suburbs & Estates garden hedges, footpaths, building clearances, ivy wall contact.
+## Task 8: Marina plants, Harbor Industrial weeds, Downtown planters & city hedges.
 
 const NeedArt := preload("res://tests/need_art.gd")
 const CHECK_ASSETS := {
@@ -34,8 +37,21 @@ const GROUND_FLOAT_TOL_M := 0.03
 const WATER_MIN_Y := 0.85
 const MIN_TREE_SPACING_M := 2.2
 const ROAD_CLEAR_TREE_M := 6.0
+const ROAD_CLEAR_GARDEN_TREE_M := 3.2
 const ROAD_CLEAR_ROCK_M := 5.0
 const ROAD_CLEAR_PLANT_M := 2.5
+const ROAD_CLEAR_INDUSTRIAL_M := 1.5
+const SPOT_HIGH_TRIS_LIMIT := 150000
+const SPOT_LOW_TRIS_LIMIT := 75000
+const FIXED_SPOTS := [
+	["downtown", Vector2(8.0, 30.0)],
+	["midtown", Vector2(0.0, -360.0)],
+	["estates", Vector2(-560.0, -60.0)],
+	["suburbs", Vector2(640.0, -80.0)],
+	["marina", Vector2(440.0, 520.0)],
+	["harbor", Vector2(-50.0, 440.0)],
+	["highlands", Vector2(-400.0, -540.0)],
+]
 
 var _checks := 0
 var _failures := 0
@@ -279,7 +295,12 @@ func _test_pilot(world: Node3D, terrain: IslandTerrain3D) -> void:
 		_test_spacing(q, scatter.records)
 		_test_colliders(q, scatter)
 		_test_bands(q, scatter)
-		_test_budget(q, terrain, scatter)
+		_test_pilot_standalone_budget(q, world, terrain)
+		_test_spot_budgets(q, terrain, scatter)
+		if q == "high":
+			_test_task6(scatter)
+			_test_task7(world, scatter)
+			_test_task8(world, scatter)
 
 	var high_solids: Array[String] = preset_solids["high"]
 	var low_solids: Array[String] = preset_solids["low"]
@@ -296,7 +317,7 @@ func _solid_signatures(records: Array[Dictionary]) -> Array[String]:
 	for r: Dictionary in records:
 		var asset := str(r["asset"])
 		var kind := str(VegetationCatalog.ASSETS.get(asset, {}).get("kind", ""))
-		if kind != "tree" and kind != "rock":
+		if kind != "tree" and kind != "rock" and kind != "hedge":
 			continue
 		var tf := r["tf"] as Transform3D
 		out.append("%s|%.4f,%.4f,%.4f|%.4f,%.4f,%.4f|%.4f,%.4f,%.4f|%.4f,%.4f,%.4f" % [
@@ -353,12 +374,21 @@ func _test_road(q: String, records: Array[Dictionary]) -> void:
 	for r: Dictionary in records:
 		var asset := str(r["asset"])
 		var kind := str(VegetationCatalog.ASSETS[asset]["kind"])
-		var req := ROAD_CLEAR_TREE_M if kind == "tree" else (ROAD_CLEAR_ROCK_M if kind == "rock" else ROAD_CLEAR_PLANT_M)
+		var tag := str(r.get("tag", ""))
+		if kind == "hedge" or tag == "downtown_planter" or tag == "ivy":
+			continue
+		var req := ROAD_CLEAR_TREE_M
+		if kind == "tree":
+			req = ROAD_CLEAR_GARDEN_TREE_M if (tag == "suburbs" or tag == "estates") else ROAD_CLEAR_TREE_M
+		elif kind == "rock":
+			req = ROAD_CLEAR_ROCK_M
+		else:
+			req = ROAD_CLEAR_INDUSTRIAL_M if tag == "industrial" else ROAD_CLEAR_PLANT_M
 		var pos := (r["tf"] as Transform3D).origin
 		var on_road := WorldRegistry.is_point_on_road(pos, req)
 		var xz_d := _min_road_edge_dist_xz(graph, pos)
 		if (on_road or xz_d < req) and bad.size() < 5:
-			bad.append("%s %s (on_road=%s xz_edge=%.2f<%.1f)" % [asset, str(pos.snapped(Vector3.ONE * 0.1)), str(on_road), xz_d, req])
+			bad.append("%s[%s] %s (on_road=%s xz_edge=%.2f<%.1f)" % [asset, tag, str(pos.snapped(Vector3.ONE * 0.1)), str(on_road), xz_d, req])
 	print("[ROAD %s] checked=%d bad=%d" % [q, records.size(), bad.size()])
 	_check(bad.is_empty(), "ROAD %s violations: %s" % [q, "; ".join(bad)])
 
@@ -372,6 +402,9 @@ func _test_ground(q: String, world: Node3D, records: Array[Dictionary]) -> void:
 		var asset := str(r["asset"])
 		var info: Dictionary = VegetationCatalog.ASSETS[asset]
 		if str(info["kind"]) != "tree":
+			continue
+		var tag := str(r.get("tag", ""))
+		if tag == "downtown_planter":
 			continue
 		trees += 1
 		var tf := r["tf"] as Transform3D
@@ -432,17 +465,30 @@ func _shape_count(body: StaticBody3D) -> int:
 	return n
 
 
+func _box_shape_count(body: StaticBody3D) -> int:
+	if body == null:
+		return 0
+	var n := 0
+	for ch in body.get_children():
+		if ch is CollisionShape3D and (ch as CollisionShape3D).shape is BoxShape3D:
+			n += 1
+	return n
+
+
 func _test_colliders(q: String, scatter: VegetationScatter) -> void:
 	var bad: Array[String] = []
 	var total_trees := 0
 	var total_rocks := 0
+	var total_hedges := 0
 	var total_tree_shapes := 0
 	var total_rock_shapes := 0
+	var total_hedge_shapes := 0
 	for cell in scatter.get_children():
 		if not cell.name.begins_with("VegCell_"):
 			continue
 		var exp_trees := 0
 		var exp_rocks := 0
+		var exp_hedges := 0
 		for ch in cell.get_children():
 			var mmi := ch as MultiMeshInstance3D
 			if mmi != null and mmi.multimesh != null and mmi.visibility_range_begin <= 0.0:
@@ -452,20 +498,29 @@ func _test_colliders(q: String, scatter: VegetationScatter) -> void:
 					exp_trees += mmi.multimesh.instance_count
 				elif kind == "rock":
 					exp_rocks += mmi.multimesh.instance_count
-			elif ch is StaticBody3D and ch.name != "VegTrunks" and ch.name != "VegRocks":
+				elif kind == "hedge":
+					exp_hedges += mmi.multimesh.instance_count
+			elif ch is StaticBody3D and ch.name != "VegTrunks" and ch.name != "VegRocks" and ch.name != "VegHedges":
 				bad.append("%s unexpected body %s" % [cell.name, ch.name])
 		total_trees += exp_trees
 		total_rocks += exp_rocks
+		total_hedges += exp_hedges
 		var trunks := cell.get_node_or_null("VegTrunks") as StaticBody3D
 		var rocks := cell.get_node_or_null("VegRocks") as StaticBody3D
+		var hedges := cell.get_node_or_null("VegHedges") as StaticBody3D
 		var t_shapes := _shape_count(trunks)
 		var r_shapes := _shape_count(rocks)
+		var h_shapes := _shape_count(hedges)
+		var h_boxes := _box_shape_count(hedges)
 		total_tree_shapes += t_shapes
 		total_rock_shapes += r_shapes
+		total_hedge_shapes += h_boxes
 		if t_shapes != exp_trees:
 			bad.append("%s VegTrunks shapes=%d != trees=%d" % [cell.name, t_shapes, exp_trees])
 		if r_shapes != exp_rocks:
 			bad.append("%s VegRocks shapes=%d != rocks=%d" % [cell.name, r_shapes, exp_rocks])
+		if h_shapes != exp_hedges or h_boxes != exp_hedges:
+			bad.append("%s VegHedges shapes=%d boxes=%d != hedges=%d" % [cell.name, h_shapes, h_boxes, exp_hedges])
 		if trunks != null:
 			if trunks.collision_layer != PhysicsLayers.STATIC:
 				bad.append("%s VegTrunks layer=%d" % [cell.name, trunks.collision_layer])
@@ -486,19 +541,34 @@ func _test_colliders(q: String, scatter: VegetationScatter) -> void:
 			for it: Array in rocks.get_meta(&"items", []):
 				if str(VegetationCatalog.ASSETS.get(str(it[0]), {}).get("kind", "")) != "rock":
 					bad.append("%s VegRocks has non-rock %s" % [cell.name, str(it[0])])
+		if hedges != null:
+			if hedges.collision_layer != PhysicsLayers.STATIC or hedges.collision_mask != 0:
+				bad.append("%s VegHedges layer=%d mask=%d" % [cell.name, hedges.collision_layer, hedges.collision_mask])
+			if not hedges.is_in_group(&"solid_hedges"):
+				bad.append("%s VegHedges missing solid_hedges group" % cell.name)
+			if not bool(hedges.get_meta(&"veg_scatter", false)):
+				bad.append("%s VegHedges missing veg_scatter meta" % cell.name)
+			for it: Array in hedges.get_meta(&"items", []):
+				if str(VegetationCatalog.ASSETS.get(str(it[0]), {}).get("kind", "")) != "hedge":
+					bad.append("%s VegHedges has non-hedge %s" % [cell.name, str(it[0])])
 	var rec_trees := 0
 	var rec_rocks := 0
+	var rec_hedges := 0
 	for r: Dictionary in scatter.records:
 		var kind := str(VegetationCatalog.ASSETS[str(r["asset"])]["kind"])
 		if kind == "tree":
 			rec_trees += 1
 		elif kind == "rock":
 			rec_rocks += 1
+		elif kind == "hedge":
+			rec_hedges += 1
 	if total_tree_shapes != rec_trees or total_trees != rec_trees:
 		bad.append("tree totals shapes=%d mmi=%d rec=%d" % [total_tree_shapes, total_trees, rec_trees])
 	if total_rock_shapes != rec_rocks or total_rocks != rec_rocks:
 		bad.append("rock totals shapes=%d mmi=%d rec=%d" % [total_rock_shapes, total_rocks, rec_rocks])
-	print("[COLLIDER %s] trees=%d/%d rocks=%d/%d bad=%d" % [q, total_tree_shapes, rec_trees, total_rock_shapes, rec_rocks, bad.size()])
+	if total_hedge_shapes != rec_hedges or total_hedges != rec_hedges:
+		bad.append("hedge totals shapes=%d mmi=%d rec=%d" % [total_hedge_shapes, total_hedges, rec_hedges])
+	print("[COLLIDER %s] trees=%d/%d rocks=%d/%d hedges=%d/%d bad=%d" % [q, total_tree_shapes, rec_trees, total_rock_shapes, rec_rocks, total_hedge_shapes, rec_hedges, bad.size()])
 	_check(bad.is_empty(), "COLLIDER %s errors: %s" % [q, "; ".join(bad.slice(0, 6))])
 
 
@@ -571,19 +641,17 @@ func _test_old(world: Node3D) -> void:
 				var wpos := body.global_transform * (it[1] as Transform3D).origin
 				if VegetationBiomes.covers(wpos.x, wpos.z) and bad.size() < 5:
 					bad.append("%s/%s %s %s" % [root.name, body.name, str(it[0]), str(wpos.snapped(Vector3.ONE * 0.1))])
-	print("[OLD] legacy_in_pilot=%d" % bad.size())
-	_check(bad.is_empty(), "OLD legacy plants/boulders remain inside PILOT: %s" % "; ".join(bad))
+	print("[OLD] legacy_in_highlands_disc=%d" % bad.size())
+	_check(bad.is_empty(), "OLD legacy plants/boulders remain inside Highlands disc: %s" % "; ".join(bad))
 
 
-func _test_budget(q: String, terrain: IslandTerrain3D, scatter: VegetationScatter) -> void:
-	var center := Vector3(PILOT_CENTER_XZ.x, terrain.sample_mesh_height(PILOT_CENTER_XZ.x, PILOT_CENTER_XZ.y), PILOT_CENTER_XZ.y)
+func _measure_in_range(q: String, scatter: VegetationScatter, center: Vector3) -> Dictionary:
 	var tris := 0
 	var draws := 0
-	var mesh_instances := scatter.find_children("*", "MeshInstance3D", true, false).size()
-	var cells := 0
-	var breakdown: Array[String] = []
 	var band_draws := {"near": 0, "mid": 0, "far": 0}
 	var band_tris := {"near": 0, "mid": 0, "far": 0}
+	var breakdown: Array[String] = []
+	var cells := 0
 	for cell in scatter.get_children():
 		if not cell.name.begins_with("VegCell_"):
 			continue
@@ -612,17 +680,318 @@ func _test_budget(q: String, terrain: IslandTerrain3D, scatter: VegetationScatte
 			c_mmi += 1
 			c_draws += m_draws
 			c_tris += m_tris
-		breakdown.append("%s(mmi=%d,d=%d,t=%d)" % [cell.name, c_mmi, c_draws, c_tris])
+		if c_mmi > 0:
+			breakdown.append("%s(mmi=%d,d=%d,t=%d)" % [cell.name, c_mmi, c_draws, c_tris])
+	return {
+		"tris": tris,
+		"draws": draws,
+		"cells": cells,
+		"band_draws": band_draws,
+		"band_tris": band_tris,
+		"breakdown": breakdown,
+	}
+
+
+func _test_pilot_standalone_budget(q: String, world: Node3D, terrain: IslandTerrain3D) -> void:
+	var tmp := VegetationScatter.new()
+	tmp.name = "_VegPilotTmp"
+	world.add_child(tmp)
+	VegetationBiomes.build_highlands(tmp, terrain, VegetationBiomes.PILOT)
+	tmp.commit(q)
+	var center := Vector3(PILOT_CENTER_XZ.x, terrain.sample_mesh_height(PILOT_CENTER_XZ.x, PILOT_CENTER_XZ.y), PILOT_CENTER_XZ.y)
+	var mesh_instances := tmp.find_children("*", "MeshInstance3D", true, false).size()
+	var m := _measure_in_range(q, tmp, center)
+	var tris := int(m["tris"])
+	var draws := int(m["draws"])
+	var bd: Dictionary = m["band_draws"]
+	var bt: Dictionary = m["band_tris"]
+	var breakdown: Array[String] = m["breakdown"]
 	var tris_limit := HIGH_TRIS_LIMIT if q == "high" else LOW_TRIS_LIMIT
 	var draws_limit := HIGH_DRAWS_LIMIT if q == "high" else LOW_DRAWS_LIMIT
 	print("[BUDGET %s] tris=%d/%d draws=%d/%d mesh_instances=%d cells=%d bands=[near:d=%d/t=%d, mid:d=%d/t=%d, far:d=%d/t=%d] cells=[%s]" % [
-		q, tris, tris_limit, draws, draws_limit, mesh_instances, cells,
-		int(band_draws["near"]), int(band_tris["near"]),
-		int(band_draws["mid"]), int(band_tris["mid"]),
-		int(band_draws["far"]), int(band_tris["far"]),
+		q, tris, tris_limit, draws, draws_limit, mesh_instances, int(m["cells"]),
+		int(bd["near"]), int(bt["near"]),
+		int(bd["mid"]), int(bt["mid"]),
+		int(bd["far"]), int(bt["far"]),
 		", ".join(breakdown),
 	])
-	_check(mesh_instances == 0, "BUDGET %s found %d MeshInstance3D nodes under _Vegetation" % [q, mesh_instances])
+	_check(mesh_instances == 0, "BUDGET %s found %d MeshInstance3D nodes under pilot scatter" % [q, mesh_instances])
 	_check(tris <= tris_limit, "BUDGET %s tris=%d exceeds %d" % [q, tris, tris_limit])
 	_check(draws <= draws_limit, "BUDGET %s draws=%d exceeds %d" % [q, draws, draws_limit])
+	tmp.clear()
+	world.remove_child(tmp)
+	tmp.free()
+
+
+func _test_spot_budgets(q: String, terrain: IslandTerrain3D, scatter: VegetationScatter) -> void:
+	var mesh_instances := scatter.find_children("*", "MeshInstance3D", true, false).size()
+	_check(mesh_instances == 0, "SPOT_BUDGETS %s found %d MeshInstance3D nodes under _Vegetation" % [q, mesh_instances])
+	var limit := SPOT_HIGH_TRIS_LIMIT if q == "high" else SPOT_LOW_TRIS_LIMIT
+	var parts: Array[String] = []
+	var bad: Array[String] = []
+	for spot_var: Variant in FIXED_SPOTS:
+		var spot: Array = spot_var as Array
+		var sname := str(spot[0])
+		var xz: Vector2 = spot[1]
+		var center := Vector3(xz.x, terrain.sample_mesh_height(xz.x, xz.y), xz.y)
+		var m := _measure_in_range(q, scatter, center)
+		var tris := int(m["tris"])
+		var draws := int(m["draws"])
+		parts.append("%s(t=%d,d=%d)" % [sname, tris, draws])
+		if tris > limit:
+			bad.append("%s tris=%d > %d" % [sname, tris, limit])
+	print("[SPOT_BUDGETS %s] limit=%d %s" % [q, limit, " ".join(parts)])
+	_check(bad.is_empty(), "SPOT_BUDGETS %s exceeded: %s" % [q, "; ".join(bad)])
+
+
+func _test_task6(scatter: VegetationScatter) -> void:
+	var zones := [
+		["lookout", VegetationBiomes.HIGHLANDS_CENTER, VegetationBiomes.HIGHLANDS_LOOKOUT_R],
+		["house", VegetationBiomes.HIGHLANDS_HOUSE_XZ, 10.0],
+		["barn", VegetationBiomes.HIGHLANDS_BARN_XZ, 13.0],
+		["cabin", VegetationBiomes.HIGHLANDS_CABIN_XZ, 9.5],
+	]
+	var bad_clear: Array[String] = []
+	for r: Dictionary in scatter.records:
+		if str(r.get("tag", "")) != "highlands":
+			continue
+		var pos := (r["tf"] as Transform3D).origin
+		var p2 := Vector2(pos.x, pos.z)
+		for z_var: Variant in zones:
+			var zdef: Array = z_var as Array
+			var zname := str(zdef[0])
+			var zc: Vector2 = zdef[1]
+			var zr := float(zdef[2])
+			var d := p2.distance_to(zc)
+			if d < zr and bad_clear.size() < 5:
+				bad_clear.append("%s in %s (d=%.1f<%.1f)" % [str(r["asset"]), zname, d, zr])
+	print("[TASK6 CLEAR] bad=%d" % bad_clear.size())
+	_check(bad_clear.is_empty(), "TASK6 Highlands clearances violated: %s" % "; ".join(bad_clear))
+
+	var ext_pines := 0
+	for dr: Dictionary in _high_decorator_records:
+		if str(dr["asset"]) != "alpine_pine_tree":
+			continue
+		var dpos := dr["pos"] as Vector3
+		if not VegetationBiomes.covers(dpos.x, dpos.z):
+			ext_pines += 1
+	var pine_has_far := false
+	for sm: Dictionary in WorldPropAssets.get_submeshes("alpine_pine_tree"):
+		if sm.get("far_mesh", null) != null:
+			pine_has_far = true
+			break
+	print("[TASK6 PINE_FAR] ext_pines=%d far_mesh=%s" % [ext_pines, str(pine_has_far)])
+	_check(ext_pines > 0, "TASK6 expected decorator alpine_pine_tree records outside Highlands disc")
+	_check(pine_has_far, "TASK6 decorator alpine_pine_tree missing far band (far_mesh == null)")
+
+	var dc_src := FileAccess.get_file_as_string("res://core/world/district_chunk_3d.gd")
+	_check(not dc_src.is_empty(), "TASK6 failed to read res://core/world/district_chunk_3d.gd")
+	_check(not ("env_stylized_stones" in dc_src), "TASK6 district_chunk_3d.gd still references env_stylized_stones")
+	_check(not ("env_grass_cluster" in dc_src), "TASK6 district_chunk_3d.gd still references env_grass_cluster")
+
+
+func _find_district_by_style(world: Node3D, style: String) -> DistrictChunk3D:
+	for ch in world.find_children("*", "DistrictChunk3D", true, false):
+		var dc := ch as DistrictChunk3D
+		if dc != null and dc.architectural_style == style:
+			return dc
+	return null
+
+
+func _min_footpath_dist_xz(footpaths: Array[PackedVector3Array], world_pos: Vector3) -> float:
+	var p2 := Vector2(world_pos.x, world_pos.z)
+	var best := INF
+	for pts: PackedVector3Array in footpaths:
+		for i in range(pts.size() - 1):
+			var a := Vector2(pts[i].x, pts[i].z)
+			var b := Vector2(pts[i + 1].x, pts[i + 1].z)
+			var q := Geometry2D.get_closest_point_to_segment(p2, a, b)
+			best = minf(best, p2.distance_to(q))
+	return best
+
+
+func _dist_to_rect_xz(lp: Vector2, rect: Rect2) -> float:
+	if rect.has_point(lp):
+		return 0.0
+	var cx := clampf(lp.x, rect.position.x, rect.end.x)
+	var cz := clampf(lp.y, rect.position.y, rect.end.y)
+	return lp.distance_to(Vector2(cx, cz))
+
+
+func _test_task7(world: Node3D, scatter: VegetationScatter) -> void:
+	var suburbs_dc := _find_district_by_style(world, "suburbs")
+	var estates_dc := _find_district_by_style(world, "estates")
+	_check(suburbs_dc != null and estates_dc != null, "TASK7 missing suburbs or estates DistrictChunk3D")
+	if suburbs_dc == null or estates_dc == null:
+		return
+
+	var suburbs_sides := 0
+	var estates_sides := 0
+	var bad_gaps: Array[String] = []
+	for hs: Dictionary in scatter.hedge_sides:
+		var dname := str(hs.get("district", ""))
+		if dname == "suburbs" or dname.begins_with("suburbs_"):
+			suburbs_sides += 1
+		elif dname == "estates" or dname.begins_with("estates_"):
+			estates_sides += 1
+		var a := hs["a"] as Vector3
+		var b := hs["b"] as Vector3
+		var centers: PackedVector3Array = hs["centers"]
+		var seg_len := float(hs.get("seg_len", 2.0))
+		var ab2 := Vector2(b.x - a.x, b.z - a.z)
+		var side_len := ab2.length()
+		if side_len <= 0.001 or centers.is_empty():
+			if bad_gaps.size() < 5:
+				bad_gaps.append("%s lot=%d degenerate side" % [dname, int(hs.get("lot_idx", -1))])
+			continue
+		var dir2 := ab2 / side_len
+		var mid_t := side_len * 0.5
+		var left_max := -INF
+		var right_min := INF
+		for c: Vector3 in centers:
+			var t := Vector2(c.x - a.x, c.z - a.z).dot(dir2)
+			if t < mid_t:
+				left_max = maxf(left_max, t + seg_len * 0.5)
+			else:
+				right_min = minf(right_min, t - seg_len * 0.5)
+		var gap := right_min - left_max
+		if not is_finite(left_max) or not is_finite(right_min) or gap < 3.0:
+			if bad_gaps.size() < 5:
+				bad_gaps.append("%s lot=%d gap=%.2f<3.0" % [dname, int(hs.get("lot_idx", -1)), gap])
+	_check(suburbs_sides > 0 and estates_sides > 0, "TASK7 hedge_sides empty (suburbs=%d estates=%d)" % [suburbs_sides, estates_sides])
+	_check(bad_gaps.is_empty(), "TASK7 hedge gap < 3.0 m: %s" % "; ".join(bad_gaps))
+
+	var bad_fp: Array[String] = []
+	var bad_bldg: Array[String] = []
+	var bad_tree_wall: Array[String] = []
+	var bad_ivy: Array[String] = []
+	var ivy_count := 0
+	var space := world.get_world_3d().direct_space_state
+
+	for r: Dictionary in scatter.records:
+		var tag := str(r.get("tag", ""))
+		var asset := str(r["asset"])
+		var kind := str(VegetationCatalog.ASSETS[asset]["kind"])
+		var tf := r["tf"] as Transform3D
+		var pos := tf.origin
+		if tag == "suburbs" or tag == "estates":
+			var dc := suburbs_dc if tag == "suburbs" else estates_dc
+			var lp3 := dc.to_local(pos)
+			var lp := Vector2(lp3.x, lp3.z)
+			if kind == "hedge":
+				var fp_d := _min_footpath_dist_xz(dc.footpaths, pos)
+				if fp_d < 1.5 and bad_fp.size() < 5:
+					bad_fp.append("%s fp_d=%.2f<1.5" % [tag, fp_d])
+			for rect: Rect2 in dc.building_rects:
+				if rect.has_point(lp) and bad_bldg.size() < 5:
+					bad_bldg.append("%s/%s inside rect at %s" % [tag, asset, str(lp.snapped(Vector2.ONE * 0.1))])
+				if kind == "tree":
+					var wd := _dist_to_rect_xz(lp, rect)
+					if wd < 4.0 and bad_tree_wall.size() < 5:
+						bad_tree_wall.append("%s/%s wall_d=%.2f<4.0" % [tag, asset, wd])
+		elif tag == "ivy":
+			ivy_count += 1
+			var fwd := tf.basis.z.normalized()
+			var mid := pos + Vector3(0.0, 1.2, 0.0)
+			var q := PhysicsRayQueryParameters3D.create(mid + fwd * 0.25, mid - fwd * 0.25, PhysicsLayers.STATIC)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				if bad_ivy.size() < 5:
+					bad_ivy.append("miss at %s" % str(pos.snapped(Vector3.ONE * 0.1)))
+			else:
+				var hit_d := (hit["position"] as Vector3).distance_to(mid)
+				if hit_d > 0.05 and bad_ivy.size() < 5:
+					bad_ivy.append("dist=%.3f>0.05 at %s" % [hit_d, str(pos.snapped(Vector3.ONE * 0.1))])
+
+	print("[TASK7] sides=%d/%d ivy=%d bad_gaps=%d bad_fp=%d bad_bldg=%d bad_tree=%d bad_ivy=%d" % [
+		suburbs_sides, estates_sides, ivy_count,
+		bad_gaps.size(), bad_fp.size(), bad_bldg.size(), bad_tree_wall.size(), bad_ivy.size(),
+	])
+	_check(bad_fp.is_empty(), "TASK7 garden hedge < 1.5 m from footpath: %s" % "; ".join(bad_fp))
+	_check(bad_bldg.is_empty(), "TASK7 garden item inside building_rects: %s" % "; ".join(bad_bldg))
+	_check(bad_tree_wall.is_empty(), "TASK7 garden tree < 4.0 m from wall: %s" % "; ".join(bad_tree_wall))
+	_check(ivy_count > 0, "TASK7 expected ivy panels > 0")
+	_check(bad_ivy.is_empty(), "TASK7 ivy wall hits > 0.05 m: %s" % "; ".join(bad_ivy))
+
+
+func _test_task8(world: Node3D, scatter: VegetationScatter) -> void:
+	var marina_dc := _find_district_by_style(world, "marina")
+	var ind_dc := _find_district_by_style(world, "industrial")
+	var dt_dc := _find_district_by_style(world, "downtown")
+	_check(marina_dc != null and ind_dc != null and dt_dc != null, "TASK8 missing marina/industrial/downtown DistrictChunk3D")
+	if marina_dc == null or ind_dc == null or dt_dc == null:
+		return
+
+	var graph := WorldRegistry.road_graph as RoadGraph
+	var marina_plants := 0
+	var bad_marina: Array[String] = []
+	var ind_weeds := 0
+	var ind_trees := 0
+	var bad_ind: Array[String] = []
+	var dt_veg_b := 0
+	var dt_hedges := 0
+	var city_hedges := 0
+
+	for r: Dictionary in scatter.records:
+		var tag := str(r.get("tag", ""))
+		var asset := str(r["asset"])
+		var kind := str(VegetationCatalog.ASSETS[asset]["kind"])
+		var pos := (r["tf"] as Transform3D).origin
+		match tag:
+			"marina":
+				if kind == "plant":
+					marina_plants += 1
+					if pos.y < WATER_MIN_Y and bad_marina.size() < 5:
+						bad_marina.append("%s y=%.2f<%.2f" % [asset, pos.y, WATER_MIN_Y])
+					var m_rd := _min_road_edge_dist_xz(graph, pos)
+					if (m_rd < 2.5 or WorldRegistry.is_point_on_road(pos, 2.5)) and bad_marina.size() < 5:
+						bad_marina.append("%s road=%.2f<2.5" % [asset, m_rd])
+					var m_fd := _min_footpath_dist_xz(marina_dc.footpaths, pos)
+					if m_fd < 2.5 and bad_marina.size() < 5:
+						bad_marina.append("%s fp=%.2f<2.5" % [asset, m_fd])
+			"industrial":
+				if kind == "tree":
+					ind_trees += 1
+				elif kind == "plant":
+					ind_weeds += 1
+					var lp3 := ind_dc.to_local(pos)
+					var lp := Vector2(lp3.x, lp3.z)
+					var best_w := INF
+					for rect: Rect2 in ind_dc.building_rects:
+						best_w = minf(best_w, _dist_to_rect_xz(lp, rect))
+					if (best_w < 0.30 or best_w > 0.60) and bad_ind.size() < 5:
+						bad_ind.append("%s wall=%.2f not in [0.3,0.6]" % [asset, best_w])
+					var i_rd := _min_road_edge_dist_xz(graph, pos)
+					if (i_rd < 1.5 or WorldRegistry.is_point_on_road(pos, 1.5)) and bad_ind.size() < 5:
+						bad_ind.append("%s road=%.2f<1.5" % [asset, i_rd])
+					var p2 := Vector2(pos.x, pos.z)
+					for qs: Dictionary in ind_dc.quay_spots:
+						var qp := qs.get("pos", Vector3.ZERO) as Vector3
+						var qe := qs.get("edge", Vector3.ZERO) as Vector3
+						var qd := minf(p2.distance_to(Vector2(qp.x, qp.z)), p2.distance_to(Vector2(qe.x, qe.z)))
+						if qd < 5.0 and bad_ind.size() < 5:
+							bad_ind.append("%s quay=%.2f<5.0" % [asset, qd])
+							break
+			"downtown_planter":
+				if asset == "veg_tree_b":
+					dt_veg_b += 1
+				elif asset == "veg_hedge_2m":
+					dt_hedges += 1
+			"city_hedge":
+				if asset == "veg_hedge_2m":
+					city_hedges += 1
+
+	print("[TASK8] marina=%d(bad=%d) ind_weeds=%d(trees=%d,bad=%d) dt_planters=%d dt_veg_b=%d dt_hedges=%d city_hedges=%d" % [
+		marina_plants, bad_marina.size(), ind_weeds, ind_trees, bad_ind.size(),
+		dt_dc.street_tree_spots.size(), dt_veg_b, dt_hedges, city_hedges,
+	])
+	_check(marina_plants >= 80, "TASK8 marina plants=%d < 80" % marina_plants)
+	_check(bad_marina.is_empty(), "TASK8 marina violations: %s" % "; ".join(bad_marina))
+	_check(ind_weeds >= 80, "TASK8 industrial weeds=%d < 80" % ind_weeds)
+	_check(ind_trees == 0, "TASK8 industrial trees=%d != 0" % ind_trees)
+	_check(bad_ind.is_empty(), "TASK8 industrial violations: %s" % "; ".join(bad_ind))
+	_check(dt_dc.street_tree_spots.size() == 23, "TASK8 Downtown planter count=%d != 23" % dt_dc.street_tree_spots.size())
+	_check(dt_veg_b == 2, "TASK8 Downtown planter veg_tree_b=%d != 2" % dt_veg_b)
+	_check(dt_hedges == dt_dc.street_tree_spots.size(), "TASK8 Downtown planter hedges=%d != planters %d" % [dt_hedges, dt_dc.street_tree_spots.size()])
+	_check(city_hedges > 0, "TASK8 expected Midtown/Neon/Civic city_hedge records > 0")
 

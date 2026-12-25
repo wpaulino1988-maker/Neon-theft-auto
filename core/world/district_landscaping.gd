@@ -36,13 +36,17 @@ static func build_urban_greenery(chunk: DistrictChunk3D, rng: RandomNumberGenera
 		elif chunk.architectural_style == "estates" and rng.randf() < 0.35:
 			asset = "palm_tree_tall"
 		chunk._push_world_prop(asset, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.12, tz)).scaled_local(Vector3.ONE * rng.randf_range(0.88, 1.24)), 280.0)
+		chunk.urban_tree_spots.append(Vector3(tx, ty - 0.12, tz))
 		if rng.randf() < 0.55:
 			var bx := tx + rng.randf_range(-2.8, 2.8)
 			var bz := tz + rng.randf_range(-2.8, 2.8)
 			var bp := Vector3(bx, 0.0, bz)
 			if chunk._is_clear_of_district_lanes(bp, 2.5) and chunk._is_prop_spot_valid(bp, 2.5, 1.0, exclusions, 22.0):
 				var by := chunk._sample_local_terrain_y(bx, bz)
-				chunk._push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.06, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.15)), 130.0)
+				var bush_yaw := rng.randf_range(0.0, TAU)
+				var bush_sc := rng.randf_range(0.75, 1.15)
+				if not (chunk.architectural_style in ["midtown", "neon", "civic", "suburbs", "estates"]):
+					chunk._push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, bush_yaw), Vector3(bx, by - 0.06, bz)).scaled_local(Vector3.ONE * bush_sc), 130.0)
 		placed_trees += 1
 
 
@@ -80,16 +84,18 @@ static func build_marina_landscaping(chunk: DistrictChunk3D, rng: RandomNumberGe
 					var bz := lz + rng.randf_range(-3.2, 3.2)
 					var bp := Vector3(bx, 0.0, bz)
 					if absf(bx) >= 14.8 and absf(bz) >= 14.8 and chunk._is_prop_spot_valid(bp, 2.5, 0.65, exclusions):
-						var by := chunk._sample_local_terrain_y(bx, bz)
-						chunk._push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.75, 1.25)), 140.0)
+						var _by := chunk._sample_local_terrain_y(bx, bz)
+						var _bush_yaw := rng.randf_range(0.0, TAU)
+						var _bush_sc := rng.randf_range(0.75, 1.25)
 				var tuft_n := 2 + (rng.randi() % 2)
 				for _gi in tuft_n:
 					var gx := lx + rng.randf_range(-4.5, 4.5)
 					var gz := lz + rng.randf_range(-4.5, 4.5)
 					var gp := Vector3(gx, 0.0, gz)
 					if absf(gx) >= 14.2 and absf(gz) >= 14.2 and chunk._is_prop_spot_valid(gp, 2.5, 0.55, exclusions):
-						var gy := chunk._sample_local_terrain_y(gx, gz)
-						chunk._push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.55)), 110.0)
+						var _gy := chunk._sample_local_terrain_y(gx, gz)
+						var _tuft_yaw := rng.randf_range(0.0, TAU)
+						var _tuft_sc := rng.randf_range(1.0, 1.55)
 			# Corner boardwalk apron bollard lamps and bench (strictly clear of roads)
 			var apron_pos := Vector3(qx * 16.5, 0.0, qz * 16.5)
 			if chunk._is_prop_spot_valid(apron_pos, 2.6, 0.65, exclusions):
@@ -122,8 +128,9 @@ static func build_marina_landscaping(chunk: DistrictChunk3D, rng: RandomNumberGe
 				break
 		if bad:
 			continue
-		var gy := chunk._sample_local_terrain_y(gx, gz)
-		chunk._push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.05, 1.65)), 110.0)
+		var _gy := chunk._sample_local_terrain_y(gx, gz)
+		var _tuft_yaw := rng.randf_range(0.0, TAU)
+		var _tuft_sc := rng.randf_range(1.05, 1.65)
 		placed_grass += 1
 
 	var placed_bush := 0
@@ -144,8 +151,9 @@ static func build_marina_landscaping(chunk: DistrictChunk3D, rng: RandomNumberGe
 				break
 		if bad:
 			continue
-		var by := chunk._sample_local_terrain_y(bx, bz)
-		chunk._push_world_prop("coastal_bush", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.08, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.85, 1.35)), 140.0)
+		var _by := chunk._sample_local_terrain_y(bx, bz)
+		var _bush_yaw := rng.randf_range(0.0, TAU)
+		var _bush_sc := rng.randf_range(0.85, 1.35)
 		placed_bush += 1
 
 	var placed_rocks := 0

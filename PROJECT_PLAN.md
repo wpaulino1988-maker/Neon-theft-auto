@@ -14,12 +14,12 @@ Use the PC library at `C:\Users\wpaul\Desktop\Raw Game 3D models` and the local 
 
 Shelters, signs, benches, bins, meters, bollards, ATMs, post boxes, drains, manholes, dumpsters and worksites on every Downtown block, from `core/world/downtown_layout_north.gd` and `downtown_layout_south.gd` through `downtown_block_dresser.gd`. Test: `street_furniture_audit`. Parked cars stand in painted bays with meters (not on Low).
 
-### 2. Vegetation and landscapes — next
+### 2. Vegetation and landscapes — built locally on PC, awaiting Will's look
 
 Detailed plan: [2026-12-22-vegetation.md](docs/superpowers/plans/2026-12-22-vegetation.md). It rejects some of the kits named below after inspection; where they differ, the detailed plan counts.
 
-- [ ] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas.
-- [ ] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions.
+- [x] Separate the plants kit, grass chunks and tree collection. Use trimmed planting downtown, gardens and hedges in the suburbs, irregular woodland and exposed rocks in the Highlands, coastal planting at the marina and sparse weeds in industrial areas. *(Built locally on PC with 23 atlas-shared GLBs across all biome tasks 6–8, awaiting Will's look; `env_plants_kit`, `env_stylized_stones` and `env_grass_cluster` replaced/rejected per the detailed plan.)*
+- [x] Inspect snow rock and mountain meshes for reusable rock materials and distant silhouettes. Simplify dense geometry before placement. Check terrain contact, wind, shadow cost and view-distance transitions. *(Built locally on PC: 3 watertight skirted rock variants using `cliff_rock` material, spiral 3D pine with mid/far bands, terrain-ray grounding and `vegetation_audit` checks; awaiting Will's look.)*
 
 ### 3. Rural buildings and neighborhoods
 

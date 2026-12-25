@@ -35,6 +35,7 @@ Use a fresh output folder for each run. The wrapper launches the main game in a 
 ```powershell
 .\tools\look_review.cmd -Quality medium
 .\tools\look_review.cmd -Quality ultra_high
+.\tools\look_review.cmd -Set pilot
 .\tools\fps_gate.cmd -Quality ultra_high -Res 1920x1080 -Police chase
 ```
 
@@ -98,6 +99,7 @@ Look up IDs or patterns before reading targeted source ranges. Other domains are
 | `install_textures.cmd` and its Python helper | Intentional texture installation |
 | `install_weather_audio.py` and `install_world_audio.py` | Intentional audio setup |
 | `sync_lib.cmd` | Separate model-library intake that can change tracked metadata |
+| `tools/blender/build_vegetation_pilot.py` | Builds the 23 Step 2 vegetation/rock/hedge/ivy/weed GLBs in `assets/props_world/` and the shared 2048 `assets/textures/foliage/veg_atlas.png` in headless Blender 5.3 (`--force --preview <dir>`). Run `.\tools\look_review.cmd -Set pilot` to capture 8 pilot views (`pilot_walk`, `pilot_chase` across midday/dusk/night/rain) |
 | `sync_assets.cmd` | Missing binary files between this checkout and Drive |
 
 ## Asset and repository recovery

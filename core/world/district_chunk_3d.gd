@@ -33,6 +33,10 @@ var footpaths: Array[PackedVector3Array] = []
 var building_rects: Array[Rect2] = []
 ## Street tree planters placed by the last build (chunk-local), for tests/street_tree_audit.
 var street_tree_spots: Array[Vector3] = []
+## Urban trees placed by DistrictLandscaping (chunk-local), for VegetationBiomes.
+var urban_tree_spots: Array[Vector3] = []
+## Downtown planter slots swapped to veg_tree_b (x, yaw, z; chunk-local).
+var downtown_veg_tree_spots: Array[Vector3] = []
 ## Harbor quay walk pieces (world space): {"pos": centre of the walk, "edge": the spot by the
 ## water, "face": direction toward the water}. StaffManager posts dock workers and fishermen here.
 var quay_spots: Array[Dictionary] = []
@@ -147,6 +151,8 @@ func rebuild() -> void:
 	_props_built = false
 	_props_colliders.clear()
 	_props_knockables.clear()
+	urban_tree_spots.clear()
+	downtown_veg_tree_spots.clear()
 	_stream_accum = 1.5
 	_batch.reset()
 	StreetLampRegistry.clear(self)  # even if _batch was swapped, old lenses must not pile up
@@ -683,27 +689,21 @@ func _spawn_dynamic_kits(exclusions: Array[Vector3]) -> void:
 		"airfield":
 			# Extract one diner at real scale instead of displaying an entire 11 cm tall sample kit.
 			_spawn_streamed_glb_prop("res://assets/buildings/building_rural_set.glb", Vector3(100.0, _sample_local_terrain_y(100.0, 130.0), 130.0), Vector3(14.0, 4.6, 7.0), 0.4, exclusions, "Rural_Diner_1_")
-			_spawn_streamed_glb_prop("res://assets/props_env/env_stylized_stones.glb", Vector3(-145.0, 0.0, 120.0), Vector3(3.04, 1.66, 10.07), 1.1, exclusions)
 		"highlands":
 			var h_kits := [
 				["res://assets/buildings/building_old_house.glb", Vector3(72.0, 0.0, 96.0), Vector3(7.22, 4.42, 6.83), 1.2],
-				["res://assets/props_env/env_stylized_stones.glb", Vector3(58.0, 0.0, -45.0), Vector3(3.04, 1.66, 10.07), 0.8],
 			]
 			for k: Array in h_kits:
 				var p: Vector3 = k[1]
 				p.y = _sample_local_terrain_y(p.x, p.z)
 				_spawn_streamed_glb_prop(str(k[0]), p, k[2] as Vector3, float(k[3]), exclusions)
 		"suburbs":
-			_spawn_streamed_glb_prop("res://assets/props_env/env_stylized_stones.glb", Vector3(-95.0, 0.0, -105.0), Vector3(3.04, 1.66, 10.07), 0.7, exclusions)
-			_spawn_visual_glb_prop("res://assets/props_env/env_grass_cluster.glb", Vector3(86.0, 0.0, -82.0), 1.1, 180.0, exclusions)
 			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, 20.0), -0.08, exclusions)
 		"estates":
-			_spawn_visual_glb_prop("res://assets/props_env/env_grass_cluster.glb", Vector3(-88.0, 0.0, 84.0), 0.4, 180.0, exclusions)
 			_spawn_parked_bike("motorcycle_sport", Vector3(8.4, 0.15, 22.0), 0.08, exclusions)
 		"marina":
 			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, -22.0), 0.10, exclusions)
 			_spawn_parked_bike("motorcycle_sport", Vector3(-8.4, 0.15, -20.0), PI - 0.12, exclusions)
-			_spawn_visual_glb_prop("res://assets/props_env/env_grass_cluster.glb", Vector3(96.0, 0.0, 88.0), 0.5, 180.0, exclusions)
 			var boat_holder := Node3D.new()
 			boat_holder.name = "MooredRowboat"
 			boat_holder.position = Vector3(132.0, -0.35, 130.0)
