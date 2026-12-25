@@ -36,6 +36,12 @@ const DEMO_LIGHT := [
 	["end", 18.3, "clear", 0.0],
 	["sunset_haze", 17.9, "sunset_haze", 0.0],
 ]
+## LOOK_SET=pilot: Highlands woodland pilot (Rect2(-460, -600, 120, 120)) looking across the
+## clearing, road cutting, and eastern rock bank. Eye and target heights are metres above ground.
+const PILOT_VIEWS := [
+	["pilot_walk", Vector3(-405.0, 1.75, -548.0), Vector3(-372.0, 1.2, -508.0), 58.0],
+	["pilot_chase", Vector3(-400.0, 22.0, -588.0), Vector3(-400.0, 1.0, -518.0), 60.0],
+]
 var results: Array[Dictionary] = []
 var failed := false
 
@@ -60,26 +66,31 @@ func _ready() -> void:
 	var lamps := world.find_children("*", "WorldBiomeDecorator", true, false)
 	var cam := Camera3D.new()
 	add_child(cam)
-	var demo_set := OS.get_environment("LOOK_SET") == "demo"
-	var views: Array = DEMO_VIEWS if demo_set else VIEWS
+	var look_set := OS.get_environment("LOOK_SET")
+	var demo_set := look_set == "demo"
+	var pilot_set := look_set == "pilot"
+	var views: Array = DEMO_VIEWS if demo_set else (PILOT_VIEWS if pilot_set else VIEWS)
 	var lights: Array = DEMO_LIGHT if demo_set else LIGHT
 	var sheet := Image.create_empty(4 * 448, views.size() * 252, false, Image.FORMAT_RGB8)
 	for row in views.size():
 		var view: Array = (views[row] as Array).duplicate()
 		var eye: Vector3 = view[1]
 		# Stream distant districts around the viewpoint before holding the simulation still.
-		if (row >= 4 and not demo_set) or (demo_set and Vector2(eye.x, eye.z).length() > 60.0):
+		if (row >= 4 and not demo_set and not pilot_set) or ((demo_set or pilot_set) and Vector2(eye.x, eye.z).length() > 60.0):
 			world.process_mode = Node.PROCESS_MODE_INHERIT
 			GameSession.player.global_position = WorldRegistry.find_safe_ground_point(Vector2(eye.x, eye.z)) + Vector3.UP * 0.2
 			for frame in 30:
 				await get_tree().physics_frame
-		if demo_set: # heights above the ground (or the sea) under the eye and the target
+		if demo_set or pilot_set: # heights above the ground (or the sea) under the eye and the target
 			var tgt: Vector3 = view[2]
-			eye.y += maxf(WorldRegistry.get_terrain_height(eye.x, eye.z), 0.0)
-			tgt.y += maxf(WorldRegistry.get_terrain_height(tgt.x, tgt.z), 0.0)
+			var terrain := WorldRegistry.terrain_node as IslandTerrain3D if pilot_set else null
+			eye.y += terrain.sample_mesh_height(eye.x, eye.z) if terrain != null else maxf(WorldRegistry.get_terrain_height(eye.x, eye.z), 0.0)
+			tgt.y += terrain.sample_mesh_height(tgt.x, tgt.z) if terrain != null else maxf(WorldRegistry.get_terrain_height(tgt.x, tgt.z), 0.0)
 			view[1] = eye
 			view[2] = tgt
 		world.process_mode = Node.PROCESS_MODE_DISABLED
+		if pilot_set and is_instance_valid(GameSession.player):
+			GameSession.player.hide()
 		for layer in world.find_children("*", "CanvasLayer", true, false):
 			(layer as CanvasLayer).hide()
 		cam.far = CameraChaseMath.compute_far_clip(quality)
@@ -96,7 +107,7 @@ func _ready() -> void:
 			# The lamp pool normally updates every half-second. Refresh it even when time is frozen.
 			for rig in lamps:
 				(rig as WorldBiomeDecorator)._process(0.51)
-			if row == 0 and col == 2 and not demo_set:
+			if row == 0 and col == 2 and not demo_set and not pilot_set:
 				var lit := 0
 				for lamp in world.find_children("StreetLampPool_*", "SpotLight3D", true, false):
 					if (lamp as SpotLight3D).is_visible_in_tree():

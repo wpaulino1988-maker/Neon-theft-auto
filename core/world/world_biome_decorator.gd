@@ -45,6 +45,17 @@ const LOW_QUAL_NO_SHADOW_ASSETS := {
 	"urban_tree_broadleaf": true,
 }
 
+const HANDOVER_ASSETS := {
+	"alpine_pine_tree": true,
+	"urban_tree_broadleaf": true,
+	"palm_tree_curved": true,
+	"palm_tree_tall": true,
+	"coastal_bush": true,
+	"beach_grass_tuft": true,
+	"coastal_boulder_a": true,
+	"coastal_boulder_b": true,
+}
+
 const UMBRELLA_PALETTE: Array[Color] = [
 	Color(0.96, 0.42, 0.36), # Vice coral
 	Color(0.20, 0.78, 0.84), # South Beach turquoise
@@ -117,9 +128,9 @@ func _check_low_quality() -> bool:
 ## How wide the batches of something drawn to this distance may be. The distance counts from the
 ## middle of the batch, so a wide batch with a short range vanished while you stood in it.
 ## On Low, grass and bushes keep the old wide batches until Will decides (more of them would show).
-static func cell_size_for(cull: float, low: bool, solid: bool) -> float:
+static func cell_size_for(cull: float, low: bool = false, solid: bool = false) -> float:
 	var widest := LOW_QUALITY_CELL_SIZE if low else CELL_SIZE
-	if cull >= widest or (low and not solid):
+	if cull >= widest:
 		return widest
 	return cull * 0.7
 
@@ -207,6 +218,8 @@ func _get_boulder_mat() -> StandardMaterial3D:
 	return m
 
 func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, tint := Color.WHITE, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
+	if HANDOVER_ASSETS.has(asset_name) and VegetationBiomes.covers(world_tf.origin.x, world_tf.origin.z):
+		return
 	# Dropped here, not where spots are picked, so every other plant keeps its place.
 	if _on_roadside_lot(world_tf.origin.x, world_tf.origin.z, 2.0) or RoadSigns.near_post(world_tf.origin.x, world_tf.origin.z):
 		return
@@ -279,7 +292,7 @@ func _seat_beach() -> void:
 
 func _push_bucket(cell: Vector2i, cell_sz: float, mesh: Mesh, mat: Material, cull_dist: float, cs: int, tintable: bool, tf: Transform3D, tint: Color, vis_begin: float) -> Dictionary:
 	var mid := mat.get_instance_id() if mat != null else 0
-	var key := "%d_%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, mesh.get_instance_id(), mid, int(round(vis_begin)), int(round(cull_dist)), cs]
+	var key := "%d_%d_%d_%d_%d_%d_%d_%d" % [cell.x, cell.y, int(round(cell_sz)), mesh.get_instance_id(), mid, int(round(vis_begin)), int(round(cull_dist)), cs]
 	if not _buckets.has(key):
 		_buckets[key] = {
 			"cell": cell,

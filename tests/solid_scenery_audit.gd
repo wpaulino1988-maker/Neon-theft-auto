@@ -66,6 +66,13 @@ func _drawn(assets: Array[String], rock: bool) -> int:
 				var far_m: Mesh = sm.get("far_mesh", null) as Mesh
 				if far_m != null:
 					meshes[far_m] = true
+	var want_kind := "rock" if rock else "tree"
+	for veg_asset: String in VegetationCatalog.ASSETS:
+		var info: Dictionary = VegetationCatalog.ASSETS[veg_asset]
+		if str(info.get("kind", "")) != want_kind:
+			continue
+		for vm: Mesh in VegetationCatalog.meshes_for(veg_asset):
+			meshes[vm] = true
 	var n := 0
 	for node in _main.find_children("*", "MultiMeshInstance3D", true, false):
 		var mmi := node as MultiMeshInstance3D
@@ -76,12 +83,26 @@ func _drawn(assets: Array[String], rock: bool) -> int:
 	return n
 
 
+func _veg_primary_mesh(asset: String) -> Mesh:
+	var info: Dictionary = VegetationCatalog.ASSETS.get(asset, {})
+	var is_low_rock := str(info.get("kind", "")) == "rock" and SettingsManager.get_effective_quality() == "low"
+	var near_path := str(info.get("near", ""))
+	var mid_path := str(info.get("mid", ""))
+	var path := mid_path if (is_low_rock and not mid_path.is_empty()) else (near_path if not near_path.is_empty() else mid_path)
+	return VegetationCatalog.load_mesh(path)
+
+
 func _placed(group: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for body in get_tree().get_nodes_in_group(group):
+		var is_veg := bool(body.get_meta(&"veg_scatter", false))
 		for it: Array in body.get_meta(&"items"):
-			var sm: Dictionary = WorldPropAssets.get_submeshes(str(it[0]))[0]
-			out.append({"asset": it[0], "tf": (body as Node3D).global_transform * (it[1] as Transform3D), "mesh": sm["mesh"], "local": sm["local_tf"]})
+			var asset := str(it[0])
+			if is_veg:
+				out.append({"asset": it[0], "tf": (body as Node3D).global_transform * (it[1] as Transform3D), "mesh": _veg_primary_mesh(asset), "local": Transform3D.IDENTITY})
+			else:
+				var sm: Dictionary = WorldPropAssets.get_submeshes(asset)[0]
+				out.append({"asset": it[0], "tf": (body as Node3D).global_transform * (it[1] as Transform3D), "mesh": sm["mesh"], "local": sm["local_tf"]})
 	return out
 
 
@@ -122,7 +143,9 @@ func _audit_solid(trees: Array[Dictionary], rocks: Array[Dictionary]) -> void:
 ## A trunk is a point; a rock is tried all the way round, where it stands above the ground.
 func _touches_road(p: Dictionary) -> bool:
 	var tf := p["tf"] as Transform3D
-	if SolidScenery.TRUNKS.has(p["asset"]):
+	var asset := str(p["asset"])
+	var is_trunk := SolidScenery.TRUNKS.has(asset) or (VegetationCatalog.ASSETS.has(asset) and str(VegetationCatalog.ASSETS[asset].get("kind", "")) == "tree")
+	if is_trunk:
 		return WorldRegistry.is_point_on_road(tf.origin, 0.6)
 	var box := (p["mesh"] as Mesh).get_aabb()
 	for i in 25: # the middle, then two rings
@@ -142,6 +165,7 @@ func _audit_in_sight() -> void:
 	var tried := 0
 	var nearest := INF
 	for body: Node in get_tree().get_nodes_in_group(&"solid_scenery"):
+		var is_veg := bool(body.get_meta(&"veg_scatter", false))
 		var groups := {} # asset -> positions
 		for it: Array in body.get_meta(&"items"):
 			if not groups.has(it[0]):
@@ -149,16 +173,27 @@ func _audit_in_sight() -> void:
 			groups[it[0]].append((it[1] as Transform3D).origin)
 		for asset: String in groups:
 			var draw_range := INF
-			for sm: Dictionary in WorldPropAssets.get_submeshes(asset):
-				var sm_far: Mesh = sm.get("far_mesh", null) as Mesh
+			if is_veg:
+				var veg_meshes := VegetationCatalog.meshes_for(asset)
 				var sm_range := 0.0
 				for sib in body.get_parent().get_children():
 					var mmi := sib as MultiMeshInstance3D
 					if mmi != null and mmi.multimesh != null and mmi.visibility_range_end > 0.0:
-						if mmi.multimesh.mesh == sm["mesh"] or (sm_far != null and mmi.multimesh.mesh == sm_far):
+						if veg_meshes.has(mmi.multimesh.mesh):
 							sm_range = maxf(sm_range, mmi.visibility_range_end)
 				if sm_range > 0.0:
-					draw_range = minf(draw_range, sm_range)
+					draw_range = sm_range
+			else:
+				for sm: Dictionary in WorldPropAssets.get_submeshes(asset):
+					var sm_far: Mesh = sm.get("far_mesh", null) as Mesh
+					var sm_range := 0.0
+					for sib in body.get_parent().get_children():
+						var mmi := sib as MultiMeshInstance3D
+						if mmi != null and mmi.multimesh != null and mmi.visibility_range_end > 0.0:
+							if mmi.multimesh.mesh == sm["mesh"] or (sm_far != null and mmi.multimesh.mesh == sm_far):
+								sm_range = maxf(sm_range, mmi.visibility_range_end)
+					if sm_range > 0.0:
+						draw_range = minf(draw_range, sm_range)
 			var pts: PackedVector3Array = groups[asset]
 			var box := AABB(pts[0], Vector3.ZERO)
 			for p in pts:

@@ -43,6 +43,7 @@ func _ready() -> void:
 		RoadSigns.build.call_deferred(self, _sample_y) # once the ground is cut for the roads
 	_build_coastal_landmarks()
 	_build_world_biome()
+	_build_vegetation()
 	if not Engine.is_editor_hint():
 		_build_drop_rails()
 
@@ -928,3 +929,39 @@ func _build_world_biome() -> void:
 		gulls.name = "_CoastalSeagulls"
 		gulls.gull_count = 28
 		add_child(gulls)
+
+
+func _build_vegetation() -> void:
+	if Engine.is_editor_hint():
+		return
+	var existing := get_node_or_null("_Vegetation")
+	if existing != null:
+		remove_child(existing)
+		existing.free()
+	var veg := VegetationScatter.new()
+	veg.name = "_Vegetation"
+	add_child(veg)
+	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	if terrain == null:
+		return
+	if terrain._road_carving_active:
+		rebuild_vegetation()
+	else:
+		terrain.ground_settled.connect(func() -> void: rebuild_vegetation(), CONNECT_ONE_SHOT)
+
+
+func rebuild_vegetation(quality: String = "") -> void:
+	var veg := get_node_or_null("_Vegetation") as VegetationScatter
+	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	if veg == null or terrain == null:
+		return
+	var q := quality
+	if q.is_empty():
+		var sm := get_node_or_null("/root/SettingsManager")
+		if sm != null and sm.has_method("get_effective_quality"):
+			q = str(sm.call("get_effective_quality"))
+		else:
+			q = "high"
+	veg.clear()
+	VegetationBiomes.build_highlands(veg, terrain, VegetationBiomes.PILOT)
+	veg.commit(q)

@@ -201,7 +201,8 @@ static func add_pine_cluster(chunk: DistrictChunk3D, center: Vector3, offsets: P
 			continue
 		var ty := chunk._sample_local_terrain_y(tx, tz) if sample_terrain else center.y
 		var sc := 0.92 + float((i * 17) % 10) * 0.045
-		chunk._push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, float(i) * 1.9), Vector3(tx, ty, tz)).scaled_local(Vector3.ONE * sc), 310.0)
+		if not VegetationBiomes.covers(chunk.global_position.x + tx, chunk.global_position.z + tz):
+			chunk._push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, float(i) * 1.9), Vector3(tx, ty, tz)).scaled_local(Vector3.ONE * sc), 310.0)
 
 
 static func build_highlands_features(chunk: DistrictChunk3D, arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3] = []) -> void:
@@ -220,7 +221,9 @@ static func build_highlands_features(chunk: DistrictChunk3D, arch: BuildingArchi
 		if wr_h != null and bool(wr_h.call("is_point_on_road", wpt, 13.5)):
 			continue
 		var sc := rng.randf_range(0.88, 1.48)
-		chunk._push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(tx, ty - 0.15, tz)).scaled_local(Vector3.ONE * sc), 330.0)
+		var pine_yaw := rng.randf_range(0.0, TAU)
+		if not VegetationBiomes.covers(chunk.global_position.x + tx, chunk.global_position.z + tz):
+			chunk._push_world_prop("alpine_pine_tree", Transform3D(Basis(Vector3.UP, pine_yaw), Vector3(tx, ty - 0.15, tz)).scaled_local(Vector3.ONE * sc), 330.0)
 		if i % 3 == 0:
 			var bx := tx + rng.randf_range(-6.0, 6.0)
 			var bz := tz + rng.randf_range(-6.0, 6.0)
@@ -229,14 +232,20 @@ static func build_highlands_features(chunk: DistrictChunk3D, arch: BuildingArchi
 				var by := chunk._sample_local_terrain_y(bx, bz)
 				if wr_h == null or not bool(wr_h.call("is_point_on_road", chunk.global_position + Vector3(bx, by, bz), 11.0)):
 					var boulder := "coastal_boulder_a" if i % 6 == 0 else "coastal_boulder_b"
-					chunk._push_world_prop(boulder, Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(bx, by - 0.25, bz)).scaled_local(Vector3.ONE * rng.randf_range(0.7, 1.3)), 210.0)
+					var boulder_yaw := rng.randf_range(0.0, TAU)
+					var boulder_sc := rng.randf_range(0.7, 1.3)
+					if not VegetationBiomes.covers(chunk.global_position.x + bx, chunk.global_position.z + bz):
+						chunk._push_world_prop(boulder, Transform3D(Basis(Vector3.UP, boulder_yaw), Vector3(bx, by - 0.25, bz)).scaled_local(Vector3.ONE * boulder_sc), 210.0)
 		var gx := tx + rng.randf_range(-5.0, 5.0)
 		var gz := tz + rng.randf_range(-5.0, 5.0)
 		var gp := Vector3(gx, 0.0, gz)
 		if chunk._is_clear_of_roads(gp, 2.5):
 			var gy := chunk._sample_local_terrain_y(gx, gz)
 			if wr_h == null or not bool(wr_h.call("is_point_on_road", chunk.global_position + Vector3(gx, gy, gz), 8.5)):
-				chunk._push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, rng.randf_range(0.0, TAU)), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * rng.randf_range(1.0, 1.5)), 110.0)
+				var grass_yaw := rng.randf_range(0.0, TAU)
+				var grass_sc := rng.randf_range(1.0, 1.5)
+				if not VegetationBiomes.covers(chunk.global_position.x + gx, chunk.global_position.z + gz):
+					chunk._push_world_prop("beach_grass_tuft", Transform3D(Basis(Vector3.UP, grass_yaw), Vector3(gx, gy - 0.05, gz)).scaled_local(Vector3.ONE * grass_sc), 110.0)
 	if not Engine.is_editor_hint():
 		var barn_pos := Vector3(-95.0, chunk._sample_local_terrain_y(-95.0, -75.0), -75.0)
 		if not chunk._is_excluded(barn_pos, exclusions) and chunk._is_clear_of_roads(barn_pos, 13.8):

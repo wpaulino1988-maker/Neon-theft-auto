@@ -2,7 +2,7 @@ param(
     [ValidateSet("low","medium","high","ultra_high")][string]$Quality = "medium",
     [string]$OutDir = (Join-Path $env:TEMP ("nta-review-" + (Get-Date -Format yyyyMMdd-HHmmss))),
     [int]$TimeoutSec = 240,
-    [ValidateSet("standard","demo")][string]$Set = "standard"
+    [ValidateSet("standard","demo","pilot")][string]$Set = "standard"
 )
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\_env.ps1"
@@ -26,7 +26,8 @@ $err = $p.StandardError.ReadToEndAsync()
 if (!$p.WaitForExit($TimeoutSec * 1000)) { $p.Kill(); throw "Review timed out in $dir" }
 $log = $out.Result + "`n" + $err.Result
 $log | Set-Content (Join-Path $dir "run.log")
-if ($p.ExitCode -or $log -match 'ERROR:' -or $log -notmatch ('LOOK_REVIEW PASS ' + $(if ($Set -eq "demo") { 32 } else { 24 }))) {
+$expectedCount = if ($Set -eq "demo") { 32 } elseif ($Set -eq "pilot") { 8 } else { 24 }
+if ($p.ExitCode -or $log -match 'ERROR:' -or $log -notmatch ("LOOK_REVIEW PASS $expectedCount")) {
     throw "Review failed. See $dir\run.log"
 }
 Write-Output "PASS $Quality | $dir\overview.png | $dir\review.json"

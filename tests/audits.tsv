@@ -88,6 +88,7 @@ mesh_merge_audit	area	city	Merged buildings look the same	batch_light
 street_furniture_audit	area	city	Lamps, benches and bins stand right (needs the real art)	heavy
 street_tree_audit	area	city nature	Trees on the Downtown pavements	shared_island
 boulevard_trees_audit	area	city nature	Trees along Central Boulevard	shared_island
+vegetation_audit	area	nature graphics	Vegetation models, scatter rules, colliders, bands and budgets (needs the real art)	heavy
 verge_colour_audit	area	nature graphics	Grass strips match the ground beside them	shared_island
 solid_scenery_audit	area	nature	Every tree and rock is solid (needs the real art)	heavy
 solid_scenery_low_audit	main	nature	The same on Low (needs the real art)	heavy

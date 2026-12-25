@@ -280,11 +280,15 @@ func drawn_height(x: float, z: float) -> float:
 		at = Vector4(sample_height(ax, az), sample_height(ax + step, az), sample_height(ax, az + step), sample_height(ax + step, az + step))
 		_drawn[key] = at
 	var c: Vector4 = at
-	var u := (x - x0) / step - ix
-	var v := (z - z0) / step - iz
+	var u := clampf((x - x0) / step - ix, 0.0, 1.0)
+	var v := clampf((z - z0) / step - iz, 0.0, 1.0)
 	if u + v <= 1.0:
 		return c.x + u * (c.y - c.x) + v * (c.z - c.x)
 	return c.w + (1.0 - u) * (c.z - c.w) + (1.0 - v) * (c.y - c.w)
+
+## Exact rendered mesh height at (x, z), matching _build_chunk's triangle split.
+func sample_mesh_height(x: float, z: float) -> float:
+	return drawn_height(x, z)
 
 
 func _apply_road_carve(x: float, z: float, base_h: float) -> float:

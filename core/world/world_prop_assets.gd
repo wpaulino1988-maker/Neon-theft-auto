@@ -7,6 +7,8 @@ extends Object
 const PROPS_DIR := "res://assets/props_world/"
 const FOLIAGE_SHADER_PATH := "res://shaders/foliage_wind.gdshader"
 const PALETTE_FOLIAGE_SHADER_PATH := "res://shaders/foliage_palette_wind.gdshader"
+const VEGETATION_ATLAS_SHADER_PATH := "res://shaders/foliage_atlas.gdshader"
+const VEGETATION_ATLAS_TEX_PATH := "res://assets/textures/foliage/veg_atlas.png"
 ## Will's own models (2026-12-24) that stand somewhere else, or in for an older one.
 const OWN_MODELS := {"street_cone": "res://assets/immersion/cone.glb", "boxes": "res://assets/immersion/boxes.glb"}
 const CITY_KIT_PATH := "res://assets/props_env/prop_city_collection_vol1.glb"
@@ -266,6 +268,23 @@ static func get_umbrella_fabric_mat() -> Material:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_cache["umbrella_fabric"] = m
 	return m
+
+static func get_vegetation_mat() -> Material:
+	if _mat_cache.has("veg_atlas"):
+		return _mat_cache["veg_atlas"] as Material
+	var shader: Shader = load(VEGETATION_ATLAS_SHADER_PATH) as Shader if ResourceLoader.exists(VEGETATION_ATLAS_SHADER_PATH) else null
+	if shader != null:
+		var sm := ShaderMaterial.new()
+		sm.shader = shader
+		var tex := Build._load_tex(VEGETATION_ATLAS_TEX_PATH)
+		sm.set_shader_parameter("has_albedo", tex != null)
+		if tex != null:
+			sm.set_shader_parameter("albedo_tex", tex)
+		_mat_cache["veg_atlas"] = sm
+		return sm
+	var fb := Build.matte(Color(0.18, 0.36, 0.16), 0.72)
+	_mat_cache["veg_atlas"] = fb
+	return fb
 
 static func get_boulder_mat() -> Material:
 	if _mat_cache.has("boulder"):

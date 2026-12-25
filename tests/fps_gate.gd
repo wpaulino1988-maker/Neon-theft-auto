@@ -1,7 +1,8 @@
 extends Node
 ## Windowed FPS gate (run with tools\fps_gate.cmd or tools\fps_ab.cmd, never headless).
-## Boots the real game, stands the player in four spots (downtown, midtown, Estates, and the
-## bait shop's deck at the Edge of the World, looking along the waterfall) and measures 10 s
+## Boots the real game, stands the player in five spots (downtown, midtown, Estates, the
+## Highlands vegetation pilot, and the bait shop's deck at the Edge of the World, looking along
+## the waterfall) and measures 10 s
 ## at each after a 5 s warm-up. Without the shop's model file there is no deck: that spot is skipped.
 ##
 ## Settings are forced, never read from or saved to the player's settings.json,
@@ -54,6 +55,7 @@ const SPOTS := [
 	["downtown", Vector2(8.0, 30.0)],
 	["midtown", Vector2(20.0, -340.0)],
 	["estates", Vector2(-540.0, -40.0)],
+	["highlands", Vector2(-400.0, -540.0)],
 	[EDGE, Vector2(438.5, 2356.0)],
 ]
 
