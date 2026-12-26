@@ -15,9 +15,10 @@ Read the Needs column first. **ready** means queued, eligible only after all dep
 
 | ID | State | Owner | Base | Needs | Scope | Work and next step | Evidence |
 |---|---|---|---|---|---|---|---|
-| OPS-001 | done | Lead | a0e3741 | - | docs/,AGENTS.md,GEMINI.md,CLAUDE.md,HANDOFF.md,PROJECT_PLAN.md,LEAD_DEV.md,README.md,tools/plan.cjs,tools/plan_test.cjs,tools/plan.cmd | C4. Consolidate authority and install local checks | Planning commits reconciled, 12 workflow checks passed. See docs/testing/team.md |
-| SAFE-001 | doing | Lead | a0e3741 | - | private/recovery/ | Verify recovery, classify exclusions and confirm independent copies before affected moves | 17,887 files captured, five sample restores matched. Check private recovery index for gaps |
-| OPS-002 | ready | - | - | SAFE-001 | tools/,private/workspace/ | Relocate private sources in place in verified batches. Update nine path consumers first | - |
+| OPS-001 | done | Lead | a0e3741 | - | docs/,AGENTS.md,GEMINI.md,CLAUDE.md,HANDOFF.md,PROJECT_PLAN.md,LEAD_DEV.md,README.md,tools/plan.cjs,tools/plan_test.cjs,tools/plan.cmd | C4. Consolidate authority and install local checks | de222ec, 12 workflow cases passed, register and local links checked |
+| SAFE-001 | doing | Lead | de222ec | - | private/recovery/ | Next compare independent copies, review excluded originals and test editable Blender dependencies. Keep old paths until verified | 17,192 retained after cache cleanup. Five samples and restore utility verified. Same disk only. See private index |
+| OPS-004 | done | Lead | de222ec | OPS-001 | private/history/ | First batch of standalone review images, old patches and superseded handover. No production paths changed | 18 verified copies, 18 post-move hashes matched. Private migration map and index saved |
+| OPS-002 | ready | - | - | SAFE-001 | tools/,private/workspace/ | Continue in place after OPS-004. Nine scripts still use the old paths. Verify each before moving production sources | - |
 | OPS-003 | ready | - | - | OPS-001 | tools/,tests/ | Check each runtime launcher isolates saves and runs one instance. Pass full location list to road audit | - |
 | BASE-001 | done | Lead | 815dbda | - | docs/BASELINE_DONE.md | PC F1–F7 and baseline. Do not apply historical patches | 815dbda, docs/PC_JOBS_DONE.md and docs/BASELINE_DONE.md |
 | BASE-002 | done | Lead | 6fc9fb5 | - | docs/history/ | PC P1/P2 and subsequent backups and Low run are recorded, separate from current restore check | Dec 25–26 recorded 495/495 and 203/203 checks, Low 5/5 at 60.0. Legacy LATER rows 1–8 |
