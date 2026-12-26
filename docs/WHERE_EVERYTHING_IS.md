@@ -25,7 +25,8 @@
 | Two clips for the hosts, recorder description | Drive, `Neon-theft-auto-reviews\voice` | Used | Nobody |
 | Practice save for Steve's boats | `docs/superpowers/patches/practice/`, `C:\Dev\nta-look\practice` | Done | Will |
 | Burnouts | `main`, `6d72e53` | In his game folder, they stay (Will) | The game |
-| Art of model steps 2 to 4 | `assets\props_world\veg_*`, `props_world\step4`, `buildings\step3`, `textures\...` in his game folder; sources in `C:\Dev\nta-look\step4_textures` | Used. **No second copy found** | P1 |
+| Art of model steps 2 to 4 | `assets\props_world\veg_*`, `props_world\step4`, `buildings\step3`, `textures\...` in his game folder; sources in `C:\Dev\nta-look\step4_textures` | Used. **Second copy in Drive:** `Neon-theft-auto-backups\art-2026-12-25`, 25 December | The game |
+| Art of model steps 5, 6, 7 and 10, and the 11 shrunk models | `assets\...` in his game folder. Source pictures of steps 5 to 10: `C:\Dev\nta-look\step{5,6,7,10}_textures` and Drive, `banana3-steps5-10`. The 11 models as they were before: `C:\Dev\nta-look\originals_before_opt`, laptop only | Used. **No second copy of the finished art found** (26 December) | [LATER.md](LATER.md), row 7 |
 | Claude's notes, helper scripts, small patches (723 files) | The zip `shared-folder-notes-and-code-2026-12-24.zip`, meant for his Drive (search for its name) | For looking things up | No open step |
 | A test for hiding from the police on land | In that zip, `handoff/demo_hide_audit.gd.txt` | Never finished, not approved, left out on purpose | Perhaps the fresh start |
 | Five big patches (`batch10`, `wip-all`, `B7-water-and-beach`, `SWIM1-committed-part`, `unpushed-D8`) | Claude's shared folder only | On `main`; left out of the zip for their size | Nobody |
@@ -87,8 +88,8 @@ Nothing has to, and nobody deletes any of it before he says so, line by line. Ea
 | `nta-before-1cc1280_before_four_cars` | `C:\Dev` | Four car bodies from before their repair |
 | `nta-edge` | `C:\Dev` | A first import that nothing uses |
 | Art for F1 in 52 pieces | Drive, `Neon-theft-auto-art-D9` | It's in the game since 23 December |
-| Old patches, 139 MB | `docs/superpowers/patches/` | **Removed 2026-12-25** (kept `practice/`; still in Git history) |
-| Used prompts | `docs/prompts/` | **Removed 2026-12-25** (still in Git history) |
-| Nine prepared models that stand nowhere | `assets\buildings\step3`, `assets\props_world\step4`: names in [LATER.md](LATER.md) | Only if he doesn't want them placed |
+| Old patches, 139 MB | `docs/superpowers/patches/` | **Removed 2026-12-25** (kept `practice/`; still in Git history: `git show a07b3fb:<path>`) |
+| Used prompts | `docs/prompts/` | **Removed 2026-12-25** (still in Git history: `git show a07b3fb:<path>`) |
+| Eight prepared models that stand nowhere | `assets\buildings\step3`, `assets\props_world\step4`: names in [LATER.md](LATER.md) | Only if he doesn't want them placed |
 
-**Until P1 is done: no `sync_assets.cmd Pull`.** The Drive folder `Neon-theft-auto-assets` is older than his game.
+**No `sync_assets.cmd Pull`.** The Drive folder `Neon-theft-auto-assets` is older than his game, and P1 didn't change that: it went into a folder of its own.

@@ -1,6 +1,6 @@
 # Jobs for Will's PC
 
-Version 42, 25 December 2026. F1 to F7 are done, their steps stand in [PC_JOBS_DONE.md](PC_JOBS_DONE.md). **P1 and P2 are done (25 December).** The whole list: [LATER.md](LATER.md).
+Version 43, 26 December 2026. F1 to F7 are done, their steps stand in [PC_JOBS_DONE.md](PC_JOBS_DONE.md). **P1 and P2 are done (25 December).** Both are older than steps 5, 6, 7 and 10; the next copy and the next speed run are rows 7 and 8 of LATER.md. The whole list: [LATER.md](LATER.md).
 
 ## Rules
 

@@ -1,6 +1,6 @@
 # What is open
 
-Lead dev's page, 25 December 2026, checked against `main` at `a07b3fb`. **The one list of open work.** Nobody starts what isn't on it. State of the game: [HANDOFF.md](../HANDOFF.md). Every folder: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md). Rules: [LEAD_DEV.md](../LEAD_DEV.md).
+Lead dev's page, 26 December 2026, checked against `main` at `cc981d5`. **The one list of open work.** Nobody starts what isn't on it. State of the game: [HANDOFF.md](../HANDOFF.md). Every folder: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md). Rules: [LEAD_DEV.md](../LEAD_DEV.md).
 
 **Done:** the baseline (`815dbda`: everything approved, 296 voice lines, burnouts) and steps 1 to 7 & 10 of the [model plan](../PROJECT_PLAN.md#model-integration-plan) (Steps 8 and 9 remain on HOLD). Will hasn't judged steps 2 to 7 or 10 yet.
 
@@ -9,33 +9,31 @@ Lead dev's page, 25 December 2026, checked against `main` at `a07b3fb`. **The on
 | # | What | Who | Waits on |
 |---|---|---|---|
 | 1 | The art of steps 2 to 4 into his Drive: [PC_JOBS.md](PC_JOBS.md), P1 | Antigravity | **Done, 25 December (`art-2026-12-25`: 495 files, 468.80 MB, 495/495 SHA256 matched)** |
-| 2 | Three faults in the new places (below) | Antigravity | **Done & pushed, 25 December (`step_overlap_audit` 17 checks PASS)** |
-| 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
-| 4 | **Will plays** and says what he thinks of the plants, the rural buildings, the harbor, the shop, the jetty and the boats | Will | 1 to 3 help, but he can start any time |
-| 5 | His notes from 4 | Antigravity | 4 |
-| 6 | Model plan, step 5: people's activities | Antigravity | **On `main` (`f3d5f13`, 2026-12-25), awaiting Will's review** — 9/9 audits + 9/9 D3D12 `look_shot` stills in `C:\Dev\nta-look\step5_shots\`. |
-| 7 | Model plan, steps 6, 7 & 10 + `cow`/`pug`/`sheep` fix + usable Lakeside rowboat + 11-GLB 1K pack | Antigravity | **On `main` (`a07b3fb`, 2026-12-25), awaiting Will's review** — **14/14** audits PASS, `0` `libjpeg-turbo` errors, `cow`/`pug`/`sheep` opaque & textured, usable `boat_old_rowboat` at Lakeside pier (`0.05 m` drop), D3D12 stills in `C:\Dev\nta-look\step{6,7,10}_shots\`. Steps 8 and 9 remain on hold. |
+| 2 | Three faults in the new places | Antigravity | **Two done and checked, 25 December (`28b0a38`): the fuel yard and the barn's clearing. The bridge is still open: 6** |
+| 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`, before steps 5, 6, 7 and 10 went in: see 8) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
+| 4 | Model plan, step 5: people's activities | Antigravity | **On `main` (`f3d5f13`), waits for Will's look** |
+| 5 | Model plan, steps 6, 7 and 10, `cow`/`pug`/`sheep` fix, usable Lakeside rowboat, 11 shrunk models | Antigravity | **On `main` (`a07b3fb`), waits for Will's look.** Steps 8 and 9 stay on hold |
+| 6 | **The Highlands bridge:** both faults below | Antigravity | A short plan and Will's go |
+| 7 | **The newest art into his Drive:** the finished art of steps 5, 6, 7 and 10 and the 11 shrunk models, into a new folder, copies only, SHA256 once. By the notes 197 files, 209 MB, list in `C:\Dev\nta-look\backup_manifest_steps5_10.md`. No copy found on 26 December, only the source pictures (`banana3-steps5-10`) | Antigravity | Will's go |
+| 8 | **One speed run on Low with everything in,** once. The run in row 3 is older than steps 5, 6, 7 and 10, so nothing shows yet how fast Low is with them | Antigravity | 6 |
+| 9 | **Will plays** and says what he thinks of steps 2 to 7 and 10, the shop, the jetty and how the boats handle; and he chooses about the tunnel (below) | Will | He can start any time; the bridge can't be crossed until 6 is in |
+| 10 | His notes from 9 | Antigravity | 9 |
 
-## The three faults (lead dev's check, 25 December)
+## The bridge and the tunnel (lead dev's check, 26 December, on `cc981d5`)
 
-Found by building the world without a picture and asking which solid things stand inside each other. The coordinates are the same on his PC.
+Found by building the world once in the cloud, without pictures. Of the three faults of 25 December two are gone: the fuel yard stands free at local (-76, 0, -6), and nothing grows through the red barn's yard. The bridge is still open.
 
-1. **The fuel yard stands inside the brick building.** `HarborDressing.FUEL_YARD_CANDIDATES`: only the last of four spots passes the road check, (-76, 0, -18), and nobody checks for buildings. The building covers z -41.2 to -19.7, the tanks reach back to z -21.5, the pad to -22.9. Both tanks hit the building's walls.
-   **Fix:** put (-76, 0, -6) first in the list. (-78, -6) and (-72, -6) beside it are free: no road, no building, no other solid thing within 17 x 14 m. And skip any spot whose pad meets one of `chunk.building_rects`.
-2. **Nobody can cross the wooden bridge in the Highlands.** `RuralDressing._build_wooden_bridge`: the deck is solid at 0.69 m, but the two gravel ramps are only pictures. A person steps up 0.26 m at most (`player_step_helper.gd`), so people and cars hit the end of the deck. It also stands on flat ground and crosses nothing.
-   **Fix:** a sloped solid box under each ramp. Whether the bridge stays there, moves to a stream or goes is Will's choice.
-3. **A tree and bushes grow through the red barn's yard.** Step 3 moved the barn from (-95, -75) to (-115, -45), but the clearing in the woods stayed at the old spot: `VegetationBiomes.HIGHLANDS_BARN_XZ`. One tree and nine plants stand on the new gravel, one clump on the shed's, one plant in a ramp of the bridge. The old spot is an empty circle.
-   **Fix:** `HIGHLANDS_BARN_XZ` to (-635, -585), and the same kind of clearing for the shed (-645, -600) and the bridge (-620, -570).
-
-**The test for all three, once:** a small audit that fails when a building, tank or tree of steps 2 to 4 stands inside another. Steps 3 and 4 have no test of their own. That's how these got through: the road check passed, and that was all it looked at.
+1. **The Highlands bridge still can't be crossed.** `core/world/rural_dressing.gd`, `_build_wooden_bridge`. It now spans a real gully, 2.4 m deep, and the ramps are solid, but both ends have two faults:
+   - **A hole between deck and ramp:** local z 4.65 to 5.35, 0.7 m wide and 2.2 m deep, the same at the other end. The concrete you see there is only a picture. **Fix:** a solid box under each abutment.
+   - **The outer end of each ramp hangs 0.48 m above the ground** (local z = 10), because the gully lowered the ground there. A person steps up 0.26 m at most (`player_step_helper.gd`). **Fix:** longer ramps, picture and solid shape, down to the real ground height.
+   - **The test, once:** `step_overlap_audit` passes but doesn't look at crossing. Add a height profile along the bridge to it: no hole, no step over 0.26 m, from the ground on one side to the ground on the other.
+2. **The abandoned tunnel (step 10) is full of hill,** not slightly bulged: the ground stands 0.4 m over the tunnel floor at 2 m inside, 2.9 m at 10 m and 5.9 m at 22 m. Nobody can walk in. **Will's choice:** open it up (carve the ground, as was done for the gully) or leave it as a closed entrance.
 
 ## Small things, only if Will wants them
 
-- The porch of the Highlands cabin is one solid block: you can't step onto it (`_build_highlands_cabin`, last line).
-- You can drive through the fuel yard's curb, the picnic tables, the fences and the sign posts. They have no solid shape.
-- Nine models were cut out and prepared but stand nowhere: the restored barn, a bridge piece, a second diner, a second store, a cabin, two large pipes, a pipe corner and a pipe frame. The barn, cabin and bridge you see are built from textured boxes.
-- `VehicleVisuals` distances in the two new files ask for the setting "low", not for what Auto picks (`get_effective_quality()`).
-- The comment above `WorldBiomeDecorator.cell_size_for` says Low waits for Will. It doesn't any more: since `d48ecd7` Low shows all its grass and bushes.
+- You can drive through the picnic tables, the fences and the sign posts. They have no solid shape.
+- Eight models were cut out and prepared but stand nowhere: a bridge piece, a second diner, a second store, a cabin, two large pipes, a pipe corner and a pipe frame. The red barn, cabin and bridge in the Highlands are built from textured boxes. (The ninth, the restored barn, stands in the North Meadow since step 10.)
+- The tunnel, the shipwreck and the restored barn moved 27, 83 and 33 m from their set spots when the world is built, but their clearings in the plants stayed at the set spots (`CLEARINGS` in `step10_hidden_locations.gd`). No plant stood inside them in the check.
 - `record_lines.py` skips a line whose file is there, also after its voice or text changed. Delete that voice's folder in the output first. (The 296 in his game are right: every one was recorded after its voice was picked.)
 
 ## After Will asks, not before
