@@ -53,7 +53,7 @@ One more trap: the `process` figure in the gate (38 ms Downtown) looks like Godo
 
 **Interfaces, Produces:** each spot line gains `capped=<yes|no>` and `work=<ms>`, where `work` is the larger of graphics time and processor time per frame.
 
-- [ ] **Step 1: failing test** in `fps_gate_rules_audit`: `FpsGateRules.is_capped(avg_ms, gpu_ms, refresh_hz)` is true for (16.67, 10.0, 60.0), false for (8.6, 8.0, 60.0) and false for (16.67, 16.2, 60.0).
+- [ ] **Step 1: failing test** in `fps_gate_rules_audit`: `Gate.is_capped(avg_ms, gpu_ms, refresh_hz)`, a new `static func` in `tests/fps_gate.gd`, is true for (16.67, 10.0, 60.0), false for (8.6, 8.0, 60.0) and false for (16.67, 16.2, 60.0).
 - [ ] **Step 2:** Implement: capped when the average is within 0.3 ms of the screen's frame time and `gpu_ms` is under 85% of it.
 - [ ] **Step 3:** Print processor time measured in the test itself, from the start of `_process` to `RenderingServer.frame_post_draw`, instead of `Performance.TIME_PROCESS`.
 - [ ] **Step 4:** Find the cap. Check in this order and stop at the first that explains it: V-Sync read back from the window after the first frame; the game window not in front; the Radeon software's frame rate limit; Windows' own compositor in windowed mode (try full screen). The run of 24 December had no cap: compare its settings (`docs/PC_JOBS_DONE.md`, near line 697).

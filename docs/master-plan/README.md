@@ -56,7 +56,7 @@ P8 only when Will wants to show the game to others.
 
 The first ones hold up the most work. Beside each stands the lead dev's pick.
 
-1. **Is this your story?** You're a copy of a boy, kept at sixteen by a father who couldn't let him leave, and the uncle who helps you is you, grown up. *Pick: yes, and build chapter 1 only, then you play it.*
+1. **Is this your story?** You're a copy of a boy, kept at sixteen by a father who couldn't let him leave, and the uncle who helps you is you, grown up. Nobody flirts with Kit or Pips, ever, and nobody dies of the Edge. *Pick: yes, and build chapter 1 only, then you play it.*
 2. **Where does the code go?** On `main` as before, or on this branch until you've played it? *Pick: fixes and speed on `main`, a task at a time; the story on this branch until chapter 1 is good.*
 3. **Who is Kit?** A boy or a girl, and may the player get a new, younger body? Today's player is a grown man. *Pick: a boy, with a new body for Kit; the Backup uses the same one in a neater jacket.*
 4. **How many endings?** *Pick: three, one of them hidden, as written.*

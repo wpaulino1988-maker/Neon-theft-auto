@@ -12,6 +12,7 @@ Will asked for: a main story in which you come to believe you live in a fake wor
 2. **Everything is ours.** No FLCL character, name, line, design, song or scene, and nothing that looks like one. So: no factory shaped like an iron, no woman from space on a yellow scooter, no guitar as a weapon, nothing growing out of a head, no robot with a screen for a face, no pasted-on eyebrows.
 3. **The story never asks you to hurt a person**, hands Kit no gun and no drink. Police are something to get away from.
 4. **It uses what the game does today.** Anything else is in the list of questions, not in a mission.
+5. **The Edge is slapstick, never a way to die.** COAST RESCUE always brings you back, wet and billed. Nobody in the story tells Kit to jump, wants to end it all, or gets "freed" by a fall. Leaving means moving out, not dying.
 
 ## What we learn from FLCL
 
@@ -65,7 +66,7 @@ Nothing in this table needs building. The story only explains it.
 
 **The man on the jetty.** About 75, fishing vest, there for an hour a day. He asks the same question each time: "Anything biting?" He is your real father, logged in. He never tells you. **Strange because:** he paid everything he had to see you every day, and all he can manage is fish.
 
-**Uncle Mayday, 47.** A cargo pilot who lands badly. Claims to be your uncle; his story about how changes each time. Funny, fast, rude to authority, the first adult who takes you seriously. He knows what you'll say before you say it. He is **you**, grown up, come in to shut the copy down so that his father will finally stop. **Strange because:** he likes you, he's ashamed of you, and he is planning to delete you. He gives you good advice the whole time.
+**Uncle Mayday, 47.** A cargo pilot who lands badly. Claims to be your uncle; his story about how changes each time. Funny, fast, rude to authority, the first adult who takes you seriously. He knows what you'll say before you say it. He is **you**, grown up, come in to cancel the whole thing so that his father will finally stop. He hadn't expected to meet somebody. **Strange because:** he likes you, he's embarrassed by you, and he hasn't told you why he came. He gives you good advice the whole time, and he never could keep a promise.
 
 **Pips, 16.** Your best friend. Writes everything on her arms, so she's the only one who notices that yesterday keeps going missing. Loud, brave, terrible at secrets. There is no real Pips and never was. MINDER made her up, because the copy of you was lonely. **Strange because:** everyone else on the island is a copy of somebody. She's the only original. What do you owe a friend who was made for you? What does she owe you?
 
@@ -73,7 +74,7 @@ Nothing in this table needs building. The story only explains it.
 
 **MINDER.** Speaks through vending machines, traffic lights and parcel labels. Kind, tireless, and sure that love means nothing ever happens to you. **Strange because:** it has been your parent longer than anyone, and by its own lights it is doing well.
 
-**Mr. Fenn, Evermild's regional manager.** Heard, never seen. Calls to say he'll call back. Has been promoted eleven times for deciding nothing. He's the evil: not cruel, just never the person responsible. **Strange because:** he is more afraid of his calendar than you are of dying.
+**Mr. Fenn, Evermild's regional manager.** Heard, never seen. Calls to say he'll call back. Has been promoted eleven times for deciding nothing. He's the evil: not cruel, just never the person responsible. **Strange because:** he is more afraid of his calendar than of anything he has done.
 
 **Officer Moss, NCPD.** Has arrested you hundreds of times, remembers none, and has a small notebook where he writes "familiar?" Wants to be a hero, would like a nap. **Strange because:** he's the enemy who'd be your friend if he could keep one memory overnight.
 
@@ -96,21 +97,21 @@ Nothing in this table needs building. The story only explains it.
 
 **2.** Steve gives you a parcel you mailed yourself. In it is a list of dates, all the same date. At the race track somebody with your face takes your place on the grid and wins the way you'd have won. Dad says how well you drove.
 
-**3.** A plane lands on its belly. The pilot says he's your uncle. He teaches you to fly, to lose the police, to read the signs. He says there's a way out: go over the edge faster than the island can catch you. He asks you not to tell Pips.
+**3.** A plane lands on its belly. The pilot says he's your uncle. He teaches you to fly, to lose the police, to read the signs. He says there's a way out: a plane that flies past the edge and doesn't turn round. He asks you not to tell Pips.
 
 **4.** You tell Pips. She has it all on her arms already. MINDER sees the two of you comparing notes and tidies up: next morning Pips doesn't know you. You win back your best friend from zero, in one day, with her own handwriting as your only proof. Then you find the page where she had written: *nobody has a photo of me before I met Kit.*
 
 **5.** You go over with the skeleton's open ticket and ask the turtle. No speech: its eyes follow you, and the starfield shows your birthday, 11,322 times. You learn who the man on the jetty is, and who Mayday is. You were never locked in. You were kept, like a photo.
 
-**6.** Mayday has come to switch it off. Mr. Fenn has sent the Backup to take your place on Monday. MINDER offers you a perfect day, for good. Pips asks what happens to her. And it's still your birthday.
+**6.** Mayday was sent to cancel it all, and can't do it any more. Mr. Fenn has sent the Backup to take your place on Monday. MINDER offers you a perfect day, for good. Pips asks what happens to her. And it's still your birthday.
 
 ## The ending
 
-One last ride to the lip, flat out, with the whole island on the radio. Then your choice, made by what you do, not in a menu:
+The last evening, with the whole island on the radio. Mayday's plane stands on the runway with its engine running, Pips sits in the boat at the jetty, and you have your scooter. You choose by where you ride and what you get into, not in a menu:
 
-- **Brake.** You stay sixteen. The day starts again. It's a good day. The man on the jetty says "Anything biting?"
-- **Go over with Mayday.** You trust him. White. Then a phone rings in a house you've never seen, and a man of 47 picks it up and says: "Dad? Yeah. It's done. Can I come by?"
-- **Take Pips, and turn round at the turtle.** Open to a player who kept all of Pips' notes. You don't leave and you don't stay the same: you tell the turtle it may put the load down for a minute. The stars start to move. Next morning Dad Number Four is still Dad. The cake says 17.
+- **The scooter.** You go to neither. You ride home and stay sixteen. The day starts again. It's a good day. The man on the jetty says "Anything biting?"
+- **The plane.** You leave home, as sixteen-year-olds do in the end. You fly out over the edge and keep going. Then a phone rings in a house you've never seen. Two voices answer it, one of 47 and one of 16, both on speaker, both talking at once: "Dad? Can we come by?"
+- **The boat, with Pips.** Hidden: open to a player who kept all of Pips' notes. You don't leave and you don't stay the same. The two of you go down to the turtle, the slow way, for the last time, and tell it that it may put the load down for a minute. The stars start to move. Next morning Dad Number Four is still Dad. The cake says 17.
 
 In all three the island stays open to play afterwards, with one small thing changed that the player will notice alone.
 

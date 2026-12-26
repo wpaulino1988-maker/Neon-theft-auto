@@ -8,7 +8,7 @@
 
 **Tech Stack:** Godot 4.7.2, typed GDScript, JSON data as in `modules/fishing/catches.json`.
 
-**Spec:** [04-story.md](04-story.md), its four rules above all.
+**Spec:** [04-story.md](04-story.md), its five rules above all.
 
 **Nothing here starts before Will says "go" to the story, and before parts F and S1 to S4 are done.**
 
@@ -54,7 +54,7 @@
 | 5.3 | **Anything Biting?** | Fish with him till sunset. Say nothing, catch anything. Then find Mayday at the airfield | jetty fishing, the clock | Mayday finishes your sentence, and you finish his |
 | 6.1 | **Monday** | The Backup has your scooter, your parcels, your dad. Catch him without touching him. Then he stops by himself | a chase with no contact, deliveries | he asks how you decide things |
 | 6.2 | **Dad Number Four** | He's due to be replaced at six. Hide him: the barn, the garage, a boat | driving a passenger **(question 5)**, the clock, no stars | six o'clock passes, and he's still there |
-| 6.3 | **Seventeen** | Flat out over the water, all six stations at once. Brake, go over, or go over with Pips | the fast fall, the radio | the jetty, two rods |
+| 6.3 | **Seventeen** | Dusk, all six stations at once. Home on the scooter, the plane on the runway, or the boat at the jetty: where you go is your ending | boarding, planes, boats, the slow fall, the radio | the jetty, two rods |
 
 **Weirdness budget.** Each chapter has one thing that nobody explains, and it's small: every clock in 1 says 11:30; in 2 a cone with legs waits at each crossing; in 3 the gulls fly backwards for a minute; in 4 one house has two front doors; in 5 the vending machine is in your kitchen; in 6 it rains upward at the jetty. All of these reuse a model or effect that's there. Each waits for Will's nod, because each is a look.
 
@@ -78,7 +78,7 @@
 One mission in `missions.json`:
 
 ```json
-{"id": "three_parcels", "chapter": 1, "after": ["pancakes"], "start": {"poi": "Hillside Safehouse"},
+{"id": "three_parcels", "chapter": 1, "after": ["pancakes"], "start": {"poi": "hero_safehouse_villa"},
  "goals": [
    {"kind": "say", "who": "dad_1", "lines": ["Three stops, champ. Big day!"]},
    {"kind": "deliver", "from": "downtown", "to": "midtown", "seconds": 90}
@@ -123,7 +123,7 @@ One class per kind in `modules/story/goals/`, 60 lines at most each.
 
 - [ ] **Step 1:** Write missions 1.1, 1.2 and 1.3 in `missions.json`, every line in full.
 - [ ] **Step 2: test:** `story_audit` plays each from start to end by script.
-- [ ] **Step 3:** The lead dev checks every line against the four rules.
+- [ ] **Step 3:** The lead dev checks every line against the five rules.
 - [ ] **Step 4: Will plays chapter 1.** Nothing of chapter 2 is built before he says it's his game.
 
 ### Tasks M5 to M9: chapters 2 to 6
