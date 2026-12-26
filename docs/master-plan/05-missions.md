@@ -1,3 +1,5 @@
+> **Historical draft at a0e3741.** Use [MASTER_PLAN.md](../../MASTER_PLAN.md) for current scope, sequence and assignments. Instructions below are superseded.
+
 # 5. The missions, and how they're built
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

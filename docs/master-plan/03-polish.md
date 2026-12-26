@@ -1,3 +1,5 @@
+> **Historical draft at a0e3741.** Use [MASTER_PLAN.md](../../MASTER_PLAN.md) for current scope, sequence and assignments. Instructions below are superseded.
+
 # 3. 100 times better, with nothing new to play
 
 Will, 26 December: make the game "100x without adding anymore gameplay features. I like where we are." He turned down new job types on 22 December for the same reason. So this page adds no verb, no shop, no vehicle and no system.

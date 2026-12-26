@@ -1,3 +1,5 @@
+> **Historical draft at a0e3741.** Use [MASTER_PLAN.md](../MASTER_PLAN.md) for current scope, sequence and assignments. Instructions below are superseded.
+
 # Where everything is
 
 25 December 2026. Made on the 24th so that nothing gets lost between teams, brought up to date the day after. What is left to do: [LATER.md](LATER.md).

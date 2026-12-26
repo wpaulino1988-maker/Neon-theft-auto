@@ -1,5 +1,3 @@
-# NTA | Google Antigravity
+# Antigravity
 
-**Start with [docs/LATER.md](docs/LATER.md):** what is left, in which order, who owns what, and the rules for several agents at once. Do nothing that isn't on it. Then [docs/WHERE_EVERYTHING_IS.md](docs/WHERE_EVERYTHING_IS.md) (every folder, and a check that only reads) and [docs/PC_JOBS.md](docs/PC_JOBS.md) (exact steps).
-
-For looking up: [HANDOFF.md](HANDOFF.md) (state), [LEAD_DEV.md](LEAD_DEV.md) (rules, decisions), [AGENTS.md](AGENTS.md) (shared repo rules), [tools/TOOLKIT.md](tools/TOOLKIT.md) (commands and recovery). This file holds nothing else on purpose.
+Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). Only the Lead Dev assigns work. Return evidence against the assigned ID. Historical instructions have no authority.

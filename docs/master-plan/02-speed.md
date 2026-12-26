@@ -1,3 +1,5 @@
+> **Historical draft at a0e3741.** Use [MASTER_PLAN.md](../../MASTER_PLAN.md) for current scope, sequence and assignments. Instructions below are superseded.
+
 # 2. Faster, with the same picture
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task, together with the godot-optimization skill. Steps use checkbox (`- [ ]`) syntax for tracking.

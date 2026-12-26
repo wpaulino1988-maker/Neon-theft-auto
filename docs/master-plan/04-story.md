@@ -1,3 +1,5 @@
+> **Historical draft at a0e3741.** Use [MASTER_PLAN.md](../../MASTER_PLAN.md) for current scope, sequence and assignments. Instructions below are superseded.
+
 # 4. The main story: SIXTEEN AGAIN
 
 Working title and working names. A design, not an order: the open choices are Will's (README, questions). Missions: [05-missions.md](05-missions.md).
