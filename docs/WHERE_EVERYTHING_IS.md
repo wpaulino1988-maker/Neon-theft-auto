@@ -15,9 +15,9 @@
 | What | Where | State | Who needs it |
 |---|---|---|---|
 | Code, tests, settings, plans | `main` | Complete | Everybody |
-| Patches of all batches | `docs/superpowers/patches/`, the rest in the zip below | On `main` already. **Don't apply them** | Nobody |
-| Pieces of art: sharper signs, streets, districts, animals, Will's props, trash truck | `docs/superpowers/patches/art/` (`b2`, `b3`, `b4`, `b9`, `b10`) | In his game folder since F2 | Only to repair a folder |
-| Prompts | `docs/prompts/` | Used up, both jobs are done | Nobody |
+| Patches of all batches | Removed from working tree (2026-12-25); still in Git history | On `main` already. **Don't apply them** | Nobody |
+| Pieces of art: sharper signs, streets, districts, animals, Will's props, trash truck | Removed from working tree (2026-12-25); still in Git history (and in Drive `art-2026-12-25`) | In his game folder since F2 | Only to repair a folder |
+| Prompts | Removed from working tree (2026-12-25); still in Git history | Used up, both jobs are done | Nobody |
 | Voice picks and casts, voice program, line list | `tools/voice_lab/` (`picks.json`, `cast*.json`, `voice_lab.py`), `data/voice/spoken_lines.json` | Used, 44 voices | The walkers' voices later |
 | Recorder program | `tools/voice_lab/record_lines.py` | Done, 24 December | The walkers' voices later |
 | The 296 recordings | `assets\audio\voices` in his game folder; Drive, `Neon-theft-auto-reviews\voice\voices.zip` | Done. Checked on 25 December: all 296 are there, 22 minutes | The game |
@@ -87,8 +87,8 @@ Nothing has to, and nobody deletes any of it before he says so, line by line. Ea
 | `nta-before-1cc1280_before_four_cars` | `C:\Dev` | Four car bodies from before their repair |
 | `nta-edge` | `C:\Dev` | A first import that nothing uses |
 | Art for F1 in 52 pieces | Drive, `Neon-theft-auto-art-D9` | It's in the game since 23 December |
-| Old patches, 139 MB | `docs/superpowers/patches/` | On `main` since 24 December. Keep `art` until P1 is done, and `practice`. It leaves the folder, not the repo's history |
-| Used prompts | `docs/prompts/` | Both jobs are done |
+| Old patches, 139 MB | `docs/superpowers/patches/` | **Removed 2026-12-25** (kept `practice/`; still in Git history) |
+| Used prompts | `docs/prompts/` | **Removed 2026-12-25** (still in Git history) |
 | Nine prepared models that stand nowhere | `assets\buildings\step3`, `assets\props_world\step4`: names in [LATER.md](LATER.md) | Only if he doesn't want them placed |
 
 **Until P1 is done: no `sync_assets.cmd Pull`.** The Drive folder `Neon-theft-auto-assets` is older than his game.

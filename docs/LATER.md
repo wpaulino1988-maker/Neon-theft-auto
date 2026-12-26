@@ -1,8 +1,8 @@
 # What is open
 
-Lead dev's page, 25 December 2026, checked against `main` at `b018ccd`. **The one list of open work.** Nobody starts what isn't on it. State of the game: [HANDOFF.md](../HANDOFF.md). Every folder: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md). Rules: [LEAD_DEV.md](../LEAD_DEV.md).
+Lead dev's page, 25 December 2026, checked against `main` at `a07b3fb`. **The one list of open work.** Nobody starts what isn't on it. State of the game: [HANDOFF.md](../HANDOFF.md). Every folder: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md). Rules: [LEAD_DEV.md](../LEAD_DEV.md).
 
-**Done:** the baseline (`815dbda`: everything approved, 296 voice lines, burnouts) and steps 1 to 4 of the [model plan](../PROJECT_PLAN.md#model-integration-plan). Will hasn't judged steps 2 to 4 yet.
+**Done:** the baseline (`815dbda`: everything approved, 296 voice lines, burnouts) and steps 1 to 7 & 10 of the [model plan](../PROJECT_PLAN.md#model-integration-plan) (Steps 8 and 9 remain on HOLD). Will hasn't judged steps 2 to 7 or 10 yet.
 
 ## In this order
 
@@ -13,8 +13,8 @@ Lead dev's page, 25 December 2026, checked against `main` at `b018ccd`. **The on
 | 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
 | 4 | **Will plays** and says what he thinks of the plants, the rural buildings, the harbor, the shop, the jetty and the boats | Will | 1 to 3 help, but he can start any time |
 | 5 | His notes from 4 | Antigravity | 4 |
-| 6 | Model plan, step 5: people's activities | Antigravity | **Built locally & verified (2026-12-25, uncommitted), awaiting Will's review** — 9/9 audits + 9/9 D3D12 `look_shot` stills in `C:\Dev\nta-look\step5_shots\`. |
-| 7 | Model plan, steps 6, 7 & 10 + `cow`/`pug`/`sheep` fix + usable Lakeside rowboat | Antigravity | **Built locally & verified (2026-12-25, uncommitted), awaiting Will's review** — **14/14** audits PASS, `0` `libjpeg-turbo` errors, `cow`/`pug`/`sheep` opaque & textured, usable `boat_old_rowboat` at Lakeside pier (`0.05 m` drop), D3D12 stills in `C:\Dev\nta-look\step{6,7,10}_shots\`. Steps 8 and 9 remain on hold. |
+| 6 | Model plan, step 5: people's activities | Antigravity | **On `main` (`f3d5f13`, 2026-12-25), awaiting Will's review** — 9/9 audits + 9/9 D3D12 `look_shot` stills in `C:\Dev\nta-look\step5_shots\`. |
+| 7 | Model plan, steps 6, 7 & 10 + `cow`/`pug`/`sheep` fix + usable Lakeside rowboat + 11-GLB 1K pack | Antigravity | **On `main` (`a07b3fb`, 2026-12-25), awaiting Will's review** — **14/14** audits PASS, `0` `libjpeg-turbo` errors, `cow`/`pug`/`sheep` opaque & textured, usable `boat_old_rowboat` at Lakeside pier (`0.05 m` drop), D3D12 stills in `C:\Dev\nta-look\step{6,7,10}_shots\`. Steps 8 and 9 remain on hold. |
 
 ## The three faults (lead dev's check, 25 December)
 
