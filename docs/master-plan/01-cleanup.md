@@ -98,7 +98,7 @@ Cause unknown. Work in this order and stop at the first that explains it.
 
 ### Task F6: catalog rows without a model
 
-- [ ] **Step 1: test** in `weapon_catalog` audit: every `*_glb` path in `weapon_catalog.json` exists, or the row has none. It needs the real art, so it runs on the PC.
+- [ ] **Step 1: test** in `weapon_names_audit`: every `*_glb` path in `weapon_catalog.json` exists, or the row has none. It needs the real art, so it runs on the PC.
 - [ ] **Step 2:** `C:\Dev\nta-look\weapon_webp_comparison.md` lists all 109 rows. Point each at the file that is installed under another encoding. A row with no twin loses its path and nothing else.
 - [ ] **Step 3:** Run it once. Expected: PASS. Commit.
 

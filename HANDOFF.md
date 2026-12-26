@@ -1,6 +1,6 @@
 # Neon Theft Auto | Handoff | 2026-12-26
 
-The one status note. It assumes you know nothing about the project. Read this page's first two sections, then [docs/LATER.md](docs/LATER.md) (the one list of open work: what, who, in which order), then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions). The rest of this page is for looking things up. Update it before you stop.
+The one status note. It assumes you know nothing about the project. Read this page's first two sections, then [docs/LATER.md](docs/LATER.md) (the one list of open work: what, who, in which order), then [LEAD_DEV.md](LEAD_DEV.md) (rules, Will's decisions). **The team's plan for what comes next: [docs/master-plan/README.md](docs/master-plan/README.md).** The rest of this page is for looking things up. Update it before you stop.
 
 ## Where it stands (2026-12-26)
 

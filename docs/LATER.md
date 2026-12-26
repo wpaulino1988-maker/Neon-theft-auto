@@ -2,6 +2,8 @@
 
 Lead dev's page, 26 December 2026, checked against `main` at `6fc9fb5`. **The one list of open work.** Nobody starts what isn't on it. State of the game: [HANDOFF.md](../HANDOFF.md). Every folder: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md). Rules: [LEAD_DEV.md](../LEAD_DEV.md).
 
+**The plan for what comes next** (cleanup, speed, polish, the story) is in [master-plan/README.md](master-plan/README.md), on the branch `plan/cleanup-speed-story`. That branch is Will's exception to rule 1 below, 26 December.
+
 **Done:** the baseline (`815dbda`: everything approved, 296 voice lines, burnouts) and steps 1 to 7 & 10 of the [model plan](../PROJECT_PLAN.md#model-integration-plan) (Steps 8 and 9 remain on HOLD). Will hasn't judged steps 2 to 7 or 10 yet.
 
 ## In this order
