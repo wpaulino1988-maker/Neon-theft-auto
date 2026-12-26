@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import sys
 from pathlib import Path
 
 import bmesh
@@ -380,24 +381,58 @@ def build_abandoned_tunnel() -> dict:
     bm = bmesh.new()
     bm.from_mesh(joined.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.04)
+
+    # Strip outer photogrammetry dirt embankments and all baked dead-stick tree trunks/branches,
+    # keeping ONLY the stone masonry portal (Blender Y ~ 8..11, Z <= 5.48), sloped stone wing
+    # retaining walls (Y ~ -3..8, |X| <= 5.45), front roadway, and 31m dark interior bore.
+    def _outside_masonry_envelope(co: Vector) -> bool:
+        if abs(co.x) > 5.55 or co.z > 5.50 or co.y < -2.60:
+            return True
+        # Strip scanned roadway rubble & floor mounds so our clean concrete roadway is 100% clear
+        if co.y < 7.60 and abs(co.x) < 3.30 and co.z < 2.20:
+            return True
+        if co.y >= 7.60 and abs(co.x) < 1.78 and co.z < 1.10:
+            return True
+        if co.y < 8.15:
+            wing_cap_z = max(0.82, 0.82 + (co.y + 3.2) * 0.415)
+            if co.z > wing_cap_z:
+                return True
+        elif co.y > 12.2:
+            if abs(co.x) > 4.20 or co.z > 4.60:
+                return True
+        return False
+
+    del_faces = [
+        f for f in bm.faces
+        if all(_outside_masonry_envelope(v.co) for v in f.verts)
+        or any(abs(v.co.x) > 5.85 or v.co.z > 5.68 or v.co.y < -2.80 for v in f.verts)
+        or any((v.co.y < 7.40 and abs(v.co.x) < 3.10 and v.co.z < 2.00) for v in f.verts)
+        or any((v.co.y >= 7.40 and abs(v.co.x) < 1.62 and v.co.z < 0.95) for v in f.verts)
+    ]
+    if del_faces:
+        bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+    loose_verts = [v for v in bm.verts if len(v.link_faces) == 0]
+    if loose_verts:
+        bmesh.ops.delete(bm, geom=loose_verts, context="VERTS")
+
     bm.to_mesh(joined.data)
     bm.free()
     joined.data.update()
     kept = [joined]
 
-    # Decimate the welded single mesh smoothly toward ~36,000 tris (keeps portal stonework sharp).
+    # Decimate the welded masonry-only mesh smoothly toward ~18,000 tris (keeps portal stonework sharp).
     tris_cropped = _tri_count_objs(kept)
-    target_total = 36000
+    target_total = 18000
     if tris_cropped > target_total:
         _decimate_obj(joined, target_total)
 
     # Add a dark concrete interior back-wall cap at the far end of the tube so no daylight leaks through.
     mn2, mx2 = _world_bbox_objs(kept)
-    cap_y = mx2.y - 2.0
-    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0.0, cap_y, 3.8))
+    cap_y = mx2.y - 1.5
+    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0.0, cap_y, 2.1))
     cap = bpy.context.active_object
     cap.name = "TunnelInteriorCap"
-    cap.scale = (14.0, 11.0, 1.0)
+    cap.scale = (8.4, 5.2, 1.0)
     cap.rotation_euler = (math.pi * 0.5, 0.0, 0.0)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     dark_mat = bpy.data.materials.new("TunnelDarkCap")
@@ -627,13 +662,19 @@ def verify_barn() -> dict:
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    report = {
-        "abandoned_tunnel": build_abandoned_tunnel(),
-        "shipwreck_hideout": build_shipwreck_hideout(),
-        "lakeside_ruin": build_lakeside_ruin(),
-        "restored_barn": verify_barn(),
-    }
+    only_tunnel = "--only-tunnel" in sys.argv
     report_path = OUT_DIR / "step10_asset_report.json"
+    if only_tunnel and report_path.exists():
+        with open(report_path, "r", encoding="utf-8") as f:
+            report = json.load(f)
+        report["abandoned_tunnel"] = build_abandoned_tunnel()
+    else:
+        report = {
+            "abandoned_tunnel": build_abandoned_tunnel(),
+            "shipwreck_hideout": build_shipwreck_hideout(),
+            "lakeside_ruin": build_lakeside_ruin(),
+            "restored_barn": verify_barn(),
+        }
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     print(f"REPORT: {report_path}")

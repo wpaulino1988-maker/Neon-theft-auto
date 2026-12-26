@@ -13,10 +13,10 @@ Lead dev's page, 26 December 2026, checked against `main` at `cc981d5`. **The on
 | 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`, before steps 5, 6, 7 and 10 went in: see 8) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
 | 4 | Model plan, step 5: people's activities | Antigravity | **On `main` (`f3d5f13`), waits for Will's look** |
 | 5 | Model plan, steps 6, 7 and 10, `cow`/`pug`/`sheep` fix, usable Lakeside rowboat, 11 shrunk models | Antigravity | **On `main` (`a07b3fb`), waits for Will's look.** Steps 8 and 9 stay on hold |
-| 6 | **The Highlands bridge:** both faults below | Antigravity | A short plan and Will's go |
-| 7 | **The newest art into his Drive:** the finished art of steps 5, 6, 7 and 10 and the 11 shrunk models, into a new folder, copies only, SHA256 once. By the notes 197 files, 209 MB, list in `C:\Dev\nta-look\backup_manifest_steps5_10.md`. No copy found on 26 December, only the source pictures (`banana3-steps5-10`) | Antigravity | Will's go |
-| 8 | **One speed run on Low with everything in,** once. The run in row 3 is older than steps 5, 6, 7 and 10, so nothing shows yet how fast Low is with them | Antigravity | 6 |
-| 9 | **Will plays** and says what he thinks of steps 2 to 7 and 10, the shop, the jetty and how the boats handle; and he chooses about the tunnel (below) | Will | He can start any time; the bridge can't be crossed until 6 is in |
+| 6 | **The Highlands bridge & bike-passable dry creek bed + green-hillside Abandoned Tunnel (Option A)** | Antigravity | **Done, 26 December (uncommitted, awaiting Will's push): `3.95 m` gully on `7.5 m` grid, 2-bent `5.4 m` clear bike span, smooth `ArrayMesh` dry creek bed, stone-only cropped `abandoned_tunnel.glb` (`18k` tris, 0 dead sticks/dirt) + `Build.terrain_mat()` green hill cap & native `veg_tree_a/b` trees, `@tool`-safe terrain decoupling. Verified: `compile_audit` 435/179 PASS, `step_overlap_audit` 40/40 PASS + 4× D3D12 stills in `C:\Dev\nta-look\bridge_tunnel_shots\`** |
+| 7 | **The newest art into his Drive:** finished art of steps 5, 6, 7 and 10 and the 11 shrunk models | Antigravity | **Done, 26 December (`art-2026-12-26`: 203 files, 210.89 MB, 203/203 SHA256 matched, 0 mismatches)** |
+| 8 | **One speed run on Low with everything in,** once | Antigravity | **Done, 26 December: `FPS_GATE PASS` — all 5/5 spots `60.0 fps`, p95 `17.98–18.24 ms`, gpu `8.04–10.23 ms`** |
+| 9 | **Will plays** and says what he thinks of steps 2 to 7 and 10, the shop, the jetty, the Highlands bridge & dry creek bed, the carved tunnel, and how the boats handle | Will | Ready now |
 | 10 | His notes from 9 | Antigravity | 9 |
 
 ## The bridge and the tunnel (lead dev's check, 26 December, on `cc981d5`)

@@ -96,6 +96,121 @@ func _ready() -> void:
 		_check(not VegetationBiomes.is_clear_of_step10(c.x, c.y, 0.0), "Step 10 clearing center %s should be cleared" % str(cl["name"]))
 	_check(VegetationBiomes.is_clear_of_step10(0.0, 0.0, 0.0), "downtown origin should not be inside Step 10 clearing")
 
+	# Check 4: HighlandsWoodenBridge continuous walkable/drivable crossing profile (no hole, no step > 0.26 m).
+	var bridge := world.find_child("HighlandsWoodenBridge", true, false) as Node3D
+	_check(bridge != null, "HighlandsWoodenBridge not found")
+	if bridge != null:
+		var space := get_world_3d().direct_space_state
+		var max_step := 0.0
+		var worst_step_z := 0.0
+		var holes := ""
+		var misses := 0
+		for lx: float in [-1.0, 0.0, 1.0]:
+			var prev_y := NAN
+			for i in range(-64, 65): # z from -16.0 to +16.0 in 0.25 m steps
+				var lz := float(i) * 0.25
+				var wp := bridge.global_transform * Vector3(lx, 0.0, lz)
+				var q := PhysicsRayQueryParameters3D.create(
+					Vector3(wp.x, bridge.global_position.y + 4.0, wp.z),
+					Vector3(wp.x, bridge.global_position.y - 6.0, wp.z),
+					PhysicsLayers.TERRAIN | PhysicsLayers.STATIC
+				)
+				var hit := space.intersect_ray(q)
+				if hit.is_empty():
+					misses += 1
+					continue
+				var hy: float = (hit["position"] as Vector3).y
+				if absf(lz) <= 10.0 and hy < bridge.global_position.y - 0.90:
+					holes += "(x=%.1f,z=%.2f,dy=%.2f) " % [lx, lz, hy - bridge.global_position.y]
+				if not is_nan(prev_y):
+					var step := absf(hy - prev_y)
+					if step > max_step:
+						max_step = step
+						worst_step_z = lz
+				prev_y = hy
+		_check(misses == 0, "HighlandsWoodenBridge crossing had %d ray misses" % misses)
+		_check(holes.is_empty(), "HighlandsWoodenBridge has holes in deck/abutments/ramps: " + holes)
+		_check(max_step <= 0.26, "HighlandsWoodenBridge max step %.3f m > 0.26 m at z=%.2f" % [max_step, worst_step_z])
+
+		# Under-bridge bike corridor check along the dry creek bed (local X in -8..+8, Z in -1.4..+1.4):
+		# creek floor >= 2.9 m below bridge stringers (y + 0.16) and 0 solid hits in [floor+0.35 .. floor+2.55].
+		var min_headroom := INF
+		var bike_blocked := 0
+		for xi in range(-16, 17, 2):
+			var lx := float(xi) * 0.5
+			var wob := sin(lx * 0.11) * 2.2
+			for lz_off: float in [-1.1, 0.0, 1.1]:
+				var lz := clampf(wob * 0.35 + lz_off, -1.8, 1.8)
+				var wp_low := bridge.global_transform * Vector3(lx, -0.35, lz)
+				var q_floor := PhysicsRayQueryParameters3D.create(
+					Vector3(wp_low.x, bridge.global_position.y - 0.35, wp_low.z),
+					Vector3(wp_low.x, bridge.global_position.y - 8.0, wp_low.z),
+					PhysicsLayers.TERRAIN | PhysicsLayers.STATIC
+				)
+				var fh := space.intersect_ray(q_floor)
+				if fh.is_empty():
+					continue
+				var fy: float = (fh["position"] as Vector3).y
+				if absf(lx) <= 1.8:
+					min_headroom = minf(min_headroom, (bridge.global_position.y + 0.16) - fy)
+				var q_up := PhysicsRayQueryParameters3D.create(
+					Vector3(wp_low.x, fy + 0.35, wp_low.z),
+					Vector3(wp_low.x, fy + 2.55, wp_low.z),
+					PhysicsLayers.TERRAIN | PhysicsLayers.STATIC
+				)
+				if not space.intersect_ray(q_up).is_empty():
+					bike_blocked += 1
+		_check(min_headroom >= 2.85, "HighlandsWoodenBridge under-bridge bike headroom %.2f m < 2.85 m" % min_headroom)
+		_check(bike_blocked == 0, "HighlandsWoodenBridge bike creek corridor blocked at %d samples" % bike_blocked)
+
+	# Check 5: AbandonedTunnel interior is carved clear of terrain and walkable to z = -28 m,
+	# AND covered overhead by a solid walkable green terrain hill cap.
+	var tunnel := world.find_child("AbandonedTunnel", true, false) as Node3D
+	_check(tunnel != null, "AbandonedTunnel not found")
+	if tunnel != null:
+		var space := get_world_3d().direct_space_state
+		var terr := world.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+		var max_terr_over := -INF
+		var worst_t_z := 0.0
+		var max_t_step := 0.0
+		var prev_ty := NAN
+		var t_misses := 0
+		for i in range(-112, 65): # z from -28.0 to +16.0 in 0.25 m steps along open right lane (x=+1.8)
+			var lz := float(i) * 0.25
+			var wp := tunnel.global_transform * Vector3(1.8, 0.0, lz)
+			if terr != null and lz <= -1.0 and lz >= -28.0:
+				var over := terr.drawn_height(wp.x, wp.z) - tunnel.global_position.y
+				if over > max_terr_over:
+					max_terr_over = over
+					worst_t_z = lz
+			var q := PhysicsRayQueryParameters3D.create(
+				Vector3(wp.x, tunnel.global_position.y + 3.5, wp.z),
+				Vector3(wp.x, tunnel.global_position.y - 4.0, wp.z),
+				PhysicsLayers.TERRAIN | PhysicsLayers.STATIC
+			)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				t_misses += 1
+				continue
+			var hy: float = (hit["position"] as Vector3).y
+			if not is_nan(prev_ty):
+				max_t_step = maxf(max_t_step, absf(hy - prev_ty))
+			prev_ty = hy
+		_check(t_misses == 0, "AbandonedTunnel walk path had %d ray misses" % t_misses)
+		_check(max_terr_over <= 0.15, "AbandonedTunnel hill pokes %.2f m over floor at z=%.2f" % [max_terr_over, worst_t_z])
+		_check(max_t_step <= 0.26, "AbandonedTunnel floor max step %.3f m > 0.26 m" % max_t_step)
+		var cap_hits := 0
+		for cz_m: float in [-10.0, -16.0, -24.0]:
+			var cwp := tunnel.global_transform * Vector3(0.0, 0.0, cz_m)
+			var cq := PhysicsRayQueryParameters3D.create(
+				Vector3(cwp.x, tunnel.global_position.y + 16.0, cwp.z),
+				Vector3(cwp.x, tunnel.global_position.y + 4.5, cwp.z),
+				PhysicsLayers.TERRAIN | PhysicsLayers.STATIC
+			)
+			if not space.intersect_ray(cq).is_empty():
+				cap_hits += 1
+		_check(cap_hits == 3, "AbandonedTunnel green hill cap missing solid top collider (%d/3)" % cap_hits)
+
 	print("PASS step_overlap_audit: %d checks" % _checks if _failures == 0 else "FAIL step_overlap_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)
 

@@ -211,6 +211,121 @@ static func _spawn_shrub(parent: Node3D, pos: Vector3, yaw: float, scale_factor:
 	parent.add_child(g)
 
 
+static func _sample_drawn_local_y(chunk: DistrictChunk3D, lx: float, lz: float) -> float:
+	if Engine.is_editor_hint():
+		return chunk._sample_local_terrain_y(lx, lz)
+	var wx := chunk.global_position.x + lx
+	var wz := chunk.global_position.z + lz
+	var terr := WorldRegistry.terrain_node as IslandTerrain3D
+	if terr != null and is_instance_valid(terr):
+		return terr.drawn_height(wx, wz) - chunk.global_position.y
+	return chunk._sample_local_terrain_y(lx, lz)
+
+
+static func _add_multimesh_asset(parent: Node3D, asset_name: String, transforms: Array[Transform3D], vis_end := 170.0, cast_shadow := false, mat_override: Material = null, tint := Color.WHITE) -> void:
+	if transforms.is_empty():
+		return
+	var parts := WorldPropAssets.get_submeshes(asset_name)
+	if parts.is_empty():
+		return
+	for part: Dictionary in parts:
+		var mesh := part.get("mesh") as Mesh
+		if mesh == null:
+			continue
+		var local_tf: Transform3D = part.get("local_tf", Transform3D.IDENTITY) as Transform3D
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = transforms.size()
+		for i in transforms.size():
+			mm.set_instance_transform(i, transforms[i] * local_tf)
+			mm.set_instance_color(i, tint)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		if mat_override != null:
+			mmi.material_override = mat_override
+		elif part.has("material") and part["material"] != null:
+			mmi.material_override = part["material"] as Material
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = vis_end
+		parent.add_child(mmi)
+
+
+static func _build_creek_bed_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.56, 0.51, 0.44)
+	m.roughness = 0.94
+	m.metallic = 0.0
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(0.32, 0.32, 0.32)
+	var base := "res://assets/textures/terrain/gravel_dirt/"
+	var alb := Build._load_tex(base + "albedo.png")
+	var nrm := Build._load_tex(base + "normal.png")
+	var rgh := Build._load_tex(base + "roughness.png")
+	if alb != null:
+		m.albedo_texture = alb
+	if nrm != null:
+		m.normal_enabled = true
+		m.normal_texture = nrm
+		m.normal_scale = 1.25
+	if rgh != null:
+		m.roughness_texture = rgh
+	return m
+
+
+static func _add_conforming_ribbon(parent: Node3D, chunk: DistrictChunk3D, pts: Array[Vector2], half_widths: Array[float], mat: Material, center_lift := 0.025, edge_sink := 0.24, vis_end := 220.0) -> MeshInstance3D:
+	if pts.size() < 2 or pts.size() != half_widths.size():
+		return null
+	var u_stops: Array[float] = [-1.0, -0.76, -0.45, 0.0, 0.45, 0.76, 1.0]
+	var y_offs: Array[float] = [-edge_sink, -0.02, center_lift, center_lift + 0.01, center_lift, -0.02, -edge_sink]
+	var cols := u_stops.size()
+	var rows := pts.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grid: Array[Vector3] = []
+	grid.resize(rows * cols)
+	for r in rows:
+		var p := pts[r]
+		var tang: Vector2
+		if r == 0:
+			tang = (pts[1] - pts[0]).normalized()
+		elif r == rows - 1:
+			tang = (pts[r] - pts[r - 1]).normalized()
+		else:
+			tang = (pts[r + 1] - pts[r - 1]).normalized()
+		var right := Vector2(-tang.y, tang.x)
+		var hw := half_widths[r]
+		var end_fade := 1.0
+		if r == 0 or r == rows - 1:
+			end_fade = 0.0
+		for c in cols:
+			var wp := p + right * (u_stops[c] * hw)
+			var gy := _sample_drawn_local_y(chunk, wp.x, wp.y)
+			var yo := lerpf(-edge_sink, y_offs[c], end_fade)
+			grid[r * cols + c] = Vector3(wp.x, gy + yo, wp.y)
+	for r in rows - 1:
+		for c in cols - 1:
+			var v00 := grid[r * cols + c]
+			var v10 := grid[r * cols + c + 1]
+			var v01 := grid[(r + 1) * cols + c]
+			var v11 := grid[(r + 1) * cols + c + 1]
+			st.add_vertex(v00)
+			st.add_vertex(v11)
+			st.add_vertex(v10)
+			st.add_vertex(v00)
+			st.add_vertex(v01)
+			st.add_vertex(v11)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = vis_end
+	parent.add_child(mi)
+	return mi
+
+
 static func _add_prism_ramp(parent: Node3D, w: float, l: float, rise: float, pos: Vector3, yaw: float, mat: Material, cast_shadow := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var pm := PrismMesh.new()
@@ -236,42 +351,63 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 
 	var planks := Build.facade(Color(0.76, 0.66, 0.56), "bridge_wood")
 	var dark_wood := Build.facade(Color(0.48, 0.40, 0.32), "bridge_wood")
-	var stone := Build.facade(Color(0.62, 0.59, 0.54), "rural_concrete")
-	var gravel := Build.facade(Color(0.78, 0.72, 0.62), "gravel_drive")
+	var stone := Build.facade(Color(0.52, 0.50, 0.46), "rural_concrete")
+	var gravel := Build.facade(Color(0.58, 0.52, 0.43), "gravel_drive")
+	var creek_mat := _build_creek_bed_mat()
 	var iron := Build.metal(Color(0.24, 0.23, 0.22), 0.78, 0.58)
-	var cliff_mat := Build.landmark_mat("rock", Color(0.58, 0.54, 0.48))
-	var basalt_mat := Build.landmark_mat("basalt", Color(0.46, 0.46, 0.44))
-	var moss_mat := Build.landmark_mat("moss", Color(0.48, 0.50, 0.44))
+	var low := SettingsManager.get_effective_quality() == "low" if not Engine.is_editor_hint() else false
 
 	var length := 9.2
 	var width := 3.8
 	var deck_y := 0.62
 	var b := Basis(Vector3.UP, yaw)
 
-	# Concrete abutments with overhanging cap ledges + flared retaining wing walls
+	# Concrete abutments with overhanging cap ledges + deep stems + flared wing walls + solid colliders
 	for side: float in [-1.0, 1.0]:
 		var az := side * (length * 0.5 + 0.35)
-		_add_box(br, Vector3(width + 0.85, deck_y + 3.6, 1.15), Vector3(0.0, deck_y * 0.5 - 1.80, az), stone)
-		# Overhanging concrete cap ledge
-		_add_box(br, Vector3(width + 1.10, 0.24, 1.38), Vector3(0.0, deck_y - 0.14, az), stone)
-		# Flared stone/concrete wing walls tucked tightly into the abutment corners
+		_add_box(br, Vector3(width + 0.85, deck_y + 5.4, 1.15), Vector3(0.0, deck_y * 0.5 - 2.70, az), stone)
+		_add_box(br, Vector3(width + 1.10, 0.24, 1.38), Vector3(0.0, deck_y - 0.06, az), stone)
+		_add_collider(br, Vector3(width + 0.50, 1.60, 1.40), Vector3(0.0, deck_y + 0.06 - 0.80, az), 0.0)
 		for sx: float in [-1.0, 1.0]:
 			var wx := sx * (width * 0.5 + 0.52)
 			var wz := side * (length * 0.5 + 1.48)
 			var wyaw := -sx * side * 0.40
-			_add_box(br, Vector3(0.42, 2.25, 2.65), Vector3(wx, deck_y * 0.5 - 0.92, wz), stone, Vector3(0.0, wyaw, 0.0))
-			_add_box(br, Vector3(0.54, 0.18, 2.75), Vector3(wx, deck_y - 0.12, wz), stone, Vector3(0.0, wyaw, 0.0), false)
+			_add_box(br, Vector3(0.44, 4.90, 2.85), Vector3(wx, deck_y * 0.5 - 2.25, wz), stone, Vector3(0.0, wyaw, 0.0))
+			_add_box(br, Vector3(0.56, 0.18, 2.95), Vector3(wx, deck_y - 0.12, wz), stone, Vector3(0.0, wyaw, 0.0), false)
 
-	# Tapered packed-gravel wedge approach ramps (no vertical dark cliffs sticking out of slopes)
-	var ramp_len := 4.4
-	var ramp_rise := deck_y + 0.05
+	# Adaptive packed-gravel approach ramps extending past the widened gully rim to real drawn terrain height
+	var ramp_z_in := length * 0.5 + 0.72
+	var ramp_z_out := 15.2
+	var ramp_len := ramp_z_out - ramp_z_in
+	var ramp_top_in := deck_y + 0.06
 	for side: float in [-1.0, 1.0]:
-		var rz_center := side * (length * 0.5 + 0.88 + ramp_len * 0.5)
-		# High end meets the abutment edge cleanly; low end tapers flush into terrain
+		var ground_out := INF
+		for sx: float in [-1.5, 0.0, 1.5]:
+			var wp_out := pos + b * Vector3(sx, 0.0, side * ramp_z_out)
+			ground_out = minf(ground_out, _sample_drawn_local_y(chunk, wp_out.x, wp_out.z) - pos.y)
+		var toe_y := ground_out - 0.18
+		var r_drop := maxf(0.25, ramp_top_in - toe_y)
+		var r_pitch := atan2(r_drop, ramp_len)
+		var rz_center := side * (ramp_z_in + ramp_len * 0.5)
+		# Visual tapered wedge: high end meets abutment cap, feather-thin toe sinks cleanly into ground
 		var r_yaw := PI if side > 0.0 else 0.0
-		_add_prism_ramp(br, width + 0.32, ramp_len, ramp_rise, Vector3(0.0, deck_y * 0.5 - 0.05, rz_center), r_yaw, gravel, false)
-		# Subtle sunken transition lip beneath the outer ramp edge so sloped ground never gaps
-		_add_box(br, Vector3(width + 0.32, 0.35, 1.0), Vector3(0.0, -0.18, side * (length * 0.5 + 0.88 + ramp_len - 0.25)), gravel, Vector3.ZERO, false)
+		_add_prism_ramp(br, width + 0.36, ramp_len, r_drop, Vector3(0.0, toe_y + r_drop * 0.5, rz_center), r_yaw, gravel, false)
+		# Exact sloped solid collider whose top face connects (ramp_z_in, ramp_top_in) to (ramp_z_out, toe_y)
+		var slope_len := sqrt(ramp_len * ramp_len + r_drop * r_drop) + 0.24
+		var col_thick := 0.40
+		var y_mid_top := (ramp_top_in + toe_y) * 0.5
+		var local_ramp := Vector3(0.0, y_mid_top - col_thick * 0.5 * cos(r_pitch), rz_center - side * col_thick * 0.5 * sin(r_pitch))
+		var ramp_sb := StaticBody3D.new()
+		ramp_sb.collision_layer = PhysicsLayers.STATIC
+		ramp_sb.collision_mask = 0
+		ramp_sb.position = local_ramp
+		ramp_sb.basis = Basis(Vector3.RIGHT, side * r_pitch)
+		var ramp_cs := CollisionShape3D.new()
+		var ramp_sh := BoxShape3D.new()
+		ramp_sh.size = Vector3(width + 0.40, col_thick, slope_len)
+		ramp_cs.shape = ramp_sh
+		ramp_sb.add_child(ramp_cs)
+		br.add_child(ramp_sb)
 
 	# Horizontal plank deck + worn darker tire-rut runner planks + heavy wheel-guard curbs
 	_add_box(br, Vector3(width, 0.22, length), Vector3(0.0, deck_y - 0.05, 0.0), planks)
@@ -283,23 +419,24 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 	for bx: float in [-1.42, 0.0, 1.42]:
 		_add_box(br, Vector3(0.28, 0.34, length + 0.5), Vector3(bx, deck_y - 0.29, 0.0), dark_wood, Vector3.ZERO, false)
 
-	# Timber trestle bents: cap beams, vertical posts, diagonal X-bracing, iron brackets & concrete pier footings
-	for pz: float in [-2.6, 0.0, 2.6]:
-		# Horizontal bent cap beam across top of trestle posts
-		_add_box(br, Vector3(width - 0.15, 0.26, 0.30), Vector3(0.0, deck_y - 0.54, pz), dark_wood, Vector3.ZERO, false)
+	# 2 flanking heavy-timber trestle bents (pz = +-2.85 -> 5.4 m clear center bike span over creek bed!)
+	for pz: float in [-2.85, 2.85]:
+		_add_box(br, Vector3(width - 0.12, 0.28, 0.32), Vector3(0.0, deck_y - 0.54, pz), dark_wood, Vector3.ZERO, false)
 		for px: float in [-1.55, 1.55]:
-			_add_box(br, Vector3(0.26, deck_y + 3.4, 0.26), Vector3(px, deck_y * 0.5 - 1.78, pz), dark_wood)
-			# Iron bracket strap near cap joint
-			_add_box(br, Vector3(0.32, 0.18, 0.32), Vector3(px, deck_y - 0.62, pz), iron, Vector3.ZERO, false)
-			# Concrete pier footing anchored into wash floor
+			_add_box(br, Vector3(0.28, deck_y + 5.2, 0.28), Vector3(px, deck_y * 0.5 - 2.68, pz), dark_wood)
+			_add_collider(br, Vector3(0.30, 4.8, 0.30), Vector3(px, deck_y - 2.75, pz), 0.0)
+			_add_box(br, Vector3(0.34, 0.18, 0.34), Vector3(px, deck_y - 0.62, pz), iron, Vector3.ZERO, false)
 			var fp := pos + b * Vector3(px, 0.0, pz)
-			var fy := chunk._sample_local_terrain_y(fp.x, fp.z)
-			_add_box(br, Vector3(0.58, 0.90, 0.58), Vector3(px, fy - pos.y - 0.10, pz), stone, Vector3.ZERO, false)
-		# Diagonal X-brace timbers connecting left & right posts
-		var brace_len := 3.55
-		var brace_y := deck_y - 1.52
-		_add_box(br, Vector3(brace_len, 0.12, 0.10), Vector3(0.0, brace_y, pz + 0.14), planks, Vector3(0.0, 0.0, 0.52), false)
-		_add_box(br, Vector3(brace_len, 0.12, 0.10), Vector3(0.0, brace_y, pz - 0.14), planks, Vector3(0.0, 0.0, -0.52), false)
+			var fy := minf(_sample_drawn_local_y(chunk, fp.x, fp.z), chunk._sample_local_terrain_y(fp.x, fp.z))
+			_add_box(br, Vector3(0.64, 1.15, 0.64), Vector3(px, fy - pos.y - 0.12, pz), stone, Vector3.ZERO, false)
+		# Angled timber knee-brace corbels supporting the 5.7 m center span stringers
+		var c_dir := -1.0 if pz > 0.0 else 1.0
+		for bx: float in [-1.42, 0.0, 1.42]:
+			_add_box(br, Vector3(0.18, 0.18, 1.35), Vector3(bx, deck_y - 0.86, pz + c_dir * 0.52), dark_wood, Vector3(-c_dir * 0.68, 0.0, 0.0), false)
+		# Double-tier transverse X-brace timbers framing each tall bent
+		for by_off: float in [deck_y - 1.50, deck_y - 2.85]:
+			_add_box(br, Vector3(3.55, 0.12, 0.10), Vector3(0.0, by_off, pz + 0.15), planks, Vector3(0.0, 0.0, 0.48), false)
+			_add_box(br, Vector3(3.55, 0.12, 0.10), Vector3(0.0, by_off, pz - 0.15), planks, Vector3(0.0, 0.0, -0.48), false)
 
 	# Heavy timber guardrails with capped taller corner newel posts & angled end-rails
 	for sx: float in [-width * 0.5 + 0.12, width * 0.5 - 0.12]:
@@ -315,91 +452,193 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 		for side: float in [-1.0, 1.0]:
 			_add_box(br, Vector3(0.12, 0.12, 1.45), Vector3(sx, deck_y + 0.68, side * (length * 0.5 + 0.72)), dark_wood, Vector3(side * 0.30, 0.0, 0.0), false)
 
-	# Solid deck collider + sloped ramp colliders + rail colliders (walkable & drivable)
-	_add_collider(root, Vector3(width, 0.26, length), pos + Vector3(0.0, deck_y - 0.06, 0.0), yaw)
-	for side: float in [-1.0, 1.0]:
-		var rz := side * (length * 0.5 + 0.88 + ramp_len * 0.5)
-		var local_ramp := Vector3(0.0, deck_y * 0.5 - 0.08, rz)
-		var ramp_sb := StaticBody3D.new()
-		ramp_sb.collision_layer = PhysicsLayers.STATIC
-		ramp_sb.collision_mask = 0
-		ramp_sb.position = pos + b * local_ramp
-		ramp_sb.basis = b * Basis(Vector3.RIGHT, side * 0.15)
-		var ramp_cs := CollisionShape3D.new()
-		var ramp_sh := BoxShape3D.new()
-		ramp_sh.size = Vector3(width + 0.36, 0.26, ramp_len + 0.3)
-		ramp_cs.shape = ramp_sh
-		ramp_sb.add_child(ramp_cs)
-		root.add_child(ramp_sb)
+	# Solid deck collider + rail colliders (ramps & abutments added above)
+	_add_collider(br, Vector3(width, 0.26, length), Vector3(0.0, deck_y - 0.06, 0.0), 0.0)
 	for sx: float in [-width * 0.5 + 0.12, width * 0.5 - 0.12]:
-		_add_collider(root, Vector3(0.22, 1.05, length), pos + b * Vector3(sx, deck_y + 0.52, 0.0), yaw)
+		_add_collider(br, Vector3(0.22, 1.05, length), Vector3(sx, deck_y + 0.52, 0.0), 0.0)
+
+	# Smooth terrain-conforming gravel approach tracks leading naturally onto both bridge ends
+	var n_pts: Array[Vector2] = []
+	var n_hw: Array[float] = []
+	for step_i in 7:
+		var t := float(step_i) / 6.0
+		var lx := lerpf(0.0, -4.4, t * t)
+		var lz := lerpf(-14.4, -20.5, t)
+		var wp := pos + b * Vector3(lx, 0.0, lz)
+		if chunk._is_clear_of_roads(wp, 3.6):
+			n_pts.append(Vector2(wp.x, wp.z))
+			n_hw.append(lerpf(2.1, 1.7, t))
+	_add_conforming_ribbon(root, chunk, n_pts, n_hw, gravel, 0.025, 0.16, 220.0)
+
+	var s_pts: Array[Vector2] = []
+	var s_hw: Array[float] = []
+	for step_i in 8:
+		var t := float(step_i) / 7.0
+		var lx := lerpf(0.0, 4.8, t * t)
+		var lz := lerpf(14.4, 24.2, t)
+		var wp := pos + b * Vector3(lx, 0.0, lz)
+		if chunk._is_clear_of_roads(wp, 3.8):
+			s_pts.append(Vector2(wp.x, wp.z))
+			s_hw.append(lerpf(2.1, 1.75, t))
+	_add_conforming_ribbon(root, chunk, s_pts, s_hw, gravel, 0.025, 0.16, 220.0)
 
 	# Short split-rail wing fences leading the eye onto the bridge (clear of road)
-	var f_barn_a := pos + b * Vector3(-2.6, 0.0, -9.8)
-	var f_barn_b := pos + b * Vector3(-5.8, 0.0, -11.4)
+	var f_barn_a := pos + b * Vector3(-2.8, 0.0, -14.0)
+	var f_barn_b := pos + b * Vector3(-6.2, 0.0, -15.8)
 	if chunk._is_clear_of_roads(f_barn_a, 3.5) and chunk._is_clear_of_roads(f_barn_b, 3.5):
 		_add_split_rail_fence(root, Vector2(f_barn_a.x, f_barn_a.z), Vector2(f_barn_b.x, f_barn_b.z), chunk, dark_wood, 3)
 
-	# Braided dry rocky gully bed: 42 varied cobbles & wash stones using 3 real rock PBR materials
-	var rock_mats: Array[Material] = [cliff_mat, basalt_mat, moss_mat]
-	for i in 42:
-		var t := float(i) / 41.0
-		var ax := lerpf(-24.5, 24.5, t)
-		var lane := float(((i * 17) % 9) - 4) * 0.85
-		var wobble := sin(ax * 0.11) * 2.2 + lane
-		var cp := pos + b * Vector3(ax, 0.0, wobble)
-		var cy := chunk._sample_local_terrain_y(cp.x, cp.z)
-		var csc := 0.24 + float((i * 29) % 11) * 0.048
-		var cob := Build.sphere(1.0, rock_mats[i % 3])
-		cob.position = Vector3(cp.x, cy - 0.06, cp.z)
-		cob.rotation = Vector3(0.16 * float(i % 4), float(i) * 1.43, 0.12 * float((i + 2) % 3))
-		cob.scale = Vector3(1.15 + 0.35 * float(i % 2), 0.28 + 0.10 * float((i + 1) % 3), 0.90 + 0.25 * float((i + 2) % 2)) * csc
-		cob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cob.visibility_range_end = 180.0
-		root.add_child(cob)
+	# Organic terrain-conforming dry rocky creek bed (single curved ArrayMesh, feathered edges buried under banks)
+	var creek_pts: Array[Vector2] = []
+	var creek_hw: Array[float] = []
+	var creek_samples := 36
+	for i in creek_samples:
+		var t := float(i) / float(creek_samples - 1)
+		var ax := lerpf(-27.0, 27.0, t)
+		var wobble := sin(ax * 0.11) * 2.2
+		var wp := pos + b * Vector3(ax, 0.0, wobble)
+		creek_pts.append(Vector2(wp.x, wp.z))
+		var pinch := 1.0 - 0.35 * pow(absf(t * 2.0 - 1.0), 2.2)
+		var hw := (3.6 + 0.75 * sin(ax * 0.27) + 0.35 * cos(ax * 0.53)) * pinch
+		creek_hw.append(hw)
+	_add_conforming_ribbon(root, chunk, creek_pts, creek_hw, creek_mat, 0.03, 0.26, 220.0)
 
-	# Larger bank boulders & bedrock ledges shaping the gully rims + screening the hidden jump ramp
+	# Real angular 3D rock meshes (batched MultiMesh) for braided gravel-bar clusters, riprap abutments & bank outcrops
+	var rock_a_tfs: Array[Transform3D] = []
+	var rock_b_tfs: Array[Transform3D] = []
+	var rock_c_tfs: Array[Transform3D] = []
+	var rock_buckets: Array[Array] = [rock_a_tfs, rock_b_tfs, rock_c_tfs]
+
+	# 1) Exposed water-washed river cobble & pebble clusters along the side gravel bars
+	#    (keeps the central 3.2 m creek wash smooth & open so a bike rides straight through!)
+	var cluster_count := 18 if low else 36
+	for ci in cluster_count:
+		var t := float(ci) / float(cluster_count - 1)
+		var base_ax := lerpf(-25.0, 25.0, t)
+		var bar_side := (1.0 if (ci % 2 == 0) else -1.0) * (1.75 + float((ci * 7) % 5) * 0.42)
+		var base_wob := sin(base_ax * 0.11) * 2.2 + bar_side
+		var stones_in_cluster := 3 if low else (3 + (ci % 3))
+		for si in stones_in_cluster:
+			var idx := ci * 7 + si
+			var ang := float(idx) * 2.39996
+			var rad := 0.22 + float((idx * 13) % 7) * 0.12
+			var ax := base_ax + cos(ang) * rad * 1.35
+			var az := base_wob + sin(ang) * rad * 0.85
+			var cp := pos + b * Vector3(ax, 0.0, az)
+			var cy := _sample_drawn_local_y(chunk, cp.x, cp.z)
+			var sc := 0.085 + float((idx * 29) % 11) * 0.016
+			var rb := Basis.from_euler(Vector3(0.22 * float(idx % 4), float(idx) * 1.73, 0.18 * float((idx + 2) % 3)))
+			rb = rb.scaled(Vector3(sc * (1.15 + 0.30 * float(idx % 2)), sc * (0.48 + 0.20 * float((idx + 1) % 3)), sc * (0.95 + 0.25 * float((idx + 2) % 2))))
+			rock_buckets[idx % 3].append(Transform3D(rb, Vector3(cp.x, cy - sc * 0.18, cp.z)))
+
+	# 2) Riprap boulders tightly anchoring both concrete abutments & wing walls into the creek banks
+	var riprap_spots: Array = [
+		[-2.8, -5.2, 0.40], [2.9, -5.0, 0.38], [-3.5, -6.4, 0.34], [3.6, -6.2, 0.36],
+		[-2.7, 5.1, 0.42], [2.8, 5.3, 0.38], [-3.6, 6.5, 0.35], [3.5, 6.3, 0.33],
+		[-3.2, -3.9, 0.30], [3.1, -4.1, 0.32], [-3.1, 4.0, 0.31], [3.3, 4.2, 0.29],
+	]
+	for i in riprap_spots.size():
+		var rs: Array = riprap_spots[i]
+		var rp := pos + b * Vector3(float(rs[0]), 0.0, float(rs[1]))
+		var ry := minf(_sample_drawn_local_y(chunk, rp.x, rp.z), chunk._sample_local_terrain_y(rp.x, rp.z))
+		var sc := float(rs[2])
+		var rb := Basis.from_euler(Vector3(0.12 * float(i % 3), float(i) * 1.29, 0.10 * float((i + 1) % 3)))
+		rb = rb.scaled(Vector3(sc * 1.15, sc * 0.78, sc * 1.05))
+		rock_buckets[(i + 1) % 3].append(Transform3D(rb, Vector3(rp.x, ry - sc * 0.40, rp.z)))
+
+	# 3) Larger bank boulders & bedrock outcrops framing the gully rims + screening the hidden jump ramp
 	var rock_spots: Array = [
-		[-25.5, 0.2, 1.35, 1.4, 0.65, 1.1],
-		[-22.0, -5.8, 1.05, 1.3, 0.72, 1.0],
-		[-18.5, 6.2, 1.15, 1.5, 0.62, 1.05],
-		[-14.5, -5.4, 0.95, 1.25, 0.68, 0.95],
-		[-10.2, 6.4, 1.10, 1.45, 0.58, 1.1],
-		[-7.2, -5.6, 0.88, 1.2, 0.70, 1.0],
-		[6.8, 5.8, 0.92, 1.3, 0.66, 1.0],
-		[9.5, 6.5, 1.02, 1.4, 0.60, 1.1],
-		[11.8, -5.9, 1.15, 1.35, 0.74, 1.05],
-		[14.2, -6.8, 0.95, 1.2, 0.68, 0.95],
-		[22.5, 5.8, 1.08, 1.45, 0.66, 1.05],
-		[25.5, -0.5, 1.28, 1.4, 0.72, 1.15],
+		[-25.5, 0.2, 0.62, 1.3, 0.75, 1.1],
+		[-22.0, -5.8, 0.50, 1.25, 0.80, 1.0],
+		[-18.5, 6.2, 0.55, 1.4, 0.72, 1.05],
+		[-14.5, -5.4, 0.46, 1.2, 0.75, 0.95],
+		[-10.2, 6.4, 0.52, 1.35, 0.68, 1.1],
+		[-7.2, -5.6, 0.42, 1.15, 0.76, 1.0],
+		[6.8, 5.8, 0.45, 1.25, 0.72, 1.0],
+		[9.5, 6.5, 0.48, 1.3, 0.68, 1.1],
+		[11.8, -5.9, 0.54, 1.3, 0.78, 1.05],
+		[14.2, -6.8, 0.45, 1.15, 0.74, 0.95],
+		[22.5, 5.8, 0.52, 1.35, 0.72, 1.05],
+		[25.5, -0.5, 0.60, 1.35, 0.78, 1.15],
 		# Screening boulders partially tucking away the hidden jump ramp from the bridge/barn view
-		[13.6, -2.4, 1.05, 1.28, 0.78, 1.0],
-		[14.8, 0.6, 0.85, 1.22, 0.66, 1.05],
-		[21.6, -1.8, 0.98, 1.3, 0.70, 1.0],
+		[13.6, -2.4, 0.50, 1.25, 0.82, 1.0],
+		[14.8, 0.6, 0.42, 1.2, 0.72, 1.05],
+		[21.6, -1.8, 0.48, 1.25, 0.76, 1.0],
 	]
 	for i in rock_spots.size():
 		var rs: Array = rock_spots[i]
 		var rp := pos + b * Vector3(float(rs[0]), 0.0, float(rs[1]))
 		if chunk._is_clear_of_roads(rp, 4.0):
-			var ry := chunk._sample_local_terrain_y(rp.x, rp.z)
+			var ry := _sample_drawn_local_y(chunk, rp.x, rp.z)
 			var sc := float(rs[2])
-			var rock := Build.sphere(1.0, rock_mats[(i + 1) % 3])
-			rock.position = Vector3(rp.x, ry - 0.16, rp.z)
-			rock.rotation = Vector3(0.20 * float(i % 3), float(i) * 1.37, 0.16 * float((i + 1) % 3))
-			rock.scale = Vector3(float(rs[3]), float(rs[4]), float(rs[5])) * sc
-			rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			rock.visibility_range_end = 220.0
-			root.add_child(rock)
+			var rb := Basis.from_euler(Vector3(0.16 * float(i % 3), float(i) * 1.37, 0.14 * float((i + 1) % 3)))
+			rb = rb.scaled(Vector3(float(rs[3]), float(rs[4]), float(rs[5])) * sc)
+			rock_buckets[(i + 2) % 3].append(Transform3D(rb, Vector3(rp.x, ry - sc * 0.28, rp.z)))
 
-	# Fallen weathered timber log resting naturally down-gully
-	var log_pos := pos + b * Vector3(-12.5, 0.0, -0.8)
-	var log_y := chunk._sample_local_terrain_y(log_pos.x, log_pos.z)
-	var log_mi := Build.cyl(0.22, 0.28, 4.4, 8, dark_wood)
-	log_mi.position = Vector3(log_pos.x, log_y + 0.12, log_pos.z)
-	log_mi.rotation = Vector3(0.06, yaw + 0.52, PI * 0.5)
-	log_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	log_mi.visibility_range_end = 180.0
-	root.add_child(log_mi)
+	var cliff_mat := Build.landmark_mat("rock", Color(0.56, 0.52, 0.46))
+	var basalt_mat := Build.landmark_mat("basalt", Color(0.44, 0.44, 0.42))
+	var moss_mat := Build.landmark_mat("moss", Color(0.46, 0.48, 0.42))
+	_add_multimesh_asset(root, "veg_rock_a_near", rock_a_tfs, 210.0, not low, cliff_mat)
+	_add_multimesh_asset(root, "veg_rock_b_near", rock_b_tfs, 210.0, not low, basalt_mat)
+	_add_multimesh_asset(root, "veg_rock_c_near", rock_c_tfs, 210.0, not low, moss_mat)
+
+	# Fallen weathered driftwood logs tucked onto outer side gravel bars (clear of bike channel!)
+	for log_spec: Array in [[-13.5, -2.55, 4.2, 0.24, 0.23], [9.6, 2.65, 3.2, -0.28, 0.18]]:
+		var lax := float(log_spec[0])
+		var laz := sin(lax * 0.11) * 2.2 + float(log_spec[1])
+		var log_pos := pos + b * Vector3(lax, 0.0, laz)
+		var log_y := _sample_drawn_local_y(chunk, log_pos.x, log_pos.z)
+		var r_log := float(log_spec[4])
+		var log_mi := Build.cyl(r_log * 0.85, r_log, float(log_spec[2]), 8, dark_wood)
+		log_mi.position = Vector3(log_pos.x, log_y + r_log * 0.48, log_pos.z)
+		log_mi.rotation = Vector3(0.06, yaw + float(log_spec[3]), PI * 0.5)
+		log_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not low else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		log_mi.visibility_range_end = 180.0
+		root.add_child(log_mi)
+
+	# Natural creek-bank grass clumps & dry undergrowth (batched MultiMesh, 3 draw calls total)
+	var grass_tfs: Array[Transform3D] = []
+	var under_a_tfs: Array[Transform3D] = []
+	var under_b_tfs: Array[Transform3D] = []
+	var bank_plant_count := 32 if low else 68
+	for i in bank_plant_count:
+		var t := float(i) / float(bank_plant_count - 1)
+		var ax := lerpf(-25.0, 25.0, t)
+		var bank_side := 1.0 if (i % 2 == 0) else -1.0
+		var wobble := sin(ax * 0.11) * 2.2
+		var offset := bank_side * (3.2 + float((i * 19) % 7) * 0.55)
+		# Keep plants off the bridge deck & gravel ramp corridor (|ax| < 2.8)
+		if absf(ax) < 2.9:
+			continue
+		var gp := pos + b * Vector3(ax, 0.0, wobble + offset)
+		if not chunk._is_clear_of_roads(gp, 3.6):
+			continue
+		var gy := _sample_drawn_local_y(chunk, gp.x, gp.z)
+		var sc := 0.85 + float((i * 13) % 7) * 0.11
+		var gb := Basis(Vector3.UP, float(i) * 1.91).scaled(Vector3(sc, sc * (0.85 + 0.25 * float(i % 2)), sc))
+		var tf := Transform3D(gb, Vector3(gp.x, gy - 0.05, gp.z))
+		var mod := i % 5
+		if mod <= 2:
+			grass_tfs.append(tf)
+		elif mod == 3:
+			under_a_tfs.append(tf)
+		else:
+			under_b_tfs.append(tf)
+	# Also tuft grass along the outer edges of both gravel approach ramps & tracks
+	for side: float in [-1.0, 1.0]:
+		for step_i in 6:
+			var tz := side * (8.5 + float(step_i) * 2.2)
+			for sx: float in [-2.35, 2.35]:
+				var gp := pos + b * Vector3(sx, 0.0, tz)
+				if chunk._is_clear_of_roads(gp, 3.4):
+					var gy := _sample_drawn_local_y(chunk, gp.x, gp.z)
+					var sc := 0.78 + float((step_i * 7 + (1 if sx > 0.0 else 0)) % 5) * 0.10
+					var gb := Basis(Vector3.UP, float(step_i) * 1.3 + sx).scaled(Vector3.ONE * sc)
+					grass_tfs.append(Transform3D(gb, Vector3(gp.x, gy - 0.04, gp.z)))
+	var veg_mat := WorldPropAssets.get_vegetation_mat()
+	_add_multimesh_asset(root, "veg_grass_clump", grass_tfs, 130.0, false, veg_mat, Color(0.84, 0.88, 0.68))
+	_add_multimesh_asset(root, "veg_undergrowth_a", under_a_tfs, 140.0, false, veg_mat, Color(0.76, 0.86, 0.66))
+	_add_multimesh_asset(root, "veg_undergrowth_b", under_b_tfs, 140.0, false, veg_mat, Color(0.74, 0.82, 0.64))
 
 	# Real wind-swaying shrubs framing the gully rims, abutment wing walls, and boulders
 	var shrub_spots: Array = [
@@ -407,7 +646,7 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 		[-6.2, 5.6, 0.88], [-4.8, -5.2, 0.95], [4.6, 5.2, 0.86], [5.8, -5.2, 0.92],
 		[8.6, 5.6, 1.02], [11.2, -5.0, 0.95], [16.4, 6.2, 0.90], [23.2, 4.8, 1.05],
 		# Framing corners of the concrete wing walls
-		[-3.6, 6.8, 0.80], [3.6, 6.6, 0.72], [-3.8, -6.6, 0.84], [3.8, -6.4, 0.78],
+		[-3.6, 6.8, 0.85], [3.6, 6.6, 0.78], [-3.8, -6.6, 0.88], [3.8, -6.4, 0.82],
 		# Screening shrubs hugging the sides & bridge-facing edge of the hidden jump ramp
 		[14.2, -3.6, 1.15], [14.8, -1.2, 0.98], [15.4, 0.2, 0.86], [21.2, -3.8, 1.08], [21.4, -0.8, 0.94],
 	]
@@ -415,7 +654,7 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 		var ss: Array = shrub_spots[i]
 		var sp := pos + b * Vector3(float(ss[0]), 0.0, float(ss[1]))
 		if chunk._is_clear_of_roads(sp, 3.8):
-			var sy := chunk._sample_local_terrain_y(sp.x, sp.z)
+			var sy := _sample_drawn_local_y(chunk, sp.x, sp.z)
 			_spawn_shrub(root, Vector3(sp.x, sy - 0.08, sp.z), float(i) * 1.61, float(ss[2]))
 
 	# Hidden weathered timber-and-earth jump ramp tucked ~18 m down-gully (launches across wash clear of bridge)
@@ -640,16 +879,16 @@ static func dress_highlands(chunk: DistrictChunk3D, exclusions: Array[Vector3] =
 	if not chunk._is_excluded(house_pos, exclusions) and chunk._is_clear_of_roads(house_pos, 7.0):
 		_add_box(root, Vector3(11.0, 0.60, 10.5), house_pos + Vector3(0.0, -0.27, 0.0), Build.facade(Color.WHITE, "gravel_drive"), Vector3(0.0, 1.2, 0.0), false)
 
-	# 4. Real wooden trail bridge crossing carved dry gully + ONE LANE BRIDGE sign + hidden jump ramp
+	# 4. Real wooden trail bridge crossing deep dry creek gully + ONE LANE BRIDGE sign + hidden jump ramp
 	var br_yaw := 0.42
 	var br_fwd := Vector2(sin(br_yaw), cos(br_yaw))
-	var rim_a := chunk._sample_local_terrain_y(BRIDGE_LOCAL.x - br_fwd.x * 10.5, BRIDGE_LOCAL.z - br_fwd.y * 10.5)
-	var rim_b := chunk._sample_local_terrain_y(BRIDGE_LOCAL.x + br_fwd.x * 10.5, BRIDGE_LOCAL.z + br_fwd.y * 10.5)
+	var rim_a := chunk._sample_local_terrain_y(BRIDGE_LOCAL.x - br_fwd.x * 14.2, BRIDGE_LOCAL.z - br_fwd.y * 14.2)
+	var rim_b := chunk._sample_local_terrain_y(BRIDGE_LOCAL.x + br_fwd.x * 14.2, BRIDGE_LOCAL.z + br_fwd.y * 14.2)
 	var br_pos := Vector3(BRIDGE_LOCAL.x, (rim_a + rim_b) * 0.5, BRIDGE_LOCAL.z)
 	if chunk._is_clear_of_roads(br_pos, 9.5) and chunk._is_on_dry_land(br_pos, 0.85):
 		_build_wooden_bridge(root, chunk, br_pos, br_yaw)
-		var bs := br_pos + Basis(Vector3.UP, br_yaw) * Vector3(3.15, 0.0, 8.6)
-		bs.y = chunk._sample_local_terrain_y(bs.x, bs.z)
+		var bs := br_pos + Basis(Vector3.UP, br_yaw) * Vector3(3.15, 0.0, 13.6)
+		bs.y = _sample_drawn_local_y(chunk, bs.x, bs.z)
 		if chunk._is_clear_of_roads(bs, 4.0):
 			_add_sign_post(root, "one_lane_bridge", bs, br_yaw, 1.15, 0.76, 1.75, false)
 

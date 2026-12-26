@@ -944,6 +944,8 @@ func _build_vegetation() -> void:
 	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
 	if terrain == null:
 		return
+	if not Engine.is_editor_hint():
+		Step10HiddenLocations.prepare_terrain(terrain)
 	if terrain._road_carving_active:
 		_build_settled_world_steps()
 		rebuild_vegetation()

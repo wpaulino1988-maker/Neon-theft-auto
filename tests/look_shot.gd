@@ -44,8 +44,10 @@ func _ready() -> void:
 			push_error("Bad shot: " + shot)
 			failed = true
 			continue
-		var eye := _vec(f[1])
-		var target := _vec(f[2])
+		var eye_node := _resolve_node_vec(world, f[1])
+		var tgt_node := _resolve_node_vec(world, f[2])
+		var eye: Vector3 = eye_node["v"]
+		var target: Vector3 = tgt_node["v"]
 		var xz := Vector2(eye.x, eye.z)
 		if xz.distance_to(last_xz) > 60.0: # stream the districts round the new spot
 			world.process_mode = Node.PROCESS_MODE_INHERIT
@@ -56,8 +58,10 @@ func _ready() -> void:
 		world.process_mode = Node.PROCESS_MODE_DISABLED
 		for layer in world.find_children("*", "CanvasLayer", true, false):
 			(layer as CanvasLayer).hide()
-		eye.y += maxf(WorldRegistry.get_terrain_height(eye.x, eye.z), 0.0)
-		target.y += maxf(WorldRegistry.get_terrain_height(target.x, target.z), 0.0)
+		if not eye_node["abs"]:
+			eye.y += maxf(WorldRegistry.get_terrain_height(eye.x, eye.z), 0.0)
+		if not tgt_node["abs"]:
+			target.y += maxf(WorldRegistry.get_terrain_height(target.x, target.z), 0.0)
 		cam.far = CameraChaseMath.compute_far_clip(quality)
 		cam.fov = f[3].to_float()
 		cam.position = eye
@@ -86,6 +90,15 @@ func _ready() -> void:
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
 	print("LOOK_SHOT ", "FAIL" if failed else "PASS")
 	get_tree().quit(1 if failed else 0)
+
+
+func _resolve_node_vec(world: Node, s: String) -> Dictionary:
+	if s.begins_with("@") and s.contains(":"):
+		var parts := s.substr(1).split(":", false, 1)
+		var node := world.find_child(parts[0], true, false) as Node3D
+		if node != null:
+			return {"v": node.global_transform * _vec(parts[1]), "abs": true}
+	return {"v": _vec(s), "abs": false}
 
 
 func _vec(s: String) -> Vector3:

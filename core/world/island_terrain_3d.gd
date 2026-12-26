@@ -105,6 +105,10 @@ var _ridge_noise: FastNoiseLite
 var _detail_noise: FastNoiseLite
 var _road_grid: Dictionary = {}       # Vector2i -> Array[Dictionary] of {ax, az, ay, bx, bz, by, hw}
 var _road_carving_active := false
+var _extra_carve_pads: Array = []
+var _tunnel_hill_active := false
+var _tunnel_hill_pos := Vector3.ZERO
+var _tunnel_hill_yaw := 0.0
 var _chunk_subdivs: PackedInt32Array = PackedInt32Array()
 
 func _ready() -> void:
@@ -259,20 +263,20 @@ func _sample_base_height(x: float, z: float) -> float:
 
 const GULLY_CENTER := Vector2(-620.0, -570.0)
 const GULLY_YAW := 0.42
-const GULLY_DEPTH := 2.4
+const GULLY_DEPTH := 3.95
 
 static func _apply_highlands_gully(x: float, z: float, h: float) -> float:
 	var dx := x - GULLY_CENTER.x
 	var dz := z - GULLY_CENTER.y
-	if dx * dx + dz * dz > 1600.0: # fast reject > 40 m away
+	if dx * dx + dz * dz > 2025.0: # fast reject > 45 m away
 		return h
 	var c := cos(GULLY_YAW)
 	var s := sin(GULLY_YAW)
 	# Bridge forward is (s, c); gully runs perpendicularly along (c, -s)
 	var along := dx * c - dz * s
 	var across := dx * s + dz * c - sin(along * 0.11) * 2.2
-	var len_w := 1.0 - smoothstep(14.0, 27.5, absf(along))
-	var lat_w := 1.0 - smoothstep(4.5, 10.5, absf(across))
+	var len_w := 1.0 - smoothstep(16.0, 31.0, absf(along))
+	var lat_w := 1.0 - smoothstep(5.6, 13.5, absf(across))
 	if len_w <= 0.0 or lat_w <= 0.0:
 		return h
 	# Protect barn (-635, -585) and shed (-645, -600) pads
@@ -318,6 +322,20 @@ func sample_mesh_height(x: float, z: float) -> float:
 
 
 func _apply_road_carve(x: float, z: float, base_h: float) -> float:
+	if _tunnel_hill_active:
+		var tdx := x - _tunnel_hill_pos.x
+		var tdz := z - _tunnel_hill_pos.z
+		if tdx * tdx + tdz * tdz < 3600.0: # within 60 m of tunnel
+			var tc := cos(_tunnel_hill_yaw)
+			var ts := sin(_tunnel_hill_yaw)
+			var tlx := tdx * tc - tdz * ts
+			var tlz := tdx * ts + tdz * tc # +Z open front, -Z into hill
+			var zw := smoothstep(4.0, -8.5, tlz) * (1.0 - smoothstep(-28.0, -54.0, tlz))
+			var xw := 1.0 - smoothstep(11.0, 44.0, absf(tlx))
+			var hill_w := zw * xw
+			if hill_w > 0.001:
+				var ridge_y := _tunnel_hill_pos.y + 9.4
+				base_h = maxf(base_h, lerpf(base_h, ridge_y, hill_w))
 	var cx := int(floor(x / ROAD_GRID_CELL))
 	var cz := int(floor(z / ROAD_GRID_CELL))
 	var carved := base_h
@@ -372,6 +390,14 @@ func _apply_road_carve(x: float, z: float, base_h: float) -> float:
 	# undercuts the road's shoulder and leaves no step where it starts.
 	return lerpf(carved, minf(carved, lot_carved), smoothstep(0.0, LOT_ROAD_CLEAR_M, road_gap))
 
+func register_tunnel_mound(pos: Vector3, yaw: float, pad: Array) -> void:
+	_tunnel_hill_active = true
+	_tunnel_hill_pos = pos
+	_tunnel_hill_yaw = yaw
+	_extra_carve_pads.clear()
+	if not pad.is_empty():
+		_extra_carve_pads.append(pad)
+
 func _carve_from_sibling_roads() -> void:
 	var parent := get_parent()
 	if parent == null:
@@ -384,7 +410,10 @@ func _carve_from_sibling_roads() -> void:
 		if ch is RoadSpline3D:
 			splines.append(ch)
 	if not splines.is_empty():
-		carve_road_corridors(splines, _roadside_lot_pads(parent))
+		var pads := _roadside_lot_pads(parent)
+		for ep: Array in _extra_carve_pads:
+			pads.append(ep)
+		carve_road_corridors(splines, pads)
 	ground_settled.emit()
 
 ## Each roadside stop's forecourt as a flat carve [a, b, half_width]: a segment along the
@@ -446,7 +475,18 @@ func carve_road_corridors(splines: Array, pads: Array = []) -> void:
 	for pad: Array in pads:
 		_register_road_segment(pad[0] as Vector3, pad[1] as Vector3, float(pad[2]), dirty_chunks, true)
 
+	if _tunnel_hill_active:
+		var t_rad := 60.0
+		var tcx0 := int(floor((_tunnel_hill_pos.x - t_rad + HALF_SIZE) / CHUNK_WORLD_SIZE))
+		var tcx1 := int(floor((_tunnel_hill_pos.x + t_rad + HALF_SIZE) / CHUNK_WORLD_SIZE))
+		var tcz0 := int(floor((_tunnel_hill_pos.z - t_rad + HALF_SIZE) / CHUNK_WORLD_SIZE))
+		var tcz1 := int(floor((_tunnel_hill_pos.z + t_rad + HALF_SIZE) / CHUNK_WORLD_SIZE))
+		for tcz in range(tcz0, tcz1 + 1):
+			for tcx in range(tcx0, tcx1 + 1):
+				dirty_chunks[Vector2i(tcx, tcz)] = true
+
 	_road_carving_active = not _road_grid.is_empty()
+	_drawn.clear()
 	if not _road_carving_active or dirty_chunks.is_empty():
 		return
 
@@ -517,8 +557,27 @@ func _vertex_color(x: float, y: float, z: float) -> Color:
 	var det_n := (_detail_noise.get_noise_2d(x, z) * 0.5 + 0.5) if _detail_noise != null else 0.5
 	var w_high := smoothstep(26.0, 56.0, y + ridge_n * 12.0) * 0.88
 	var w_meadow_dirt := smoothstep(0.60, 0.86, det_n * 0.65 + ridge_n * 0.35) * 0.38
-	var w_dirt := clampf(maxf(maxf(w_urban, w_high), w_meadow_dirt), 0.0, 1.0) * clampf(1.0 - w_sand - w_bs, 0.0, 1.0)
+	var w_gully_dirt := 0.0
+	var gdx := x - GULLY_CENTER.x
+	var gdz := z - GULLY_CENTER.y
+	if gdx * gdx + gdz * gdz < 1444.0:
+		var gc := cos(GULLY_YAW)
+		var gs := sin(GULLY_YAW)
+		var galong := gdx * gc - gdz * gs
+		var gacross := gdx * gs + gdz * gc - sin(galong * 0.11) * 2.2
+		var glw := 1.0 - smoothstep(16.0, 29.0, absf(galong))
+		var gaw := 1.0 - smoothstep(3.5, 9.5, absf(gacross))
+		w_gully_dirt = glw * gaw * 0.92
+	var w_dirt := clampf(maxf(maxf(maxf(w_urban, w_high), w_meadow_dirt), w_gully_dirt), 0.0, 1.0) * clampf(1.0 - w_sand - w_bs, 0.0, 1.0)
 	var w_grass := maxf(0.0, 1.0 - w_sand - w_bs - w_dirt)
+	# Keep the carved AbandonedTunnel hillside lush green instead of high-altitude scree dirt
+	if _tunnel_hill_active:
+		var tdx2 := x - _tunnel_hill_pos.x
+		var tdz2 := z - _tunnel_hill_pos.z
+		if tdx2 * tdx2 + tdz2 * tdz2 < 3600.0:
+			var tgw := 1.0 - smoothstep(24.0, 56.0, sqrt(tdx2 * tdx2 + tdz2 * tdz2))
+			w_dirt *= (1.0 - tgw * 0.85)
+			w_grass = maxf(0.0, 1.0 - w_sand - w_bs - w_dirt)
 	var total := w_grass + w_sand + w_dirt + w_bs
 	if total <= 0.0001:
 		return Color(1.0, 0.0, 0.0, 0.0)
@@ -548,6 +607,11 @@ func _get_chunk_subdiv(cx: int, cz: int) -> int:
 func _classify_chunk_subdiv(cx: int, cz: int, has_road: bool) -> int:
 	var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
 	var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
+	# Always bake chunks overlapping the Highlands dry creek gully at full 7.5 m resolution
+	var gx_clamped := clampf(GULLY_CENTER.x, x0, x0 + CHUNK_WORLD_SIZE)
+	var gz_clamped := clampf(GULLY_CENTER.y, z0, z0 + CHUNK_WORLD_SIZE)
+	if Vector2(GULLY_CENTER.x - gx_clamped, GULLY_CENTER.y - gz_clamped).length_squared() < 3600.0:
+		return CHUNK_SUBDIV
 	var min_h := INF
 	var max_h := -INF
 	var probe_steps := 6
