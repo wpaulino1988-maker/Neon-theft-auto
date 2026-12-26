@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgqyebhkfsj2j"
-path="res://.godot/imported/street_sign_give_way_Sign_metallicRoughness.png-bab520ebc1cbbeb4a1813798bab59321.ctex"
+path.s3tc="res://.godot/imported/street_sign_give_way_Sign_metallicRoughness.png-bab520ebc1cbbeb4a1813798bab59321.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2ad2b032f46690a9587361cfc7c87916"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_sign_give_way_Sign_metallicRoughness.png"
-dest_files=["res://.godot/imported/street_sign_give_way_Sign_metallicRoughness.png-bab520ebc1cbbeb4a1813798bab59321.ctex"]
+dest_files=["res://.godot/imported/street_sign_give_way_Sign_metallicRoughness.png-bab520ebc1cbbeb4a1813798bab59321.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

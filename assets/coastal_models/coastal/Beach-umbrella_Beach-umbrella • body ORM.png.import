@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4gp7jijtscma"
-path="res://.godot/imported/Beach-umbrella_Beach-umbrella • body ORM.png-45f10e80e19c8f0d7d8446e7c3a2026e.ctex"
+path.s3tc="res://.godot/imported/Beach-umbrella_Beach-umbrella • body ORM.png-45f10e80e19c8f0d7d8446e7c3a2026e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6e1b57bd86572b4ad14cc0dd0b6a61db"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Beach-umbrella_Beach-umbrella • body ORM.png"
-dest_files=["res://.godot/imported/Beach-umbrella_Beach-umbrella • body ORM.png-45f10e80e19c8f0d7d8446e7c3a2026e.ctex"]
+dest_files=["res://.godot/imported/Beach-umbrella_Beach-umbrella • body ORM.png-45f10e80e19c8f0d7d8446e7c3a2026e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

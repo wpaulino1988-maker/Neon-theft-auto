@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3k4sgpchcuny"
-path="res://.godot/imported/cargo_crate_closed_ind_crate_03_mt_normal.jpg-8fda5f8c525f578b88f726a80fdb559f.ctex"
+path.s3tc="res://.godot/imported/cargo_crate_closed_ind_crate_03_mt_normal.jpg-8fda5f8c525f578b88f726a80fdb559f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "76eb21c82f6ac58cae4a5b1f74c9ddf0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/step4/cargo_crate_closed_ind_crate_03_mt_normal.jpg"
-dest_files=["res://.godot/imported/cargo_crate_closed_ind_crate_03_mt_normal.jpg-8fda5f8c525f578b88f726a80fdb559f.ctex"]
+dest_files=["res://.godot/imported/cargo_crate_closed_ind_crate_03_mt_normal.jpg-8fda5f8c525f578b88f726a80fdb559f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

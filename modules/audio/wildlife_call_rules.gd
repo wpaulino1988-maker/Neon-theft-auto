@@ -8,12 +8,19 @@ const ENCLOSURE_SUPPRESS_THRESHOLD := 0.5
 const STORM_QUIET_THRESHOLD := 0.4
 const FROG_MIN_DIST_M := 6.0
 const NIGHT_THRESHOLD := 0.5
+const MAX_WILDLIFE_VOICES := 3
+const MAX_WILDLIFE_VOICES_LOW := 2
 
 const DAY_ONLY_CALLS: Array[String] = ["bird", "seagull", "bee"]
 const NIGHT_ONLY_CALLS: Array[String] = ["frog", "owl", "fox"]
 const STORM_QUIET_CALLS: Array[String] = ["bird", "owl", "frog", "crow", "seagull", "bee", "elk", "fox"]
-## Too small to be heard further away than this (m).
-const CLOSE_CALLS := {"rat": 14.0}
+const WETLAND_CALLS: Array[String] = ["frog", "duck", "crocodile"]
+## Too small or low-carrying to be heard further away than this (m).
+const CLOSE_CALLS := {"rat": 14.0, "crocodile": 35.0}
+
+
+static func get_voice_cap(quality: String) -> int:
+	return MAX_WILDLIFE_VOICES_LOW if quality == "low" else MAX_WILDLIFE_VOICES
 
 
 static func can_emit_ambient_calls(enclosure: float, is_muted: bool) -> bool:

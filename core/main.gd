@@ -35,6 +35,7 @@ const VoiceNpcModuleScript := preload("res://modules/voice_npc/voice_npc_module.
 @onready var quick_menu: SandboxQuickMenu = $UI/SandboxQuickMenu
 
 var _perf_timer := 0.0
+var _lakeside_rowboat_spawned := false
 
 ## Before the island is built (its _ready is long): people and light cars are read in the background meanwhile.
 func _enter_tree() -> void:
@@ -201,6 +202,29 @@ func _spawn_starter_fleet() -> void:
 	VehicleSpawner.spawn(vehicles_root, "helicopter", Vector3(-560.0, 2.4, 425.0), 0.0)
 	# 4. Light business jet on Horizon Regional Airfield runway
 	VehicleSpawner.spawn(vehicles_root, "prop_plane", Vector3(-690.0, 2.5, 508.0), PI * 0.5)
+	# 5. Driveable rowboat moored at the Step 10 Lakeside pier once ground_settled places it.
+	_schedule_lakeside_rowboat()
+
+
+func _schedule_lakeside_rowboat() -> void:
+	if _lakeside_rowboat_spawned or world == null:
+		return
+	if world.find_child("Step10_HiddenLocations", true, false) != null:
+		_spawn_lakeside_rowboat()
+		return
+	var terrain := world.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	if terrain != null and not terrain._road_carving_active:
+		terrain.ground_settled.connect(func() -> void: _spawn_lakeside_rowboat.call_deferred(), CONNECT_ONE_SHOT)
+	else:
+		_spawn_lakeside_rowboat.call_deferred()
+
+
+func _spawn_lakeside_rowboat() -> void:
+	if _lakeside_rowboat_spawned or vehicles_root == null or world == null:
+		return
+	_lakeside_rowboat_spawned = true
+	var spot := Step10HiddenLocations.lakeside_rowboat_spawn(world)
+	VehicleSpawner.spawn(vehicles_root, "boat_old_rowboat", spot["pos"] as Vector3, float(spot["yaw"]))
 
 func _process(delta: float) -> void:
 	_perf_timer += delta

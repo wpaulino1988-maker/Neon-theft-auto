@@ -945,9 +945,20 @@ func _build_vegetation() -> void:
 	if terrain == null:
 		return
 	if terrain._road_carving_active:
+		_build_settled_world_steps()
 		rebuild_vegetation()
 	else:
-		terrain.ground_settled.connect(func() -> void: rebuild_vegetation(), CONNECT_ONE_SHOT)
+		terrain.ground_settled.connect(func() -> void:
+			_build_settled_world_steps()
+			rebuild_vegetation()
+		, CONNECT_ONE_SHOT)
+
+
+func _build_settled_world_steps() -> void:
+	if Engine.is_editor_hint():
+		return
+	Step6RoadDressing.build_world(self, _sample_y)
+	Step10HiddenLocations.build_world(self, _sample_y)
 
 
 func rebuild_vegetation(quality: String = "") -> void:

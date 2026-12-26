@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw7l0lboeujfa"
-path="res://.godot/imported/Tool-cabinet_Tool-cabinet • body ORM.png-4a79cb87e4a8f8364afd660bc7ec73fe.ctex"
+path.s3tc="res://.godot/imported/Tool-cabinet_Tool-cabinet • body ORM.png-4a79cb87e4a8f8364afd660bc7ec73fe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "260ee05cdd3a12b9177f4a0b3ec05e6a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/second_set/Tool-cabinet_Tool-cabinet • body ORM.png"
-dest_files=["res://.godot/imported/Tool-cabinet_Tool-cabinet • body ORM.png-4a79cb87e4a8f8364afd660bc7ec73fe.ctex"]
+dest_files=["res://.godot/imported/Tool-cabinet_Tool-cabinet • body ORM.png-4a79cb87e4a8f8364afd660bc7ec73fe.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

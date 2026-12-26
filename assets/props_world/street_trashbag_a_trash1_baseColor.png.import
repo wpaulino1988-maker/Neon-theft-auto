@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwemxwpohbj2y"
-path="res://.godot/imported/street_trashbag_a_trash1_baseColor.png-0b56a698685fb524f486d8d4efccf0be.ctex"
+path.s3tc="res://.godot/imported/street_trashbag_a_trash1_baseColor.png-0b56a698685fb524f486d8d4efccf0be.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0d41bf75f74f57ba68e3d84a591c52c0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_trashbag_a_trash1_baseColor.png"
-dest_files=["res://.godot/imported/street_trashbag_a_trash1_baseColor.png-0b56a698685fb524f486d8d4efccf0be.ctex"]
+dest_files=["res://.godot/imported/street_trashbag_a_trash1_baseColor.png-0b56a698685fb524f486d8d4efccf0be.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

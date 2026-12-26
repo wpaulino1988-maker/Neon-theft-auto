@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkkhfmn801r2s"
-path="res://.godot/imported/Gas-station_Gas-station • body albedo.png-a61c4e5b7fd0ac1390a9db5a89b26893.ctex"
+path.s3tc="res://.godot/imported/Gas-station_Gas-station • body albedo.png-a61c4e5b7fd0ac1390a9db5a89b26893.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "51bfd8de36de01863c85c6398008f73e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Gas-station_Gas-station • body albedo.png"
-dest_files=["res://.godot/imported/Gas-station_Gas-station • body albedo.png-a61c4e5b7fd0ac1390a9db5a89b26893.ctex"]
+dest_files=["res://.godot/imported/Gas-station_Gas-station • body albedo.png-a61c4e5b7fd0ac1390a9db5a89b26893.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -15,8 +15,33 @@ const MARINA_CENTER := Vector3(440.0, 0.9, 520.0)
 const HARBOR_CENTER := Vector3(-50.0, 1.0, 440.0)
 const SUBURBS_CENTER := Vector3(640.0, 4.0, -80.0)
 
+## Step 7 wetland / riverbank habitats cleared with @qa-verifier (bridge ±45m & Lakeside -325,185 excluded).
+const BRIDGE_Z_LIST: Array[float] = [-360.0, 0.0, 360.0]
+const BRIDGE_EXCLUDE_Z := 45.0
+const WETLAND_NORTH_CENTER := Vector3(-318.0, 0.2, -190.0)
+const WETLAND_MID_SOUTH_A := Vector3(-278.0, 0.2, 128.0)
+const WETLAND_MID_SOUTH_B := Vector3(-276.0, 0.2, 248.0)
+const WETLAND_ESTUARY_CENTER := Vector3(-286.0, 0.2, 525.0)
+const WETLAND_CENTERS: Array[Vector3] = [
+	WETLAND_NORTH_CENTER,
+	WETLAND_MID_SOUTH_A,
+	WETLAND_MID_SOUTH_B,
+	WETLAND_ESTUARY_CENTER,
+]
+const MAX_CROC_ACTIVE := 3
+const MAX_CROC_ACTIVE_LOW := 1
+
+## Step 7 cleaned/grounded/PBR-enhanced GLBs (originals under assets/wildlife/ stay untouched).
+const STEP7_PATHS := {
+	"wildlife_nile_crocodile": "res://assets/wildlife/step7/wildlife_nile_crocodile_step7.glb",
+	"wildlife_bear_animated": "res://assets/wildlife/step7/wildlife_bear_animated_step7.glb",
+}
+const MUD_BANK_TEX_DIR := "res://assets/textures/wildlife_step7/wetland_mud_bank"
+
+## Note: creature_lycan_werewolf is intentionally EXCLUDED from all normal spawning pools.
 const HIGHLANDS_POOL: Array[String] = ["wildlife_elk_animated", "wildlife_bear_animated", "wildlife_fox", "wildlife_crow"]
 const MARINA_POOL: Array[String] = ["wildlife_duck_animated", "wildlife_school_of_fish", "wildlife_bream_fish"]
+const WETLAND_POOL: Array[String] = ["wildlife_nile_crocodile", "wildlife_duck_animated", "wildlife_bream_fish"]
 const SUBURBS_POOL: Array[String] = ["wildlife_chicken_rigged", "wildlife_cat_stylized", "wildlife_crow"]
 const ALLEY_POOL: Array[String] = ["wildlife_rat", "wildlife_cat_stylized", "wildlife_crow"]
 
@@ -28,8 +53,13 @@ const CALLS := {
 	"wildlife_fox": "fox", "wildlife_rat": "rat",
 }
 const SHY_BIRDS := ["pigeon", "gull", "bird", "owl", "pelican", "wildlife_crow", "bat", "bee"]
-# Rigged immersion clips (tools/blender/rig_birds.py). First match wins; "" keeps the idle search.
-const DEFAULT_CLIP := {"bat": "fly", "bee": "hover", "bird": "fly", "pigeon": "fly"}
+# Rigged immersion clips (tools/blender/rig_birds.py) and Step 7 hero clips. First match wins.
+const DEFAULT_CLIP := {
+	"bat": "fly", "bee": "hover", "bird": "fly", "pigeon": "fly",
+	"wildlife_bear_animated": "stand_idle_01",
+	"wildlife_elk_animated": "stand_breathing_01",
+	"wildlife_nile_crocodile": "swim",
+}
 const FLEE_CLIP := {"gull": "Fly", "pelican": "Fly", "owl": "Fly", "bird": "Fly", "pigeon": "Fly"}
 # Airborne species move every frame: [radius, height above ground, speed m/s, bank rad].
 const FLYERS := {
@@ -38,9 +68,10 @@ const FLYERS := {
 	"bat": [4.0, 4.5, 4.5, 0.5],
 }
 ## How far each model floats above its own origin in the clip it plays (m): its height was set from
-## the file's rest pose, but the bear and elk only have lying clips. Checked by wildlife_pose_audit.
+## the file's rest pose, while elk/deer use lying clips. The Step 7 bear & crocodile GLBs are
+## pre-grounded at Y=0 in Blender (fallback keeps 0.70 if the original bear GLB is loaded).
 const GROUND_DROP := {
-	"wildlife_bear_animated": 0.70, "wildlife_elk_animated": 0.85, "wildlife_deer": 0.85,
+	"wildlife_bear_animated": 0.70, "wildlife_elk_animated": 0.0, "wildlife_deer": 0.85,
 	"wildlife_cat_stylized": 0.20,
 	"crab": 0.08, "frog": 0.04,
 }
@@ -59,26 +90,117 @@ var _timer: float = 0.0
 var _slim_clips: Dictionary = {} # species -> {lib, held}, see _use_slim_clip
 var _loaded_scene: Resource = null # held only while its first animal is built
 var _waiting: Array[Dictionary] = [] # chosen animals whose model is still loading
+var _mud_accents: Node3D = null
 
 
-func _process(delta: float) -> void:
-	if GameSession.paused or not GameSession.started:
+static func river_center_x(z: float) -> float:
+	return -290.0 + sin(z * 0.0042) * 32.0
+
+
+static func is_near_bridge(z: float) -> bool:
+	for bz: float in BRIDGE_Z_LIST:
+		if absf(z - bz) < BRIDGE_EXCLUDE_Z:
+			return true
+	return false
+
+
+static func is_in_wetland(pos: Vector3) -> bool:
+	var z: float = pos.z
+	if is_near_bridge(z):
+		return false
+	var rx: float = river_center_x(z)
+	# 1) North Riverbend Wetland (west bank & shallow edge)
+	if z >= -260.0 and z <= -120.0:
+		return pos.x >= -355.0 and pos.x <= rx + 10.0
+	# 2) Central-South Riverbend (split clear of Step 10 Lakeside at -325, 185)
+	if (z >= 110.0 and z <= 145.0) or (z >= 225.0 and z <= 270.0):
+		return absf(pos.x - rx) <= 46.0 and pos.x < -220.0
+	# 3) South Estuary Delta (west bank, clear of Harbor pad x > -245)
+	if z >= 475.0 and z <= 580.0:
+		return pos.x >= -302.0 and pos.x <= minf(rx + 10.0, -245.0)
+	return false
+
+
+func _active_species_count(species: String) -> int:
+	var total: int = 0
+	for a: Node3D in _animals:
+		if is_instance_valid(a) and str(a.get_meta("_species", "")) == species:
+			total += 1
+	for w: Dictionary in _waiting:
+		if str(w.get("species", "")) == species:
+			total += 1
+	return total
+
+
+func _near_wetland_focus(focus: Vector3) -> bool:
+	for c: Vector3 in WETLAND_CENTERS:
+		if Vector2(focus.x - c.x, focus.z - c.z).length() < 240.0:
+			return true
+	return false
+
+
+func _sync_wetland_mud_accents(is_low: bool) -> void:
+	if is_low:
+		if _mud_accents != null and is_instance_valid(_mud_accents):
+			_mud_accents.visible = false
 		return
-	_move_airborne(delta)
-	if not _waiting.is_empty():
-		_place_waiting()
-	_timer += delta
-	if _timer < 1.8:
+	if _mud_accents != null and is_instance_valid(_mud_accents):
+		_mud_accents.visible = true
 		return
-	_timer = 0.0
-	var sky := get_tree().get_first_node_in_group(&"world_atmosphere") as WorldAtmosphere
-	if sky != null:
-		_night = sky.get_world_night() >= 0.5
-		_storm = sky.get_storm_intensity() > 0.4
-	_sync_wildlife()
+	var alb_path: String = MUD_BANK_TEX_DIR + "/albedo.png"
+	var nrm_path: String = MUD_BANK_TEX_DIR + "/normal.png"
+	var rgh_path: String = MUD_BANK_TEX_DIR + "/roughness.png"
+	if not (ResourceLoader.exists(alb_path) and ResourceLoader.exists(nrm_path) and ResourceLoader.exists(rgh_path)):
+		return
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load(alb_path) as Texture2D
+	mat.normal_enabled = true
+	mat.normal_texture = load(nrm_path) as Texture2D
+	mat.normal_scale = 1.25
+	mat.roughness_texture = load(rgh_path) as Texture2D
+	mat.roughness = 0.85
+	mat.metallic = 0.0
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+
+	var root := Node3D.new()
+	root.name = "Step7_WetlandMudBanks"
+	add_child(root)
+	# Subtle terrain-conforming basking pads inside the three cleared wetland zones (no collision).
+	var spots: Array[Dictionary] = [
+		{"x": -338.0, "z": -190.0, "sx": 9.5, "sz": 14.0, "yaw": 0.18},
+		{"x": -294.0, "z": 128.0, "sx": 8.0, "sz": 11.0, "yaw": -0.12},
+		{"x": -292.0, "z": 248.0, "sx": 8.5, "sz": 12.0, "yaw": 0.08},
+		{"x": -292.0, "z": 525.0, "sx": 10.0, "sz": 15.0, "yaw": -0.06},
+	]
+	for i in spots.size():
+		var s: Dictionary = spots[i]
+		var cx: float = float(s["x"])
+		var cz: float = float(s["z"])
+		var cy: float = WorldRegistry.get_terrain_height(cx, cz)
+		if cy < -0.6 or cy > 1.8 or WorldRegistry.is_point_on_road(Vector3(cx, cy, cz), 4.0):
+			continue
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.72
+		cyl.bottom_radius = 1.0
+		cyl.height = 0.24
+		cyl.radial_segments = 16
+		cyl.rings = 1
+		var mi := MeshInstance3D.new()
+		mi.name = "WetlandMudBank_%d" % i
+		mi.mesh = cyl
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(cx, cy - 0.06, cz)
+		mi.rotation.y = float(s["yaw"])
+		mi.scale = Vector3(float(s["sx"]), 1.0, float(s["sz"]))
+		root.add_child(mi)
+	_mud_accents = root
 
 
 func _pick_species(focus: Vector3) -> String:
+	if _near_wetland_focus(focus) and randf() < 0.65:
+		return WETLAND_POOL[randi() % WETLAND_POOL.size()]
 	if focus.distance_to(HIGHLANDS_CENTER) < 340.0:
 		return HIGHLANDS_POOL[randi() % HIGHLANDS_POOL.size()]
 	if focus.distance_to(MARINA_CENTER) < 320.0:
@@ -94,6 +216,14 @@ func _pick_species(focus: Vector3) -> String:
 # Choose only after finding ground. Water birds use open water, while
 # shore species need a bank and pasture animals need room away from roads.
 func _local_species(pos: Vector3, original: String) -> String:
+	if is_in_wetland(pos) and not WorldRegistry.is_point_on_road(pos, 4.0):
+		var croc_cap: int = MAX_CROC_ACTIVE_LOW if SettingsManager.get_effective_quality() == "low" else MAX_CROC_ACTIVE
+		if pos.y >= -1.4 and pos.y <= 0.65 and _active_species_count("wildlife_nile_crocodile") < croc_cap:
+			return "wildlife_nile_crocodile"
+		if pos.y < -0.15:
+			return "wildlife_duck_animated"
+		if _night and pos.y >= 0.2 and pos.y <= 1.1:
+			return "frog"
 	if _storm or not ResourceLoader.exists("res://assets/immersion/pigeon.glb"):
 		return original
 	if pos.y < -0.2 and pos.distance_to(MARINA_CENTER) < 300.0 and not _night:
@@ -140,6 +270,10 @@ func _get_species_pool(species: String) -> NodePool:
 
 
 static func _scene_path(species: String) -> String:
+	if STEP7_PATHS.has(species):
+		var s7: String = STEP7_PATHS[species]
+		if ResourceLoader.exists(s7) or FileAccess.file_exists(s7):
+			return s7
 	return "res://assets/%s/%s.glb" % ["wildlife" if species.begins_with("wildlife_") else "immersion", species]
 
 
@@ -191,7 +325,7 @@ func _create_animal(species: String) -> Node:
 		# These species only ever play the clip chosen above (the birds below also fly off).
 		if chosen != "" and species.begins_with("wildlife_"):
 			_use_slim_clip(species, inst, ap, chosen)
-	var drop: float = GROUND_DROP.get(species, 0.0)
+	var drop: float = 0.0 if (species in STEP7_PATHS and _scene_path(species) == STEP7_PATHS[species]) else float(GROUND_DROP.get(species, 0.0))
 	if drop > 0.0:
 		for c in inst.get_children():
 			if c is Node3D:
@@ -372,7 +506,8 @@ func _on_animal_acquire(n: Node) -> void:
 	if ap != null and is_instance_valid(ap):
 		var anim: String = str(n.get_meta("_default_anim", ""))
 		if anim != "":
-			ap.play(anim)
+			var speed: float = float(n.get_meta("_anim_speed", 1.0))
+			ap.play(anim, -1.0, speed)
 			# A pose right now: Low pauses far animals at once, and unposed they show the file's raw
 			# bind pose (the fox upright on its tail). A random moment, so two never move in step.
 			ap.seek(randf() * ap.get_animation(anim).length, true)
@@ -408,6 +543,7 @@ func _on_animal_release(n: Node) -> void:
 		(n as Node3D).rotation = Vector3.ZERO
 	var ap: AnimationPlayer = n.get_meta("_cached_ap") as AnimationPlayer if n.has_meta("_cached_ap") else null
 	if ap != null and is_instance_valid(ap):
+		ap.speed_scale = 1.0
 		ap.stop()
 
 
@@ -542,6 +678,7 @@ func _sync_wildlife() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	_sync_wetland_mud_accents(is_low)
 	var max_active: int = MAX_ACTIVE_LOW if is_low else MAX_ACTIVE
 	var cull_sq: float = CULL_DIST_LOW_SQ if is_low else CULL_DIST_SQ
 	var min_spawn: float = 20.0 if is_low else 22.0
@@ -592,15 +729,33 @@ func _sync_wildlife() -> void:
 		var spot := Vector3(sx, sy, sz)
 		if _attempt % 2 == 0:
 			species = _local_species(spot, species)
+		var is_croc: bool = species == "wildlife_nile_crocodile"
 		var is_aquatic: bool = species in ["wildlife_school_of_fish", "wildlife_bream_fish", "wildlife_duck_animated", "pelican", "gull"]
-		if not is_aquatic and sy < 0.7:
-			continue
-		if is_aquatic and sy > 0.8:
-			continue
-		# Water surface is y = 0. Ducks float on it; fish stay fully submerged
-		# (their school mesh is ~1 m tall), so skip water too shallow to hide them.
+		if is_croc:
+			var croc_cap: int = MAX_CROC_ACTIVE_LOW if is_low else MAX_CROC_ACTIVE
+			if _active_species_count("wildlife_nile_crocodile") >= croc_cap:
+				continue
+			if not is_in_wetland(spot) or WorldRegistry.is_point_on_road(spot, 4.0):
+				continue
+			if sy < -1.4 or sy > 0.65:
+				continue
+		else:
+			if not is_aquatic and sy < 0.7:
+				continue
+			if is_aquatic and sy > 0.8:
+				continue
+		# Water surface is y = 0. Ducks float on it; fish stay fully submerged;
+		# crocodiles swim semi-submerged in shallow edges or bask snugly on mud banks.
 		var ay: float = sy
-		if is_aquatic:
+		var anim_speed: float = 1.0
+		if is_croc:
+			if sy < -0.25:
+				ay = -0.32
+				anim_speed = 1.0
+			else:
+				ay = sy - 0.04
+				anim_speed = 0.18
+		elif is_aquatic:
 			if species in ["wildlife_duck_animated", "pelican", "gull"]:
 				if sy > -0.1:
 					continue # a bank or sandbar, not open water: the duck would sit in the ground
@@ -609,16 +764,16 @@ func _sync_wildlife() -> void:
 				if sy > -1.0:
 					continue
 				ay = clampf(sy + 0.35, -2.5, -0.85)
-		if not is_aquatic and WorldRegistry.is_point_on_road(spot, 1.0):
+		if not is_aquatic and not is_croc and WorldRegistry.is_point_on_road(spot, 1.0):
 			continue
 		if species == "bee":
 			ay += 1.0
 		if species == "pigeon":
 			ay = WorldRegistry.walk_floor(spot).y
 		if not _scene_ready(species):
-			_waiting.append({"species": species, "pos": Vector3(sx, ay, sz), "d2": dist * dist})
+			_waiting.append({"species": species, "pos": Vector3(sx, ay, sz), "d2": dist * dist, "speed": anim_speed})
 			spawned += 1
-		elif _place_animal(species, Vector3(sx, ay, sz), dist * dist):
+		elif _place_animal(species, Vector3(sx, ay, sz), dist * dist, anim_speed):
 			spawned += 1
 
 
@@ -631,14 +786,18 @@ func _place_waiting() -> void:
 		var w := _waiting[i]
 		if _scene_ready(w["species"]):
 			_waiting.remove_at(i)
-			_place_animal(w["species"], w["pos"], w["d2"])
+			_place_animal(w["species"], w["pos"], w["d2"], float(w.get("speed", 1.0)))
 
 
-func _place_animal(species: String, pos: Vector3, sp_d2: float) -> bool:
+func _place_animal(species: String, pos: Vector3, sp_d2: float, anim_speed: float = 1.0) -> bool:
 	var inst: Node3D = _get_species_pool(species).acquire() as Node3D
 	_loaded_scene = null
 	if inst == null:
 		return false
+	inst.set_meta("_anim_speed", anim_speed)
+	var ap: AnimationPlayer = inst.get_meta("_cached_ap") as AnimationPlayer if inst.has_meta("_cached_ap") else null
+	if ap != null and is_instance_valid(ap):
+		ap.speed_scale = anim_speed
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
 	inst.global_position = pos
 	inst.rotation.y = randf_range(0.0, TAU)

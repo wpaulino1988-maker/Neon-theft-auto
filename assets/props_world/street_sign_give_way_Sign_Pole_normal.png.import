@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl002soopyeo8"
-path="res://.godot/imported/street_sign_give_way_Sign_Pole_normal.png-88546ef84f4af4424504723fde609aab.ctex"
+path.s3tc="res://.godot/imported/street_sign_give_way_Sign_Pole_normal.png-88546ef84f4af4424504723fde609aab.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1acf56810a35987b77a37718bc71ac2c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_sign_give_way_Sign_Pole_normal.png"
-dest_files=["res://.godot/imported/street_sign_give_way_Sign_Pole_normal.png-88546ef84f4af4424504723fde609aab.ctex"]
+dest_files=["res://.godot/imported/street_sign_give_way_Sign_Pole_normal.png-88546ef84f4af4424504723fde609aab.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

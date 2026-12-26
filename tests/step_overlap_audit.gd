@@ -2,7 +2,7 @@
 ## Audits Step 3/4 rural & harbor dressing colliders against district building footprints,
 ## between separate Step child groups, and against VegetationBiomes Highlands clearings.
 
-const STEP_NAMES: Array[String] = ["Step3_Highlands", "Step3_AirfieldRural", "Step4_HarborIndustrial", "Step5_NpcActivities"]
+const STEP_NAMES: Array[String] = ["Step3_Highlands", "Step3_AirfieldRural", "Step4_HarborIndustrial", "Step5_NpcActivities", "Step10_HiddenLocations"]
 const MAX_PEN := 0.3
 
 var _failures := 0
@@ -37,6 +37,14 @@ func _ready() -> void:
 		_check(groups_seen.has(req_grp), req_grp + " collider group missing")
 	if ResourceLoader.exists("res://assets/props_world/step4/cargo_tarp_stack_2.glb"):
 		_check(groups_seen.has("Step4_HarborIndustrial/ContainerYardStep4"), "Step4_HarborIndustrial/ContainerYardStep4 collider group missing")
+	for s10_grp: String in [
+		"Step10_HiddenLocations/AbandonedTunnel",
+		"Step10_HiddenLocations/ShipwreckHideout",
+		"Step10_HiddenLocations/LakesideExterior",
+		"Step10_HiddenLocations/RestoredBarn",
+	]:
+		_check(groups_seen.has(s10_grp), s10_grp + " collider group missing")
+	_check(world.find_child("Step6_RoadDressing", true, false) != null, "Step6_RoadDressing is not in the world")
 
 	# Check 1: no Step 3/4 collider overlaps any chunk.building_rects footprint by > 0.3 m.
 	var rects: Array[Dictionary] = []
@@ -83,6 +91,10 @@ func _ready() -> void:
 	_check(not VegetationBiomes._is_clear_of_highlands_structures(-448.0, -444.0, 0.0), "house center (-448, -444) should be cleared")
 	_check(VegetationBiomes._is_clear_of_highlands_structures(-615.0, -615.0, 0.0), "old barn spot (-615, -615) should no longer be cleared")
 	_check(VegetationBiomes._is_clear_of_highlands_structures(-700.0, -700.0, 0.0), "open highlands (-700, -700) should be clear")
+	for cl: Dictionary in Step10HiddenLocations.CLEARINGS:
+		var c := cl["pos"] as Vector2
+		_check(not VegetationBiomes.is_clear_of_step10(c.x, c.y, 0.0), "Step 10 clearing center %s should be cleared" % str(cl["name"]))
+	_check(VegetationBiomes.is_clear_of_step10(0.0, 0.0, 0.0), "downtown origin should not be inside Step 10 clearing")
 
 	print("PASS step_overlap_audit: %d checks" % _checks if _failures == 0 else "FAIL step_overlap_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)

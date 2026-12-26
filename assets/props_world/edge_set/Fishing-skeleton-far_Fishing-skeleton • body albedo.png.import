@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cttkfu1d74g7h"
-path="res://.godot/imported/Fishing-skeleton-far_Fishing-skeleton • body albedo.png-606e7ba58e7e50f4ee9a5f11f7c5f8b8.ctex"
+path.s3tc="res://.godot/imported/Fishing-skeleton-far_Fishing-skeleton • body albedo.png-606e7ba58e7e50f4ee9a5f11f7c5f8b8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a1efb02a11a9e65bf1095e941ad8778a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/edge_set/Fishing-skeleton-far_Fishing-skeleton • body albedo.png"
-dest_files=["res://.godot/imported/Fishing-skeleton-far_Fishing-skeleton • body albedo.png-606e7ba58e7e50f4ee9a5f11f7c5f8b8.ctex"]
+dest_files=["res://.godot/imported/Fishing-skeleton-far_Fishing-skeleton • body albedo.png-606e7ba58e7e50f4ee9a5f11f7c5f8b8.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

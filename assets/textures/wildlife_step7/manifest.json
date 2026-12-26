@@ -1,0 +1,68 @@
+{
+  "bear_fur_brown": {
+    "source": "C:\\Dev\\nta-look\\step7_textures\\originals\\bear_fur_brown.webp",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "normal_strength": 2.2,
+    "roughness_range": [
+      0.78,
+      0.96
+    ],
+    "wet_highlights": false,
+    "seam_delta_hv": [
+      14.01,
+      15.34
+    ],
+    "files": [
+      "albedo.png",
+      "normal.png",
+      "roughness.png"
+    ]
+  },
+  "crocodile_scales": {
+    "source": "C:\\Dev\\nta-look\\step7_textures\\originals\\crocodile_scales.webp",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "normal_strength": 3.2,
+    "roughness_range": [
+      0.34,
+      0.74
+    ],
+    "wet_highlights": true,
+    "seam_delta_hv": [
+      13.09,
+      18.98
+    ],
+    "files": [
+      "albedo.png",
+      "normal.png",
+      "roughness.png"
+    ]
+  },
+  "wetland_mud_bank": {
+    "source": "C:\\Dev\\nta-look\\step7_textures\\originals\\wetland_mud_bank.webp",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "normal_strength": 2.8,
+    "roughness_range": [
+      0.24,
+      0.88
+    ],
+    "wet_highlights": true,
+    "seam_delta_hv": [
+      10.51,
+      11.25
+    ],
+    "files": [
+      "albedo.png",
+      "normal.png",
+      "roughness.png"
+    ]
+  }
+}

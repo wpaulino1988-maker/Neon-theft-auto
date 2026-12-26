@@ -620,6 +620,7 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 		"industrial":
 			HarborDressing.dress_industrial(self, exclusions)
 	Step5NpcDressing.dress_chunk(self, exclusions)
+	Step6RoadDressing.dress_chunk(self, exclusions)
 
 func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Vector3, yaw: float, exclusions: Array[Vector3], part := "") -> void:
 	if _props_root == null or not is_instance_valid(_props_root):

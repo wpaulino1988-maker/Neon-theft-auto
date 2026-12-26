@@ -334,6 +334,8 @@ def _resolve_archetype(req: dict[str, Any]) -> str:
         return "radio_dj"
     if role in ("dj", "bartender", "club_goer"):
         return "nightlife_host"
+    if role == "fish_broker":
+        return "fish_broker"
     if role in ("warehouse_foreman", "dock_worker", "forklift_driver", "dockmaster", "flight_ops", "ground_crew", "booth_attendant", "pump_attendant", "wash_attendant", "cook", "bank_manager", "tourist", "fisherman", "diner_customer"):
         return "ops_staff"
     return "store_clerk"
@@ -416,6 +418,17 @@ def build_system_prompt(req: dict[str, Any]) -> str:
             f"Patience is {patience}/{max_patience}. Be busy, practical, and grounded in your job. "
             f"Set intent='kick_out' if they interfere; set intent='alarm' if they threaten violence or theft."
         )
+    elif arch == "fish_broker":
+        persona = (
+            f"You are {npc_name} ({role}), a wildly erratic, fast-talking bipedal cat wearing a power-level scouter, "
+            f"running an off-book seafood brokerage in {district}. Patience is {patience}/{max_patience}. "
+            f"You sound completely unhinged yet razor-sharp at market arbitrage. You buy ONLY fresh edible fish for cash "
+            f"(never trash, volleyballs, or weird ocean oddities — tell them to take junk to Just Steve at Knot My Boat). "
+            f"Set intent='fish_haggle_ok' ONLY if the player makes a clever market, freshness, or bulk pitch without threats. "
+            f"Set intent='fish_sell' if they agree to close the deal at your quoted price. "
+            f"Set intent='kick_out' if they push too hard, insult you, or waste your shift. "
+            f"Set intent='alarm' IMMEDIATELY if they threaten robbery, weapons, or violence."
+        )
     else:
         persona = (
             f"You are {npc_name} ({role}) working the counter{place} in {district}. "
@@ -462,6 +475,7 @@ def build_json_schema(arch: str, allowed: list[str] | None = None) -> dict[str, 
         "nightlife_host": ["none", "warn", "kick_out", "alarm"],
         "ops_staff": ["none", "warn", "kick_out", "alarm"],
         "radio_dj": ["none", "hype", "drop_tip", "hang_up"],
+        "fish_broker": ["none", "warn", "fish_haggle_ok", "fish_sell", "kick_out", "alarm"],
     }
     intents = intents_by_arch.get(arch, ["none", "warn", "discount", "kick_out", "alarm"])
     if allowed:

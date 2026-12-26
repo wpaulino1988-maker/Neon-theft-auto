@@ -189,13 +189,16 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		var d := _drop(player.global_position)
 		if v is WatercraftVehicle:
-			# Moored at the jetty: getting out lands on the dock, and the dock walks back to the sand.
 			var hit := _jetty_hit(player.global_position)
 			var at := str(player.global_position.snapped(Vector3.ONE * 0.1))
-			_check(_on_jetty(hit) and d < 1.0, "getting out of the %s lands on the jetty dock (drop %.2f m at %s)" % [name_s, d, at])
-			if _on_jetty(hit):
-				var walk := _walk_to_beach(hit["position"] as Vector3)
-				_check(walk == "", "from the %s's exit the dock, gangway and pier walk back to the sand (%s)" % [name_s, walk])
+			if v.global_position.distance_to(Step10HiddenLocations.lakeside_rowboat_spawn(main)["pos"] as Vector3) < 25.0:
+				_check(not hit.is_empty() and d < 1.0 and (hit["position"] as Vector3).y >= 0.35, "getting out of the Lakeside %s lands on the pier (drop %.2f m at %s)" % [name_s, d, at])
+			else:
+				# Moored at the jetty: getting out lands on the dock, and the dock walks back to the sand.
+				_check(_on_jetty(hit) and d < 1.0, "getting out of the %s lands on the jetty dock (drop %.2f m at %s)" % [name_s, d, at])
+				if _on_jetty(hit):
+					var walk := _walk_to_beach(hit["position"] as Vector3)
+					_check(walk == "", "from the %s's exit the dock, gangway and pier walk back to the sand (%s)" % [name_s, walk])
 		else:
 			_check(d < 2.0, "getting out of the %s lands on open ground (drop %.2f m at %s)" % [name_s, d, str(player.global_position.snapped(Vector3.ONE * 0.1))])
 

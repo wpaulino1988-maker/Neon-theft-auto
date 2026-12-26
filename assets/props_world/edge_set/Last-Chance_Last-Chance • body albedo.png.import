@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6vhmw38gcy8r"
-path="res://.godot/imported/Last-Chance_Last-Chance • body albedo.png-3dd59c03acbbb1d2066d34b54666bbfb.ctex"
+path.s3tc="res://.godot/imported/Last-Chance_Last-Chance • body albedo.png-3dd59c03acbbb1d2066d34b54666bbfb.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "45c9f774be713d1222b563f28198366a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/edge_set/Last-Chance_Last-Chance • body albedo.png"
-dest_files=["res://.godot/imported/Last-Chance_Last-Chance • body albedo.png-3dd59c03acbbb1d2066d34b54666bbfb.ctex"]
+dest_files=["res://.godot/imported/Last-Chance_Last-Chance • body albedo.png-3dd59c03acbbb1d2066d34b54666bbfb.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

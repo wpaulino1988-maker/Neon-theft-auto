@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://civtj5ivhui36"
-path="res://.godot/imported/rural_diner_2_Rural_Trailer_Stuff_1_baseColor.jpg-24d62016d2d38fdcd2e7841e7b63b49d.ctex"
+path.s3tc="res://.godot/imported/rural_diner_2_Rural_Trailer_Stuff_1_baseColor.jpg-24d62016d2d38fdcd2e7841e7b63b49d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1b87ac45a4b3ead5ac92c3dbabbe6185"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/buildings/step3/rural_diner_2_Rural_Trailer_Stuff_1_baseColor.jpg"
-dest_files=["res://.godot/imported/rural_diner_2_Rural_Trailer_Stuff_1_baseColor.jpg-24d62016d2d38fdcd2e7841e7b63b49d.ctex"]
+dest_files=["res://.godot/imported/rural_diner_2_Rural_Trailer_Stuff_1_baseColor.jpg-24d62016d2d38fdcd2e7841e7b63b49d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

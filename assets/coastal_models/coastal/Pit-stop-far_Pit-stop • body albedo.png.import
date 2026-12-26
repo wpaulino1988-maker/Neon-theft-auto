@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bs2puv1urduik"
-path="res://.godot/imported/Pit-stop-far_Pit-stop • body albedo.png-d2490cd613e437bad0251cf459fd5231.ctex"
+path.s3tc="res://.godot/imported/Pit-stop-far_Pit-stop • body albedo.png-d2490cd613e437bad0251cf459fd5231.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3eab9e3492fc67a5202aa6455568b662"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Pit-stop-far_Pit-stop • body albedo.png"
-dest_files=["res://.godot/imported/Pit-stop-far_Pit-stop • body albedo.png-d2490cd613e437bad0251cf459fd5231.ctex"]
+dest_files=["res://.godot/imported/Pit-stop-far_Pit-stop • body albedo.png-d2490cd613e437bad0251cf459fd5231.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

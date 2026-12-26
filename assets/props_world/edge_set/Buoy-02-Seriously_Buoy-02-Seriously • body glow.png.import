@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvnyrqx4h8jo4"
-path="res://.godot/imported/Buoy-02-Seriously_Buoy-02-Seriously • body glow.png-8af92f39c2169007b6777ffe5fb95497.ctex"
+path.s3tc="res://.godot/imported/Buoy-02-Seriously_Buoy-02-Seriously • body glow.png-8af92f39c2169007b6777ffe5fb95497.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4b2fbc415604c31de696bbd52b5ae4b0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/edge_set/Buoy-02-Seriously_Buoy-02-Seriously • body glow.png"
-dest_files=["res://.godot/imported/Buoy-02-Seriously_Buoy-02-Seriously • body glow.png-8af92f39c2169007b6777ffe5fb95497.ctex"]
+dest_files=["res://.godot/imported/Buoy-02-Seriously_Buoy-02-Seriously • body glow.png-8af92f39c2169007b6777ffe5fb95497.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

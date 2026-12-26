@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc7mlasj5mw56"
-path="res://.godot/imported/Police-light-bar_Police-light-bar • body albedo.png-ff52f7943a57a2e634b354729e43e962.ctex"
+path.s3tc="res://.godot/imported/Police-light-bar_Police-light-bar • body albedo.png-ff52f7943a57a2e634b354729e43e962.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d127a59277602dd36273aa52fbe44078"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/second_set/Police-light-bar_Police-light-bar • body albedo.png"
-dest_files=["res://.godot/imported/Police-light-bar_Police-light-bar • body albedo.png-ff52f7943a57a2e634b354729e43e962.ctex"]
+dest_files=["res://.godot/imported/Police-light-bar_Police-light-bar • body albedo.png-ff52f7943a57a2e634b354729e43e962.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

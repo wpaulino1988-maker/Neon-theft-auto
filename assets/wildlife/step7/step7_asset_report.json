@@ -1,0 +1,63 @@
+[
+  {
+    "file": "wildlife_nile_crocodile_step7.glb",
+    "size_bytes": 6020548,
+    "size_mb": 6.02,
+    "real_tris": 21000,
+    "mesh_count": 17,
+    "armature_count": 1,
+    "total_bones": 145,
+    "actions": [
+      "Swim"
+    ],
+    "checked_action": "Swim",
+    "posed_godot_min": [
+      -0.4871,
+      -0.0477,
+      -2.0
+    ],
+    "posed_godot_max": [
+      0.5291,
+      0.7206,
+      2.0033
+    ],
+    "posed_godot_size_whd": [
+      1.0162,
+      0.7683,
+      4.0033
+    ]
+  },
+  {
+    "file": "wildlife_bear_animated_step7.glb",
+    "size_bytes": 7600436,
+    "size_mb": 7.6,
+    "real_tris": 7508,
+    "mesh_count": 3,
+    "armature_count": 1,
+    "total_bones": 37,
+    "actions": [
+      "Lying_Idle_01",
+      "Stand_Breathing_01",
+      "Stand_Eating_01",
+      "Stand_Idle_01",
+      "Stand_Idle_02",
+      "WalkSlow"
+    ],
+    "checked_action": "Stand_Idle_01",
+    "posed_godot_min": [
+      -0.4115,
+      0.0,
+      -0.7989
+    ],
+    "posed_godot_max": [
+      0.2966,
+      1.1722,
+      0.8132
+    ],
+    "posed_godot_size_whd": [
+      0.7081,
+      1.1722,
+      1.6121
+    ]
+  }
+]

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpq6imof5kly0"
-path="res://.godot/imported/street_cone_Cone_normal.png-9cc55cccb904e69bfeac2e5595293efa.ctex"
+path.s3tc="res://.godot/imported/street_cone_Cone_normal.png-9cc55cccb904e69bfeac2e5595293efa.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8fb4403ee03b3af21ebd7597a1d654eb"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_cone_Cone_normal.png"
-dest_files=["res://.godot/imported/street_cone_Cone_normal.png-9cc55cccb904e69bfeac2e5595293efa.ctex"]
+dest_files=["res://.godot/imported/street_cone_Cone_normal.png-9cc55cccb904e69bfeac2e5595293efa.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

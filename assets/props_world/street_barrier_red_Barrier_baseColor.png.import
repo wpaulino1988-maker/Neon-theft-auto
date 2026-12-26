@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0jpdf5y5uatj"
-path="res://.godot/imported/street_barrier_red_Barrier_baseColor.png-97c9253bda86b86d2a5b1232cc57d544.ctex"
+path.s3tc="res://.godot/imported/street_barrier_red_Barrier_baseColor.png-97c9253bda86b86d2a5b1232cc57d544.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e0c9c6f64f74c841c901b6443a0b0467"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_barrier_red_Barrier_baseColor.png"
-dest_files=["res://.godot/imported/street_barrier_red_Barrier_baseColor.png-97c9253bda86b86d2a5b1232cc57d544.ctex"]
+dest_files=["res://.godot/imported/street_barrier_red_Barrier_baseColor.png-97c9253bda86b86d2a5b1232cc57d544.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

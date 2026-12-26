@@ -1019,10 +1019,24 @@ static func _is_clear_of_highlands_structures(x: float, z: float, pad: float) ->
 	var r3 := HIGHLANDS_CABIN_R + pad
 	if p.distance_squared_to(HIGHLANDS_CABIN_XZ) < r3 * r3:
 		return false
+	if not is_clear_of_step10(x, z, pad):
+		return false
+	return true
+
+
+static func is_clear_of_step10(x: float, z: float, pad: float = 0.0) -> bool:
+	var p := Vector2(x, z)
+	for cl: Dictionary in Step10HiddenLocations.CLEARINGS:
+		var c := cl["pos"] as Vector2
+		var r := float(cl["r"]) + pad
+		if p.distance_squared_to(c) < r * r:
+			return false
 	return true
 
 
 static func _is_clear_of_pois(wr: Node, x: float, z: float, margin: float) -> bool:
+	if not is_clear_of_step10(x, z, 0.0):
+		return false
 	if wr == null:
 		return true
 	var pois_var: Variant = wr.get("pois")

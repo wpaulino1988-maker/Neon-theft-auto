@@ -58,6 +58,9 @@ const ROLES: Dictionary = {
 	"dj": {"archetype": "nightlife_host", "display_name": "Pulse DJ", "voice_id": "af_nova", "patience": 4},
 	"bartender": {"archetype": "nightlife_host", "display_name": "Bartender", "voice_id": "am_eric", "patience": 4},
 
+	# --- Unique Market Brokers ---
+	"fish_broker": {"archetype": "fish_broker", "display_name": "T-Whisk (Fish Broker)", "voice_id": "am_eric", "patience": 3},
+
 	# --- Operations, Docks, Airfield, Car Wash & Ambient Staff (P2/P3) ---
 	"warehouse_foreman": {"archetype": "ops_staff", "display_name": "Warehouse Foreman", "voice_id": "am_michael", "patience": 3},
 	"dock_worker": {"archetype": "ops_staff", "display_name": "Dock Worker", "voice_id": "am_michael", "patience": 3},
@@ -110,6 +113,10 @@ const ACTION_FALLBACK_BARKS: Dictionary = {
 	"car_wash": [
 		"Pull straight in — we'll wash that heat right off.",
 		"Roll through slow, good as new on the other side.",
+	],
+	"fish_broker": [
+		"T-Whisk don't touch trash! Fresh food fish ONLY — dump that weird ocean junk on Steve!",
+		"Scouter says snapper's screaming! Pitch T-Whisk a number before my whiskers twitch.",
 	],
 }
 

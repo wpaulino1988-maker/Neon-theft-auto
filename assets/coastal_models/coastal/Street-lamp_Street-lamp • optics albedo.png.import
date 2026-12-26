@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://desrwy3rk6pt5"
-path="res://.godot/imported/Street-lamp_Street-lamp • optics albedo.png-264993095ca10cd69a78ea92302f5577.ctex"
+path.s3tc="res://.godot/imported/Street-lamp_Street-lamp • optics albedo.png-264993095ca10cd69a78ea92302f5577.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e9c379e02398840c006eb0d13fa582e9"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Street-lamp_Street-lamp • optics albedo.png"
-dest_files=["res://.godot/imported/Street-lamp_Street-lamp • optics albedo.png-264993095ca10cd69a78ea92302f5577.ctex"]
+dest_files=["res://.godot/imported/Street-lamp_Street-lamp • optics albedo.png-264993095ca10cd69a78ea92302f5577.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

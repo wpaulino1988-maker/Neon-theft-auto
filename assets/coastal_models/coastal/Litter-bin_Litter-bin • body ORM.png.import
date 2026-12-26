@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://denvj2khj0xh0"
-path="res://.godot/imported/Litter-bin_Litter-bin • body ORM.png-78e9863ec2138c02cd352bbf2413fd18.ctex"
+path.s3tc="res://.godot/imported/Litter-bin_Litter-bin • body ORM.png-78e9863ec2138c02cd352bbf2413fd18.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "63db57fb82dd0e4f0e0de7a150fc4240"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Litter-bin_Litter-bin • body ORM.png"
-dest_files=["res://.godot/imported/Litter-bin_Litter-bin • body ORM.png-78e9863ec2138c02cd352bbf2413fd18.ctex"]
+dest_files=["res://.godot/imported/Litter-bin_Litter-bin • body ORM.png-78e9863ec2138c02cd352bbf2413fd18.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

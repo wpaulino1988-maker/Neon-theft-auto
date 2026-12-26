@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dh3il4euvu1cv"
-path="res://.godot/imported/cargo_tarp_stack_2_ind_crate_02_mt_metallicRoughness.png-4add6615bd0ba68b3b5f0dc8f6111fec.ctex"
+path.s3tc="res://.godot/imported/cargo_tarp_stack_2_ind_crate_02_mt_metallicRoughness.png-4add6615bd0ba68b3b5f0dc8f6111fec.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f5de74928ced1448003ddc82b00fcfe9"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/step4/cargo_tarp_stack_2_ind_crate_02_mt_metallicRoughness.png"
-dest_files=["res://.godot/imported/cargo_tarp_stack_2_ind_crate_02_mt_metallicRoughness.png-4add6615bd0ba68b3b5f0dc8f6111fec.ctex"]
+dest_files=["res://.godot/imported/cargo_tarp_stack_2_ind_crate_02_mt_metallicRoughness.png-4add6615bd0ba68b3b5f0dc8f6111fec.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

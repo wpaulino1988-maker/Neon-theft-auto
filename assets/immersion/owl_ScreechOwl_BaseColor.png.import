@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1o8pk7n1akf5"
-path="res://.godot/imported/owl_ScreechOwl_BaseColor.png-e40944d7f73f74bd4d16ed9f1b09c151.ctex"
+path.s3tc="res://.godot/imported/owl_ScreechOwl_BaseColor.png-e40944d7f73f74bd4d16ed9f1b09c151.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2c0929dc96841546720820c7b33a5db5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/immersion/owl_ScreechOwl_BaseColor.png"
-dest_files=["res://.godot/imported/owl_ScreechOwl_BaseColor.png-e40944d7f73f74bd4d16ed9f1b09c151.ctex"]
+dest_files=["res://.godot/imported/owl_ScreechOwl_BaseColor.png-e40944d7f73f74bd4d16ed9f1b09c151.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://iu02aw8fppc4"
-path="res://.godot/imported/Buoy-03-We-ran-out-of-ocean-far_Buoy-03-We-ran-out-of-ocean • body albedo.png-8c6266b833b8b2bc053f1c58aad0b5ac.ctex"
+path.s3tc="res://.godot/imported/Buoy-03-We-ran-out-of-ocean-far_Buoy-03-We-ran-out-of-ocean • body albedo.png-8c6266b833b8b2bc053f1c58aad0b5ac.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e532a86b84dc65192ea8d471b865e31c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/edge_set/Buoy-03-We-ran-out-of-ocean-far_Buoy-03-We-ran-out-of-ocean • body albedo.png"
-dest_files=["res://.godot/imported/Buoy-03-We-ran-out-of-ocean-far_Buoy-03-We-ran-out-of-ocean • body albedo.png-8c6266b833b8b2bc053f1c58aad0b5ac.ctex"]
+dest_files=["res://.godot/imported/Buoy-03-We-ran-out-of-ocean-far_Buoy-03-We-ran-out-of-ocean • body albedo.png-8c6266b833b8b2bc053f1c58aad0b5ac.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -1,0 +1,182 @@
+{
+  "step": 6,
+  "description": "Step 6 Road Details \u2014 optimized GLBs & provenance manifest",
+  "source_audits": {
+    "prop_road_signs": {
+      "source": "assets/props_env/prop_road_signs.glb",
+      "meshes": 191,
+      "tris": 14236,
+      "raw_size_m": {
+        "x": 1.398,
+        "y_depth": 0.188,
+        "z_up": 0.234
+      },
+      "note": "Tiny-scale 191-mesh display sheet (Clean/Dirty halves, 0.234m tall) with 2K textures; replaced at runtime by atlas-mapped 3.0m real-scale sign_*.glb posts using Step 6 Banana 3 textures to save ~20MB VRAM and ensure readable signage.",
+      "license_note": "No license.txt alongside assets/props_env/prop_road_signs.glb (unrecorded)"
+    }
+  },
+  "assets": [
+    {
+      "file": "assets/props_world/step6/sign_stop.glb",
+      "source": "procedural_pole + road_signs_atlas (Step 6 Banana 3) + galvanized_sign_pole (Step 6 Banana 3)",
+      "tris": 108,
+      "dimensions_m_godot": {
+        "x": 0.78,
+        "y_up": 2.84,
+        "z_fwd": 0.151
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0
+    },
+    {
+      "file": "assets/props_world/step6/sign_yield.glb",
+      "source": "procedural_pole + road_signs_atlas (Step 6 Banana 3) + galvanized_sign_pole (Step 6 Banana 3)",
+      "tris": 93,
+      "dimensions_m_godot": {
+        "x": 0.88,
+        "y_up": 2.81,
+        "z_fwd": 0.151
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0
+    },
+    {
+      "file": "assets/props_world/step6/sign_winding_road.glb",
+      "source": "procedural_pole + road_signs_atlas (Step 6 Banana 3) + galvanized_sign_pole (Step 6 Banana 3)",
+      "tris": 96,
+      "dimensions_m_godot": {
+        "x": 0.76,
+        "y_up": 2.83,
+        "z_fwd": 0.151
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0
+    },
+    {
+      "file": "assets/props_world/step6/sign_ped_crossing.glb",
+      "source": "procedural_pole + road_signs_atlas (Step 6 Banana 3) + galvanized_sign_pole (Step 6 Banana 3)",
+      "tris": 96,
+      "dimensions_m_godot": {
+        "x": 0.76,
+        "y_up": 2.83,
+        "z_fwd": 0.151
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0
+    },
+    {
+      "file": "assets/props_world/step6/sign_speed_limit_35.glb",
+      "source": "procedural_pole + road_signs_atlas (Step 6 Banana 3) + galvanized_sign_pole (Step 6 Banana 3)",
+      "tris": 96,
+      "dimensions_m_godot": {
+        "x": 0.62,
+        "y_up": 2.84,
+        "z_fwd": 0.151
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0
+    },
+    {
+      "file": "assets/props_world/step6/sign_palm_ave.glb",
+      "source": "procedural_pole + road_signs_atlas (Step 6 Banana 3) + galvanized_sign_pole (Step 6 Banana 3)",
+      "tris": 96,
+      "dimensions_m_godot": {
+        "x": 1.12,
+        "y_up": 3.225,
+        "z_fwd": 0.151
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0
+    },
+    {
+      "file": "assets/props_world/step6/service_road_short.glb",
+      "source": "assets/props_env/env_road_section.glb::Plane__0",
+      "tris": 12,
+      "dimensions_m_godot": {
+        "x": 4.191,
+        "y_up": 0.11,
+        "z_fwd": 3.145
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0,
+      "license_note": "No license.txt alongside assets/props_env/env_road_section.glb (unrecorded)"
+    },
+    {
+      "file": "assets/props_world/step6/service_road_med.glb",
+      "source": "assets/props_env/env_road_section.glb::Plane.001__0",
+      "tris": 36,
+      "dimensions_m_godot": {
+        "x": 12.574,
+        "y_up": 0.11,
+        "z_fwd": 3.145
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0,
+      "license_note": "No license.txt alongside assets/props_env/env_road_section.glb (unrecorded)"
+    },
+    {
+      "file": "assets/props_world/step6/service_road_wide.glb",
+      "source": "assets/props_env/env_road_section.glb::Plane.002__0",
+      "tris": 72,
+      "dimensions_m_godot": {
+        "x": 12.574,
+        "y_up": 0.11,
+        "z_fwd": 6.291
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0,
+      "license_note": "No license.txt alongside assets/props_env/env_road_section.glb (unrecorded)"
+    },
+    {
+      "file": "assets/props_world/step6/modular_service_straight.glb",
+      "source": "assets/props_env/env_modular_roads_pack.glb::['Road_1X_Straight_City_Road_mat_0'] (scaled 16.0x)",
+      "tris": 22,
+      "dimensions_m_godot": {
+        "x": 23.409,
+        "y_up": 0.033,
+        "z_fwd": 6.067
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0,
+      "license_note": "No license.txt alongside assets/props_env/env_modular_roads_pack.glb (unrecorded)"
+    },
+    {
+      "file": "assets/props_world/step6/modular_driveway_l.glb",
+      "source": "assets/props_env/env_modular_roads_pack.glb::['Road_L_Intersection_City_Road_mat_0', 'Road_L_Intersection_City_Intersection_mat_0'] (scaled 16.0x)",
+      "tris": 41,
+      "dimensions_m_godot": {
+        "x": 6.067,
+        "y_up": 0.033,
+        "z_fwd": 6.067
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0,
+      "license_note": "No license.txt alongside assets/props_env/env_modular_roads_pack.glb (unrecorded)"
+    },
+    {
+      "file": "assets/props_world/step6/modular_driveway_t.glb",
+      "source": "assets/props_env/env_modular_roads_pack.glb::['Road_T_Intersection_City_Road_mat_0', 'Road_T_Intersection_City_Intersection_mat_0'] (scaled 16.0x)",
+      "tris": 62,
+      "dimensions_m_godot": {
+        "x": 6.067,
+        "y_up": 0.033,
+        "z_fwd": 6.067
+      },
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "grounded_y": 0.0,
+      "license_note": "No license.txt alongside assets/props_env/env_modular_roads_pack.glb (unrecorded)"
+    }
+  ]
+}

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7k53kohqpqyc"
-path="res://.godot/imported/street_sign_warning_Sign_Pole2_normal.png-3449046b8fd1cc1701a9040645ed2be3.ctex"
+path.s3tc="res://.godot/imported/street_sign_warning_Sign_Pole2_normal.png-3449046b8fd1cc1701a9040645ed2be3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "922395f5f3010b80c7d7d1262dbe44ad"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_sign_warning_Sign_Pole2_normal.png"
-dest_files=["res://.godot/imported/street_sign_warning_Sign_Pole2_normal.png-3449046b8fd1cc1701a9040645ed2be3.ctex"]
+dest_files=["res://.godot/imported/street_sign_warning_Sign_Pole2_normal.png-3449046b8fd1cc1701a9040645ed2be3.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

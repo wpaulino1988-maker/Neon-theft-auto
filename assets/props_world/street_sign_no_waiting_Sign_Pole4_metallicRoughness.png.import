@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw2ldreblf22o"
-path="res://.godot/imported/street_sign_no_waiting_Sign_Pole4_metallicRoughness.png-b06b9ac7d3b918be1d6f66739222fb0f.ctex"
+path.s3tc="res://.godot/imported/street_sign_no_waiting_Sign_Pole4_metallicRoughness.png-b06b9ac7d3b918be1d6f66739222fb0f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "808209ba4375317b4f39b534e9a054fb"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_sign_no_waiting_Sign_Pole4_metallicRoughness.png"
-dest_files=["res://.godot/imported/street_sign_no_waiting_Sign_Pole4_metallicRoughness.png-b06b9ac7d3b918be1d6f66739222fb0f.ctex"]
+dest_files=["res://.godot/imported/street_sign_no_waiting_Sign_Pole4_metallicRoughness.png-b06b9ac7d3b918be1d6f66739222fb0f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

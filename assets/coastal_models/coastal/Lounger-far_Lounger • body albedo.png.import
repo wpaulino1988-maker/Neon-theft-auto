@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nscs7bbkndyr"
-path="res://.godot/imported/Lounger-far_Lounger • body albedo.png-9919a9778c659b01c7f901f854b92533.ctex"
+path.s3tc="res://.godot/imported/Lounger-far_Lounger • body albedo.png-9919a9778c659b01c7f901f854b92533.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7f5b44a8a4005462431bf23149b1d883"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Lounger-far_Lounger • body albedo.png"
-dest_files=["res://.godot/imported/Lounger-far_Lounger • body albedo.png-9919a9778c659b01c7f901f854b92533.ctex"]
+dest_files=["res://.godot/imported/Lounger-far_Lounger • body albedo.png-9919a9778c659b01c7f901f854b92533.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

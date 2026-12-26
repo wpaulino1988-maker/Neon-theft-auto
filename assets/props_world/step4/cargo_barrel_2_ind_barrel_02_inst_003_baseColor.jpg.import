@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cek7kelwqbob1"
-path="res://.godot/imported/cargo_barrel_2_ind_barrel_02_inst_003_baseColor.jpg-ca0e6b5e46d521a6b0f64ca3d5120bcf.ctex"
+path.s3tc="res://.godot/imported/cargo_barrel_2_ind_barrel_02_inst_003_baseColor.jpg-ca0e6b5e46d521a6b0f64ca3d5120bcf.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "da63155bd7f180442a162626a1d51b36"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/step4/cargo_barrel_2_ind_barrel_02_inst_003_baseColor.jpg"
-dest_files=["res://.godot/imported/cargo_barrel_2_ind_barrel_02_inst_003_baseColor.jpg-ca0e6b5e46d521a6b0f64ca3d5120bcf.ctex"]
+dest_files=["res://.godot/imported/cargo_barrel_2_ind_barrel_02_inst_003_baseColor.jpg-ca0e6b5e46d521a6b0f64ca3d5120bcf.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

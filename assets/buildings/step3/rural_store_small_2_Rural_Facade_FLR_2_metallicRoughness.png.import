@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw20dtlyqrrok"
-path="res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_metallicRoughness.png-80f3302b99e999574eafb0d283e4d8d0.ctex"
+path.s3tc="res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_metallicRoughness.png-80f3302b99e999574eafb0d283e4d8d0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9f852cf86b9ffc762af39a54b7fae098"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/buildings/step3/rural_store_small_2_Rural_Facade_FLR_2_metallicRoughness.png"
-dest_files=["res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_metallicRoughness.png-80f3302b99e999574eafb0d283e4d8d0.ctex"]
+dest_files=["res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_metallicRoughness.png-80f3302b99e999574eafb0d283e4d8d0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

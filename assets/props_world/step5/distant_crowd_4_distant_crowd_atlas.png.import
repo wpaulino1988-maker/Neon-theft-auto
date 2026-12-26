@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhokofwxquok7"
-path="res://.godot/imported/distant_crowd_4_distant_crowd_atlas.png-c538cd8cbb51d7e2f7d4e109e5150bb6.ctex"
+path.s3tc="res://.godot/imported/distant_crowd_4_distant_crowd_atlas.png-c538cd8cbb51d7e2f7d4e109e5150bb6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2fe4614653b9116accfff8e16fa2c18e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/step5/distant_crowd_4_distant_crowd_atlas.png"
-dest_files=["res://.godot/imported/distant_crowd_4_distant_crowd_atlas.png-c538cd8cbb51d7e2f7d4e109e5150bb6.ctex"]
+dest_files=["res://.godot/imported/distant_crowd_4_distant_crowd_atlas.png-c538cd8cbb51d7e2f7d4e109e5150bb6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

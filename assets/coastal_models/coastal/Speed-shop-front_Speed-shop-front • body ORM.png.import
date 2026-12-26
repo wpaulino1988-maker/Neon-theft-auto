@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m76ngtjr5fw4"
-path="res://.godot/imported/Speed-shop-front_Speed-shop-front • body ORM.png-05b031e0adba431bd7c3b64bfc46e8d0.ctex"
+path.s3tc="res://.godot/imported/Speed-shop-front_Speed-shop-front • body ORM.png-05b031e0adba431bd7c3b64bfc46e8d0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5dd5e7cf7d07450ee0299f86badbf559"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Speed-shop-front_Speed-shop-front • body ORM.png"
-dest_files=["res://.godot/imported/Speed-shop-front_Speed-shop-front • body ORM.png-05b031e0adba431bd7c3b64bfc46e8d0.ctex"]
+dest_files=["res://.godot/imported/Speed-shop-front_Speed-shop-front • body ORM.png-05b031e0adba431bd7c3b64bfc46e8d0.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

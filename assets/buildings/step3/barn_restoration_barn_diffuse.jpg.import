@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsdu087r4ritt"
-path="res://.godot/imported/barn_restoration_barn_diffuse.jpg-14f8320147a897e78803229eee10ff0d.ctex"
+path.s3tc="res://.godot/imported/barn_restoration_barn_diffuse.jpg-14f8320147a897e78803229eee10ff0d.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "a6145d7200d0caea365b5e1506e2b0bd"
+"md5": "636b37e1f1f637888250394272caf6fe"
 }
 
 [deps]
 
 source_file="res://assets/buildings/step3/barn_restoration_barn_diffuse.jpg"
-dest_files=["res://.godot/imported/barn_restoration_barn_diffuse.jpg-14f8320147a897e78803229eee10ff0d.ctex"]
+dest_files=["res://.godot/imported/barn_restoration_barn_diffuse.jpg-14f8320147a897e78803229eee10ff0d.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

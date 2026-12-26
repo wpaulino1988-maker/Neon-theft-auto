@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://to1pggdxgu7l"
-path="res://.godot/imported/Fire-hydrant-far_Fire-hydrant • body albedo.png-eb5118dddd18d3af6b10fb397f99107f.ctex"
+path.s3tc="res://.godot/imported/Fire-hydrant-far_Fire-hydrant • body albedo.png-eb5118dddd18d3af6b10fb397f99107f.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3bc1d86482c72b75bfe188e91dfc74e7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/coastal/Fire-hydrant-far_Fire-hydrant • body albedo.png"
-dest_files=["res://.godot/imported/Fire-hydrant-far_Fire-hydrant • body albedo.png-eb5118dddd18d3af6b10fb397f99107f.ctex"]
+dest_files=["res://.godot/imported/Fire-hydrant-far_Fire-hydrant • body albedo.png-eb5118dddd18d3af6b10fb397f99107f.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

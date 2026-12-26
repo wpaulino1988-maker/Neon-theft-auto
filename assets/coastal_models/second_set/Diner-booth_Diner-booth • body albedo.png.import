@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkg4eutfr4i7q"
-path="res://.godot/imported/Diner-booth_Diner-booth • body albedo.png-c9cfdc904302ee21b88f476f73c90c83.ctex"
+path.s3tc="res://.godot/imported/Diner-booth_Diner-booth • body albedo.png-c9cfdc904302ee21b88f476f73c90c83.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "28be374a8a8ec853a0590e95c8de2f5e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/coastal_models/second_set/Diner-booth_Diner-booth • body albedo.png"
-dest_files=["res://.godot/imported/Diner-booth_Diner-booth • body albedo.png-c9cfdc904302ee21b88f476f73c90c83.ctex"]
+dest_files=["res://.godot/imported/Diner-booth_Diner-booth • body albedo.png-c9cfdc904302ee21b88f476f73c90c83.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

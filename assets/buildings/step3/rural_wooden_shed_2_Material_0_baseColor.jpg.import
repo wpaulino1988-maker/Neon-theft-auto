@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1cox2ct2x5vm"
-path="res://.godot/imported/rural_wooden_shed_2_Material_0_baseColor.jpg-890f38536ca17dfe2280c9bbe01c8f52.ctex"
+path.s3tc="res://.godot/imported/rural_wooden_shed_2_Material_0_baseColor.jpg-890f38536ca17dfe2280c9bbe01c8f52.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "89b974178050ec0450507d80ef3e5df1"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/buildings/step3/rural_wooden_shed_2_Material_0_baseColor.jpg"
-dest_files=["res://.godot/imported/rural_wooden_shed_2_Material_0_baseColor.jpg-890f38536ca17dfe2280c9bbe01c8f52.ctex"]
+dest_files=["res://.godot/imported/rural_wooden_shed_2_Material_0_baseColor.jpg-890f38536ca17dfe2280c9bbe01c8f52.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

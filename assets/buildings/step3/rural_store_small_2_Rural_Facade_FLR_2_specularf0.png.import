@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://intbtlw36qb8"
-path="res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_specularf0.png-766dfbca25bb8526c8d68b2951123426.ctex"
+path.s3tc="res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_specularf0.png-766dfbca25bb8526c8d68b2951123426.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2558d653193cc877231ec84404294aa5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/buildings/step3/rural_store_small_2_Rural_Facade_FLR_2_specularf0.png"
-dest_files=["res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_specularf0.png-766dfbca25bb8526c8d68b2951123426.ctex"]
+dest_files=["res://.godot/imported/rural_store_small_2_Rural_Facade_FLR_2_specularf0.png-766dfbca25bb8526c8d68b2951123426.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
-detect_3d/compress_to=1
+process/size_limit=1024
+detect_3d/compress_to=0

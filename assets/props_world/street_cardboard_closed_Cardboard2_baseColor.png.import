@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bh4xvfwsdckuo"
-path="res://.godot/imported/street_cardboard_closed_Cardboard2_baseColor.png-1a91976b1b5b440adf48d9ae2d547d7e.ctex"
+path.s3tc="res://.godot/imported/street_cardboard_closed_Cardboard2_baseColor.png-1a91976b1b5b440adf48d9ae2d547d7e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c2cdd07f629eb64d7f79fc5f34f73448"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_cardboard_closed_Cardboard2_baseColor.png"
-dest_files=["res://.godot/imported/street_cardboard_closed_Cardboard2_baseColor.png-1a91976b1b5b440adf48d9ae2d547d7e.ctex"]
+dest_files=["res://.godot/imported/street_cardboard_closed_Cardboard2_baseColor.png-1a91976b1b5b440adf48d9ae2d547d7e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

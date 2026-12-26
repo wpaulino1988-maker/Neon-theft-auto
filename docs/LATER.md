@@ -13,7 +13,8 @@ Lead dev's page, 25 December 2026, checked against `main` at `b018ccd`. **The on
 | 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
 | 4 | **Will plays** and says what he thinks of the plants, the rural buildings, the harbor, the shop, the jetty and the boats | Will | 1 to 3 help, but he can start any time |
 | 5 | His notes from 4 | Antigravity | 4 |
-| 6 | Model plan, step 5: people's activities | Antigravity | **Built locally & verified (2026-12-25, uncommitted), awaiting Will's review** — 9/9 audits + 9/9 D3D12 `look_shot` stills in `C:\Dev\nta-look\step5_shots\`. Next on his go: steps 6, 7 and 10. Steps 8 and 9 are on hold |
+| 6 | Model plan, step 5: people's activities | Antigravity | **Built locally & verified (2026-12-25, uncommitted), awaiting Will's review** — 9/9 audits + 9/9 D3D12 `look_shot` stills in `C:\Dev\nta-look\step5_shots\`. |
+| 7 | Model plan, steps 6, 7 & 10 + `cow`/`pug`/`sheep` fix + usable Lakeside rowboat | Antigravity | **Built locally & verified (2026-12-25, uncommitted), awaiting Will's review** — **14/14** audits PASS, `0` `libjpeg-turbo` errors, `cow`/`pug`/`sheep` opaque & textured, usable `boat_old_rowboat` at Lakeside pier (`0.05 m` drop), D3D12 stills in `C:\Dev\nta-look\step{6,7,10}_shots\`. Steps 8 and 9 remain on hold. |
 
 ## The three faults (lead dev's check, 25 December)
 
@@ -39,6 +40,7 @@ Found by building the world without a picture and asking which solid things stan
 
 ## After Will asks, not before
 
+- **Twitchy Whiskers ("T-Whisk") Fish Broker NPC (Tasks 2–6):** Design doc at [2026-12-25-fish-broker-cat-design.md](superpowers/specs/2026-12-25-fish-broker-cat-design.md), plan at [2026-12-25-fish-broker-cat.md](superpowers/plans/2026-12-25-fish-broker-cat.md). Task 1 (AI voice role & sidecar prompt in `voice_role_catalog.gd` + `tools/voice_sidecar/server.py`) is done and verified (`voice_npc_audit` 81 checks). Remaining: `1K` repack of `wildlife_cat_stylized.glb` (`cat_broker_1k.glb`) + remove from wild spawns, `fish_broker_market.gd`, `fish_broker_menu.gd`, `fish_broker_module.gd` (Harbor/Lakeside/Downtown shifts, `1.1×–2.2×` fluctuating edible-only market, 1-shot haggle), and `fish_broker_audit`.
 - Voices for the 33 walkers, 825 lines: [BASELINE_DONE.md](BASELINE_DONE.md), step 7.
 - High is too slow Downtown on his laptop; three people instead of five at South Beach at 1 PM; the green counter in the 24/7 Corner Market.
 - Road crests that throw cars, gaps under raised roads, the cat on two legs, one walker who sometimes drifts into the road: HANDOFF.md, section 8.

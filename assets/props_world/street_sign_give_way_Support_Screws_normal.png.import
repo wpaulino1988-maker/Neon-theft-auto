@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc5yo4hrcfwrx"
-path="res://.godot/imported/street_sign_give_way_Support_Screws_normal.png-0600365fb5cab72f82844e61b5caf608.ctex"
+path.s3tc="res://.godot/imported/street_sign_give_way_Support_Screws_normal.png-0600365fb5cab72f82844e61b5caf608.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "851532a3c67b648a8c73b88e560e4482"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props_world/street_sign_give_way_Support_Screws_normal.png"
-dest_files=["res://.godot/imported/street_sign_give_way_Support_Screws_normal.png-0600365fb5cab72f82844e61b5caf608.ctex"]
+dest_files=["res://.godot/imported/street_sign_give_way_Support_Screws_normal.png-0600365fb5cab72f82844e61b5caf608.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
