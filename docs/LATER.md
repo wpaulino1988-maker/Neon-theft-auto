@@ -1,6 +1,6 @@
 # What is open
 
-Lead dev's page, 26 December 2026, checked against `main` at `cc981d5`. **The one list of open work.** Nobody starts what isn't on it. State of the game: [HANDOFF.md](../HANDOFF.md). Every folder: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md). Rules: [LEAD_DEV.md](../LEAD_DEV.md).
+Lead dev's page, 26 December 2026, checked against `main` at `6fc9fb5`. **The one list of open work.** Nobody starts what isn't on it. State of the game: [HANDOFF.md](../HANDOFF.md). Every folder: [WHERE_EVERYTHING_IS.md](WHERE_EVERYTHING_IS.md). Rules: [LEAD_DEV.md](../LEAD_DEV.md).
 
 **Done:** the baseline (`815dbda`: everything approved, 296 voice lines, burnouts) and steps 1 to 7 & 10 of the [model plan](../PROJECT_PLAN.md#model-integration-plan) (Steps 8 and 9 remain on HOLD). Will hasn't judged steps 2 to 7 or 10 yet.
 
@@ -9,25 +9,23 @@ Lead dev's page, 26 December 2026, checked against `main` at `cc981d5`. **The on
 | # | What | Who | Waits on |
 |---|---|---|---|
 | 1 | The art of steps 2 to 4 into his Drive: [PC_JOBS.md](PC_JOBS.md), P1 | Antigravity | **Done, 25 December (`art-2026-12-25`: 495 files, 468.80 MB, 495/495 SHA256 matched)** |
-| 2 | Three faults in the new places | Antigravity | **Two done and checked, 25 December (`28b0a38`): the fuel yard and the barn's clearing. The bridge is still open: 6** |
+| 2 | Three faults in the new places | Antigravity | **Two done and checked, 25 December (`28b0a38`): the fuel yard and the barn's clearing. The bridge: 6** |
 | 3 | One speed run on Low, with the fixes in: PC_JOBS.md, P2 | Antigravity | **Done, 25 December (`85787a4`, before steps 5, 6, 7 and 10 went in: see 8) — 4/4 land spots PASS (59.8–60.0 fps, p95 17.88–18.48 ms, Highlands 60.0 fps / 0 slow); `edge` marked `MOVED` only because Will walked during the run (still 60.0 fps / p95 18.19 ms)** |
 | 4 | Model plan, step 5: people's activities | Antigravity | **On `main` (`f3d5f13`), waits for Will's look** |
 | 5 | Model plan, steps 6, 7 and 10, `cow`/`pug`/`sheep` fix, usable Lakeside rowboat, 11 shrunk models | Antigravity | **On `main` (`a07b3fb`), waits for Will's look.** Steps 8 and 9 stay on hold |
-| 6 | **The Highlands bridge & bike-passable dry creek bed + green-hillside Abandoned Tunnel (Option A)** | Antigravity | **Done, 26 December (uncommitted, awaiting Will's push): `3.95 m` gully on `7.5 m` grid, 2-bent `5.4 m` clear bike span, smooth `ArrayMesh` dry creek bed, stone-only cropped `abandoned_tunnel.glb` (`18k` tris, 0 dead sticks/dirt) + `Build.terrain_mat()` green hill cap & native `veg_tree_a/b` trees, `@tool`-safe terrain decoupling. Verified: `compile_audit` 435/179 PASS, `step_overlap_audit` 40/40 PASS + 4× D3D12 stills in `C:\Dev\nta-look\bridge_tunnel_shots\`** |
-| 7 | **The newest art into his Drive:** finished art of steps 5, 6, 7 and 10 and the 11 shrunk models | Antigravity | **Done, 26 December (`art-2026-12-26`: 203 files, 210.89 MB, 203/203 SHA256 matched, 0 mismatches)** |
+| 6 | **The Highlands bridge & bike-passable dry creek bed + green-hillside Abandoned Tunnel (Option A)** | Antigravity | **On `main` (`6fc9fb5`), waits for Will's look: `3.95 m` gully on `7.5 m` grid, 2-bent `5.4 m` clear bike span, smooth `ArrayMesh` dry creek bed, stone-only cropped `abandoned_tunnel.glb` (`18k` tris, 0 dead sticks/dirt) + `Build.terrain_mat()` green hill cap & native `veg_tree_a/b` trees, `@tool`-safe terrain decoupling. Verified: `compile_audit` 435/179 PASS, `step_overlap_audit` 40/40 PASS + 4× D3D12 stills in `C:\Dev\nta-look\bridge_tunnel_shots\`** |
+| 7 | **The newest art into his Drive:** finished art of steps 5, 6, 7 and 10 and the 11 shrunk models | Antigravity | **Done, 26 December (`art-2026-12-26`: 203 files, about 210 MB, 203/203 SHA256 matched, 0 mismatches)**. The folder and the new tunnel model were seen in Drive |
 | 8 | **One speed run on Low with everything in,** once | Antigravity | **Done, 26 December: `FPS_GATE PASS` — all 5/5 spots `60.0 fps`, p95 `17.98–18.24 ms`, gpu `8.04–10.23 ms`** |
-| 9 | **Will plays** and says what he thinks of steps 2 to 7 and 10, the shop, the jetty, the Highlands bridge & dry creek bed, the carved tunnel, and how the boats handle | Will | Ready now |
-| 10 | His notes from 9 | Antigravity | 9 |
+| 9 | **Two road tests, once:** `road_surface_audit` and `road_clearance_audit`. The ground changed near roads and no run since is noted (why: below) | Antigravity | Nothing |
+| 10 | **Will plays** and says what he thinks of steps 2 to 7 and 10, the shop, the jetty, the Highlands bridge & dry creek bed, the carved tunnel, and how the boats handle | Will | Ready now |
+| 11 | His notes from 10 | Antigravity | 10 |
 
-## The bridge and the tunnel (lead dev's check, 26 December, on `cc981d5`)
+## The bridge and the tunnel (lead dev's check of `6fc9fb5`, 26 December, by reading the code)
 
-Found by building the world once in the cloud, without pictures. Of the three faults of 25 December two are gone: the fuel yard stands free at local (-76, 0, -6), and nothing grows through the red barn's yard. The bridge is still open.
-
-1. **The Highlands bridge still can't be crossed.** `core/world/rural_dressing.gd`, `_build_wooden_bridge`. It now spans a real gully, 2.4 m deep, and the ramps are solid, but both ends have two faults:
-   - **A hole between deck and ramp:** local z 4.65 to 5.35, 0.7 m wide and 2.2 m deep, the same at the other end. The concrete you see there is only a picture. **Fix:** a solid box under each abutment.
-   - **The outer end of each ramp hangs 0.48 m above the ground** (local z = 10), because the gully lowered the ground there. A person steps up 0.26 m at most (`player_step_helper.gd`). **Fix:** longer ramps, picture and solid shape, down to the real ground height.
-   - **The test, once:** `step_overlap_audit` passes but doesn't look at crossing. Add a height profile along the bridge to it: no hole, no step over 0.26 m, from the ground on one side to the ground on the other.
-2. **The abandoned tunnel (step 10) is full of hill,** not slightly bulged: the ground stands 0.4 m over the tunnel floor at 2 m inside, 2.9 m at 10 m and 5.9 m at 22 m. Nobody can walk in. **Will's choice:** open it up (carve the ground, as was done for the gully) or leave it as a closed entrance.
+- **Bridge:** both faults are fixed in the code. A solid block stands under each abutment, and the ramps now run 15.2 m out, down to the real ground. `step_overlap_audit` has the crossing test that was missing, and it passed on his PC.
+- **Tunnel:** the ground is cut out down to 0.55 m under the floor, with a solid green hill on top. The way in is tested to 28 m inside, along the right lane; the barricade stands on the left.
+- **Row 9, why:** the creek bed went from 2.4 to 3.95 m deep and got wider, and the hill over the tunnel raises the ground up to 60 m around it. The two road tests last ran before that. The Highlands Falls spur is the one to look at: by its route the ground beside its asphalt can sit up to 0.9 m lower at the creek's east end.
+- `step10_hidden_locations.gd` (995 lines) and `base_island_world.gd` (996) are at the 1,000-line limit: split before anything is added.
 
 ## Small things, only if Will wants them
 
