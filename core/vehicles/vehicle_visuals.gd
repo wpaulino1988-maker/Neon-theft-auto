@@ -5,6 +5,7 @@ extends Object
 const GevpVehicle := preload("res://addons/gevp/scripts/vehicle.gd")
 const GevpWheel := preload("res://addons/gevp/scripts/wheel.gd")
 const CATALOG_PATH := "res://assets/vehicles/vehicle_catalog.json"
+const WHEEL_ALIGNMENT_PATH := "res://assets/vehicles/wheel_alignment.json"
 const WHEEL_PACK_INDEX_PATH := "res://assets/vehicles/wheels/pack/INDEX.tsv"
 const SCENE_CACHE_MAX := 6
 const SCENE_CACHE_MAX_LOW := 4
@@ -42,6 +43,7 @@ const BUILTIN_FLEET := {
 
 static var _catalog_by_id: Dictionary = {}
 static var _catalog_loaded := false
+static var _wheel_alignment: Dictionary = {}
 static var _pack_widths: Dictionary = {}
 static var _pack_widths_loaded := false
 
@@ -103,6 +105,25 @@ static func _ensure_catalog() -> void:
 								continue
 							_name(vd, model_id)
 							_catalog_by_id[model_id] = vd
+	if FileAccess.file_exists(WHEEL_ALIGNMENT_PATH):
+		var af := FileAccess.open(WHEEL_ALIGNMENT_PATH, FileAccess.READ)
+		if af != null:
+			var ap: Variant = JSON.parse_string(af.get_as_text())
+			af.close()
+			if ap is Dictionary and (ap as Dictionary).has("models") and (ap["models"] is Dictionary):
+				_wheel_alignment = ap["models"]
+
+
+## Runtime Y-yaw / X-centering transform from assets/vehicles/wheel_alignment.json.
+static func _get_alignment_tf(model_id: String) -> Transform3D:
+	_ensure_catalog()
+	var a: Variant = _wheel_alignment.get(model_id, null)
+	if not (a is Dictionary):
+		return Transform3D.IDENTITY
+	var ad: Dictionary = a
+	var yaw_rad := deg_to_rad(float(ad.get("yaw_deg", 0.0)))
+	var x_off := float(ad.get("x_offset", 0.0))
+	return Transform3D(Basis(Vector3.UP, yaw_rad), Vector3(x_off, 0.0, 0.0))
 
 
 ## The player reads our own name; the file's real one stays beside it, for us.
@@ -460,6 +481,9 @@ static func attach_gevp_body(vehicle: Node3D, model_id: String) -> Node3D:
 		body.name = "BodyVisual"
 		if not (model_id in BACKWARDS_MODELS):
 			body.rotation.y = PI
+		var align_tf := _get_alignment_tf(model_id)
+		if align_tf != Transform3D.IDENTITY:
+			body.transform = align_tf * body.transform
 		_strip_body_artifacts(body, model_id)
 		cull_low_quality_submeshes(body, model_id)
 		apply_lod_culling(body, body_lod_dist(210.0), true)
@@ -504,8 +528,12 @@ static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, 
 	# GEVP forward is -Z. Normal catalog cars face +Z, so flip_180 rotates them to -Z.
 	# BACKWARDS_MODELS already face -Z in their GLB, so flip_180 is false for them.
 	var flip_180 := not (model_id in BACKWARDS_MODELS)
+	var align_tf := _get_alignment_tf(model_id)
 	if light:
-		vehicle.add_child(TrafficCarLibrary.build_body(model_id, paint_hex, true))
+		var light_body := TrafficCarLibrary.build_body(model_id, paint_hex, true)
+		if align_tf != Transform3D.IDENTITY:
+			light_body.transform = align_tf * light_body.transform
+		vehicle.add_child(light_body)
 	else:
 		attach_gevp_body(vehicle, model_id)
 
@@ -528,9 +556,13 @@ static func attach_gevp_body_and_wheels(vehicle: GevpVehicle, model_id: String, 
 		var wx := -float(gpos[0]) if flip_180 else float(gpos[0])
 		var wy := float(gpos[1])
 		var wz := -float(gpos[2]) if flip_180 else float(gpos[2])
+		var aligned_pos := align_tf * Vector3(wx, wy, wz)
+		wx = aligned_pos.x
+		wy = aligned_pos.y
+		wz = aligned_pos.z
 		var item := {
 			"slot": str(slot_key),
-			"pos": Vector3(wx, wy, wz),
+			"pos": aligned_pos,
 			"radius": float(s.get("radius_m", 0.35)),
 			"width": float(s.get("width_m", 0.25)),
 			"stock_glb": str(s.get("stock_glb", "")),

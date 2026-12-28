@@ -134,3 +134,5 @@ city_bits_audit	area	city graphics	Fire escapes, water tanks, porches, clay roof
 repaired_cars_audit	area	cars traffic	The four repaired cars: triangles, materials, paint by name, size	batch_light
 shop_fittings_audit	area	city graphics people	The insides of garages, the pawn shop and corner stores: the clerk, the till, the doors and the car keep their room	batch_light
 step_overlap_audit	area	city nature	Nothing the rural and harbor dressing adds (barn, cabin, trailers, bridge, fuel yard, warehouse, containers) stands inside a building or inside another dressing group, and no tree stands in the barn, shed or bridge clearings	heavy
+wheel_alignment_audit	area	cars	Wheels sit on their hubs, match the catalog, mirror left to right and point straight (reports skew, VEH-002)	light
+collision_ejection_audit	area	cars	Ordinary crashes retain driver, severe wrecks eject with log, deliberate exits still work (VEH-003)	light

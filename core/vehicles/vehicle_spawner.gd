@@ -133,6 +133,12 @@ static func find_safe_exit(veh: Node3D, lat: float, roof_y: float, origin_y := 1
 
 static func eject_and_scorch(drv: Node3D, visual_root: Node, dmg: float) -> void:
 	if drv != null:
+		var veh := drv.get("current_vehicle") as Node3D
+		var spd := (veh as RigidBody3D).linear_velocity.length() if veh is RigidBody3D else 0.0
+		var vhp := float(veh.get("hp")) if veh != null and veh.get("hp") != null else -1.0
+		var exit_pressed := Input.is_action_pressed("enter_exit") if InputMap.has_action("enter_exit") else false
+		print("EJECT wreck driver=%s model=%s hp=%.1f speed=%.1f dmg=%.1f enter_exit=%s" % [
+			drv.name, str(veh.get("model_id")) if veh != null else "?", vhp, spd, dmg, str(exit_pressed)])
 		if drv is PlayerController:
 			(drv as PlayerController).exit_current_vehicle()
 			(drv as PlayerController).take_damage(dmg)
