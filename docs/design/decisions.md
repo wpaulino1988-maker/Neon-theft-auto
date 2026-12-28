@@ -6,9 +6,9 @@ Use this document for design intent. Examples, proposed targets and unverified m
 
 ## Phase 4 • Verify faults and improve collisions
 
-**Proposed order.** Check for newer evidence before running the two pending road checks. Group actual problem sites, confirm the Highlands approach stays open and review road crests against the current code. The old 32-count target is obsolete. The [current audit](https://github.com/wpaulino1988-maker/Neon-theft-auto/blob/a0e3741/tests/road_surface_audit.gd#L50) records three as its limit. Confirm actual findings before assigning repairs.
+**Road review.** ROAD-001 completed surface and clearance checks. ROAD-002 reduced the [grade allowance](../../tests/road_surface_audit.gd#L50) to zero. Review the bridge and spur on the owner drive. Group raised edges separately under ROAD-003.
 
-**Independent fixes.** Check misplaced vegetation clearings against the final landmark positions. Reproduce the pedestrian drift and blocked parking exit. Distinguish driver steering errors from road geometry. Check for existing weapon models under alternate paths before replacing anything. Keep the duplicate performance task under one ID.
+**Independent fixes.** Check misplaced vegetation clearings against the final landmark positions. Reproduce the pedestrian drift and blocked parking exit. Distinguish driver steering errors from road geometry. DATA-001 reconciled the weapon catalog without replacing art. Keep the duplicate performance task under one ID.
 
 **Use realistic selective destruction.** Extend the [existing movable prop system](https://github.com/wpaulino1988-maker/Neon-theft-auto/blob/a0e3741/core/world/knockable_prop_3d.gd). Loose signs and furniture move, fragile fences break under suitable impacts and damaged hydrants spray water. Heavy structures and protective guardrails stay solid. Limit debris and reset displaced props out of view. Keep collision and traversable routes consistent across all four graphics levels.
 
@@ -28,7 +28,7 @@ Use this document for design intent. Examples, proposed targets and unverified m
 
 ## Phase 6 • Polish the first ten minutes and the world
 
-**Start with existing work.** Use one focused playtest route for the owner to review completed areas. Record problems against existing task IDs where possible. Keep vehicle handling unchanged until the owner has driven the current vehicles. Preserve the established realistic visual direction across all four presets.
+**Start with existing work.** Use one focused playtest route for the owner to review completed areas. Record problems against existing task IDs where possible. Keep vehicle handling unchanged until the owner explicitly releases POLISH-002. Preserve the established realistic visual direction across all four presets.
 
 **Proposed polish passes.** Check character movement, repeated faces, district sounds and lighting at representative times. Review prompts, menus and signage for clarity and the game’s dry humor. Prioritize recurring issues players can see or hear. Compare each change with the original evidence.
 
@@ -132,7 +132,7 @@ The [road audit](https://github.com/wpaulino1988-maker/Neon-theft-auto/blob/a0e3
 
 ## Four graphics levels
 
-**Low, Medium, High and Ultra must each serve a clear purpose.** the owner wants the range of the original Crysis. Make the full game accessible on modest hardware and make Ultra demanding enough to challenge an RTX 5090. Both game modes use the same levels. Auto selects a level and Ultra remains a manual choice.
+**Low, Medium, High and Ultra must each serve a clear purpose.** The owner wants the range of the original Crysis. Make the full game accessible on modest hardware and make Ultra demanding enough to challenge an RTX 5090. Both game modes use the same levels. Auto selects a level and Ultra remains a manual choice.
 
 **Proposed targets.** Keep output resolution selectable independently of detail. The resolutions below are test conditions. Hardware targets need measurements before they become claims about performance.
 

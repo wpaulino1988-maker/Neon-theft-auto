@@ -75,4 +75,4 @@ Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). See the 
 
 ## Roadmap
 
-See [PROJECT_PLAN.md](PROJECT_PLAN.md) for the sprint plan and [HANDOFF.md](HANDOFF.md) for the latest verified state.
+Use the [master plan](MASTER_PLAN.md) for current work, sign-offs and evidence. Follow the [test workflow](docs/testing/team.md) before assigning or integrating changes.

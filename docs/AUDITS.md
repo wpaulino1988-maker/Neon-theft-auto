@@ -1,3 +1,5 @@
+> Historical audit review from 23 December. Use [the live audit inventory](../tests/audits.tsv) and [current test workflow](testing/team.md). Run one Godot process at a time. Earlier timings and parallel commands are historical evidence only.
+
 # Every test, checked
 
 Lead dev, 2026-12-23. Will asked at 3:58 AM: "Can you have lead dev review all audits and test to make sure we're not wasting time and they have errors". How: each of the 90 tests ran on the untouched game, then the game was broken on purpose 259 times, one thing at a time, to see which test notices.

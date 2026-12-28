@@ -24,10 +24,10 @@ Block duplicate or malformed IDs, overlapping active ownership, dependency cycle
 2. Before interruption update Work and next step with last successful action, unfinished work, blockers and changed paths. Record failing attempts and verified results in Evidence. Keep substantial detail in linked history. Use a private reference for sensitive material.
 3. When replacing an active owner include `reassign: reason and handoff` in Evidence. When reopening a completed task include `reopen: reason and previous evidence`. Preserve IDs even after completion.
 4. Lead reviews changes and targeted results. Record revision, environment, result and relevant inputs. Use playtest for owner review of appearance, sound or driving. Only mark done after evidence and required review. A previous pass remains valid for unchanged inputs.
-5. To resume the Highlands work, read WORLD-001 and ROAD-001. Keep the construction and existing compile and overlap checks. Verify the remaining two road checks against terrain revisions before launching anything.
+5. ROAD-001 has surface and clearance results. ROAD-002 has the later grade checks. Use WORLD-001 and ROAD-002 for owner review. Repeat technical checks only after relevant input changes or a documented defect.
 
 ## Review drive
 
-Use one drive to capture feedback on Downtown, police chase, harbor, jetty and boat, Edge, Estates, airfield, tunnel, bridge deck, creek crossing, shop and nighttime rain. Match comments to existing IDs. Record actual faults separately from requests. No handling edits until the owner drives and releases the hold.
+Use the PS4 controller and record the build, settings, route and audio output. Use one drive to capture feedback on Downtown, police chase, harbor, jetty and boat, Edge, Estates, airfield, tunnel, bridge deck, creek crossing, shop and nighttime rain. Match comments to existing IDs. Record actual faults separately from requests. No handling edits until the owner drives and releases the hold.
 
 Legacy evidence lives in [handoff history](../../HANDOFF.md) and [legacy queue](../LATER.md). F1–F7 and P1–P2 in PC_JOBS belong to BASE-001 and BASE-002. F, S, P, C and M identifiers in the register refer to the later planning branch. Never infer status from the old numbers.

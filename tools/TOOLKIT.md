@@ -1,6 +1,6 @@
 # NTA | Windows tools and recovery
 
-From [GEMINI.md](../GEMINI.md), follow [AGENTS.md](../AGENTS.md) and [asset rules](../.agents/rules/asset-import.md). Use PowerShell in the project root, one agent and one run at a time. Close the interactive Godot editor before checks, import or resource writes. Stop any MCP runtime before starting a wrapper. Run the `.cmd` entry points. The matching PowerShell scripts and `_env.ps1` are internal helpers.
+Start with the [master plan](../MASTER_PLAN.md). Follow [AGENTS.md](../AGENTS.md) and [asset rules](../.agents/rules/asset-import.md). Use PowerShell in the project root, one agent and one run at a time. Close the interactive Godot editor before checks, import or resource writes. Stop any MCP runtime before starting a wrapper. Run the `.cmd` entry points. The matching PowerShell scripts and `_env.ps1` are internal helpers.
 
 ## Start on the existing computer
 
@@ -30,7 +30,7 @@ Blender is useful for orientation, pivot, wheel sockets, transformed bounds, mat
 
 ## Visual review and Ultra High
 
-Use a fresh output folder for each run. The wrapper launches the main game in a separate profile with a fixed seed and saves 24 full-HD PNGs, an overview, a JSON report and a log. Read each row left to right as midday, dusk, clear night and wet night. Rows show the downtown avenue, road surface, bank, skyline, river bridge and coast. The wet shot tests the sky and wet materials with simulation held still. Use live gameplay for precipitation, motion and traffic.
+Visual captures require owner approval. Use a fresh output folder for each run. The wrapper launches the main game in a separate profile with a fixed seed and saves 24 full-HD PNGs, an overview, a JSON report and a log. Read each row left to right as midday, dusk, clear night and wet night. Rows show the downtown avenue, road surface, bank, skyline, river bridge and coast. The wet shot tests the sky and wet materials with simulation held still. Use live gameplay for precipitation, motion and traffic.
 
 ```powershell
 .\tools\look_review.cmd -Quality medium
@@ -41,43 +41,17 @@ Use a fresh output folder for each run. The wrapper launches the main game in a 
 
 The report samples brightness every six pixels in the saved image. Near-black and near-white mean below 2% and above 98% respectively. Compare the same camera and quality across runs. Inspect full-size crops for lost lane markings, rooftop edges, wet reflections, floating objects and shadow artifacts. Screenshot speed includes readback and file writes. Measure FPS separately with the same resolution, seed, police mode and power settings.
 
-Choose **Pause & Settings → Display & Camera → Quality → Ultra High** to opt in. The 150% scale renders 2880×1620 at 1080p, or 5760×3240 at 4K, with 2× MSAA. Auto still picks Low or Medium. Restart after a preset change to refresh startup-only building and traffic budgets.
+Choose **Pause & Settings → Display & Camera → Quality → Ultra High** to opt in. Ultra renders at 150% per axis below 1440 pixels of output height and at native scale from 1440p upward. Auto still picks Low or Medium. Restart after a preset change to refresh startup-only building and traffic budgets.
 
 ## Verification
 
-Run each command separately in order. Read its output and `$LASTEXITCODE` before moving on. Resolve parse errors first.
+Check the assigned row, existing evidence and [test workflow](../docs/testing/team.md). Run `tools\plan.cmd` before assignment and the staged check with every applicable ID before each commit. Use the wrappers with one worker and a fresh disposable profile per launch. Windows PowerShell needs `pwsh.exe` on PATH for timeout cleanup. Close the editor and wait for voice jobs to finish.
 
-```powershell
-.\tools\check.cmd
-.\tools\check.cmd -Audit -TimeoutSec 180
-.\tools\demo_audit.cmd -Stage Roads -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\fps60-roads"
-.\tools\demo_audit.cmd -Stage Vehicles -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\fps60-vehicles"
-.\tools\visual_test.cmd -OutDir "$PWD\build\fps60-visual" -TimeoutSec 420
-.\tools\fps_gate.cmd                 # windowed, V-Sync off, Low 1600x900: the only speed pass or fail (LEAD_DEV.md, project law). Medium and up print numbers and an estimate, and never fail; -Quality own for saved settings
-.\tools\fps_ab.cmd                   # same gate on two commits (default 14da67c vs origin/main), alternating, commit printed per run
-.\tools\fps_gate.cmd -Police chase     # 3 stars held at every spot (2 cruisers, 4-6 officers); default calm = no police; live = old behaviour
-```
-
-Handling baseline (Sprint 05): `.\tools\demo_audit.cmd -Stage Handling -Seed 41729` measures sports, sedan, pickup, bus and scooter on the airfield runway, dry and wet (0-100, brake distance and g, step-steer lateral g and yaw). Opt-in, not part of `All`. Results in HANDOFF.md.
-
-FPS gate police modes (2026-12-20): `calm` (default) clears wanted and pauses police at every spot, `chase` holds 3 stars, `live` leaves police alone and varies run to run. Godmode is on so police cannot kill or bust the standing player; a spot where the player still moved over 40 m prints `FPS_GATE moved` and fails as `MOVED`. Every spot prints an `FPS_GATE police` line; crimes, busts and job starts are logged. `fps_ab` copies the origin/main gate over each commit's own gate, so both commits run the same tool. Every spot also prints an `FPS_GATE frames` line (frames over 25 ms vs the rest: process, physics, GPU). For a cost breakdown run the console exe directly with `-- --gate-quality=medium --gate-res=1920x1080 --gate-breakdown`: after downtown it hides each top-level part of Main and the world in turn (draws, tris, GPU saved), then pauses each part's processing (frame time saved; about 2 ms of noise on this PC).
-
-- The full suite is every `tests/*_audit.tscn` (90 on 2026-12-23, all listed in `docs/AUDITS.md`). In the cloud `tools/audits.sh main` runs it in about 3 minutes; on the PC it takes far longer until `docs/superpowers/patches/CHECK1-fast-tests.patch` is in, so run it there only when Will asks. An audit that prints SKIP needs the real art; on the PC that means a file is missing. There is no triangle limit: `fps_gate` decides.
-- Full visual testing needs a real GPU (Direct3D 12 on Windows). Leave `-Quick` off. Read `qa_summary.json` and `report.txt` and inspect `00_contact_sheet.png`, chase camera, bike, helicopter, marina, island graph, ring, and sandbox images at full size.
-- Save test results under a fresh output directory on each rerun and update [HANDOFF.md](../HANDOFF.md) with git revision, seed, command, result, report path, remaining risks, and next step.
-
-## Road and performance follow-up
-
-```powershell
-.\tools\check.cmd -Scene res://tests/road_graph_audit.tscn -TimeoutSec 120
-.\tools\demo_audit.cmd -Stage Roads -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\road-regression"
-.\tools\check.cmd -Scene res://tests/perf_audit.tscn -TimeoutSec 120
-.\tools\demo_audit.cmd -Stage Profiles -Seed 41729 -TimeoutSec 600 -OutDir "$PWD\build\p12-profiles"
-```
-
-Retain the wrapper's full graph traffic run. For a world edit run check-only and the audit for what changed; the full audit and full visual test run only when Will asks (HANDOFF.md section 3). The demo stages are `All`, `Boot`, `Roads`, `Vehicles`, `Population`, `Framing`, `Profiles`, `Legacy` and `Gallery`. `demo_report.html` and `visual_shots.txt` support the reports and capture list.
-
-Current local reference outputs (outside Git) are `build\fps60-roads\`, `build\fps60-vehicles\`, and `build\fps60-visual\00_contact_sheet.png`.
+- For changed game code use `tools\check.cmd -Jobs 1 -HeavyJobs 1` and only relevant checks from [tests/audits.tsv](../tests/audits.tsv). For a single scene use `-Scene res://tests/road_graph_audit.tscn` when relevant. Inspect exit status and errors as well as the success marker.
+- Full audits, demo stages and visual captures require explicit owner approval. The [historical audit review](../docs/AUDITS.md) describes an earlier inventory. Use a fresh output directory and inspect captured images. Record revision, inputs, results, remaining risks and next step in the master plan.
+- [Demo stages](demo_audit.ps1) include Boot, Roads, Vehicles, Population, Framing, Profiles, Legacy and Gallery. Handling, Drive, Camera, Traffic and Playtest are opt-in. Boot uses rendered mode after compile preflight.
+- [Low FPS baseline](../MASTER_PLAN.md#low-performance-baseline) uses 1600×900, calm police and seed 41729. Chase holds three stars and live permits normal police activity. Keep quality, power and refresh conditions matched. The owner skipped the post-crowd gate.
+- [Observation wrapper](observe.ps1) defaults to the full city route. CITY-002 remains on hold. See the [smoke limitations](../docs/testing/checkpoint-2026-12-27.md#crowd-and-window-settings) before using an approved capture.
 
 Debug controls include P for the sandbox menu, F3 for performance, F6 or Shift+F10 for storm stress, F8 for weather, F9 for lightning, F11 for bottleneck isolation and F7 to add a wanted star. Use J for a job, G for the garage menu and hold R for 1.2 seconds for recovery.
 
@@ -104,7 +78,7 @@ Look up IDs or patterns before reading targeted source ranges. Other domains are
 
 ## Asset and repository recovery
 
-**Same working copy** — continue in place from pushed `origin/main`. Older transfer zips/patches are superseded and cleaned up.
+**Same working copy.** Check the current branch, unpushed commits and lead handoff before recovery. Preserve local work. Never replay old patches over the checkout.
 
 GitHub main contains filtered history, code, scenes, settings, tests, UID and import sidecars, indexes and text manifests. Keep the original Desktop snapshot, old Drive copies and external backup `C:\Dev\Neon-migration-backups\desktop-20261218-203730\.git` intact. Do not merge pre-migration branches into main.
 
