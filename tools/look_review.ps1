@@ -15,19 +15,18 @@ $psi.FileName = $exe
 $psi.Arguments = "--windowed --resolution 1920x1080 --path `"$RepoRoot`" res://tests/look_review.tscn"
 $psi.UseShellExecute = $false
 $psi.EnvironmentVariables["APPDATA"] = $profileDir
+$psi.EnvironmentVariables["LOCALAPPDATA"] = $profileDir
 $psi.EnvironmentVariables["SNAP_DIR"] = $dir
 $psi.EnvironmentVariables["LOOK_QUALITY"] = $Quality.ToLowerInvariant()
 $psi.EnvironmentVariables["LOOK_SET"] = $Set
 $psi.RedirectStandardOutput = $true
 $psi.RedirectStandardError = $true
-$p = [Diagnostics.Process]::Start($psi)
-$out = $p.StandardOutput.ReadToEndAsync()
-$err = $p.StandardError.ReadToEndAsync()
-if (!$p.WaitForExit($TimeoutSec * 1000)) { $p.Kill(); throw "Review timed out in $dir" }
-$log = $out.Result + "`n" + $err.Result
+$result = Invoke-IsolatedGodotProcess $psi $TimeoutSec
+if ($result.timedOut) { throw "Review timed out in $dir" }
+$log = $result.stdout + "`n" + $result.stderr
 $log | Set-Content (Join-Path $dir "run.log")
 $expectedCount = if ($Set -eq "demo") { 32 } elseif ($Set -eq "pilot") { 8 } else { 24 }
-if ($p.ExitCode -or $log -match 'ERROR:' -or $log -notmatch ("LOOK_REVIEW PASS $expectedCount")) {
+if ($result.code -or $log -match 'ERROR:' -or $log -notmatch ("LOOK_REVIEW PASS $expectedCount")) {
     throw "Review failed. See $dir\run.log"
 }
 Write-Output "PASS $Quality | $dir\overview.png | $dir\review.json"

@@ -9,8 +9,7 @@ Usage:
   .\tools\check.ps1 -Scene res://tests/world_collision_audit.tscn
 Optional switches:
   -SkipImport                                # Skip Godot --import rescan when no new class_name was added
-  -Jobs 4                                    # Max concurrent Godot processes (default 4)
-  -HeavyJobs 2                               # Max concurrent heavy world-booting processes (default 2)
+  -Jobs 1 -HeavyJobs 1                       # Compatibility options. Runs use one worker.
 #>
 param(
     [string]$GodotPath = $env:GODOT,
@@ -20,12 +19,16 @@ param(
     [string[]]$Area = @(),
     [string]$Scene = "",
     [int]$TimeoutSec = 60,
-    [int]$Jobs = 4,
-    [int]$HeavyJobs = 2
+    [int]$Jobs = 1,
+    [int]$HeavyJobs = 1
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\_env.ps1"
+$runProfileRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("neon-check-" + [guid]::NewGuid().ToString("N"))
+if ($Jobs -ne 1 -or $HeavyJobs -ne 1) {
+    Write-Warning "Godot checks use one worker. -Jobs and -HeavyJobs are retained for compatibility."
+}
 
 $GodotExe = Resolve-GodotConsole $GodotPath
 if (-not $GodotExe) {
@@ -74,6 +77,11 @@ function Start-GodotHeadless([string[]]$ArgsList, [string]$Label, [int]$LimitOve
         $ArgsList = @("--headless") + $speed + @("--path", $script:RepoRoot, $ArgsList[-1])
         $limitSec = [math]::Max($limitSec, 240)
     }
+    if ($ArgsList[-1] -eq "res://tests/road_surface_audit.tscn") {
+        $ArgsList += @("--", "--list")
+    } elseif ("road_surface_audit" -in $BatchExpected) {
+        $ArgsList += "--list"
+    }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $GodotExe
     $psi.Arguments = (($ArgsList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' ')
@@ -82,9 +90,10 @@ function Start-GodotHeadless([string[]]$ArgsList, [string]$Label, [int]$LimitOve
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
-    $tmpAppData = Join-Path (Join-Path ([System.IO.Path]::GetTempPath()) "neon_godot_appdata") ([guid]::NewGuid().ToString("N"))
+    $tmpAppData = Join-Path $runProfileRoot ([guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $tmpAppData | Out-Null
     $psi.EnvironmentVariables["APPDATA"] = $tmpAppData
+    $psi.EnvironmentVariables["LOCALAPPDATA"] = $tmpAppData
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $proc = New-Object System.Diagnostics.Process
@@ -116,7 +125,7 @@ function Complete-GodotHeadless($Run, [bool]$TimedOut = $false) {
     $Label = $Run.label; $limitSec = $Run.limitSec; $graphAudit = $Run.graphAudit
     $markerName = $Run.markerName; $batchExpected = $Run.batchExpected
     if ($TimedOut) {
-        try { $proc.Kill(); [void]$proc.WaitForExit(5000) } catch {}
+        Stop-GodotProcessTree $proc
         $sw.Stop()
         $elapsed = [math]::Round($sw.Elapsed.TotalSeconds, 2)
         $peakMb = [math]::Round($Run.peakBytes / 1MB, 1)
@@ -141,6 +150,7 @@ function Complete-GodotHeadless($Run, [bool]$TimedOut = $false) {
 
     $combined = ($outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult())
     $allLines = @($combined -split "\r?\n" | Where-Object { $_ -ne "" })
+    $allLines | Where-Object { $_ -match '^\[SURFACE\]' } | ForEach-Object { Write-Host $_ }
     $errors = @($allLines | Select-String -Pattern "SCRIPT ERROR:|PARSE ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|Failed loading resource|Resource file not found|Invalid get index|Invalid set index|Invalid call|Invalid assignment" | Select-Object -First 25)
     $passLines = @($allLines | Select-String -Pattern "^PASS\b")
     if ($errors -match "Could not find type|not declared in the current scope") {
@@ -222,13 +232,19 @@ function Wait-GodotHeadless($Run) {
 }
 
 function Cleanup-TempAppData {
-    $tmpAppData = Join-Path ([System.IO.Path]::GetTempPath()) "neon_godot_appdata"
-    if (Test-SafePath $tmpAppData) {
-        Remove-Item -LiteralPath $tmpAppData -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-SafePath $runProfileRoot) {
+        $profile = Get-Item -LiteralPath $runProfileRoot
+        $tempRoot = (Get-Item -LiteralPath ([System.IO.Path]::GetTempPath())).FullName.TrimEnd('\', '/')
+        if ($profile.Parent.FullName -eq $tempRoot -and
+            $profile.Name -match '^neon-check-[0-9a-f]{32}$' -and
+            -not ($profile.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            Remove-Item -LiteralPath $profile.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
 $suiteSw = [System.Diagnostics.Stopwatch]::StartNew()
+$launcherLock = Enter-GodotLauncher
 try {
     if ($Scene) {
         if (-not (Invoke-GodotHeadless @("--headless", "--quit-after", "300", "--path", $script:RepoRoot, $Scene) $Scene)) { exit 1 }
@@ -239,6 +255,7 @@ try {
         if (-not $SkipImport) {
             $imp = Invoke-GodotImport $GodotExe $script:RepoRoot 600
             foreach ($line in @($imp.bad)) { Write-Host "import: $line" }
+            if ($imp.bad.Count) { exit 1 }
         }
 
         $table = Get-AuditTable
@@ -350,8 +367,8 @@ try {
         }
 
         # Rolling worker pool: at most $Jobs total and at most $HeavyJobs heavy concurrently.
-        $maxTotal = [math]::Max(1, $Jobs)
-        $maxHeavy = [math]::Max(1, [math]::Min($HeavyJobs, $maxTotal))
+        $maxTotal = 1
+        $maxHeavy = 1
         $active = New-Object System.Collections.Generic.List[object]
         $allPassed = New-Object System.Collections.Generic.List[string]
         $allFailed = New-Object System.Collections.Generic.List[string]
@@ -420,13 +437,12 @@ try {
     }
 
     # Default (no flags): fast boot + compile_audit.
-    $boot = Start-GodotHeadless @("--headless", "--quit", "--check-only", "--path", $script:RepoRoot) "check-only"
+    $bootOk = Invoke-GodotHeadless @("--headless", "--quit", "--check-only", "--path", $script:RepoRoot) "check-only"
     $compile = Start-GodotHeadless @("--headless", "--quit-after", "5", "--path", $script:RepoRoot, "res://tests/compile_audit.tscn") "compile_audit"
     $compile.markerName = "compile_audit"
     $compile.limitSec = [math]::Max($TimeoutSec, 240)
     $compileOk = Wait-GodotHeadless $compile
-    $bootOk = Wait-GodotHeadless $boot
     if (-not ($bootOk -and $compileOk)) { exit 1 }
 } finally {
-    Cleanup-TempAppData
+    try { Cleanup-TempAppData } finally { Exit-GodotLauncher $launcherLock }
 }

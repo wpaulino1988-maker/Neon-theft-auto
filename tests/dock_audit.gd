@@ -6,6 +6,7 @@ extends Node3D
 ## jetski docks too; a moored boat stays put until the driver throttles away.
 
 const DOCK_FACE_Z := 0.0
+const PHYSICS_LAYERS := preload("res://core/world/physics_layers.gd")
 
 var _failures := 0
 var _checks := 0
@@ -77,7 +78,7 @@ func _ready() -> void:
 	add_child(sea)
 	# A dock: deck top 0.5 m above the sea, water-side face at z = 0, 40 m long.
 	var deck := StaticBody3D.new()
-	deck.collision_layer = PhysicsLayers.STATIC
+	deck.collision_layer = PHYSICS_LAYERS.STATIC
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(40.0, 3.0, 4.0)

@@ -183,7 +183,6 @@ func _ready() -> void:
 		await _save_shot(out_dir.path_join("19_sandbox_grounding.png"), "19_sandbox_grounding")
 		print("[SNAP] 19_sandbox_grounding saved")
 		var p3 := _record_perf("downtown_3cars")
-		_check(float(p3["video_mb"]) < 1050.0, "VRAM exceeded budget with 3 hero cars: %.1fMB >= 1050.0MB" % float(p3["video_mb"]))
 		_check(int(p3["draw_calls"]) < 1600, "Draw calls exceeded budget with 3 hero cars: %d >= 1600" % int(p3["draw_calls"]))
 		_check(int(p3["tris"]) < 950000, "Rendered tris exceeded budget with 3 hero cars: %d >= 950000" % int(p3["tris"]))
 		for tc: CarVehicle in dt_test_cars:

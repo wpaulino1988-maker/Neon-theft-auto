@@ -48,32 +48,21 @@ if ($Quick) {
     $psi.EnvironmentVariables["QUICK_QA"] = "1"
 }
 
-$tmpAppData = Join-Path ([System.IO.Path]::GetTempPath()) "neon_godot_vis_appdata"
-if (Test-Path -LiteralPath $tmpAppData) {
-    Remove-Item -LiteralPath $tmpAppData -Recurse -Force -ErrorAction SilentlyContinue
-}
-New-Item -ItemType Directory -Force -Path $tmpAppData | Out-Null
-$psi.EnvironmentVariables["APPDATA"] = $tmpAppData
-
+$profile = New-IsolatedGodotProfile $psi
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-$proc = New-Object System.Diagnostics.Process
-$proc.StartInfo = $psi
-[void]$proc.Start()
-$outTask = $proc.StandardOutput.ReadToEndAsync()
-$errTask = $proc.StandardError.ReadToEndAsync()
-
-if (-not $proc.WaitForExit($TimeoutSec * 1000)) {
-    try { $proc.Kill() } catch {}
+try {
+    $result = Invoke-IsolatedGodotProcess $psi $TimeoutSec
+} finally {
+    Remove-IsolatedGodotProfile $profile
+}
+if ($result.timedOut) {
     Write-Host "FAIL [visual_test]: TIMEOUT after ${TimeoutSec}s"
     exit 1
 }
 $sw.Stop()
-$code = $proc.ExitCode
-$proc.Dispose()
-Remove-Item -LiteralPath $tmpAppData -Recurse -Force -ErrorAction SilentlyContinue
-
-$stdout = $outTask.GetAwaiter().GetResult()
-$stderr = $errTask.GetAwaiter().GetResult()
+$code = $result.code
+$stdout = $result.stdout
+$stderr = $result.stderr
 Write-Host $stdout
 
 $errPattern = "(^|\s)(ERROR:|SCRIPT ERROR:|Parse Error:|Assertion failed|\[QA FAIL\]|VISUAL_TEST_FAIL|VkResult|glTF: Couldn't load image|ERR_PARSE_ERROR|ERR_FILE_CORRUPT|Embedded window only supports Windowed mode)"

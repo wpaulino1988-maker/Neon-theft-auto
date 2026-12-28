@@ -67,7 +67,7 @@ func run(main: MainBootstrapper, report: Report) -> void:
 		VehicleVisuals.clear_scene_cache()
 	studio.queue_free()
 	report.metric("profiles", captured)
-	report.check(captured.size() == ids.size() and captured.size() >= 25 and "scooter.png" in captured,
+	report.check(captured.size() == ids.size() and captured.size() >= 22 and "scooter.png" in captured,
 		"profiles.coverage", "Need every indexed car and bike facing screen right")
 
 

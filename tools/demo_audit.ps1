@@ -128,6 +128,7 @@ function Invoke-AuditStage {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $process = [Diagnostics.Process]::new()
     $started = $false
+    $launcherLock = $null
     $log = ""
     try {
         $start = $process.StartInfo
@@ -155,7 +156,9 @@ function Invoke-AuditStage {
         $marker = ""
         if ($Name -eq "check") {
             $start.EnvironmentVariables["DEMO_STAGE"] = "check"
-            $options += @("--quit", "--check-only")
+            # Compile project scripts and load scenes without starting a second game session.
+            $options += "res://tests/compile_audit.tscn"
+            $marker = "compile_audit"
         } elseif ($Scene) {
             $options += $Scene
             $marker = [IO.Path]::GetFileNameWithoutExtension($Scene)
@@ -164,6 +167,7 @@ function Invoke-AuditStage {
             $marker = "demo_$Probe"
         }
         $start.Arguments = ($options | ForEach-Object { '"' + $_ + '"' }) -join " "
+        $launcherLock = Enter-GodotLauncher
         $started = $process.Start()
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
@@ -195,12 +199,15 @@ function Invoke-AuditStage {
     } catch {
         $result.errors += $_.Exception.Message
     } finally {
-        if ($started -and -not $process.HasExited) {
-            # The Windows console launcher may own a child. Target this run only.
-            Start-Process -FilePath "$env:SystemRoot\System32\taskkill.exe" -ArgumentList "/PID $($process.Id) /T /F" -Wait -WindowStyle Hidden
-            if (-not $process.HasExited) { $process.Kill() }
+        try {
+            if ($started -and -not $process.HasExited) {
+                # The Windows console launcher may own a child. Target this run only.
+                Stop-GodotProcessTree $process
+            }
+        } finally {
+            $process.Dispose()
+            if ($launcherLock) { Exit-GodotLauncher $launcherLock }
         }
-        $process.Dispose()
         $result.seconds = [math]::Round($timer.Elapsed.TotalSeconds, 2)
         [IO.File]::WriteAllText((Join-Path $dir "console.log"), $log, $utf8)
         $result.status = if ($result.errors.Count) { "FAIL" } else { "PASS" }
@@ -225,10 +232,10 @@ try {
     if ($Stage -in "All", "Framing", "Profiles", "Gallery") { Add-Type -AssemblyName System.Drawing }
 
     Invoke-AuditStage -Name "check" -Limit $BootTimeoutSec
-    if ($run.stages[-1].status -ne "PASS") { throw "Project startup check failed. Remaining stages blocked." }
+    if ($run.stages[-1].status -ne "PASS") { throw "Project compile check failed. Remaining stages blocked." }
 
     if ($Stage -in "All", "Boot") {
-        Invoke-AuditStage -Name "boot" -Probe "boot" -Limit $BootTimeoutSec
+        Invoke-AuditStage -Name "boot" -Probe "boot" -Resolution "1280x720" -Limit $BootTimeoutSec
         if ($null -eq $run.stages[-1].exitCode) { throw "The game failed to launch or timed out during startup." }
     }
     if ($Stage -in "All", "Legacy") {
