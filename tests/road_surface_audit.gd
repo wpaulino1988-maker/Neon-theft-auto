@@ -47,7 +47,7 @@ const OFFROAD_KNOWN := 0
 const PATHEND_KNOWN := 0
 const UNDER_KNOWN := 208 # roads standing high over low ground: see HANDOFF section 8, a look change (walls or fill under the road) for lead dev and Will
 const UNDER_GAP_M := 1.2 # a car fits under a road edge this high over the ground (a cruiser wedged under central_west_stops_link, 2026-12-22)
-const GRADE_KNOWN := 3 # crests and dips where a climb meets a flat junction or a bridge end, both directions (32 on 2026-12-22; RoadSpline3D eases dips and approaches)
+const GRADE_KNOWN := 0 # Both directions at the River Bridge 0 crest and Smuggler's Cave spur now pass.
 
 var _failures := 0
 var _checks := 0

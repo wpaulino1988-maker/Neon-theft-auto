@@ -301,6 +301,9 @@ func rebuild() -> void:
 					pts[0].y = maxf(pts[0].y, pts[last].y)
 					pts[last].y = pts[0].y
 		_ease_grade_breaks(pts, pinned, closed_loop, ground)
+		if road_id in ["river_bridge_0", "spur_smuggler_cave"]:
+			_round_grade_transitions(pts, rights, ups)
+			n_pts = pts.size()
 		# Recompute surface normals after vertical smoothing.
 		for i in range(n_pts):
 			var p_p := pts[(i - 1 + n_pts - 1) % (n_pts - 1)] if closed_loop else pts[maxi(i - 1, 0)]
@@ -522,6 +525,31 @@ const GRADE_EASE_MAX_DROP_FILL_M := 0.8 # but where the road stands on fill abov
 const GRADE_EASE_FILL_CLEAR_M := 1.0 # keeping this much over the ground under its centre and edges (crests by a flat junction)
 const GRADE_EASE_HIGH_SHIFT_M := 2.0 # a road standing this high or more over the ground (over a cove) may rise twice as far:
 const GRADE_EASE_HIGH_OVER_M := 1.0 # there is no bank beside it to outgrow (coast road dip by the cove, -268, -669)
+
+## Round the short change in slope where two straight deck sections meet.
+## The untouched sections retain their original height and approach grade.
+static func _round_grade_transitions(pts: Array[Vector3], rights: Array[Vector3], ups: Array[Vector3]) -> void:
+	for i in range(pts.size() - 2, 0, -1):
+		var center := pts[i]
+		var before := pts[i - 1] - center
+		var after := pts[i + 1] - center
+		var before_m := Vector2(before.x, before.z).length()
+		var after_m := Vector2(after.x, after.z).length()
+		if minf(before_m, after_m) < 0.05 or absf(before.y / before_m + after.y / after_m) < 0.12:
+			continue
+		var span := minf(3.0, minf(before_m, after_m) * 0.45)
+		var start := center + before * (span / before_m)
+		var end := center + after * (span / after_m)
+		for row in range(5):
+			var t := float(row) / 4.0
+			var point := start.lerp(center, t).lerp(center.lerp(end, t), t)
+			if row == 0:
+				pts[i] = point
+			else:
+				pts.insert(i + row, point)
+				rights.insert(i + row, rights[i])
+				ups.insert(i + row, ups[i])
+
 
 static func _ease_grade_breaks(pts: Array[Vector3], pinned: PackedByteArray, closed_loop: bool, ground := PackedFloat32Array()) -> void:
 	var n := pts.size()
