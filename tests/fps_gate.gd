@@ -143,9 +143,19 @@ func _ready() -> void:
 	Engine.max_fps = 0
 	seed(rng_seed)
 	GameSession.godmode = true
+	var start := Time.get_ticks_usec()
 	var scene := load("res://scenes/main.tscn") as PackedScene
+	var loaded := Time.get_ticks_usec()
 	_main = scene.instantiate()
+	var instantiated := Time.get_ticks_usec()
 	add_child(_main)
+	var attached := Time.get_ticks_usec()
+	RenderingServer.frame_post_draw.connect(func() -> void:
+		var drawn := Time.get_ticks_usec()
+		print("FPS_GATE startup_ms pre_load=%.1f load=%.1f instantiate=%.1f attach_ready=%.1f to_first_draw=%.1f total=%.1f" % [
+			start / 1000.0, (loaded - start) / 1000.0, (instantiated - loaded) / 1000.0,
+			(attached - instantiated) / 1000.0, (drawn - attached) / 1000.0, drawn / 1000.0])
+	, CONNECT_ONE_SHOT)
 	var vp := get_viewport()
 	_vp_rid = vp.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp_rid, true)
@@ -492,6 +502,9 @@ func _report_spot() -> void:
 	var worst: float = sorted[n - 1]
 	var avg_ms := total / n
 	var avg_fps := 1000.0 / maxf(avg_ms, 0.001)
+	var hz := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+	print("FPS_GATE pacing %s hz=%.2f vsync=%d max_fps=%d frames=%d median_ms=%.2f" % [
+		SPOTS[_spot][0], hz, DisplayServer.window_get_vsync_mode(), Engine.max_fps, n, sorted[n / 2]])
 	var mark := verdict(_quality, avg_fps, p95, _moved_spot)
 	if blocks(mark):
 		_all_ok = false
