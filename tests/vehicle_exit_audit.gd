@@ -3,7 +3,7 @@ extends Node3D
 ## next to the vehicle, never inside a wall and never off the edge of a pier or deck over a
 ## drop. The vehicle's own exit side is kept when it is safe. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 6
+const EXPECTED_CHECKS := 12
 const DECK_EDGE_X := 20.0
 
 var _failures := 0
@@ -100,8 +100,51 @@ func _ready() -> void:
 	a1.free()
 	a2.free()
 
+	await _audit_maybach()
+
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS vehicle_exit_audit: %d checks" % _checks if _failures == 0 else "FAIL vehicle_exit_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+
+
+func _audit_maybach() -> void:
+	var car := VehicleSpawner.spawn(self, "mercedes_maybach_2022", Vector3(0, 0.6, 8), 0.0) as CarVehicle
+	_check(car != null, "the catalog Maybach spawned")
+	if car == null:
+		return
+	_box(Vector3(0, 2, 2), Vector3(8, 4, 1), PhysicsLayers.STATIC)
+	for i in 60:
+		await get_tree().physics_frame
+	_player.enter_vehicle(car)
+	car.sleeping = false
+	car.linear_velocity = Vector3(0, 0, -100.0 / 3.6)
+	for i in 60:
+		await get_tree().physics_frame
+	_check(car.hp < car.max_hp and not car.wrecked and car.driver == _player, "the Maybach takes nonfatal wall damage and retains its driver")
+	var triangle := InputEventJoypadButton.new()
+	triangle.button_index = JOY_BUTTON_Y
+	triangle.pressed = true
+	Input.parse_input_event(triangle)
+	Input.flush_buffered_events()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	triangle.pressed = false
+	Input.parse_input_event(triangle)
+	Input.flush_buffered_events()
+	_check(not _player.is_in_vehicle and GameSession.active_pawn == _player, "a PS4 Triangle event returns control after impact")
+	_player.enter_vehicle(car)
+	car.take_damage(car.hp)
+	_check(car.wrecked and not _player.is_in_vehicle and GameSession.active_pawn == _player, "a wreck ejects the driver")
+	_player.enter_vehicle(car)
+	_check(not _player.is_in_vehicle and GameSession.active_pawn == _player, "a wreck cannot claim the player or active pawn")
+	if _player.is_in_vehicle:
+		_player.exit_current_vehicle()
+	car.repair_full()
+	_player.enter_vehicle(car)
+	car.queue_free()
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(not _player.is_in_vehicle and GameSession.active_pawn == _player and _player.visible, "losing the occupied car restores the on-foot player")

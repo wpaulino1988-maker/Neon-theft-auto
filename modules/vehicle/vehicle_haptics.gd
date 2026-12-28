@@ -70,6 +70,9 @@ func tick(pawn: Node3D, delta: float) -> void:
 		_prev_pawn_id = 0
 		return
 	_watch_player_hp()
+	if pawn.get("wrecked") == true:
+		_prev_pawn_id = 0
+		return
 	var vel := Vector3.ZERO
 	if pawn is RigidBody3D:
 		vel = (pawn as RigidBody3D).linear_velocity
@@ -89,9 +92,7 @@ func tick(pawn: Node3D, delta: float) -> void:
 		return
 	var kind := kind_of(pawn)
 	var mix := engine_mix(kind, String(pawn.get("model_id")) if pawn.get("model_id") != null else "", vel.length(), _t)
-	if pawn.get("wrecked") == true:
-		mix = Vector2.ZERO
-	elif (kind == &"car" or kind == &"bike") and pawn is RigidBody3D and vel.length() > 5.0:
+	if (kind == &"car" or kind == &"bike") and pawn is RigidBody3D and vel.length() > 5.0:
 		var local_v := pawn.global_transform.basis.inverse() * vel
 		var hb: bool = pawn.get("_handbrake") == true
 		var slip := clampf((absf(local_v.x) - SLIP_START_MPS) / (SLIP_FULL_MPS - SLIP_START_MPS), 0.0, 1.0)

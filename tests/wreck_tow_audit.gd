@@ -145,7 +145,15 @@ func _ready() -> void:
 	GameSession.started = was_started
 	GameSession.paused = was_paused
 
-	_check(_checks == 17, "expected 17 checks before this one, ran %d" % _checks)
+	# A vehicle can be freed by another system between tow polls.
+	var removed := _car(tow3)
+	tow3.tick(1.0)
+	tow3.cars.erase(removed)
+	removed.free()
+	tow3.tick(1.0)
+	_check(tow3.wreck_count() == 0, "a freed wreck remained in the tow registry")
+
+	_check(_checks == 18, "expected 18 checks before this one, ran %d" % _checks)
 	if _failures == 0:
 		print("PASS wreck_tow_audit: %d checks" % _checks)
 	else:

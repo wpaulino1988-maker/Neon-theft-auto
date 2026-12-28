@@ -62,6 +62,11 @@ func _ready() -> void:
 	hap.tick(wreck, 1.0 / 60.0)
 	hap.tick(wreck, 1.0 / 60.0)
 	_check(hap.last_engine == Vector2.ZERO, "a wreck has no engine hum (%s)" % str(hap.last_engine))
+	Gamepad._pulses.clear()
+	for speed: float in [8.0, 0.0, 8.0, 0.0]:
+		wreck.linear_velocity = Vector3(0.0, 0.0, speed)
+		hap.tick(wreck, 1.0 / 60.0)
+	_check(Gamepad._pulses.is_empty(), "a moving wreck cannot keep refreshing impact rumble")
 
 	# On foot: no vehicle, no hum.
 	hap.tick(null, 1.0 / 60.0)

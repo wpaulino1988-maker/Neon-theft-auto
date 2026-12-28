@@ -426,6 +426,9 @@ func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
 
+	if is_in_vehicle and not is_instance_valid(current_vehicle):
+		exit_current_vehicle()
+
 	if _impact_cooldown > 0.0:
 		_impact_cooldown = maxf(0.0, _impact_cooldown - delta)
 	if is_knocked_down:
@@ -761,7 +764,9 @@ func _scan_interactions() -> void:
 		prompt_changed.emit(_active_prompt)
 
 func enter_vehicle(vehicle: Node3D) -> void:
-	if is_in_vehicle or vehicle == null or not vehicle.has_method("enter_seat"):
+	if is_in_vehicle or not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion() or not vehicle.has_method("enter_seat"):
+		return
+	if vehicle.get("wrecked") == true:
 		return
 	_reset_knockdown_state()
 	set_first_person_hidden(false)
@@ -803,18 +808,21 @@ func enter_vehicle(vehicle: Node3D) -> void:
 		GameSession.vehicle_entered.emit(self, vehicle)
 
 func exit_current_vehicle() -> void:
-	if not is_in_vehicle or current_vehicle == null:
+	if not is_in_vehicle:
 		return
-	var v := current_vehicle
-	var exit_pos := v.global_position + v.global_transform.basis.x * 2.6 + Vector3(0.0, 0.6, 0.0)
-	if v.has_method("exit_seat"):
-		exit_pos = v.call("exit_seat", self) as Vector3
-	exit_pos = _grounded_exit_spot(v, exit_pos)
-	var airborne_craft := (v is PlaneVehicle or v is HelicopterVehicle) and v is CharacterBody3D and not (v as CharacterBody3D).is_on_floor()
-	_air_bail = airborne_craft and not _exit_spot_grounded(exit_pos + Vector3.DOWN * 2.0)
+	var v: Node3D = current_vehicle if is_instance_valid(current_vehicle) else null
+	var exit_pos := global_position
+	_air_bail = false
+	if v != null:
+		exit_pos = v.global_position + v.global_transform.basis.x * 2.6 + Vector3(0.0, 0.6, 0.0)
+		if v.has_method("exit_seat"):
+			exit_pos = v.call("exit_seat", self) as Vector3
+		exit_pos = _grounded_exit_spot(v, exit_pos)
+		var airborne_craft := (v is PlaneVehicle or v is HelicopterVehicle) and v is CharacterBody3D and not (v as CharacterBody3D).is_on_floor()
+		_air_bail = airborne_craft and not _exit_spot_grounded(exit_pos + Vector3.DOWN * 2.0)
+		VehicleVisuals.set_player_detail(v, false)
 	is_in_vehicle = false
 	current_vehicle = null
-	VehicleVisuals.set_player_detail(v, false)
 	_driving_car = null
 	_driving_bike = null
 	_in_open_seat = false

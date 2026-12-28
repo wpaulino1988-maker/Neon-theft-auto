@@ -44,11 +44,11 @@ func tick(dt: float) -> void:
 		if not _wrecks.has(id):
 			_wrecks[id] = {"node": v, "since": _clock, "hidden": 0.0}
 	for id: int in _wrecks.keys():
-		var w: Dictionary = _wrecks[id]
-		var v := w["node"] as Node3D
-		if not seen.has(id) or not is_instance_valid(v):
+		if not seen.has(id):
 			_wrecks.erase(id) # repaired, removed or already gone
 			continue
+		var w: Dictionary = _wrecks[id]
+		var v := w["node"] as Node3D
 		if _in_sight(v) or _held_by_police(v):
 			w["hidden"] = 0.0
 		else:
