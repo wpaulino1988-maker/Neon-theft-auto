@@ -308,8 +308,9 @@ func reset_pooled_state() -> void:
 		_visual.position = Vector3.ZERO
 
 
-func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, civilian: bool = true) -> void:
+func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, civilian: bool = true, spawn_role: StringName = &"commuter") -> void:
 	reset_pooled_state()
+	role = spawn_role
 	hp = max_hp
 	is_civilian = civilian
 	if not is_civilian:
@@ -323,6 +324,10 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	_walk_speed = (1.55 if _formal_walk else 1.8) + 0.22 * sin(_phase)
 	temperament = PedReactions.pick_temperament(rng)
 	_pick_next_target()
+	var to_t := _target - global_position
+	to_t.y = 0.0
+	if to_t.length_squared() > 0.25:
+		rotation.y = atan2(to_t.x, to_t.z)
 	_ai_lod = -1
 	set_ai_lod(0)
 
@@ -396,14 +401,14 @@ func _is_walkable_target(p: Vector3) -> bool:
 	return WorldRegistry.is_paved_walk_spot(p)
 
 
-static func has_patrol_clearance(world: World3D, start: Vector3, dest: Vector3) -> bool:
+static func has_patrol_clearance(world: World3D, start: Vector3, dest: Vector3, radius: float = 0.38, mask: int = PhysicsLayers.STATIC) -> bool:
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.35
-	capsule.height = 1.5
+	capsule.radius = radius
+	capsule.height = 1.55
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = capsule
-	query.collision_mask = PhysicsLayers.STATIC
-	query.transform = Transform3D(Basis.IDENTITY, start + Vector3.UP)
+	query.collision_mask = mask
+	query.transform = Transform3D(Basis.IDENTITY, start + Vector3.UP * 1.05)
 	var space := world.direct_space_state
 	if not space.intersect_shape(query, 1).is_empty():
 		return false

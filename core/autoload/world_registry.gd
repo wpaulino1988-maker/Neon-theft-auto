@@ -169,6 +169,19 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 ## Graph offsets also run through grass and gaps cut for arterials.
 ## Use the built sidewalk colliders or the district's concrete plaza floor.
 func walk_floor(pos: Vector3) -> Vector3:
+	if inland_walk_zone(Vector2(pos.x, pos.z)) and is_instance_valid(terrain_node):
+		var ground := Vector3(pos.x, get_terrain_height(pos.x, pos.z), pos.z)
+		if absf(ground.y - pos.y) > 1.5 or is_point_on_road(ground, 2.0):
+			return Vector3.INF
+		var space := terrain_node.get_world_3d().direct_space_state
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				ground + Vector3.UP * 1.5, ground - Vector3.UP, PhysicsLayers.WORLD_SOLID))
+		if hit.is_empty() or (hit.normal as Vector3).y < 0.94:
+			return Vector3.INF
+		var body := hit.collider as CollisionObject3D
+		if body == null or not (body.collision_layer & PhysicsLayers.TERRAIN) or not _is_safe_ground_candidate(hit.position):
+			return Vector3.INF
+		return hit.position
 	for d: Dictionary in districts:
 		var node := d.get("node") as DistrictChunk3D
 		if not is_instance_valid(node) or node.architectural_style in ["airfield", "highlands"]:
@@ -211,6 +224,11 @@ func walk_floor(pos: Vector3) -> Vector3:
 		if absf(point.y - center.y) <= 0.5 and point.y >= 0.7 and point.y > get_water_level_at(point):
 			return point
 	return Vector3.INF
+
+## Scenic pass and the public side of South Haul. Taxiway begins at z=441.
+func inland_walk_zone(xz: Vector2) -> bool:
+	# Keep the public walk well south of the cargo hangar doors and north of the taxiway.
+	return Rect2(-467, -559, 131, 105).has_point(xz) or Rect2(-540, 414, 120, 24).has_point(xz)
 
 ## Within `radius` (ground plane) of one of the district's footpath centre lines.
 static func _near_footpath(node: DistrictChunk3D, pos: Vector3, radius: float) -> bool:

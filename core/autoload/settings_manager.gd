@@ -30,7 +30,7 @@ var traffic_density: float = 0.30
 ## the player's again. 0 leaves it alone. 0.35 is Will's yes of 2026-12-23.
 const TRAFFIC_RAISED_TO := 0.35
 var traffic_raised: bool = TRAFFIC_RAISED_TO > 0.0 # a new player has nothing to raise
-var pedestrian_density: float = 0.30
+var pedestrian_density: float = 0.85
 ## While the demo slice runs at its own density, the player's own value, which is what saves.
 var demo_saved_density: float = -1.0
 ## The same for traffic density.
@@ -79,7 +79,9 @@ func _apply_display() -> void:
 			"borderless":
 				target_mode = DisplayServer.WINDOW_MODE_FULLSCREEN
 		if DisplayServer.window_get_mode() != target_mode:
-			DisplayServer.window_set_mode(target_mode)
+			get_window().mode = target_mode as Window.Mode
+			if window_mode == "fullscreen" and DisplayServer.window_get_mode() != target_mode:
+				get_window().mode = Window.MODE_FULLSCREEN
 	DisplayServer.window_set_vsync_mode(
 		DisplayServer.VSYNC_ENABLED if vsync_enabled else DisplayServer.VSYNC_DISABLED)
 	var vp := get_viewport()

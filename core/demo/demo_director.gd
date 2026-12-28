@@ -13,7 +13,7 @@ const GROUP := &"demo_director"
 ## sunset sky (17:54); a full 15 minutes ends after dark, light bars on.
 const START_HOUR := 17.5
 const DAY_SPEED_HOURS_PER_MIN := 0.08 # 15 real minutes = 1.2 game hours
-const PEOPLE_DENSITY := 0.6
+const PEOPLE_DENSITY := 1.0
 ## Steady traffic for carjacking at the lights: about 8 of the 24 pooled cars by day and 6 at dusk
 ## (TrafficDirector.target_count). Will's own setting can be as low as 5%, which is one car.
 const TRAFFIC_DENSITY := 0.35

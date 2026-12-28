@@ -15,7 +15,7 @@ const SWIM_Y := -1.5
 const SEA_Y := 0.0
 const KEEP_M := 85.0 # people on the beach stay put when the player turns round
 const SHARE := 0.9 # of the crowd at noon
-const POP_M := 42.0 # nobody appears nearer than this in plain sight
+const POP_M := 16.0 # allow foreground beachgoers without spawning on top of the camera
 const HAZARD_M := 24.0
 const CLEAR := [ # nobody settles here: the jetty's foot and pier, and the boats at the dock
 	[Vector2(475.0, 716.0), Vector2(5.0, 34.0)], [Vector2(475.0, 757.0), Vector2(30.0, 18.0)],
@@ -223,7 +223,7 @@ static func share(hour: float, wet: bool) -> float:
 		return SHARE * lerpf(0.35, 1.0, (hour - 6.0) / 4.0)
 	if hour >= 17.0 and hour < 20.5:
 		return SHARE * 0.65
-	return SHARE * 0.2
+	return SHARE * 0.4
 
 
 ## Whether somebody may still be doing this: nobody lies out at night or in the rain.
@@ -319,9 +319,9 @@ static func plan(focus: Vector3, lo: float, hi: float, look: Vector3, rng: Rando
 static func fill(mgr: PedestrianManager, focus: Vector3, lo: float, low_quality: bool, target: int) -> int:
 	if shore.is_empty() or not near(focus, 100.0 if not low_quality else 75.0):
 		return 0
-	var hi := 78.0 if low_quality else 105.0
-	if GameSession.active_pawn is PlayerController: # on foot the few there are stay in sight
-		hi = 50.0 if low_quality else 62.0
+	var hi := 82.0 if low_quality else 105.0
+	if GameSession.active_pawn is PlayerController: # on foot keep beachgoers in sight
+		hi = 62.0 if low_quality else 75.0
 	var here := 0
 	var walkers: Array[PedestrianAgent] = []
 	for p in mgr._peds:
@@ -336,7 +336,8 @@ static func fill(mgr: PedestrianManager, focus: Vector3, lo: float, low_quality:
 	look.y = 0.0
 	look = look.normalized() if look.length_squared() > 0.001 else Vector3.ZERO
 	var came := 0
-	while here < want and came < 3:
+	var fresh := 0
+	while here < want and came < 8:
 		if mgr._peds.size() >= target:
 			var spare := _far_walker(walkers, focus, look)
 			if spare == null:
@@ -344,6 +345,8 @@ static func fill(mgr: PedestrianManager, focus: Vector3, lo: float, low_quality:
 			walkers.erase(spare)
 			mgr._release_ped(spare)
 		var pooled := mgr._pool.pooled_count() > 0
+		if not pooled and fresh >= 4:
+			break
 		var act := plan(focus, lo, hi, look, mgr.beach_rng)
 		if act == null:
 			break
@@ -353,11 +356,11 @@ static func fill(mgr: PedestrianManager, focus: Vector3, lo: float, low_quality:
 		var out := mgr._bodies_out()
 		mgr._peds.append(ped)
 		act.start(ped, body_for(act.kind, ped, out))
-		ped.set_ai_lod(1 if act.at.distance_to(focus) >= (52.0 if low_quality else 90.0) else 0)
+		ped.set_ai_lod(1 if act.at.distance_to(focus) >= (58.0 if low_quality else 90.0) else 0)
 		here += 1
 		came += 1
-		if not pooled: # a new person is built: one at a time
-			break
+		if not pooled:
+			fresh += 1
 	return came
 
 

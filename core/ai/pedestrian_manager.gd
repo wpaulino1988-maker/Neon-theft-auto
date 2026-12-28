@@ -3,26 +3,29 @@ extends Node3D
 ## Spawns and recycles ambient pedestrians around the player's current district.
 ## Scaled smoothly from 0 to MAX_PEDS by SettingsManager.pedestrian_density.
 
-const MAX_PEDS := 32
-const MAX_PEDS_LOW := 20
-const PREWARM_COUNT := 2
+signal activity_unavailable(reason: StringName)
+
+const MAX_PEDS := 72
+const MAX_PEDS_LOW := 48
+const PREWARM_COUNT := 8
 const LOD0_DIST_SQ := 90.0 * 90.0
-const LOD0_DIST_LOW_SQ := 52.0 * 52.0
+const LOD0_DIST_LOW_SQ := 58.0 * 58.0
 const CULL_DIST_SQ := 175.0 * 175.0
-const CULL_DIST_LOW_SQ := 115.0 * 115.0
+const CULL_DIST_LOW_SQ := 125.0 * 125.0
 const SHADOW_DIST_SQ := 28.0 * 28.0
 # Keep the crowd where the player looks: calm walkers behind the camera and past this
 # distance are recycled so the next sync puts them ahead. On foot, spawns stay closer.
 const RECYCLE_BEHIND_M := 45.0
 const RECYCLE_BEHIND_DOT := -0.2
-const ON_FOOT_MAX_SPAWN_M := 60.0
-const ON_FOOT_MAX_SPAWN_LOW_M := 50.0
+const ON_FOOT_MAX_SPAWN_M := 75.0
+const ON_FOOT_MAX_SPAWN_LOW_M := 62.0
 var recycled_behind := 0 # tests read this
+var promoted_from_distant := 0 # tests read this
 # Share of the density setting each district fills by day (Sprint 07: district/time density).
 const DISTRICT_DENSITY := {
-	"downtown": 1.0, "midtown": 1.0, "arts_neon": 0.95, "civic_oldtown": 0.9,
-	"harbor_industrial": 0.6, "marina_beach": 0.85, "suburbs_east": 0.7, "estates_west": 0.55,
-	"highlands": 0.25, "airfield": 0.3,
+	"downtown": 1.0, "midtown": 1.0, "arts_neon": 1.0, "civic_oldtown": 0.9,
+	"harbor_industrial": 0.65, "marina_beach": 0.9, "suburbs_east": 0.75, "estates_west": 0.6,
+	"highlands": 0.55, "airfield": 0.65,
 }
 const OPEN_COUNTRY_DENSITY := 0.4
 # Body models by district. The bare "ubc" body reads as beachwear, so it stays at the beach.
@@ -30,7 +33,7 @@ const CITY_MODELS := {"vip_suit": 0.45, "nathan": 0.55}
 const BEACH_MODELS := {"ubc": 0.6, "nathan": 0.25, "vip_suit": 0.15}
 const BEACH_DISTRICTS: Array[String] = ["marina_beach"]
 const NIGHT_DENSITY := 0.45      # at full night; the neon strip keeps its crowd
-const NIGHTLIFE_DENSITY := 0.9
+const NIGHTLIFE_DENSITY := 1.0
 const RAIN_DENSITY := 0.65
 const STORM_DENSITY := 0.4
 const RAIN_HURRY := 1.3
@@ -89,6 +92,10 @@ func _ready() -> void:
 	PeopleCast.load_all()
 	_pool = NodePool.new(self, _create_ped, Callable(), _on_ped_release)
 	_pool.prewarm(PREWARM_COUNT)
+	if DisplayServer.get_name() != "headless":
+		var background := preload("res://core/ai/distant_crowd.gd").new()
+		background.name = "DistantCrowd"
+		add_child(background)
 	if GameSession.weapon_fired.connect(_on_weapon_fired) != OK:
 		push_warning("PedestrianManager: failed to connect weapon_fired")
 	if GameSession.crime_committed.connect(_on_crime_committed) != OK:
@@ -218,6 +225,7 @@ func make_activity(ped: PedestrianAgent) -> PedActivity:
 			used_poi = p_kind
 			break
 	if spot.is_empty():
+		activity_unavailable.emit(&"no_spot")
 		return null
 	var pos := spot[0] as Vector3
 	var face_dir := spot[1] as Vector3
@@ -227,11 +235,13 @@ func make_activity(ped: PedestrianAgent) -> PedActivity:
 	if kind == &"use_atm" or kind == &"use_vending":
 		var claim := PedPoi.claim_slot(used_poi, pos, face_dir, ped.get_instance_id(), 2)
 		if not bool(claim.get("ok", false)):
+			activity_unavailable.emit(&"queue_full")
 			return null
 		var qpos := claim["pos"] as Vector3
 		var qfloor := WorldRegistry.walk_floor(Vector3(qpos.x, pos.y, qpos.z))
 		if not qfloor.is_finite() or WorldRegistry.is_point_on_road(qfloor, 0.2):
 			PedPoi.release_slot(ped.get_instance_id())
+			activity_unavailable.emit(&"unsafe_slot")
 			return null
 		pos = qfloor
 		slot = int(claim["slot"])
@@ -259,6 +269,8 @@ func resolve_spot(poi: StringName, from: Vector3, home: Vector3, rng: RandomNumb
 		if not floor_pt.is_finite() or WorldRegistry.is_point_on_road(floor_pt, 0.3):
 			continue
 		if _crosses_road(from, floor_pt):
+			continue
+		if not PedestrianAgent.has_patrol_clearance(get_world_3d(), from, floor_pt):
 			continue
 		return [floor_pt, c[1]]
 	return []
@@ -545,9 +557,9 @@ func _sync_population() -> void:
 	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
 	var max_peds: int = MAX_PEDS_LOW if is_low else MAX_PEDS
-	var min_spawn: float = 22.0 if is_low else 28.0
-	var max_spawn: float = 78.0 if is_low else 110.0
-	var lod0_dist: float = 52.0 if is_low else 90.0
+	var min_spawn: float = 7.5 if is_low else 8.5
+	var max_spawn: float = 82.0 if is_low else 110.0
+	var lod0_dist: float = 58.0 if is_low else 90.0
 	if pawn is PlayerController:
 		max_spawn = ON_FOOT_MAX_SPAWN_LOW_M if is_low else ON_FOOT_MAX_SPAWN_M
 
@@ -593,21 +605,28 @@ func _sync_population() -> void:
 
 	var spawned: int = 0
 	var fresh_spawned: int = 0
-	for _attempt in 16:
-		if _peds.size() >= target_count or spawned >= 3:
+	for _attempt in 48:
+		if _peds.size() >= target_count or spawned >= 10:
 			break
-		if fresh_spawned >= 1 and _pool.pooled_count() == 0:
+		if fresh_spawned >= 5 and _pool.pooled_count() == 0:
 			break
-		var ang: float = (base_ang + randf_range(-half_cone, half_cone)) if has_fwd else randf_range(0.0, TAU)
-		var dist: float = randf_range(min_spawn, max_spawn)
+		var wide_fg := _attempt < 14 and _peds.size() < target_count * 0.5
+		var ang: float = (base_ang + randf_range(-2.25, 2.25)) if wide_fg else ((base_ang + randf_range(-half_cone, half_cone)) if (has_fwd and _attempt < 36) else randf_range(0.0, TAU))
+		var dist: float = randf_range(min_spawn, minf(26.0, max_spawn)) if wide_fg else (randf_range(min_spawn, minf(40.0, max_spawn)) if _attempt < 30 else randf_range(min_spawn, max_spawn))
 		var sx: float = focus.x + cos(ang) * dist
 		var sz: float = focus.z + sin(ang) * dist
 		# Put pedestrians on the nearest sidewalk when a road is close by.
-		var sw: Dictionary = WorldRegistry.nearest_sidewalk(Vector3(sx, 0.0, sz), 45.0)
+		var sw: Dictionary = {} if WorldRegistry.inland_walk_zone(Vector2(sx, sz)) else WorldRegistry.nearest_sidewalk(Vector3(sx, 0.0, sz), 45.0)
 		if not sw.is_empty():
 			var swp: Vector3 = sw["point"]
-			sx = swp.x
-			sz = swp.z
+			var line: PackedVector3Array = sw["line"]
+			var seg: int = sw["seg"]
+			var seg_dir := Vector3(line[seg + 1].x - line[seg].x, 0.0, line[seg + 1].z - line[seg].z)
+			var lateral := Vector3.ZERO
+			if seg_dir.length_squared() > 0.001:
+				lateral = seg_dir.normalized().cross(Vector3.UP) * randf_range(-0.45, 0.45)
+			sx = swp.x + lateral.x
+			sz = swp.z + lateral.z
 		# The sidewalk snap can move the spot a long way: re-check the spawn distance
 		# and use the real distance for LOD and shadows below.
 		dist = Vector2(sx - focus.x, sz - focus.z).length()
@@ -626,7 +645,7 @@ func _sync_population() -> void:
 				break
 		if occupied:
 			continue
-		if not PedestrianAgent.has_patrol_clearance(get_world_3d(), spawn_pt, spawn_pt):
+		if not PedestrianAgent.has_patrol_clearance(get_world_3d(), spawn_pt, spawn_pt, 0.58, PhysicsLayers.STATIC | PhysicsLayers.PROP | PhysicsLayers.VEHICLE):
 			continue
 		if WorldRegistry.is_point_on_road(spawn_pt, 1.5):
 			continue # Keep pedestrians off asphalt carriageways
@@ -636,20 +655,63 @@ func _sync_population() -> void:
 			break
 		if not was_pooled:
 			fresh_spawned += 1
-		ped.reset_for_spawn(spawn_pt)
 		var spawn_district := district_id_at(spawn_pt)
+		var spawn_role := RoutinePlanner.pick_role(spawn_district, GameSession.time_hours, ped.rng)
+		ped.reset_for_spawn(spawn_pt, PedestrianAgent.CIVILIAN_DEFAULT_HP, true, spawn_role)
 		var want := model_for_district(ped.model_kind, spawn_district, ped.rng, _bodies_out())
 		if want != "":
 			ped.use_model(want)
-		PedActivity.apply_role(ped, RoutinePlanner.pick_role(spawn_district, GameSession.time_hours, ped.rng))
+		PedActivity.apply_role(ped, spawn_role)
 		ped.hurry = _hurry
 		if dist >= lod0_dist:
 			ped.set_ai_lod(1)
 		ped.set_primary_shadow_enabled(not is_low or dist * dist <= SHADOW_DIST_SQ)
 		_peds.append(ped)
 		spawned += 1
-	if fresh_spawned >= 1 and _peds.size() < target_count:
-		_timer = maxf(_timer, 1.25)
+	if spawned > 0 and _peds.size() < target_count:
+		_timer = maxf(_timer, 1.0)
+
+
+## Promotes an approaching distant route-walker into a pooled foreground PedestrianAgent.
+## Returns true when a real walker takes over at pos walking along heading.
+func try_promote_distant(pos: Vector3, heading: Vector3) -> bool:
+	if _pool == null or not pos.is_finite() or _pool.pooled_count() == 0:
+		return false
+	var pawn := GameSession.active_pawn as Node3D
+	var focus := pawn.global_position if is_instance_valid(pawn) else pos
+	var is_low := SettingsManager.get_effective_quality() == "low"
+	var max_peds := MAX_PEDS_LOW if is_low else MAX_PEDS
+	var target_count := int(round(float(max_peds) * clampf(SettingsManager.pedestrian_density, 0.0, 1.0) * density_scale(focus)))
+	if _peds.size() >= target_count:
+		return false
+	var pt := pos
+	pt.y += 0.03
+	if WorldRegistry.is_point_on_road(pt, 1.2):
+		return false
+	for other in _peds:
+		if is_instance_valid(other) and other.global_position.distance_squared_to(pt) < 4.0:
+			return false
+	if not PedestrianAgent.has_patrol_clearance(get_world_3d(), pt, pt, 0.45, PhysicsLayers.STATIC | PhysicsLayers.PROP | PhysicsLayers.VEHICLE):
+		return false
+	var ped := _pool.acquire() as PedestrianAgent
+	if ped == null:
+		return false
+	var spawn_district := district_id_at(pt)
+	var spawn_role := RoutinePlanner.pick_role(spawn_district, GameSession.time_hours, ped.rng)
+	ped.reset_for_spawn(pt, PedestrianAgent.CIVILIAN_DEFAULT_HP, true, spawn_role)
+	var want := model_for_district(ped.model_kind, spawn_district, ped.rng, _bodies_out())
+	if want != "":
+		ped.use_model(want)
+	PedActivity.apply_role(ped, spawn_role)
+	ped.hurry = _hurry
+	var h := Vector3(heading.x, 0.0, heading.z)
+	if h.length_squared() > 0.001:
+		ped.rotation.y = atan2(h.x, h.z)
+	ped.set_ai_lod(0)
+	ped.set_primary_shadow_enabled(not is_low or pt.distance_squared_to(focus) <= SHADOW_DIST_SQ)
+	_peds.append(ped)
+	promoted_from_distant += 1
+	return true
 
 
 func get_pool_stats() -> Dictionary:

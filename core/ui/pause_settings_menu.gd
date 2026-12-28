@@ -138,8 +138,17 @@ func _build_demo_page(box: VBoxContainer) -> void:
 
 
 func _build_display_page(box: VBoxContainer) -> void:
-	_cycle(NeonUi.setting(box, "Window"), "Window", ["windowed", "borderless", "fullscreen"], SettingsManager.window_mode, func(v: String) -> void:
-		SettingsManager.window_mode = v; _commit_settings())
+	var modes := ["windowed", "borderless", "fullscreen"]
+	var window := OptionButton.new()
+	window.name = "WindowMode"
+	window.custom_minimum_size.x = NeonUi.CONTROL_W
+	for mode: String in modes:
+		window.add_item(mode.capitalize())
+	window.select(maxi(0, modes.find(SettingsManager.window_mode)))
+	window.item_selected.connect(func(index: int) -> void:
+		SettingsManager.window_mode = modes[index]
+		_commit_settings.call_deferred())
+	NeonUi.setting(box, "Window").add_child(window)
 	# Never apply Ultra High just to cycle from High back to Auto.
 	var quality_button := OptionButton.new()
 	quality_button.name = "GraphicsQuality"
