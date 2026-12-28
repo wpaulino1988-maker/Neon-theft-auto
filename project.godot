@@ -47,6 +47,10 @@ window/stretch/aspect="expand"
 
 enabled=PackedStringArray()
 
+[gui]
+
+theme/custom="res://core/ui/theme/base_theme.tres"
+
 [layer_names]
 
 3d_physics/layer_1="world_terrain"
@@ -62,16 +66,12 @@ enabled=PackedStringArray()
 
 3d/physics_engine="Jolt Physics"
 
-[gui]
-
-theme/custom="res://core/ui/theme/base_theme.tres"
-
 [rendering]
 
 rendering_device/driver.windows="d3d12"
 textures/vram_compression/import_s3tc_bptc=true
-anti_aliasing/quality/screen_space_aa=1
 reflections/reflection_atlas/reflection_count=4
+anti_aliasing/quality/screen_space_aa=1
 occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
