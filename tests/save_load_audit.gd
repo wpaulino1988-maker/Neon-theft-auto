@@ -31,6 +31,7 @@ func _ready() -> void:
 	_audit_wrong_values()
 	await _audit_new_game()
 	_audit_new_game_button()
+	_audit_load_ends_events()
 	await _audit_rain()
 	await _audit_clerk()
 	_wipe()
@@ -127,6 +128,38 @@ func _audit_new_game_button() -> void:
 	_check(GameSession.cash == 4_321, "a closed menu remembered the first press")
 	menu._new_game_btn.pressed.emit()
 	_check(GameSession.cash == GameSession.STARTING_CASH and not menu.is_open and SaveSystem.active_slot == 2, "the second press did not start a new game")
+
+
+## Loading a save (or starting the demo) leaves the race and the delivery on screen behind, as New Game
+## does: loading the save from before a race gave the entry fee back with the race still paying out.
+func _audit_load_ends_events() -> void:
+	_wipe()
+	var racing := GameSession.get_module("racing") as RacingModule
+	var jobs := find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n is JobDirector)[0] as JobDirector
+	GameSession.cash = 5_000
+	SaveSystem.save_slot(1)
+	for how: String in ["load", "demo", "switching racing off"]:
+		GameSession.spend_cash(2_500)
+		racing.start_crew_race("champ")
+		racing._countdown = 0.0
+		racing._process(0.016)
+		jobs.active_job = jobs._routes[0]
+		jobs.state = JobDirector.JobState.ACTIVE_DELIVERY
+		_check(racing._cp_beacon.visible and racing.get_active_rivals().size() == 4, "the race did not start")
+		match how:
+			"load":
+				_check(SaveSystem.load_slot(1), "loading failed")
+			"demo":
+				_check(SaveSystem.start_demo(), "the demo did not start")
+			_:
+				SettingsManager.module_racing = false
+				SettingsManager.changed.emit()
+		_check(not racing.active_event and racing.get_active_rivals().is_empty(), "a race carried on after %s" % how)
+		_check(not racing._ui.is_hud_visible() and not racing._cp_beacon.visible, "the race's display stayed after %s" % how)
+		_check(jobs.state != JobDirector.JobState.ACTIVE_DELIVERY or how == "switching racing off", "a delivery carried on after %s" % how)
+	SettingsManager.module_racing = true
+	SettingsManager.changed.emit()
+	SaveSystem.load_slot(1)
 
 
 func _audit_wrong_values() -> void:

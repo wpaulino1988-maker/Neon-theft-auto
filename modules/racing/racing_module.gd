@@ -57,7 +57,7 @@ func _ready() -> void:
 		if _track_root != null:
 			_track_root.visible = enabled
 		if not enabled:
-			_set_start_lock(null)
+			stop_event()
 	) != OK:
 		push_warning("RacingModule: failed to connect SettingsManager.changed")
 	_build_motorsport_park()
@@ -306,6 +306,8 @@ func stop_event() -> void:
 	cleanup_racers()
 	if _ui != null:
 		_ui.set_hud_visible(false)
+	if _cp_beacon != null:
+		_cp_beacon.visible = false
 
 func cleanup_racers() -> void:
 	for r in _rivals:

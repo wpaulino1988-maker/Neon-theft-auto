@@ -256,6 +256,17 @@ func _remove_leftover(final_path: String) -> void:
 	if FileAccess.file_exists(final_path + ".tmp") and DirAccess.remove_absolute(final_path + ".tmp") != OK:
 		push_warning("SaveSystem: failed to remove %s.tmp" % final_path)
 
+## Stars, a race and a delivery belong to the game on screen. They aren't saved, and used to carry
+## over into the game that was loaded (demo play 2026-12-22: slot 1 loaded with three stars).
+func _end_current_events() -> void:
+	var police := GameSession.get_module("police")
+	if police != null:
+		police.call("clear_wanted")
+	var racing := GameSession.get_module("racing")
+	if racing != null:
+		racing.call("stop_event")
+	get_tree().call_group(&"job_director", "fail_active_job")
+
 ## Saves an isolated Story checkpoint without overwriting story_slot_N.json or Free Roam slots.
 func save_story_checkpoint(checkpoint_id: String, story_state: Dictionary = {}, slot: int = active_slot) -> bool:
 	if not GameSession.started or not is_story_mode():
@@ -288,9 +299,7 @@ func load_story_checkpoint(slot: int = active_slot) -> Dictionary:
 	_slot_bound = true
 	_cleared = false
 	demo_active = false
-	var police := GameSession.get_module("police")
-	if police != null:
-		police.call("clear_wanted")
+	_end_current_events()
 	_apply_payload(migrated)
 	var st: Variant = migrated.get("story_state", {})
 	return {
@@ -359,12 +368,7 @@ func load_slot(slot: int = active_slot) -> bool:
 	_slot_bound = true
 	_cleared = false
 	demo_active = false
-	# Stars aren't saved, so a loaded game starts with none; they used to carry over from the
-	# game (or demo) on screen (demo play 2026-12-22: slot 1 loaded with three stars).
-	var police := GameSession.get_module("police")
-	if police != null:
-		police.call("clear_wanted")
-
+	_end_current_events()
 	_apply_payload(migrated)
 	return true
 
@@ -490,9 +494,7 @@ func start_demo() -> bool:
 	if _may_write_active_slot() and not save_slot(active_slot):
 		return false
 	demo_active = true
-	var police := GameSession.get_module("police")
-	if police != null:
-		police.call("clear_wanted")
+	_end_current_events()
 	GameSession.godmode = false
 	_apply_payload(_fresh_start.duplicate(true))
 	return true
