@@ -342,6 +342,10 @@ func _physics_process(delta: float) -> void:
 			# Turning back away from a wreck: the wreck itself no longer holds the car up.
 			if _blocked and _turning_back and _ray.get_collider() != null and _ray.get_collider().get_instance_id() == _turn_back_from:
 				_blocked = false
+			# In the middle of a turn the ray sweeps over cars that wait in other lanes. Both used to wait for
+			# each other for good, a bus and the car at the line beside it.
+			if _blocked and _in_junction and not _turning_back and _waits_in_another_lane(_ray.get_collider()):
+				_blocked = false
 			if _blocked:
 				var hit_obj := _ray.get_collider()
 				if red_queue_rank != 1: # not itself at the light
@@ -431,6 +435,11 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector3.ZERO
 			_set_brake_lights(true)
 			break
+
+
+func _waits_in_another_lane(hit: Object) -> bool:
+	var car := hit as TrafficAgent3D
+	return car != null and not car._in_junction and car._speed < 0.5 and not (car._edge_id == _next_edge_id and car._dir == _next_dir)
 
 
 ## Swerve: a sideways step off the lane line, then back.
