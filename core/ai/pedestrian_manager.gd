@@ -527,10 +527,12 @@ func _process(delta: float) -> void:
 		_timer = 0.0
 		_lod_timer = 0.0
 		_update_lod()
-		_sync_population()
+		_sync_population(REFILL_SLICE_USEC)
 	elif _lod_timer >= 0.5:
 		_lod_timer = 0.0
 		_update_lod()
+	elif not _refill.is_empty():
+		_fill_streets(REFILL_SLICE_USEC)
 
 
 # Apply the same 3D radius to new walkers and the next half-second recycle pass.
@@ -579,14 +581,16 @@ static func _behind_and_calm(p: PedestrianAgent, focus: Vector3, look: Vector3, 
 	return p.memory.role == &"" and not p.memory.remembers(PedReactions.now_s()) and not p.on_crossing()
 
 
-func _sync_population() -> void:
+## slice_usec: how long the search for places may take this frame, the rest follows in the next ones.
+## 0 does it all at once.
+func _sync_population(slice_usec := 0) -> void:
+	_refill = {}
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
 	var max_peds: int = MAX_PEDS_LOW if is_low else MAX_PEDS
 	var min_spawn: float = 7.5 if is_low else 8.5
 	var max_spawn: float = 82.0 if is_low else 110.0
-	var lod0_dist: float = 58.0 if is_low else 90.0
 	if pawn is PlayerController:
 		max_spawn = ON_FOOT_MAX_SPAWN_LOW_M if is_low else ON_FOOT_MAX_SPAWN_M
 
@@ -625,23 +629,46 @@ func _sync_population() -> void:
 	if _peds.size() >= target_count or _pool == null or on_sand > 0:
 		return
 
-	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
-	var has_fwd: bool = fwd != Vector3.ZERO
-	var base_ang: float = atan2(fwd.z, fwd.x) if has_fwd else 0.0
-	var half_cone: float = deg_to_rad(70.0)
-
-	var spawned: int = 0
-	var fresh_spawned: int = 0
 	# Give two duty walkers first choice of existing slots. Each candidate still
 	# passes the normal distance, dry floor, traffic and capsule checks.
-	const POSTS := [-536.0, -530.0, -488.0, -468.0, -452.0, -436.0, -424.0, -480.0]
 	var duty_needed := 0
 	if absf(focus.z - 436.0) <= max_spawn and focus.x >= -540.0 - max_spawn and focus.x <= -420.0 + max_spawn:
 		duty_needed = 2
 		for walker in _peds:
 			if is_instance_valid(walker) and walker.role == &"airfield_military":
 				duty_needed -= 1
-	for _attempt in 48:
+	_refill = {"attempt": 0, "spawned": 0, "fresh": 0, "duty": duty_needed, "target": target_count}
+	_fill_streets(slice_usec)
+
+
+const REFILL_SLICE_USEC := 2000
+const POSTS := [-536.0, -530.0, -488.0, -468.0, -452.0, -436.0, -424.0, -480.0]
+var _refill := {} # how far the search for places has come; empty when it is done
+
+
+## Up to 48 tries for up to 10 new walkers. All in one frame they took 5 to 12 ms.
+func _fill_streets(slice_usec: int) -> void:
+	var until := Time.get_ticks_usec() + slice_usec
+	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
+	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
+	var is_low: bool = SettingsManager.get_effective_quality() == "low"
+	var min_spawn: float = 7.5 if is_low else 8.5
+	var max_spawn: float = 82.0 if is_low else 110.0
+	var lod0_dist: float = 58.0 if is_low else 90.0
+	if pawn is PlayerController:
+		max_spawn = ON_FOOT_MAX_SPAWN_LOW_M if is_low else ON_FOOT_MAX_SPAWN_M
+	var fwd: Vector3 = NodePool.get_travel_forward(pawn, get_viewport())
+	var has_fwd: bool = fwd != Vector3.ZERO
+	var base_ang: float = atan2(fwd.z, fwd.x) if has_fwd else 0.0
+	var half_cone: float = deg_to_rad(70.0)
+	var target_count: int = _refill["target"]
+	var spawned: int = _refill["spawned"]
+	var fresh_spawned: int = _refill["fresh"]
+	var duty_needed: int = _refill["duty"]
+	for _attempt in range(int(_refill["attempt"]), 48):
+		if slice_usec > 0 and _attempt > int(_refill["attempt"]) and Time.get_ticks_usec() >= until:
+			_refill = {"attempt": _attempt, "spawned": spawned, "fresh": fresh_spawned, "duty": duty_needed, "target": target_count}
+			return
 		if _peds.size() >= target_count or spawned >= 10:
 			break
 		if fresh_spawned >= 5 and _pool.pooled_count() == 0:
@@ -726,6 +753,7 @@ func _sync_population() -> void:
 		ped.set_primary_shadow_enabled(not is_low or distance_sq <= SHADOW_DIST_SQ)
 		_peds.append(ped)
 		spawned += 1
+	_refill = {}
 	if spawned > 0 and _peds.size() < target_count:
 		_timer = maxf(_timer, 1.0)
 

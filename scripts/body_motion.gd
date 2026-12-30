@@ -21,6 +21,7 @@ const PARENT := {"spine_01": "pelvis", "spine_02": "spine_01", "spine_03": "spin
 
 static var _data := {}
 static var _shapes: Array[Dictionary] = [] # every skeleton shape met so far, with its clips
+static var _found := {} # the bones a skeleton's parts were found at, by all its bones' names
 static var _lock := Mutex.new()
 
 
@@ -276,6 +277,26 @@ static func prepare(node: Node3D, clips: Array[StringName]) -> void:
 			_make(rig, c)
 
 
+const ENDS: Array[String] = ["ball_l", "ball_r", "middle_01_l", "middle_01_r", "index_01_l", "index_01_r", "pinky_01_l", "pinky_01_r"]
+
+## The parts and the ends of hands and feet. Searching by name takes a millisecond and more a body and
+## came with everybody's first step; all bodies of a kind have the same bones.
+static func _find_bones(sk: Skeleton3D, segs: Array) -> PackedInt32Array:
+	var key := sk.get_concatenated_bone_names()
+	_lock.lock()
+	var out: PackedInt32Array = _found.get(key, PackedInt32Array())
+	_lock.unlock()
+	if out.is_empty():
+		for s: String in segs:
+			out.append(_bone(sk, s))
+		for s in ENDS:
+			out.append(Human._find_bone_like(sk, s))
+		_lock.lock()
+		_found[key] = out
+		_lock.unlock()
+	return out
+
+
 static func _rig(node: Node3D) -> Dictionary:
 	if node.has_meta("_body_motion"):
 		return node.get_meta("_body_motion")
@@ -285,9 +306,7 @@ static func _rig(node: Node3D) -> Dictionary:
 	if sk == null:
 		return {}
 	var segs: Array = data()["segments"]
-	var bones := PackedInt32Array()
-	for s: String in segs:
-		bones.append(_bone(sk, s))
+	var bones := _find_bones(sk, segs)
 	if bones.is_empty() or bones[0] < 0:
 		return {}
 	var to_node := _to_node(sk, node)
@@ -296,10 +315,11 @@ static func _rig(node: Node3D) -> Dictionary:
 	for i in segs.size():
 		if bones[i] >= 0:
 			rest[segs[i]] = to_node * sk.get_bone_global_rest(bones[i]).origin
-	for s: String in ["ball_l", "ball_r", "middle_01_l", "middle_01_r", "index_01_l", "index_01_r", "pinky_01_l", "pinky_01_r"]:
-		var b := Human._find_bone_like(sk, s)
+	for i in ENDS.size():
+		var b := bones[segs.size() + i]
 		if b >= 0:
-			rest[s] = to_node * sk.get_bone_global_rest(b).origin
+			rest[ENDS[i]] = to_node * sk.get_bone_global_rest(b).origin
+	bones = bones.slice(0, segs.size()) # a copy: the found ones are shared
 	var mid: Vector3 = ((rest.get("thigh_l", rest["pelvis"]) as Vector3) + (rest.get("thigh_r", rest["pelvis"]) as Vector3)) * 0.5
 	var fits: Array[Quaternion] = []
 	for i in segs.size():
