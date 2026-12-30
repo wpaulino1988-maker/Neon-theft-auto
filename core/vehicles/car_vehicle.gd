@@ -464,6 +464,8 @@ func exit_seat(_actor: Node3D) -> Vector3:
 	_boost_active = false
 	_turbo_boost = 0.0
 	_backfire_flash_t = 0.0
+	if _nitro_exhaust_light != null:
+		_nitro_exhaust_light.visible = false
 	can_sleep = true
 	AudioManager.set_vehicle_engine(false)
 	return VehicleSpawner.find_safe_exit(self, _size_m.x * 0.5 + 1.25, _size_m.y + 1.2, 1.0, 0.8)

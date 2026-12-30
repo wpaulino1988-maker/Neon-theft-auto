@@ -3,7 +3,7 @@ extends Node3D
 ## next to the vehicle, never inside a wall and never off the edge of a pier or deck over a
 ## drop. The vehicle's own exit side is kept when it is safe. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 12
+const EXPECTED_CHECKS := 14
 const DECK_EDGE_X := 20.0
 
 var _failures := 0
@@ -69,6 +69,21 @@ func _ready() -> void:
 	var default_side: float = signf(float(open.side))
 	_check(float(open.drop) < 2.0, "on open ground the player lands on the ground (drop %.2f m)" % float(open.drop))
 	(open.car as Node).queue_free()
+
+	# Getting out in the middle of a nitrous burst: its glow goes out with the driver.
+	var burst := VehicleSpawner.spawn(self, "sedan", Vector3(0.0, 0.4, 0.0), 0.0) as CarVehicle
+	await get_tree().physics_frame
+	_player.enter_vehicle(burst)
+	burst._nitro_unlocked = true
+	var cmd := PawnInput.new()
+	cmd.throttle = 1.0
+	cmd.sprint = true
+	burst.apply_pawn_input(cmd, 1.0 / 60.0)
+	_check(burst._nitro_exhaust_light != null and burst._nitro_exhaust_light.visible, "the nitrous glow never came on")
+	_player.exit_current_vehicle()
+	await get_tree().physics_frame
+	_check(not burst._nitro_exhaust_light.visible, "an empty parked car keeps its nitrous glow")
+	burst.queue_free()
 
 	# Deck edge on the exit side: the player gets out on the other side, not over the drop.
 	var edge_x := DECK_EDGE_X - 1.3 if default_side > 0.0 else -DECK_EDGE_X + 1.3
