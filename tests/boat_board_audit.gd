@@ -87,6 +87,21 @@ func _audit_drivers() -> void:
 func _check_pose(rig: Node3D, key: String, label: String) -> void:
 	var sk := rig.get_meta("skel") as Skeleton3D
 	var bones := rig.get_meta("bonemap") as Dictionary
+	if rig.has_meta("story_player"):
+		# Kit sits in his own recorded pose (Human.sit), not at the angles set for the plain bodies.
+		var model := Human.build_model(str(rig.get_meta("model_kind")))
+		add_child(model)
+		Human.sit(model, key == "jetski")
+		var own := model.get_meta("skel") as Skeleton3D
+		var worst := 0.0
+		for part: String in ["thigh_r", "thigh_l", "knee_r", "knee_l"]:
+			var bone := sk.find_bone(bones[part])
+			worst = maxf(worst, sk.get_bone_pose_rotation(bone).angle_to(own.get_bone_pose_rotation(bone)))
+			if part.begins_with("knee"):
+				_check(sk.get_bone_rest(bone).basis.get_rotation_quaternion().angle_to(sk.get_bone_pose_rotation(bone)) > 0.5, label + part + " is bent")
+		_check(worst < 0.01, label + "%.3f rad off Kit's own seated pose" % worst)
+		model.free()
+		return
 	var knee := sk.find_bone(bones["knee_r"])
 	var rest := sk.get_bone_rest(knee).basis.get_rotation_quaternion()
 	var bend := rest.angle_to(sk.get_bone_pose_rotation(knee))
