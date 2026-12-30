@@ -199,6 +199,10 @@ func _test_settings() -> void:
 		c.button_pressed = not was
 		_check(bool(SettingsManager.get(switches[c.text])) != was, "%s turns its own setting" % c.text)
 	_check(found == switches.size(), "all %d switches are there (%d)" % [switches.size(), found])
+	menu.toggle(false)
+	SettingsManager.radio_volume = 0.3 # as the car radio's own volume control does
+	menu.toggle(true)
+	_check(is_equal_approx(menu._radio_slider.value, 0.3) and is_equal_approx(SettingsManager.radio_volume, 0.3), "the radio slider shows the volume set in the car")
 	for k: String in keep:
 		SettingsManager.set(k, keep[k])
 	SettingsManager.apply_all()

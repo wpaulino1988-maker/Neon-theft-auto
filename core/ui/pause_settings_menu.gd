@@ -31,6 +31,7 @@ var _circle_press: InputEventJoypadButton
 var _circle_started_ms := 0
 var _pad_back_press: InputEventJoypadButton
 var _voice_toggle: CheckButton = null
+var _radio_slider: HSlider
 var _new_game_btn: Button
 var _new_game_armed := false
 var _benchmark_btn: Button
@@ -213,7 +214,7 @@ func _build_sound_page(box: VBoxContainer) -> void:
 	_pct_slider(box, "Effects", SettingsManager.sfx_volume, func(v: float) -> void: SettingsManager.sfx_volume = v; _commit_settings())
 	_pct_slider(box, "Vehicles", SettingsManager.vehicle_volume, func(v: float) -> void: SettingsManager.vehicle_volume = v; _commit_settings())
 	_pct_slider(box, "City and nature", SettingsManager.ambient_volume, func(v: float) -> void: SettingsManager.ambient_volume = v; _commit_settings())
-	_pct_slider(box, "Radio", SettingsManager.radio_volume, func(v: float) -> void: SettingsManager.radio_volume = v; _commit_settings())
+	_radio_slider = _pct_slider(box, "Radio", SettingsManager.radio_volume, func(v: float) -> void: SettingsManager.radio_volume = v; _commit_settings())
 	_section(box, "Out on the street")
 	_pct_slider(box, "Traffic", SettingsManager.traffic_density, func(v: float) -> void: SettingsManager.traffic_density = v; _commit_settings())
 	_pct_slider(box, "People", SettingsManager.pedestrian_density, func(v: float) -> void: SettingsManager.pedestrian_density = v; _commit_settings())
@@ -330,10 +331,10 @@ func _cycle(parent: Control, prefix: String, opts: Array[String], cur: String, c
 func _section(parent: Control, text: String) -> void:
 	NeonUi.section(parent, text)
 
-func _pct_slider(parent: Control, label_text: String, initial: float, cb: Callable) -> void:
-	_slider(parent, label_text, 0.0, 1.0, 0.05, initial, "%d%%", cb, 100.0)
+func _pct_slider(parent: Control, label_text: String, initial: float, cb: Callable) -> HSlider:
+	return _slider(parent, label_text, 0.0, 1.0, 0.05, initial, "%d%%", cb, 100.0)
 
-func _slider(parent: Control, label_text: String, min_v: float, max_v: float, step_v: float, initial: float, fmt: String, cb: Callable, mult := 1.0) -> void:
+func _slider(parent: Control, label_text: String, min_v: float, max_v: float, step_v: float, initial: float, fmt: String, cb: Callable, mult := 1.0) -> HSlider:
 	var hb := NeonUi.setting(parent, label_text)
 	var sl := HSlider.new()
 	sl.min_value = min_v
@@ -352,6 +353,12 @@ func _slider(parent: Control, label_text: String, min_v: float, max_v: float, st
 		push_warning("PauseSettingsMenu: slider connect failed")
 	hb.add_child(sl)
 	hb.add_child(num)
+	return sl
+
+## The car radio has its own volume control, so this one is set again when the menu opens.
+func _refresh_radio_slider() -> void:
+	_radio_slider.set_value_no_signal(SettingsManager.radio_volume)
+	(_radio_slider.get_parent().get_child(_radio_slider.get_index() + 1) as Label).text = _fmt("%d%%", SettingsManager.radio_volume * 100.0)
 
 func _fmt(fmt: String, val: float) -> String:
 	return (fmt % int(round(val))) if fmt.contains("%d") else (fmt % val)
@@ -490,6 +497,7 @@ func toggle(force_state: Variant = null) -> void:
 	if is_open:
 		_refresh_city()
 		_refresh_slot_summaries()
+		_refresh_radio_slider()
 		if _keybinds_built and _keybinds_box.visible:
 			_refresh_rebind_labels()
 		GameSession.open_modal("pause")
