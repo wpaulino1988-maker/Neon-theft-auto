@@ -32,8 +32,9 @@ static func plan(tile: Rect2, roads: Array[Dictionary], height: Callable, min_y:
 	var near: Array[Dictionary] = []
 	var cuts: Array[Dictionary] = []
 	var mid := tile.get_center()
+	var half := tile.size.length() * 0.5
 	for s: Dictionary in roads:
-		var off := to_road([s], mid) - tile.size.length() * 0.5
+		var off := mid.distance_to(Geometry2D.get_closest_point_to_segment(mid, s["a"], s["b"])) - float(s["half_w"]) - half
 		if off < gap:
 			near.append(s)
 		if off < IslandTerrain3D.CARVE_TRENCH_PAD + IslandTerrain3D.CARVE_BLEND_WIDTH:
@@ -61,19 +62,30 @@ static func cut_depth(roads: Array[Dictionary], at: Vector2, y: float) -> float:
 
 
 static func _cut(tile: Rect2, near: Array[Dictionary], cuts: Array[Dictionary], height: Callable, min_y: float, smallest: float, gap: float, out: Array[Rect2]) -> void:
-	var good := 0
 	var lie := _lie(tile, height)
 	var level := absf(lie.y) <= SLOPE and absf(lie.z) <= SLOPE
-	for ix: int in 3:
-		for iz: int in 3:
-			var at := tile.position + tile.size * Vector2(ix, iz) * 0.5
+	# Reading the ground is what costs here, so stop at the first spot that settles it: a slab needs all
+	# nine spots good, a cut only one good and one bad.
+	var good := false
+	var bad := not level
+	for i: int in 9 if level else 0:
+		var ix := i / 3
+		var iz := i % 3
+		var at := tile.position + tile.size * Vector2(ix, iz) * 0.5
+		var fits := to_road(near, at) >= gap - 0.001
+		if fits:
 			var y: float = height.call(at)
 			var slab := lie.x + (ix - 1) * 0.5 * tile.size.x * lie.y + (iz - 1) * 0.5 * tile.size.y * lie.z
-			if to_road(near, at) >= gap - 0.001 and level and absf(y - slab) <= TOP and y >= min_y and cut_depth(cuts, at, y) <= DEEPEST:
-				good += 1
-	if good == 9:
+			fits = absf(y - slab) <= TOP and y >= min_y and cut_depth(cuts, at, y) <= DEEPEST
+		if fits:
+			good = true
+		else:
+			bad = true
+		if good and bad:
+			break
+	if not bad:
 		out.append(tile)
-	elif (good > 0 or not level) and minf(tile.size.x, tile.size.y) * 0.5 >= smallest - 0.001:
+	elif (good or not level) and minf(tile.size.x, tile.size.y) * 0.5 >= smallest - 0.001:
 		for q: Vector2 in [Vector2.ZERO, Vector2(0.5, 0.0), Vector2(0.0, 0.5), Vector2(0.5, 0.5)]:
 			_cut(Rect2(tile.position + tile.size * q, tile.size * 0.5), near, cuts, height, min_y, smallest, gap, out)
 
@@ -176,7 +188,7 @@ static func top_over(chunk: DistrictChunk3D, at: Vector2) -> float:
 ## Paves a rectangle of a district (its own metres). Returns how many slabs it took.
 static func fill(chunk: DistrictChunk3D, tile: Rect2, min_y: float, mat: Material) -> int:
 	var zero := Vector2(chunk.global_position.x, chunk.global_position.z)
-	var ground := func(at: Vector2) -> float: return chunk.sample_world_terrain_y(at.x, at.y)
+	var ground := _ground(chunk)
 	var slabs := plan(Rect2(tile.position + zero, tile.size), chunk._road_segments, ground, min_y, LOW_SMALLEST if chunk._low_quality else SMALLEST, ROAD_GAP if chunk.district_id == "downtown" else STREET_GAP)
 	var laid: Array[Rect2] = []
 	var done := chunk.paved.filter(func(r: Rect2) -> bool: return r.intersects(tile))
@@ -186,12 +198,25 @@ static func fill(chunk: DistrictChunk3D, tile: Rect2, min_y: float, mat: Materia
 			continue
 		if not chunk._is_clear_of_airfield(Vector3(mid.x - zero.x, 0.0, mid.y - zero.y), s.size.length() * 0.5 + 6.0):
 			continue
-		_lay(chunk, seat(s, ground), mat)
-		_floor(chunk, seat(s, ground))
+		var seat_ := seat(s, ground)
+		_lay(chunk, seat_, mat)
+		_floor(chunk, seat_)
 		laid.append(Rect2(s.position - zero, s.size))
 		chunk.paved_lie.append(_lie(s, ground))
 	chunk.paved.append_array(laid)
 	return laid.size()
+
+
+## The ground of a district, each spot worked out once: neighbouring slabs share corners. Only for one
+## call, as the terrain is cut for the roads later.
+static func _ground(chunk: DistrictChunk3D) -> Callable:
+	var seen := {}
+	return func(at: Vector2) -> float:
+		var y: Variant = seen.get(at)
+		if y == null:
+			y = chunk.sample_world_terrain_y(at.x, at.y)
+			seen[at] = y
+		return y
 
 
 ## Solid ground under a slab. The districts are built before the terrain is cut away beside the roads,
@@ -312,7 +337,7 @@ class Cover:
 static func _edge(chunk: DistrictChunk3D, coast: bool) -> void:
 	var zero := Vector2(chunk.global_position.x, chunk.global_position.z)
 	var roads := chunk._road_segments
-	var ground := func(at: Vector2) -> float: return chunk.sample_world_terrain_y(at.x, at.y)
+	var ground := _ground(chunk)
 	var mat: Material = Build.terrace_mat(StringName(chunk.architectural_style)) if coast else Build.plaza_mat()
 	var index := RoadsNear.new(roads)
 	var walks := Walks.new(chunk.footpaths)
