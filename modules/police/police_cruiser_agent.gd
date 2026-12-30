@@ -17,6 +17,7 @@ const REVERSE_DURATION_SEC := 1.05
 const PURSUIT_SPEED_HEADROOM := 10.0
 const BRAKE_DECEL := 20.0
 const FOOT_STOP_CLEARANCE := 7.0
+const FAR_STEP_UP_M := 3.0
 const FOOT_BRAKE_DECEL := BRAKE_DECEL * 0.8
 
 var display_name := "Police Cruiser"
@@ -604,7 +605,11 @@ func _step_far(delta: float) -> void:
 	var step := minf(dist, _speed * tick)
 	var nx := global_position.x + forward.x * step
 	var nz := global_position.z + forward.z * step
-	global_position = Vector3(nx, WorldRegistry.get_terrain_height(nx, nz) + 0.4, nz)
+	# The road, where one lies over the bare ground: below it the car came near again wedged underneath.
+	var from := Vector3(nx, global_position.y + FAR_STEP_UP_M, nz)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 12.0, PhysicsLayers.WORLD_SOLID))
+	var floor_y: float = (hit["position"] as Vector3).y if not hit.is_empty() else -INF
+	global_position = Vector3(nx, maxf(floor_y, WorldRegistry.get_terrain_height(nx, nz)) + 0.4, nz)
 
 func _step_lightbar(dt: float) -> void:
 	_strobe_t += dt

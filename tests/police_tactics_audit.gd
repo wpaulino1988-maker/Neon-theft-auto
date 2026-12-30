@@ -4,7 +4,7 @@ extends Node3D
 ## Built from boxes and a hand-made road graph. Failures print "Assertion failed: ...".
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
-const EXPECTED_CHECKS := 93
+const EXPECTED_CHECKS := 94
 
 var _failures := 0
 var _checks := 0
@@ -55,6 +55,7 @@ func _ready() -> void:
 	await _audit_pit_drive(2)
 	await _audit_first_response()
 	await _audit_hidden_arrivals()
+	await _audit_far_on_a_raised_road()
 	_audit_search_spread()
 	_audit_search_moves_on()
 	_audit_search_speed()
@@ -554,6 +555,24 @@ func _audit_first_response() -> void:
 	_check(_flat(_police.last_known_pos, Vector3.ZERO) < 1.0, "someone who slips away on foot is not followed by callers")
 	_driver.is_in_vehicle = true
 	await _end_scene(car)
+
+
+## Roads lie up to a few metres over the bare ground. A far cruiser glided along the ground below, and came
+## near again wedged under the road.
+func _audit_far_on_a_raised_road() -> void:
+	var deck := _box(Vector3(300.0, 1.5, 0.0), Vector3(20.0, 3.0, 400.0))
+	var car := _car(Vector3(300.0, 3.6, -150.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_wanted(3, car.global_position)
+	var pts: Array[Vector3] = [Vector3(300.0, 3.1, 150.0)]
+	var c := _cruisers(pts, car.global_position, false)[0]
+	c.set_ai_lod(1)
+	for i in 8:
+		c._step_far(0.25)
+	_check(c.global_position.y >= 3.0 and c.global_position.z < 149.0, "a far cruiser keeps to the top of a raised road (y %.1f, road 3.0)" % c.global_position.y)
+	await _end_scene(car)
+	deck.free()
 
 
 ## New cruisers join the search where the player was last seen, not beside a hidden player.
