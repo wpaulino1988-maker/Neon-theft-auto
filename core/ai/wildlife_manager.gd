@@ -748,6 +748,8 @@ func _sync_wildlife() -> void:
 		var sz: float = focus.z + sin(ang) * dist
 		var sy: float = WorldRegistry.get_terrain_height(sx, sz)
 		var spot := Vector3(sx, sy, sz)
+		if spot.distance_squared_to(focus) > cull_sq:
+			continue # under a plane: it would be gone again at the next look
 		if _attempt % 2 == 0:
 			species = _local_species(spot, species)
 		if _hides(species):

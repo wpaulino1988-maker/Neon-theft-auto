@@ -86,6 +86,7 @@ func _ready() -> void:
 		await _footing()
 		await _birds()
 		await _left_behind()
+		await _from_the_air()
 	_speeds()
 
 	WorldRegistry.terrain_node = land
@@ -163,6 +164,20 @@ func _left_behind() -> void:
 	_check(old.size() > 3 and far == 0 and _wm._animals.size() > 0, "%d animals stay 700 m behind the player" % far)
 	var stats := _wm.get_pool_stats()
 	_check(int(stats["active"]) == _wm._animals.size(), "%d animals out of the pool, %d on the island" % [stats["active"], _wm._animals.size()])
+
+
+## From a plane the ground is too far off: whatever came would be sent away at the next look.
+func _from_the_air() -> void:
+	_pawn.global_position += Vector3.UP * 200.0
+	await _wait(2.5)
+	var came := 0
+	for i in 10:
+		var had := _wm._animals.duplicate()
+		_wm._sync_wildlife()
+		came += _wm._animals.filter(func(a: Node3D) -> bool: return not a in had).size()
+	_pawn.global_position -= Vector3.UP * 200.0
+	print("MEASURE from 200 m up: %d animals came in 10 looks" % came)
+	_check(came == 0, "%d animals came and went under a plane" % came)
 
 
 ## The crocodile basks at 0.18 of its clip's speed and swims at the full speed.
