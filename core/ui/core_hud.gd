@@ -24,6 +24,7 @@ var _top_info: Label
 var _stats_label: Label
 var _vehicle_label: Label
 var _nitro_box: VBoxContainer
+var _nitro_label: Label
 var _nitro_bar: ProgressBar
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
@@ -189,12 +190,11 @@ func _ready() -> void:
 	_nitro_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_nitro_box.visible = false
 	veh_vb.add_child(_nitro_box)
-	var nitro_lbl := Label.new()
-	nitro_lbl.text = "NITROUS [SHIFT]"
-	nitro_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	nitro_lbl.add_theme_font_size_override("font_size", 14)
-	nitro_lbl.add_theme_color_override("font_color", NeonUi.CYAN)
-	_nitro_box.add_child(nitro_lbl)
+	_nitro_label = Label.new()
+	_nitro_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_nitro_label.add_theme_font_size_override("font_size", 14)
+	_nitro_label.add_theme_color_override("font_color", NeonUi.CYAN)
+	_nitro_box.add_child(_nitro_label)
 	_nitro_bar = ProgressBar.new()
 	_nitro_bar.custom_minimum_size = Vector2(160.0, 10.0)
 	_nitro_bar.max_value = 1.0
@@ -596,6 +596,7 @@ func _process(delta: float) -> void:
 		show_nitro = bool(ns.get("unlocked", false))
 		if show_nitro:
 			_nitro_bar.value = float(ns.get("fuel", 0.0))
+			_set_label_text(_nitro_label, "NITROUS [%s]" % InputManager.action_label("sprint"))
 	_nitro_box.visible = show_nitro
 
 func _hud_action_hint(action: String, caption: String, device: String, hold := false) -> String:

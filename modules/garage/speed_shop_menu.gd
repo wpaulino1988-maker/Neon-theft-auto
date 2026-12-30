@@ -265,7 +265,7 @@ func _refresh_permanent_upgrades() -> void:
 	for u: Dictionary in GarageModule.PERMANENT_UPGRADES:
 		var uid: String = str(u["id"])
 		var price: int = int(round(float(int(u["cost"])) * _discount_mult()))
-		var btn := _offer_row(_perm_box, str(u["name"]), str(u["desc"]))
+		var btn := _offer_row(_perm_box, str(u["name"]), str(u["desc"]).replace("[Shift]", "[%s]" % InputManager.action_label("sprint")))
 		if _garage.has_upgrade(uid):
 			btn.text = "Yours"
 			btn.disabled = true

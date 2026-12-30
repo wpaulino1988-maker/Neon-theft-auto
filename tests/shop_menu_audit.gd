@@ -50,6 +50,7 @@ func _ready() -> void:
 	get_tree().root.size = Vector2i(1600, 900)
 	await _test_names()
 	await _test_drive_lines()
+	await _test_nitro_name()
 	await _test_leaving()
 	await _test_gun_money()
 	await _test_garage_money()
@@ -118,6 +119,40 @@ func _test_drive_lines() -> void:
 		InputMap.action_add_event(id, ev)
 	menu.toggle(false)
 	menu.queue_free()
+	await _frames(1)
+
+
+## The boost button on the HUD and in the garage, as it is bound now.
+func _test_nitro_name() -> void:
+	var car := VehicleSpawner.spawn(self, "toyota_ae86", Vector3.ZERO, 0.0) as CarVehicle
+	car.freeze = true
+	var hud := CoreHUD.new()
+	add_child(hud)
+	var garage := GarageModule.new()
+	add_child(garage)
+	var shop := SpeedShopMenu.new()
+	add_child(shop)
+	await _frames(2)
+	car._nitro_unlocked = true
+	var pawn := GameSession.active_pawn
+	GameSession.set_active_pawn(car)
+	var id := InputManager.action_id("sprint")
+	var before := InputMap.action_get_events(id)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F9
+	InputMap.action_erase_events(id)
+	InputMap.action_add_event(id, key)
+	hud._process(0.3)
+	_check(hud._nitro_box.visible and "NITROUS [F9]" in _words(hud._nitro_box), "the HUD names the boost button of now")
+	shop.open_for_vehicle("speed_shop_apex", car, garage)
+	_check("Hold [F9] for" in "\n".join(_words(shop._perm_box)), "the garage names it too")
+	shop.close_menu()
+	InputMap.action_erase_events(id)
+	for ev in before:
+		InputMap.action_add_event(id, ev)
+	GameSession.set_active_pawn(pawn)
+	for n: Node in [shop, garage, hud, car]:
+		n.queue_free()
 	await _frames(1)
 
 
