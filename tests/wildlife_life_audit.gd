@@ -1,7 +1,7 @@
 extends Node3D
 ## Animals live in the game: they appear round the player on their own, birds circle and take off when he
 ## walks up, birds stay away in a storm, everybody left behind goes back to the pool, nobody stands in a
-## wall or up to the ankles in the pavement, and a pooled animal moves at its own speed.
+## wall, indoors or up to the ankles in the pavement, and a pooled animal moves at its own speed.
 ## The models are only on Will's PC, so plain nodes with a clip stand in for them.
 
 const SPECIES: Array[String] = ["wildlife_elk_animated", "wildlife_bear_animated", "wildlife_fox", "wildlife_crow",
@@ -11,6 +11,7 @@ const SPECIES: Array[String] = ["wildlife_elk_animated", "wildlife_bear_animated
 
 
 const HOUSE_M := Vector3(60.0, 0.0, 0.0) # from the player to its middle: 60 m wide, 10 m high
+const SHOP_M := Vector3(0.0, 0.0, 65.0) # a place to walk into: only its roof, 60 by 80 m, 4 m up
 const PAVING_M := Vector3(-60.0, 0.0, 0.0) # 0.2 m above the ground
 
 
@@ -76,6 +77,7 @@ func _ready() -> void:
 
 	_box(HOUSE_M, Vector3(60.0, 10.0, 300.0))
 	_box(PAVING_M, Vector3(60.0, 0.4, 300.0))
+	_box(SHOP_M + Vector3.UP * 4.0, Vector3(60.0, 0.3, 80.0))
 
 	await _wait(30.0)
 	print("MEASURE after 30 s: %d animals of %d" % [_wm._animals.size(), WildlifeManager.MAX_ACTIVE])
@@ -107,6 +109,7 @@ func _box(from_player: Vector3, size: Vector3) -> void:
 
 func _footing() -> void:
 	var walled := 0
+	var indoors := 0
 	var sunk := 0
 	var paved := 0
 	for look in 25:
@@ -114,6 +117,7 @@ func _footing() -> void:
 			var at: Vector3 = a.global_position - _pawn.global_position
 			if not a.has_meta("_air") and not a.has_meta("escape") and absf(at.z) < 149.0:
 				walled += int(absf(at.x - HOUSE_M.x) < 29.5)
+				indoors += int(absf(at.x) < 29.5 and absf(at.z - SHOP_M.z) < 39.5)
 				paved += int(absf(at.x - PAVING_M.x) < 29.5)
 				sunk += int(absf(at.x - PAVING_M.x) < 29.5 and absf(at.y - 0.2) > 0.05)
 			_wm._animals.erase(a)
@@ -121,8 +125,9 @@ func _footing() -> void:
 		await get_tree().physics_frame
 		for i in 6:
 			_wm._sync_wildlife()
-	print("MEASURE footing: %d on the paving, %d of them sunk in, %d inside the house" % [paved, sunk, walled])
+	print("MEASURE footing: %d on the paving, %d of them sunk in, %d inside the house, %d inside the shop" % [paved, sunk, walled, indoors])
 	_check(walled == 0, "%d animals stand inside a house" % walled)
+	_check(indoors == 0, "%d animals stand inside a shop" % indoors)
 	_check(paved > 10 and sunk == 0, "%d of %d animals on the paving stand in it, not on it" % [sunk, paved])
 
 

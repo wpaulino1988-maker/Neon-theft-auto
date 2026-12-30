@@ -80,6 +80,7 @@ const PING_PONG_SPECIES: Array[String] = ["wildlife_fox", "wildlife_deer"]
 ## The deer clip stretches the legs up to 5 m: these bones keep their first pose, so it stands
 ## still and only its neck, head, ears and tail move.
 const HELD_BONES := {"wildlife_deer": ["Body", "Torso", "Shoulder", "Leg"]}
+const ROOF_M := 12.0 # the warehouse's is 8.6 m up
 const BEE_RANGE := 1.6
 const BEE_SPEED := 1.3
 var _night := false
@@ -803,13 +804,17 @@ func _sync_wildlife() -> void:
 			spawned += 1
 
 
-## Height of the ground or pavement an animal can stand on here, or INF in a wall or under a floor.
+## Height of the ground or pavement an animal can stand on here, or INF in a wall, under a floor or indoors.
 func _stand_y(spot: Vector3) -> float:
 	var space := get_world_3d().direct_space_state
 	var down := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 2.0, spot - Vector3.UP * 0.5, PhysicsLayers.WORLD_SOLID)
 	var hit := space.intersect_ray(down)
 	var y: float = (hit["position"] as Vector3).y if not hit.is_empty() else spot.y
 	if y - spot.y > 0.6:
+		return INF
+	# The bank, the diner, the warehouse are open inside: a roof overhead is what tells.
+	var feet := Vector3(spot.x, y + 0.3, spot.z)
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(feet, feet + Vector3.UP * ROOF_M, PhysicsLayers.STATIC)).is_empty():
 		return INF
 	var room := PhysicsShapeQueryParameters3D.new()
 	var body := SphereShape3D.new()
