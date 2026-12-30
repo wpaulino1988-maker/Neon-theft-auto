@@ -12,7 +12,7 @@ const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd"
 const MicCaptureScript := preload("res://modules/voice_npc/mic_capture.gd")
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
 
-const EXPECTED_CHECKS := 119
+const EXPECTED_CHECKS := 123
 
 var _failures := 0
 var _checks := 0
@@ -105,6 +105,7 @@ func _ready() -> void:
 	await _audit_clerk_reply_retry(mod, pawn)
 	await _audit_bust_pause(mod, police, pawn)
 	_audit_return_visit(mod, pawn)
+	_audit_person_removed(mod, police, pawn)
 	mod.queue_free()
 	await get_tree().process_frame
 
@@ -789,3 +790,41 @@ func _audit_return_visit(mod: Node, pawn: Node3D) -> void:
 	_check(JSON.stringify(mod.serialize_state()).contains("Milo"), "module state round trip")
 	mod.deserialize_state({})
 	npc.queue_free()
+
+
+## Someone can be unloaded in the middle of a talk. A freed node compares equal to null.
+func _audit_person_removed(mod: Node, police: FakePolice, pawn: Node3D) -> void:
+	mod.enabled = true
+	mod.sidecar_ready = true
+	mod._health_poll_left = 0
+	var cop := Node3D.new()
+	cop.set_meta(&"voice_role", "cop")
+	add_child(cop)
+	cop.global_position = pawn.global_position + Vector3.RIGHT
+	mod._start_dialogue(cop)
+	_check(police.bust_paused, "test setup: the talk holds the bust off")
+	cop.free()
+	mod._observe_sound("gunshot", pawn.global_position)
+	mod._process(0.016)
+	_check(not police.bust_paused and mod._active_name == "" and mod._speaker_key == "", "a cop who is gone ends the talk and frees the bust")
+
+	var lines: Array[String] = []
+	var heard := func(_kind: String, line: String, _channel: String) -> void: lines.append(line)
+	mod.pursuit_bark_played.connect(heard)
+	var clerk := Node3D.new()
+	add_child(clerk)
+	mod._cache_req = {"speaker": clerk, "name": "Clerk", "event": "store_browse", "district": "Downtown"}
+	clerk.free()
+	mod._on_bark_completed({"line": "Too late."}, null)
+	mod.pursuit_bark_played.disconnect(heard)
+	_check(lines.size() == 1 and lines[0] != "Too late.", "a line for someone who is gone becomes a ready-made one (%s)" % str(lines))
+
+	var first := AudioStreamPlayer.new()
+	add_child(first)
+	mod.spoken.live_voice(first)
+	first.free()
+	var second := AudioStreamPlayer.new()
+	add_child(second)
+	mod.spoken.live_voice(second)
+	_check(second in mod.spoken._live, "an AI voice is still tracked after an earlier speaker was removed")
+	second.queue_free()

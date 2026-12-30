@@ -406,7 +406,7 @@ func _deactivate_voice() -> void:
 func _end_voice_session(outcome: String) -> void:
 	_bridge.cancel_turn()
 	_voice_input.reset(self)
-	if _active_npc != null:
+	if _is_talking():
 		_end_dialogue(outcome)
 	_set_police_bust_paused(false)
 
@@ -489,7 +489,7 @@ func _process(delta: float) -> void:
 			_bridge.check_health()
 	_voice_input.update_mic_meter(self)
 
-	if _active_npc != null:
+	if _is_talking():
 		if not _same_person() or _distance_to_player(_active_npc) > TALK_RANGE_M + 3.0:
 			_stop_npc_voice(_active_npc)
 			_end_dialogue("walked_away")
@@ -861,6 +861,13 @@ func _observe_sound(kind: String, pos: Vector3) -> void:
 
 func _social_context(key: String, role: String, broadcast := false) -> Dictionary:
 	return VoiceSocialHelper.social_context(self, key, role, broadcast)
+
+## Also true when the person was removed mid-talk: a freed node compares equal to null, and the
+## conversation, its card and the held-off bust must still end.
+func _is_talking() -> bool:
+	if not is_instance_valid(_active_npc):
+		_active_npc = null
+	return _active_npc != null or not _speaker_key.is_empty()
 
 func _same_person() -> bool:
 	return is_instance_valid(_active_npc) and _active_npc.is_visible_in_tree() and _person_key(_active_npc) == _speaker_key

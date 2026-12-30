@@ -120,7 +120,7 @@ func stop_all() -> void:
 
 func live_voice(player: Node) -> void:
 	stop_all()
-	_live = _live.filter(func(p: Node) -> bool: return is_instance_valid(p) and p.get("playing"))
+	_live = _live.filter(func(p: Variant) -> bool: return is_instance_valid(p) and p.get("playing"))
 	if not player in _live:
 		_live.append(player)
 

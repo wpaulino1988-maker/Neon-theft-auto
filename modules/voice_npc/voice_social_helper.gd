@@ -77,8 +77,8 @@ static func observe_sound(mod: Node, kind: String, pos: Vector3, talk_range_m: f
 		"explosion": sound = "A nearby explosion"
 		"vehicular_assault", "vehicular_manslaughter": sound = "A nearby impact"
 		_: return
-	var active_npc: Node3D = mod.get("_active_npc") as Node3D
-	var listener := active_npc if is_instance_valid(active_npc) else find_nearest_talkable(mod, talk_range_m)
+	var active_npc: Variant = mod.get("_active_npc")
+	var listener := active_npc as Node3D if is_instance_valid(active_npc) else find_nearest_talkable(mod, talk_range_m)
 	if not is_instance_valid(listener) or not listener.is_visible_in_tree():
 		return
 	var radius := 65.0 if kind == "explosion" else (38.0 if kind == "gunshot" else 15.0)

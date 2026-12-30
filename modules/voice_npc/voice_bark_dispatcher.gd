@@ -65,7 +65,7 @@ static func on_bark_completed(mod: VoiceNpcModule, data: Dictionary, stream: Aud
 		finish_radio_bark(mod, req, str(data.get("line", "")).strip_edges(), stream)
 		return
 	var speaker_var: Variant = req.get("speaker", null)
-	var speaker: Node3D = speaker_var as Node3D if (speaker_var is Node3D and is_instance_valid(speaker_var)) else null
+	var speaker: Node3D = speaker_var as Node3D if is_instance_valid(speaker_var) else null
 	var speaker_name: String = str(req.get("name", "Staff"))
 	var event_kind: String = str(req.get("event", ""))
 	var district: String = str(req.get("district", "Downtown"))
