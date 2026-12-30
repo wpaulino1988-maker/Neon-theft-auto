@@ -1,0 +1,80 @@
+extends Node3D
+## Things end when their moment does: nothing is paid early, and nothing flies, burns or counts on
+## behind a menu, after a death or in the next game.
+
+const APPROACHES := 48
+
+var _checks := 0
+var _failures := 0
+var _player: PlayerController = null
+var _crimes := 0
+
+
+func _check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if not cond:
+		_failures += 1
+		push_error("Assertion failed: " + msg)
+
+
+func _steps(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _ready() -> void:
+	var was := [GameSession.started, GameSession.cash, SettingsManager.module_combat, SettingsManager.module_flight_suit]
+	GameSession.started = true
+	SettingsManager.module_combat = true
+	SettingsManager.module_flight_suit = true
+	add_child(Build.static_box_body(Vector3(600.0, 1.0, 600.0), Vector3(0.0, -0.5, 0.0), PhysicsLayers.STATIC))
+	var cam := Camera3D.new()
+	cam.position = Vector3(0.0, 2.0, 5.0)
+	add_child(cam)
+	cam.make_current()
+	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
+	add_child(_player)
+	_player.global_position = Vector3(0.0, 0.1, 0.0)
+	GameSession.player = _player
+	GameSession.set_active_pawn(_player)
+	GameSession.crime_committed.connect(func(_t: StringName, _p: Vector3, _s: int) -> void: _crimes += 1)
+	await _steps(5)
+	await _audit_delivery()
+	GameSession.paused = false
+	GameSession.started = was[0]
+	GameSession.cash = was[1]
+	SettingsManager.module_combat = was[2]
+	SettingsManager.module_flight_suit = was[3]
+	print("PASS loose_ends_audit: %d checks" % _checks if _failures == 0 else "FAIL loose_ends_audit: %d of %d" % [_failures, _checks])
+	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+
+
+## Walks up to the pickup from every side of a tick. It starts the delivery and no more.
+func _audit_delivery() -> void:
+	var jobs := JobDirector.new()
+	add_child(jobs)
+	await _steps(3)
+	_player.set_physics_process(false)
+	var paid_at_pickup := 0
+	var never := 0
+	for i in APPROACHES:
+		jobs.active_job = jobs._routes[0]
+		jobs.state = JobDirector.JobState.IDLE
+		_player.global_position = Vector3(200.0, 0.1, 200.0)
+		jobs._beacon.call("configure", Vector3(0.0, 0.0, 0.0), JobDirector.COLOR_PICKUP, true)
+		await _steps(4)
+		_player.global_position = Vector3(8.0 + i * 0.013, 0.1, 0.0)
+		for t in 60:
+			_player.global_position.x -= 5.0 / 60.0
+			await get_tree().physics_frame
+			if jobs.state != JobDirector.JobState.IDLE:
+				break
+		await _steps(4)
+		never += int(jobs.state == JobDirector.JobState.IDLE)
+		paid_at_pickup += int(jobs.state == JobDirector.JobState.COOLDOWN)
+		jobs.fail_active_job()
+	_check(never == 0, "%d of %d walks into the pickup started nothing" % [never, APPROACHES])
+	_check(paid_at_pickup == 0, "%d of %d deliveries were paid at the pickup" % [paid_at_pickup, APPROACHES])
+	_player.set_physics_process(true)
+	jobs.queue_free()
+	await _steps(2)

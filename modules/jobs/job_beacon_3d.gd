@@ -7,6 +7,9 @@ signal player_entered_beacon(body: Node3D)
 
 const BEAM_HEIGHT := 60.0
 const TRIGGER_RADIUS := 6.5
+## Physics tells of a touch a tick late. The beacon may have moved on to the drop-off by then, and the
+## touch at the pickup must not end the delivery there and pay for it.
+const LATE_TOUCH_M := 60.0
 
 var _beam_mesh: MeshInstance3D = null
 var _ring_mesh: MeshInstance3D = null
@@ -137,6 +140,8 @@ func _process(delta: float) -> void:
 
 func _on_body_entered(body: Node3D) -> void:
 	if not visible or not is_instance_valid(body):
+		return
+	if body.global_position.distance_to(global_position) > LATE_TOUCH_M:
 		return
 	if body == GameSession.active_pawn or body == GameSession.player:
 		player_entered_beacon.emit(body)
