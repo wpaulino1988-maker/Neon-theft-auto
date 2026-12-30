@@ -10,7 +10,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 11
+const EXPECTED_CHECKS := 13
 
 var _failures := 0
 var _checks := 0
@@ -108,6 +108,9 @@ func _flat_part() -> void:
 	var passed := a.global_position.x > b.global_position.x
 	_check(passed and closest > 0.75, "two walkers pass each other with room to spare (passed %s, closest %.2f m)" % [passed, closest])
 	_clear()
+
+	await _pass_near_player()
+	await _round_a_car()
 
 	# A wall in the way: a new target within 6 s.
 	var wall := StaticBody3D.new()
@@ -319,6 +322,48 @@ func _check_interrupted_crossing(node: RoadGraph.RoadNode) -> void:
 		"a frightened walker who has left the crossing waits for a new route (old route crossed road %s, asphalt sample %s)"
 		% [unsafe_old_route, watch["on_road"]])
 	_clear()
+
+
+## The same head-on walk where the player sees it: there the recorded steps (PedSteps) move people.
+func _pass_near_player() -> void:
+	_far.global_position = Vector3(0.0, 1.0, 12.0)
+	var a := _ped(Vector3(-6.0, 1.05, 0.0), 1)
+	var b := _ped(Vector3(6.0, 1.05, 0.15), 2)
+	a._target = Vector3(8.0, 1.05, 0.0)
+	b._target = Vector3(-8.0, 1.05, 0.15)
+	a._retarget_wait = 99.0
+	b._retarget_wait = 99.0
+	var st := {"closest": INF, "played": 0}
+	await _run(9.0, func() -> void:
+		var d := Vector2(a.global_position.x - b.global_position.x, a.global_position.z - b.global_position.z).length()
+		st["closest"] = minf(float(st["closest"]), d)
+		st["played"] = maxi(int(st["played"]), a.steps.played + b.steps.played))
+	var passed := a.global_position.x > b.global_position.x
+	_check(passed and float(st["closest"]) > 0.75 and int(st["played"]) > 0,
+		"two walkers near the player pass each other with room to spare (passed %s, closest %.2f m, recorded moves %d)" % [passed, st["closest"], st["played"]])
+	_clear()
+	_far.global_position = Vector3(250.0, 1.0, 250.0)
+
+
+## A parked car in the way, seen by the player: round it, not through it (walkers don't collide with cars).
+func _round_a_car() -> void:
+	_far.global_position = Vector3(0.0, 1.0, 32.0)
+	var p := _ped(Vector3(-8.0, 1.05, 20.0), 1)
+	p._target = Vector3(10.0, 1.05, 20.0)
+	p._retarget_wait = 99.0
+	var car := Node3D.new() # what steers him is the list of vehicles, not a body
+	add_child(car)
+	car.global_position = Vector3(0.0, 1.0, 20.5)
+	WorldRegistry.active_vehicles.append(car)
+	var st := {"inside": false}
+	await _run(13.0, func() -> void:
+		var at := car.to_local(p.global_position)
+		st["inside"] = bool(st["inside"]) or absf(at.x) < 0.95 and absf(at.z) < 2.2)
+	_check(p.global_position.x > 5.0 and not bool(st["inside"]), "a walker near the player goes round a parked car (through it %s, got to x %.1f)" % [st["inside"], p.global_position.x])
+	WorldRegistry.active_vehicles.erase(car)
+	car.free()
+	_clear()
+	_far.global_position = Vector3(250.0, 1.0, 250.0)
 
 
 func _world_part() -> void:

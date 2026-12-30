@@ -7,6 +7,7 @@ extends RefCounted
 
 const AVOID_INTERVAL_S := 0.1
 const TURN_RATE := 8.0
+const BEND_MAX := 1.2 # radians off his way that a push may bend the recorded walk
 const GRAVITY := 18.0
 const FAR_FLOOR_MIN_Y := 0.7
 const HOLD_POSE_RATE := 2.4 # radians a second through a standing loop (lean, talk)
@@ -31,10 +32,8 @@ static func step_near(a: PedestrianAgent, dir_in: Vector3, spd_in: float, delta:
 	var dir := dir_in
 	var spd := spd_in
 	var far := a.global_position.distance_to(GameSession.active_pawn.global_position) if is_instance_valid(GameSession.active_pawn) else 0.0
-	if a.steps.run(a, dir, spd, far, delta):
-		dir = a.steps.dir
-		spd = a.steps.speed
-	elif dir.length_squared() > 0.01:
+	if dir.length_squared() > 0.01:
+		# Before the recorded steps: near the player people walked straight into each other.
 		dir = dir.normalized()
 		a._avoid_accum += delta
 		if a._avoid_accum >= AVOID_INTERVAL_S:
@@ -45,13 +44,19 @@ static func step_near(a: PedestrianAgent, dir_in: Vector3, spd_in: float, delta:
 				# Calm civilians keep to the pavement: a dodge may not step off it,
 				# but one already off the pavement may still walk round the car,
 				# as long as the dodge doesn't put them on the road.
-				var probe := a.global_position + (dir + a._cached_avoid_vec).normalized() * 0.65
-				a._avoid_steer_ok = a.on_crossing() or WorldRegistry.is_paved_walk_spot(probe) or (
+				var probe := a.global_position + _steered(a, dir) * 0.65
+				# The recorded walk bends round gradually: it needs more room to the kerb.
+				var room := 0.6 if a.steps.clip != &"" else 0.0
+				a._avoid_steer_ok = a.on_crossing() or (WorldRegistry.is_paved_walk_spot(probe) and not WorldRegistry.is_point_on_road(probe, room)) or (
 						not WorldRegistry.is_paved_walk_spot(a.global_position) and not WorldRegistry.is_point_on_road(probe, 0.0))
 		if a._cached_avoid_vec.length_squared() > 0.001:
-			var steered := (dir + a._cached_avoid_vec).normalized()
+			var steered := _steered(a, dir)
 			if not a.is_civilian or a._flee_timer > 0.0 or a._dodge_timer > 0.0 or a._avoid_steer_ok:
 				dir = steered
+	if a.steps.run(a, dir, spd, far, delta):
+		dir = a.steps.dir
+		spd = a.steps.speed
+	elif dir.length_squared() > 0.01:
 		a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_RATE * delta))
 
 	# Fleeing and avoidance bypass walk_floor. Stop those steps at the perimeter
@@ -71,6 +76,17 @@ static func step_near(a: PedestrianAgent, dir_in: Vector3, spd_in: float, delta:
 	_animate(a, delta)
 	if a._dog != null and a._dog.visible:
 		a._dog.follow(a, a.velocity.length_squared() > 0.09, delta)
+
+
+## dir with the push of people and parked cars in it. The recorded steps answer a goal behind the
+## walker with a stop and a turn (PedSteps.TURN_BACK), so there a push only bends the way.
+static func _steered(a: PedestrianAgent, dir: Vector3) -> Vector3:
+	var to := (dir + a._cached_avoid_vec).normalized()
+	if a.steps.clip != &"":
+		var off := angle_difference(atan2(dir.x, dir.z), atan2(to.x, to.z))
+		if absf(off) > BEND_MAX:
+			return dir.rotated(Vector3.UP, BEND_MAX * signf(off))
+	return to
 
 
 ## On a crossing the walker follows the ground by ray, so kerbs up and down do not stop it
