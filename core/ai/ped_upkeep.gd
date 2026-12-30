@@ -179,15 +179,17 @@ static func crosswalk_blocked(p: PedestrianAgent) -> bool:
 	return false
 
 
-## Storm: walkers with a shelter within reach go and stand under it for a while.
+## Storm: walkers with a shelter within reach on their side of the street go and stand under it for a while.
 static func shelter_activity(p: PedestrianAgent) -> PedActivity:
 	var spots := PedPoi.spots_near(&"bus_shelter", p.global_position, SHELTER_SEARCH_M)
 	if spots.is_empty():
 		return null
 	spots.sort_custom(func(x: Array, y: Array) -> bool:
 		return (x[0] as Vector3).distance_squared_to(p.global_position) < (y[0] as Vector3).distance_squared_to(p.global_position))
-	var s: Array = spots[0]
-	return PedActivity.make(&"shelter", s[0] as Vector3, s[1] as Vector3, SHELTER_DWELL_S)
+	for s: Array in spots:
+		if not PedestrianManager._crosses_road(p.global_position, s[0] as Vector3):
+			return PedActivity.make(&"shelter", s[0] as Vector3, s[1] as Vector3, SHELTER_DWELL_S)
+	return null
 
 
 ## Umbrella in the rain for about half the walkers, when the PC has the model.

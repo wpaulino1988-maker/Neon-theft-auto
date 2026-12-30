@@ -10,7 +10,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 18
+const EXPECTED_CHECKS := 19
 
 var _failures := 0
 var _checks := 0
@@ -433,6 +433,7 @@ func _world_part() -> void:
 
 	await _check_downtown_sidestep(graph)
 	await _off_the_road_edge(graph)
+	_shelter_this_side(graph)
 	await _leave_the_wall(graph)
 	await _local_goes_on(graph)
 
@@ -543,6 +544,20 @@ func _off_the_road_edge(graph: RoadGraph) -> void:
 			left += 1
 		_clear()
 	_check(left == 3, "a walker who ended up in the road without a goal gets off it within 8 s (%d of 3)" % left)
+
+
+## In a storm nobody runs through the traffic to a shelter across the street.
+func _shelter_this_side(graph: RoadGraph) -> void:
+	var site := _find_sidestep_kerb(graph)
+	if site.is_empty():
+		_check(false, "a clear Downtown kerb site for the shelter")
+		return
+	var over := site[0] + site[1].cross(Vector3.UP) * 18.0
+	PedPoi.register_world_spot(&"bus_shelter", over, site[1])
+	var walker := _ped(site[0], 60)
+	var act := PedUpkeep.shelter_activity(walker)
+	_check(PedestrianManager._crosses_road(site[0], over) and (act == null or not PedestrianManager._crosses_road(site[0], act.spot)), "a shelter across the street sends nobody over the road")
+	_clear()
 
 
 ## A walker whose shoulder touches a wall can still choose a way along it, never through it.
