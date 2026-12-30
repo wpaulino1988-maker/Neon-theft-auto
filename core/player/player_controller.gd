@@ -111,6 +111,9 @@ func _ready() -> void:
 		add_child(_visual_root)
 
 	_human_rig = Human.build_model(PLAYER_MODEL)
+	if _human_rig == null:
+		push_error("Kit's model is missing or unreadable (assets/characters/story). A plain body stands in.")
+		_human_rig = Human.build_model(Human.DEFAULT_KIND)
 	_visual_root.add_child(_human_rig)
 	Human.animate(_human_rig, 0.0, false, 0.7, 0.49, true)
 	if _gait.setup(_human_rig):
