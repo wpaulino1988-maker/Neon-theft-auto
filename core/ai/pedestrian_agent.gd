@@ -771,6 +771,13 @@ func _back_to_pavement() -> bool:
 	return true
 
 
+## Far from home the rest of the street is out of his range, and he would stand at its edge for good:
+## with nowhere to go from here, home is here from now on.
+func _settle_here() -> void:
+	if is_civilian and role != &"airfield_military" and Vector2(global_position.x - _home.x, global_position.z - _home.z).length() > MAX_WANDER_FROM_HOME_M * 0.5:
+		_home = global_position
+
+
 ## Direction and speed for this tick, written to _m_dir and _m_spd (no allocation).
 ## Both LOD tiers call it; near-only states (dodging, filming, crosswalk waits) are
 ## skipped at the far tier. Returns false when the walker should not move this tick.
@@ -872,8 +879,8 @@ func _decide_motion(dt: float, near: bool) -> bool:
 				_retarget_wait = 1.5 if _target.distance_squared_to(global_position) < 4.0 else 0.0
 				if _retarget_wait > 0.0 and _walk_trip == null:
 					# Out in the road every way counts as crossing it, and he would stay there.
-					if not _back_to_kerb():
-						_back_to_pavement()
+					if not _back_to_kerb() and not _back_to_pavement():
+						_settle_here()
 			return near
 		elif near:
 			_check_crosswalk_ahead(dt)
