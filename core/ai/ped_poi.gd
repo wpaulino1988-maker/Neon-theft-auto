@@ -18,6 +18,7 @@ const TRACKED := {
 static var _world_spots := {}  # StringName -> Array[[pos: Vector3, front: Vector3]]
 static var _claims := {}       # String (poi_key) -> Array[int] (agent_ids, 0 = occupant)
 static var _agent_claim := {}  # int (agent_id) -> String (poi_key)
+static var _agent_slot := {}   # int (agent_id) -> int, the place he stands on: 0 at the machine
 
 
 static func is_tracked(asset_name: String) -> bool:
@@ -46,6 +47,7 @@ static func clear_world_spots() -> void:
 static func clear_claims() -> void:
 	_claims.clear()
 	_agent_claim.clear()
+	_agent_slot.clear()
 
 
 ## Claims a single-occupant spot plus up to max_queue waiting ranks behind it (-front * QUEUE_STEP_M).
@@ -59,12 +61,18 @@ static func claim_slot(poi_kind: StringName, spot_pos: Vector3, front: Vector3, 
 		if not is_instance_id_valid(oid):
 			list.remove_at(i)
 			_agent_claim.erase(oid)
+			_agent_slot.erase(oid)
 	var cap := 1 + maxi(0, max_queue)
 	if list.size() >= cap:
 		_claims[key] = list
 		return {"ok": false, "slot": -1, "pos": spot_pos}
-	var slot := list.size()
+	# The first free place: those who came earlier may have gone.
+	var taken := list.map(func(id: int) -> int: return int(_agent_slot.get(id, 0)))
+	var slot := 0
+	while taken.has(slot):
+		slot += 1
 	list.append(agent_id)
+	_agent_slot[agent_id] = slot
 	_claims[key] = list
 	_agent_claim[agent_id] = key
 	var f := Vector3(front.x, 0.0, front.z)
@@ -77,6 +85,7 @@ static func release_slot(agent_id: int) -> void:
 		return
 	var key := str(_agent_claim[agent_id])
 	_agent_claim.erase(agent_id)
+	_agent_slot.erase(agent_id)
 	if not _claims.has(key):
 		return
 	var list: Array = _claims[key]
