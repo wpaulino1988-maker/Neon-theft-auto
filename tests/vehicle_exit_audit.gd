@@ -3,7 +3,7 @@ extends Node3D
 ## next to the vehicle, never inside a wall and never off the edge of a pier or deck over a
 ## drop. The vehicle's own exit side is kept when it is safe. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 21
+const EXPECTED_CHECKS := 22
 const DECK_EDGE_X := 20.0
 
 var _failures := 0
