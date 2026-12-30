@@ -127,6 +127,13 @@ func _ready() -> void:
 	_check(bike.driver == null and not player.is_in_vehicle and bike._rider_modifier == null,
 		"dismount detaches player and SkeletonModifier3D cleanly")
 
+	# A garage has no parts for it: rims, paint and engine stages took the money and changed nothing,
+	# and saved as personal ride it came back as a sports car.
+	player.global_position = bike.global_position + Vector3.RIGHT * 2.0
+	var garage := GarageModule.new()
+	_check(garage._find_tunable_vehicle(player) == null, "a garage offers to tune the bicycle")
+	garage.free()
+
 	player.queue_free()
 	bike.queue_free()
 	ground.queue_free()

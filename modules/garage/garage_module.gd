@@ -106,10 +106,14 @@ func open_shop(shop_id: String, actor: Node3D) -> void:
 	if _menu != null:
 		_menu.open_for_vehicle(shop_id, target_veh, self)
 
+## A pedal bicycle has no parts: every change took the money and did nothing to it.
+static func _is_tunable(v: Node3D) -> bool:
+	return v is CarVehicle or (v is BikeVehicle and not v is PedalBicycle)
+
 func _find_tunable_vehicle(actor: Node3D) -> Node3D:
 	if actor is PlayerController and (actor as PlayerController).is_in_vehicle:
 		var cv: Node3D = (actor as PlayerController).current_vehicle
-		if cv is CarVehicle or cv is BikeVehicle:
+		if _is_tunable(cv):
 			return cv
 	var origin: Vector3 = actor.global_position if actor != null else Vector3.ZERO
 	var best: Node3D = null
@@ -117,7 +121,7 @@ func _find_tunable_vehicle(actor: Node3D) -> Node3D:
 	for v: Node3D in WorldRegistry.active_vehicles:
 		if not is_instance_valid(v):
 			continue
-		if not (v is CarVehicle or v is BikeVehicle):
+		if not _is_tunable(v):
 			continue
 		var d := origin.distance_to(v.global_position)
 		if d < best_d:
