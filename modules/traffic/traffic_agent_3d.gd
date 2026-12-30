@@ -21,7 +21,8 @@ const TURN_BACK_CLEAR_AHEAD_M := 24.0
 var _turning_back := false
 var _turn_back_retry_t := 0.0
 var _turn_back_from: int = 0 # instance id of the obstacle being turned away from
-const RECYCLE_HIDDEN_DIST_SQ := 70.0 * 70.0
+const RECYCLE_NEAR_M := 70.0
+const RECYCLE_FAR_M := 180.0
 
 var ray_phase_offset: float = 0.0
 var junctions_crossed: int = 0
@@ -371,7 +372,7 @@ func _physics_process(delta: float) -> void:
 			_flash_timer = 0.72
 			AudioManager.play_vehicle_call(self, "horn", _rng.randf_range(0.9, 1.1))
 		# Give up and recycle only when nobody can see it vanish.
-		if _blocked_t > 6.5 and _is_out_of_sight():
+		if _blocked_t > 6.5 and int(_blocked_t * 2.0) != int((_blocked_t - dt) * 2.0) and _is_out_of_sight():
 			_recycle_or_free()
 			return
 		if _blocked_t > TURN_BACK_AFTER_SEC and not by_player and not _in_junction:
@@ -478,7 +479,12 @@ func _is_out_of_sight() -> bool:
 	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
 	if cam == null:
 		return true
-	return cam.global_position.distance_squared_to(global_position) > RECYCLE_HIDDEN_DIST_SQ or not cam.is_position_in_frustum(global_position)
+	if not cam.is_position_in_frustum(global_position):
+		return true
+	var d2 := cam.global_position.distance_squared_to(global_position)
+	if d2 < RECYCLE_NEAR_M * RECYCLE_NEAR_M:
+		return false
+	return d2 > RECYCLE_FAR_M * RECYCLE_FAR_M or not TrafficDirector.clear_view(cam, global_position)
 
 func _advance_end_of_polyline() -> bool:
 	if _graph != null:

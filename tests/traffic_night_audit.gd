@@ -5,7 +5,7 @@ extends Node3D
 ## traffic off still clears every car at once. Failures print
 ## "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 24
+const EXPECTED_CHECKS := 27
 
 var _failures := 0
 var _checks := 0
@@ -65,6 +65,7 @@ func _ready() -> void:
 	_check(director._active.is_empty(), "turning traffic off clears every car at once, in view or not")
 
 	director.free()
+	await _check_nobody_sees_it(cam)
 	_check_levels()
 	await _check_standing_cars_rest()
 	_check_slider_goes_up_once()
@@ -72,6 +73,49 @@ func _ready() -> void:
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS traffic_night_audit: %d checks" % _checks if _failures == 0 else "FAIL traffic_night_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## On a clear road cars come far off or out of view, and one that gives up waiting leaves the same way.
+func _check_nobody_sees_it(cam: Camera3D) -> void:
+	var lanes_were := WorldRegistry.road_lanes
+	var road := PackedVector3Array()
+	for i in 24:
+		road.append(Vector3(0.0, 0.0, 10.0 * i))
+	WorldRegistry.road_lanes = [{"id": "straight", "points": road, "closed": false, "speed_limit": 12.0, "width": 7.0}] as Array[Dictionary]
+	var director := TrafficDirector.new()
+	director.pool_size = 6
+	add_child(director)
+	director.set_process(false)
+	var nearest := INF
+	var came := 0
+	for i in 40:
+		director._refill_ring()
+		for car in director._active.duplicate():
+			came += 1
+			nearest = minf(nearest, (car as Node3D).global_position.distance_to(cam.global_position))
+			director._active.erase(car)
+			director._pool.release(car)
+	_check(came > 0 and nearest >= 175.0, "%d cars came onto the open road ahead, the nearest %.0f m off" % [came, nearest])
+	WorldRegistry.road_lanes = lanes_were
+
+	var car := director._pool.acquire() as TrafficAgent3D
+	car.set_physics_process(false)
+	car.global_position = Vector3(0.0, 0.0, 100.0)
+	await get_tree().physics_frame
+	_check(not car._is_out_of_sight(), "a car 100 m down the open road is in sight")
+	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysicsLayers.STATIC
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(40.0, 20.0, 1.0)
+	wall.add_child(shape)
+	add_child(wall)
+	wall.global_position = Vector3(0.0, 0.0, 60.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(car._is_out_of_sight(), "behind a house it isn't")
+	wall.free()
+	director.free()
 
 
 ## Each graphics level has its own number of cars, and the street follows when the level is changed

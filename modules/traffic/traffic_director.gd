@@ -38,6 +38,8 @@ const MIN_HEAVY_ROAD_WIDTH := 13.0
 @export var min_spawn_dist: float = 75.0
 @export var max_active_dist: float = 240.0
 @export var frustum_safe_dist: float = 90.0
+## On a clear road cars come only into the last stretch of the ring, too small to be noticed.
+@export var open_road_band: float = 45.0
 @export var min_lane_clearance: float = 18.0
 @export var max_volumetric_spotlights: int = 5
 @export var light_lod_interval: float = 0.25
@@ -433,6 +435,12 @@ func _step_ring_recycle() -> void:
 	_refill_ring()
 	_undress_spares()
 
+## No house or hill between the camera and a car standing at `at`.
+static func clear_view(cam: Camera3D, at: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, at + Vector3.UP, PhysicsLayers.WORLD_SOLID)
+	return cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
 ## Prefer dormant drivers on nearby lanes when the normal spawn checks permit it.
 func _returning_spawns(entries: Array[Dictionary], focus: Vector3, min_d2: float, max_d2: float) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -497,6 +505,7 @@ func _refill_ring() -> void:
 	var min_d2 := min_spawn_dist * min_spawn_dist
 	var spawn_max_d2 := (max_active_dist - 15.0) * (max_active_dist - 15.0)
 	var frustum_d2 := frustum_safe_dist * frustum_safe_dist
+	var open_d2 := (max_active_dist - 15.0 - open_road_band) * (max_active_dist - 15.0 - open_road_band)
 	var clear_d2 := min_lane_clearance * min_lane_clearance
 
 	var returning := _returning_spawns(graph_spawns, focus_pos, min_d2, spawn_max_d2)
@@ -524,6 +533,9 @@ func _refill_ring() -> void:
 
 		# Never pop in visibly inside camera frustum within 90m
 		if cam != null and d2 < frustum_d2 and cam.is_position_in_frustum(sp):
+			continue
+
+		if cam != null and d2 < open_d2 and cam.is_position_in_frustum(sp) and TrafficDirector.clear_view(cam, sp):
 			continue
 
 		# Bias spawns ahead of travel direction
