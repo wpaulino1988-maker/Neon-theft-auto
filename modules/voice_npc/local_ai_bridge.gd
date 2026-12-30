@@ -176,6 +176,7 @@ func _on_bark_completed(result_code: int, response_code: int, _headers: PackedSt
 	if result_code != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
 		bark_failed.emit("Bark sidecar error (http=%d, res=%d)" % [response_code, result_code])
 		return
+	_bark_busy = true # until delivered, or a new request would be answered with this line
 	_decode_async(body, true)
 
 func _decode_async(body: PackedByteArray, is_bark: bool) -> void:
@@ -194,6 +195,7 @@ func _deliver(is_bark: bool, ok: bool, data: Dictionary, stream: AudioStreamWAV,
 			return
 		_busy = false
 	if is_bark:
+		_bark_busy = false
 		if ok:
 			bark_completed.emit(data, stream)
 		else:

@@ -12,7 +12,7 @@ const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd"
 const MicCaptureScript := preload("res://modules/voice_npc/mic_capture.gd")
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
 
-const EXPECTED_CHECKS := 123
+const EXPECTED_CHECKS := 127
 
 var _failures := 0
 var _checks := 0
@@ -106,6 +106,7 @@ func _ready() -> void:
 	await _audit_bust_pause(mod, police, pawn)
 	_audit_return_visit(mod, pawn)
 	_audit_person_removed(mod, police, pawn)
+	await _audit_dropped_recording(mod, pawn)
 	mod.queue_free()
 	await get_tree().process_frame
 
@@ -828,3 +829,41 @@ func _audit_person_removed(mod: Node, police: FakePolice, pawn: Node3D) -> void:
 	mod.spoken.live_voice(second)
 	_check(second in mod.spoken._live, "an AI voice is still tracked after an earlier speaker was removed")
 	second.queue_free()
+
+
+## A menu or an unplugged pad drops the recording, never a radio call that was already sent.
+func _audit_dropped_recording(mod: Node, pawn: Node3D) -> void:
+	var bridge: LocalAIBridge = mod._bridge
+	bridge._on_bark_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), '{"line":"Hey"}'.to_utf8_buffer())
+	_check(bridge.is_bark_busy(), "no new line is asked for while the last one is being decoded")
+	var until := Time.get_ticks_msec() + 5000 # real time: the decoder is a thread and test frames are quick
+	while bridge.is_bark_busy() and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	_check(not bridge.is_bark_busy(), "the line decoder is free again after delivery")
+
+	var hud := VoiceHud.new()
+	hud.force_build_for_test = true
+	mod.add_child(hud)
+	mod._hud = hud
+	await get_tree().process_frame
+	var npc := Node3D.new()
+	add_child(npc)
+	npc.global_position = pawn.global_position + Vector3.RIGHT
+	npc.set_meta(&"voice_role", "mechanic")
+	mod._start_dialogue(npc)
+	mod._voice_input.talking_held = true
+	hud.show_dialogue("Mechanic", 3, 3, "Listening...", true)
+	GameSession.open_modal("voice_audit")
+	mod._voice_input.suspend_for_menu(mod)
+	GameSession.close_modal("voice_audit")
+	_check(not hud._subtitle_label.text.begins_with("Listening") and not hud._mic_bar.visible, "the card stops saying Listening when a menu closes the microphone")
+	mod._end_dialogue("timeout")
+	mod._radio_call_active = true
+	mod._voice_input._voice_pad_device = 3
+	mod._voice_input.cancel_disconnected_pad(mod, 3)
+	_check(mod._radio_call_active, "losing the pad keeps a radio call that waits for its reply")
+	mod._radio_call_active = false
+	mod._hud = null
+	hud.queue_free()
+	npc.queue_free()
+	await get_tree().process_frame

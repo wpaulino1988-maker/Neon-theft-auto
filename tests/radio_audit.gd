@@ -239,9 +239,8 @@ func _audit_repeat_call(mod: Node, radio: VehicleRadioModule, bridge: LocalAIBri
 		pcm[0] = turn + 1
 		var payload := {"reply": "DJ turn %d" % turn, "wav_base64": Marshalls.raw_to_base64(wav._wrap_wav_header(pcm, 16000, 1, 16))}
 		bridge._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(payload).to_utf8_buffer())
-		for frame in 60:
-			if not bridge.is_busy():
-				break
+		var until := Time.get_ticks_msec() + 5000 # real time: the decoder is a thread and test frames are quick
+		while bridge.is_busy() and Time.get_ticks_msec() < until:
 			await get_tree().process_frame
 		var stream := radio._dj_player.stream as AudioStreamWAV
 		_check(not bridge.is_busy() and not mod._radio_call_active and stream != null and stream != previous and stream.data[0] == turn + 1,

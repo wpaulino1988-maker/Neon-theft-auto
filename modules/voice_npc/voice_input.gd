@@ -129,6 +129,7 @@ func suspend_for_menu(mod: VoiceNpcModule) -> bool:
 		talking_held = false
 		var _discard: PackedByteArray = mod._mic.stop_and_encode_wav()
 		mod._radio_call_active = false
+		_show_hold_to_speak(mod)
 	_ptt_down = false
 	_require_release = InputManager.is_held("voice_talk")
 	_shared_pad.cancel()
@@ -178,7 +179,14 @@ func _discard_ptt(mod: VoiceNpcModule) -> void:
 	if talking_held:
 		talking_held = false
 		var _discard: PackedByteArray = mod._mic.stop_and_encode_wav()
-	mod._radio_call_active = false
+		mod._radio_call_active = false # a call already sent keeps waiting for its reply
+		_show_hold_to_speak(mod)
+
+
+## The recording was dropped: the card must not go on saying "Listening".
+static func _show_hold_to_speak(mod: VoiceNpcModule) -> void:
+	if mod._hud != null and mod._active_npc != null:
+		mod._hud.show_dialogue(mod._active_name, mod._patience, mod._max_patience, "Hold %s to speak..." % InputManager.prompt_badge("voice_talk"), false)
 
 
 func _begin_ptt(mod: VoiceNpcModule) -> void:
@@ -226,8 +234,7 @@ func _finish_ptt(mod: VoiceNpcModule) -> void:
 	if wav_bytes.size() <= 44:
 		mod._radio_call_active = false
 		GameSession.notify("No microphone audio received. Check your input device and hold %s while speaking." % InputManager.prompt_badge("voice_talk"), 3.5, "warn")
-		if mod._hud != null and mod._active_npc != null:
-			mod._hud.show_dialogue(mod._active_name, mod._patience, mod._max_patience, "Hold %s to speak..." % InputManager.prompt_badge("voice_talk"), false)
+		_show_hold_to_speak(mod)
 		return
 	if mod._radio_call_active:
 		mod._send_radio_call_to_sidecar("", Marshalls.raw_to_base64(wav_bytes))
