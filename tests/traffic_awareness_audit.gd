@@ -5,7 +5,7 @@ extends Node3D
 ## abandoned one, and eases off when the player's plane passes low (not high, far or taxiing).
 
 const TrafficAgentScript := preload("res://modules/traffic/traffic_agent_3d.gd")
-const EXPECTED_CHECKS := 16
+const EXPECTED_CHECKS := 18
 const TIME_SCALE := 4.0
 const REAR_Z := 17.75 # where the rear end of whatever is in the way sits
 
@@ -128,6 +128,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 
 	await _audit_bikes()
+	await _audit_low_car()
 	await _audit_flyover()
 
 	Engine.time_scale = 1.0
@@ -196,6 +197,22 @@ func _audit_bikes() -> void:
 	_check(car.bike_ahead == null and car._flyover_t == 0.0, "a car back from the pool has forgotten the bike and the plane")
 	_drop(car)
 	bike.free()
+
+
+## The lowest cars are 1.1 m high. A bus looked over them from 1.2 m and drove on into them.
+func _audit_low_car() -> void:
+	var low := _box(Vector3(_lane_x(1), 0.55, REAR_Z + 2.25), Vector3(1.8, 1.1, 4.5), PhysicsLayers.VEHICLE)
+	var bus := TrafficAgentScript.new() as TrafficAgent3D
+	bus.model_id = "town_bus"
+	add_child(bus)
+	_check(bus.is_heavy_vehicle, "the bus is a bus")
+	var lane: PackedVector3Array = TrafficDirector.get_edge_lane(_graph.edges[_edge_id], 1)
+	bus.reset_for_graph_edge(_graph, _edge_id, 1, 11, lane[10], 12.0)
+	await _run(8.0)
+	var gap := REAR_Z - (bus.global_position.z + bus._body_half_len)
+	_check(gap > 1.0, "a bus stops behind a low sports car (gap %.1f m)" % gap)
+	bus.free()
+	low.free()
 
 
 ## Speed (m/s) of a cruising car after 1.5 s with the plane there.

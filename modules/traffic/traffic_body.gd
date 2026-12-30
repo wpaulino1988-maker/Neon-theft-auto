@@ -3,6 +3,7 @@ extends TrafficCar
 ## Shared hull, obstacle ray, pooled visuals and lights for moving traffic.
 
 const RAY_RANGE_M := 18.0
+const RAY_TOP_M := 0.7 # below the bonnet of the lowest sports car, also from a bus
 var _braking_lights_on: bool = false
 var _night_lights_on: bool = false
 var _spotlight_on: bool = false
@@ -50,7 +51,7 @@ func _ready() -> void:
 		ensure_visual_attached()
 
 	_ray = RayCast3D.new()
-	_ray.position = Vector3(0.0, _body_light_y + 0.15, _body_half_len + 0.15)
+	_ray.position = Vector3(0.0, minf(_body_light_y + 0.15, RAY_TOP_M), _body_half_len + 0.15)
 	_ray.target_position = Vector3(0.0, 0.0, RAY_RANGE_M)
 	_ray.collision_mask = PhysicsLayers.VEHICLE | PhysicsLayers.PLAYER | PhysicsLayers.NPC
 	_ray.collide_with_areas = false
