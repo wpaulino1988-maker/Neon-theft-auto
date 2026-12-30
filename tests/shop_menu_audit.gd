@@ -114,6 +114,13 @@ func _test_drive_lines() -> void:
 	key.physical_keycode = KEY_F10
 	InputManager.changed.emit()
 	_check("F10: Handbrake" in "\n".join(_words(menu)), "a button changed in the menu shows at once")
+	menu._drive_lines[&"car"].text = "of the pad"
+	menu.set("_drive_device", "pad") # opened with the pad, then a key is pressed
+	var shift := InputEventKey.new()
+	shift.physical_keycode = KEY_SHIFT
+	shift.pressed = true
+	get_viewport().push_input(shift)
+	_check("F10: Handbrake" in "\n".join(_words(menu)), "going from pad to keys with the menu open changes the driving lines")
 	InputMap.action_erase_events(id)
 	for ev in before:
 		InputMap.action_add_event(id, ev)

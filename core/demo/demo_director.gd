@@ -245,7 +245,7 @@ func _show_card() -> void:
 	var mins := int(elapsed) / 60
 	var secs := int(elapsed) % 60
 	var how := {"water": "You got away out on the water.", "car_wash": "You got away through the car wash."}.get(escaped_by, "You got away by staying out of sight.") as String
-	card_text = "DEMO COMPLETE   %d:%02d\n%s Top wanted level: %s.\nKeep playing, or press Esc for the menu. This session isn't saved." % [mins, secs, how, "★".repeat(maxi(top_stars, 1))]
+	card_text = "DEMO COMPLETE   %d:%02d\n%s Top wanted level: %s.\nKeep playing, or press %s for the menu. This session isn't saved." % [mins, secs, how, "★".repeat(maxi(top_stars, 1)), menu_button()]
 	GameSession.day_speed_hours_per_min = _saved_speed # the clock runs normally again
 	if _card_label != null:
 		_card_time.text = "%d:%02d" % [mins, secs]
@@ -254,6 +254,13 @@ func _show_card() -> void:
 	_card_t = CARD_SEC
 	if _goals_label != null:
 		(_goals_label.get_parent() as Control).visible = false
+
+
+## Pause can't be rebound: Options on a pad, Escape on the keyboard.
+static func menu_button(device := "") -> String:
+	if device.is_empty():
+		device = InputManager.preferred_device()
+	return InputManager._pad_label(JOY_BUTTON_START) if device == "pad" else "Esc"
 
 
 func goals_text() -> String:

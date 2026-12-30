@@ -19,13 +19,17 @@ const LIVE := {
 		["crouch", "throttle_down", "Throttle down"]],
 	&"heli": [["enter_exit", "exit", "Get out"], ["sprint", "climb", "Climb"], ["jump", "climb", "Climb"], ["crouch", "descend", "Descend"]],
 }
+## The lines for steering and pedals. _drive_names puts in the buttons of the device in use.
 const STICKS := {
-	&"car": ["Left stick: steer", "R2: throttle", "L2: brake / reverse"],
-	&"bike": ["Left stick: steer", "R2: throttle", "L2: brake / reverse"],
-	&"boat": ["Left stick: rudder", "R2: forward", "L2: reverse"],
-	&"air": ["Left stick: pitch and roll (pull back to climb)", "R2 / L2: throttle up / down", "L1 / R1 or Q / E: rudder"],
-	&"heli": ["Left stick: tilt forward and back, turn", "L1 / R1 or Q / E: tilt sideways", "R2 / L2: climb / descend"],
+	&"car": ["{turn}: steer", "{go}: throttle", "{back}: brake / reverse"],
+	&"bike": ["{turn}: steer", "{go}: throttle", "{back}: brake / reverse"],
+	&"boat": ["{turn}: rudder", "{go}: forward", "{back}: reverse"],
+	&"sub": ["Mini-Sub: {stick} to move"],
+	&"air": ["{stick}: pitch and roll (pull back to climb)", "{up} / {down}: throttle up / down", "{shoulders}: rudder"],
+	&"heli": ["{stick}: tilt forward and back, turn", "{shoulders}: tilt sideways", "{up} / {down}: climb / descend"],
 }
+## On the keyboard the STICKS lines name these buttons already.
+const UP_DOWN_JOBS := ["throttle_up", "throttle_down", "climb", "descend"]
 const KIND_NAMES := {&"car": "Cars", &"bike": "Bikes", &"boat": "Boats", &"sub": "Mini-Sub", &"air": "Planes", &"heli": "Helicopters"}
 const RUDDER_PAD := [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]
 const RUDDER_KEYS := [KEY_Q, KEY_E]
@@ -66,24 +70,39 @@ static func _claim(by_input: Dictionary, id: String, job: String, who: String, o
 		by_input[id] = [job, who]
 
 
-## Lines for the on-screen layout of a vehicle kind.
-static func describe(kind: StringName) -> PackedStringArray:
+## Lines for the on-screen layout of a vehicle kind, for the device in use ("pad" or "kb").
+static func describe(kind: StringName, device := "") -> PackedStringArray:
+	if device.is_empty():
+		device = InputManager.preferred_device()
+	var names := _drive_names(device)
 	var lines: PackedStringArray = []
-	if kind == &"sub":
-		var keys: PackedStringArray = []
-		for action: String in ["move_forward", "move_left", "move_back", "move_right"]:
-			keys.append(InputManager.binding_text(action, "kb"))
-		lines.append("Mini-Sub: Left stick / %s to move" % " ".join(keys))
 	for s: String in (STICKS.get(kind, []) as Array):
-		lines.append(s)
+		lines.append(s.format(names))
 	var seen := {}
 	for e: Array in (LIVE.get(kind, []) as Array):
 		var label := str(e[2])
-		if seen.has(label):
+		if seen.has(label) or (device == "kb" and e[1] in UP_DOWN_JOBS):
 			continue
 		seen[label] = true
-		var binding := InputManager.action_label(str(e[0]))
-		if kind == &"sub" and e[1] in ["rise", "dive"]:
-			binding = ("R2 / " if e[1] == "rise" else "L2 / ") + binding
+		var binding := InputManager.binding_text(str(e[0]), device)
+		if binding == "—":
+			binding = InputManager.action_label(str(e[0]))
+		if kind == &"sub" and device == "pad" and e[1] in ["rise", "dive"]:
+			binding = "%s / %s" % [names["up" if e[1] == "rise" else "down"], binding]
 		lines.append("%s: %s" % [binding, label])
 	return lines
+
+
+## Vehicles read the pad's stick, triggers and shoulders directly, so only the keys can be changed.
+static func _drive_names(device: String) -> Dictionary:
+	if device == "pad":
+		var ps: bool = Gamepad.active_glyph_style() == "playstation"
+		var gas := "R2" if ps else "RT"
+		var brake := "L2" if ps else "LT"
+		return {"turn": "Left stick", "stick": "Left stick", "go": gas, "back": brake, "up": gas, "down": brake,
+			"shoulders": "%s / %s" % [InputManager._pad_label(RUDDER_PAD[0]), InputManager._pad_label(RUDDER_PAD[1])]}
+	var key := func(action: String) -> String: return InputManager.binding_text(action, "kb")
+	return {"turn": "%s / %s" % [key.call("move_left"), key.call("move_right")],
+		"stick": " ".join(["move_forward", "move_left", "move_back", "move_right"].map(key)),
+		"go": key.call("move_forward"), "back": key.call("move_back"), "up": key.call("sprint"), "down": key.call("crouch"),
+		"shoulders": "%s / %s" % [InputManager._key_label(RUDDER_KEYS[0]), InputManager._key_label(RUDDER_KEYS[1])]}

@@ -25,6 +25,7 @@ var _keybinds_toggle_btn: Button
 var _keybinds_reset_btn: Button
 var _keybinds_built := false
 var _drive_lines: Dictionary[StringName, Label] = {}
+var _drive_device := "" # whose buttons those lines name
 var _rebind_buttons: Dictionary = {} # "action:device" -> Button
 var _rebinding_action := ""
 var _rebinding_device := ""
@@ -254,6 +255,7 @@ func _build_controls_page(box: VBoxContainer) -> void:
 
 
 func _refresh_drive_lines() -> void:
+	_drive_device = InputManager.preferred_device()
 	for kind: StringName in _drive_lines:
 		_drive_lines[kind].text = "  ·  ".join(VehicleControlMap.describe(kind))
 
@@ -577,6 +579,8 @@ func _input(event: InputEvent) -> void:
 	if not _pause_owns_input():
 		_pad_back_press = null
 		return
+	if _drive_device != InputManager.preferred_device():
+		_refresh_drive_lines()
 	if _rebinding_action.is_empty():
 		if event is InputEventJoypadButton and _is_pad_back(event):
 			get_viewport().set_input_as_handled()

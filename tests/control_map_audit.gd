@@ -20,8 +20,11 @@ func _ready() -> void:
 	var second := InputCurves.vehicle_kind(boat)
 	boat.free()
 	_check(first == &"boat" and second == &"sub", "boarding a boat first leaves sub help unseen")
-	var prompt := " ".join(VehicleControlMap.describe(second).slice(0, 4))
-	_check("Left stick" in prompt and "R2" in prompt and "Rise" in prompt and "L2" in prompt and "Dive" in prompt, "sub boarding help: " + prompt)
+	var style := SettingsManager.pad_glyph_style
+	SettingsManager.pad_glyph_style = "xbox"
+	var prompt := " ".join(VehicleControlMap.describe(second, "pad").slice(0, 4))
+	SettingsManager.pad_glyph_style = style
+	_check("Left stick" in prompt and "RT / A: Rise" in prompt and "LT / B: Dive" in prompt, "sub boarding help: " + prompt)
 	for kind: StringName in [&"car", &"bike", &"boat", &"sub", &"air", &"heli"]:
 		var clashes: PackedStringArray = VehicleControlMap.clashes(kind)
 		_check(clashes.is_empty(), "%s controls share a button: %s" % [kind, ", ".join(clashes)])
@@ -38,6 +41,7 @@ func _ready() -> void:
 			_check(not VehicleControlMap.clashes(kind).is_empty(), "%s: a button given to %s and %s is noticed" % [kind, a, b])
 			InputMap.action_erase_event(b, keys[0])
 		_check(VehicleControlMap.describe(kind).size() >= 4, "%s has a layout to show" % kind)
+	_audit_driving_lines()
 	_audit_voice_controls()
 	_audit_shared_pad_gesture()
 	if _failures == 0:
@@ -45,6 +49,45 @@ func _ready() -> void:
 	else:
 		print("FAIL control_map_audit: %d of %d checks failed" % [_failures, _checks])
 	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
+
+
+## The words under Controls and in the short notices: the buttons of the device in use, as bound now.
+func _audit_driving_lines() -> void:
+	var style := SettingsManager.pad_glyph_style
+	SettingsManager.pad_glyph_style = "playstation"
+	for kind: StringName in VehicleControlMap.KIND_NAMES:
+		var keys := "  ·  ".join(VehicleControlMap.describe(kind, "kb"))
+		_check(not ("tick" in keys or "R2" in keys or "L2" in keys or "L1" in keys), "%s names no pad button to a keyboard player: %s" % [kind, keys])
+		var first := "A / D" if kind in [&"car", &"bike", &"boat"] else "W A S D"
+		_check(first in keys, "%s says %s moves it: %s" % [kind, first, keys])
+		var pad := "  ·  ".join(VehicleControlMap.describe(kind, "pad"))
+		_check("Left stick" in pad and "R2" in pad and not ("Q / E" in pad or "W A S D" in pad), "%s names only the pad to a pad player: %s" % [kind, pad])
+	var car := VehicleControlMap.describe(&"car", "kb")
+	_check("W: throttle" in car and "S: brake / reverse" in car, "a keyboard driver reads which keys drive: %s" % "  ·  ".join(car))
+	SettingsManager.pad_glyph_style = "xbox"
+	for kind: StringName in VehicleControlMap.KIND_NAMES:
+		var pad := "  ·  ".join(VehicleControlMap.describe(kind, "pad"))
+		_check("RT" in pad and not ("R2" in pad or "L2" in pad or "L1" in pad), "%s names the Xbox triggers: %s" % [kind, pad])
+	SettingsManager.pad_glyph_style = "playstation"
+	_check(FlightSuitModule.fly_text("pad").contains("Hold ✕ to Fly"), "the jetpack names the pad's button: %s" % FlightSuitModule.fly_text("pad"))
+	_check(DemoDirector.menu_button("pad") == "OPTIONS" and DemoDirector.menu_button("kb") == "Esc", "the demo's last card names the menu button: %s" % DemoDirector.menu_button("pad"))
+	var arrow := InputEventKey.new()
+	arrow.physical_keycode = KEY_UP
+	var j_key := InputEventKey.new()
+	j_key.physical_keycode = KEY_J
+	var before := {}
+	for rebound: Array in [["move_forward", arrow], ["jump", j_key]]:
+		var id := InputManager.action_id(str(rebound[0]))
+		before[id] = InputMap.action_get_events(id)
+		InputMap.action_erase_events(id)
+		InputMap.action_add_event(id, rebound[1] as InputEventKey)
+	_check("↑: throttle" in VehicleControlMap.describe(&"car", "kb"), "a changed key shows in the driving lines")
+	_check(FlightSuitModule.fly_text("kb").contains("Hold J to Fly"), "a changed key shows for the jetpack: %s" % FlightSuitModule.fly_text("kb"))
+	for id: StringName in before:
+		InputMap.action_erase_events(id)
+		for ev: InputEvent in before[id]:
+			InputMap.action_add_event(id, ev)
+	SettingsManager.pad_glyph_style = style
 
 
 func _audit_shared_pad_gesture() -> void:

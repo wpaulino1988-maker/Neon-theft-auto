@@ -81,7 +81,7 @@ func set_suit_active(active: bool) -> void:
 		_suit_rig.visible = true
 		_sync_pack_to_torso(p)
 		p.set_human_visible(true)
-		GameSession.notify("Valkyrie Jetpack Equipped — Double-Jump / Hold Space to Fly!", 3.2, "info")
+		GameSession.notify(fly_text(), 3.2, "info")
 	else:
 		is_flying = false
 		p.flight_override = false
@@ -94,6 +94,11 @@ func set_suit_active(active: bool) -> void:
 		p.set_human_visible(true)
 		GameSession.notify("Valkyrie Jetpack Stowed.", 2.2, "info")
 	suit_state_changed.emit(suit_active, is_flying)
+
+
+static func fly_text(device := "") -> String:
+	var key := InputManager.action_label("jump") if device.is_empty() else InputManager.binding_text("jump", device)
+	return "Valkyrie Jetpack Equipped — Double-Jump / Hold %s to Fly!" % key
 
 
 func _bind_torso_tracker(p: PlayerController) -> void:
