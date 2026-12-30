@@ -22,6 +22,7 @@ func setup(tiers: Dictionary) -> void:
 
 	_menu = NeonScreen.new("RACE NIGHT", 72, 0.33, Vector2(0.375, 0.965), 2)
 	_menu_layer.add_child(_menu)
+	_menu_layer.add_child(PadBack.new())
 	for tid: String in ["street", "pro", "champ"]:
 		var t: Dictionary = tiers[tid]
 		var page := _event_page(tid, str(t["name"]).replace(" — ", ", "), [["Laps", str(int(t["laps"]))], ["Buy-in", GameSession.format_money(int(t["entry"])) if int(t["entry"]) > 0 else "Free"], ["First place", GameSession.format_money(int(t["prize"]))]])

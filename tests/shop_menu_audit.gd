@@ -165,9 +165,13 @@ func _test_leaving() -> void:
 	add_child(guns)
 	var service := BoatShopModule.new()
 	add_child(service)
+	var race := RacingUI.new()
+	add_child(race)
+	race.setup(RacingModule.RACE_TIERS)
 	await _frames(2)
 	var boats := service.get_node("BoatShopMenu") as BoatShopMenu
-	for shop: Array in [["gun store", guns, func() -> void: guns.open_store(combat)], ["boat shop", boats, service.open_shop]]:
+	for shop: Array in [["gun store", guns, func() -> void: guns.open_store(combat)], ["boat shop", boats, service.open_shop],
+			["race night", race._menu_layer, race.open_menu.bind({})]]:
 		var menu := shop[1] as CanvasLayer
 		(shop[2] as Callable).call()
 		_check(menu.visible and GameSession.paused, "%s opens and holds the game" % shop[0])
@@ -184,7 +188,7 @@ func _test_leaving() -> void:
 		esc.pressed = true
 		get_viewport().push_input(esc)
 		_check(not menu.visible and not GameSession.paused, "%s: Escape leaves" % shop[0])
-	for n: Node in [guns, service, combat]:
+	for n: Node in [guns, service, combat, race]:
 		n.queue_free()
 	await _frames(1)
 
