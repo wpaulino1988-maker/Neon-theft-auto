@@ -14,6 +14,7 @@ var _city_name: Label
 var _city_map: IslandMap
 var _city_facts: Label
 var _city_slot: Label
+var _quit_line: Label
 var _status_lbl: Label
 var _slot_labels: Array[Label] = []
 var _slot_save_btns: Array[Button] = []
@@ -74,7 +75,7 @@ func _ready() -> void:
 	_build_sound_page(_screen.page("sound", "Sound & Streets", "How loud the city is, and how full."))
 	_build_gameplay_page(_screen.page("gameplay", "Gameplay", "Switch whole parts of the game on or off."))
 	_build_controls_page(_screen.page("controls", "Controls", "Every key and button, and what drives what."))
-	NeonUi.para(_screen.page("quit", "Quit to Desktop"), "Your game is saved on the way out. The city will still be a mess tomorrow.")
+	_quit_line = NeonUi.para(_screen.page("quit", "Quit to Desktop"), "")
 
 	_screen.entry("Resume", "city", func() -> void: toggle(false))
 	_screen.entry("Save & Load", "saves")
@@ -129,7 +130,9 @@ func _refresh_city() -> void:
 	_city_facts.text = "%s    •    %s    •    %s    •    %s" % [
 		GameSession.format_clock(), GameSession.weather.replace("_", " ").capitalize(),
 		GameSession.format_money(GameSession.cash), "★".repeat(stars) if stars > 0 else "No heat"]
-	_city_slot.text = "FREE ROAM    /    SLOT %d    /    AUTOSAVE ON" % SaveSystem.active_slot if SaveSystem.active_slot > 0 else "FREE ROAM    /    Save once to enable autosave."
+	var saves := SaveSystem._may_write_active_slot() # not in the demo, nor after its slot was cleared
+	_city_slot.text = "FREE ROAM    /    SLOT %d    /    AUTOSAVE ON" % SaveSystem.active_slot if saves else "FREE ROAM    /    Save once to enable autosave."
+	_quit_line.text = "Your game %s saved on the way out. The city will still be a mess tomorrow." % ("is" if saves else "isn't")
 
 
 func _build_saves_page(box: VBoxContainer) -> void:
@@ -152,7 +155,7 @@ func _build_saves_page(box: VBoxContainer) -> void:
 				_status_lbl.text = "Loaded Slot %d." % slot
 				toggle(false)
 			else:
-				_status_lbl.text = "Slot %d is empty." % slot
+				_status_lbl.text = ("Slot %d could not be read." if SaveSystem.has_save(slot) else "Slot %d is empty.") % slot
 				_refresh_slot_summaries()
 		, 88.0))
 		_slot_del_btns.append(_btn(card, "Clear", func() -> void:
@@ -377,6 +380,7 @@ func _toggle(parent: Control, title: String, initial: bool, cb: Callable) -> Che
 
 func _refresh_slot_summaries() -> void:
 	var focused := get_viewport().gui_get_focus_owner()
+	_refresh_city() # saving or clearing a slot switches autosave
 	for i: int in _slot_labels.size():
 		var has: bool = SaveSystem.has_save(i + 1)
 		_slot_labels[i].text = SaveSystem.get_slot_summary(i + 1)
@@ -506,7 +510,6 @@ func toggle(force_state: Variant = null) -> void:
 	_cancel_rebind()
 	_disarm_new_game()
 	if is_open:
-		_refresh_city()
 		_refresh_slot_summaries()
 		_refresh_radio_slider()
 		_refresh_button_names()

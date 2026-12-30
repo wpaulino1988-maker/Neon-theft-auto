@@ -26,6 +26,7 @@ func _ready() -> void:
 		get_tree().root.size = size
 		await _test_screens(size)
 	await _test_settings()
+	await _test_save_words()
 	await _test_pad_rebind()
 	await _test_map()
 	print("PASS menu_look_audit: %d checks" % _checks if _failures == 0 else "FAIL menu_look_audit: %d of %d" % [_failures, _checks])
@@ -210,6 +211,36 @@ func _test_settings() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SettingsManager.SAVE_PATH))
 	else:
 		FileAccess.open(SettingsManager.SAVE_PATH, FileAccess.WRITE).store_string(file)
+	menu.toggle(false)
+	menu.queue_free()
+	await _frames(2)
+
+
+## The pause menu says "autosave" and "saved on the way out" only while that is so. An unreadable
+## save isn't called empty.
+func _test_save_words() -> void:
+	var menu := PauseSettingsMenu.new()
+	add_child(menu)
+	var was_demo := SaveSystem.demo_active
+	var was_cleared := SaveSystem._cleared
+	for one: Array in [["a new game", false, false, true], ["the demo", true, false, false], ["a cleared slot", false, true, false]]:
+		SaveSystem.demo_active = one[1]
+		SaveSystem._cleared = one[2]
+		menu.toggle(true)
+		var quit := (menu._screen._pages["quit"]["box"] as Control).get_child(0) as Label
+		_check(menu._city_slot.text.contains("AUTOSAVE ON") == bool(one[3]), "%s: autosave is shown as it is (%s)" % [one[0], menu._city_slot.text])
+		_check(quit.text.contains("is saved on the way out") == bool(one[3]), "%s: quitting says whether it saves (%s)" % [one[0], quit.text])
+		menu.toggle(false)
+	SaveSystem.demo_active = was_demo
+	SaveSystem._cleared = was_cleared
+	DirAccess.make_dir_recursive_absolute(SaveSystem.save_dir)
+	var broken := FileAccess.open(SaveSystem._slot_path(3), FileAccess.WRITE)
+	broken.store_string("not a save")
+	broken.close()
+	menu.toggle(true)
+	menu._slot_load_btns[2].pressed.emit()
+	_check(menu.is_open and not menu._status_lbl.text.contains("empty"), "an unreadable slot isn't called empty (%s)" % menu._status_lbl.text)
+	DirAccess.remove_absolute(SaveSystem._slot_path(3))
 	menu.toggle(false)
 	menu.queue_free()
 	await _frames(2)
