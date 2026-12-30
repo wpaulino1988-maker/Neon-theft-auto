@@ -209,6 +209,11 @@ function Complete-GodotHeadless($Run, [bool]$TimedOut = $false) {
         $allLines | Select-Object -Last 10 | ForEach-Object { Write-Host "  $_" }
         return [PSCustomObject]@{ Ok = $false; Passed = @(); Failed = @($Label) }
     }
+    if ($markerName -and ($allLines -match "^SKIP $markerName\b")) {
+        Write-Host "FAIL [$Label] an art file is missing, so part of it was not checked"
+        $allLines | Select-String -Pattern "^SKIP\b" | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Line)" }
+        return [PSCustomObject]@{ Ok = $false; Passed = @(); Failed = @($Label) }
+    }
     if ($errors.Count -gt 0 -or $exitCode -ne 0) {
         Write-Host "FAIL [$Label] (exit $exitCode, ${elapsed}s, peak ${peakMb}MB):"
         if ($errors.Count -gt 0) {

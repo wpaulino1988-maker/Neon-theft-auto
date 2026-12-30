@@ -6,6 +6,7 @@
 # Areas and what each test guards: tests/audits.tsv. Run it in a copy of the repo, not in your working
 # clone: it adds stand-in art (tools/cloud_art.py) and Godot rewrites .import files.
 # A test counts as failed when it says FAIL, stops without its PASS line, or hits a script error.
+# CUT OFF means it did not end by itself: mostly a script error that stopped it halfway.
 cd "$(dirname "$0")/.." || exit 1
 G=${GODOT:-/opt/godot/Godot_v4.8-stable_linux.x86_64}; O=${OUT:-$(mktemp -d /tmp/audits.XXXX)}; mkdir -p "$O"
 # A mistyped name must not end as a green run of nothing.
@@ -36,11 +37,23 @@ one() {
 	n=$1; l="$O/$n.log"; h=$(mktemp -d /tmp/audit_home.XXXX); speed="--fixed-fps 60"
 	[ "$n" = npc_perf_audit ] && speed=""   # it measures real time
 	s=$SECONDS
-	HOME=$h XDG_DATA_HOME=$h XDG_CONFIG_HOME=$h XDG_CACHE_HOME=$h timeout 240 "$G" --headless $speed --path . "res://tests/$n.tscn" > "$l" 2>&1; c=$?
+	HOME=$h XDG_DATA_HOME=$h XDG_CONFIG_HOME=$h XDG_CACHE_HOME=$h timeout $LIMIT "$G" --headless $speed --path . "res://tests/$n.tscn" > "$l" 2>&1 & p=$!
+	# A script error fails the test, and one in the test itself leaves it waiting for ever: no need to wait along.
+	bad=0; cut=""
+	while kill -0 $p 2>/dev/null; do
+		sleep 0.3
+		if [ $bad = 0 ]; then [ $((SECONDS - s)) -ge 10 ] && grep -qm1 "SCRIPT ERROR" "$l" && bad=$SECONDS
+		elif [ $((SECONDS - bad)) -ge $GRACE ]; then kill $p 2>/dev/null; cut="CUT OFF ${GRACE}s after a script error. "; break; fi
+	done
+	wait $p; c=$?; [ $c = 124 ] && cut="CUT OFF after ${LIMIT}s. "
 	rm -rf "/tmp/${h#/tmp/}"
-	if grep -qE "^SKIP $n" "$l"; then r="skipped"; elif [ $c = 0 ] && grep -qE "^PASS $n" "$l" && ! grep -qE "SCRIPT ERROR|Assertion failed" "$l"; then r="pass"; else r="FAIL"; fi
-	printf "%-8s %-30s %3ss  %s\n" "$r" "$n" $((SECONDS - s)) "$([ $r = pass ] || grep -hE "Assertion failed|SCRIPT ERROR|^FAIL|^SKIP" "$l" | head -1 | cut -c1-140)"
+	# "SKIP name, only 3 checks of ..." beside a PASS line: the rest of the test was judged.
+	if grep -qE "^SKIP $n" "$l" && ! grep -qE "^(PASS|FAIL) $n|SCRIPT ERROR|Assertion failed" "$l"; then r="skipped"; elif [ $c = 0 ] && grep -qE "^PASS $n" "$l" && ! grep -qE "SCRIPT ERROR|Assertion failed" "$l"; then r="pass"; else r="FAIL"; fi
+	part=$(grep -cE "^SKIP $n, only" "$l")
+	if [ $r = pass ]; then why=$([ "$part" = 0 ] || grep -hE "^SKIP $n, only" "$l" | sed "s/^SKIP $n, only/without/; s/: no art.*//" | head -1; [ "$part" -gt 1 ] && echo " and $((part - 1)) more, no art here")
+	else why=$(echo -n "$cut"; grep -hE "Assertion failed|SCRIPT ERROR|^FAIL" "$l" | head -1 | cut -c1-140; [ $r = skipped ] && grep -hE "^SKIP" "$l" | head -1 | cut -c1-140); fi
+	printf "%-8s %-30s %3ss  %s\n" "$r" "$n" $((SECONDS - s)) "$(echo "$why" | tr '\n' ' ')"
 }
-export -f one; export G O
+export -f one; export G O LIMIT=240 GRACE=20
 echo "$list" | tr ' ' '\n' | grep . | xargs -P 4 -I{} bash -c 'one {}' | tee "$O/summary.txt"
 echo "logs: $O"; ! grep -q "^FAIL" "$O/summary.txt"
