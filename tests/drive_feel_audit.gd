@@ -60,10 +60,11 @@ func _fwd(v: RigidBody3D) -> Vector3:
 
 
 ## One tick with throttle and steer; returns the tick's slide, shake and launch.
-func _tick(v: RigidBody3D, throttle: float, steer: float) -> Vector3:
+func _tick(v: RigidBody3D, throttle: float, steer: float, handbrake := false) -> Vector3:
 	_cmd.reset()
 	_cmd.throttle = throttle
 	_cmd.steer = steer
+	_cmd.handbrake = handbrake
 	v.call("apply_pawn_input", _cmd, 1.0 / 60.0)
 	await get_tree().physics_frame
 	var right := v.global_basis.x.slide(Vector3.UP).normalized()
@@ -190,9 +191,10 @@ func _drive_one(key: String) -> void:
 	_check(worst.y < SHAKE_RAD_S, "%s shakes %.1f rad/s driving and braking straight" % [key, worst.y])
 	_check(worst.z < LAUNCH_VY, "%s lifts %.1f m/s off flat ground" % [key, worst.z])
 	_check(r["pull_deg"] < PULL_DEG, "%s pulls %.1f degrees off a straight line with the wheel straight" % [key, r["pull_deg"]])
-	# 2) Reverse: from a stop, full reverse for 3 s.
+	# 2) Reverse: from a stop, full reverse for 3 s. Bikes roll on freely, and a trigger pulled against
+	# the way they roll only brakes until it is let go (BikeVehicle._brake_until_released), so stand still first.
 	for i in 60:
-		await _tick(v, 0.0, 0.0)
+		await _tick(v, 0.0, 0.0, is_bike)
 	var hr := _fwd(v)
 	var rmax := 0.0
 	for i in 180:
@@ -207,7 +209,7 @@ func _drive_one(key: String) -> void:
 		_check(rmax <= CarVehicle.REVERSE_MAX_MPS + 0.5, "%s reverses at %.0f km/h, over the 30 km/h cap" % [key, rmax * KMH])
 	_check(r["reverse_pull_deg"] < 10.0, "%s veers %.0f degrees reversing with the wheel straight" % [key, r["reverse_pull_deg"]])
 	for i in 120:
-		await _tick(v, 0.0, 0.0)
+		await _tick(v, 0.0, 0.0, is_bike)
 	# 3) A kerb 0.15 m high, crossed at 30 degrees and 40 km/h.
 	var p := v.global_position + _fwd(v) * 35.0
 	var yaw := atan2(_fwd(v).x, _fwd(v).z)
