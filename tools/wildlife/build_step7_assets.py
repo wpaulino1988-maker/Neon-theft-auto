@@ -20,7 +20,7 @@ from mathutils import Vector
 
 SRC_DIR = Path(r"C:\Dev\Neon-theft-auto\assets\wildlife")
 OUT_DIR = SRC_DIR / "step7"
-ENH_DIR = Path(r"C:\Users\wpaul\.gemini\antigravity\brain\985f3eb1-6fab-4c0a-b467-35ac16ac6f56\scratch\enhanced_tex")
+ENH_DIR = Path.home() / r".gemini\antigravity\brain\985f3eb1-6fab-4c0a-b467-35ac16ac6f56\scratch\enhanced_tex"
 
 KEEP_BEAR_ACTIONS = {
     "Stand_Idle_01",

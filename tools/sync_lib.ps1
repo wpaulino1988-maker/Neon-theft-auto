@@ -6,7 +6,7 @@ Usage:
   .\tools\sync_lib.cmd
 #>
 param(
-    [string]$LibRoot = "C:\Users\wpaul\Desktop\Raw Game 3D models"
+    [string]$LibRoot = (Join-Path $env:USERPROFILE "Desktop\Raw Game 3D models")
 )
 
 $ErrorActionPreference = "Stop"
