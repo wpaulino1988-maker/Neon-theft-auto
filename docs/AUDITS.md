@@ -1,5 +1,15 @@
 > Historical audit review from 23 December. Use [the live audit inventory](../tests/audits.tsv) and [current test workflow](testing/team.md). Run one Godot process at a time. Earlier timings and parallel commands are historical evidence only.
 
+# A copy without the art (30 December)
+
+The art isn't in Git, so a cloud copy can't judge it. Each test now says so itself (`tests/need_art.gd`):
+
+- `SKIP name: no art in this copy (file)`: nothing of this test can be judged here.
+- `SKIP name, only 3 checks of ...: no art in this copy (file)`: those are left out, the rest is judged. `tools/audits.sh` lists it as `pass ... without 3 checks of ...`.
+- A stand-in from `tools/cloud_art.py` doesn't count as art.
+- On the PC `tools\check.cmd` counts either line as a failure, because there it means that an art file is missing.
+- `CUT OFF` in `tools/audits.sh`: the test didn't end by itself. After a script error it gets 20 more seconds, not 240.
+
 # Every test, checked
 
 Lead dev, 2026-12-23. Will asked at 3:58 AM: "Can you have lead dev review all audits and test to make sure we're not wasting time and they have errors". How: each of the 90 tests ran on the untouched game, then the game was broken on purpose 259 times, one thing at a time, to see which test notices.

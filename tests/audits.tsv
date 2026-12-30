@@ -152,7 +152,7 @@ veh012_pair_diag_audit	area	cars	Borough vs Longbox FWD launch/braking and Rook 
 bike_fleet_diag_audit	area	cars	Five-bike clean-road braking, lean, seat transform, wheel alignment and retention diagnostic (VEH-013)	light
 highlands_conifer_audit	area	roads nature	Highlands ring highway stays clear of trunks rooted below the deck	heavy
 smuggler_spur_audit	area	roads traffic	Supported cave turn bays with no ambient through route	heavy
-watercraft_sink_audit	area	boats	Pause and resume hull height, dry helm and mooring	heavy
+watercraft_sink_audit	area	boats	Pause and resume hull height, dry helm and mooring	light
 hull_pause_audit	area	boats	Paused momentum and external berth ownership	light
 surface_fleet_audit	area	boats	Surface fleet freeboard and drift	light
 small_hull_shore_audit	area	boats	Short hulls on water and dry sand	light
