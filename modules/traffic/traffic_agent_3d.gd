@@ -56,6 +56,9 @@ var _junction_node_id: StringName = &""
 ## Turn chosen on approach to the next junction ({} = choose on entry).
 var _planned_turn: Dictionary = {}
 var _stop_wait_t: float = 0.0
+## Waiting for a car that crosses this one's way through the junction (TrafficJunctionLogic).
+var _cross_wait_t := 0.0
+var _cross_check_t := 0.0
 var _blocked_t: float = 0.0
 var _honked: bool = false
 var _rng := RandomNumberGenerator.new()
@@ -98,6 +101,8 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	swerve_offset = 0.0
 	flee_t = 0.0
 	_stop_wait_t = 0.0
+	_cross_wait_t = 0.0
+	_cross_check_t = 0.0
 	_blocked_t = 0.0
 	_honked = false
 	if _flash_timer > 0.0:

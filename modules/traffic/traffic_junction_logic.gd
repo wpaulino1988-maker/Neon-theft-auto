@@ -11,6 +11,12 @@ const YIELD_STOP_M := 4.0
 ## Inside the junction, the nose holds this far short of a claimed exit crosswalk.
 const EXIT_HOLD_M := 1.5
 const EXIT_LOOK_M := 12.0
+## Before driving in, a car looks whether somebody inside the junction is on its way through its own turn.
+const CROSS_LOOK_M := 12.0
+const CROSS_CHECK_S := 0.1
+const CROSS_ROOM_M := 0.3
+## Waited this long: from now on only for a car that stands in the way itself, not for where it is going.
+const CROSS_GIVE_UP_S := 12.0
 
 
 static func _crosswalk_claimed_on_path(node: RoadGraph.RoadNode, in_edge: StringName, out_edge: StringName) -> bool:
@@ -109,10 +115,61 @@ static func evaluate_approach(a: TrafficAgent3D, dt: float, desired_in: float) -
 	elif target_node.control_type == RoadGraph.ControlType.YIELD:
 		if dist_to_stop > 0.0 and dist_to_stop < 10.0:
 			desired_spd = minf(desired_spd, 6.5)
+	if dist_to_stop <= ENTER_AT_M:
+		a._cross_check_t = 0.0 # a last look before it drives in: another may have started this instant
+	if can_enter and dist_to_stop <= CROSS_LOOK_M and _must_let_through(a, target_node, dt):
+		can_enter = false
+		a.waiting_at_red_light = true
+		a.red_queue_rank = 1
+		out["signal_brake"] = true
+		desired_spd = 0.0 if dist_to_stop <= YIELD_STOP_M else minf(desired_spd, clampf((dist_to_stop - YIELD_STOP_M) * 0.9, 0.0, a.speed_limit))
 	out["desired_spd"] = desired_spd
 	if can_enter and dist_to_stop <= ENTER_AT_M:
 		out["entered"] = begin_turn(a, target_node)
 	return out
+
+
+## True while a car already inside the junction still has to cross the way this one wants to take.
+static func _must_let_through(a: TrafficAgent3D, node: RoadGraph.RoadNode, dt: float) -> bool:
+	a._cross_check_t -= dt
+	if a._cross_wait_t > 0.0:
+		a._cross_wait_t += dt
+	if a._cross_check_t > 0.0:
+		return a._cross_wait_t > 0.0
+	a._cross_check_t = CROSS_CHECK_S
+	if not a._planned_turn.has("pts"):
+		return false
+	var way := PackedVector3Array()
+	for v: Node3D in WorldRegistry.active_vehicles:
+		var b := v as TrafficAgent3D if is_instance_valid(v) else null
+		if b == null or b == a or not b._in_junction or b._turning_back or b._junction_node_id != node.node_id:
+			continue
+		# The car it follows in is the ray's business, until it stands across the way out.
+		if b._edge_id == a._edge_id and b._speed > 0.5:
+			continue
+		if way.is_empty():
+			way = turn_way(a, node, a._planned_turn)["points"]
+		if _ways_meet(way, b, a._hull_half_w + b._hull_half_w + CROSS_ROOM_M, a._cross_wait_t < CROSS_GIVE_UP_S):
+			a._cross_wait_t = maxf(a._cross_wait_t, dt)
+			return true
+	a._cross_wait_t = 0.0
+	return false
+
+
+## Does the other car, or what is left of its turn (`all_of_it`), come this close to `way`?
+static func _ways_meet(way: PackedVector3Array, b: TrafficAgent3D, room: float, all_of_it: bool) -> bool:
+	var ahead := Vector3(sin(b.rotation.y), 0.0, cos(b.rotation.y)) * b._body_half_len
+	var from := b.global_position - ahead
+	var rest := PackedVector3Array([b.global_position + ahead])
+	if all_of_it:
+		rest.append_array(b.lane_points.slice(b._wp_idx + 1))
+	for to in rest:
+		for i in range(1, way.size()):
+			var near := Geometry3D.get_closest_points_between_segments(from, to, way[i - 1], way[i])
+			if Vector2(near[0].x - near[1].x, near[0].z - near[1].z).length() < room:
+				return true
+		from = to
+	return false
 
 
 ## Weighted pick of the next edge out of node (straight on favoured, narrow roads avoided
@@ -172,29 +229,13 @@ static func begin_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> bool:
 		picked = pick_turn(a, node)
 	if picked.is_empty():
 		return false
-	var in_dir: Vector3 = (node.incoming_dirs.get(a._edge_id, a.global_transform.basis.z) as Vector3).normalized()
 	var next_edge: RoadGraph.RoadEdge = picked["edge"] as RoadGraph.RoadEdge
 	var next_pts: PackedVector3Array = picked["pts"] as PackedVector3Array
 	a._next_edge_id = picked["edge_id"] as StringName
 	a._next_dir = int(picked["dir"])
-
-	var out_setback: float = float(node.stop_line_offsets.get(a._next_edge_id, node.radius))
-	var resume_idx: int = next_pts.size() - 1
-	for k: int in range(next_pts.size()):
-		var d_xz: float = Vector2(next_pts[k].x - node.position.x, next_pts[k].z - node.position.z).length()
-		if d_xz >= out_setback:
-			resume_idx = k
-			break
-	if next_pts.size() >= 3 and resume_idx == next_pts.size() - 1:
-		resume_idx = maxi(1, next_pts.size() / 2)
-
-	var end_pos: Vector3 = next_pts[resume_idx]
-	var prev_k: int = maxi(0, resume_idx - 1)
-	var next_k: int = mini(next_pts.size() - 1, resume_idx + 1)
-	var end_tan := Vector3(next_pts[next_k].x - next_pts[prev_k].x, 0.0, next_pts[next_k].z - next_pts[prev_k].z)
-	var end_dir: Vector3 = end_tan.normalized() if end_tan.length_squared() > 0.001 else -((node.incoming_dirs.get(a._next_edge_id, in_dir)) as Vector3).normalized()
-
-	var turn_pts: PackedVector3Array = RoadGraph.build_turn_polyline(a.global_position, in_dir, end_pos, end_dir, 8)
+	var way := turn_way(a, node, picked)
+	var resume_idx: int = way["resume"]
+	var turn_pts: PackedVector3Array = way["points"]
 	a._next_resume_wp = mini(resume_idx + 1, next_pts.size() - 1)
 	a._junction_node_id = node.node_id
 	if turn_pts.size() >= 2:
@@ -216,3 +257,28 @@ static func begin_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> bool:
 	a.speed_limit = clampf(next_edge.get_speed_limit_mps(), TrafficAgent3D.MIN_CRUISE_MPS, TrafficAgent3D.MAX_CRUISE_MPS)
 	a.junctions_crossed += 1
 	return true
+
+
+## The curve from here into the next road: {points, resume}, resume being where that road's lane goes on.
+static func turn_way(a: TrafficAgent3D, node: RoadGraph.RoadNode, picked: Dictionary) -> Dictionary:
+	var in_dir: Vector3 = (node.incoming_dirs.get(a._edge_id, a.global_transform.basis.z) as Vector3).normalized()
+	var next_pts: PackedVector3Array = picked["pts"] as PackedVector3Array
+	var next_id := picked["edge_id"] as StringName
+	var out_setback: float = float(node.stop_line_offsets.get(next_id, node.radius))
+	var resume_idx: int = next_pts.size() - 1
+	for k: int in range(next_pts.size()):
+		var d_xz: float = Vector2(next_pts[k].x - node.position.x, next_pts[k].z - node.position.z).length()
+		if d_xz >= out_setback:
+			resume_idx = k
+			break
+	if next_pts.size() >= 3 and resume_idx == next_pts.size() - 1:
+		resume_idx = maxi(1, next_pts.size() / 2)
+
+	var end_pos: Vector3 = next_pts[resume_idx]
+	var prev_k: int = maxi(0, resume_idx - 1)
+	var next_k: int = mini(next_pts.size() - 1, resume_idx + 1)
+	var end_tan := Vector3(next_pts[next_k].x - next_pts[prev_k].x, 0.0, next_pts[next_k].z - next_pts[prev_k].z)
+	var end_dir: Vector3 = end_tan.normalized() if end_tan.length_squared() > 0.001 else -((node.incoming_dirs.get(next_id, in_dir)) as Vector3).normalized()
+
+	var turn_pts: PackedVector3Array = RoadGraph.build_turn_polyline(a.global_position, in_dir, end_pos, end_dir, 8)
+	return {"points": turn_pts, "resume": resume_idx}
