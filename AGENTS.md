@@ -24,7 +24,7 @@
 - Use the skills, plugins and tools you have, including the Superpowers skills that fit and verification before you call work done. Name what you lack.
 - Check the account usage you can see at the start, regularly and before long operations, in every window reported. This matters most for Codex. Warn Will at 20% remaining or below, with the share left (100 minus usedPercent) and the reset time. Never estimate a limit you cannot see.
 - Tell an untested change from unfinished work before you judge it.
-- Preserve unrelated changes. Stop before overwriting someone else’s work. Protect private assets, originals, recordings, saves and settings. No unapproved moves, deletes, installs, payments, uploads or distribution. Git is public. Keep machine paths, names of private individuals, credentials, binary art and recordings out of commits.
+- Preserve unrelated changes. Stop before overwriting someone else’s work. Protect private assets, originals, recordings, saves, settings and personal configuration. No unapproved moves, deletes, installs, payments, uploads or distribution. Git is public. Keep machine paths, names of private individuals, credentials, binary art and recordings out of commits.
 - Before gameplay changes explain the intended change, what the player will notice and risks. Vehicle handling and model phases 8–9 remain held. After two failed fixes stop and diagnose.
 
 ## Checks and handoff

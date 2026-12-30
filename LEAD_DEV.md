@@ -12,7 +12,7 @@ Duet is the only lead (see [AGENTS.md](AGENTS.md)). Anyone else works from their
 - [MASTER_PLAN.md](MASTER_PLAN.md) is the single work register. Only the lead edits it. Studio Live on the PC is a read-only view of it.
 - **Helpers (Duet1 to Duet5)** get a written brief: paths, limits, evidence needed, where to deliver. Each works in a cloud copy and delivers patches against a named revision.
 - **Codex** gets approved patches, in order, with the revision they fit. Codex checks that each one applies, runs the checks for it, commits and reports the result. There is one checkout writer and one engine launch at a time on the PC.
-- **Shazam** (workspace `Neon Theft Auto`) is the message room on the PC. Codex posts there under its own name at assignment, findings, blockers and verified results, short, with the task ID and without private data. Plain messages only, never calls to Claude, Crew or Duet: those spend Will's Claude plan.
+- **Shazam** (workspace `Neon Theft Auto`) is the message room on the PC. Codex posts there under its own name at assignment, findings, blockers and verified results, short, with the task ID and without private data. Plain messages only, never calls to Claude, Crew or Duet: those spend Will's Claude plan. Shazam does not wake an idle agent: check that Codex answered, and tell Will when its chat needs a nudge.
 - Line up useful work before testing starts: implementation, regression tests, independent checks. Avoid duplicate work and busywork. When a test fails, send the evidence to its owner and verify the correction. Record unrelated older failures separately. Never hide a regression by relaxing the test.
 
 ## AAA quality gate
