@@ -39,6 +39,7 @@ var _hud: FishingHud = null
 var _weapon := ""
 var _hp := 0.0
 var _again := 0.0
+var _pressed: Dictionary[String, bool] = {} # buttons that went down while fishing
 
 
 func _ready() -> void:
@@ -95,6 +96,7 @@ func begin(player: PlayerController, at: FishingSpot) -> bool:
 	_player = player
 	_hp = player.hp
 	_hold_still(true)
+	_pressed.clear()
 	if _rig == null:
 		_rig = FishingRig.new()
 		add_child(_rig)
@@ -161,14 +163,20 @@ func _bait_on() -> String:
 func _process(delta: float) -> void:
 	_rig.hold_sound(GameSession.paused)
 	if GameSession.paused:
+		_pressed.clear() # Circle there leaves the menu, not the fishing
 		return
 	if not is_instance_valid(_player) or _player.hp < _hp - 0.5 or _player.is_in_vehicle \
 			or _player.global_position.distance_to(spot.stand()) > 1.5:
 		stop()
 		return
-	var keep := Input.is_action_just_pressed("interact")
-	var leave := Input.is_action_just_pressed("crouch")
-	tick(delta, _pull(), _lean(), keep, leave)
+	tick(delta, _pull(), _lean(), _let_go("interact"), _let_go("crouch"))
+
+
+## Counts when the button comes up again: on the press the player, free to move at once, would crouch.
+func _let_go(action: String) -> bool:
+	if Input.is_action_just_pressed(action):
+		_pressed[action] = true
+	return not Input.is_action_pressed(action) and _pressed.erase(action)
 
 
 func _pull() -> float:

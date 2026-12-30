@@ -5,7 +5,7 @@ extends Node3D
 ## bag fills, Steve pays what the card said; a punch ends it; the big thump reaches the pad; it's all
 ## saved. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 35
+const EXPECTED_CHECKS := 37
 const DT := 1.0 / 60.0
 
 var _failures := 0
@@ -54,6 +54,7 @@ func _ready() -> void:
 	await _audit_steve_sells(combat)
 	await _audit_a_whole_fish(combat)
 	await _audit_punch()
+	await _audit_circle()
 	_audit_selling()
 	_audit_saving()
 	_audit_catch_sizes()
@@ -194,6 +195,22 @@ func _audit_punch() -> void:
 	await get_tree().process_frame
 	_check(not _fishing.active and _player.is_physics_processing(), "you go on fishing while somebody hits you")
 	_player.hp = _player.max_hp
+
+
+## Circle stops the fishing and nothing else: on the press the player crouched as well.
+func _audit_circle() -> void:
+	_fishing.begin(_player, _spots()[1])
+	for down: bool in [true, false]:
+		var circle := InputEventJoypadButton.new()
+		circle.button_index = JOY_BUTTON_B
+		circle.pressed = down
+		Input.parse_input_event(circle)
+		for i in 4:
+			await get_tree().physics_frame
+		await get_tree().process_frame
+		if down:
+			_check(_fishing.active, "holding Circle already stops the fishing")
+	_check(not _fishing.active and not _player.is_crouching, "Circle leaves the fishing with the player crouching")
 
 
 func _audit_selling() -> void:
