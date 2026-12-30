@@ -2,13 +2,22 @@
 # The cloud's test run: only what your change needs, at full speed, four at a time.
 #   tools/audits.sh cars traffic      the two "always" tests plus those of the areas you touched
 #   tools/audits.sh main              everything, before a batch goes on main (about 5 minutes)
-#   tools/audits.sh name_audit ...    just these
+#   tools/audits.sh name_audit ...    just these (areas named beside them count too)
 # Areas and what each test guards: tests/audits.tsv. Run it in a copy of the repo, not in your working
 # clone: it adds stand-in art (tools/cloud_art.py) and Godot rewrites .import files.
 # A test counts as failed when it says FAIL, stops without its PASS line, or hits a script error.
 cd "$(dirname "$0")/.." || exit 1
 G=${GODOT:-/opt/godot/Godot_v4.8-stable_linux.x86_64}; O=${OUT:-$(mktemp -d /tmp/audits.XXXX)}; mkdir -p "$O"
-if [ ! -f .cloud_art.json ]; then git checkout -q -- assets; python3 tools/cloud_art.py || exit 1; rm -f .godot/global_script_class_cache.cfg; fi
+# A mistyped name must not end as a green run of nothing.
+known=" main $(grep -v '^#' tests/audits.tsv | cut -f3 | tr '\n' ' ')"; only=1; [ $# = 0 ] && only=0
+for w in "$@"; do
+	case "$w" in
+		*_audit) [ -f "tests/$w.tscn" ] || { echo "FAIL: no test '$w'"; exit 2; };;
+		*) only=0; [[ "$w" != \* && "$known" == *" $w "* ]] || { echo "FAIL: no area '$w'. Areas:$(echo "$known" | tr ' ' '\n' | grep '[a-z]' | sort -u | tr '\n' ' ' | sed 's/^/ /')"; exit 2; };;
+	esac
+done
+# Made again when cloud_art.py is newer than its stand-ins: art added since would be missing.
+if [ ! -f .cloud_art.json ] || [ tools/cloud_art.py -nt .cloud_art.json ]; then git checkout -q -- assets; python3 tools/cloud_art.py || exit 1; rm -f .godot/global_script_class_cache.cfg; fi
 [ -f .godot/global_script_class_cache.cfg ] || timeout 300 "$G" --headless --path . --import > "$O/import.log" 2>&1
 want=" $* "; list=""
 # A test nobody put in the list would never run again, and nobody would notice.
@@ -17,7 +26,7 @@ while IFS=$'\t' read -r n when areas _; do
 	case "$n" in \#*|"") continue;; esac
 	pick=0
 	case "$want" in *" main "*) pick=1;; *" $n "*) pick=1;; esac
-	if [ $pick = 0 ] && [[ "$want" != *_audit* ]]; then
+	if [ $pick = 0 ] && [ $only = 0 ]; then
 		[ "$when" = always ] && pick=1
 		[ "$when" = area ] && for a in $areas; do [[ "$want" == *" $a "* ]] && pick=1; done
 	fi
