@@ -195,6 +195,12 @@ func _test_leaving() -> void:
 		esc.pressed = true
 		get_viewport().push_input(esc)
 		_check(not menu.visible and not GameSession.paused, "%s: Escape leaves" % shop[0])
+		(shop[2] as Callable).call()
+		_send_pad(JOY_BUTTON_B, true) # this pad goes off before the button comes up, and is another number when it is back
+		_send_pad(JOY_BUTTON_B, true, 1)
+		_send_pad(JOY_BUTTON_B, false, 1)
+		_check(not menu.visible, "%s: Circle still leaves after a pad was lost with it held" % shop[0])
+		get_viewport().push_input(esc)
 	for n: Node in [guns, service, combat, race]:
 		n.queue_free()
 	await _frames(1)

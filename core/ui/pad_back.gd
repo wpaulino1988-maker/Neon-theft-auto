@@ -17,8 +17,7 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event is InputEventJoypadButton or event.button_index != JOY_BUTTON_B:
 		return
 	if event.pressed:
-		if _held < 0:
-			_held = event.device
+		_held = event.device # the last one pressed: a pad that was lost never lets go
 	elif _held == event.device:
 		_held = -1
 		var back := InputEventAction.new()
