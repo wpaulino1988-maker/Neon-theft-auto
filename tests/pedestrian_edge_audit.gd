@@ -10,7 +10,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 13
+const EXPECTED_CHECKS := 14
 
 var _failures := 0
 var _checks := 0
@@ -111,6 +111,7 @@ func _flat_part() -> void:
 
 	await _pass_near_player()
 	await _round_a_car()
+	await _dive_after_making_room()
 
 	# A wall in the way: a new target within 6 s.
 	var wall := StaticBody3D.new()
@@ -364,6 +365,26 @@ func _round_a_car() -> void:
 	car.free()
 	_clear()
 	_far.global_position = Vector3(250.0, 1.0, 250.0)
+
+
+## Making room is a slow step. A car coming in the middle of it still gets the fast dive.
+func _dive_after_making_room() -> void:
+	var p := _ped(Vector3(0.0, 1.05, 40.0), 5)
+	await get_tree().physics_frame
+	p._dodge_dir = Vector3.RIGHT
+	p._dodge_timer = PedUpkeep.STEP_ASIDE_S
+	p._dodge_speed = PedUpkeep.STEP_ASIDE_MPS
+	var car := RigidBody3D.new()
+	car.gravity_scale = 0.0
+	add_child(car)
+	car.global_position = p.global_position - Vector3(0.0, 0.0, 6.0)
+	car.linear_velocity = Vector3(0.0, 0.0, 14.0)
+	WorldRegistry.active_vehicles.append(car)
+	p._check_oncoming_vehicles()
+	_check(p._dodge_timer > 0.8 and p._dodge_speed > 6.0, "a car during a slow side step: he dives at full speed (%.1f m/s)" % p._dodge_speed)
+	WorldRegistry.active_vehicles.erase(car)
+	car.free()
+	_clear()
 
 
 func _world_part() -> void:

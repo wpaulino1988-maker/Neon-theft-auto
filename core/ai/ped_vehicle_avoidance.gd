@@ -48,6 +48,7 @@ static func check_oncoming_vehicles(a: PedestrianAgent) -> void:
 			a._reaction_left = PedestrianAgent.REACTION_SECONDS
 		a._dodge_dir = chosen_dir
 		a._dodge_timer = 0.9
+		a._dodge_speed = 6.8 # a slow step aside (soft_dodge) may have been under way
 		a.alert_flee(threat_pos)
 		if threat_is_player:
 			a.request_bark(&"near_miss")
