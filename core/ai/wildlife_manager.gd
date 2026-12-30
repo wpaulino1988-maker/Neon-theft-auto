@@ -93,6 +93,23 @@ var _waiting: Array[Dictionary] = [] # chosen animals whose model is still loadi
 var _mud_accents: Node3D = null
 
 
+func _process(delta: float) -> void:
+	if GameSession.paused or not GameSession.started:
+		return
+	_move_airborne(delta)
+	if not _waiting.is_empty():
+		_place_waiting()
+	_timer += delta
+	if _timer < 1.8:
+		return
+	_timer = 0.0
+	var sky := get_tree().get_first_node_in_group(&"world_atmosphere") as WorldAtmosphere
+	if sky != null:
+		_night = sky.get_world_night() >= 0.5
+		_storm = sky.get_storm_intensity() > 0.4
+	_sync_wildlife()
+
+
 static func river_center_x(z: float) -> float:
 	return -290.0 + sin(z * 0.0042) * 32.0
 
