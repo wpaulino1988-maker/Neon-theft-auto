@@ -72,9 +72,11 @@ func _checkpoint_path(slot: int) -> String:
 	return "%s/story_checkpoint_%d.json" % [save_dir, clampi(slot, 1, MAX_SLOTS)]
 
 func has_save(slot: int) -> bool:
+	_finish_interrupted_save(_slot_path(slot))
 	return FileAccess.file_exists(_slot_path(slot))
 
 func has_story_checkpoint(slot: int = active_slot) -> bool:
+	_finish_interrupted_save(_checkpoint_path(slot))
 	return FileAccess.file_exists(_checkpoint_path(slot))
 
 func clear_story_checkpoint(slot: int = active_slot) -> void:
@@ -239,6 +241,7 @@ func _write_json_atomic(final_path: String, payload: Dictionary) -> bool:
 ## Writes the text beside the file and moves it over the file only once all of it is on the disk.
 ## PlayerEconomy keeps its profile the same way.
 static func replace_file(final_path: String, text: String) -> bool:
+	_finish_interrupted_save(final_path) # else the only copy is written over, and gone on a full disk
 	var tmp_path: String = final_path + ".tmp"
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
@@ -257,9 +260,9 @@ static func replace_file(final_path: String, text: String) -> bool:
 		err = DirAccess.rename_absolute(tmp_path, final_path) # Windows had already removed the old one
 	return err == OK
 
-## Windows removes the old save before it moves the new one in. A crash between the two leaves only
-## the finished temp file, which is the player's latest save.
-func _finish_interrupted_save(final_path: String) -> void:
+## Windows removes the old save before it moves the new one in. A crash between the two, or a virus scan
+## that holds the new file, leaves only the finished temp file, which is the player's latest save.
+static func _finish_interrupted_save(final_path: String) -> void:
 	var tmp_path: String = final_path + ".tmp"
 	if FileAccess.file_exists(final_path) or not FileAccess.file_exists(tmp_path):
 		return
@@ -301,7 +304,7 @@ func save_story_checkpoint(checkpoint_id: String, story_state: Dictionary = {}, 
 func load_story_checkpoint(slot: int = active_slot) -> Dictionary:
 	var clamped := clampi(slot, 1, MAX_SLOTS)
 	var path := _checkpoint_path(clamped)
-	if not FileAccess.file_exists(path):
+	if not has_story_checkpoint(clamped):
 		return {}
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:

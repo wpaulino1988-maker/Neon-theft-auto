@@ -46,6 +46,7 @@ func _ready() -> void:
 	for mode: String in [SaveSystem.MODE_FREE_ROAM, SaveSystem.MODE_STORY]:
 		SaveSystem.set_mode(mode)
 		_audit_interrupted(mode)
+		_audit_taken_away(mode)
 	_audit_checkpoint()
 	_wipe()
 	DirAccess.remove_absolute(DIR)
@@ -114,6 +115,20 @@ func _audit_interrupted(mode: String) -> void:
 	_check(not SaveSystem.has_save(2), "%s: a cleared slot came back from a leftover file" % mode)
 
 
+## Windows took the old save away but something still held the new file (a virus scan): the game goes on
+## with only the .tmp file there, without a new launch.
+func _audit_taken_away(mode: String) -> void:
+	_wipe()
+	GameSession.cash = 41_000
+	SaveSystem.save_slot(2)
+	GameSession.cash = 9_000
+	SaveSystem.save_slot(1)
+	var path := SaveSystem._slot_path(2)
+	DirAccess.rename_absolute(path, path + ".tmp")
+	_check(SaveSystem.new_game_slot() == 3, "%s: New Game would go over a save that is still in its temp file (slot %d)" % [mode, SaveSystem.new_game_slot()])
+	_check(SaveSystem.load_slot(2) and GameSession.cash == 41_000, "%s: a save still in its temp file can't be loaded" % mode)
+
+
 func _audit_checkpoint() -> void:
 	_wipe()
 	SaveSystem.set_mode(SaveSystem.MODE_STORY)
@@ -123,3 +138,5 @@ func _audit_checkpoint() -> void:
 	DirAccess.rename_absolute(path, path + ".tmp")
 	_next_launch()
 	_check(str(SaveSystem.load_story_checkpoint(1).get("checkpoint_id", "")) == "m1", "a checkpoint interrupted at the last step was lost")
+	DirAccess.rename_absolute(path, path + ".tmp")
+	_check(SaveSystem.has_story_checkpoint(1) and not SaveSystem.load_story_checkpoint(1).is_empty(), "a checkpoint still in its temp file can't be loaded")
