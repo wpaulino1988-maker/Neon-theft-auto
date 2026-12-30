@@ -392,6 +392,25 @@ static func instantiate_glb(res_path: String) -> Node3D:
 	return null
 
 
+## The files a vehicle that only stands there is made of, none on Low when it is too heavy to show.
+static func model_files(model_id: String) -> Array[String]:
+	var out: Array[String] = []
+	var entry := load_vehicle_entry(model_id)
+	if entry.is_empty() or _should_skip_poly(entry):
+		return out
+	var parts: Array[String] = [str(entry.get("body_glb", ""))]
+	var sockets: Variant = entry.get("wheel_sockets", {})
+	if sockets is Dictionary and not parts[0].ends_with("/assembled.glb"): # a whole bike has its wheels on
+		for s: Variant in (sockets as Dictionary).values():
+			parts.append(str((s as Dictionary).get("stock_glb", "")) if s is Dictionary else "")
+	parts.append_array(VehicleBadges.pictures_of(parts[0]))
+	for part in parts:
+		var path := Budget.scene_path(part)
+		if path != "" and not path in out:
+			out.append(path)
+	return out
+
+
 static func _get_pack_width(wheel_pack_glb: String) -> float:
 	if not _pack_widths_loaded:
 		_pack_widths_loaded = true

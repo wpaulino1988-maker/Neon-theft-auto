@@ -7,10 +7,11 @@ extends Node3D
 ## (c) DistrictProps keeps site collision authoritative everywhere, loads visuals once
 ##     within 180 m, hides past 220 m with 105 m draw cutoff, reuses visuals on return,
 ##     and hides fair-weather props in rain or at night.
+## (d) the bikes of a district are read in the background on the way there and let go once they stand.
 ## Failures print "Assertion failed: ...".
 
 const DistrictPropsScript := preload("res://core/world/district_props.gd")
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 51
 
 var _failures: int = 0
 var _checks: int = 0
@@ -43,6 +44,7 @@ func _ready() -> void:
 	WorldRegistry.terrain_node = terrain
 
 	await _audit_street_builder_and_chunk_streaming(terrain)
+	await _audit_kits_read_ahead(terrain)
 	# Restore the registry before DistrictProps looks up buildings. The temporary
 	# street districts and pawn have already been freed by the first fixture.
 	WorldRegistry.districts.assign(prev_districts)
@@ -69,6 +71,65 @@ func _ready() -> void:
 	else:
 		print("FAIL district_streaming_audit: %d of %d checks failed" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## Made-up models stand for the bikes, so it also runs without the art.
+func _audit_kits_read_ahead(terrain: IslandTerrain3D) -> void:
+	const FILE := "user://__kit_%s.scn"
+	var was := {}
+	for id: String in ["scooter", "motorcycle_street", "motorcycle_sport", "jawa_custom_bike", "boat_old_rowboat"]:
+		var scene := PackedScene.new()
+		var root := Node3D.new()
+		scene.pack(root)
+		root.free()
+		ResourceSaver.save(scene, FILE % id)
+		var entry := VehicleVisuals.load_vehicle_entry(id)
+		was[id] = [entry.get("body_glb"), entry.get("wheel_sockets")]
+		entry["body_glb"] = FILE % id
+		entry["wheel_sockets"] = {}
+	VehicleVisuals.clear_scene_cache()
+	var pawn := Node3D.new()
+	add_child(pawn)
+	GameSession.active_pawn = pawn
+	for style: String in DistrictChunk3D.KIT_VEHICLES:
+		var want: Array = DistrictChunk3D.KIT_VEHICLES[style]
+		var cached := func() -> int: return want.filter(func(id: String) -> bool: return ResourceLoader.has_cached(FILE % id)).size()
+		pawn.global_position = Vector3(500.0, 1.5, 0.0)
+		var chunk := DistrictChunk3D.new()
+		chunk.district_id = "kits_" + style
+		chunk.architectural_style = style
+		chunk.district_radius = 120.0
+		chunk.building_count = 0
+		chunk.terrain_ref = terrain
+		chunk.position = Vector3(0.0, 1.5, 0.0)
+		add_child(chunk)
+		chunk.set_process(false)
+		chunk._update_prop_streaming()
+		_check(chunk._ahead == null and cached.call() == 0, "%s: nothing is read 500 m away" % style)
+		pawn.global_position.x = 300.0
+		chunk._update_prop_streaming()
+		for i in 1000:
+			if not chunk._ahead.step():
+				break
+			OS.delay_msec(1)
+		_check(cached.call() == want.size() and not chunk._props_built, "%s: %d of %d models are ready 300 m away" % [style, cached.call(), want.size()])
+		pawn.global_position.x = 200.0
+		chunk._update_prop_streaming()
+		var stand: Array = chunk._props_root.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.has_meta(&"parked_bike_id") or n.name == &"MooredRowboat").map(func(n: Node) -> String: return str(n.get_meta(&"parked_bike_id", "boat_old_rowboat")))
+		stand.sort()
+		var listed := want.duplicate()
+		listed.sort()
+		_check(stand == listed, "%s: what stands there is what was read (%s, read %s)" % [style, stand, listed])
+		chunk._update_prop_streaming()
+		_check(chunk._ahead == null, "%s: nothing is held once it stands" % style)
+		chunk.free()
+		VehicleVisuals.clear_scene_cache()
+	pawn.free()
+	for id: String in was:
+		var entry := VehicleVisuals.load_vehicle_entry(id)
+		entry["body_glb"] = was[id][0]
+		entry["wheel_sockets"] = was[id][1]
+		DirAccess.remove_absolute(FILE % id)
 
 
 func _audit_street_builder_and_chunk_streaming(terrain: IslandTerrain3D) -> void:
@@ -215,7 +276,7 @@ func _audit_district_props_streaming() -> void:
 	cam.current = true
 	await get_tree().process_frame
 
-	var dp: Node3D = DistrictPropsScript.new() as Node3D
+	var dp := DistrictPropsScript.new()
 	add_child(dp)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -251,6 +312,16 @@ func _audit_district_props_streaming() -> void:
 	_step_district_props(dp)
 	_check(not vending.visible and not umbrella.visible and not vending_cs.disabled,
 			"DistrictProps hides sites past 220 m while keeping site collision active")
+
+	_check(dp._reading == [&"vending", &"umbrella"] and "res://assets/immersion/vending.glb" in dp._ahead._wanted and "res://assets/textures/npc/vending_machine_trim/albedo.png" in dp._ahead._wanted,
+			"DistrictProps reads what comes next in the background from 280 m on (%s)" % str(dp._ahead._wanted))
+	GameSession.weather = "rain"
+	_step_district_props(dp)
+	_check(dp._reading == [&"vending"], "but no fair-weather things in the rain (%s)" % str(dp._reading))
+	GameSession.weather = "clear"
+	cam.global_position = Vector3(300.0, 1.5, 0.0)
+	_step_district_props(dp)
+	_check(dp._ahead._wanted.is_empty(), "DistrictProps lets go again farther out")
 
 	# Approaching from far into 180-220 m band: stays hidden until < 180 m.
 	cam.global_position = Vector3(200.0, 1.5, 0.0)

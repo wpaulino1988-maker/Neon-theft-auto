@@ -34,6 +34,10 @@ func step() -> bool:
 	return reading
 
 
+func is_empty() -> bool:
+	return _held.is_empty()
+
+
 func has(path: String) -> bool:
 	return _held.get(path) is Resource
 

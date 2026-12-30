@@ -24,9 +24,13 @@ const SITES := {
 const DRAW_M := 105.0
 const LOAD_M := 180.0
 const HIDE_M := 220.0
+const READ_M := 280.0 # from here on its files are read in the background
+const PICTURES := {&"fountain": "fountain_stone_wet", &"vending": "vending_machine_trim", &"boxes": "delivery_cardboard", &"pallet": "delivery_cardboard"}
 const FAIR_WEATHER := [&"umbrella", &"volleyball", &"mower", &"fishing_rod"]
 static var _pbr_cache: Dictionary = {}
 static var _box_decal_mat: StandardMaterial3D = null
+var _ahead := ReadAhead.new()
+var _reading: Array[StringName] = []
 var _timer := 0.0
 var _sites: Array[Node3D] = []
 
@@ -155,11 +159,11 @@ static func _get_box_decal_mat() -> StandardMaterial3D:
 static func _apply_step5_materials(key: StringName, model: Node3D) -> void:
 	var mat: StandardMaterial3D = null
 	if key == &"fountain":
-		mat = _get_pbr("fountain_stone_wet", 0.52, 0.0)
+		mat = _get_pbr(PICTURES[key], 0.52, 0.0)
 	elif key == &"vending":
-		mat = _get_pbr("vending_machine_trim", 0.45, 0.35)
+		mat = _get_pbr(PICTURES[key], 0.45, 0.35)
 	elif key == &"boxes" or key == &"pallet":
-		mat = _get_pbr("delivery_cardboard", 0.88, 0.0)
+		mat = _get_pbr(PICTURES[key], 0.88, 0.0)
 	if mat != null:
 		for n: Node in model.find_children("*", "MeshInstance3D", true, false):
 			(n as MeshInstance3D).material_override = mat
@@ -223,11 +227,30 @@ func _process(delta: float) -> void:
 	var focus := camera.global_position if camera != null else Vector3.ZERO
 	var day := GameSession.time_hours >= 7.0 and GameSession.time_hours < 19.0
 	var dry := GameSession.weather not in ["rain", "storm"]
+	var soon: Array[StringName] = []
 	for site in _sites:
 		var distance_sq := site.global_position.distance_squared_to(focus)
 		var show_prop := distance_sq < LOAD_M * LOAD_M or (site.visible and distance_sq < HIDE_M * HIDE_M)
 		if site.name in FAIR_WEATHER:
 			show_prop = show_prop and day and dry
-		if show_prop and not site.has_node("Visual"):
-			_load_visual(site)
+		if not site.has_node("Visual"):
+			if show_prop:
+				_load_visual(site)
+			elif distance_sq < READ_M * READ_M and ((day and dry) or not site.name in FAIR_WEATHER):
+				soon.append(site.name)
 		site.visible = show_prop
+	if soon != _reading:
+		_reading = soon
+		var paths: Array[String] = []
+		for key in soon:
+			paths.append_array(_files(key))
+		_ahead.want(paths)
+	_ahead.step()
+
+
+static func _files(key: StringName) -> Array[String]:
+	var out: Array[String] = ["res://assets/immersion/%s.glb" % key]
+	if PICTURES.has(key) and not _pbr_cache.has(PICTURES[key]):
+		for part: String in ["albedo", "normal"] + ([] if VehicleVisuals.is_low_quality() else ["roughness"]):
+			out.append("res://assets/textures/npc/%s/%s.png" % [PICTURES[key], part])
+	return out

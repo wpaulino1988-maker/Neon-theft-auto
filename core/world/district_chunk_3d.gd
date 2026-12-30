@@ -307,6 +307,33 @@ func _check_low_quality() -> bool:
 		return str(sm.call("get_effective_quality")) == "low"
 	return false
 
+## The bikes, boat and kit pieces that _spawn_dynamic_kits() puts in each kind of district.
+const KIT_VEHICLES := {
+	"midtown": ["scooter", "motorcycle_street"], "neon": ["motorcycle_sport", "jawa_custom_bike"],
+	"civic": ["scooter", "jawa_custom_bike"], "suburbs": ["scooter"], "estates": ["motorcycle_sport"],
+	"marina": ["scooter", "motorcycle_sport", "boat_old_rowboat"], "industrial": ["jawa_custom_bike"],
+}
+const KIT_FILES := {"industrial": [HarborContainers.PATH, "res://assets/props_env/prop_old_rusty_car.glb"]}
+const KITS_AHEAD_M := 360.0
+var _ahead: ReadAhead = null
+
+## Reads this district's bikes in the background on the way there: the first time within 220 m they
+## were all read from the disk in one frame, in the middle of the drive.
+func _read_kits_ahead(dist_sq: float) -> void:
+	if _props_built or dist_sq > KITS_AHEAD_M * KITS_AHEAD_M:
+		if _ahead != null:
+			_ahead.want([]) # let go, a file still being read once it is
+			if _ahead.is_empty():
+				_ahead = null
+	elif _ahead == null and dist_sq >= 220.0 * 220.0:
+		var paths: Array[String] = []
+		paths.assign(KIT_FILES.get(architectural_style, []))
+		for id: String in KIT_VEHICLES.get(architectural_style, []):
+			paths.append_array(VehicleVisuals.model_files(id))
+		_ahead = ReadAhead.new()
+		_ahead.want(paths)
+
+
 func _update_prop_streaming() -> void:
 	if _gen_root == null or not is_instance_valid(_gen_root):
 		return
@@ -321,6 +348,7 @@ func _update_prop_streaming() -> void:
 		if not (focus is Vector3):
 			return
 		dist_sq = global_position.distance_squared_to(focus as Vector3)
+		_read_kits_ahead(dist_sq)
 	if not _props_loaded and dist_sq < 220.0 * 220.0:
 		_props_loaded = true
 		if not _props_built or _props_root == null or not is_instance_valid(_props_root):
