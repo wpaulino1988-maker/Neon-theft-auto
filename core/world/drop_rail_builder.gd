@@ -259,7 +259,7 @@ static func _joint_rail_ok(a: Vector3, b: Vector3, areas: Dictionary, terrain: I
 			return false
 		# Junction pads have their own rails (_build_pad_rails); a joint rail is only for two
 		# roads meeting without a pad.
-		if RailOpenings.in_outline(p, p.y, areas.get("pads", []) as Array) or _inside_any(p, areas.get("drives", []) as Array):
+		if RailOpenings.in_outline(p, p.y, RailOpenings.near_outlines(p, areas, "pads")) or _inside_any(p, areas.get("drives", []) as Array):
 			return false
 		if RailOpenings.near_turn(p, areas):
 			return false

@@ -15,6 +15,7 @@ const SAME_LEVEL_M := 3.0
 ## A rail keeps this far from the centre line of any turn through a junction (half a bus plus
 ## a margin), so it never pinches turning traffic.
 const LANE_CLEAR_M := 1.6
+const TURN_REACH_M := 45.0 ## a junction's turns lie within this of its centre
 ## How far inside another road's asphalt a rail spot may lie before it counts as overlapping.
 const OVERLAP_INSET_M := 0.3
 
@@ -38,8 +39,8 @@ static func is_open(edge: Vector3, out_dir: Vector3, areas: Dictionary, skip_roa
 			if on_other_road(p, edge.y, areas, skip_road, along):
 				return true
 		var c := edge + out_dir * k
-		if (with_pads and in_outline(c, edge.y, areas.get("pads", []) as Array)) \
-				or in_outline(c, edge.y, areas.get("drives", []) as Array):
+		if (with_pads and in_outline(c, edge.y, near_outlines(c, areas, "pads"))) \
+				or in_outline(c, edge.y, near_outlines(c, areas, "drives")):
 			return true
 	return false
 
@@ -49,7 +50,8 @@ static func is_open(edge: Vector3, out_dir: Vector3, areas: Dictionary, skip_roa
 const CONTINUE_DOT := 0.7 # cos 45 degrees
 
 ## Pieces of road by square, so a spot asks only those that can reach it. In each square a flat
-## [road, first point, ...] list. Leaves out no piece whose box, grown by its half width, holds the spot.
+## [road, first point, ...] list, in the order of `roads`. Leaves out no piece whose box, grown by
+## its half width, holds the spot. Pads, driveways and turns go by square the same way.
 const CELL := 32.0
 const CELL_SLACK := 1.0 # more than any negative `inset` widens a road, plus rounding
 
@@ -65,13 +67,44 @@ static func index_roads(areas: Dictionary) -> void:
 				for z in range(floori((minf(a.z, b.z) - reach) / CELL), floori((maxf(a.z, b.z) + reach) / CELL) + 1):
 					(cells.get_or_add(Vector2i(x, z), []) as Array).append_array([r, i])
 	areas["road_cells"] = cells
+	for key: String in ["pads", "drives"]:
+		var by_cell := {}
+		for o: PackedVector3Array in areas.get(key, []) as Array:
+			if not o.is_empty():
+				var box := Rect2(o[0].x, o[0].z, 0.0, 0.0)
+				for v in o:
+					box = box.expand(Vector2(v.x, v.z))
+				_note(by_cell, box.grow(MOUTH_PAD_M + CELL_SLACK), o)
+		areas[key + "_cells"] = by_cell
+	var turns := {}
+	for t: Dictionary in areas.get("turns", []) as Array:
+		var c: Vector3 = t["centre"]
+		_note(turns, Rect2(c.x, c.z, 0.0, 0.0).grow(TURN_REACH_M + CELL_SLACK), t)
+	areas["turns_cells"] = turns
+
+
+static func _note(cells: Dictionary, box: Rect2, what: Variant) -> void:
+	for x in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
+		for z in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
+			(cells.get_or_add(Vector2i(x, z), []) as Array).append(what)
+
+
+static func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+
+
+## The pads, driveways or turns (`key`) that can reach p: all of them when nothing is indexed.
+static func near_outlines(p: Vector3, areas: Dictionary, key: String) -> Array:
+	if areas.has(key + "_cells"):
+		return (areas[key + "_cells"] as Dictionary).get(_cell(p), []) as Array
+	return areas.get(key, []) as Array
 
 
 ## True when p is on the asphalt of a road other than `skip_road`, at about `level_y`, and that
 ## road crosses the edge direction `along` (when given) rather than running with it.
 static func on_other_road(p: Vector3, level_y: float, areas: Dictionary, skip_road: Node, along := Vector3.ZERO, inset := 0.0) -> bool:
 	if areas.has("road_cells") and inset > -CELL_SLACK * 0.5:
-		var near: Array = (areas["road_cells"] as Dictionary).get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), [])
+		var near: Array = (areas["road_cells"] as Dictionary).get(_cell(p), [])
 		for k in range(0, near.size(), 2):
 			var r: Dictionary = near[k]
 			if r["node"] != skip_road and _on_piece(p, level_y, r["pts"], near[k + 1], float(r["hw"]) - inset, along):
@@ -137,9 +170,9 @@ static func in_outline(p: Vector3, level_y: float, outlines: Array) -> bool:
 ## True when p is within LANE_CLEAR_M of a turn path through a nearby junction
 ## (`areas.turns` = Array[{centre: Vector3, paths: Array[PackedVector3Array]}]).
 static func near_turn(p: Vector3, areas: Dictionary, key := "turns") -> bool:
-	for t: Dictionary in areas.get(key, []) as Array:
+	for t: Dictionary in near_outlines(p, areas, key):
 		var c: Vector3 = t["centre"]
-		if Vector2(c.x - p.x, c.z - p.z).length() > 45.0 or absf(c.y - p.y) > 8.0:
+		if Vector2(c.x - p.x, c.z - p.z).length() > TURN_REACH_M or absf(c.y - p.y) > 8.0:
 			continue
 		for path: PackedVector3Array in t["paths"] as Array:
 			for k in range(path.size() - 1):
@@ -153,17 +186,42 @@ static func near_turn(p: Vector3, areas: Dictionary, key := "turns") -> bool:
 ## can cut a little inside a curving road's edge at its ends).
 static func push_off_roads(p: Vector3, out_dir: Vector3, areas: Dictionary) -> Vector3:
 	var q := p
+	var cells: Dictionary = areas.get("road_cells", {})
+	var square := _cell(p)
+	var near: Array = cells.get(square, [])
+	if not cells.is_empty():
+		for _pass in 3:
+			var moved := false
+			for k in range(0, near.size(), 2):
+				var r: Dictionary = near[k]
+				var to := _off_piece(q, out_dir, r["pts"], near[k + 1], float(r["hw"]))
+				if to != q:
+					q = to
+					moved = true
+					if _cell(q) != square: # other pieces count here: start again with every road
+						return _push_off_all(p, out_dir, areas)
+			if not moved:
+				break
+		return q
+	return _push_off_all(p, out_dir, areas)
+
+
+static func _push_off_all(p: Vector3, out_dir: Vector3, areas: Dictionary) -> Vector3:
+	var q := p
 	for _pass in 3:
-		var moved := false
+		var from := q
 		for r: Dictionary in areas.get("roads", []) as Array:
 			var pts: PackedVector3Array = r["pts"]
-			var hw := float(r["hw"])
 			for i in range(pts.size() - 1):
-				var c := Geometry3D.get_closest_point_to_segment(q, pts[i], pts[i + 1])
-				var d := Vector2(c.x - q.x, c.z - q.z).length()
-				if d < hw and absf(c.y - q.y) <= SAME_LEVEL_M:
-					q += out_dir * (hw - d + 0.05)
-					moved = true
-		if not moved:
+				q = _off_piece(q, out_dir, pts, i, float(r["hw"]))
+		if q == from:
 			break
+	return q
+
+
+static func _off_piece(q: Vector3, out_dir: Vector3, pts: PackedVector3Array, i: int, hw: float) -> Vector3:
+	var c := Geometry3D.get_closest_point_to_segment(q, pts[i], pts[i + 1])
+	var d := Vector2(c.x - q.x, c.z - q.z).length()
+	if d < hw and absf(c.y - q.y) <= SAME_LEVEL_M:
+		return q + out_dir * (hw - d + 0.05)
 	return q
