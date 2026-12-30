@@ -490,7 +490,10 @@ static func has_patrol_clearance(world: World3D, start: Vector3, dest: Vector3, 
 
 
 func _clear_patrol_path(dest: Vector3) -> bool:
-	if not has_patrol_clearance(get_world_3d(), global_position, dest):
+	# Touching a wall, the full width fails whichever way he turns and he would stand there for good.
+	var world := get_world_3d()
+	var radius := 0.38 if has_patrol_clearance(world, global_position, global_position) else 0.30
+	if not has_patrol_clearance(world, global_position, dest, radius):
 		return false
 	var steps := ceili(global_position.distance_to(dest) / 1.5)
 	for i in range(1, steps):

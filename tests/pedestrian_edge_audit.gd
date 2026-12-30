@@ -10,7 +10,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 14
+const EXPECTED_CHECKS := 16
 
 var _failures := 0
 var _checks := 0
@@ -432,6 +432,7 @@ func _world_part() -> void:
 	_check(back, "a walker knocked onto a Downtown road is back off the road within 10 s of getting up")
 
 	await _check_downtown_sidestep(graph)
+	await _leave_the_wall(graph)
 
 	# Fleeing on a Harbor quay: never into the water.
 	var staff := get_tree().get_first_node_in_group(&"staff_manager") as StaffManager
@@ -521,4 +522,33 @@ func _check_downtown_sidestep(graph: RoadGraph) -> void:
 	_check(movement_m > 0.35 and not bool(watch["left_pavement"]) and not (watch["road_sample"] as Vector3).is_finite(),
 		"a Downtown walker makes room and stays on the sidewalk (moved %.2f m, start %s, road sample %s)" % [movement_m, start, watch["road_sample"]])
 	pawn.queue_free()
+	_clear()
+
+
+## A walker whose shoulder touches a wall can still choose a way along it, never through it.
+func _leave_the_wall(graph: RoadGraph) -> void:
+	var site := _find_sidestep_kerb(graph)
+	if site.is_empty():
+		_check(false, "a clear Downtown kerb site for the wall")
+		return
+	var start := site[0] + Vector3.UP * 0.05
+	var inland := -site[1].cross(Vector3.UP)
+	var walker := _ped(start, 52)
+	walker._retarget_wait = 99.0
+	var clear_before := walker._clear_patrol_path(start + site[1] * 5.0) or walker._clear_patrol_path(start - site[1] * 5.0)
+	var wall := StaticBody3D.new()
+	wall.collision_layer = PhysicsLayers.STATIC
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.5, 3.0, 14.0)
+	shape.shape = box
+	wall.add_child(shape)
+	add_child(wall)
+	wall.global_transform = Transform3D(Basis.looking_at(site[1]), start + inland * (0.34 + 0.25) + Vector3.UP) # face at the body's own radius
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var along := walker._clear_patrol_path(start + site[1] * 5.0) or walker._clear_patrol_path(start - site[1] * 5.0)
+	_check(clear_before and along, "a walker touching a wall can set off along it (without the wall %s, with it %s)" % [clear_before, along])
+	_check(not walker._clear_patrol_path(start + inland * 4.0), "but not through it")
+	wall.free()
 	_clear()
