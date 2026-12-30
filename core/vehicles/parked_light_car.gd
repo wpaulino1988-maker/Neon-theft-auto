@@ -45,9 +45,10 @@ static func wake(car: CarVehicle) -> void:
 	_set_wheels(car, true)
 
 
-## Freeze an awake car while GameSession.paused or not started so Jolt gravity
-## cannot drop it through unstepped raycast springs onto its belly.
-static func hold_paused(car: CarVehicle) -> void:
+## Freeze an awake car or bike while GameSession.paused or not started so Jolt
+## cannot drop a car through unstepped raycast springs onto its belly, or let a
+## bike ride on by itself.
+static func hold_paused(car: RigidBody3D) -> void:
 	if car.sleeping or car.has_meta(META_PAUSE_STATE):
 		return
 	var was_frozen := car.freeze
@@ -64,18 +65,30 @@ static func hold_paused(car: CarVehicle) -> void:
 		car.angular_velocity = Vector3.ZERO
 
 
-static func release_paused(car: CarVehicle) -> void:
+## True when it goes on from a hold: its speed is back from 0, which is no kick and no crash.
+static func release_paused(car: RigidBody3D) -> bool:
 	if not car.has_meta(META_PAUSE_STATE):
-		return
+		return false
 	var st: Dictionary = car.get_meta(META_PAUSE_STATE) as Dictionary
 	car.remove_meta(META_PAUSE_STATE)
 	if bool(st.get("freeze", false)):
-		return
+		return false
 	car.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC if int(st.get("freeze_mode", 0)) == RigidBody3D.FREEZE_MODE_KINEMATIC else RigidBody3D.FREEZE_MODE_STATIC
 	car.freeze = false
 	car.linear_velocity = st.get("lin", Vector3.ZERO) as Vector3
 	car.angular_velocity = st.get("ang", Vector3.ZERO) as Vector3
 	car.sleeping = false
+	return true
+
+
+## Put somewhere else during a pause (map travel, the race grid): it goes on with the speed it was
+## given there, not with the one it was paused at.
+static func take_new_speed(car: RigidBody3D) -> void:
+	if not car.has_meta(META_PAUSE_STATE):
+		return
+	var st: Dictionary = car.get_meta(META_PAUSE_STATE) as Dictionary
+	st["lin"] = car.linear_velocity
+	st["ang"] = car.angular_velocity
 
 
 static func _set_wheels(car: CarVehicle, on: bool) -> void:

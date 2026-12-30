@@ -414,6 +414,7 @@ func take_damage(amount: float) -> void:
 		apply_central_impulse(Vector3.UP * mass * 2.5)
 
 func sync_physics_origin() -> void:
+	ParkedLightCar.take_new_speed(self)
 	previous_global_position = global_position
 	local_velocity = Vector3.ZERO
 	for w in wheel_array:
@@ -577,7 +578,8 @@ func _physics_process(delta: float) -> void:
 		ParkedLightCar.wake(self)
 	if GameSession.paused or not GameSession.started:
 		ParkedLightCar.hold_paused(self); _forget_last_speed(); return
-	ParkedLightCar.release_paused(self)
+	if ParkedLightCar.release_paused(self):
+		_forget_last_speed()
 	var hv := CarImpactResponse.limit_squeeze_kick(self, _prev_hv, _size_m)
 	if hv.x != linear_velocity.x or hv.z != linear_velocity.z:
 		linear_velocity = Vector3(hv.x, linear_velocity.y, hv.z)

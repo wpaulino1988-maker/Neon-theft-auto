@@ -384,6 +384,7 @@ func take_damage(amount: float) -> void:
 
 ## After a reset or teleport (VehicleFlip calls this, as it does for cars): not a crash.
 func sync_physics_origin() -> void:
+	ParkedLightCar.take_new_speed(self)
 	_crash.forget(self)
 	_brake_until_released = 0.0
 
@@ -526,8 +527,11 @@ func get_telemetry() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
+		ParkedLightCar.hold_paused(self)
 		_crash.forget(self)
 		return
+	if ParkedLightCar.release_paused(self):
+		_crash.forget(self)
 	var hurt := _crash.step(self, driver != null and not wrecked and not controls_locked, water_depth_m, delta)
 	if hurt > 0.0:
 		take_damage(hurt * max_hp)

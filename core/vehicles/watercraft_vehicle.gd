@@ -380,6 +380,12 @@ func _release_paused() -> void:
 	angular_velocity = _pause_angular
 	sleeping = false
 
+## Put somewhere else (map travel): the speed held over a pause and the last speed for hits go too.
+func sync_physics_origin() -> void:
+	_pause_linear = linear_velocity
+	_pause_angular = angular_velocity
+	_prev_hspeed = Vector2(linear_velocity.x, linear_velocity.z).length()
+
 func _draft_m() -> float:
 	if craft_kind == "submarine":
 		return _sub_depth
