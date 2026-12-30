@@ -14,6 +14,7 @@ var _basis_forward: Array[Basis] = []
 var _basis_reverse: Array[Basis] = []
 var elapsed := 0.0
 var budget := 0
+var _dry := 0 # ticks in a row that found no free stretch to walk on
 var anchor := Vector3.INF
 var material := ShaderMaterial.new()
 
@@ -62,6 +63,8 @@ func _physics_process(dt: float) -> void:
 	var focus := pawn.global_position
 	elapsed += dt
 	material.set_shader_parameter("clock_s", elapsed)
+	if anchor.distance_to(focus) > 28.0:
+		_dry = 0
 	if anchor.distance_to(focus) > 28.0 or Engine.get_physics_frames() % 30 == 0:
 		anchor = focus
 		var mgr_b := get_parent() as PedestrianManager
@@ -100,6 +103,10 @@ func _physics_process(dt: float) -> void:
 
 	if starts.size() >= budget:
 		return
+	if _dry > 240 and _dry % 10 != 0:
+		_dry += 1 # few pavements here: look six times a second, not sixty
+		return
+	var had := starts.size()
 	var beach := BeachLife.near(focus, 110.0)
 	var shore_candidates: Array[int] = []
 	if beach and not BeachLife.shore.is_empty():
@@ -149,6 +156,7 @@ func _physics_process(dt: float) -> void:
 		color.a = rng.randf()
 		multimesh.set_instance_custom_data(i, color)
 		multimesh.visible_instance_count = starts.size()
+	_dry = 0 if starts.size() > had else _dry + 1
 
 func _cache_basis(a: Vector3, b: Vector3, sc: float) -> void:
 	var seg := b - a
