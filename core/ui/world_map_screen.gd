@@ -29,6 +29,7 @@ var _mouse_hints: HBoxContainer
 var _pad_hints: HBoxContainer
 var _pad_cursor: Label
 var _cancel_pad := -1
+var _travel_pad := -1
 
 func _ready() -> void:
 	layer = 20
@@ -118,6 +119,7 @@ static func place_icon(pic: int) -> AtlasTexture:
 
 func toggle(force_state: Variant = null) -> void:
 	_cancel_pad = -1
+	_travel_pad = -1
 	var next := not is_open if force_state == null else bool(force_state)
 	is_open = next
 	visible = is_open
@@ -157,6 +159,11 @@ func _handle_map_pad(event: InputEventJoypadButton) -> bool:
 	var button := event.button_index
 	if button not in PAD_PAN and button not in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_A, JOY_BUTTON_X]:
 		return false
+	if button == JOY_BUTTON_X and not event.pressed and _travel_pad == event.device:
+		# On letting go: the press would also use whatever stands where the player lands.
+		_travel_pad = -1
+		if _cancel_pad < 0:
+			_fast_travel_at(_map_canvas.size * 0.5)
 	if not event.pressed or _cancel_pad >= 0:
 		return true
 
@@ -172,7 +179,7 @@ func _handle_map_pad(event: InputEventJoypadButton) -> bool:
 	elif button == JOY_BUTTON_A:
 		_set_waypoint_at(cursor)
 	elif button == JOY_BUTTON_X:
-		_fast_travel_at(cursor)
+		_travel_pad = event.device
 	else:
 		_zoom_at(cursor, ZOOM_STEP if button == JOY_BUTTON_RIGHT_SHOULDER else 1.0 / ZOOM_STEP)
 	return true
@@ -191,6 +198,8 @@ func _set_pad_controls(active: bool) -> void:
 func _on_pad_changed(device: int, connected: bool) -> void:
 	if not connected and _cancel_pad == device:
 		_cancel_pad = -1
+	if not connected and _travel_pad == device:
+		_travel_pad = -1
 	if is_open:
 		var with_pad := _pad_cursor.visible and Gamepad.connected()
 		_build_pad_hints()

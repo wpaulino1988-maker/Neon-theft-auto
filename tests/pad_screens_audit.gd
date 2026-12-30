@@ -1,7 +1,8 @@
 extends Node3D
 ## A player with a pad and nothing else, on the screens where a button did nothing or too much:
 ## - in a menu page up and down stay on the page, and words below its last control scroll into view;
-## - Circle leaves a drop-down list, the voice question and the graphics tour.
+## - Circle leaves a drop-down list, the voice question and the graphics tour;
+## - Square on the map travels when it is let go, so the press can't open the shop the player lands at.
 
 var _checks := 0
 var _failures := 0
@@ -44,6 +45,7 @@ func _ready() -> void:
 	await _test_sandbox()
 	await _test_leaving()
 	await _test_question()
+	await _test_map()
 	print("PASS pad_screens_audit: %d checks" % _checks if _failures == 0 else "FAIL pad_screens_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
@@ -163,4 +165,29 @@ func _test_question() -> void:
 		"Circle means Not now for the voice download")
 	GameSession.modules.erase("voice_npc")
 	voice.queue_free()
+	await _frames(2)
+
+
+func _test_map() -> void:
+	var before := GameSession.active_pawn
+	var pawn := Node3D.new()
+	add_child(pawn)
+	GameSession.active_pawn = pawn
+	var map := WorldMapScreen.new()
+	add_child(map)
+	await _press(JOY_BUTTON_BACK)
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	await _send(JOY_BUTTON_X, true)
+	_check(map.is_open and GameSession.paused and pawn.position == Vector3.ZERO, "holding Square on the map can't reach the game")
+	await _send(JOY_BUTTON_X, false)
+	_check(not map.is_open and pawn.position != Vector3.ZERO, "letting go of Square travels")
+	await _press(JOY_BUTTON_BACK)
+	await _send(JOY_BUTTON_X, true)
+	map._on_pad_changed(0, false)
+	await _send(JOY_BUTTON_X, false)
+	_check(map.is_open, "a pad lost with Square held doesn't travel")
+	map.toggle(false)
+	GameSession.active_pawn = before
+	map.queue_free()
+	pawn.queue_free()
 	await _frames(2)
