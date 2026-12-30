@@ -3,7 +3,7 @@ extends Node3D
 ## next to the vehicle, never inside a wall and never off the edge of a pier or deck over a
 ## drop. The vehicle's own exit side is kept when it is safe. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 14
+const EXPECTED_CHECKS := 19
 const DECK_EDGE_X := 20.0
 
 var _failures := 0
@@ -115,6 +115,8 @@ func _ready() -> void:
 	a1.free()
 	a2.free()
 
+	await _audit_moving_alley()
+	await _audit_moving_vehicles()
 	await _audit_maybach()
 
 	GameSession.started = prev_started
@@ -122,6 +124,58 @@ func _ready() -> void:
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS vehicle_exit_audit: %d checks" % _checks if _failures == 0 else "FAIL vehicle_exit_audit: %d of %d" % [_failures, _checks])
 	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
+
+
+## Rolling down a narrow alley, walls close on both sides: out behind the car, never in front of it.
+func _audit_moving_alley() -> void:
+	for way: float in [-1.0, 1.0]:
+		var walls: Array[StaticBody3D] = []
+		for x: float in [-1.5, 1.5]:
+			walls.append(_box(Vector3(x, 1.5, 0.0), Vector3(0.4, 3.0, 36.0), PhysicsLayers.STATIC))
+		var car := VehicleSpawner.spawn(self, "sedan", Vector3(0.0, 0.4, 0.0), 0.0) as CarVehicle
+		for _i in 30:
+			await get_tree().physics_frame
+		_player.heal_full()
+		_player.enter_vehicle(car)
+		car.sleeping = false
+		car.linear_velocity = Vector3(0.0, 0.0, way * 7.0)
+		await get_tree().physics_frame
+		_player.exit_current_vehicle(true)
+		var behind := (_player.global_position.z - car.global_position.z) * way < 0.0
+		var hit := false
+		for _i in 90:
+			await get_tree().physics_frame
+			hit = hit or _player.is_knocked_down or _player.armor < _player.max_armor
+		_check(behind and not hit, "rolling %s in an alley the driver gets out behind the car (behind %s, run over by it %s)" % ["forward" if way < 0.0 else "backward", behind, hit])
+		car.free()
+		for w in walls:
+			w.free()
+
+
+## Getting out while it rolls: your own vehicle does not run you over. The player acts before the
+## vehicles in each tick, as in the game, so the hit sensor looks right after the exit.
+func _audit_moving_vehicles() -> void:
+	for id: String in ["motorcycle_sport", "sedan"]:
+		for mps: float in [12.0, 24.0]:
+			var ride := VehicleSpawner.spawn(self, id, Vector3(-8.0, 0.5, 0.0), 0.0) as RigidBody3D
+			for _i in 30:
+				await get_tree().physics_frame
+			_player.heal_full()
+			_player.enter_vehicle(ride)
+			ride.sleeping = false
+			ride.linear_velocity = Vector3(0.0, 0.0, -mps if ride is CarVehicle else mps)
+			await get_tree().physics_frame
+			Input.action_press("enter_exit")
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			Input.action_release("enter_exit")
+			var out := not _player.is_in_vehicle
+			var hit := false
+			for _i in 90:
+				await get_tree().physics_frame
+				hit = hit or _player.is_knocked_down or _player.armor < _player.max_armor
+			_check(out and not hit, "out of a %s at %.0f m/s: not run over by it (hp %.0f, armor %.0f)" % [id, mps, _player.hp, _player.armor])
+			ride.free()
 
 
 func _audit_maybach() -> void:

@@ -14,10 +14,13 @@ static func grounded_exit_spot(player: PlayerController, v: Node3D, spot: Vector
 	var half_len := 2.6
 	if v.get("_size_m") is Vector3:
 		half_len = maxf((v.get("_size_m") as Vector3).z * 0.5 + 1.0, 1.8)
+	var front := -b.z * half_len
+	if v is RigidBody3D and (v as RigidBody3D).linear_velocity.dot(-b.z) > 1.0:
+		front = -front # rolling: out at the trailing end, not in its way
 	var side := flat.normalized() if flat.length_squared() > 0.01 else b.x
 	var up := Vector3(0.0, clampf(spot.y - v.global_position.y, 0.6, 1.2), 0.0)
 	var cands: Array[Vector3] = [spot]
-	for offset: Vector3 in [-side * lat, -b.z * half_len, b.z * half_len, side * (lat + 1.0), -side * (lat + 1.0)]:
+	for offset: Vector3 in [-side * lat, front, -front, side * (lat + 1.0), -side * (lat + 1.0)]:
 		cands.append(v.global_position + offset + up)
 	for cand in cands:
 		var ground := exit_ground(player, v, cand, boat)

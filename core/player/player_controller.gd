@@ -20,6 +20,7 @@ const GRAVITY := 19.6
 const COYOTE_TIME := 0.14
 const JUMP_BUFFER := 0.14
 const KNOCKDOWN_GETUP_SEC := 1.2
+const EXIT_IMPACT_GRACE_SEC := 0.3
 const WINDED_STAMINA := 4.0
 const RECOVERED_STAMINA := 60.0
 const LOW_FOOT_IK_M := 15.0 # Low quality: no foot IK with the camera further away than this
@@ -822,6 +823,9 @@ func exit_current_vehicle(deliberate := false) -> void:
 	collision_mask = PhysicsLayers.PLAYER_MASK
 	_col_shape.disabled = false
 	velocity = carry if _exit_lean > 0.0 else Vector3.ZERO
+	# Physics queries still find the body in the seat until the next step, so the vehicle you just
+	# left would run you over there.
+	_impact_cooldown = maxf(_impact_cooldown, EXIT_IMPACT_GRACE_SEC)
 	if _exit_lean > 0.0:
 		_visual_root.rotation.x = _exit_lean
 	GameSession.set_active_pawn(self)
