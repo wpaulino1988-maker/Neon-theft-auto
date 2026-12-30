@@ -170,6 +170,8 @@ static func _collect_mergeable_mesh(mi: MeshInstance3D, rel_tf: Transform3D, gro
 		return
 	if not (mesh is PrimitiveMesh or mesh is ArrayMesh):
 		return
+	if rel_tf.basis.determinant() < 0.0:
+		return # mirrored: joined to the others it would show its inside
 	if mi.transparency > 0.0 or mi.visibility_range_fade_mode != GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED:
 		return
 	if mesh is ArrayMesh and ((mesh as ArrayMesh).get_blend_shape_count() > 0 or (mesh as ArrayMesh).surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES):

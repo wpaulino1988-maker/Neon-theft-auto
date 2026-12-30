@@ -3,7 +3,7 @@ extends Node3D
 ## for every hero building, built once without and once with merging, the triangles drawn,
 ## the set of materials, the drawn bounds and the colliders are the same, and the number of
 ## mesh draws goes down. Unsafe meshes (scripted props, transparent or billboard materials)
-## are left alone. Failures print "Assertion failed: ...".
+## are left alone. On vehicles a mirrored part keeps its outside out. Failures print "Assertion failed: ...".
 
 const HEROES: Array[String] = [
 	"res://prefabs/buildings/hero_airport_hangar.tscn",
@@ -17,6 +17,8 @@ const HEROES: Array[String] = [
 	"res://prefabs/buildings/hero_safehouse_villa.tscn",
 	"res://prefabs/buildings/hero_shipping_warehouse.tscn",
 ]
+
+const VehicleMerge := preload("res://core/vehicles/vehicle_mesh_merge.gd")
 
 var _failures := 0
 var _checks := 0
@@ -57,9 +59,38 @@ func _ready() -> void:
 		_check(int(sa["shapes"]) == int(sb["shapes"]), "%s: same colliders (%d vs %d)" % [name, sa["shapes"], sb["shapes"]])
 		_check(int(sb["draws"]) < int(sa["draws"]), "%s: fewer mesh draws (%d -> %d)" % [name, sa["draws"], sb["draws"]])
 		_check(int(sa["unsafe"]) == int(sb["unsafe"]), "%s: transparent, billboard and scripted meshes left alone (%d vs %d)" % [name, sa["unsafe"], sb["unsafe"]])
+	_mirrored_vehicle_part()
 	print("MESH_MERGE hero mesh draws %d -> %d" % [total_before, total_after])
 	print("PASS mesh_merge_audit: %d checks" % _checks if _failures == 0 else "FAIL mesh_merge_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+
+
+## Two plain parts and a mirrored one, as when a model has its left handle and its right one from it.
+func _mirrored_vehicle_part() -> void:
+	var paint := StandardMaterial3D.new()
+	var car := Node3D.new()
+	for x: float in [-2.0, 2.0, 4.0]:
+		var part := MeshInstance3D.new()
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+		part.mesh = mesh
+		part.material_override = paint
+		part.position.x = x
+		part.scale.x = signf(x)
+		car.add_child(part)
+	_check(VehicleMerge._merge_same_material_meshes(car) == 1, "the two plain parts of a vehicle become one")
+	var seen := 0
+	var inside_out := 0
+	for mi: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		var a := mi.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			seen += 1
+			inside_out += int((v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]]).dot(n[ix[i]]) <= 0.0)
+	_check(seen == 36 and inside_out == 0, "none of a vehicle's %d triangles is inside out after merging (%d are)" % [seen, inside_out])
+	car.free()
 
 
 func _stats(root: Node3D) -> Dictionary:
