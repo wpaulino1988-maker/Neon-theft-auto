@@ -29,6 +29,8 @@ func _ready() -> void:
 	GameSession.register_module("flight_suit", self)
 	if GameSession.vehicle_entered.connect(_on_vehicle_entered) != OK:
 		push_warning("FlightSuitModule: failed to connect vehicle_entered")
+	if GameSession.new_game_started.connect(end_flight) != OK:
+		push_warning("FlightSuitModule: failed to connect new_game_started")
 	enabled = SettingsManager.module_flight_suit
 	if SettingsManager.changed.connect(func() -> void:
 		enabled = SettingsManager.module_flight_suit
@@ -38,6 +40,10 @@ func _ready() -> void:
 		push_warning("FlightSuitModule: failed to connect SettingsManager.changed")
 
 func _on_vehicle_entered(_actor: Node3D, _vehicle: Node3D) -> void:
+	end_flight()
+
+## Back on foot with the suit still on: in a vehicle, after dying, in a loaded or a new game.
+func end_flight() -> void:
 	if is_flying:
 		is_flying = false
 		var p := GameSession.player as PlayerController
@@ -47,6 +53,9 @@ func _on_vehicle_entered(_actor: Node3D, _vehicle: Node3D) -> void:
 				p.get_visual_root().rotation.x = 0.0
 		_set_thrusters(false)
 		suit_state_changed.emit(suit_active, is_flying)
+
+func _on_died(_cause: String) -> void:
+	end_flight()
 
 func toggle_suit() -> void:
 	if not enabled:
@@ -63,6 +72,8 @@ func set_suit_active(active: bool) -> void:
 
 	suit_active = active
 	if suit_active:
+		if not p.died.is_connected(_on_died) and p.died.connect(_on_died) != OK:
+			push_warning("FlightSuitModule: failed to connect died")
 		if _suit_rig == null:
 			_suit_rig = _build_valkyrie_armor()
 			p.get_visual_root().add_child(_suit_rig)

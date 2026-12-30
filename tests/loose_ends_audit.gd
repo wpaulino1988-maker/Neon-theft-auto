@@ -40,6 +40,7 @@ func _ready() -> void:
 	GameSession.crime_committed.connect(func(_t: StringName, _p: Vector3, _s: int) -> void: _crimes += 1)
 	await _steps(5)
 	await _audit_combat(cam)
+	await _audit_flight()
 	await _audit_delivery()
 	GameSession.paused = false
 	GameSession.started = was[0]
@@ -81,6 +82,30 @@ func _audit_combat(cam: Camera3D) -> void:
 	_player.flight_override = false
 	GameSession.modules.erase("combat")
 	combat.queue_free()
+
+
+func _fly(suit: FlightSuitModule) -> void:
+	if not suit.suit_active:
+		suit.set_suit_active(true)
+	suit.is_flying = true
+	_player.flight_override = true
+
+
+func _audit_flight() -> void:
+	var suit := FlightSuitModule.new()
+	add_child(suit)
+	_fly(suit)
+	_player.take_damage(5000.0)
+	await _steps(2)
+	_check(not suit.is_flying and not _player.flight_override, "the player came back from death still flying")
+	_fly(suit)
+	SaveSystem._end_current_events()
+	await _steps(2)
+	_check(not suit.is_flying and not _player.flight_override, "the flight went on in the loaded game")
+	GameSession.modules.erase("flight_suit")
+	suit.queue_free()
+	_player.global_position = Vector3(0.0, 0.1, 0.0)
+	await _steps(2)
 
 
 ## Walks up to the pickup from every side of a tick. It starts the delivery and no more.

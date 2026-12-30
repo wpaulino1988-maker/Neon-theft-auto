@@ -261,8 +261,8 @@ static func _remove_leftover(final_path: String) -> void:
 	if FileAccess.file_exists(final_path + ".tmp") and DirAccess.remove_absolute(final_path + ".tmp") != OK:
 		push_warning("SaveSystem: failed to remove %s.tmp" % final_path)
 
-## Stars, a race and a delivery belong to the game on screen. They aren't saved, and used to carry
-## over into the game that was loaded (demo play 2026-12-22: slot 1 loaded with three stars).
+## Stars, a race, a delivery and a flight belong to the game on screen. They aren't saved, and used to
+## carry over into the game that was loaded (demo play 2026-12-22: slot 1 loaded with three stars).
 func _end_current_events() -> void:
 	var police := GameSession.get_module("police")
 	if police != null:
@@ -271,6 +271,9 @@ func _end_current_events() -> void:
 	if racing != null:
 		racing.call("stop_event")
 	get_tree().call_group(&"job_director", "fail_active_job")
+	var suit := GameSession.get_module("flight_suit")
+	if suit != null:
+		suit.call("end_flight")
 
 ## Saves an isolated Story checkpoint without overwriting story_slot_N.json or Free Roam slots.
 func save_story_checkpoint(checkpoint_id: String, story_state: Dictionary = {}, slot: int = active_slot) -> bool:
