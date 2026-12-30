@@ -33,6 +33,9 @@ func _ready() -> void:
 	var err: Error = DirAccess.make_dir_recursive_absolute(save_dir)
 	if err != OK:
 		push_warning("SaveSystem: failed to create save_dir %s (err %d)" % [save_dir, err])
+	for s in range(1, MAX_SLOTS + 1):
+		for path: String in [_slot_path(s, MODE_FREE_ROAM), _slot_path(s, MODE_STORY), _checkpoint_path(s)]:
+			_finish_interrupted_save(path)
 
 func set_mode(mode: String) -> void:
 	var target := MODE_STORY if mode == MODE_STORY else MODE_FREE_ROAM
@@ -68,6 +71,7 @@ func clear_story_checkpoint(slot: int = active_slot) -> void:
 		var err: Error = DirAccess.remove_absolute(path)
 		if err != OK:
 			push_warning("SaveSystem: failed to remove story checkpoint %s (err %d)" % [path, err])
+	_remove_leftover(path)
 
 ## The slot saved most recently, or 0 when there is no save.
 func latest_slot() -> int:
@@ -197,9 +201,11 @@ func _is_player_safe_for_autosave() -> bool:
 func save_slot(slot: int = active_slot) -> bool:
 	if not GameSession.started:
 		return false
-	active_slot = clampi(slot, 1, MAX_SLOTS)
-	if not _write_slot(active_slot, _build_payload()):
+	var to_slot := clampi(slot, 1, MAX_SLOTS)
+	if not _write_slot(to_slot, _build_payload()):
 		return false
+	# Only now: a failed save must not move autosave onto the game in that slot.
+	active_slot = to_slot
 	_slot_bound = true
 	_cleared = false
 	return true
@@ -211,17 +217,44 @@ func _write_json_atomic(final_path: String, payload: Dictionary) -> bool:
 	var mk_err: Error = DirAccess.make_dir_recursive_absolute(save_dir)
 	if mk_err != OK:
 		push_warning("SaveSystem: failed to create save_dir %s (err %d)" % [save_dir, mk_err])
+	var text := JSON.stringify(payload, "\t")
+	# A broken number (NaN) is written as null, which load_slot refuses. Keep the good save instead.
+	if not _is_usable(JSON.parse_string(text)):
+		push_warning("SaveSystem: %s not saved, the game holds a value that can't be loaded back" % final_path)
+		return false
 	var tmp_path: String = final_path + ".tmp"
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
 		return false
-	if not f.store_string(JSON.stringify(payload, "\t")):
-		f.close()
-		return false
+	var stored := f.store_string(text)
 	f.flush()
 	f.close()
+	# A full disk may only show when the text leaves the buffer, after store_string said yes. Read it
+	# back before it replaces the good save.
+	if not stored or FileAccess.get_file_as_string(tmp_path) != text:
+		_remove_leftover(final_path)
+		return false
 	# If replacement fails, keep the existing save intact.
-	return DirAccess.rename_absolute(tmp_path, final_path) == OK
+	var err: Error = DirAccess.rename_absolute(tmp_path, final_path)
+	if err != OK and not FileAccess.file_exists(final_path):
+		err = DirAccess.rename_absolute(tmp_path, final_path) # Windows had already removed the old one
+	return err == OK
+
+## Windows removes the old save before it moves the new one in. A crash between the two leaves only
+## the finished temp file, which is the player's latest save.
+func _finish_interrupted_save(final_path: String) -> void:
+	var tmp_path: String = final_path + ".tmp"
+	if FileAccess.file_exists(final_path) or not FileAccess.file_exists(tmp_path):
+		return
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(tmp_path)) != OK or not _is_usable(json.data):
+		return
+	if DirAccess.rename_absolute(tmp_path, final_path) != OK:
+		push_warning("SaveSystem: could not finish the interrupted save of %s" % final_path)
+
+func _remove_leftover(final_path: String) -> void:
+	if FileAccess.file_exists(final_path + ".tmp") and DirAccess.remove_absolute(final_path + ".tmp") != OK:
+		push_warning("SaveSystem: failed to remove %s.tmp" % final_path)
 
 ## Saves an isolated Story checkpoint without overwriting story_slot_N.json or Free Roam slots.
 func save_story_checkpoint(checkpoint_id: String, story_state: Dictionary = {}, slot: int = active_slot) -> bool:
@@ -446,6 +479,7 @@ func new_game() -> bool:
 		police.call("clear_wanted")
 	GameSession.godmode = false
 	_apply_payload(_fresh_start.duplicate(true))
+	active_slot = slot # if this save fails, autosave still never writes the new game over the old one
 	return save_slot(slot)
 
 ## The demo slice: keeps the current game first (as New Game does), then starts from nothing
@@ -483,6 +517,7 @@ func delete_slot(slot: int) -> void:
 			push_warning("SaveSystem: failed to delete slot %d (err %d)" % [slot, err])
 		elif clampi(slot, 1, MAX_SLOTS) == active_slot:
 			_cleared = true
+	_remove_leftover(_slot_path(slot))
 	if active_mode == MODE_STORY:
 		clear_story_checkpoint(slot)
 
