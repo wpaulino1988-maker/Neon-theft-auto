@@ -206,6 +206,7 @@ static func step(a: PedestrianAgent, dt: float) -> bool:
 				a._m_dir = _clear_way(a, away)
 				a._m_spd = KEEP_AWAY_MPS
 			else:
+				a._m_spd = a._walk_speed * a.hurry # far enough: his day goes on, at his own pace
 				return false
 	return true
 
