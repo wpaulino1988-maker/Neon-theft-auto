@@ -12,6 +12,8 @@ Start with the [work register](#work-register). Read the active assignment first
 
 **Next actions** · [ART-010 handoff](../nta-look/Reviews/ART-010/progress.md) covers the waterfront routes, street kit, civic buildings and Neon's district replacement candidate. The preview is on main since d3c6a74, switched off. See [what is in and what is open](docs/HANDOFF_DUET.md). Keep [the original district](docs/superpowers/plans/2026-12-30-downtown-waterfront.md) selected and PERF-007 paused. Since 30 December the owner allows tests that need no owner input, one launch at a time, isolated from personal saves and silent. Feel and visual approval wait for the owner. [VEH-016](../nta-look/Reviews/VEH-016/Lead/impact-review.md) is stopped. Preserve [the fleet](../nta-look/Reviews/VEH-016/index.html), [four new models](../nta-art/ART-009/studio/index.html), [aircraft](../nta-look/Reviews/AIR-004/README.md), four guide checks, QA-015 and approved handling.
 
+**30 December · Duet's set.** Fixes to saves, money, people, animals, menus, voice, loading and tests by Duet1 to Duet5, each checked by a second helper. Animals had been missing since a07b3fb and are back, so earlier speed results were measured without them: PERF-007 needs a fresh Low run. Ten tests need the real art and run on the PC. The owner's review is the [20 minute test drive](docs/testing/duet-set-drive.md).
+
 **Review guides** · [PS4 controls](#ps4-controls-and-interface) · [Local voice](#local-voice-test) · [Earlier drives](#earlier-drives)
 
 Duet plans, reviews and approves. Codex is the only checkout writer on the PC. Duet1 to Duet5 deliver patches. Leave Drive syncing. Keep broader audit findings separate and retain owner approval gates.
