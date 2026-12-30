@@ -12,6 +12,7 @@ const MAX_DETOUR_M := 45.0          # farthest crosswalk a walker will go to
 const SEARCH_RADIUS_M := 30.0       # crosswalks considered around the walker
 const CROSS_CHANCE := 0.35          # share of new targets that cross the street when one is near
 const MIN_START_CLEARANCE_S := 4.0  # walk signal left needed to step off the kerb
+const MAX_START_CLEARANCE_S := 14.0 # the shortest walk signal is 18.8 s: he always gets a turn
 const CROSS_PACE := 1.15            # walk speed multiplier on a crossing
 const CROSS_HURRY_PACE := 1.6       # under HURRY_CLEARANCE_S of walk left, or the light turned
 const HURRY_CLEARANCE_S := 3.0
@@ -205,7 +206,7 @@ static func _kerb_spot(end: Vector3, outward: Vector3, y: float) -> Vector3:
 	return Vector3.INF
 
 
-## May this walker step off the kerb now? Light: walk signal with enough time left.
+## May this walker step off the kerb now? Light: enough walk left to be over before the cars get green.
 ## All-way stop: no car moving in the junction box.
 static func may_start(a: PedestrianAgent) -> bool:
 	var graph := WorldRegistry.road_graph as RoadGraph
@@ -217,7 +218,8 @@ static func may_start(a: PedestrianAgent) -> bool:
 		return false
 	if node.control_type == RoadGraph.ControlType.STOP_ALL:
 		return all_way_clear(graph, nid)
-	return clearance_left(nid, int(a._cross["cw_idx"])) >= MIN_START_CLEARANCE_S
+	var over_s := _xz(a.global_position, a._cross["kerb_b"] as Vector3) / maxf(0.5, a._walk_speed * a.hurry * CROSS_PACE)
+	return clearance_left(nid, int(a._cross["cw_idx"])) >= clampf(over_s, MIN_START_CLEARANCE_S, MAX_START_CLEARANCE_S)
 
 
 ## Crossing sub-state of the patrol branch: walk to the kerb, wait for the light, cross.
