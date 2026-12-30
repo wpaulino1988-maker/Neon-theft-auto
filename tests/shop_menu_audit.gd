@@ -1,7 +1,8 @@
 extends Node3D
 ## The shops and the button names in every menu:
 ## - a pad switched on, swapped or unplugged after a menu was made changes the names it shows;
-## - Circle leaves a shop when it is let go, so the press can't make the player crouch.
+## - Circle leaves a shop when it is let go, so the press can't make the player crouch;
+## - money goes only for goods: nothing is paid twice, nothing without enough cash.
 
 var _checks := 0
 var _failures := 0
@@ -50,7 +51,8 @@ func _ready() -> void:
 	await _test_names()
 	await _test_drive_lines()
 	await _test_leaving()
-	await _test_garage_leaving()
+	await _test_gun_money()
+	await _test_garage_money()
 	_plug(-1)
 	print("PASS shop_menu_audit: %d checks" % _checks if _failures == 0 else "FAIL shop_menu_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
@@ -152,7 +154,40 @@ func _test_leaving() -> void:
 	await _frames(1)
 
 
-func _test_garage_leaving() -> void:
+func _test_gun_money() -> void:
+	var combat := CombatModule.new()
+	add_child(combat)
+	var guns := GunStoreMenu.new()
+	add_child(guns)
+	await _frames(1)
+	guns.open_store(combat)
+	var rack := 0
+	for i in guns._cats.size(): # the longest rack, down to its last gun
+		if WeaponDB.weapons_in_category(guns._cats[i]).size() > WeaponDB.weapons_in_category(guns._cats[rack]).size():
+			rack = i
+	guns._cat_list.select(rack)
+	guns._on_cat_selected(rack)
+	var last := guns._gun_list.item_count - 1
+	guns._gun_list.select(last)
+	guns._on_gun_selected(last)
+	await _frames(2)
+	var gun := str(guns._sel_weapon["id"])
+	var price := combat.store_price(int(guns._sel_weapon["price"]))
+	GameSession.cash = price - 1
+	guns._buy_btn.pressed.emit()
+	_check(GameSession.cash == price - 1 and not combat.is_owned(gun), "a dollar short buys no gun and costs nothing")
+	GameSession.cash = price * 2
+	guns._buy_btn.pressed.emit()
+	guns._buy_btn.pressed.emit()
+	_check(GameSession.cash == price and combat.owned_weapons.count(gun) == 1, "two fast presses buy one gun")
+	_check(str(guns._sel_weapon["id"]) == gun, "the bought gun stays the one you look at")
+	guns.close_menu()
+	guns.queue_free()
+	combat.queue_free()
+	await _frames(1)
+
+
+func _test_garage_money() -> void:
 	var garage := GarageModule.new()
 	add_child(garage)
 	var car := VehicleSpawner.spawn(self, "toyota_ae86", Vector3.ZERO, 0.0) as CarVehicle
@@ -168,6 +203,33 @@ func _test_garage_leaving() -> void:
 		_check(shop.visible and shop._screen.in_page() == bool(step[1]), "speed shop: Circle waits to be let go")
 		_send_pad(JOY_BUTTON_B, false)
 	_check(not shop.visible and not GameSession.paused, "speed shop: Circle goes from the page to the wall and out")
+	shop.open_for_vehicle("speed_shop_kurogane", car, garage)
+	GameSession.cash = 10000
+	shop._on_repair()
+	_check(GameSession.cash == 10000, "a car without a scratch isn't charged for a repair")
+	car.take_damage(200.0)
+	shop._on_repair()
+	_check(GameSession.cash == 9850 and car.hp == car.max_hp, "a hurt car is mended for $150")
+	for goods: Array in [["paint", 300, func() -> void: shop._on_set_paint(0x1d4ed8)], ["underglow", 650, func() -> void: shop._on_set_underglow(SpeedShopMenu.UNDERGLOW_PRESETS[1][1])],
+			["rims", 400, func() -> void:
+				shop._rim_opt.select(1)
+				shop._on_fit_rims()]]:
+		if goods[0] == "rims" and shop._rim_opt.item_count < 2:
+			continue
+		var had := GameSession.cash
+		(goods[2] as Callable).call()
+		var after_one := GameSession.cash
+		(goods[2] as Callable).call()
+		_check(had - after_one == int(goods[1]) and GameSession.cash == after_one, "the same %s is paid once (%d, then %d)" % [goods[0], had - after_one, after_one - GameSession.cash])
+	GameSession.cash = 100
+	shop._on_set_paint(0xe11d48)
+	_check(GameSession.cash == 100 and car.paint_hex == 0x1d4ed8, "without the money the paint stays as it was")
+	car.free()
+	shop._refresh()
+	shop._on_drift_part("drift_tyres", true, 100)
+	_check(GameSession.cash == 100 and not shop._drift_entry.visible, "with the car gone nothing is sold")
+	shop.close_menu()
+	_check(not GameSession.paused, "and the shop still closes")
 	shop.queue_free()
 	garage.queue_free()
 	await _frames(1)

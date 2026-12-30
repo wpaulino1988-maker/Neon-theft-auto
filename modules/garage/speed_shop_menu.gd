@@ -139,6 +139,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		close_menu()
 	get_viewport().set_input_as_handled()
 
+## The car on the lift, or null for a bike and once the car is gone.
+func _car() -> CarVehicle:
+	return _vehicle as CarVehicle if is_instance_valid(_vehicle) else null
+
+
 func _discount_mult() -> float:
 	var mult := 0.8 if (_garage != null and _garage.pledged_crew_id == _shop_id) else 1.0
 	var voice_mod := GameSession.get_module("voice_npc")
@@ -274,6 +279,13 @@ func _refresh_permanent_upgrades() -> void:
 				push_warning("SpeedShopMenu: failed to connect permanent upgrade button")
 
 
+## For what the car already wears: say so and take no money.
+func _has_it(already: bool) -> bool:
+	if already:
+		GameSession.notify("It already has that.", 2.0, "info")
+	return already
+
+
 ## Drift HQ sells the drift package (Part 2b), only for cars that can take it.
 static func drift_offer(shop_id: String, model_id: String) -> bool:
 	return shop_id == "speed_shop_kurogane" and CarSpecAndModHelper.drift_eligible(model_id)
@@ -290,7 +302,7 @@ static func drift_icon_path(pid: String) -> String:
 
 func _refresh_drift_parts() -> void:
 	_clear(_drift_box)
-	var car := _vehicle as CarVehicle
+	var car := _car()
 	_drift_entry.visible = car != null and drift_offer(_shop_id, car.model_id)
 	if not _drift_entry.visible:
 		return
@@ -306,7 +318,7 @@ func _refresh_drift_parts() -> void:
 
 
 func _on_drift_part(pid: String, fit: bool, base_cost: int) -> void:
-	var car := _vehicle as CarVehicle
+	var car := _car()
 	if car == null:
 		return
 	if fit and not _try_spend(base_cost):
@@ -322,6 +334,9 @@ func _on_drift_part(pid: String, fit: bool, base_cost: int) -> void:
 
 func _on_repair() -> void:
 	if not is_instance_valid(_vehicle):
+		return
+	if not bool(_vehicle.get("wrecked")) and float(_vehicle.get("hp")) >= float(_vehicle.get("max_hp")) - 0.5 and _vehicle.get("_damage") == null:
+		GameSession.notify("Not a scratch on it.", 2.0, "info")
 		return
 	if _try_spend(150):
 		if _vehicle.has_method("repair_full"):
@@ -339,6 +354,8 @@ func _on_fit_rims() -> void:
 	var sel := _rim_opt.selected
 	var glb := str(_rim_opt.get_item_metadata(sel)) if sel >= 0 else ""
 	var cost := 0 if glb == "" else 400
+	if _has_it(cost > 0 and glb == str(_vehicle.get("wheel_pack_glb"))):
+		return
 	if cost == 0 or _try_spend(cost):
 		_vehicle.call("apply_mod_state", {"wheel_pack_glb": glb, "wheel_pack_id": _rim_opt.get_item_text(sel)})
 		GameSession.notify("Fitted %s!" % _rim_opt.get_item_text(sel), 2.2)
@@ -346,6 +363,8 @@ func _on_fit_rims() -> void:
 
 func _on_set_paint(hex_val: int) -> void:
 	if not is_instance_valid(_vehicle) or not _vehicle.has_method("apply_mod_state"):
+		return
+	if _has_it(bool(_vehicle.get("custom_painted")) and int(_vehicle.get("paint_hex")) == hex_val):
 		return
 	if _try_spend(300):
 		_vehicle.call("apply_mod_state", {"paint_hex": hex_val, "apply_paint": true})
@@ -356,6 +375,8 @@ func _on_set_underglow(col: Color) -> void:
 	if not is_instance_valid(_vehicle) or not _vehicle.has_method("apply_mod_state"):
 		return
 	var cost := 0 if col.a <= 0.05 else 650
+	if _has_it(cost > 0 and col.is_equal_approx(_vehicle.get("underglow_color") as Color)):
+		return
 	if cost == 0 or _try_spend(cost):
 		_vehicle.call("apply_mod_state", {"underglow_color": [col.r, col.g, col.b, col.a]})
 		GameSession.notify("Underglow updated!", 2.0)
