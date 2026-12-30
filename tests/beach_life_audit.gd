@@ -16,6 +16,7 @@ var _seen := {}
 var _worst_jump := 0.0
 var _jumper := ""
 var _last := {}
+var _noon := 0
 
 
 func _check(ok: bool, what: String) -> void:
@@ -160,6 +161,10 @@ func _audit_places() -> void:
 func _audit_noon() -> void:
 	# The crowd is complete before anybody goes to the beach: walkers on the promenade, far off.
 	var crowd := roundi(PedestrianManager.MAX_PEDS * _mgr.density_scale(_pawn.global_position))
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.look_at_from_position(_pawn.global_position, _pawn.global_position + _dir(ANG))
+	cam.make_current()
 	for i in crowd:
 		var w := _mgr._pool.acquire() as PedestrianAgent
 		w.reset_for_spawn(_pawn.global_position - _dir(ANG) * 55.0 + _dir(ANG).cross(Vector3.UP) * (i - crowd * 0.5) * 2.0)
@@ -183,11 +188,40 @@ func _audit_noon() -> void:
 			if p._beach.kind in [&"lounger", &"towel", &"swim", &"wade", &"toss"]:
 				_check(bool(who.get("swim", false)), "%s does '%s' without swimwear" % [p.model_kind, p._beach.kind])
 		_check(bodies.size() >= mini(here.size() - 4, 10), "%d people share %d bodies" % [here.size(), bodies.size()])
+	# Since CITY-007 the beach fills up close: 8.5 m off out of sight, POP_M in front of the camera.
 	var near_clip := 0
 	for p in here:
-		near_clip += int(p.global_position.distance_to(_pawn.global_position) < 27.9)
+		var to := (p._beach.at - _pawn.global_position).slide(Vector3.UP)
+		near_clip += int(to.length() < 8.4 or to.length() < BeachLife.POP_M - 0.1 and to.normalized().dot(_dir(ANG)) > 0.21)
 	_check(near_clip == 0, "%d people appeared right beside the player" % near_clip)
+	_noon = here.size()
 	_empty()
+	cam.free()
+	_audit_company()
+
+
+## Company for somebody alone, and the lifeguard, don't appear in the player's face either.
+func _audit_company() -> void:
+	var rng := RandomNumberGenerator.new()
+	var close := 0
+	var tried := 0
+	for i in BeachLife.places.size():
+		var p: Dictionary = BeachLife.places[i]
+		if not p["kind"] in [&"toss", &"talk", &"dance", &"guard"]:
+			continue
+		var mate := int(p["mate"])
+		if mate >= 0:
+			BeachLife.places[mate]["by"] = 1
+		tried += 1
+		var focus: Vector3 = (p["at"] as Vector3) - _dir(ANG) * 10.0
+		var act := BeachLife.plan(focus, 8.5, 75.0, _dir(ANG), rng)
+		if act != null:
+			var to := (act.at - focus).slide(Vector3.UP)
+			close += int(to.length() < BeachLife.POP_M and to.normalized().dot(_dir(ANG)) > 0.21)
+			act._free_place()
+		if mate >= 0:
+			BeachLife.places[mate]["by"] = 0
+	_check(tried > 10 and close == 0, "%d of %d people would appear 10 m in front of the player" % [close, tried])
 
 
 func _audit_doing() -> void:
@@ -376,7 +410,8 @@ func _audit_night() -> void:
 	var here := _beachgoers()
 	for p in here:
 		_check(p._beach.kind in [&"stroll", &"sit", &"talk"], "at 11 PM somebody comes to '%s'" % p._beach.kind)
-	_check(here.size() <= 8, "%d people on the beach at 11 PM" % here.size())
+	print("MEASURE 11 PM: %d on the beach, %d at noon" % [here.size(), _noon])
+	_check(here.size() < _noon * 0.5, "%d people on the beach at 11 PM, %d at noon" % [here.size(), _noon])
 	GameSession.time_hours = 13.0
 	_empty()
 

@@ -255,6 +255,14 @@ static func free_place(i: int) -> bool:
 	return int(places[i]["by"]) == 0
 
 
+## Straight in front of the camera and close: nobody appears there.
+static func _in_face(at: Vector3, focus: Vector3, look: Vector3) -> bool:
+	var to := at - focus
+	to.y = 0.0
+	var d := to.length()
+	return look != Vector3.ZERO and d < POP_M and to.dot(look) > 0.2 * d
+
+
 ## A free place for this kind at the right distance, or -1. Pairs fill up before new ones start.
 static func find(kind: StringName, focus: Vector3, lo: float, hi: float, look: Vector3, rng: RandomNumberGenerator) -> int:
 	var open: Array[int] = []
@@ -265,7 +273,7 @@ static func find(kind: StringName, focus: Vector3, lo: float, hi: float, look: V
 		var to: Vector3 = (p["at"] as Vector3) - focus
 		to.y = 0.0
 		var d := to.length()
-		if d < lo or d > hi or look != Vector3.ZERO and d < POP_M and to.dot(look) > 0.2 * d:
+		if d < lo or d > hi or _in_face(p["at"], focus, look):
 			continue
 		if int(p["mate"]) >= 0 and not free_place(int(p["mate"])):
 			return i
@@ -295,14 +303,14 @@ static func plan(focus: Vector3, lo: float, hi: float, look: Vector3, rng: Rando
 			if p["kind"] != &"guard" or int(p["by"]) != 0 or i > 0 and places[i - 1]["kind"] == &"guard" and (places[i - 1]["at"] as Vector3).distance_to(p["at"]) < 3.0:
 				continue # one lifeguard a tower: the second spot is for changing over
 			var d := (p["at"] as Vector3).distance_to(focus)
-			if d > lo and d < hi:
+			if d > lo and d < hi and not _in_face(p["at"], focus, look):
 				return BeachActivity.at_place(i)
 	# Whoever stands alone at a place for two gets company first.
 	for i in places.size():
 		var p: Dictionary = places[i]
 		if int(p["mate"]) >= 0 and int(p["by"]) == 0 and not free_place(int(p["mate"])) and p["kind"] in [&"toss", &"talk", &"dance"]:
 			var d := (p["at"] as Vector3).distance_to(focus)
-			if d < hi and d > lo * 0.8:
+			if d < hi and d > lo * 0.8 and not _in_face(p["at"], focus, look):
 				return BeachActivity.at_place(i)
 	# What is missing most comes next, so that five people are as mixed as twenty-five.
 	var weights := mix(hour, wet)
