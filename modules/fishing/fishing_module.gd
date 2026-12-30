@@ -34,6 +34,7 @@ var spot: FishingSpot = null
 var catch_now := {}
 var _player: PlayerController = null
 var _rig: FishingRig = null
+var _ahead := ReadAhead.new()
 var _hud: FishingHud = null
 var _weapon := ""
 var _hp := 0.0
@@ -218,6 +219,7 @@ func _entered(state: StringName) -> void:
 			run.turtle = edge and FishingEdge.turtle_bites(edge_bites, run.rng)
 			catch_now = FishingEdge.TURTLE.duplicate() if run.turtle else FishingCatches.pick(spot.where, run.rng, run.bait_pull, finds_had())
 			run.strength = float(catch_now["pull"])
+			_ahead.want(FishingRig.files(catch_now))
 		FishingRun.LANDED:
 			said = FishingEdge.does(catch_now, _player.global_position)
 		FishingRun.LOST:
@@ -329,6 +331,7 @@ func shop_do(what: String, price: int) -> String:
 		return ""
 	if what == "rod":
 		rod += 1
+		_ahead.want(FishingRig.files())
 		return str(RODS[rod]["say"])
 	bait[what] = int(bait[what]) + BAIT_PACK
 	return str(BAITS[what]["say"])
@@ -344,6 +347,7 @@ func serialize_state() -> Dictionary:
 func deserialize_state(d: Dictionary) -> void:
 	stop()
 	rod = clampi(int(d.get("rod", 0)) if d.get("rod", 0) is float or d.get("rod", 0) is int else 0, 0, RODS.size() - 1)
+	_ahead.want(FishingRig.files() if rod > 0 else ([] as Array[String]))
 	var b: Variant = d.get("bait", {})
 	for k: String in BAITS:
 		var n: Variant = (b as Dictionary).get(k, 0) if b is Dictionary else 0

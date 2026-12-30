@@ -26,6 +26,8 @@ var _muzzle_flash: Node3D = null
 var _flash_timer := 0.0
 var _equipped_glb := ""
 var _sfx_cache: Dictionary = {}
+var _ahead := ReadAhead.new() # the guns one press away, and what the one in hand sounds like
+var _reading_ahead := false
 var _store_menu: GunStoreMenu = null
 var _projectiles: Array[Dictionary] = []
 var _grenade_pool: NodePool = null
@@ -171,6 +173,7 @@ func equip_weapon(wid: String) -> void:
 	_reload_timer = 0.0
 	var w := get_current_weapon()
 	_sync_weapon_visual(w)
+	_read_ahead()
 	weapon_changed.emit(str(w["name"]), current_index)
 
 func cycle_weapon(dir: int) -> void:
@@ -180,6 +183,7 @@ func cycle_weapon(dir: int) -> void:
 	_reload_timer = 0.0
 	var w := get_current_weapon()
 	_sync_weapon_visual(w)
+	_read_ahead()
 	weapon_changed.emit(str(w["name"]), current_index)
 	GameSession.notify("Equipped: %s" % w["name"], 2.0, "info")
 
@@ -215,6 +219,21 @@ func _sync_weapon_visual(w: Dictionary) -> void:
 					mesh.position = -grip.position
 				_muzzle_socket = mesh.find_child("Socket_Muzzle", true, false) as Node3D
 	_weapon_mount.visible = enabled and not p.is_in_vehicle and glb_path != ""
+
+## Changing guns, the first shot and the first reload each read a file and held the picture up. Both
+## neighbours are held, on Low only the next one: the one before was just in the hand.
+func _read_ahead() -> void:
+	var paths: Array[String] = []
+	for dir: int in ([1] if VehicleVisuals.is_low_quality() else [1, -1]):
+		var wid := owned_weapons[posmod(current_index + dir, owned_weapons.size())]
+		paths.append(VehicleVisuals.Budget.scene_path(str(WeaponDB.get_weapon(wid).get("glb", ""))))
+	var w := get_current_weapon()
+	if str(w["id"]) != "fists" and not AudioManager.is_muted():
+		for path: String in [str(w.get("sfx_close", "")), _reload_sound(w)]:
+			if not _sfx_cache.has(path):
+				paths.append(path)
+	_ahead.want(paths)
+	_reading_ahead = true
 
 ## While aiming the player's arm comes up (PlayerGait.apply_aim) and would tip the gun
 ## skyward with the hand, so the gun points where the camera looks; otherwise it sits in
@@ -386,12 +405,15 @@ func _start_reload(w: Dictionary) -> void:
 	if cur >= msize or res <= 0 or _reload_timer > 0.0:
 		return
 	_reload_timer = float(w.get("reload_sec", 1.5))
-	var foley := "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_ak_mag_or_bolt_release.wav"
-	if cat == "shotguns":
-		foley = "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_shotgun_pump_forward.wav"
-	elif cat == "smgs":
-		foley = "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_smg_m45_load.wav"
-	_play_wav(foley, -4.0)
+	_play_wav(_reload_sound(w), -4.0)
+
+static func _reload_sound(w: Dictionary) -> String:
+	match str(w.get("slot_category", "sidearms")):
+		"shotguns":
+			return "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_shotgun_pump_forward.wav"
+		"smgs":
+			return "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_smg_m45_load.wav"
+	return "res://assets/audio/weapons/audio/foley_mechanics/wav/foley_ak_mag_or_bolt_release.wav"
 
 func _finish_reload(w: Dictionary) -> void:
 	var wid := str(w["id"])
@@ -410,6 +432,8 @@ func _reset_aim() -> void:
 		rig.aim_sens_scale = 1.0
 
 func _process(delta: float) -> void:
+	if _reading_ahead:
+		_reading_ahead = _ahead.step()
 	if _warmup_frames > 0 and GameSession.started:
 		_step_shader_warmup()
 	if not GameSession.paused:
@@ -737,3 +761,4 @@ func deserialize_state(data: Variant) -> void:
 			if str(WeaponDB.get_weapon(ks).get("id", "")) == ks:
 				mag_ammo[ks] = maxi(0, int((ma as Dictionary)[k]))
 	_sync_weapon_visual(get_current_weapon())
+	_read_ahead()

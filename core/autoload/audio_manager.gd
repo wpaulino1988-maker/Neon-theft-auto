@@ -5,6 +5,8 @@ extends Node
 ## Includes dedicated PoliceRadio and Megaphone FX sub-buses routed into Voice.
 
 const MIX_RATE := ProceduralAudioSynth.MIX_RATE
+const WIND := "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_%02d.ogg"
+const CALL := "res://assets/audio/world/%s.ogg"
 
 var _muted: bool = false
 var _players_2d: Array[AudioStreamPlayer] = []
@@ -27,6 +29,7 @@ var _cabin_muffle_active: bool = false
 var _cabin_lpf_bus_indices: Array[int] = []
 var _cabin_lpf_effect_indices: Array[int] = []
 
+var _ahead := ReadAhead.new()
 var _streams: Dictionary = {}
 var _banks: Dictionary = {}
 var _sfx_banks: Dictionary = {} # effect name -> its installed recordings (SfxFiles)
@@ -86,6 +89,8 @@ func _ready() -> void:
 	if GameSession.weather_changed.connect(set_weather_ambience) != OK:
 		push_warning("AudioManager: failed to connect weather_changed")
 	set_weather_ambience(GameSession.weather)
+	# Short files that were read from the disk in the middle of a drive, at every horn and change of weather.
+	_ahead.want([WIND % 1, WIND % 2, CALL % "horn_01", CALL % "horn_02", CALL % "siren_01", CALL % "siren_02"])
 	start_ambient()
 
 func _exit_tree() -> void:
@@ -349,7 +354,7 @@ func play_vehicle_call(vehicle: Node3D, id: String, pitch: float) -> void:
 	if _muted:
 		return
 	var key := "%s_%02d" % [id, 1 if pitch <= 1.0 else 2]
-	var path := "res://assets/audio/world/%s.ogg" % key
+	var path := CALL % key
 	if not ResourceLoader.exists(path):
 		play_3d(id, vehicle.global_position, -6.0, pitch)
 		return
@@ -441,8 +446,8 @@ func start_ambient() -> void:
 ## storm and the roof over your head; a second, flat rain loop here played it twice.
 static func weather_bed(weather: String) -> Dictionary:
 	if weather == "rain" or weather == "overcast":
-		return {"path": "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_01.ogg", "volume_db": -20.0}
-	return {"path": "res://assets/audio/ambience/audio/ogg/wind_gentle/wind_gentle_02.ogg", "volume_db": -24.0}
+		return {"path": WIND % 1, "volume_db": -20.0}
+	return {"path": WIND % 2, "volume_db": -24.0}
 
 func set_weather_ambience(weather: String) -> void:
 	if _weather_player == null:

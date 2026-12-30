@@ -130,6 +130,16 @@ static func _stand_in(part: String) -> Mesh:
 	return box
 
 
+## All that a first throw reads, for whoever has a rod, and the model of what just bit.
+static func files(c: Dictionary = {}) -> Array[String]:
+	var out: Array[String] = [KIT, "res://shaders/fishing_catch.gdshader"]
+	for id: String in SOUNDS.values() + LOOPS + ["fishing_cast"]:
+		out.append_array(SfxFiles.paths(id))
+	if str(c.get("look", "")).begins_with("res://"):
+		out.append(c["look"])
+	return out
+
+
 func start(player: PlayerController, spot: FishingSpot) -> void:
 	_player = player
 	_out = spot.throw_to.normalized()
@@ -467,6 +477,7 @@ static func bounds(root: Node3D) -> AABB:
 # --- What you hear: real recordings only (audio.md, section H); silent where a file isn't there ---
 
 const SOUNDS := {&"plop": "fishing_plop", &"tap": "fishing_creak", &"snap": "fishing_line_snap", &"landed": "fish_flap", &"keep": "fish_slap", &"back": "fishing_plop"}
+const LOOPS := ["fishing_reel_free_loop", "fishing_drag_loop", "fishing_reel_slow_loop"]
 
 func sound(event: StringName) -> void:
 	if _hang and event in [&"plop", &"back"]: # nothing down there to splash in
