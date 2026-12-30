@@ -174,3 +174,7 @@ wildlife_life_audit	area	animals	Animals come, move, fly off, go back and stand 
 city_locals_audit	area	people city	Recurring locals: claim, walk, leave, come back (CITY-006)	light
 drive_soak_audit	area	cars sound	A long drive in rain, water and crashes leaves no sound or effect behind	light
 demo_endings_audit	area	demo	Play Demo from the menu to the card, and the awkward ways through	heavy
+read_ahead_audit	area	fishing	Changing guns, the first shot and the first cast don't stop the picture	light
+ped_journey_audit	area	people city	Journeys: queue places, lights, witnesses, the edge of a range, the airfield's guards (CITY-009)	light
+traffic_junction_audit	area	traffic roads people	Cars whose ways cross in a junction don't drive through each other, and a turn full of people doesn't hold a queue for good	light
+pad_screens_audit	area	menus fishing cars	A player with only a pad: focus stays on the page, Circle leaves every list, no press works twice	light
