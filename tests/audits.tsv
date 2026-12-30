@@ -173,3 +173,4 @@ loose_ends_audit	area	jobs combat saves	Nothing is paid early or goes on behind 
 wildlife_life_audit	area	animals	Animals come, move, fly off, go back and stand on the ground	light
 city_locals_audit	area	people city	Recurring locals: claim, walk, leave, come back (CITY-006)	light
 drive_soak_audit	area	cars sound	A long drive in rain, water and crashes leaves no sound or effect behind	light
+demo_endings_audit	area	demo	Play Demo from the menu to the card, and the awkward ways through	heavy
