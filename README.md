@@ -2,7 +2,7 @@
 
 An original open-world driving and crime game for **Windows PC**, built in Godot 4.8 (Forward+, Jolt Physics) on a **2.4 km × 2.4 km island**. It grew out of a modular "FreeRoam Base World" template; this README describes what the game contains today.
 
-Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). See the [toolkit](tools/TOOLKIT.md) for local assets and recovery.
+Start with [AGENTS.md](AGENTS.md), then the work register in [MASTER_PLAN.md](MASTER_PLAN.md). See the [toolkit](tools/TOOLKIT.md) for local assets and recovery.
 
 ## What's Inside
 
@@ -21,7 +21,7 @@ Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). See the 
   8. Westside Hillside Estates
   9. Emerald Highlands
   10. Horizon Regional Airfield
-- **10 Distinct Walk-In Hero Building Prefabs (`prefabs/buildings/`)**
+- **10 Walk-In Hero Building Prefabs (`prefabs/buildings/`)**, plus gun stores, speed shops, a boat shop and roadside stops built in code
   - Drag-and-drop `@tool` `.tscn` scenes with real Jolt walls, floors, open doorways, interior lighting, `PoiMarker3D`, and `Interactable3D` hooks:
     - `hero_bank_vault.tscn` (Metro Reserve Bank + Vault)
     - `hero_auto_garage.tscn` (Drive-In 2-Bay Apex Auto Garage)
@@ -37,9 +37,9 @@ Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). See the 
   - Walk, sprint, crouch, jump (coyote time + jump buffer), chest/head-raycast **ledge mantling**, and **swimming anywhere**.
   - Wall-safe `SpringArm3D` camera (ignores knockable Layer 6 street props), 1st/3rd-person toggle (`X`), free mouse/stick driving orbit with auto-follow, speed FOV, and screen shake.
 - **All 5 Vehicle Classes (`core/vehicles/`)**
-  - **Cars** (`VehicleBody3D` + 4 `VehicleWheel3D`s — Sedan, Sports, SUV, Hypercar, McLaren F1)
-  - **Bikes** (`VehicleBody3D` upright-stabilized motorcycle)
-  - **Watercraft** (`RigidBody3D` buoyant Speedboat, Jetski, Mini-Submarine — beach or exit anywhere)
+  - **Cars** (`CarVehicle` on the GEVP `Vehicle` body with raycast wheels, from small hatchbacks to a city bus)
+  - **Bikes** (`VehicleBody3D`, upright-stabilized: motorcycles, a scooter and a pedal bicycle)
+  - **Watercraft** (`RigidBody3D` buoyant boats, water scooter, mini-sub. Beach or exit anywhere)
   - **Helicopter** (`CharacterBody3D` vertical takeoff, hover, spinning rotors, land on any rooftop/helipad)
   - **Fixed-Wing Plane** (`CharacterBody3D` throttle, lift, banking roll, runway takeoff & landing)
 - **Ambient City Life (`core/ai/`, `modules/traffic/`)**
@@ -51,6 +51,8 @@ Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). See the 
   - `modules/combat/` — weapons with Jolt 3D `RayCast3D` ballistics & explosions
   - `modules/police/` — 0–5 star wanted heat & evade cooldown
   - `modules/racing/` — Relocated **Horizon Motorsport Park** circuit & lap timer
+  - `modules/fishing/`, `modules/boat_shop/`, `modules/toys/` — fishing, Knot My Boat and the toys on the map
+  - `modules/voice_npc/` — car radio, recorded voices and optional voice chat with a local AI (off by default)
   - `modules/flight_suit/` — **Valkyrie Exo-Suit** (modular titanium/amber/cyan armor, `V` summon, 3D jet flight, repulsor alt-fire)
 - **UI (`core/ui/`, `ui/`)**
   - Rotating speed-zoom Radar, Full-Screen Zoomable World Map (`M`) with Waypoints & Right-Click Fast-Travel, Pause/Settings/3-Slot Save Menu (`Esc`), Sandbox Quick-Menu (`P` / `Tab`), and job/cash HUD.
@@ -61,14 +63,16 @@ Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). See the 
 | :--- | :--- | :--- |
 | Move / Steer | `W A S D` | Left Stick |
 | Look / Orbit | Mouse | Right Stick |
-| Sprint / Boost / Climb | `Shift` | L3 / RT |
-| Jump / Handbrake / Swim Up | `Space` | A / Cross |
+| Sprint / Nitro | `Shift` | L3 |
+| Jump / Swim Up | `Space` | A / Cross |
+| Handbrake | `Space` | X / Square |
 | Crouch / Dive / Swim Down | `Ctrl` | B / Circle |
 | Enter / Exit Vehicle / Interact | `F` / `E` | Y / X |
 | Primary Fire / Pulse | Left Click | RT |
 | Cycle Weapons | `Q` / `Z` | RB / LB |
 | Toggle 1st / 3rd Person | `X` | D-Pad Down |
 | Toggle Valkyrie Exo-Suit | `V` | D-Pad Right |
+| Vehicle Radio (Tap) / Talk to People (Hold) | `U` / `T` | Touchpad |
 | World Map (Waypoint / Fast Travel) | `M` | Back / View |
 | Sandbox Quick-Menu (Spawn / Teleport) | `P` or `Tab` | D-Pad Up |
 | Pause & Settings | `Esc` | Start / Menu |

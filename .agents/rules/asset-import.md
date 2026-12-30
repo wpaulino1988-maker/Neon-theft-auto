@@ -10,13 +10,13 @@ description: >-
 
 ## 1. Lookup First
 - Single item: `.\tools\lookup.cmd vehicle <id>` (`body_glb`, size, `wheel_sockets`) or `.\tools\lookup.cmd weapon <id>` (merged `glb`, stats, sockets, SFX).
-- TSV indexes: `assets/vehicles/INDEX.tsv` (43), `assets/vehicles/wheels/pack/INDEX.tsv` (10), `assets/weapons/ARSENAL_INDEX.tsv` (128), `assets/weapons/INDEX.tsv` (254), `assets/audio/INDEX.tsv` (147).
+- TSV indexes: `assets/vehicles/INDEX.tsv` (49), `assets/vehicles/wheels/pack/INDEX.tsv` (10), `assets/weapons/ARSENAL_INDEX.tsv` (128), `assets/weapons/INDEX.tsv` (254), `assets/audio/INDEX.tsv` (147).
 - Never read raw `*catalog.json`, `*MANIFEST.json`, `*_profiles.json`, `.glb`, `.import`, or `.tscn`.
 
 ## 2. Axes & Fitting (1:1m, Godot 4.8)
 - **Vehicle axes** use `+Y` up and `Y=0` ground. Non-car vehicles use `+Z` forward. GEVP cars use `-Z` forward. Preserve the spawner's `+PI` yaw and the camera's `forward_sign = -1.0` for cars.
-- **Imported fleet** has 30 car-class vehicles including the bus and pickups, five bikes, five planes including `merc_hovercar` and three watercraft. All 35 ground entries have separated wheels. Check `FL/FR/RL/RR` on cars and `F/R` on bikes.
-- **Playable fleet** in the P1.1 working copy adds five entries from `VehicleVisuals.BUILTIN_FLEET` for 48 unique IDs. Keep aliases out of totals. Preserve save IDs when adjusting display names. See [the work register](../../MASTER_PLAN.md#work-register).
+- **Imported fleet** has 36 car-class vehicles including the bus and pickups, five bikes, five planes including `merc_hovercar` and three watercraft. All 41 ground entries have separated wheels. Check `FL/FR/RL/RR` on cars and `F/R` on bikes.
+- **Playable fleet** adds five entries from `VehicleVisuals.BUILTIN_FLEET` for 54 unique IDs. Keep aliases out of totals. Preserve save IDs when adjusting display names. See [the work register](../../MASTER_PLAN.md#work-register).
 - **Wheel pack:** Left slots (`FL/ML/RL`) set `rotation.y = PI`. Scale: `Vector3(s.width_m / pack.width_m, s.radius_m / 0.5, s.radius_m / 0.5)`.
 - **Weapons:** `+Y` Up, barrel `-Z` (`rotation.y = PI` if `+Z` fwd).
 

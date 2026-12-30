@@ -30,13 +30,13 @@ For a compatibility investigation use `-ShowDiagnostics` with `Invoke-GodotImpor
 
 All workers can use the host's available plugins, skills and tools within their assignment. Discover capabilities through the current tool catalog and read the relevant skill instructions. For Superpowers, start with using-superpowers. Trace bugs with systematic-debugging, demonstrate the failure before a repair with test-driven-development and inspect fresh evidence with verification-before-completion. Use Plugin Management to check the directory for missing capabilities. No dedicated Godot plugin was listed at the 4.8 setup check.
 
-The lead supplies the task ID, starting revision, allowed paths, expected behavior and existing evidence. Keep one assignment through review. Post questions, blockers and evidence on the private team board linked from the local handover. The master plan remains the only queue. Return read-only findings or an assigned private patch for review. Name any unavailable capability and provide the exact targeted check for the lead. Only the designated operator runs the engine. Preserve the shared Blender scene, original assets and personal profiles.
+The lead supplies the task ID, starting revision, allowed paths, expected behavior and existing evidence. Keep one assignment through review. On the PC post questions, blockers and evidence in Shazam as plain messages, never as calls to Claude, Crew or Duet. The master plan remains the only queue. Return read-only findings or an assigned private patch for review. Name any unavailable capability and provide the exact targeted check for the lead. On the PC only Codex runs the engine. Duet's helpers run `tools/audits.sh` in cloud copies, with stand-in art from `tools/cloud_art.py`. Preserve the shared Blender scene, original assets and personal profiles.
 
 ## MCP connections
 
 | Tool | What worked here | How to use it in a new client |
 | --- | --- | --- |
-| Godot MCP, Coding-Solo | A fresh server returned 4.8 stable, 183 scenes and 443 scripts for this checkout via `get_project_info` | Reconnect stale sessions and confirm the version before use. Use project wrappers for isolated launches. The MCP inventory counts files, while compile checks exclude add-ons. This server has no general live scene-tree inspector |
+| Godot MCP, Coding-Solo | A fresh server returned 4.8 stable for this checkout via `get_project_info` | Reconnect stale sessions and confirm the version before use. Use project wrappers for isolated launches. The MCP inventory counts files, while compile checks exclude add-ons. This server has no general live scene-tree inspector |
 | Blender MCP | Reconnected during 4.8 setup. `get_scene_info` confirmed the unsaved default scene with a cube, light and camera | Check `get_scene_info` first, then `look` or `execute_blender_code` for scoped inspection. Verify the intended file before editing. One client on localhost port 9876 at a time |
 | Git, PowerShell, Node.js and optional `rtk` | Local CLI tools | Git for status and history, PowerShell for wrappers, Node for the Godot server, `rtk` for concise output. Keep complete test logs |
 
@@ -96,7 +96,7 @@ Look up IDs or patterns before reading targeted source ranges. Other domains are
 
 ## Asset and repository recovery
 
-**Same working copy.** Check the current branch, unpushed commits and lead handoff before recovery. Preserve local work. Never replay old patches over the checkout.
+**Same working copy.** Check for uncommitted work and unpushed commits against GitHub `main` before recovery. Preserve local work. Never replay old patches over the checkout.
 
 GitHub main contains filtered history, code, scenes, settings, tests, UID and import sidecars, indexes and text manifests. Keep the original Desktop snapshot, old Drive copies and external backup `C:\Dev\Neon-migration-backups\desktop-20261218-203730\.git` intact. Do not merge pre-migration branches into main.
 
