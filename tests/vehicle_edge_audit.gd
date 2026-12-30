@@ -115,10 +115,12 @@ func _ready() -> void:
 	await _boxed_in()
 	await _bike_into_sea()
 	await _boats_aground()
+	await _sub_depth_limits()
 	await _swim_to_boat()
 	await _planes()
 	await _jump_out_mid_air()
 	await _helicopter_into_sea()
+	await _helicopter_contacts()
 
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
@@ -127,7 +129,7 @@ func _ready() -> void:
 		print("PASS vehicle_edge_audit: %d checks" % _checks)
 	else:
 		print("FAIL vehicle_edge_audit: %d of %d checks failed" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 # --- 1. Car into the sea: floats nose-down, sinks, the player gets out and swims ---
@@ -239,6 +241,57 @@ func _boat(kind: String, pos: Vector3, yaw: float) -> WatercraftVehicle:
 	add_child(b)
 	b.enter_seat(_dummy())
 	return b
+
+
+func _depth_run(sub: WatercraftVehicle, axis: float, ticks: int) -> float:
+	_cmd.reset()
+	_cmd.trigger_l = maxf(axis, 0.0)
+	_cmd.trigger_r = maxf(-axis, 0.0)
+	var deepest := -sub.global_position.y
+	var highest := sub.global_position.y
+	for tick in ticks:
+		sub.apply_pawn_input(_cmd, 1.0 / 60.0)
+		await _frames(1)
+		deepest = maxf(deepest, -sub.global_position.y)
+		highest = maxf(highest, sub.global_position.y)
+	if axis < 0.0:
+		_check(highest <= 0.0, "sub keel stays in water throughout ascent (highest %.3f m)" % highest)
+	return deepest
+
+
+func _sub_depth_limits() -> void:
+	var shelf := _box(Vector3(710, -5.5, 160), Vector3(20, 1, 20))
+	var sub := _boat("submarine", Vector3(710, 0, 160), 0.0)
+	await _frames(2)
+	sub._moor({"target": sub.global_position, "heading": Vector3.BACK})
+	await _depth_run(sub, 0.0, 2)
+	_check(sub.moored and sub.freeze, "neutral sub stays moored")
+	var low := await _depth_run(sub, 1.0, 150)
+	_check(not sub.moored and not sub.freeze, "dive alone releases mooring")
+	_check(low > 3.0 and low < 4.98 and sub._sub_depth < 5.0, "dive clears the 5 m shelf (%.2f m)" % low)
+	var hold := sub.global_position.y
+	await _depth_run(sub, 0.0, 90)
+	_check(hold < -3.0 and absf(sub.global_position.y - hold) < 0.45, "neutral holds actual depth")
+	await _depth_run(sub, -1.0, 150)
+	_check(hold < -3.0 and sub.global_position.y > -0.8, "R2 surfaces from the shelf")
+	sub.queue_free()
+	shelf.queue_free()
+	# Separate volume without a solid floor. The bow probes hang beyond the edge.
+	var bay := WaterVolume3D.new()
+	bay.volume_size = Vector3(40, 6, 40)
+	bay.position = Vector3(1200, 0, 160)
+	bay.render_surface = false
+	add_child(bay)
+	sub = _boat("submarine", Vector3(1200, 0, 179), 0.0)
+	await _frames(2)
+	low = await _depth_run(sub, 1.0, 180)
+	_check(low > 4.0 and low < 6.0 and sub._sub_depth < 6.0, "hull stays inside 6 m volume (%.2f m)" % low)
+	sub.global_position.y = -6.15
+	await _depth_run(sub, -1.0, 180)
+	_check(sub.global_position.y > -0.8 and sub.global_basis.y.y > 0.9, "sub recovers upright after crossing the volume bottom")
+	sub.queue_free()
+	bay.queue_free()
+	await _frames(2)
 
 
 func _drive_boat(b: WatercraftVehicle, throttle: float, ticks: int) -> void:
@@ -393,15 +446,37 @@ func _planes() -> void:
 	var sp := await _plane("f22_raptor", Vector3(0.0, 30.0, 300.0), 60.0, -30.0, true)
 	await _fly(sp, 0.6, 180)
 	_r["steep_water"] = {"wrecked": sp.wrecked, "deaths": _deaths.duplicate()}
-	_check(sp.wrecked and _deaths.has("crash"), "a fast, steep hit on the water wrecks the plane and kills the pilot (%s)" % str(_deaths))
+	_check(sp.wrecked and _deaths.size() == 1 and _deaths[0] == "crash", "a fast, steep hit on the water wrecks the plane and kills the pilot once (%s)" % str(_deaths))
 	sp.queue_free()
 
 	# Into a building at 60 m/s: wrecked, pilot killed. Taxiing into it at 8 m/s: damage only.
 	await _reset_player()
 	var bp := await _plane("f22_raptor", Vector3(600.0, 8.0, -480.0), 60.0, 0.0, true)
+	# Less health than ordinary wreck ejection damage. Count every cause
+	# because an earlier "hurt" death would already have respawned the pilot.
+	_player.hp = 10.0
+	_player.armor = 0.0
+	_check(bp.driver == _player and not GameSession.godmode and not EdgeModule.is_falling(), "injured pilot is seated and vulnerable")
+	var old_pad_device := Gamepad.device
+	var old_pad_enabled := Gamepad.haptics_enabled
+	var old_pad_process := Gamepad.is_processing()
+	Gamepad.set_process(false)
+	Gamepad.device = 0
+	Gamepad.haptics_enabled = true
+	Gamepad._pulses.clear()
 	await _fly(bp, 0.6, 120)
+	_check(Gamepad._pulses.size() == 1, "fatal aircraft impact queues one pulse after pilot respawn")
+	Gamepad._pulses.clear()
+	Gamepad.device = old_pad_device
+	Gamepad.haptics_enabled = old_pad_enabled
+	Gamepad.set_process(old_pad_process)
 	_r["building_fast"] = {"wrecked": bp.wrecked, "deaths": _deaths.duplicate()}
-	_check(bp.wrecked and _deaths.has("crash"), "a plane into a building above 90 km/h is wrecked and the pilot killed (%s)" % str(_deaths))
+	_check(bp.wrecked and bp.driver == null and not _player.is_in_vehicle, "building impact wrecks the plane and ejects the pilot")
+	_check(_deaths.size() == 1 and _deaths[0] == "crash", "injured pilot dies once from the crash (%s)" % str(_deaths))
+	_check(_player.hp == _player.max_hp and GameSession.active_pawn == _player, "pilot respawns on foot at full health")
+	if bp.wrecked:
+		bp._crash()
+		_check(_deaths.size() == 1 and bp.wrecked, "a repeated crash on the wreck cannot kill again")
 	bp.queue_free()
 	await _reset_player()
 	var tp := VehicleSpawner.spawn(self, "f22_raptor", Vector3(600.0, LAND_TOP + 0.2, -425.0), 0.0) as PlaneVehicle
@@ -434,6 +509,46 @@ func _jump_out_mid_air() -> void:
 			_check(_deaths.has("fall"), "jumping out of a plane high over land kills on landing (%s)" % str(_deaths))
 		else:
 			_check(_deaths.is_empty() and _player.is_swimming, "jumping out over deep water lands the player swimming, alive")
+
+
+func _helicopter_contacts() -> void:
+	await _reset_player()
+	var h := VehicleSpawner.spawn(self, "helicopter", Vector3(600.0, LAND_TOP + 0.45, -420.0), 0.0) as HelicopterVehicle
+	await _seat(h)
+	_cmd.reset()
+	h.velocity = Vector3.DOWN * 2.0
+	for tick in 60:
+		h.apply_pawn_input(_cmd, 1.0 / 60.0)
+		await _frames(1)
+		if h.is_on_floor():
+			break
+	_check(h.is_on_floor() and h.driver == _player and h.hp == h.max_hp and _deaths.is_empty(), "gentle skid landing keeps helicopter and pilot intact")
+	# Fly into the same building as the plane. Confirm one crash even below ejection damage.
+	h.global_position = Vector3(600.0, 8.0, -420.0)
+	h.velocity = Vector3.BACK * 38.0
+	_player.hp = 10.0
+	_player.armor = 0.0
+	for tick in 60:
+		h.apply_pawn_input(_cmd, 1.0 / 60.0)
+		await _frames(1)
+		if h.wrecked:
+			break
+	await _frames(2)
+	_check(h.wrecked and h.driver == null and not _player.is_in_vehicle, "hard helicopter wall impact ejects pilot and wrecks craft")
+	_check(_deaths.size() == 1 and _deaths[0] == "crash" and _player.hp == _player.max_hp and GameSession.active_pawn == _player, "helicopter pilot respawns once after crash (%s)" % str(_deaths))
+	await _reset_player()
+	h.queue_free()
+	var falling := VehicleSpawner.spawn(self, "helicopter", Vector3(500, LAND_TOP + 1.6, -420), 0.0) as HelicopterVehicle
+	await _seat(falling)
+	falling.velocity = Vector3.DOWN * 16.0
+	for tick in 20:
+		falling.apply_pawn_input(_cmd, 1.0 / 60.0)
+		await _frames(1)
+		if falling.wrecked:
+			break
+	_check(falling.wrecked and _deaths.size() == 1 and _deaths[0] == "crash", "hard vertical landing causes one crash")
+	await _reset_player()
+	falling.queue_free()
 
 
 # --- 12. Helicopter into the sea: sinks like a car, the player gets out ---

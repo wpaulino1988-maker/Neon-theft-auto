@@ -3,7 +3,7 @@
 Usage:
   python tools/compress_3d_imports.py
 Then re-import with:
-  .godot/bin/Godot_v4.7.2-stable_win64_console.exe --headless --import --path .
+  .godot/bin/Godot_v4.8-stable_win64_console.exe --headless --import --path .
 """
 
 import re

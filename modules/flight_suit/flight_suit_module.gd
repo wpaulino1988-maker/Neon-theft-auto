@@ -21,6 +21,9 @@ var _thruster_glow_l: Node3D = null
 var _thruster_glow_r: Node3D = null
 var _thruster_phase := 0.0
 var _pulse_cd := 0.0
+var _torso_skel: Skeleton3D = null
+var _torso_bone: int = -1
+var _ref_torso_xf := Transform3D.IDENTITY
 
 func _ready() -> void:
 	GameSession.register_module("flight_suit", self)
@@ -63,7 +66,9 @@ func set_suit_active(active: bool) -> void:
 		if _suit_rig == null:
 			_suit_rig = _build_valkyrie_armor()
 			p.get_visual_root().add_child(_suit_rig)
+		_bind_torso_tracker(p)
 		_suit_rig.visible = true
+		_sync_pack_to_torso(p)
 		p.set_human_visible(true)
 		GameSession.notify("Valkyrie Jetpack Equipped — Double-Jump / Hold Space to Fly!", 3.2, "info")
 	else:
@@ -71,12 +76,61 @@ func set_suit_active(active: bool) -> void:
 		p.flight_override = false
 		if _suit_rig != null:
 			_suit_rig.visible = false
+			_suit_rig.transform = Transform3D.IDENTITY
 		if p.get_visual_root() != null:
 			p.get_visual_root().rotation.x = 0.0
 		_set_thrusters(false)
 		p.set_human_visible(true)
 		GameSession.notify("Valkyrie Jetpack Stowed.", 2.2, "info")
 	suit_state_changed.emit(suit_active, is_flying)
+
+
+func _bind_torso_tracker(p: PlayerController) -> void:
+	_torso_skel = null
+	_torso_bone = -1
+	_ref_torso_xf = Transform3D.IDENTITY
+	var rig := p.get_human_rig()
+	var vr := p.get_visual_root()
+	if not is_instance_valid(rig) or not is_instance_valid(vr):
+		return
+	var sk := rig.get_meta("skel") as Skeleton3D if rig.has_meta("skel") else null
+	if not is_instance_valid(sk):
+		return
+	for cand: String in ["spine", "chest", "upperchest", "spine_02", "spine_01", "hips"]:
+		var idx := sk.find_bone(cand)
+		if idx >= 0:
+			_torso_skel = sk
+			_torso_bone = idx
+			if vr.is_inside_tree() and sk.is_inside_tree():
+				_ref_torso_xf = vr.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_rest(idx)
+			else:
+				_ref_torso_xf = sk.get_bone_global_rest(idx)
+			return
+
+
+func _sync_pack_to_torso(p: PlayerController) -> void:
+	if not is_instance_valid(_suit_rig) or not _suit_rig.visible:
+		return
+	if is_flying or p.is_in_vehicle:
+		_suit_rig.transform = Transform3D.IDENTITY
+		return
+	if not is_instance_valid(_torso_skel) or _torso_bone < 0:
+		_bind_torso_tracker(p)
+	if not is_instance_valid(_torso_skel) or _torso_bone < 0:
+		return
+	var vr := p.get_visual_root()
+	if not is_instance_valid(vr) or not vr.is_inside_tree() or not _torso_skel.is_inside_tree():
+		return
+	var cur_torso := vr.global_transform.affine_inverse() * _torso_skel.global_transform * _torso_skel.get_bone_global_pose(_torso_bone)
+	_suit_rig.transform = cur_torso * _ref_torso_xf.affine_inverse()
+
+
+func _process(_delta: float) -> void:
+	if not suit_active or not enabled:
+		return
+	var p := GameSession.player as PlayerController
+	if p != null:
+		_sync_pack_to_torso(p)
 
 ## Sculpted dorsal Valkyrie jetpack worn on the rigged player character:
 ## contoured titanium fuselage pack, twin tapered turbine nacelles,

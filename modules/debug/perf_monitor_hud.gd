@@ -58,19 +58,14 @@ func _build_ui() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.position = Vector2(12.0, 12.0)
 
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.06, 0.09, 0.78)
-	sb.border_color = Color(0.20, 0.78, 0.92, 0.55)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.set_content_margin_all(8)
+	var sb := HudStack.plate(NeonUi.CYAN, Vector2(8, 8))
 	_panel.add_theme_stylebox_override("panel", sb)
 
 	_label = Label.new()
 	_label.name = "PerfLabel"
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.add_theme_font_size_override("font_size", 13)
-	_label.add_theme_color_override("font_color", Color(0.90, 0.96, 1.0))
+	_label.add_theme_color_override("font_color", NeonUi.PAPER)
 	_panel.add_child(_label)
 	add_child(_panel)
 

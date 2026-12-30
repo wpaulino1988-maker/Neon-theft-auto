@@ -1,8 +1,8 @@
 class_name TrafficCarLibrary
 extends Object
-## Light copies of the game's own cars for traffic and parked cars: outside only, dark windows,
-## one mesh, one material, any paint. tools/blender/make_traffic_cars.py makes them from the full
-## models. A car without its files keeps the full model, so a copy without art looks as before.
+## Traffic and parked copies share a paintable shell. Nearby copies can carry
+## a small glazing and seating insert. Distant copies keep their single material.
+const Cabins := preload("res://core/vehicles/traffic_cabins.gd")
 
 const DIR := "res://assets/vehicles/traffic/"
 const NEAR_M := 35.0
@@ -46,7 +46,7 @@ static func may_drive(model_id: String) -> bool:
 ## Node "BodyVisual": child 0 is the body, then one node per wheel, in the catalog's order. The nose
 ## points to +Z like VehicleVisuals.attach_static_visuals, or to -Z for a car the player can drive.
 static func build(model_id: String, paint_hex: int, faces_minus_z := false) -> Node3D:
-	var root := build_body(model_id, paint_hex, faces_minus_z)
+	var root := _make_body(model_id, faces_minus_z)
 	if root != null and _parts[model_id]["wheel"] != null:
 		var turn := -1.0 if _turned(model_id) else 1.0
 		var sockets := _sockets(model_id)
@@ -56,12 +56,21 @@ static func build(model_id: String, paint_hex: int, faces_minus_z := false) -> N
 			hub.name = "Wheel_" + str(slot)
 			hub.position = Vector3(turn * float(g[0]), float(g[1]) - _wheel_shrinks(sockets, slot), turn * float(g[2]))
 			root.add_child(hub)
+	if root != null:
+		# Apply per-instance shader values once, after the wheels are attached.
 		set_paint(root, model_id, paint_hex)
 	return root
 
 
 ## The same without wheels.
 static func build_body(model_id: String, paint_hex: int, faces_minus_z := false) -> Node3D:
+	var root := _make_body(model_id, faces_minus_z)
+	if root != null:
+		set_paint(root, model_id, paint_hex)
+	return root
+
+
+static func _make_body(model_id: String, faces_minus_z: bool) -> Node3D:
 	if not has(model_id):
 		return null
 	var p: Dictionary = _parts[model_id]
@@ -72,8 +81,8 @@ static func build_body(model_id: String, paint_hex: int, faces_minus_z := false)
 	body.rotation.y = PI if _turned(model_id) else 0.0
 	root.add_child(body)
 	_add_pair(body, p["body"], p["body_far"], p["mat"], FAR_LOW_M if VehicleVisuals.is_low_quality() else FAR_M, true)
+	Cabins.attach(body)
 	root.rotation.y = PI if faces_minus_z else 0.0
-	set_paint(root, model_id, paint_hex)
 	return root
 
 
@@ -211,6 +220,8 @@ static func _full_model_paths(model_id: String) -> Array[String]:
 		for picture: String in VehicleBadges.pictures_of(p):
 			if not picture in paths:
 				paths.append(picture)
+	for i in paths.size():
+		paths[i] = VehicleVisuals.Budget.scene_path(paths[i])
 	return paths.filter(func(x: String) -> bool: return x != "" and ResourceLoader.exists(x))
 
 
@@ -305,7 +316,7 @@ static func _load_parts(id: String) -> Dictionary:
 		_missing[id] = true
 		return {}
 	_parts[id] = {
-		"body": body, "body_far": far,
+		"body": Cabins.prepare(id, body), "body_far": far,
 		"wheel": _mesh_of(base + "_wheel.glb"), "wheel_far": _mesh_of(base + "_wheel_far.glb"),
 		"mat": _material(id, load(base + "_albedo.png") as Texture2D, load(base + "_orm.png") as Texture2D,
 			load(base + "_normal.png") as Texture2D if ResourceLoader.exists(base + "_normal.png") else null),
@@ -368,5 +379,6 @@ static func _add_pair(parent: Node3D, near: Mesh, far: Mesh, mat: Material, to_m
 static func _meshes(root: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
-		out.append(n as MeshInstance3D)
+		if (n as MeshInstance3D).material_override is ShaderMaterial:
+			out.append(n as MeshInstance3D)
 	return out

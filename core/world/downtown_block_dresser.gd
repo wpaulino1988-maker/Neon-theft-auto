@@ -120,7 +120,8 @@ static func _road_top(chunk: DistrictChunk3D, p: Vector3) -> float:
 
 static func _build_prop(chunk: DistrictChunk3D, f: Dictionary, prop: Array) -> void:
 	var asset := str(prop[0])
-	var p := _at(f, float(prop[1]), float(prop[2]))
+	var t: float = float(prop[4]) if prop.size() > 4 and WorldRegistry.Waterfront.active else float(prop[1])
+	var p := _at(f, t, float(prop[2]))
 	var on_road := ON_ROAD.has(asset)
 	p.y = _road_top(chunk, p) + 0.005 if on_road else DistrictStreetBuilder.walk_top(chunk, p)
 	if not chunk._is_prop_spot_valid(p, -9.0 if on_road else 0.3, 1.0, chunk._exclusions, HERO_CLEAR):
@@ -132,7 +133,7 @@ static func _build_prop(chunk: DistrictChunk3D, f: Dictionary, prop: Array) -> v
 		var size := COLLIDERS[asset] as Vector3
 		chunk._push_batch_box_collider(Transform3D(basis, p + Vector3.UP * size.y * 0.5), size)
 	if asset == "city_utility_box":
-		_build_plinth(chunk, f, float(prop[1]), float(prop[2]))
+		_build_plinth(chunk, f, t, float(prop[2]))
 
 
 ## Buried concrete plinth behind the slab, its top flush with the walk (same as the pilot's).

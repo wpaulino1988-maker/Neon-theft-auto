@@ -12,7 +12,7 @@ const VoiceModuleScript := preload("res://modules/voice_npc/voice_npc_module.gd"
 const MicCaptureScript := preload("res://modules/voice_npc/mic_capture.gd")
 const SettingsScript := preload("res://core/autoload/settings_manager.gd")
 
-const EXPECTED_CHECKS := 80
+const EXPECTED_CHECKS := 119
 
 var _failures := 0
 var _checks := 0
@@ -23,6 +23,16 @@ var _robbery_reports := 0
 
 class FakePlayer extends Node3D:
 	var is_in_vehicle: bool = false
+
+
+# Exercise the capture lifecycle and WAV encoder without opening an audio device.
+class SyntheticMic extends MicCapture:
+	var start_count := 0
+
+	func ensure_ready() -> bool:
+		start_count += 1
+		_mic_open = true
+		return true
 
 
 class FakePolice extends Node:
@@ -69,6 +79,7 @@ func _ready() -> void:
 	var prev_started: bool = GameSession.started
 
 	_audit_settings_default()
+	_audit_social_memory()
 	await _audit_default_boot()
 	await _audit_mic_closes()
 
@@ -85,12 +96,15 @@ func _ready() -> void:
 
 	var mod: Node = _make_module(false)
 	await get_tree().process_frame
+	_audit_voice_input(mod, pawn)
 	await _audit_barks_offline(mod, pawn)
 	await _audit_bark_cache(mod, police, pawn)
 	await _audit_voice_hud()
 	_audit_cop_rules(mod, police, pawn)
 	_audit_shop_rules(mod, pawn)
+	await _audit_clerk_reply_retry(mod, pawn)
 	await _audit_bust_pause(mod, police, pawn)
+	_audit_return_visit(mod, pawn)
 	mod.queue_free()
 	await get_tree().process_frame
 
@@ -116,6 +130,40 @@ func _ready() -> void:
 func _on_crime(kind: StringName, _pos: Vector3, _stars: int) -> void:
 	if kind == &"store_robbery":
 		_robbery_reports += 1
+
+
+func _audit_clerk_reply_retry(mod: Node, pawn: Node3D) -> void:
+	var clerk := Node3D.new()
+	clerk.name = "RepeatReplyClerk"
+	clerk.set_meta(&"voice_role", "store_clerk")
+	add_child(clerk)
+	clerk.global_position = pawn.global_position + Vector3.RIGHT
+	mod._start_dialogue(clerk)
+	var bridge := mod.get("_bridge") as LocalAIBridge
+	var wav := MicCaptureScript.new()
+	var last_stream: AudioStreamWAV = null
+	for turn in 2:
+		if turn == 1:
+			bridge._on_request_completed(HTTPRequest.RESULT_SUCCESS, 422, PackedStringArray(), '{"error":"no_speech"}'.to_utf8_buffer())
+			_check(mod._active_npc == clerk and not bridge.is_busy(), "clerk stays available after unclear speech")
+		var pcm := PackedByteArray()
+		pcm.resize(1600)
+		pcm[0] = turn + 1
+		var payload := {"reply": "Turn %d" % turn, "intent": "none", "wav_base64": Marshalls.raw_to_base64(wav._wrap_wav_header(pcm, 16000, 1, 16))}
+		mod._send_turn_to_sidecar("Request %d" % turn, "")
+		bridge._on_request_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(payload).to_utf8_buffer())
+		for frame in 60:
+			if not bridge.is_busy():
+				break
+			await get_tree().process_frame
+		var player := clerk.get_node_or_null("VoiceAudio3D") as AudioStreamPlayer3D
+		var stream := player.stream as AudioStreamWAV if player != null else null
+		_check(not bridge.is_busy() and stream != null and stream != last_stream and stream.data[0] == turn + 1,
+			"clerk turn %d decodes and reaches the voice player" % (turn + 1))
+		last_stream = stream
+	wav.free()
+	mod._end_dialogue("test")
+	clerk.queue_free()
 
 
 func _on_bark(_kind: String, _line: String, _channel: String) -> void:
@@ -153,6 +201,57 @@ func _counter(node: Object, prop: String) -> int:
 
 
 # ---------------------------------------------------------------- settings
+func _audit_social_memory() -> void:
+	var path := "res://modules/voice_npc/social_memory.gd"
+	_check(ResourceLoader.exists(path), "the per-character memory store must be installed")
+	if not ResourceLoader.exists(path):
+		return
+	var script := load(path) as Script
+	var store: RefCounted = script.new()
+	var a := "mechanic@harbor"
+	var b := "mechanic@coast"
+	var first: Dictionary = store.call("context", a, "mechanic")
+	_check(not str(first.personality).is_empty() and first.facts.is_empty() and first.familiarity == 0, "a new character has a personality but no prior relationship")
+	var styles := {}
+	for who: String in [a, b, "mechanic@jetty", "mechanic@downtown", "mechanic@estates"]:
+		var profile: Dictionary = store.call("context", who, "mechanic")
+		styles[profile.personality] = true
+	_check(styles.size() > 1, "people with one job must not all speak alike")
+	store.call("remember", a, [{"op":"name", "value":"Milo"}, {"op":"like", "value":"old trucks"}, {"op":"dislike", "value":"loud cars"}], "discount")
+	var known: Dictionary = store.call("context", a, "mechanic")
+	_check(known.familiarity == 1 and known.trust > 0, "a deal raises trust and a multi-fact turn counts once")
+	_check("Name: Milo" in known.facts and "Likes: old trucks" in known.facts and "Dislikes: loud cars" in known.facts, "keep the three volunteered facts distinct")
+	var stranger: Dictionary = store.call("context", b, "mechanic")
+	var officer: Dictionary = store.call("context", "officer:7", "cop")
+	_check(stranger.facts.is_empty() and stranger.familiarity == 0 and stranger.trust == 0 and officer.facts.is_empty(), "colleagues and police must not inherit personal information")
+	var slot_a: Dictionary = store.call("dump")
+	store.call("remember", a, [{"op":"name", "value":"Sam"}, {"op":"dislike", "value":"old trucks"}], "alarm")
+	var changed: Dictionary = store.call("context", a, "mechanic")
+	_check(changed.trust < known.trust and changed.familiarity == 2, "an alarm lowers this person's trust")
+	_check("Name: Sam" in changed.facts and "Name: Milo" not in changed.facts and "Dislikes: old trucks" in changed.facts and "Likes: old trucks" not in changed.facts, "corrected names and preferences replace earlier values")
+	store.call("remember", a, [{"op":"forget_item", "value":"loud cars"}], "none")
+	store.call("remember", a, [{"op":"forget_name", "value":""}], "none")
+	var partial: Dictionary = store.call("context", a, "mechanic")
+	_check(partial.facts.size() == 1 and "Dislikes: old trucks" in partial.facts, "targeted forgetting leaves unrelated facts")
+	store.call("remember", a, [{"op":"like", "value":"night drives"}], "none")
+	store.call("remember", a, [{"op":"forget_last", "value":""}], "none")
+	var undone: Dictionary = store.call("context", a, "mechanic")
+	_check(undone.facts.size() == 1 and "Dislikes: old trucks" in undone.facts, "forget that removes only the latest personal detail")
+	for item: String in ["rain", "sunsets", "beaches", "bikes", "cars", "jazz", "rock", "country"]:
+		store.call("remember", a, [{"op":"like", "value":item}], "alarm")
+	var capped: Dictionary = store.call("context", a, "mechanic")
+	_check(capped.facts.size() == 6 and capped.memories.size() <= 2 and capped.trust == -3, "bound preferences, prompt memories and negative trust")
+	store.call("remember", a, [{"op":"forget_all", "value":""}], "none")
+	var cleared: Dictionary = store.call("context", a, "mechanic")
+	_check(cleared.facts.is_empty() and cleared.trust == capped.trust and not JSON.stringify(store.call("dump")).contains("sunsets"), "forgetting personal details must not reset consequences or retain discarded facts")
+	store.call("restore", JSON.parse_string(JSON.stringify(slot_a)))
+	var loaded: Dictionary = store.call("context", a, "mechanic")
+	_check(loaded.personality == first.personality and loaded.familiarity == 1 and loaded.trust == known.trust and "Name: Milo" in loaded.facts, "JSON save snapshot restores the same character and prior relationship")
+	store.call("restore", {})
+	var old: Dictionary = store.call("context", a, "mechanic")
+	_check(old.facts.is_empty() and old.memories.is_empty() and old.trust == 0 and old.familiarity == 0, "loading a save without memories clears every prior relationship")
+
+
 func _audit_settings_default() -> void:
 	var sm: Node = SettingsScript.new()
 	_check(sm.get("module_voice_npc") == false, "voice chat must be off by default (got %s)" % str(sm.get("module_voice_npc")))
@@ -186,7 +285,8 @@ func _audit_default_boot() -> void:
 	_check(not bool(models.call("is_downloading")) and _counter(models, "download_start_count") == 0, "a failed health check must not download while voice is off")
 	_check(int(mod.get("_sidecar_pid")) <= 0 and _counter(mod, "launch_attempts") == 0, "a failed health check must not launch while voice is off")
 
-	# Turning voice chat on with models missing asks first and downloads nothing.
+	# Exercise consent even on dev machines with a complete local installation.
+	models.set("simulate_missing_for_test", true)
 	_check(models != null and not bool(models.call("are_all_models_present")), "precondition: no AI models in this environment")
 	SettingsManager.set("module_voice_npc", true)
 	mod.call("_on_settings_changed")
@@ -197,6 +297,13 @@ func _audit_default_boot() -> void:
 	_check(not bool(models.call("is_downloading")) and _counter(models, "download_start_count") == 0, "turning on without accepting must not download")
 	mod.call("_on_health_checked", false, {})
 	_check(_counter(models, "download_start_count") == 0 and _counter(mod, "launch_attempts") == 0, "a failed health check while the question is open must not download or launch")
+	var live := {"mock": false, "llm_ready": true, "stt": "moonshine_base_q", "tts": "kokoro_82m"}
+	for change: Dictionary in [{"mock": true}, {"llm_ready": false}, {"stt": "none"}, {"tts": "chime_fallback"}]:
+		mod.call("_on_health_checked", true, live.merged(change, true))
+		_check(not mod.sidecar_ready, "incomplete voice service must not enable talk: %s" % change)
+	mod.call("_on_health_checked", true, live)
+	_check(mod.sidecar_ready, "all three live engines should enable conversation")
+	mod.sidecar_ready = false
 	# A runtime Windows refuses to start leaves no pid: it is still tried 3 times at most.
 	mod.set("launch_attempts", 3)
 	mod.set("_health_poll_left", 0)
@@ -225,6 +332,82 @@ func _audit_mic_closes() -> void:
 	_check(player == null or not player.playing, "the microphone stream player must be stopped after push-to-talk")
 	mic.queue_free()
 	await get_tree().process_frame
+
+
+func _set_voice_talk(mod: Node, pressed: bool) -> void:
+	var action := InputManager.action_id("voice_talk")
+	if pressed:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+	mod.call("_process", 0.0)
+
+
+func _tap_voice_talk(mod: Node) -> void:
+	_set_voice_talk(mod, true)
+	_set_voice_talk(mod, false)
+
+
+func _audit_voice_input(mod: Node, pawn: Node3D) -> void:
+	var clerk := Node3D.new()
+	add_child(clerk)
+	clerk.global_position = pawn.global_position + Vector3(2.0, 0.0, 0.0)
+	clerk.add_to_group(&"voice_npc")
+	clerk.set_meta(&"voice_role", "store_clerk")
+	var original_mic: MicCapture = mod.get("_mic") as MicCapture
+	var mic := SyntheticMic.new()
+	mod.add_child(mic)
+	mic._mix_rate = 16000
+	mod.set("_mic", mic)
+	var bridge := mod.get("_bridge") as LocalAIBridge
+	var requests := bridge.turn_request_count
+
+	_tap_voice_talk(mod)
+	_check(mic.start_count == 0, "voice off must ignore push-to-talk")
+	mod.set("enabled", true)
+	_set_voice_talk(mod, true)
+	_check(mic.start_count == 0, "push-to-talk must wait for a ready sidecar")
+	mod.set("sidecar_ready", true)
+	mod.set("_voice_activated", true)
+	mod.call("_process", 0.0)
+	_check(mic.start_count == 0, "sidecar readiness during a hold must wait for the next press")
+	_set_voice_talk(mod, false)
+
+	_set_voice_talk(mod, true)
+	mod.call("_process", 0.0)
+	_check(mic.start_count == 1 and mic.is_mic_open() and bridge.turn_request_count == requests,
+		"one hold must start one recording and wait for release before sending")
+	mic._raw_frames.append(Vector2(0.25, 0.25))
+	_set_voice_talk(mod, false)
+	_check(not mic.is_mic_open() and bridge.turn_request_count == requests + 1,
+		"release must close the microphone and send exactly one turn")
+	var payload := bridge.last_turn_payload
+	var wav := Marshalls.base64_to_raw(str(payload.get("audio_wav_base64", "")))
+	_check(payload.get("role") == "store_clerk" and payload.get("text_override") == ""
+		and wav.size() == 46 and wav.decode_s16(44) == 8192,
+		"the nearby clerk must receive the recorded WAV sample")
+
+	_set_voice_talk(mod, true)
+	mic._raw_frames.append(Vector2(0.25, 0.25))
+	GameSession.open_modal("voice_npc_audit")
+	mod.call("_process", 0.0)
+	_set_voice_talk(mod, false)
+	GameSession.close_modal("voice_npc_audit")
+	mod.call("_process", 0.0)
+	_check(not mic.is_mic_open() and bridge.turn_request_count == requests + 1,
+		"opening a modal must close the microphone and discard the held turn")
+
+	_set_voice_talk(mod, true)
+	mic._raw_frames.append(Vector2(0.25, 0.25))
+	mod.call("_on_settings_changed")
+	_set_voice_talk(mod, false)
+	_check(not mic.is_mic_open() and mod.get("_active_npc") == null and bridge.turn_request_count == requests + 1,
+		"turning voice off mid-hold must close the microphone and discard the turn")
+
+	mod.set("sidecar_ready", false)
+	mod.set("_mic", original_mic)
+	mic.free()
+	clerk.free()
 
 
 # ---------------------------------------------------------------- barks
@@ -497,7 +680,7 @@ func _audit_shop_rules(mod: Node, pawn: Node3D) -> void:
 	clerk.add_to_group(&"voice_npc")
 	clerk.set_meta(&"voice_role", "store_clerk")
 	mod.set("sidecar_ready", true)
-	mod.call("_begin_ptt")
+	_tap_voice_talk(mod)
 	_check(mod.get("_active_npc") == null, "a clerk who raised the alarm must not be talked down")
 	clerk.remove_from_group(&"voice_npc")
 	clerk.queue_free()
@@ -513,7 +696,9 @@ func _audit_shop_rules(mod: Node, pawn: Node3D) -> void:
 	mod.call("_on_converse_completed", {"reply": "That's it.", "intent": "warn", "patience_delta": -2}, null)
 	_check(mod.get("_active_npc") == null and staff.motion == StaffMotions.HANDS_UP,
 		"a clerk whose patience runs out puts the hands up (motion %s)" % staff.motion)
-	staff.free()
+	# Stop selecting this clerk now, but let the rig finish its deferred pose.
+	remove_child(staff)
+	staff.queue_free()
 
 
 # ---------------------------------------------------------------- bust pause
@@ -528,7 +713,7 @@ func _audit_bust_pause(mod: Node, police: FakePolice, pawn: Node3D) -> void:
 	mod.set("enabled", true)
 	mod.set("_active_npc", null)
 	mod.set("sidecar_ready", false)
-	mod.call("_begin_ptt")
+	_tap_voice_talk(mod)
 	_check(not police.bust_paused and mod.get("_active_npc") == null, "holding T with the sidecar off must not pause police")
 	mod.set("sidecar_ready", true)
 	# No microphone headless, so start the talk directly (a failed mic now ends a new talk).
@@ -536,6 +721,10 @@ func _audit_bust_pause(mod: Node, police: FakePolice, pawn: Node3D) -> void:
 	_check(police.bust_paused and mod.get("_active_npc") == officer, "a real conversation with a ready sidecar pauses the bust")
 	mod.call("_end_dialogue", "timeout")
 	_check(not police.bust_paused, "ending the conversation must unpause police")
+	mod.call("_start_dialogue", officer)
+	mod.get("_bridge").call("_on_request_completed", HTTPRequest.RESULT_SUCCESS, 422, PackedStringArray(), '{"error":"no_speech"}'.to_utf8_buffer())
+	_check(mod.sidecar_ready and not police.bust_paused and mod._active_npc == null, "unheard speech must release police without disconnecting the live service")
+	mod.sidecar_ready = true
 	# Tapping T over and over (no turn sent) must not hold the bust off forever.
 	mod.set("force_non_headless_for_test", true)
 	mod.call("_start_dialogue", officer)
@@ -547,11 +736,11 @@ func _audit_bust_pause(mod: Node, police: FakePolice, pawn: Node3D) -> void:
 		t += 0.5
 	_check(not police.bust_paused, "a talk with a cop can pause the bust for a limited time only")
 	mod.call("_end_dialogue", "timeout")
-	mod.call("_begin_ptt")
+	_tap_voice_talk(mod)
 	mod.call("_on_converse_failed", "offline")
 	_check(not police.bust_paused and mod.get("_active_npc") == null, "a failed reply must unpause police and end the talk")
 	mod.set("sidecar_ready", true)
-	mod.call("_begin_ptt")
+	_tap_voice_talk(mod)
 	SettingsManager.set("module_voice_npc", false)
 	mod.call("_on_settings_changed")
 	_check(not police.bust_paused and mod.get("_active_npc") == null, "turning voice off must unpause police")
@@ -560,3 +749,43 @@ func _audit_bust_pause(mod: Node, police: FakePolice, pawn: Node3D) -> void:
 	police.officers = []
 	officer.queue_free()
 	await get_tree().process_frame
+
+func _audit_return_visit(mod: Node, pawn: Node3D) -> void:
+	if not mod.has_method("serialize_state"):
+		_check(false, "voice module must support memory saves")
+		return
+	mod.enabled = true
+	var npc := Node3D.new()
+	add_child(npc)
+	npc.global_position = pawn.global_position + Vector3.RIGHT
+	npc.set_meta("voice_role", "mechanic")
+	npc.set_meta("voice_npc_key", "workshop-a")
+	mod._start_dialogue(npc)
+	mod._on_converse_completed({"reply":"Good to meet you.", "memory_ops":[{"op":"name","value":"Milo"}], "intent":"none"}, null)
+	var snapshot: Dictionary = mod.serialize_state()
+	_check(JSON.stringify(snapshot).contains("Milo") and not JSON.stringify(snapshot).contains("Good to meet"), "save only structured detail")
+	mod._end_dialogue("walked_away")
+	mod._start_dialogue(npc)
+	mod._observe_sound("gunshot", npc.global_position + Vector3.RIGHT * 200)
+	mod._send_turn_to_sidecar("Hello", "")
+	var payload: Dictionary = mod._bridge.last_turn_payload
+	_check("Name: Milo" in payload.social.facts and payload.social.nearby == "", "same mechanic remembers, distant sound ignored")
+	mod._observe_sound("gunshot", npc.global_position)
+	mod._send_turn_to_sidecar("What happened?", "")
+	_check(mod._bridge.last_turn_payload.social.nearby.contains("Gunfire"), "hear nearby incident")
+	mod._send_turn_to_sidecar("And now?", "")
+	_check(mod._bridge.last_turn_payload.social.nearby.is_empty(), "do not repeat the sound every turn")
+	npc.set_meta("voice_npc_key", "workshop-b")
+	mod._on_converse_completed({"reply":"Wrong person", "memory_ops":[{"op":"name","value":"Other"}]}, null)
+	_check(not JSON.stringify(mod.serialize_state()).contains("Other") and mod._active_npc == null, "late response cannot cross reassignment")
+	mod._start_dialogue(npc)
+	mod._send_turn_to_sidecar("Hi", "")
+	_check(mod._bridge.last_turn_payload.social.facts.is_empty(), "second mechanic has no personal knowledge")
+	var old_epoch: int = mod._bridge._turn_epoch
+	mod.deserialize_state({})
+	mod._bridge._deliver(false, true, {"memory_ops":[{"op":"name","value":"Other"}]}, null, old_epoch)
+	_check(mod.serialize_state().people.is_empty() and mod._history.is_empty(), "old slot reset also drops late responses")
+	mod.deserialize_state(JSON.parse_string(JSON.stringify(snapshot)))
+	_check(JSON.stringify(mod.serialize_state()).contains("Milo"), "module state round trip")
+	mod.deserialize_state({})
+	npc.queue_free()

@@ -4,7 +4,7 @@ extends Node3D
 ## then bite. Anything else drives as before. Prints how every car pulls away with and without one,
 ## for Will. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 31
+const EXPECTED_CHECKS := 67
 const KMH := 3.6
 ## One of each: rear-wheel drive with the engine in front, in the middle and at the back, and all wheels.
 const CARS: Array[String] = ["bmw_e36_m3", "mclaren_f1_1993", "porsche_911_930", "audi_r8_v10"]
@@ -41,6 +41,8 @@ func _ready() -> void:
 	add_child(_vfx)
 	for id in CARS:
 		await _check_burnout(id)
+	for id: String in ["passenger_compact", "passenger_hatchback", "passenger_sedan", "passenger_wagon"]:
+		await _check_front_drive(id)
 	await _check_gas_let_go()
 	await _check_only_from_a_stop()
 	await _check_nothing_stays_changed()
@@ -51,7 +53,7 @@ func _ready() -> void:
 		await _table()
 	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
 	print("PASS car_burnout_audit: %d checks" % _checks if _failures == 0 else "FAIL car_burnout_audit: %d of %d" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _car(id: String) -> CarVehicle:
@@ -71,12 +73,13 @@ func _drop(car: CarVehicle) -> void:
 
 
 ## One step with both pedals as the pad gives them.
-func _step(car: CarVehicle, gas: float, brake: float, steer := 0.0) -> void:
+func _step(car: CarVehicle, gas: float, brake: float, steer := 0.0, handbrake := false) -> void:
 	_cmd.reset()
 	_cmd.gas = gas
 	_cmd.brake = brake
 	_cmd.throttle = gas - brake
 	_cmd.steer = steer
+	_cmd.handbrake = handbrake
 	car.apply_pawn_input(_cmd, 1.0 / 60.0)
 	await get_tree().physics_frame
 
@@ -89,6 +92,57 @@ func _tread(car: CarVehicle, front: bool) -> float:
 
 func _ahead(car: CarVehicle) -> float:
 	return car.linear_velocity.dot(-car.global_basis.z)
+
+## Front-drive passenger cars drive and smoke at the front, and hold on the rear brakes.
+func _check_front_drive(id: String) -> void:
+	var car := await _car(id)
+	_check(is_equal_approx(car.front_torque_split, 1.0) and car.front_axle.is_drive_axle
+		and not car.rear_axle.is_drive_axle and car.drive_wheels.size() == 2
+		and car.front_left_wheel.is_driven and car.front_right_wheel.is_driven
+		and not car.rear_left_wheel.is_driven and not car.rear_right_wheel.is_driven,
+		"%s: only the front axle is driven" % id)
+	var front_torque := 0.0
+	var rear_torque := 0.0
+	for i in 45:
+		await _step(car, 1.0, 0.0)
+		front_torque = maxf(front_torque, car.front_left_wheel.applied_torque)
+		rear_torque = maxf(rear_torque, car.rear_left_wheel.applied_torque)
+	_check(front_torque > 50.0 and rear_torque < 1.0,
+		"%s: launch torque reaches front wheels only (%.1f / %.1f)" % [id, front_torque, rear_torque])
+	_drop(car)
+	await get_tree().physics_frame
+	car = await _car(id)
+	var stock := _setup(car)
+	for i in 30:
+		await _step(car, 1.0, 1.0)
+	_check(car.burnout == null and _smoking(true) == 0.0 and _smoking(false) == 0.0,
+		"%s: gas and service brake do not start a burnout" % id)
+	_drop(car)
+	await get_tree().physics_frame
+	car = await _car(id)
+	for i in 120:
+		await _step(car, 1.0, 0.0, 0.0, true)
+	await get_tree().process_frame
+	_check(_tread(car, true) > 8.0 and _smoking(true) > 0.8,
+		"%s: front tyres spin and smoke" % id)
+	_check(absf(_tread(car, false)) < 1.0 and _smoking(false) == 0.0
+		and is_zero_approx(car.front_axle.brake_bias) and car.rear_axle.brake_bias > 0.99,
+		"%s: rear brakes hold without rear smoke" % id)
+	await _step(car, 1.0, 0.0)
+	_check(car.burnout != null and car.burnout._launch_t >= 0.0,
+		"%s: releasing handbrake begins the launch" % id)
+	await _step(car, 0.0, 0.0)
+	_check(_setup(car) == stock, "%s: burnout restores stock drivetrain" % id)
+	car.apply_mod_state({"drift_parts": {"welded_diff": true}})
+	_check(not car.drift_parts.has("welded_diff") and is_equal_approx(car.front_torque_split, 1.0)
+		and car.front_axle.is_drive_axle and not car.rear_axle.is_drive_axle,
+		"%s: unsupported welded diff leaves stock FWD intact" % id)
+	car.apply_mod_state({"drift_parts": {}})
+	_check(is_equal_approx(car.front_torque_split, 1.0) and car.drive_wheels.size() == 2
+		and car.front_left_wheel.is_driven and not car.rear_left_wheel.is_driven,
+		"%s: removing parts preserves front drive" % id)
+	_drop(car)
+	await get_tree().physics_frame
 
 
 func _smoking(front: bool) -> float:

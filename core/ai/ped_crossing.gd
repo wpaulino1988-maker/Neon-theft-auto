@@ -273,7 +273,7 @@ static func step(a: PedestrianAgent, dt: float, near: bool) -> bool:
 			a._m_dir = Vector3(leg_to.x - a.global_position.x, 0.0, leg_to.z - a.global_position.z)
 			if a._cross_leg < 2 and a._m_dir.length() < 0.6:
 				a._cross_leg += 1
-			elif a._m_dir.length() < 0.8:
+			elif a._cross_leg >= 2 and a._m_dir.length() < 0.8:
 				a._end_crossing()
 				a.crossings_done += 1
 				a._home = a.global_position

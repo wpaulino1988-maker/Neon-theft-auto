@@ -12,7 +12,7 @@ const EXPECTED := {
 	"oldsmobile_cutlass_71": "car_v8_muscle", "police_crown_vic": "car_v8_muscle",
 	"audi_r8_v10": "car_exotic", "lamborghini_countach": "car_exotic", "mclaren_f1_1993": "car_exotic",
 	"bmw_e36_m3": "car_sports", "bmw_m3_e30": "car_sports", "porsche_911_930": "car_sports",
-	"porsche_911_carrera_4s": "car_sports", "toyota_celica": "car_sports",
+	"porsche_911_carrera_4s": "car_ev", "toyota_celica": "car_sports",
 	"bmw_e34": "car_stock", "toyota_ae86": "car_stock", "mercedes_maybach_2022": "car_stock",
 	"motorcycle_sport": "bike_sport", "spy_hypersport": "bike_sport",
 	"jawa_custom_bike": "bike_cruiser", "motorcycle_street": "bike_cruiser",
@@ -47,7 +47,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_check_audio_manager()
 	var installed := _check_recordings()
-	_check(_checks == 75 + installed, "expected 75 checks (+%d for installed recordings), ran %d" % [installed, _checks])
+	_check(_checks == 76 + installed, "expected 76 checks (+%d for installed recordings), ran %d" % [installed, _checks])
 	if _failures == 0:
 		print("PASS vehicle_audio_audit: %d checks, recordings installed: %s" % [_checks, "yes" if installed > 0 else "no (not in Git)"])
 	else:
@@ -112,7 +112,8 @@ func _check_turbo_rules() -> void:
 	_check(CarVehicle.turbo_tuned_for("bmw_e34", {"engine": 0, "ecu": 1}), "ECU stage 1 should add the turbo")
 	_check(not CarVehicle.turbo_tuned_for("bmw_e34", {"engine": 0, "ecu": 0}), "a stock car should have no turbo")
 	_check(not CarVehicle.turbo_tuned_for("bmw_e34", {}), "a car with no stages should have no turbo")
-	_check(not CarVehicle.turbo_tuned_for("tesla_model_3", {"engine": 3, "ecu": 2}), "an electric car should never get a turbo")
+	for ev: String in ["tesla_model_3", "porsche_911_carrera_4s"]:
+		_check(not CarVehicle.turbo_tuned_for(ev, {"engine": 3, "ecu": 2}), "%s should never get a turbo" % ev)
 	_check(CarVehicle.active_audio_profile("car_stock", true) == "car_turbo", "a tuned stock car should switch to the turbo-back loop")
 	_check(CarVehicle.active_audio_profile("car_sports", true) == "car_turbo", "a tuned sports car should switch to the turbo-back loop")
 	_check(CarVehicle.active_audio_profile("car_v8_muscle", true) == "car_v8_muscle", "a tuned V8 should keep its V8 note")

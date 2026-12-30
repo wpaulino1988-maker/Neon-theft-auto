@@ -23,17 +23,17 @@
 | Voice picks and casts, voice program, line list | `tools/voice_lab/` (`picks.json`, `cast*.json`, `voice_lab.py`), `data/voice/spoken_lines.json` | Used, 44 voices | The walkers' voices later |
 | Recorder program | `tools/voice_lab/record_lines.py` | Done, 24 December | The walkers' voices later |
 | The 296 recordings | `assets\audio\voices` in his game folder; Drive, `Neon-theft-auto-reviews\voice\voices.zip` | Done. Checked on 25 December: all 296 are there, 22 minutes | The game |
-| Voice takes | His laptop, `C:\Dev\nta-look\V1` and `V2`; copies in Drive, `Neon-theft-auto-reviews\V1`. The later takes, by `picks.json`, in `V3`, `V3_redo`, `V3_hosts`, `V3_rex_final`, `V3_shop4` and `kept`: no copy known | Done, 44 picked | To record a line again |
+| Voice takes | His laptop, `..\nta-look\V1` and `V2`; copies in Drive, `Neon-theft-auto-reviews\V1`. The later takes, by `picks.json`, in `V3`, `V3_redo`, `V3_hosts`, `V3_rex_final`, `V3_shop4` and `kept`: no copy known | Done, 44 picked | To record a line again |
 | Two clips for the hosts, recorder description | Drive, `Neon-theft-auto-reviews\voice` | Used | Nobody |
-| Practice save for Steve's boats | `docs/superpowers/patches/practice/`, `C:\Dev\nta-look\practice` | Done | Will |
+| Practice save for Steve's boats | `docs/superpowers/patches/practice/`, `..\nta-look\practice` | Done | Will |
 | Burnouts | `main`, `6d72e53` | In his game folder, they stay (Will) | The game |
-| Art of model steps 2 to 4 | `assets\props_world\veg_*`, `props_world\step4`, `buildings\step3`, `textures\...` in his game folder; sources in `C:\Dev\nta-look\step4_textures` | Used. **Second copy in Drive:** `Neon-theft-auto-backups\art-2026-12-25`, 25 December | The game |
-| Art of model steps 5, 6, 7 and 10, and the 11 shrunk models | `assets\...` in his game folder. Source pictures of steps 5 to 10: `C:\Dev\nta-look\step{5,6,7,10}_textures` and Drive, `banana3-steps5-10`. The 11 models as they were before: `C:\Dev\nta-look\originals_before_opt`, laptop only | Used. **Second copy in Drive:** `Neon-theft-auto-backups\art-2026-12-26`, 26 December | The game |
+| Art of model steps 2 to 4 | `assets\props_world\veg_*`, `props_world\step4`, `buildings\step3`, `textures\...` in his game folder; sources in `..\nta-look\Inputs\Textures\step4` | Used. **Second copy in Drive:** `Neon-theft-auto-backups\art-2026-12-25`, 25 December | The game |
+| Art of model steps 5, 6, 7 and 10, and the 11 shrunk models | `assets\...` in his game folder. Source pictures of steps 5 to 10: `..\nta-look\Inputs\Textures\step{5,6,7,10}` and Drive, `banana3-steps5-10`. The 11 original models are in `review-rollback-01.zip` on mounted Drive. Use `apply_staged_optimizations.py --verify-rollback` to check them without applying changes. | Used. **Second copy in Drive:** `Neon-theft-auto-backups\art-2026-12-26`, 26 December | The game |
 | Claude's notes, helper scripts, small patches (723 files) | The zip `shared-folder-notes-and-code-2026-12-24.zip`, meant for his Drive (search for its name) | For looking things up | No open step |
 | A test for hiding from the police on land | In that zip, `handoff/demo_hide_audit.gd.txt` | Never finished, not approved, left out on purpose | Perhaps the fresh start |
 | Five big patches (`batch10`, `wip-all`, `B7-water-and-beach`, `SWIM1-committed-part`, `unpushed-D8`) | Claude's shared folder only | On `main`; left out of the zip for their size | Nobody |
 | Working files of the art: people, cars, beach, sound recordings, pictures (about 1.3 GB) | Claude's shared folder only | The finished results are in the game folder. The sources are only here | Only to rework a model |
-| Sound recordings the game's sounds were cut from | `C:\Dev\nta-look\sounds`, part in Drive `Neon-theft-auto-reviews\audio` | Used | Only to cut again |
+| Sound recordings the game's sounds were cut from | `..\nta-look\sounds`, part in Drive `Neon-theft-auto-reviews\audio` | Used | Only to cut again |
 | Art for F1, in pieces | Drive, `Neon-theft-auto-art-D9` | In his game folder | Only to repair a folder |
 | Art made by Codex | Made by Codex for Will, place not known here | Not to be overwritten, moved or cleaned | Will |
 | Will's first voice, radio and weather bundles (five zips, 20 December) | Claude's shared folder | Put on `main` long ago. **Never unpack them over the game** | Nobody |
@@ -54,15 +54,15 @@ Claude can't see these folders. The check below shows how they really are.
 | `Desktop\Raw Game 3D models`, listed in `C:\Dev\nta-models.tsv` | His model library | **Yes**, as far as we know |
 | `C:\Dev\nta-speedboat`, `nta-edge`, `nta-lighting-trials`, `nta-coastal-integration`, `nta-coastal-models` | Trials and build scripts of his PC sessions | **Perhaps** |
 | `C:\Dev\nta-before-1cc1280_before_four_cars` | Four car bodies from before their repair | Yes |
-| `C:\Dev\Neon-migration-backups` | Backups of 18 December | Yes |
+| `G:\My Drive\Neon-theft-auto-backups\workspace-rollbacks-2026-12-28` | Migration history, original assets and recovery sets. Read `RESTORE.md` before restoring. | Private Drive |
 | Neon-theft-auto on his Desktop | An old copy of the game. Not the one he plays | Not known: check it |
 
 ## First, once: the check that only reads
 
-Whoever takes over runs this in PowerShell first. It changes nothing and fetches nothing. The result goes to `C:\Dev\nta-look\inventory.txt`.
+Whoever takes over runs this in PowerShell first. It changes nothing and fetches nothing. The result goes to `..\nta-look\inventory.txt`.
 
 ```powershell
-$out = 'C:\Dev\nta-look\inventory.txt'
+$out = '..\nta-look\inventory.txt'
 $roots = 'C:\Dev', [Environment]::GetFolderPath('Desktop')
 $repos = Get-ChildItem $roots -Directory -Depth 1 -ErrorAction SilentlyContinue | Where-Object { Test-Path "$($_.FullName)\.git" }
 $r = foreach ($d in $repos.FullName) {

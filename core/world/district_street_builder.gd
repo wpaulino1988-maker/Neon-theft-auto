@@ -34,28 +34,33 @@ static func build_footpaths(chunk: DistrictChunk3D, half_span: float, mat: Mater
 			var offset := axis.cross(Vector3.UP) * side * 8.8
 			var start := Vector3.INF
 			var finish := Vector3.ZERO
+			# Keep the visible slabs and the registered route on the same qualifying runs.
+			var tiles: Array[Transform3D] = []
 			var limit := floori(half_span / 4.0)
 			for i: int in range(-limit, limit + 1):
 				var mid := offset + axis * (4.0 * i + 2.0)
-				var y := chunk._sample_local_terrain_y(mid.x, mid.z)
+				var y := chunk.sample_local_terrain_y(mid.x, mid.z)
 				var clear := i < limit and absf(y) < 0.46 and chunk.global_position.y + y >= 0.7
 				for step: float in [-2.0, 0.0, 2.0]:
 					if not clear:
 						break
 					var p := mid + axis * step
 					var gap := chunk._dist_to_road_edge(p)
-					clear = gap >= 1.35 and gap <= 3.5 and absf(chunk._sample_local_terrain_y(p.x, p.z) - y) < 0.08
+					clear = gap >= 1.35 and gap <= 3.5 and absf(chunk.sample_local_terrain_y(p.x, p.z) - y) < 0.08
 				if clear:
 					mid.y = y
 					var size := Vector3(4.0, 0.14, 2.2) if axis.x != 0.0 else Vector3(2.2, 0.14, 4.0)
 					var tf := Transform3D(Basis.IDENTITY, mid - Vector3.UP * 0.035).scaled_local(size)
-					chunk._push_batch_mesh(unit_box, tf, empty, mat, 230.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+					tiles.append(tf)
 					if not start.is_finite():
 						start = mid - axis * 1.5
 					finish = mid + axis * 1.5
 				elif start.is_finite():
 					if start.distance_to(finish) > 6.0:
+						for tile: Transform3D in tiles:
+							chunk._push_batch_mesh(unit_box, tile, empty, mat, 230.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 						chunk.footpaths.append(PackedVector3Array([chunk.to_global(start), chunk.to_global(finish)]))
+					tiles.clear()
 					start = Vector3.INF
 
 
@@ -201,7 +206,7 @@ static func _sidewalk_row(chunk: DistrictChunk3D, u: Vector3, out: Vector3, t: f
 	var top := _kerbed_top(road_y)
 	var back := u * t + out * (WALK_BACK_EDGE + 1.2)
 	# The street's carve lowers this ground after the build, to CARVE_DEPTH below the asphalt.
-	var ground := minf(chunk._sample_local_terrain_y(back.x, back.z), road_y - IslandTerrain3D.CARVE_DEPTH)
+	var ground := minf(chunk.sample_local_terrain_y(back.x, back.z), road_y - IslandTerrain3D.CARVE_DEPTH)
 	var drop := clampf(top - ground + 0.15, 0.6, 2.0)
 	var gutter := road_y - GUTTER_BELOW_ROAD
 	var p := u * t
@@ -330,7 +335,7 @@ static func _bed_footpath(chunk: DistrictChunk3D, strip: SidewalkStrip, a: Vecto
 		if fixed_gap > 0.0:
 			p += out * (fixed_gap - gap)
 			gap = fixed_gap
-		var natural := chunk._sample_local_terrain_y(p.x, p.z)
+		var natural := chunk.sample_local_terrain_y(p.x, p.z)
 		var road_y := float(street["y"])
 		var top := natural + TILE_TOP
 		var drop := clampf(top - minf(natural, road_y - IslandTerrain3D.CARVE_DEPTH) + 0.15, 0.5, 2.0)
@@ -389,6 +394,22 @@ static func _nearest_street(chunk: DistrictChunk3D, streets: Array[Dictionary], 
 	return best
 
 
+## The visible airstrip sits 4–8 cm above the apron. Keep the entire paved top
+## and taper its collider into the ground so a wheel meets a slope on every side.
+static func _slope_airstrip_edges(body: StaticBody3D) -> void:
+	var collision := body.get_child(0) as CollisionShape3D
+	var half := (collision.shape as BoxShape3D).size * 0.5
+	var shoulder := half.y * 2.0 * 10.0 # 1:10 grade, including the buried part
+	var corners := PackedVector3Array()
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			corners.append(Vector3(sx * half.x, half.y, sz * half.z))
+			corners.append(Vector3(sx * (half.x + shoulder), -half.y, sz * (half.z + shoulder)))
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = corners
+	collision.shape = hull
+
+
 static func build_district_streets(chunk: DistrictChunk3D) -> void:
 	chunk.footpaths.clear()
 	chunk.quay_spots.clear()
@@ -401,12 +422,14 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 
 	if chunk.architectural_style == "airfield":
 		# 380m paved runway + parallel taxiway seated cleanly at local terrain height
-		var runway_base_y := chunk._sample_local_terrain_y(0.0, 48.0)
-		var taxi_base_y := chunk._sample_local_terrain_y(0.0, -12.0)
+		var runway_base_y := chunk.sample_local_terrain_y(0.0, 48.0)
+		var taxi_base_y := chunk.sample_local_terrain_y(0.0, -12.0)
 		var runway := Build.add_solid_box(chunk._gen_root, Vector3(380.0, 0.24, 34.0), Vector3(0.0, runway_base_y - 0.04, 48.0), road_mat)
+		_slope_airstrip_edges(runway)
 		runway.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		apply_road_culling(runway)
 		var taxiway := Build.add_solid_box(chunk._gen_root, Vector3(340.0, 0.20, 14.0), Vector3(0.0, taxi_base_y - 0.06, -12.0), walk_mat)
+		_slope_airstrip_edges(taxiway)
 		taxiway.set_meta(&"surface_type", SurfaceRegistry.SurfaceType.ASPHALT)
 		apply_road_culling(taxiway)
 		# Runway centerline dashes (batched MultiMesh)
@@ -415,7 +438,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 		var dash_mats: Array[Material] = []
 		for i: int in range(-8, 9):
 			var dash_tf := Transform3D(Basis.IDENTITY, Vector3(float(i) * 20.0, runway_base_y + 0.1, 48.0)).scaled_local(Vector3(11.0, 0.04, 1.2))
-			chunk._push_batch_mesh(unit_box, dash_tf, dash_mats, dash_mat, 450.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			chunk._push_batch_mesh(unit_box, dash_tf, dash_mats, dash_mat, 0.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		return
 
 	var is_downtown_spline := (chunk.district_id == "downtown")
@@ -442,13 +465,15 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 		var tile_sz := 18.0
 		var tile_half := tile_sz * 0.5
 		var min_plaza_y := 1.15
+		# Downtown can end with a partial tile. Test its inner edge against the minimum width.
+		var min_remaining := 6.0 if is_downtown_spline else tile_sz - 1.0
 		var t_x := plaza_edge + tile_half
-		while t_x < plaza_outer - tile_half + 1.0:
+		while plaza_outer - (t_x - tile_half) >= min_remaining:
 			var cur_w := minf(tile_sz, plaza_outer - (t_x - tile_half))
 			if cur_w >= 6.0:
 				var cx := (t_x - tile_half) + cur_w * 0.5
 				var t_z := plaza_edge + tile_half
-				while t_z < plaza_outer - tile_half + 1.0:
+				while plaza_outer - (t_z - tile_half) >= min_remaining:
 					var cur_d := minf(tile_sz, plaza_outer - (t_z - tile_half))
 					if cur_d >= 6.0:
 						var cz := (t_z - tile_half) + cur_d * 0.5
@@ -507,7 +532,8 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 				for side: float in [-1.0, 1.0]:
 					for p_idx: int in 2:
 						var is_ew := (p_idx == 0)
-						var p_tree := Vector3(dir_s * t_pos, 0.0, side * tree_offset) if is_ew else Vector3(side * tree_offset, 0.0, dir_s * t_pos)
+						var tree_t: float = _door_clear_t(t_pos, dir_s, side) if is_ew else t_pos
+						var p_tree := Vector3(dir_s * tree_t, 0.0, side * tree_offset) if is_ew else Vector3(side * tree_offset, 0.0, dir_s * t_pos)
 						if chunk._is_prop_spot_valid(p_tree, 3.2, 1.0, chunk._exclusions, TREE_HERO_CLEAR_M):
 							chunk.street_tree_spots.append(p_tree)
 							var planter_num := chunk.street_tree_spots.size()
@@ -517,7 +543,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 							# lowers this verge by up to 0.31 m after the build, so a shallow box floated.
 							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.05, 0.0)).scaled_local(Vector3(2.0, 1.0, 2.0)), empty_mats, planter_mat, 115.0 if chunk._low_quality else 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 80.0 if chunk._low_quality else 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-							# Will, 2026-12-23: leafy trees, as Manhattan has them. The palms belong to South Beach and the Estates.
+							# 2026-12-23: leafy trees, as Manhattan has them. The palms belong to South Beach and the Estates.
 							if planter_num == 3 or planter_num == 10:
 								chunk.downtown_veg_tree_spots.append(Vector3(p_tree.x, yaw_t, p_tree.z))
 							else:
@@ -528,15 +554,21 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 								# city_bench: long axis Z, seat faces local -X, 1.10 m deep.
 								var b_lat := side * (WALK_BACK + 0.55)
 								var b_along := dir_s * t_pos + 2.8
+								if WorldRegistry.Waterfront.active and is_ew and dir_s > 0.0 and side < 0.0:
+									b_along = t_pos - 2.8 # off the corner shop's door
 								var bench_pos := Vector3(b_along, PAVED_TOP, b_lat) if is_ew else Vector3(b_lat, PAVED_TOP, b_along)
 								bench_pos.y = walk_top(chunk, bench_pos)
 								var bench_yaw := (-side * PI * 0.5) if is_ew else (0.0 if side > 0.0 else PI)
 								if chunk._is_prop_spot_valid(bench_pos, 2.6, 1.0, chunk._exclusions):
 									chunk._push_world_prop("city_bench", Transform3D(Basis(Vector3.UP, bench_yaw), bench_pos), 130.0)
-					if t_idx == 0 and not chunk._low_quality:
+					if t_idx == 0:
 						var hydrant := Vector3(dir_s * (t_pos - 6.0), 0.24, side * lamp_offset)
 						if chunk._is_prop_spot_valid(hydrant, 2.5, 1.0, chunk._exclusions):
-							chunk._push_world_prop("city_hydrant", Transform3D(Basis.IDENTITY, hydrant), 48.0)
+							var pipe := LooseStreetProp.new()
+							pipe.prop_type = "hydrant"
+							hydrant.y = walk_top(chunk, hydrant)
+							pipe.position = hydrant
+							chunk._gen_root.add_child(pipe)
 					var is_cyan_lamp := (t_idx % 3 == 0)
 					var l_col := Color(0.28, 0.90, 1.0) if is_cyan_lamp else Color(1.0, 0.80, 0.48)
 					if t_idx == 0:
@@ -548,7 +580,7 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 						if chunk._is_prop_spot_valid(lp_c, 2.5, 1.0, chunk._exclusions, 14.0):
 							chunk._push_world_prop("streetlamp_modern", Transform3D(Basis(Vector3.UP, atan2(-dir_s, -side)), lp_c), 220.0, l_col)
 					else:
-						var lp_ew := Vector3(dir_s * (t_pos - 12.0), 0.24, side * lamp_offset)
+						var lp_ew := Vector3(dir_s * _door_clear_t(t_pos - 12.0, dir_s, side), 0.24, side * lamp_offset)
 						lp_ew.y = walk_top(chunk, lp_ew)
 						if chunk._is_prop_spot_valid(lp_ew, 2.5, 1.0, chunk._exclusions):
 							var ew_yaw := PI if side > 0.0 else 0.0
@@ -571,6 +603,9 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
 # Curb face 7.46-7.70, kerb strip 7.70-8.55, walking lane 8.55-10.05 (pedestrians follow 9.3),
 # back strip 10.05-11.10, then open ground. Keep upright props out of the walking lane.
 const STOP_T := 59.5            # shelter centre along the EW arm, clear of the t=54 planter
+## Downtown preview only: the red-door homes stand behind the north walk of the east arm.
+## Usual metres along that arm -> metres clear of their doors (tree, shelter, lamp).
+const DOOR_CLEAR_T: Dictionary = {54.0: 56.9, 59.5: 67.2, 72.0: 74.2}
 const STOP_DEPTH := 2.96        # city_bus_stop at real scale (4.70 x 2.45 x 2.96)
 const STOP_LEN := 4.70
 const WALK_BACK := 10.05
@@ -600,11 +635,17 @@ static func pilot_parked_cars(chunk: Node3D = null) -> Array[Array]:
 	return out
 
 
+static func _door_clear_t(t: float, dir_s: float, side: float) -> float:
+	if WorldRegistry.Waterfront.active and dir_s > 0.0 and side < 0.0:
+		return float(DOOR_CLEAR_T.get(t, t))
+	return t
+
+
 # City-kit glass shelter at the back of the walk with its own paved pad, so the 2.35 m in
 # front of it stays a clear walkway. Opening faces the road.
 static func build_bus_stop(chunk: DistrictChunk3D, dir_s: float, side: float, strip: SidewalkStrip) -> void:
 	var lateral := WALK_BACK + STOP_DEPTH * 0.5
-	var pos := Vector3(dir_s * STOP_T, PAVED_TOP, side * lateral)
+	var pos := Vector3(dir_s * _door_clear_t(STOP_T, dir_s, side), PAVED_TOP, side * lateral)
 	if not chunk._is_prop_spot_valid(pos, 2.5, 1.0, chunk._exclusions):
 		return
 	var yaw := 0.0 if side < 0.0 else PI  # kit opening faces +Z
@@ -623,9 +664,11 @@ static func build_bus_stop(chunk: DistrictChunk3D, dir_s: float, side: float, st
 		for i in row.size():
 			row[i] += Vector3.RIGHT * along + Vector3.DOWN * (0.7 if absf(along) > STOP_LEN * 0.5 + 1.0 else 0.0)
 		rows.append(row)
-	strip.add([rows[0], rows[1]], out, true)
+	# Inside the Downtown plaza the tapered ends are paved like the middle.
+	var grass_ends: bool = not WorldRegistry.Waterfront.active
+	strip.add([rows[0], rows[1]], out, grass_ends)
 	strip.add([rows[1], rows[2]], out)
-	strip.add([rows[2], rows[3]], out, true)
+	strip.add([rows[2], rows[3]], out, grass_ends)
 	# Glass back and end walls block walkers; the open front stays free.
 	var back := side * (lateral + STOP_DEPTH * 0.5 - 0.12)
 	chunk._push_batch_box_collider(Transform3D(Basis.IDENTITY, Vector3(pos.x, PAVED_TOP + 1.2, back)), Vector3(STOP_LEN - 0.2, 2.4, 0.12))
@@ -643,7 +686,7 @@ static func build_pilot_block(chunk: DistrictChunk3D) -> void:
 	var road_y := 0.145  # asphalt top under the zebra stripes
 	var spots: Array[Array] = [
 		# Litter bin just past the shelter, in the back strip where waiting riders stand.
-		["street_litter_bin", STOP_T + STOP_LEN * 0.5 + 1.1, 10.45, 0.0, 130.0, PAVED_TOP],
+		["street_litter_bin", _door_clear_t(STOP_T, 1.0, side) + STOP_LEN * 0.5 + 1.1, 10.45, 0.0, 130.0, PAVED_TOP],
 		# Second bin by the crossing approach.
 		["city_bin_commercial", 21.5, 10.40, 0.0, 130.0, PAVED_TOP],
 		# Post box mid-block, back strip, slot toward the walk.
@@ -713,7 +756,7 @@ class SidewalkStrip extends RefCounted:
 	func _init(chunk: DistrictChunk3D, mats: Array) -> void:
 		_chunk = chunk
 		_mats = mats
-		_terrain = chunk._resolve_terrain()
+		_terrain = chunk.resolve_terrain()
 		# The chunk sits under Districts/<district>, not beside the terrain, so its own lookup
 		# finds nothing and the verge fell back to pure grass: a second green with a hard seam
 		# where it meets the terrain (PC look review 2026-12-22, plaza corner (13, 15)).

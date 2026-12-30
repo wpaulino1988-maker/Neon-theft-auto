@@ -22,7 +22,7 @@ func _ready() -> void:
 		"PASS" if _failures.is_empty() else "FAIL", _scripts, _scenes, _failures.size()])
 	if not _failures.is_empty():
 		push_error("%d scripts or scenes failed to load (see COMPILE FAIL lines)" % _failures.size())
-	get_tree().quit(0 if _failures.is_empty() else 1)
+	await AuditRun.finish_after_audio(get_tree(), 0 if _failures.is_empty() else 1)
 
 func _walk(dir_path: String) -> void:
 	for skip: String in SKIP_DIRS:

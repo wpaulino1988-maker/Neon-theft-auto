@@ -1,7 +1,6 @@
 extends Node3D
-## Pad Haptics checks: VehicleHaptics feeds the Gamepad mixer (engine hum that grows with
-## speed, a jolt on a hit, none on a teleport, none for a wreck, a kick for the player's
-## shots) and the Pad Haptics setting off silences it.
+## Pad Haptics checks: steady road driving is silent, while impacts, landings,
+## aircraft and boat feedback, shots and setting changes retain their behavior.
 
 const VehicleHapticsScript := preload("res://modules/vehicle/vehicle_haptics.gd")
 
@@ -31,15 +30,28 @@ func _ready() -> void:
 	add_child(car)
 
 	# First step after getting in only records the state.
+	car.linear_velocity = Vector3.ZERO
+	hap.tick(car, 1.0 / 60.0)
+	hap.tick(car, 1.0 / 60.0)
+	_check(hap.last_engine == Vector2.ZERO, "no engine hum when parked at 0 m/s (%s)" % str(hap.last_engine))
+	_check(VehicleHaptics.engine_mix(&"plane", "prop_plane", 0.0, 0.0) == Vector2.ZERO, "no engine hum for parked plane")
+	_check(VehicleHaptics.engine_mix(&"heli", "", 0.0, 0.0) == Vector2.ZERO, "no engine hum for parked heli")
 	car.linear_velocity = Vector3(0.0, 0.0, 2.0)
 	hap.tick(car, 1.0 / 60.0)
 	_check(hap.impacts == 0, "getting in is not a hit")
-	hap.tick(car, 1.0 / 60.0)
-	var idle_weak := hap.last_engine.x
-	_check(idle_weak > 0.0, "engine hum while driving slowly (%.3f)" % idle_weak)
+	for speed: float in [2.0, 20.0, 40.0]:
+		car.linear_velocity = Vector3(0.0, 0.0, speed)
+		hap._prev_vel = car.linear_velocity
+		for i in 600:
+			hap.tick(car, 1.0 / 60.0)
+		_check(hap.last_engine == Vector2.ZERO and Gamepad._base_weak == 0.0 and Gamepad._base_strong == 0.0 and Gamepad._pulses.is_empty(), "ten seconds of steady driving at %.0f m/s has no rumble" % speed)
+	car.linear_velocity = Vector3(8.0, 0.0, 30.0)
+	hap._prev_vel = car.linear_velocity
+	for i in 600:
+		hap.tick(car, 1.0 / 60.0)
+	_check(hap.last_engine == Vector2.ZERO and Gamepad._base_weak == 0.0 and Gamepad._base_strong == 0.0 and Gamepad._pulses.is_empty(), "steady lateral slip has no scrub rumble")
 	car.linear_velocity = Vector3(0.0, 0.0, 40.0)
 	_prime(hap, car)
-	_check(hap.last_engine.x > idle_weak, "engine hum grows with speed (%.3f > %.3f)" % [hap.last_engine.x, idle_weak])
 
 	# A hit: 40 -> 15 m/s in one step.
 	Gamepad._pulses.clear()
@@ -84,38 +96,24 @@ func _ready() -> void:
 	GameSession.weapon_fired.emit(other, &"pistol", Vector3.ZERO)
 	_check(Gamepad._pulses.size() == 1, "someone else's shot does not")
 
-	# Planes and helicopters are CharacterBody3D: they must rumble too (found in the plan review).
 	Gamepad.set_haptics(true)
-	var plane := CharacterBody3D.new()
-	add_child(plane)
-	plane.velocity = Vector3(0.0, 0.0, 30.0)
-	hap.tick(plane, 1.0 / 60.0)
-	hap.tick(plane, 1.0 / 60.0)
-	_check(hap.last_engine.x > 0.0, "a flying plane or helicopter gives an engine rumble (%.3f)" % hap.last_engine.x)
-	plane.queue_free()
 
-	# Task 1.13: each kind feels different.
-	var car_m := VehicleHaptics.engine_mix(&"car", "", 20.0, 0.0)
-	var bike_m := VehicleHaptics.engine_mix(&"bike", "", 20.0, 0.0)
+	# Road vehicles and aircraft never produce continuous engine/flight rumble.
+	_check(VehicleHaptics.engine_mix(&"car", "", 20.0, 0.0) == Vector2.ZERO, "car engine mix is silent")
+	_check(VehicleHaptics.engine_mix(&"bike", "", 20.0, 0.0) == Vector2.ZERO, "bike engine mix is silent")
 	var jet_m := VehicleHaptics.engine_mix(&"plane", "f22_raptor", 60.0, 0.0)
 	var prop_m := VehicleHaptics.engine_mix(&"plane", "supermarine_spitfire", 60.0, 0.0)
 	var heli_a := VehicleHaptics.engine_mix(&"heli", "", 20.0, 0.0)
-	var heli_b := VehicleHaptics.engine_mix(&"heli", "", 20.0, 0.0625)
-	_check(bike_m.x < car_m.x, "a bike hums lighter than a car at the same speed (%.3f < %.3f)" % [bike_m.x, car_m.x])
-	_check(jet_m.y > 0.0 and car_m.y == 0.0, "aircraft add a steady low rumble that cars don't")
-	_check(prop_m.x > jet_m.x, "propeller planes buzz on top of the jet's rumble (%.3f > %.3f)" % [prop_m.x, jet_m.x])
-	_check(absf(heli_a.y - heli_b.y) > 0.01, "the helicopter rumble throbs with the rotor")
+	_check(jet_m == Vector2.ZERO, "jet flight has no continuous rumble")
+	_check(prop_m == Vector2.ZERO, "propeller plane flight has no continuous rumble")
+	_check(heli_a == Vector2.ZERO, "helicopter flight has no continuous rumble")
 
 	var pl := VehicleSpawner.spawn(self, "prop_plane", Vector3(0.0, 300.0, 600.0), 0.0) as PlaneVehicle
 	pl.flight.on_ground = false
 	pl.velocity = Vector3(0.0, -3.0, 40.0)
 	hap.tick(pl, 1.0 / 60.0)
 	hap.tick(pl, 1.0 / 60.0)
-	Gamepad._pulses.clear()
-	pl.flight.on_ground = true
-	pl.velocity = Vector3(0.0, 0.0, 40.0)
-	hap.tick(pl, 1.0 / 60.0)
-	_check(hap.touchdowns == 1 and Gamepad._pulses.size() == 1, "a plane touching down gives one thump (%d)" % hap.touchdowns)
+	_check(hap.last_engine == Vector2.ZERO and Gamepad._base_weak == 0.0 and Gamepad._base_strong == 0.0, "steady flight has no continuous rumble (%.3f, %.3f)" % [hap.last_engine.x, hap.last_engine.y])
 	pl.queue_free()
 
 	var boat := VehicleSpawner.spawn(self, "speedboat", Vector3(0.0, 300.0, -600.0), 0.0) as RigidBody3D
@@ -131,8 +129,12 @@ func _ready() -> void:
 	boat.queue_free()
 
 	# Pad Haptics off: the mixer takes no new pulses and stops vibrating.
+	Gamepad.set_engine(0.5, 0.5)
+	Gamepad.pulse(0.4, 0.4, 0.2)
+	Gamepad._process(1.0 / 60.0)
+	_check(Gamepad._emitting, "mixer emits while enabled")
 	Gamepad.set_haptics(false)
-	Gamepad._pulses.clear()
+	_check(not Gamepad._emitting and Gamepad._pulses.is_empty() and Gamepad._base_weak == 0.0 and Gamepad._base_strong == 0.0, "Pad Haptics off clears emitting flag, base hum and queued pulses")
 	GameSession.weapon_fired.emit(shooter, &"pistol", Vector3.ZERO)
 	_check(Gamepad._pulses.is_empty(), "Pad Haptics off takes no pulses")
 	Gamepad.set_engine(0.5, 0.5)
@@ -145,7 +147,7 @@ func _ready() -> void:
 	Gamepad.device = prev_device
 	GameSession.player = prev_player
 	print("PASS haptics_audit: %d checks" % _checks if _failures == 0 else "FAIL haptics_audit: %d of %d" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _prime(hap: VehicleHaptics, body: RigidBody3D) -> void:

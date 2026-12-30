@@ -73,6 +73,18 @@ func get_prompt(_actor: Node3D) -> String:
 		return "%s (Locked %ds)" % [prompt_text, int(ceil(float(rem_ms) / 1000.0))]
 	return prompt_text
 
+func _parked_at_pump() -> CarVehicle:
+	var nearest: CarVehicle
+	var limit := trigger_radius * trigger_radius
+	for vehicle: Node3D in WorldRegistry.active_vehicles:
+		if not is_instance_valid(vehicle) or not vehicle is CarVehicle or (vehicle as CarVehicle).driver != null:
+			continue
+		var distance := global_position.distance_squared_to(vehicle.global_position)
+		if distance <= limit:
+			nearest = vehicle as CarVehicle
+			limit = distance
+	return nearest
+
 func trigger(actor: Node3D) -> void:
 	if not can_interact(actor):
 		return
@@ -115,7 +127,19 @@ func trigger(actor: Node3D) -> void:
 					actor.call("repair_full")
 				if actor != null and actor.has_method("heal_full"):
 					actor.call("heal_full")
-				gs.call("notify", "Vehicle serviced & health topped up.", 2.8, "info")
+				var serviced := (pawn as CarVehicle) if pawn is CarVehicle else (actor as CarVehicle)
+				if act == ACT_GAS_PUMP and serviced == null and pawn == actor:
+					serviced = _parked_at_pump()
+					if serviced != null:
+						serviced.repair_full()
+					else:
+						gs.call("notify", "Health topped up · Park a car beside the pump to refuel", 2.8, "info")
+						return
+				if act == ACT_GAS_PUMP and serviced != null:
+					serviced.energy_fraction = 1.0
+					gs.call("notify", "Serviced · Battery charged" if serviced.is_electric_car() else "Serviced · Tank full", 2.8, "info")
+				else:
+					gs.call("notify", "Vehicle serviced & health topped up.", 2.8, "info")
 			ACT_CAR_WASH:
 				var pawn: Variant = gs.get("active_pawn")
 				if pawn is Node and (pawn as Node).has_method("repair_full"):

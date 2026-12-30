@@ -7,7 +7,12 @@ extends Node3D
 ## decisions, not judged: they are handling numbers.
 
 const KMH := 3.6
-const VEHICLES: Array[String] = ["bmw_e34", "porsche_911_carrera_4s", "toyota_hilux", "town_bus", "motorcycle_street", "scooter"]
+const VEHICLES: Array[String] = ["mercedes_maybach_2022", "tesla_model_3", "bmw_e34", "porsche_911_carrera_4s", "toyota_hilux", "town_bus", "motorcycle_street", "scooter"]
+# VEH-002. Keep the wheel_alignment.json cohort fixed for before/after comparisons.
+const MATCHED: Array[String] = [
+	"tesla_model_3", "mercedes_maybach_2022", "bmw_m3_e30", "lamborghini_countach",
+	"police_crown_vic", "porsche_911_930", "toyota_ae86", "toyota_celica",
+]
 const SLIDE_MPS := 1.5
 const SHAKE_RAD_S := 1.2
 const LAUNCH_VY := 1.0
@@ -74,13 +79,54 @@ func _ready() -> void:
 	GameSession.paused = false
 	GameSession.godmode = true
 	_box(Vector3(800.0, 1.0, 1600.0), Vector3(0.0, -0.5, 400.0))
-	for key in VEHICLES:
+	var fleet := VEHICLES.duplicate()
+	for key in MATCHED:
+		if key not in fleet:
+			fleet.append(key)
+	for key in fleet:
 		await _drive_one(key)
+		if key in MATCHED or key == "porsche_911_carrera_4s":
+			await _fast_turn(key)
 		_x += 40.0
+	for key in MATCHED:
+		await _rolling_stop(key)
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	print("PASS drive_feel_audit: %d checks" % _checks if _failures == 0 else "FAIL drive_feel_audit: %d of %d checks failed" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
+
+
+## Separate the brakes from the wheel slip and shift state left by a full-throttle run.
+## Start a settled car at exactly 100 km/h with rolling wheels and a matched drivetrain.
+func _rolling_stop(key: String) -> void:
+	var car := _spawn(key, Vector3(60, 1, 0)) as CarVehicle
+	for i in 90:
+		await get_tree().physics_frame
+	var speed := 100.0 / KMH
+	var start := car.global_position
+	car.linear_velocity = _fwd(car) * speed
+	car.angular_velocity = Vector3.ZERO
+	car.sync_physics_origin()
+	car.local_velocity = car.linear_velocity * car.global_basis
+	car.previous_global_position = start - car.linear_velocity / 60.0
+	for wheel in car.wheel_array:
+		wheel.spin = speed / wheel.tire_radius
+		wheel.previous_global_position = wheel.global_position - car.linear_velocity / 60.0
+		wheel.local_velocity = car.linear_velocity * wheel.global_basis
+	car.current_gear = 4
+	car.motor_rpm = car.get_drivetrain_spin() * car.get_gear_ratio(car.current_gear) * 60.0 / TAU
+	_check(absf(car.linear_velocity.length() * KMH - 100.0) < 0.01 and car.wheel_array.size() == 4, "%s rolling start at 100 km/h on four wheels" % key)
+	var ticks := 0
+	while car.linear_velocity.length() > 0.5 and ticks < 600:
+		await _tick(car, -1.0, 0.0)
+		ticks += 1
+		if _fwd(car).dot(car.linear_velocity) < 0.0:
+			break
+	var distance := Vector2(car.global_position.x - start.x, car.global_position.z - start.z).length()
+	_check(ticks < 600 and car.linear_velocity.length() < 0.8 and distance > 0.0, "rolling %s failed to stop" % key)
+	print("[ROLLING_STOP] %s entry_kmh=100.00 brake_m=%.4f ticks=%d" % [key, distance, ticks])
+	car.queue_free()
+	await get_tree().physics_frame
 
 
 func _drive_one(key: String) -> void:
@@ -104,17 +150,36 @@ func _drive_one(key: String) -> void:
 		if t > 30:
 			worst = Vector3(maxf(worst.x, m.x), maxf(worst.y, m.y), maxf(worst.z, m.z))
 		t += 1
+	if key in ["tesla_model_3", "porsche_911_carrera_4s"]:
+		var ev := v as CarVehicle
+		_check(ev.is_electric_car() and ev.energy_fraction < 1.0, "%s should use battery charge" % key)
+		_check(ev.front_axle.is_drive_axle and ev.rear_axle.is_drive_axle and ev.drive_wheels.size() == 4,
+			"%s should power both axles" % key)
+		_check(key in CarBurnout.ALL_WHEEL, "%s should keep AWD during launch" % key)
 	r["0_to_%d_kmh_s" % int(target * KMH)] = t / 60.0 if t < 900 else -1.0
 	var pull := rad_to_deg(h0.angle_to(_fwd(v)))
 	var start := v.global_position
+	r["brake_entry_kmh"] = v.linear_velocity.length() * KMH
+	r["brake_entry_tick"] = t
+	var trace := key == "tesla_model_3" and OS.get_environment("NTA_BRAKE_TRACE") == "1"
 	var bt := 0
 	while v.linear_velocity.length() > 0.5 and bt < 600:
+		if trace:
+			var car := v as CarVehicle
+			var abs_mask := 0
+			var spins: Array[float] = []
+			for wheel in car.wheel_array:
+				abs_mask = (abs_mask << 1) | int(wheel.abs_enable_time > car.delta_time)
+				spins.append(wheel.spin)
+			print("[BRAKE] ", JSON.stringify([bt, v.linear_velocity.length(), v.global_position.distance_to(start), car.brake_amount, car.brake_force, abs_mask, spins]))
 		var m: Vector3 = await _tick(v, -1.0, 0.0)
 		worst = Vector3(maxf(worst.x, m.x), maxf(worst.y, m.y), maxf(worst.z, m.z))
 		bt += 1
 		if _fwd(v).dot(v.linear_velocity) < 0.0:
 			break # stopped and starting to reverse
 	r["brake_m"] = Vector2(v.global_position.x - start.x, v.global_position.z - start.z).length()
+	r["brake_ticks"] = bt
+	_check(bt < 600 and v.linear_velocity.length() < 0.8, "%s failed to stop" % key)
 	var brake_pull := rad_to_deg(h0.angle_to(_fwd(v)))
 	r["pull_deg"] = maxf(pull, brake_pull)
 	r["worst_slide_mps"] = worst.x
@@ -178,10 +243,20 @@ func _drive_one(key: String) -> void:
 		st += 1
 	var rates: Array[float] = []
 	var low_up := 1.0
+	var roll := 0.0
+	var travel := 0.0
+	var car := v as CarVehicle
 	for i in 90:
 		await _tick(v, 0.3, 1.0)
+		if car != null and car.front_left_wheel.is_colliding() and car.front_right_wheel.is_colliding():
+			roll = maxf(roll, absf(rad_to_deg(asin(clampf(car.global_basis.x.y, -1.0, 1.0)))))
+			travel = maxf(travel, absf(car.front_left_wheel.spring_current_length - car.front_right_wheel.spring_current_length))
 		rates.append(absf(v.angular_velocity.y))
 		low_up = minf(low_up, v.global_basis.y.y)
+	if car != null:
+		print("[ROLL] %s chassis=%.2f travel_mm=%.1f" % [key, roll, travel * 1000.0])
+		_check(roll >= 0.1, "%s chassis rolled only %.2f degrees with both front wheels grounded" % [key, roll])
+		_check(travel >= 0.002, "%s front suspension travel differed by only %.1f mm with both wheels grounded" % [key, travel * 1000.0])
 	var peak := 0.0
 	for q in rates:
 		peak = maxf(peak, q)
@@ -194,4 +269,35 @@ func _drive_one(key: String) -> void:
 	_check(low_up > (0.5 if is_bike else 0.8), "%s rolls over in a full-lock turn at 50 km/h (up %.2f)" % [key, low_up])
 	print("[FEEL] %s %s" % [key, JSON.stringify(r)])
 	v.queue_free()
+	await get_tree().physics_frame
+
+# Measure path deflection separately from body yaw so a spin cannot count as a turn.
+func _fast_turn(key: String) -> void:
+	# Keep the original three starts. New cars have up to 20 seconds to
+	# reach 140 km/h, so give them the longer run-up on the same pad.
+	var start_z := 0.0 if key in VEHICLES else 600.0
+	var car := _spawn(key, Vector3(-300.0 + _x, 1.0, start_z)) as CarVehicle
+	for i in 90:
+		await get_tree().physics_frame
+	for i in 1200:
+		if car.linear_velocity.length() * KMH >= 140.0 or car.global_position.z < -320.0:
+			break
+		await _tick(car, 1.0, 0.0)
+	var entry := car.linear_velocity.slide(Vector3.UP)
+	var reached_speed := entry.length() * KMH >= 139.0
+	_check(reached_speed, "%s entered high-speed turn at %.1f km/h (target 140)" % [key, entry.length() * KMH])
+	if not reached_speed:
+		car.queue_free()
+		await get_tree().physics_frame
+		return
+	var peak_slide := 0.0
+	for i in 60:
+		var metrics: Vector3 = await _tick(car, 0.0, 0.65)
+		peak_slide = maxf(peak_slide, metrics.x)
+	var wheel := car.front_left_wheel
+	var path := rad_to_deg(entry.signed_angle_to(car.linear_velocity.slide(Vector3.UP), Vector3.UP))
+	_check(path > 1.0, "%s left steering deflected its path only %.2f degrees at 140 km/h" % [key, path])
+	_check(peak_slide < 10.0, "%s slid sideways at %.1f m/s in the high-speed turn" % [key, peak_slide])
+	print("[TURN] %s entry=%.1f path=%.2f steer=%.2f slip=%.2f load=%.0f peak_slide=%.2f" % [key, entry.length() * KMH, path, wheel.rotation_degrees.y, rad_to_deg(wheel.slip_vector.x), wheel.spring_force, peak_slide])
+	car.queue_free()
 	await get_tree().physics_frame

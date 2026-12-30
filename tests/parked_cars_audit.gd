@@ -39,7 +39,7 @@ func _ready() -> void:
 		TrafficCarLibrary.forget_for_test(id)
 	_check(_checks == EXPECTED_CHECKS - 1, "expected %d checks, ran %d" % [EXPECTED_CHECKS - 1, _checks])
 	print("PASS parked_cars_audit: %d checks" % _checks if _failures == 0 else "FAIL parked_cars_audit: %d of %d" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _check_car(id: String, at: Vector3) -> void:
@@ -130,15 +130,26 @@ func _check_wreck() -> void:
 	var car := VehicleSpawner.spawn_parked(self, IDS[0], Vector3(0.0, 0.3, 20.0), 0.0, RED)
 	for i in 100:
 		await get_tree().physics_frame
+	# The two shell distances share a paint shader. Detailed near shells also
+	# carry a window and cabin insert with no override of its own.
+	var parts := car._visual.find_children("*", "MeshInstance3D", true, false)
+	var near := car._visual.get_node("Body").get_child(0) as MeshInstance3D
+	var expected := 3 if near.mesh.has_meta(&"near_glazing") else 2
+	var original := {}
+	for part: MeshInstance3D in parts:
+		original[part] = part.material_override
 	car.take_damage(car.hp + 1.0)
 	await get_tree().physics_frame
 	var black := 0
-	for m: MeshInstance3D in car._visual.find_children("*", "MeshInstance3D", true, false):
-		black += 1 if m.material_override == VehicleSpawner._scorched_mat else 0
-	_check(car.wrecked and black == 2, "shot to pieces it burns out black, as today")
+	for part: MeshInstance3D in parts:
+		black += 1 if part.material_override == VehicleSpawner._scorched_mat else 0
+	_check(car.wrecked and VehicleSpawner._scorched_mat != null and parts.size() == expected and black == expected, "both shells and any near cabin burn out black")
 	car.repair_full()
-	_check(car.wears_light and _shown_paint(car).distance_to(_linear(RED)) < 0.01 \
-			and ((car._visual as Node3D).find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).material_override is ShaderMaterial, "and a repair brings its paint back")
+	var restored := true
+	for part: MeshInstance3D in parts:
+		restored = restored and part.material_override == original[part]
+	_check(car.wears_light and restored and _shown_paint(car).distance_to(_linear(RED)) < 0.01 \
+			and near.material_override is ShaderMaterial, "repair restores every override and the original paint")
 	car.queue_free()
 
 

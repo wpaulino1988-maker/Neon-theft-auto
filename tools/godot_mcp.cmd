@@ -5,9 +5,8 @@ if not exist "%MCP%" (
     echo Godot MCP server missing at "%MCP%" 1>&2
     exit /b 1
 )
-set "GODOT_PATH="
-for /f "delims=" %%G in ('dir /b /a-d /o-n "%~dp0..\.godot\bin\Godot_*_win64.exe" 2^>nul') do if not defined GODOT_PATH for %%P in ("%~dp0..\.godot\bin\%%G") do set "GODOT_PATH=%%~fP"
-if not defined GODOT_PATH (
+set "GODOT_PATH=%~dp0..\.godot\bin\Godot_v4.8-stable_win64.exe"
+if not exist "%GODOT_PATH%" (
     echo Missing Godot executable in .godot\bin 1>&2
     exit /b 1
 )

@@ -26,6 +26,7 @@ func _ready() -> void:
 		get_tree().root.size = size
 		await _test_screens(size)
 	await _test_settings()
+	await _test_pad_rebind()
 	await _test_map()
 	print("PASS menu_look_audit: %d checks" % _checks if _failures == 0 else "FAIL menu_look_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -175,7 +176,7 @@ func _test_settings() -> void:
 	var sliders := {"Field of view": "base_fov", "Mouse speed": "mouse_sensitivity", "Stick speed": "pad_sensitivity", "Everything": "master_volume", "Effects": "sfx_volume",
 		"Vehicles": "vehicle_volume", "City and nature": "ambient_volume", "Radio": "radio_volume", "Traffic": "traffic_density", "People": "pedestrian_density"}
 	var switches := {"VSync": "vsync_enabled", "Look up and down the other way": "invert_y", "Plane pitch the other way": "invert_flight_pitch", "Combat": "module_combat", "Police": "module_police",
-		"Racing": "module_racing", "Exo-Suit": "module_flight_suit", "Rumble": "haptics_enabled"}
+		"Racing": "module_racing", "Exo-Suit": "module_flight_suit", "Rumble": "haptics_enabled", "Show control hints": "show_control_hints"}
 	var found := 0
 	for n in menu.find_children("*", "HSlider", true, false):
 		var s := n as HSlider
@@ -210,14 +211,182 @@ func _test_settings() -> void:
 	await _frames(2)
 
 
+## Capture the event at the persistence boundary. Never change InputMap or controls.json.
+class RebindProbe extends PauseSettingsMenu:
+	var captured: Array[InputEvent] = []
+
+	func _finish_rebind(_dev: String, ev: InputEvent) -> void:
+		captured.append(ev)
+		_cancel_rebind()
+		get_viewport().set_input_as_handled()
+
+
+func _send_pad(button: JoyButton, down: bool, device := 0) -> void:
+	var ev := InputEventJoypadButton.new()
+	ev.device = device
+	ev.button_index = button
+	ev.pressed = down
+	get_viewport().push_input(ev)
+
+
+func _test_pad_rebind() -> void:
+	var menu := RebindProbe.new()
+	add_child(menu)
+	menu.toggle(true)
+	await _frames(2)
+	menu._screen.show_page("controls")
+	menu._toggle_keybinds_section()
+	var focus := menu._rebind_buttons["interact:pad"] as Button
+	focus.grab_focus()
+	var original := InputManager.binding_text("interact", "pad")
+	menu._begin_rebind("interact", "pad")
+	_check(menu._status_lbl.text.contains("0.6"), "pad hint explains hold duration")
+	_send_pad(JOY_BUTTON_B, true)
+	_check(menu.is_open and menu._circle_press != null and menu.captured.is_empty(), "Circle waits for release")
+	menu._circle_started_ms -= 600
+	_send_pad(JOY_BUTTON_B, false, 1)
+	_check(menu._circle_press != null, "another pad cannot release Circle")
+	_send_pad(JOY_BUTTON_B, false)
+	_check(menu.is_open and focus.has_focus() and menu._rebinding_action.is_empty() and menu.captured.is_empty(), "hold cancels without leaving Controls")
+	menu._begin_rebind("interact", "pad")
+	_send_pad(JOY_BUTTON_B, true)
+	_send_pad(JOY_BUTTON_B, false)
+	var tap := menu.captured.pop_back() as InputEventJoypadButton
+	_check(tap != null and tap.pressed and tap.button_index == JOY_BUTTON_B and menu.is_open, "tap still binds Circle")
+	menu._begin_rebind("interact", "pad")
+	_send_pad(JOY_BUTTON_START, true)
+	_send_pad(JOY_BUTTON_START, false)
+	var start := menu.captured.pop_back() as InputEventJoypadButton
+	_check(start != null and start.button_index == JOY_BUTTON_START and menu.is_open, "binding Start does not exit pause")
+	menu._begin_rebind("interact", "pad")
+	_send_pad(JOY_BUTTON_B, true)
+	menu._rebind_connection_changed(0, false)
+	_check(menu._circle_press == null and menu._rebinding_action.is_empty() and menu.is_open, "disconnect clears pending Circle")
+	menu._begin_rebind("interact", "kb")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F8
+	key.pressed = true
+	get_viewport().push_input(key)
+	var bound_key := menu.captured.pop_back() as InputEventKey
+	_check(bound_key != null and bound_key.physical_keycode == KEY_F8, "keyboard capture still binds on press")
+	menu._begin_rebind("interact", "kb")
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	get_viewport().push_input(esc)
+	_check(menu._rebinding_action.is_empty() and menu.is_open and menu.captured.is_empty(), "Escape cancels keyboard capture")
+	menu._begin_rebind("interact", "pad")
+	_send_pad(JOY_BUTTON_B, true)
+	get_viewport().push_input(esc)
+	_send_pad(JOY_BUTTON_B, false)
+	_check(menu._circle_press == null and menu.is_open and menu.captured.is_empty(), "Escape discards pending Circle")
+	menu._begin_rebind("interact", "pad")
+	_send_pad(JOY_BUTTON_B, true)
+	menu.toggle(false)
+	_send_pad(JOY_BUTTON_B, false)
+	_check(menu._circle_press == null and menu._rebinding_action.is_empty() and menu.captured.is_empty() and not menu.is_open, "close discards pending Circle")
+	_check(InputManager.binding_text("interact", "pad") == original, "probe preserves bindings")
+
+	menu.toggle(true)
+	var controls: Button
+	for entry in menu._screen.nav.get_children():
+		if entry is Button and entry.text == "Controls":
+			controls = entry
+			break
+	controls.grab_focus()
+	if not menu._keybinds_box.visible:
+		menu._toggle_keybinds_section()
+	await _frames(2)
+	var keyboard := menu._rebind_buttons["interact:kb"] as Button
+	var next_pad := menu._rebind_buttons["enter_exit:pad"] as Button
+	var reset: Button = menu.get("_keybinds_reset_btn")
+	_check(reset != null and reset.find_valid_focus_neighbor(SIDE_BOTTOM) == focus, "Reset leads down to the first pad binding")
+	_check(keyboard.find_valid_focus_neighbor(SIDE_RIGHT) == focus and focus.find_valid_focus_neighbor(SIDE_BOTTOM) == next_pad, "binding focus crosses columns and stays in its lane scrolling down")
+	keyboard.grab_focus()
+	menu._begin_rebind("interact", "kb")
+	_send_pad(JOY_BUTTON_DPAD_DOWN, true)
+	_send_pad(JOY_BUTTON_DPAD_DOWN, false)
+	_check(keyboard.has_focus() and menu._rebinding_device == "kb", "d-pad cannot leave active keyboard capture")
+	_send_pad(JOY_BUTTON_B, true)
+	_check(menu._rebinding_device == "kb", "Circle press does not cancel keyboard capture before release")
+	_send_pad(JOY_BUTTON_B, false)
+	_check(keyboard.has_focus() and menu._rebinding_action.is_empty() and menu._keybinds_box.visible, "Circle release cancels keyboard capture without leaving the bindings")
+	_send_pad(JOY_BUTTON_B, true)
+	_check(menu.is_open and menu._keybinds_box.visible, "Circle press leaves binding list and pause intact")
+	_send_pad(JOY_BUTTON_B, false)
+	_check(menu._keybinds_toggle_btn.has_focus() and not menu._keybinds_box.visible, "first Back folds bindings and restores the opening control")
+	_send_pad(JOY_BUTTON_B, true)
+	_send_pad(JOY_BUTTON_B, false)
+	_check(controls.has_focus() and menu.is_open, "second Back returns to the Controls wall entry")
+
+	menu._screen.show_page("saves")
+	var save_buttons: Variant = menu.get("_slot_save_btns")
+	for row in menu._slot_del_btns.size():
+		if not SaveSystem.has_save(row + 1):
+			var clear := menu._slot_del_btns[row]
+			clear.disabled = false
+			clear.grab_focus()
+			menu._refresh_slot_summaries()
+			var fallback: Button = save_buttons[row] if save_buttons is Array else null
+			_check(clear.disabled and menu._slot_load_btns[row].disabled and fallback != null and fallback.has_focus(), "invalidated Clear moves focus to Save in the same slot")
+			break
+
+	_send_pad(JOY_BUTTON_START, true)
+	_check(menu.is_open and GameSession.is_modal_open("pause"), "Options press does not resume gameplay")
+	_send_pad(JOY_BUTTON_START, false, 1)
+	_check(menu.is_open, "another controller cannot release Options")
+	_send_pad(JOY_BUTTON_START, false)
+	_check(not menu.is_open and not GameSession.is_modal_open("pause"), "matching Options release returns to gameplay")
+	menu.queue_free()
+	await _frames(2)
+
+
 func _test_map() -> void:
+	var forward := PackedVector3Array([Vector3(2,0,0), Vector3(2,0,8), Vector3(10,0,8)])
+	var reverse := PackedVector3Array([Vector3(10,0,12), Vector3(-2,0,12), Vector3(-2,0,0)])
+	var lines := IslandMap._road_lines([{"id":"bend_rev","points":reverse}, {"id":"bend_fwd","points":forward}])
+	_check(lines.size() == 1 and lines[0] == PackedVector3Array([Vector3.ZERO, Vector3(0,0,10), Vector3(10,0,10)]), "map follows the centre of a bend")
+	_check(forward[0].x == 2 and IslandMap._road_lines([{"id":"solo_fwd","points":forward}])[0] == forward, "map preserves traffic and unpaired lanes")
 	WorldRegistry.pois.append({"id": "map_audit_bank", "name": "Audit bank", "pos": Vector3(100, 0, -200), "color": Color.GOLD, "fast_travel": true})
 	var map := WorldMapScreen.new()
 	add_child(map)
-	map.toggle(true)
+	_send_pad(JOY_BUTTON_BACK, true)
+	_send_pad(JOY_BUTTON_BACK, false)
 	await _frames(3)
+	_check(map.is_open and GameSession.is_modal_open("world_map") and map._map_canvas.has_focus() and map._pad_cursor.visible,
+		"Share opens and focuses the map cursor while gameplay is paused")
+	var sandbox := SandboxQuickMenu.new()
+	add_child(sandbox)
+	_send_pad(JOY_BUTTON_DPAD_UP, true)
+	_send_pad(JOY_BUTTON_DPAD_UP, false)
+	_check(map.is_open and not sandbox.is_open, "Sandbox cannot steal the open map's modal")
 	var chart := map._map_canvas
 	_check(chart._pic != null, "the map has its picture while it is open")
+	var before_pan := chart.center
+	_send_pad(JOY_BUTTON_DPAD_RIGHT, true)
+	_send_pad(JOY_BUTTON_DPAD_RIGHT, false)
+	_check(chart.center.x > before_pan.x and is_equal_approx(chart.center.y, before_pan.y),
+		"D-pad right moves the world point under the centered cursor")
+	var before_zoom := map._zoom
+	var center := chart.center
+	_send_pad(JOY_BUTTON_RIGHT_SHOULDER, true)
+	_send_pad(JOY_BUTTON_RIGHT_SHOULDER, false)
+	_check(map._zoom > before_zoom and chart.center.is_equal_approx(center),
+		"right shoulder zooms in without shifting the centered world point")
+	_send_pad(JOY_BUTTON_LEFT_SHOULDER, true)
+	_send_pad(JOY_BUTTON_LEFT_SHOULDER, false)
+	_check(is_equal_approx(map._zoom, before_zoom), "left shoulder restores the previous zoom")
+	var previous_pawn := GameSession.active_pawn
+	var pawn := Node3D.new()
+	add_child(pawn)
+	pawn.position = Vector3(11, 0, 23)
+	GameSession.active_pawn = pawn
+	_send_pad(JOY_BUTTON_A, true)
+	_send_pad(JOY_BUTTON_A, false)
+	_check(GameSession.has_waypoint and Vector2(GameSession.waypoint_pos.x, GameSession.waypoint_pos.z).is_equal_approx(center)
+		and pawn.position == Vector3(11, 0, 23) and map.is_open, "Cross sets the centered waypoint and leaves the player and map in place")
+	GameSession.active_pawn = previous_pawn
+	pawn.queue_free()
 	var at := chart.to_screen(100.0, -200.0)
 	_check(chart.to_world(at).distance_to(Vector2(100, -200)) < 0.5, "a place on the map is where it is on the island")
 	var click := InputEventMouseButton.new()
@@ -225,14 +394,50 @@ func _test_map() -> void:
 	click.pressed = true
 	click.position = at
 	map._on_map_input(click)
+	_check(not map._pad_cursor.visible and map._mouse_hints.visible, "mouse input returns the map to pointer controls")
 	_check(GameSession.has_waypoint and Vector2(GameSession.waypoint_pos.x, GameSession.waypoint_pos.z).distance_to(Vector2(100, -200)) < 1.5, "a click sets the waypoint under the mouse (%s)" % GameSession.waypoint_pos)
 	click.button_index = MOUSE_BUTTON_WHEEL_UP
 	for i in 4:
 		map._on_map_input(click)
 	_check(chart.to_screen(100.0, -200.0).distance_to(at) < 1.5 and map._zoom > 1.5, "the wheel zooms on what is under the mouse")
 	_check(IslandMap.pic_of({"id": "stop_gas_dockside", "name": "Dockworker Diesel & Gas"}) == IslandMap.Pic.GAS and IslandMap.pic_of({"id": "x", "name": "Civic Police Precinct"}) == IslandMap.Pic.POLICE, "places get their own picture")
-	map.toggle(false)
+	_send_pad(JOY_BUTTON_B, true)
+	_check(map.is_open and GameSession.paused, "holding Circle cannot return its crouch or dive input to gameplay")
+	_send_pad(JOY_BUTTON_B, false, 1)
+	_check(map.is_open and GameSession.paused, "another controller cannot finish the map's Circle gesture")
+	_send_pad(JOY_BUTTON_B, false)
+	_check(not map.is_open and not GameSession.is_modal_open("world_map") and not GameSession.paused,
+		"releasing Circle closes the map and returns to gameplay")
+	if map.is_open:
+		map.toggle(false)
 	await _frames(2)
 	_check(chart._pic == null, "a closed map lets its picture go")
+
+	_send_pad(JOY_BUTTON_DPAD_UP, true)
+	_send_pad(JOY_BUTTON_DPAD_UP, false)
+	await _frames(3)
+	var sandbox_focus := get_viewport().gui_get_focus_owner()
+	_check(sandbox.is_open and GameSession.is_modal_open("sandbox")
+		and sandbox_focus != null and sandbox.is_ancestor_of(sandbox_focus), "Sandbox can acquire controller focus after Map closes")
+	_send_pad(JOY_BUTTON_B, true)
+	_check(sandbox.is_open and GameSession.paused, "held Circle cannot pass its crouch or dive input through Sandbox")
+	_send_pad(JOY_BUTTON_B, false, 1)
+	_check(sandbox.is_open and GameSession.paused, "another controller cannot release Sandbox's Circle gesture")
+	_send_pad(JOY_BUTTON_B, false)
+	_check(not sandbox.is_open and not GameSession.is_modal_open("sandbox") and not GameSession.paused,
+		"Circle leaves the Sandbox wall and resumes gameplay")
+	if sandbox.is_open:
+		sandbox.toggle(false)
+	sandbox.queue_free()
+
+	map.toggle(true)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	get_viewport().push_input(escape)
+	_check(not map.is_open and not GameSession.paused, "Escape still backs out of the map")
+	if map.is_open:
+		map.toggle(false)
 	WorldRegistry.pois.pop_back()
 	map.queue_free()

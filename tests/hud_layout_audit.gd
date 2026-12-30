@@ -7,7 +7,10 @@ extends Node
 ## plus the side panels, and checks no two visible rectangles overlap.
 ## Failures print "Assertion failed: ...".
 
-const SIZES: Array[Vector2i] = [Vector2i(1600, 900), Vector2i(1600, 1000), Vector2i(1600, 1200), Vector2i(2100, 900)]
+const SIZES: Array[Vector2i] = [
+	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
+	Vector2i(1600, 1000), Vector2i(1600, 1200), Vector2i(2100, 900),
+]
 
 var _failures := 0
 var _checks := 0

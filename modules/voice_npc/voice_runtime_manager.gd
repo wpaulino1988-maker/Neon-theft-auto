@@ -19,7 +19,15 @@ static func kill_sidecar(mod: VoiceNpcModule) -> void:
 
 
 static func on_health_checked(mod: VoiceNpcModule, ok: bool, info: Dictionary) -> void:
-	mod.sidecar_ready = ok and mod.enabled and mod._voice_activated
+	var live: bool = ok and not bool(info.get("mock", true)) and bool(info.get("llm_ready", false)) \
+			and info.get("stt", "") == "moonshine_base_q" and info.get("tts", "") == "kokoro_82m"
+	mod.sidecar_ready = live and mod.enabled and mod._voice_activated
+	if ok and not live:
+		if mod._active_npc != null:
+			mod._end_dialogue("sidecar_offline")
+		if mod.enabled and mod._voice_activated and mod._health_poll_left == 0:
+			GameSession.notify("Voice chat unavailable. Check local speech and AI models.", 4.0, "warn")
+		return
 	if ok:
 		mod._health_poll_left = 0
 		var mode_str: String = "MOCK" if bool(info.get("mock", false)) else ("LIVE LLM" if bool(info.get("llm_ready", false)) else "LLM LOADING")
@@ -67,6 +75,8 @@ static func launch_bundled_runtime(mod: VoiceNpcModule, model_paths: Dictionary)
 	var kokoro_onnx: String = str(model_paths.get("kokoro_onnx", ""))
 	var kokoro_voices: String = str(model_paths.get("kokoro_voices", ""))
 	var bundled_llama: String = runtime_dir.path_join("llama-server.exe")
+	if not FileAccess.file_exists(bundled_llama):
+		bundled_llama = runtime_dir.path_join(".venv/llama/llama-server.exe")
 	if gguf != "":
 		args.append("--gguf"); args.append(gguf)
 	if kokoro_onnx != "":

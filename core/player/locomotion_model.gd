@@ -37,7 +37,11 @@ const TURN_RATE_FAST := 9.0
 static func pace(amount: float, sprint: bool) -> float:
 	var a := clampf(amount, 0.0, 1.0)
 	if sprint:
-		return SPRINT_MPS * a
+		# Reach the same full-travel band as jogging. Blend into it so
+		# small stick fluctuations around the threshold cannot cause a step.
+		const BLEND_FROM := 0.90
+		var blend := smoothstep(BLEND_FROM, JOG_FROM, a)
+		return SPRINT_MPS * lerpf(a, 1.0, blend)
 	if a < WALK_FROM:
 		return WALK_MPS * a / WALK_FROM
 	return lerpf(WALK_MPS, JOG_MPS, clampf((a - WALK_TO) / (JOG_FROM - WALK_TO), 0.0, 1.0))

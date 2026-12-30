@@ -21,6 +21,7 @@ func _ready() -> void:
 	if NeedArt.skip(self, "coastal_models_audit", "res://assets/coastal_models/coastal/Teak-bench.glb"):
 		return
 	_check(CoastalModelLibrary.ENABLED, "CoastalModelLibrary.ENABLED must be true")
+	_check_rock_faces()
 	_check_all_38_models_load()
 	_check_low_keeps_buildings_whole()
 	_check_tree_shaders()
@@ -96,7 +97,7 @@ func _check_all_38_models_load() -> void:
 		["second_set", "Parcels", 792, 168],
 		["second_set", "Warehouse-crate", 828, 204],
 		["second_set", "Rod-and-bucket", 1424, 359],
-		["second_set", "Start-gantry", 2426, 710],
+		["second_set", "Start-gantry", 2426, 690],
 		["coastal", "Fire-hydrant", 1116, 296],
 		["coastal", "Litter-bin", 1008, 248],
 		["coastal", "Teak-bench", 816, 224],
@@ -311,3 +312,68 @@ func _check_live_world() -> void:
 	_check(not DirAccess.dir_exists_absolute("res://assets/coastal_models/edge_of_the_world"), "Edge-of-the-World must not be imported into assets/")
 
 	main.free()
+
+
+# Godot uses clockwise front faces. Test geometry even when a headless renderer is used.
+func _face_normal(vertices: PackedVector3Array, triangle: int) -> Vector3:
+	var i := triangle * 3
+	return (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i])
+
+
+func _check_black_sand_ribs(coast: CoastalLandmarks3D) -> void:
+	# The spur ends at local X +7.7. Reserve its 4.75 m half-width,
+	# 1.6 m shoulder and a small buffer on the road-facing side.
+	const ROAD_SIDE_LIMIT := 1.0
+	var spit := Node3D.new()
+	coast.add_child(spit)
+	coast._build_blacksand_spit(spit)
+	var count := 0
+	var max_x := -INF
+	for child in spit.get_children():
+		var batch := child as MultiMeshInstance3D
+		if batch == null or batch.multimesh == null:
+			continue
+		var mm := batch.multimesh
+		if not mm.mesh is BoxMesh:
+			continue
+		var bounds := mm.mesh.get_aabb()
+		for i in mm.instance_count:
+			var xf := batch.transform * mm.get_instance_transform(i)
+			for k in 8:
+				max_x = maxf(max_x, (xf * bounds.get_endpoint(k)).x)
+			count += 1
+	_check(count == 12 and max_x <= ROAD_SIDE_LIMIT, "Black Sand expected 12 ribs clear of the spur, got %d with outermost X %.3f (limit %.1f)" % [count, max_x, ROAD_SIDE_LIMIT])
+
+
+func _check_rock_faces() -> void:
+	var coast := CoastalLandmarks3D.new()
+	coast._init_materials()
+	_check_black_sand_ribs(coast)
+	for mat: StandardMaterial3D in [coast._mat_cliff, coast._mat_cliff_dark, coast._mat_cliff_cavern, coast._mat_basalt, coast._mat_basalt_cavern, coast._mat_moss]:
+		_check(mat.cull_mode == BaseMaterial3D.CULL_BACK and mat.albedo_texture != null and mat.normal_enabled and mat.normal_texture != null and mat.roughness_texture != null and mat.uv1_world_triplanar and mat.uv1_triplanar, "Rock maps and world projection")
+	var cliff := coast._add_sculpted_cliff(coast, Vector3(26, 26, 24), Vector3.ZERO, coast._mat_cliff, 11.4, false, 0.25, 0.18)
+	var faces := cliff.mesh.get_faces()
+	var reversed := 0
+	for t in faces.size() / 3:
+		var p := faces[3 * t] + faces[3 * t + 1] + faces[3 * t + 2]
+		var axis := Vector3(p.x, 0, p.z) if t < 120 else Vector3.UP
+		reversed += int(_face_normal(faces, t).dot(axis) <= 0.0)
+	_check(faces.size() == 390 and reversed == 0, "%d reversed cliff triangles" % reversed)
+	var cave := Node3D.new()
+	coast.add_child(cave)
+	coast._build_boat_cave_shell(cave, 16, 10, 38, 32, coast._mat_cliff, coast._mat_cliff_cavern, 17.3, 8.5, 14)
+	var inside := (cave.get_child(0) as MeshInstance3D).mesh.get_faces()
+	var outside := (cave.get_child(1) as MeshInstance3D).mesh.get_faces()
+	if inside.size() < 510 or outside.size() < 570:
+		_check(false, "Missing cave shell triangles")
+		coast.free()
+		return
+	for t in 160:
+		var angle := PI * (1.0 - (float((t % 20) >> 1) + 0.5) / 10.0)
+		var radial := Vector3(cos(angle), sin(angle), 0)
+		_check(_face_normal(inside, t).dot(radial) < 0 and _face_normal(outside, t).dot(radial) > 0, "Cave shell %d" % t)
+	for t in range(160, 180):
+		_check(_face_normal(outside, t).z > 0, "Mouth faces seaward")
+	for t in range(160, 170):
+		_check(_face_normal(inside, t).z > 0 and _face_normal(outside, t + 20).z < 0, "Cave back and skirt")
+	coast.free()

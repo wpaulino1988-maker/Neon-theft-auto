@@ -4,7 +4,7 @@ extends Node3D
 ## bodies (assets/characters/people) are skipped where the art is missing, and say so.
 ## Failures print "Assertion failed: ...".
 
-const OLD_BODIES := ["vip_suit", "nathan", "ubc", "guard_suit", "peter"]
+const OLD_BODIES := ["vip_suit", "nathan", "ubc", "guard_suit"]
 const DARKER := ["tan", "brown", "black"]
 
 var _failures := 0

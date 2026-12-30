@@ -7,6 +7,8 @@ const PERF_PARTS := ["engine", "ecu", "handling", "brakes", "armor"]
 
 var _panel: Control
 var _screen: NeonScreen
+var _entries: Dictionary[String, Button] = {}
+var _cancel_pad_device := -1
 var _drift_entry: Button
 var _drift_box: VBoxContainer
 var _crew_lbl: Label
@@ -59,15 +61,18 @@ func _ready() -> void:
 	gap.custom_minimum_size.y = 8.0
 	car.add_child(gap)
 	NeonUi.tile(car, "Repair the body, $150", _on_repair, 60.0)
-	NeonUi.tile(car, "Make this my own ride", func() -> void:
+	NeonUi.tile(car, "Save as personal ride", func() -> void:
 		if _garage != null and is_instance_valid(_vehicle):
 			_garage.save_personal_ride(_vehicle)
 	, 60.0)
-	NeonUi.tile(car, "Bring my own ride here", func() -> void:
+	NeonUi.tile(car, "Bring personal ride here", func() -> void:
 		if _garage != null and is_instance_valid(_vehicle):
 			var fwd := -_vehicle.global_transform.basis.z if _vehicle is CarVehicle else _vehicle.global_transform.basis.z
 			var pos := _vehicle.global_position + fwd * 9.5 + Vector3(0.0, 0.8, 0.0)
-			_garage.summon_personal_ride(pos, _vehicle.rotation.y)
+			var recalled := _garage.summon_personal_ride(pos, _vehicle.rotation.y) as CarVehicle
+			if recalled != null and recalled.energy_fraction <= 0.0:
+				recalled.energy_fraction = 0.05
+				GameSession.notify("Emergency reserve · 5% — top up at Taxaco", 3.0, "info")
 			close_menu()
 	, 60.0)
 
@@ -92,7 +97,7 @@ func _ready() -> void:
 		_rim_opt.add_item("%s ($400)" % rim_label(str(wp["id"])))
 		_rim_opt.set_item_metadata(_rim_opt.item_count - 1, str(wp["glb"]))
 	rims.add_child(_rim_opt)
-	NeonUi.tile(rims, "Fit them", _on_fit_rims, 60.0)
+	NeonUi.tile(rims, "Fit selected rims", _on_fit_rims, 60.0)
 
 	_stage_box = _screen.page("stages", "Upgrades", "Stage 3 is for the crew that knows the part.")
 	_perm_box = _screen.page("perm", "For every car", "Bought once, fitted to whatever you drive.")
@@ -104,12 +109,14 @@ func _ready() -> void:
 			_garage.sign_with_crew(_shop_id)
 			_refresh()
 	, 60.0)
-	NeonUi.para(_screen.page("leave", "Leave"), "Mind the curb. You just paid for that.")
+	NeonUi.para(_screen.page("leave", "Leave"), "")
 
 	for e: Array in [["This car", "car"], ["Paint", "paint"], ["Underglow", "glow"], ["Rims", "rims"], ["Upgrades", "stages"], ["For every car", "perm"]]:
-		_screen.entry(str(e[0]), str(e[1]), Callable(), 29)
+		var id := str(e[1])
+		_entries[id] = _screen.entry(str(e[0]), id, Callable(), 29)
 	_drift_entry = _screen.entry("Drift parts", "drift", Callable(), 29)
-	_screen.entry("The crew", "crew", Callable(), 29)
+	_entries["drift"] = _drift_entry
+	_entries["crew"] = _screen.entry("The crew", "crew", Callable(), 29)
 	_screen.entry("Leave", "leave", close_menu, 29)
 
 func open_for_vehicle(shop_id: String, vehicle: Node3D, garage: GarageModule) -> void:
@@ -122,14 +129,26 @@ func open_for_vehicle(shop_id: String, vehicle: Node3D, garage: GarageModule) ->
 	_screen.start()
 
 func close_menu() -> void:
+	_cancel_pad_device = -1
 	visible = false
 	GameSession.close_modal("speed_shop")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
-		if not _screen.back():
-			close_menu()
-		get_viewport().set_input_as_handled()
+	if not visible or not event.is_action("ui_cancel"):
+		return
+	if event is InputEventJoypadButton:
+		if event.pressed:
+			_cancel_pad_device = event.device
+			get_viewport().set_input_as_handled()
+			return
+		if _cancel_pad_device != event.device:
+			return
+		_cancel_pad_device = -1
+	elif not event.is_action_pressed("ui_cancel"):
+		return
+	if not _screen.back():
+		close_menu()
+	get_viewport().set_input_as_handled()
 
 func _discount_mult() -> float:
 	var mult := 0.8 if (_garage != null and _garage.pledged_crew_id == _shop_id) else 1.0
@@ -172,7 +191,14 @@ func _refresh() -> void:
 	_refresh_stages(c, is_pledged)
 	_refresh_drift_parts()
 	if on_page != "":
-		_screen.keep_focus(on_page, at)
+		if _screen.focusable(on_page).is_empty():
+			var entry := _entries.get(on_page) as Button
+			if entry != null and entry.is_visible_in_tree():
+				entry.grab_focus()
+			else:
+				_screen.start()
+		else:
+			_screen.keep_focus(on_page, at)
 
 
 func _refresh_stages(c: Dictionary, is_pledged: bool) -> void:
@@ -317,6 +343,9 @@ func _on_repair() -> void:
 
 func _on_fit_rims() -> void:
 	if not is_instance_valid(_vehicle) or not _vehicle.has_method("apply_mod_state"):
+		return
+	if _vehicle.has_meta(&"embedded_bike_wheels"):
+		GameSession.notify("This bike keeps its original wheels.", 2.2)
 		return
 	var sel := _rim_opt.selected
 	var glb := str(_rim_opt.get_item_metadata(sel)) if sel >= 0 else ""

@@ -1,5 +1,5 @@
 class_name RuralDressing
-extends RefCounted
+extends DressingProps
 ## Model Integration Step 3 — Rural buildings and neighborhoods.
 ## Builds weathered PBR Highlands barn & cedar cabin, Flightline Diner pad/sign/props,
 ## Shady Pines trailer cluster, Last Chance General shed, and wooden trail bridge marker
@@ -14,27 +14,6 @@ const DINER_LOCAL := Vector3(100.0, 0.0, 130.0)
 const TRAILERS_LOCAL := Vector3(52.0, 0.0, 154.0)
 const STORE_LOCAL := Vector3(-110.0, 0.0, 130.0)
 const QUONSET_LOCAL := Vector3(140.0, 0.0, 150.0)
-
-
-static func _make_root(chunk: DistrictChunk3D, node_name: String) -> Node3D:
-	var host: Node3D = chunk._props_root if chunk._props_root != null and is_instance_valid(chunk._props_root) else chunk
-	var existing := host.get_node_or_null(node_name) as Node3D
-	if existing != null:
-		return existing
-	var root := Node3D.new()
-	root.name = node_name
-	host.add_child(root)
-	return root
-
-
-static func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO, cast_shadow := true) -> MeshInstance3D:
-	var mi := Build.box(size.x, size.y, size.z, mat)
-	mi.position = pos
-	mi.rotation = rot
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 260.0
-	parent.add_child(mi)
-	return mi
 
 
 static func _add_collider(parent: Node3D, size: Vector3, pos: Vector3, rot_y := 0.0, rot_x := 0.0) -> void:
@@ -106,22 +85,30 @@ static func _add_split_rail_fence(parent: Node3D, start_xz: Vector2, end_xz: Vec
 	for i in posts:
 		var t := float(i) / float(posts - 1)
 		var p := start_xz.lerp(end_xz, t)
-		var y := chunk._sample_local_terrain_y(p.x, p.y)
-		_add_box(parent, Vector3(0.14, 1.15, 0.14), Vector3(p.x, y + 0.52, p.y), wood_mat, Vector3.ZERO, false)
+		var y := chunk.sample_local_terrain_y(p.x, p.y)
+		var post := LooseStreetProp.piece("post", 36.0, Vector3(0.14, 1.09, 0.14), Vector3.UP * 0.545)
+		post.position = Vector3(p.x, y, p.y)
+		parent.add_child(post)
+		_add_box(post, Vector3(0.14, 1.15, 0.14), Vector3.UP * 0.52, wood_mat, Vector3.ZERO, false)
 		if i < posts - 1:
 			var t2 := float(i + 1) / float(posts - 1)
 			var p2 := start_xz.lerp(end_xz, t2)
-			var y2 := chunk._sample_local_terrain_y(p2.x, p2.y)
+			var y2 := chunk.sample_local_terrain_y(p2.x, p2.y)
 			var mid := (p + p2) * 0.5
 			var mid_y := (y + y2) * 0.5
 			var seg_len := p.distance_to(p2)
 			var pitch := -atan2(y2 - y, seg_len)
-			_add_box(parent, Vector3(0.08, 0.10, seg_len), Vector3(mid.x, mid_y + 0.92, mid.y), wood_mat, Vector3(pitch, yaw, 0.0), false)
-			_add_box(parent, Vector3(0.08, 0.10, seg_len), Vector3(mid.x, mid_y + 0.50, mid.y), wood_mat, Vector3(pitch, yaw, 0.0), false)
+			for height: float in [0.92, 0.50]:
+				var rail := LooseStreetProp.piece("rail", 12.0, Vector3(0.08, 0.10, seg_len - 0.25))
+				rail.position = Vector3(mid.x, mid_y + height, mid.y)
+				rail.rotation = Vector3(pitch, yaw, 0.0)
+				parent.add_child(rail)
+				_add_box(rail, Vector3(0.08, 0.10, seg_len), Vector3.ZERO, wood_mat, Vector3.ZERO, false)
+
 
 
 static func _add_picnic_table(parent: Node3D, pos: Vector3, yaw: float, wood_mat: Material) -> void:
-	var t := Node3D.new()
+	var t := LooseStreetProp.piece("table", 65.0, Vector3(1.85, 0.80, 1.45), Vector3.UP * 0.40)
 	t.position = pos
 	t.rotation.y = yaw
 	parent.add_child(t)
@@ -131,7 +118,7 @@ static func _add_picnic_table(parent: Node3D, pos: Vector3, yaw: float, wood_mat
 	for lx: float in [-0.65, 0.65]:
 		_add_box(t, Vector3(0.10, 0.76, 0.10), Vector3(lx, 0.36, 0.30), wood_mat, Vector3(0.28, 0.0, 0.0), false)
 		_add_box(t, Vector3(0.10, 0.76, 0.10), Vector3(lx, 0.36, -0.30), wood_mat, Vector3(-0.28, 0.0, 0.0), false)
-	_add_collider(parent, Vector3(1.85, 0.80, 1.45), pos + Vector3(0.0, 0.40, 0.0), yaw)
+
 
 
 static func _add_firewood_stack(parent: Node3D, pos: Vector3, yaw: float, wood_mat: Material) -> void:
@@ -146,7 +133,13 @@ static func _add_firewood_stack(parent: Node3D, pos: Vector3, yaw: float, wood_m
 
 
 static func _add_sign_post(parent: Node3D, sign_key: String, pos: Vector3, yaw: float, w: float, h: float, post_h := 1.85, twin_posts := false) -> void:
-	var g := Node3D.new()
+	var g: Node3D
+	if twin_posts:
+		g = Node3D.new()
+	else:
+		var sign := LooseStreetProp.piece("sign", 26.0, Vector3(0.1, post_h - 0.15, 0.1), Vector3(0, (post_h - 0.15) * 0.5, -0.05))
+		sign.add_box(Vector3(w + 0.06, h + 0.06, 0.05), Vector3(0, post_h - h * 0.45 - 0.10, -0.01))
+		g = sign
 	g.position = pos
 	g.rotation.y = yaw
 	parent.add_child(g)
@@ -213,13 +206,13 @@ static func _spawn_shrub(parent: Node3D, pos: Vector3, yaw: float, scale_factor:
 
 static func _sample_drawn_local_y(chunk: DistrictChunk3D, lx: float, lz: float) -> float:
 	if Engine.is_editor_hint():
-		return chunk._sample_local_terrain_y(lx, lz)
+		return chunk.sample_local_terrain_y(lx, lz)
 	var wx := chunk.global_position.x + lx
 	var wz := chunk.global_position.z + lz
 	var terr := WorldRegistry.terrain_node as IslandTerrain3D
 	if terr != null and is_instance_valid(terr):
 		return terr.drawn_height(wx, wz) - chunk.global_position.y
-	return chunk._sample_local_terrain_y(lx, lz)
+	return chunk.sample_local_terrain_y(lx, lz)
 
 
 static func _add_multimesh_asset(parent: Node3D, asset_name: String, transforms: Array[Transform3D], vis_end := 170.0, cast_shadow := false, mat_override: Material = null, tint := Color.WHITE) -> void:
@@ -427,7 +420,7 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 			_add_collider(br, Vector3(0.30, 4.8, 0.30), Vector3(px, deck_y - 2.75, pz), 0.0)
 			_add_box(br, Vector3(0.34, 0.18, 0.34), Vector3(px, deck_y - 0.62, pz), iron, Vector3.ZERO, false)
 			var fp := pos + b * Vector3(px, 0.0, pz)
-			var fy := minf(_sample_drawn_local_y(chunk, fp.x, fp.z), chunk._sample_local_terrain_y(fp.x, fp.z))
+			var fy := minf(_sample_drawn_local_y(chunk, fp.x, fp.z), chunk.sample_local_terrain_y(fp.x, fp.z))
 			_add_box(br, Vector3(0.64, 1.15, 0.64), Vector3(px, fy - pos.y - 0.12, pz), stone, Vector3.ZERO, false)
 		# Angled timber knee-brace corbels supporting the 5.7 m center span stringers
 		var c_dir := -1.0 if pz > 0.0 else 1.0
@@ -540,7 +533,7 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 	for i in riprap_spots.size():
 		var rs: Array = riprap_spots[i]
 		var rp := pos + b * Vector3(float(rs[0]), 0.0, float(rs[1]))
-		var ry := minf(_sample_drawn_local_y(chunk, rp.x, rp.z), chunk._sample_local_terrain_y(rp.x, rp.z))
+		var ry := minf(_sample_drawn_local_y(chunk, rp.x, rp.z), chunk.sample_local_terrain_y(rp.x, rp.z))
 		var sc := float(rs[2])
 		var rb := Basis.from_euler(Vector3(0.12 * float(i % 3), float(i) * 1.29, 0.10 * float((i + 1) % 3)))
 		rb = rb.scaled(Vector3(sc * 1.15, sc * 0.78, sc * 1.05))
@@ -660,18 +653,36 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 	# Hidden weathered timber-and-earth jump ramp tucked ~18 m down-gully (launches across wash clear of bridge)
 	var ramp_world_local := pos + b * Vector3(18.0, 0.0, -3.4)
 	if chunk._is_clear_of_roads(ramp_world_local, 6.5):
-		var ry_base := chunk._sample_local_terrain_y(ramp_world_local.x, ramp_world_local.z)
-		var ramp_pitch := -0.38 # tilts +Z end upward (~21.8 deg) to launch across gully toward +Z
+		# Start on the near bank. A launch deck anchored to the gully floor
+		# buried the first half in the descent and caught the nose of the car.
+		var bank_z := -14.0
+		var bank_y := INF
+		for x: float in [-1.7, 0.0, 1.7]:
+			var bank := ramp_world_local + b * Vector3(x, 0.0, bank_z)
+			bank_y = minf(bank_y, _sample_drawn_local_y(chunk, bank.x, bank.z))
+		bank_y -= 0.14
+		var ramp_pitch := -0.20
 		var ramp_w := 3.4
 		var ramp_l := 5.2
 		var ramp_h_len := ramp_l * cos(-ramp_pitch)
 		var j_rise := ramp_l * sin(-ramp_pitch)
-		var ramp_center := Vector3(ramp_world_local.x, ry_base + 0.92, ramp_world_local.z)
+		# Join the top faces, accounting for half the thickness of the planks.
+		var join_z := -ramp_h_len * 0.5 + 0.11 * sin(ramp_pitch)
+		var run := join_z - bank_z
+		var rise := run * 0.065
+		var center_y := bank_y + rise + j_rise * 0.5 - 0.11 * cos(ramp_pitch)
+		var ramp_center := Vector3(ramp_world_local.x, center_y, ramp_world_local.z)
 		var ramp_g := Node3D.new()
 		ramp_g.name = "HiddenGullyJumpRamp"
 		ramp_g.position = ramp_center
 		ramp_g.rotation.y = yaw
 		root.add_child(ramp_g)
+		var run_pitch := -atan2(rise, run)
+		var run_size := Vector3(ramp_w, 0.22, Vector2(run, rise).length())
+		var run_mid := Vector3(0.0, bank_y - center_y + rise * 0.5, bank_z + run * 0.5)
+		var run_center := run_mid - Basis(Vector3.RIGHT, run_pitch).y * 0.11
+		_add_box(ramp_g, run_size, run_center, gravel, Vector3(run_pitch, 0, 0))
+		_add_collider(ramp_g, run_size, run_center, 0.0, run_pitch)
 		# Weathered plank launch deck + darker worn tire-track runners + side wheel bumper rails
 		_add_box(ramp_g, Vector3(ramp_w, 0.22, ramp_l), Vector3.ZERO, planks, Vector3(ramp_pitch, 0.0, 0.0))
 		for tx: float in [-0.82, 0.82]:
@@ -680,7 +691,13 @@ static func _build_wooden_bridge(root: Node3D, chunk: DistrictChunk3D, pos: Vect
 			_add_box(ramp_g, Vector3(0.14, 0.18, ramp_l), Vector3(sx, 0.12, 0.0), dark_wood, Vector3(ramp_pitch, 0.0, 0.0), false)
 		# Solid warmer gravel berm wedge flush underneath the deck + buried skirt
 		_add_prism_ramp(ramp_g, ramp_w - 0.18, ramp_h_len, j_rise, Vector3(0.0, -0.11, 0.0), 0.0, gravel, true)
-		_add_box(ramp_g, Vector3(ramp_w - 0.18, 1.30, ramp_h_len), Vector3(0.0, -j_rise * 0.5 - 0.75, 0.0), gravel, Vector3.ZERO, false)
+		# Carry both surfaces down to the wash. Keep the fill below the tyre faces.
+		_add_prism_ramp(ramp_g, ramp_w - 0.18, run, rise, run_mid - Vector3.UP * 0.11, 0.0, gravel, false)
+		_add_box(ramp_g, Vector3(ramp_w - 0.18, rise, ramp_h_len), Vector3(0.0, bank_y - center_y - 0.11 + rise * 0.5, 0.0), gravel, Vector3.ZERO, false)
+		var fill_size := Vector3(ramp_w - 0.18, 4.5, ramp_h_len * 0.5 - bank_z)
+		var fill_mid := Vector3(0.0, bank_y - center_y - 0.11 - fill_size.y * 0.5, bank_z + fill_size.z * 0.5)
+		_add_box(ramp_g, fill_size, fill_mid, gravel, Vector3.ZERO, false)
+		_add_collider(ramp_g, fill_size, fill_mid, 0.0)
 		# Timber retaining posts & rear lip bulkhead framing the wedge so it reads hand-built
 		for sx: float in [-ramp_w * 0.5 + 0.06, ramp_w * 0.5 - 0.06]:
 			for tz: float in [-0.2, 1.05, 2.28]:
@@ -865,25 +882,25 @@ static func dress_highlands(chunk: DistrictChunk3D, exclusions: Array[Vector3] =
 	var root := _make_root(chunk, "Step3_Highlands")
 
 	# 1. Replace placeholder brick barn with weathered red PBR barn
-	var barn_pos := Vector3(BARN_LOCAL.x, chunk._sample_local_terrain_y(BARN_LOCAL.x, BARN_LOCAL.z), BARN_LOCAL.z)
+	var barn_pos := Vector3(BARN_LOCAL.x, chunk.sample_local_terrain_y(BARN_LOCAL.x, BARN_LOCAL.z), BARN_LOCAL.z)
 	if not chunk._is_excluded(barn_pos, exclusions) and chunk._is_clear_of_roads(barn_pos, 11.0):
 		_build_highlands_barn(root, chunk, barn_pos, 0.30)
 
 	# 2. Replace placeholder stucco cabin with warm cedar PBR cabin
-	var cabin_pos := Vector3(CABIN_LOCAL.x, chunk._sample_local_terrain_y(CABIN_LOCAL.x, CABIN_LOCAL.z), CABIN_LOCAL.z)
+	var cabin_pos := Vector3(CABIN_LOCAL.x, chunk.sample_local_terrain_y(CABIN_LOCAL.x, CABIN_LOCAL.z), CABIN_LOCAL.z)
 	if not chunk._is_excluded(cabin_pos, exclusions) and chunk._is_clear_of_roads(cabin_pos, 9.0):
 		_build_highlands_cabin(root, cabin_pos, -0.60)
 
 	# 3. Dress existing HighlandsHouse site with gravel approach pad + fence stub
-	var house_pos := Vector3(HOUSE_LOCAL.x, chunk._sample_local_terrain_y(HOUSE_LOCAL.x, HOUSE_LOCAL.z), HOUSE_LOCAL.z)
+	var house_pos := Vector3(HOUSE_LOCAL.x, chunk.sample_local_terrain_y(HOUSE_LOCAL.x, HOUSE_LOCAL.z), HOUSE_LOCAL.z)
 	if not chunk._is_excluded(house_pos, exclusions) and chunk._is_clear_of_roads(house_pos, 7.0):
 		_add_box(root, Vector3(11.0, 0.60, 10.5), house_pos + Vector3(0.0, -0.27, 0.0), Build.facade(Color.WHITE, "gravel_drive"), Vector3(0.0, 1.2, 0.0), false)
 
 	# 4. Real wooden trail bridge crossing deep dry creek gully + ONE LANE BRIDGE sign + hidden jump ramp
 	var br_yaw := 0.42
 	var br_fwd := Vector2(sin(br_yaw), cos(br_yaw))
-	var rim_a := chunk._sample_local_terrain_y(BRIDGE_LOCAL.x - br_fwd.x * 14.2, BRIDGE_LOCAL.z - br_fwd.y * 14.2)
-	var rim_b := chunk._sample_local_terrain_y(BRIDGE_LOCAL.x + br_fwd.x * 14.2, BRIDGE_LOCAL.z + br_fwd.y * 14.2)
+	var rim_a := chunk.sample_local_terrain_y(BRIDGE_LOCAL.x - br_fwd.x * 14.2, BRIDGE_LOCAL.z - br_fwd.y * 14.2)
+	var rim_b := chunk.sample_local_terrain_y(BRIDGE_LOCAL.x + br_fwd.x * 14.2, BRIDGE_LOCAL.z + br_fwd.y * 14.2)
 	var br_pos := Vector3(BRIDGE_LOCAL.x, (rim_a + rim_b) * 0.5, BRIDGE_LOCAL.z)
 	if chunk._is_clear_of_roads(br_pos, 9.5) and chunk._is_on_dry_land(br_pos, 0.85):
 		_build_wooden_bridge(root, chunk, br_pos, br_yaw)
@@ -893,7 +910,7 @@ static func dress_highlands(chunk: DistrictChunk3D, exclusions: Array[Vector3] =
 			_add_sign_post(root, "one_lane_bridge", bs, br_yaw, 1.15, 0.76, 1.75, false)
 
 	# 5. Extracted wooden shed behind the barn clearing (from building_rural_set.glb)
-	var sh_pos := Vector3(SHED_LOCAL.x, chunk._sample_local_terrain_y(SHED_LOCAL.x, SHED_LOCAL.z), SHED_LOCAL.z)
+	var sh_pos := Vector3(SHED_LOCAL.x, chunk.sample_local_terrain_y(SHED_LOCAL.x, SHED_LOCAL.z), SHED_LOCAL.z)
 	if not chunk._is_excluded(sh_pos, exclusions) and chunk._is_clear_of_roads(sh_pos, 8.0) and chunk._is_on_dry_land(sh_pos, 0.85):
 		_add_box(root, Vector3(8.0, 0.60, 8.4), sh_pos + Vector3(0.0, -0.28, 0.0), Build.facade(Color.WHITE, "gravel_drive"), Vector3(0.0, 0.30, 0.0), false)
 		_spawn_glb(root, "res://assets/buildings/step3/rural_wooden_shed_2.glb", sh_pos, 0.30, Vector3(6.0, 3.6, 6.5))
@@ -908,7 +925,7 @@ static func dress_airfield(chunk: DistrictChunk3D, exclusions: Array[Vector3] = 
 	var wood := Build.facade(Color.WHITE, "bridge_wood")
 
 	# 1. Flightline Diner apron, sign & picnic tables around Rural_Diner_1_
-	var diner_pos := Vector3(DINER_LOCAL.x, chunk._sample_local_terrain_y(DINER_LOCAL.x, DINER_LOCAL.z), DINER_LOCAL.z)
+	var diner_pos := Vector3(DINER_LOCAL.x, chunk.sample_local_terrain_y(DINER_LOCAL.x, DINER_LOCAL.z), DINER_LOCAL.z)
 	if chunk._is_prop_spot_valid(diner_pos, 7.0, 0.65, exclusions):
 		var d_yaw := 0.40
 		var d_basis := Basis(Vector3.UP, d_yaw)
@@ -920,14 +937,14 @@ static func dress_airfield(chunk: DistrictChunk3D, exclusions: Array[Vector3] = 
 		var t1 := diner_pos + d_basis * Vector3(-5.8, 0.0, 4.8)
 		var t2 := diner_pos + d_basis * Vector3(-2.6, 0.0, 5.4)
 		if chunk._is_clear_of_roads(t1, 4.0) and chunk._is_clear_of_airfield(t1, 10.0):
-			_add_picnic_table(root, Vector3(t1.x, chunk._sample_local_terrain_y(t1.x, t1.z), t1.z), d_yaw + 0.08, wood)
+			_add_picnic_table(root, Vector3(t1.x, chunk.sample_local_terrain_y(t1.x, t1.z), t1.z), d_yaw + 0.08, wood)
 		if chunk._is_clear_of_roads(t2, 4.0) and chunk._is_clear_of_airfield(t2, 10.0):
-			_add_picnic_table(root, Vector3(t2.x, chunk._sample_local_terrain_y(t2.x, t2.z), t2.z), d_yaw - 0.12, wood)
+			_add_picnic_table(root, Vector3(t2.x, chunk.sample_local_terrain_y(t2.x, t2.z), t2.z), d_yaw - 0.12, wood)
 		# Subtle oil puddle decal on concrete apron
 		_add_quad_panel(root, 2.4, 2.4, diner_pos + d_basis * Vector3(5.6, 0.05, 4.2), Vector3(-PI * 0.5, d_yaw + 0.4, 0.0), Build.rural_decal_mat("oil_stain"))
 
 	# 2. Shady Pines Estates trailer park cluster (clear of runway, roads & exclusions)
-	var tp_origin := Vector3(TRAILERS_LOCAL.x, chunk._sample_local_terrain_y(TRAILERS_LOCAL.x, TRAILERS_LOCAL.z), TRAILERS_LOCAL.z)
+	var tp_origin := Vector3(TRAILERS_LOCAL.x, chunk.sample_local_terrain_y(TRAILERS_LOCAL.x, TRAILERS_LOCAL.z), TRAILERS_LOCAL.z)
 	if not chunk._is_excluded(tp_origin, exclusions) and chunk._is_clear_of_roads(tp_origin, 12.0) and chunk._is_clear_of_airfield(tp_origin, 16.0) and chunk._is_on_dry_land(tp_origin, 0.85):
 		_add_box(root, Vector3(26.0, 0.62, 22.0), tp_origin + Vector3(0.0, -0.29, 0.0), gravel, Vector3(0.0, 0.15, 0.0), false)
 		var specs: Array = [
@@ -936,18 +953,18 @@ static func dress_airfield(chunk: DistrictChunk3D, exclusions: Array[Vector3] = 
 		]
 		for sp: Array in specs:
 			var lp: Vector3 = tp_origin + (sp[0] as Vector3)
-			lp.y = chunk._sample_local_terrain_y(lp.x, lp.z)
+			lp.y = chunk.sample_local_terrain_y(lp.x, lp.z)
 			if chunk._is_clear_of_roads(lp, 7.5) and chunk._is_clear_of_airfield(lp, 12.0) and chunk._is_building_site_valid(lp, 11.4, 3.8, 0.85):
 				_build_trailer(root, lp, float(sp[1]), sp[2] as Color, bool(sp[3]))
 		var tp_sign := tp_origin + Vector3(-10.0, 0.0, 7.0)
-		tp_sign.y = chunk._sample_local_terrain_y(tp_sign.x, tp_sign.z)
+		tp_sign.y = chunk.sample_local_terrain_y(tp_sign.x, tp_sign.z)
 		if chunk._is_clear_of_roads(tp_sign, 4.0):
 			_add_sign_post(root, "shady_pines", tp_sign, 0.35, 2.2, 1.35, 2.1, true)
 		_add_mailbox(root, tp_origin + Vector3(-7.0, 0.0, 8.2), 0.25)
 		_add_mailbox(root, tp_origin + Vector3(-6.2, 0.0, 8.4), 0.25)
 
 	# 3. Last Chance General rural store (extracted from building_rural_set.glb + custom sign & dressing)
-	var st_pos := Vector3(STORE_LOCAL.x, chunk._sample_local_terrain_y(STORE_LOCAL.x, STORE_LOCAL.z), STORE_LOCAL.z)
+	var st_pos := Vector3(STORE_LOCAL.x, chunk.sample_local_terrain_y(STORE_LOCAL.x, STORE_LOCAL.z), STORE_LOCAL.z)
 	if not chunk._is_excluded(st_pos, exclusions) and chunk._is_clear_of_roads(st_pos, 10.0) and chunk._is_clear_of_airfield(st_pos, 14.0) and chunk._is_on_dry_land(st_pos, 0.85):
 		var s_yaw := -0.22
 		var s_basis := Basis(Vector3.UP, s_yaw)
@@ -960,7 +977,7 @@ static func dress_airfield(chunk: DistrictChunk3D, exclusions: Array[Vector3] = 
 		_add_picnic_table(root, st_pos + s_basis * Vector3(4.2, 0.0, 4.4), s_yaw, wood)
 
 	# 4. Airfield Quonset Hut maintenance shed (extracted from building_rural_set.glb + CAUTION sign + oil stain)
-	var q_pos := Vector3(QUONSET_LOCAL.x, chunk._sample_local_terrain_y(QUONSET_LOCAL.x, QUONSET_LOCAL.z), QUONSET_LOCAL.z)
+	var q_pos := Vector3(QUONSET_LOCAL.x, chunk.sample_local_terrain_y(QUONSET_LOCAL.x, QUONSET_LOCAL.z), QUONSET_LOCAL.z)
 	if not chunk._is_excluded(q_pos, exclusions) and chunk._is_clear_of_roads(q_pos, 10.5) and chunk._is_clear_of_airfield(q_pos, 14.0) and chunk._is_on_dry_land(q_pos, 0.85):
 		var q_yaw := 0.28
 		var q_basis := Basis(Vector3.UP, q_yaw)

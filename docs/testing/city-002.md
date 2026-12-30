@@ -2,7 +2,11 @@
 
 [Master plan](../../MASTER_PLAN.md) · CITY-002 · 27 December 2026 · Local working tree based on 84142b0
 
-**On hold at the owner’s request.** These 19 visits predate CITY-007. The default city observation command starts the whole route. Keep the missing 02:00 beach visit open until the owner releases CITY-002. See the [later smoke samples](checkpoint-2026-12-27.md#crowd-and-window-settings) for the new crowd settings.
+**Short follow-up on 28 December.** The owner released a limited check. A separate headless visit at 02:00 found an average of 3 civilians within 100 m of the beach against a target of 8. Two of three moved at least one metre. Five distinct cars were active. Strolling and talking were observed, with no completed activity during the ten-second sample. The observation passed its location, time, weather and sampling checks. Population fell short. People were set to 40% and traffic to 30%. Graphics performance was not measured.
+
+A matched run at 85% people found 6 civilians against a target of 17, with 5 moving and 5 cars present. Both 02:00 visits used seed 41729, clear weather, Low settings and 30% traffic at the same beach position. Reducing the setting to the owner’s chosen 40% halved the local civilian count from 6 to 3 in this pair. Individual saved densities still override the default.
+
+The 19 earlier visits below predate CITY-007. The headless follow-up used a different population setting and is logged separately. See the [later smoke samples](checkpoint-2026-12-27.md#crowd-and-window-settings) for the new crowd settings.
 
 The isolated observation wrapper used a fresh profile. One continuous route uses seed 41729, Low at 1600 × 900, AMD Radeon (TM) Graphics, clear weather, police disabled, a stationary player and frozen clock. Fresh Free Roam settings gave 30% for people and traffic. The scripted demo uses different budgets. PERF-002 ran at 100% traffic, so its frame timings are not a matched comparison.
 
@@ -37,3 +41,22 @@ Each visit had 5 seconds to settle and 10 seconds of measurement. Population sam
 | arts_neon | 02 | 5 | 5.0 | 5/5/5/1 | night_out: 2, commuter: 3 | – | – | – | 128.6 | 11.63 | 6.58 | 1.29 | 184 |
 
 Stopped at owner request before the 02:00 beach observation. Both inland stops had traffic but zero walkers throughout. Arts Neon had five civilians at each night visit and no observed routine poses. These results precede crowd changes.
+
+## CITY-003 inland routines
+
+Highlands role weights favor morning joggers and daytime tourists. Airfield weights favor commuters and office workers around shifts, with military patrols retaining their separate walk-only profile. Civilian density is unchanged. Existing activity pools and points of interest are reused, with a daylight Highlands photo fallback and a public-side South Haul transit wait.
+
+Inland legs check road and restricted-area crossings, static clearance and walkable ground at roughly 1.5 m intervals. The bounded South Haul fallback checks for an adjacent road and space from the caller, other walkers and their activity destinations. After a completed airfield wait, the agent tries a short validated public walking leg.
+
+The controlled audit uses pooled agents, production goal selection and normal physics movement at two stops. It shortens dwell to 0.6 seconds to check arrival, completion and subsequent departure. This checks selected technical paths. Natural population turnover, full-length dwell and the visible daily rhythms still need observation.
+
+## Short inland follow-up on 28 December
+
+A separate Low headless run used seed 41729, clear weather, a stationary player and no police. Each stop settled for five seconds before a ten-second observation with 41 samples. This records the current local population. It cannot be combined with the original route for performance comparisons.
+
+| Stop | Civilian objects | Activities reached | Completed | Left by over 2 m | Road hits / eligible samples | Cars seen / newly seen |
+|---|---:|---:|---|---|---:|---:|
+| Highlands at noon | 11 | 3 | Phone | None observed | 0 / 451 | 5 / 4 |
+| Airfield at 08:00 | 12 | 1 | Phone | Phone | 0 / 492 | 5 / 4 |
+
+No sampled wall overlaps. Activity selection reported three missing destinations during the Highlands visit and four at the airfield. These events are manager-wide. Newly seen pooled car IDs do not prove a completed trip. A phone pause can happen in place. CITY-003 needs distinct local destinations with arrival, dwell and departure. The missing 02:00 beach stop is documented above. This completes the approved short observations. No full route or fresh graphics comparison was run.

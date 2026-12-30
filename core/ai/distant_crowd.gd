@@ -10,6 +10,8 @@ var t_vals: PackedFloat32Array = PackedFloat32Array()
 var dirs: PackedFloat32Array = PackedFloat32Array()
 var speeds: PackedFloat32Array = PackedFloat32Array()
 var scales: PackedFloat32Array = PackedFloat32Array()
+var _basis_forward: Array[Basis] = []
+var _basis_reverse: Array[Basis] = []
 var elapsed := 0.0
 var budget := 0
 var anchor := Vector3.INF
@@ -86,15 +88,13 @@ func _physics_process(dt: float) -> void:
 		t = clampf(t, 0.0, 1.0)
 		t_vals[i] = t
 		var pos := starts[i].lerp(ends[i], t)
-		var seg := (ends[i] - starts[i]) * dirs[i]
 		var dist_sq := pos.distance_squared_to(focus)
 		if dist_sq <= 26.0 * 26.0 and promoted_this_tick < 2 and mgr != null:
-			if mgr.try_promote_distant(pos, seg):
+			if mgr.try_promote_distant(pos, (ends[i] - starts[i]) * dirs[i]):
 				promoted_this_tick += 1
 				_remove_at(i)
 				continue
-		var yaw := atan2(seg.x, seg.z)
-		var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scales[i])
+		var basis := _basis_forward[i] if dirs[i] > 0.0 else _basis_reverse[i]
 		multimesh.set_instance_transform(i, Transform3D(basis, pos))
 	multimesh.visible_instance_count = starts.size()
 
@@ -128,6 +128,10 @@ func _physics_process(dt: float) -> void:
 			continue
 		if _too_close(pos):
 			continue
+		# Reject cheap distance and spacing failures before probing ground,
+		# roads and the dynamic collision layers along the whole route.
+		if not safe_route_segment(a, b, bool(route[2])):
+			continue
 		var d0 := 1.0 if rng.randf() < 0.5 else -1.0
 		var walk_mps := rng.randf_range(1.25, 1.75)
 		var sc := rng.randf_range(0.92, 1.08)
@@ -138,13 +142,19 @@ func _physics_process(dt: float) -> void:
 		dirs.append(d0)
 		speeds.append(walk_mps / seg_len)
 		scales.append(sc)
-		var seg := (b - a) * d0
-		var basis := Basis(Vector3.UP, atan2(seg.x, seg.z)).scaled(Vector3.ONE * sc)
+		_cache_basis(a, b, scales[i])
+		var basis := _basis_forward[i] if d0 > 0.0 else _basis_reverse[i]
 		multimesh.set_instance_transform(i, Transform3D(basis, pos))
 		var color := Color.hex((int(COLORS[rng.randi() % COLORS.size()]) << 8) | 255).srgb_to_linear()
 		color.a = rng.randf()
 		multimesh.set_instance_custom_data(i, color)
 		multimesh.visible_instance_count = starts.size()
+
+func _cache_basis(a: Vector3, b: Vector3, sc: float) -> void:
+	var seg := b - a
+	var reverse := -seg
+	_basis_forward.append(Basis(Vector3.UP, atan2(seg.x, seg.z)).scaled(Vector3.ONE * sc))
+	_basis_reverse.append(Basis(Vector3.UP, atan2(reverse.x, reverse.z)).scaled(Vector3.ONE * sc))
 
 func _remove_at(i: int) -> void:
 	var last := starts.size() - 1
@@ -155,6 +165,8 @@ func _remove_at(i: int) -> void:
 		dirs[i] = dirs[last]
 		speeds[i] = speeds[last]
 		scales[i] = scales[last]
+		_basis_forward[i] = _basis_forward[last]
+		_basis_reverse[i] = _basis_reverse[last]
 		multimesh.set_instance_transform(i, multimesh.get_instance_transform(last))
 		multimesh.set_instance_custom_data(i, multimesh.get_instance_custom_data(last))
 	starts.resize(last)
@@ -163,6 +175,8 @@ func _remove_at(i: int) -> void:
 	dirs.resize(last)
 	speeds.resize(last)
 	scales.resize(last)
+	_basis_forward.resize(last)
+	_basis_reverse.resize(last)
 
 func _too_close(pos: Vector3) -> bool:
 	for i in starts.size():
@@ -195,7 +209,7 @@ func _sample_route(focus: Vector3, forward: Vector3, beach: bool, shore_candidat
 		b.y = BeachLife.ground(b)
 		if a.y < 0.35 or b.y < 0.35:
 			return []
-		return [a, b] if safe_route_segment(a, b, true) else []
+		return [a, b, true]
 
 	var angle := atan2(forward.z, forward.x) + rng.randf_range(-1.1, 1.1) if attempt < 11 else rng.randf_range(-PI, PI)
 	var p := focus + Vector3(cos(angle), 0, sin(angle)) * rng.randf_range(28.0, 165.0)
@@ -216,7 +230,7 @@ func _sample_route(focus: Vector3, forward: Vector3, beach: bool, shore_candidat
 		b = WorldRegistry.walk_floor(hb)
 		if not a.is_finite() or not b.is_finite():
 			return []
-		return [a, b] if safe_route_segment(a, b, false) else []
+		return [a, b, false]
 
 	var sw := WorldRegistry.nearest_sidewalk(p, 36.0)
 	if sw.is_empty():
@@ -245,12 +259,14 @@ func _sample_route(focus: Vector3, forward: Vector3, beach: bool, shore_candidat
 	b = WorldRegistry.walk_floor(p0 + dir * tb + lat)
 	if not a.is_finite() or not b.is_finite():
 		return []
-	return [a, b] if safe_route_segment(a, b, false) else []
+	return [a, b, false]
 
 ## Verify continuous walkable ground and full capsule clearance along [a, b].
 func safe_route_segment(a: Vector3, b: Vector3, beach: bool) -> bool:
 	var dist := a.distance_to(b)
 	if dist < 5.0 or not a.is_finite() or not b.is_finite():
+		return false
+	if WorldRegistry.crosses_restricted_airfield(a, b):
 		return false
 	if WorldRegistry.is_segment_crossing_road(a, b, 1.0, maxi(6, ceili(dist / 2.0))):
 		return false

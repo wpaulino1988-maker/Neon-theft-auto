@@ -16,11 +16,13 @@ signal bark_failed(reason: String)
 
 var _http: HTTPRequest = null
 var _health_http: HTTPRequest = null
+var _health_busy: bool = false
 var _bark_http: HTTPRequest = null
 var _state_http: HTTPRequest = null
 var _state_busy: bool = false
 var _state_pending: int = -1
 var _decode_tasks: Array[int] = []
+var _turn_epoch := 0
 var _busy: bool = false
 var _bark_busy: bool = false
 ## Request counters (tests check a default boot and barks never reach the sidecar).
@@ -75,11 +77,14 @@ func is_bark_busy() -> bool:
 
 func check_health() -> void:
 	health_check_count += 1
-	if dry_run_for_test or _health_http == null or DisplayServer.get_name() == "headless":
+	# Timer and player-triggered polls can arrive before the previous completion.
+	if _health_busy or dry_run_for_test or _health_http == null or DisplayServer.get_name() == "headless":
 		return
-	_health_http.request(base_url + "/health", PackedStringArray(), HTTPClient.METHOD_GET)
+	if _health_http.request(base_url + "/health", PackedStringArray(), HTTPClient.METHOD_GET) == OK:
+		_health_busy = true
 
 func _on_health_completed(result_code: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	_health_busy = false
 	if result_code != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		health_checked.emit(false, {})
 		return
@@ -89,11 +94,18 @@ func _on_health_completed(result_code: int, response_code: int, _headers: Packed
 	else:
 		health_checked.emit(false, {})
 
+func cancel_turn() -> void:
+	_turn_epoch += 1
+	if _busy and _http != null:
+		_http.cancel_request()
+	_busy = false
+	last_turn_payload = {}
+
 func send_turn(payload: Dictionary) -> bool:
 	if _busy or _http == null:
 		return false
 	turn_request_count += 1
-	last_turn_payload = payload.duplicate(true)
+	last_turn_payload = payload.duplicate(true) if dry_run_for_test else {}
 	if dry_run_for_test:
 		return true
 	var body: String = JSON.stringify(payload)
@@ -147,9 +159,16 @@ func _on_state_completed(_result_code: int, _response_code: int, _headers: Packe
 ## ~8 ms on the main thread (a dropped frame while driving), so it runs on a worker thread.
 func _on_request_completed(result_code: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_busy = false
+	if result_code == HTTPRequest.RESULT_TIMEOUT:
+		converse_failed.emit("timeout")
+		return
 	if result_code != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		if response_code == 422:
+			converse_failed.emit("no_speech")
+			return
 		converse_failed.emit("Sidecar offline or error (http=%d, res=%d)" % [response_code, result_code])
 		return
+	_busy = true
 	_decode_async(body, false)
 
 func _on_bark_completed(result_code: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -160,15 +179,20 @@ func _on_bark_completed(result_code: int, response_code: int, _headers: PackedSt
 	_decode_async(body, true)
 
 func _decode_async(body: PackedByteArray, is_bark: bool) -> void:
+	var epoch := _turn_epoch
 	var task := func() -> void:
 		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
 		var data: Dictionary = parsed as Dictionary if parsed is Dictionary else {}
 		var stream: AudioStreamWAV = _decode_wav_field(data) if not data.is_empty() else null
-		_deliver.call_deferred(is_bark, parsed is Dictionary, data, stream)
+		_deliver.call_deferred(is_bark, parsed is Dictionary, data, stream, epoch)
 	_decode_tasks.append(WorkerThreadPool.add_task(task, false, "voice reply decode"))
 
-func _deliver(is_bark: bool, ok: bool, data: Dictionary, stream: AudioStreamWAV) -> void:
+func _deliver(is_bark: bool, ok: bool, data: Dictionary, stream: AudioStreamWAV, epoch: int) -> void:
 	_reap_decode_tasks()
+	if not is_bark:
+		if epoch != _turn_epoch:
+			return
+		_busy = false
 	if is_bark:
 		if ok:
 			bark_completed.emit(data, stream)

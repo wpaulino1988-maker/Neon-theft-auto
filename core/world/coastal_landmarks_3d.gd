@@ -243,7 +243,7 @@ func _add_sculpted_cliff(parent: Node3D, size: Vector3, pos: Vector3, material: 
 			ring.append(p)
 		ring_pts.append(ring)
 
-	# Side faces (outward-facing CCW)
+	# Clockwise when viewed from outside the cliff.
 	for iv in range(seg_v):
 		var r0: Array = ring_pts[iv]
 		var r1: Array = ring_pts[iv + 1]
@@ -254,11 +254,11 @@ func _add_sculpted_cliff(parent: Node3D, size: Vector3, pos: Vector3, material: 
 			var p01: Vector3 = r1[iu]
 			var p11: Vector3 = r1[i_next]
 			st.add_vertex(p00)
-			st.add_vertex(p11)
 			st.add_vertex(p10)
-			st.add_vertex(p00)
-			st.add_vertex(p01)
 			st.add_vertex(p11)
+			st.add_vertex(p00)
+			st.add_vertex(p11)
+			st.add_vertex(p01)
 
 	# Top cap
 	var top_ring: Array = ring_pts[seg_v]
@@ -396,11 +396,11 @@ func _build_boat_cave_shell(parent: Node3D, mouth_w: float, mouth_h: float, dept
 			var p01: Vector3 = r1[ia]
 			var p11: Vector3 = r1[ia + 1]
 			st_inner.add_vertex(p00)
+			st_inner.add_vertex(p11)
 			st_inner.add_vertex(p10)
-			st_inner.add_vertex(p11)
 			st_inner.add_vertex(p00)
-			st_inner.add_vertex(p11)
 			st_inner.add_vertex(p01)
+			st_inner.add_vertex(p11)
 
 	# Outer headland shell triangles (normals facing OUTWARD)
 	for iz in range(slices):
@@ -412,11 +412,11 @@ func _build_boat_cave_shell(parent: Node3D, mouth_w: float, mouth_h: float, dept
 			var p01: Vector3 = r1[ia]
 			var p11: Vector3 = r1[ia + 1]
 			st_outer.add_vertex(p00)
-			st_outer.add_vertex(p11)
 			st_outer.add_vertex(p10)
-			st_outer.add_vertex(p00)
-			st_outer.add_vertex(p01)
 			st_outer.add_vertex(p11)
+			st_outer.add_vertex(p00)
+			st_outer.add_vertex(p11)
+			st_outer.add_vertex(p01)
 
 	# Mouth arch face ring (connects inner mouth rim to outer headland rim — leaves the cave mouth WIDE OPEN!)
 	var in_mouth: Array = inner_rings[slices]
@@ -427,11 +427,11 @@ func _build_boat_cave_shell(parent: Node3D, mouth_w: float, mouth_h: float, dept
 		var o0: Vector3 = out_mouth[ia]
 		var o1: Vector3 = out_mouth[ia + 1]
 		st_outer.add_vertex(i0)
+		st_outer.add_vertex(o1)
 		st_outer.add_vertex(i1)
-		st_outer.add_vertex(o1)
 		st_outer.add_vertex(i0)
-		st_outer.add_vertex(o1)
 		st_outer.add_vertex(o0)
+		st_outer.add_vertex(o1)
 
 	# Rear cavern closure wall (at back_z, connecting inner back arch to bottom center)
 	var in_back: Array = inner_rings[0]
@@ -440,8 +440,8 @@ func _build_boat_cave_shell(parent: Node3D, mouth_w: float, mouth_h: float, dept
 		var b0: Vector3 = in_back[ia]
 		var b1: Vector3 = in_back[ia + 1]
 		st_inner.add_vertex(back_center)
-		st_inner.add_vertex(b1)
 		st_inner.add_vertex(b0)
+		st_inner.add_vertex(b1)
 
 	# Outer rear skirt so headland looks solid from inland/above
 	var out_back: Array = outer_rings[0]
@@ -450,8 +450,8 @@ func _build_boat_cave_shell(parent: Node3D, mouth_w: float, mouth_h: float, dept
 		var ob0: Vector3 = out_back[ia]
 		var ob1: Vector3 = out_back[ia + 1]
 		st_outer.add_vertex(out_back_c)
-		st_outer.add_vertex(ob0)
 		st_outer.add_vertex(ob1)
+		st_outer.add_vertex(ob0)
 
 	# High ceiling stalactites (tucked well above boat clearance >= mouth_h - 1.4m)
 	for k in range(8):
@@ -851,13 +851,18 @@ func _build_blacksand_spit(root: Node3D) -> void:
 	var rib_mesh := BoxMesh.new()
 	rib_mesh.size = Vector3(0.7, 7.2, 0.7)
 	var rib_tfs: Array[Transform3D] = []
+	# The spur ends at local X +7.7. Keep the ribcage and its fire together
+	# on the opposite side of the sand, clear of the shoulder and end barrier.
+	const RIB_CENTER_X := -5.5
 	for i in range(6):
 		var z := -10.0 + float(i) * 4.5
+		# Follow the seaward slope of the cove (2.2 m over 24 m).
+		var rib_y := 3.2 - maxf(z - 2.0, 0.0) * (2.2 / 24.0)
 		for side: float in [-1.0, 1.0]:
 			var rib_basis := Basis(Vector3.BACK, side * 0.42)
-			rib_tfs.append(Transform3D(rib_basis, Vector3(side * 4.2, 3.2, z)))
+			rib_tfs.append(Transform3D(rib_basis, Vector3(RIB_CENTER_X + side * 4.2, rib_y, z)))
 	_add_mesh_batch(root, rib_mesh, bone, rib_tfs, 520.0, false)
-	_set_node_cull(Build.put_sphere(root, 1.1, Vector3(0.0, 0.7, 2.0), fire), 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	_set_node_cull(Build.put_sphere(root, 1.1, Vector3(RIB_CENTER_X, 0.7, 2.0), fire), 280.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 func _build_glowworm_cave(root: Node3D) -> void:
 	# Boat-accessible sea cave #2: 15m W x 9.5m H mouth at y = 0.0, 36m deep bioluminescent cavern

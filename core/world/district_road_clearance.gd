@@ -25,7 +25,7 @@ static func is_clear_of_roads(chunk: DistrictChunk3D, local_pos: Vector3, margin
 	if not Engine.is_editor_hint():
 		var wr: Node = chunk.get_node_or_null("/root/WorldRegistry")
 		if wr != null:
-			var wpt := chunk.global_position + Vector3(local_pos.x, chunk._sample_local_terrain_y(local_pos.x, local_pos.z), local_pos.z)
+			var wpt := chunk.global_position + Vector3(local_pos.x, chunk.sample_local_terrain_y(local_pos.x, local_pos.z), local_pos.z)
 			return not bool(wr.call("is_point_on_road", wpt, margin_from_edge))
 	return true
 
@@ -64,14 +64,14 @@ static func is_building_site_valid(chunk: DistrictChunk3D, local_pos: Vector3, w
 	var wz := chunk.global_position.z + local_pos.z
 	var hw := w * 0.5
 	var hd := d * 0.5
-	var h_c := chunk._sample_world_terrain_y(wx, wz)
+	var h_c := chunk.sample_world_terrain_y(wx, wz)
 	if h_c < min_world_y:
 		return false
 	var h_min := h_c
 	var h_max := h_c
 	for sx: float in [-hw, hw]:
 		for sz: float in [-hd, hd]:
-			var h_corner := chunk._sample_world_terrain_y(wx + sx, wz + sz)
+			var h_corner := chunk.sample_world_terrain_y(wx + sx, wz + sz)
 			if h_corner < min_world_y:
 				return false
 			h_min = minf(h_min, h_corner)

@@ -21,11 +21,11 @@ func _ready() -> void:
 	cam.size = 0.85
 	add_child(cam)
 	cam.make_current()
-	var actor := Human.build_model("peter")
+	var actor := Human.build_model(PlayerController.PLAYER_MODEL)
 	add_child(actor)
 	await get_tree().process_frame
 	var sk := actor.get_meta("skel") as Skeleton3D
-	for bone in ["spine_05_014","neck_01_0119","neck_02_0120","head_0121","upperarm_l_","upperarm_r_"]:
+	for bone in ["hips", "spine", "head", "upperarm_l", "upperarm_r"]:
 		var idx := Human._find_bone_like(sk, bone)
 		if idx >= 0:
 			print(bone, " ", sk.to_global(sk.get_bone_global_pose(idx).origin))

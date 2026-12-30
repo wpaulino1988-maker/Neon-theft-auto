@@ -11,6 +11,10 @@ import os
 import shutil
 import sys
 
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mounted_backup import mounted_backup_path
+
 import bpy
 import numpy as np
 
@@ -30,6 +34,7 @@ JOBS = [
 ]
 LIKE = {R + "plaza_pavers/": R + "concrete_sidewalk/"}  # a new file: the average and size of this one
 ENDINGS = (("_Color.", "_diff_"), ("_NormalGL.", "_nor_gl_"), ("_Roughness.", "_rough_"))
+
 
 
 def read(path):
@@ -85,6 +90,7 @@ def find(folder, endings):
 
 
 def main(downloads, game, backup):
+    backup = mounted_backup_path(backup)
     ok = True
     for tid, targets, own, contrast in JOBS:
         for kind, target in enumerate(targets):
@@ -92,7 +98,7 @@ def main(downloads, game, backup):
                 continue
             src = find(os.path.join(downloads, tid), ENDINGS[kind])
             like = next((target.replace(k, v) for k, v in LIKE.items() if target.startswith(k)), target)
-            now, old = os.path.join(game, target), os.path.join(backup, like)
+            now, old = os.path.join(game, target), mounted_backup_path(os.path.join(backup, like))
             if src is None or not (os.path.isfile(old) or os.path.isfile(os.path.join(game, like))):
                 print("MISSING", tid, ENDINGS[kind][1].strip("_"), target); ok = False
                 continue

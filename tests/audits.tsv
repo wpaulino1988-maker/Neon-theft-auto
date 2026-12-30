@@ -15,6 +15,9 @@ dock_audit	area	boats	Holding Square docks the boat without hitting the dock	bat
 water_waves_audit	area	boats sea	Waves: gentle near the shore, storm swell far out	light
 edge_of_world_audit	area	edge sea	The sea edge, the three falls, the way back and the bill	light
 vehicle_edge_audit	area	cars boats planes sea	Cars in water, sinking, boats and mines, boxed in	light
+bike_stability_audit	area	cars	Motorcycle contact and steering at full lock in both directions	light
+bike_repro_audit	area	cars	Motorcycles keep wheel contact when stopped and pushed	light
+pedal_bicycle_audit	area	cars city	Bicycle mounting, pedaling, steering, braking and rider animation	light
 drive_feel_audit	area	cars	How each class drives: 0 to 100, braking, steering, reverse	batch_light
 vehicle_names_audit	area	cars menus	Every vehicle has its own funny name everywhere, no real maker or model shows	batch_light
 car_burnout_audit	area	cars graphics	Burnouts: gas and brake at a stop spin the right wheels and smoke, and everything is back as it was after	batch_light
@@ -44,9 +47,11 @@ swim_audit	area	foot sea people	Your swimming: strokes, treading water, dive, wa
 beach_life_audit	area	people sea	People at the beach: who does what by hour and weather, catch, swimmers, up and run, back to the pool	light
 crouch_pose_audit	area	foot	Crouching looks like crouching	batch_light
 people_look_audit	area	people	Walkers settle into a pose, beachwear stays at the beach	heavy
+story_rig_audit	area	story	Kit47 and DadMain identity, sockets and authored gait across three detail tiers	light
+valkyrie_fit_audit	area	story	Valkyrie pack fit follows Kit through standing, running and crouching	light
 people_cast_audit	area	people police voice	Six different street cops in one uniform, who walks where, loaded before you play (needs the real art)	heavy
 shop_people_audit	area	people city voice	Every shop has its own person, fetched when you come near and let go when you leave (needs the real art)	light
-player_clothes_audit	area	people foot	Your jacket, shirt and shoes wear our own marks, and nothing else about you changed	batch_light
+player_clothes_audit	area	people foot	Kit at 47 wears the gameplay outfit with materials and a right-hand socket	batch_light
 ped_hold_audit	area	people	Phone, umbrella and bench seat fit every body	batch_light
 ped_steps_audit	area	people	People set off, stop and turn round without a foot sliding	batch_light
 pedestrian_bark_audit	area	people voice	People speak only under your voice rules	light
@@ -65,6 +70,7 @@ police_reactions_audit	area	police	Who reports a crime, how fast, and the search
 police_roadblock_audit	area	police roads	Roadblocks stand sensibly on the road ahead	light
 police_tactics_audit	area	police	Boxing in, PIT only at three stars, the search	light
 police_water_audit	area	police boats	Police lose you out on the water	heavy
+ai_scan_audit	area	traffic people	Walker separation and nearest vehicle search	light
 traffic_awareness_audit	area	traffic	Drivers notice bikes and cars off their line	light
 traffic_blocked_audit	area	traffic	Traffic finds a way round a wreck	light
 traffic_night_audit	area	traffic menus	Cars per graphics level and hour, the slider, none vanish in view, waiting cars rest	light
@@ -105,6 +111,7 @@ sfx_files_audit	area	sound	Every basic effect takes its recording when the file 
 foley_audit	area	sound foot animals	Footsteps match the ground, landing, swimming, car doors, gear changes, the steps of people near you, five animal calls	light
 world_audio_audit	area	sound	World sounds, how many at once	light
 radio_audit	area	sound voice	Radio stations and their lines	light
+radio_schedule_audit	area	sound voice	Continuous broadcast timing, retune offsets and host handovers	light
 voice_npc_audit	area	voice	Voice chat is off until you turn it on	light
 spoken_lines_audit	area	sound voice people	Recorded lines match the cast and text with voice chat off	light
 weather_perf_audit	area	weather graphics	Rain and fog per graphics level	batch_light
@@ -119,9 +126,11 @@ sidewalk_level_low_audit	area	city roads	The same on Low: footpaths, paving and 
 paving_drive_low_audit	area	city roads cars	The same drive on Low	heavy
 paving_drive_audit	area	city roads cars	Cars roll from the road onto the paving without a ditch or a jolt	heavy
 menu_look_audit	area	menus	Every menu page opens, the lit button shows, back works, each switch turns its own setting	light
+map_pad_travel_audit	area	menus edge	Square travels safely and Cross places waypoints on the controller map	light
 shop_labels_audit	area	menus	Shop categories read as proper names	batch_light
 weapon_names_audit	area	menus	Every weapon has its own funny name in the gun store and on screen, no real maker, model or caliber shows	batch_light
 save_load_audit	area	saves	Saving and loading puts you back where you were	heavy
+story_save_audit	area	story saves	Story slots and checkpoints are isolated from the three legacy Free Roam saves	light
 player_economy_audit	area	saves	A broken save never eats your money	batch_light
 demo_slice_audit	area	demo	The demo starts and its goals tick off	heavy
 demo_wanted_audit	main	demo police	A seen carjack gives one star	heavy
@@ -134,5 +143,25 @@ city_bits_audit	area	city graphics	Fire escapes, water tanks, porches, clay roof
 repaired_cars_audit	area	cars traffic	The four repaired cars: triangles, materials, paint by name, size	batch_light
 shop_fittings_audit	area	city graphics people	The insides of garages, the pawn shop and corner stores: the clerk, the till, the doors and the car keep their room	batch_light
 step_overlap_audit	area	city nature	Nothing the rural and harbor dressing adds (barn, cabin, trailers, bridge, fuel yard, warehouse, containers) stands inside a building or inside another dressing group, and no tree stands in the barn, shed or bridge clearings	heavy
+art_fleet_audit	area	artfleet cars	Six art vehicles drive with stock axles and moving roadster parts	light
 wheel_alignment_audit	area	cars	Wheels sit on their hubs, match the catalog, mirror left to right and point straight (reports skew, VEH-002)	light
+vehicle_budget_audit	area	cars graphics	Stock bodies, wheels, surfaces, texture budget and assembled LODs on Low and Medium	light
 collision_ejection_audit	area	cars	Ordinary crashes retain driver, severe wrecks eject with log, deliberate exits still work (VEH-003)	light
+parked_contact_audit	area	traffic cars	Parked cars hold road tire contact across modal pause, premature Jolt sleep and full-model entry (VEH-011)	light
+veh012_pair_diag_audit	area	cars	Borough vs Longbox FWD launch/braking and Rook vs Elva matched-speed turn-in diagnostic (VEH-012)	light
+bike_fleet_diag_audit	area	cars	Five-bike clean-road braking, lean, seat transform, wheel alignment and retention diagnostic (VEH-013)	light
+highlands_conifer_audit	area	roads nature	Highlands ring highway stays clear of trunks rooted below the deck	heavy
+smuggler_spur_audit	area	roads traffic	Supported cave turn bays with no ambient through route	heavy
+watercraft_sink_audit	area	boats	Pause and resume hull height, dry helm and mooring	heavy
+hull_pause_audit	area	boats	Paused momentum and external berth ownership	light
+surface_fleet_audit	area	boats	Surface fleet freeboard and drift	light
+small_hull_shore_audit	area	boats	Short hulls on water and dry sand	light
+slow_shore_entry_audit	area	cars sea	Single ripple at walking speed and unchanged fast impact	light
+shore_exit_audit	area	cars camera	Wet dismount sightline and chase reset	light
+shore_control_audit	area	cars sea camera	Shore driving, dismount and foot control	heavy
+spitfire_taxi_audit	area	planes	Spitfire taxi and runway return over sand	heavy
+fleet_taxi_audit	area	planes	Every aircraft taxis nose first over both runway edges	heavy
+hover_release_audit	area	planes	Release power to hover without accelerating	light
+hud_text_fit_audit	area	menus	HUD labels and prompts fit both viewport sizes	light
+bridge_fit_audit	area	city	Modular bridge fit and original deck clearance	heavy
+r8_glare_smoke_audit	area	cars graphics	R8 rear glass, plate, lights and vehicle/world smoke quad soft fade (GFX-007)	light

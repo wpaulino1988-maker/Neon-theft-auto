@@ -5,11 +5,16 @@ extends Node3D
 ## Generates smooth terrain-conforming RoadSpline3D highways, curved inter-district
 ## connectors, river bridges, dead-space roadside stops, and spaced coastal landmarks.
 
+const CoastalSpur := preload("res://core/world/coastal_spur.gd")
+
+const Waterfront := preload("res://core/world/downtown_waterfront.gd")
+const WEST_N90_JOIN := Vector2(-160.0, -90.0)
+
 # [id, name, kind (0=Gas,1=Wash,2=Store,3=Pit), x, z, color_hex]
 const ROADSIDE_STOPS := [
 	["stop_gas_northgate", "Taxaco Northgate", 0, 58.0, -585.0, 0xFF8822],
 	["stop_pit_foothill", "Iffy Lube Foothill", 3, -227.0, -508.0, 0x33B5FF],
-	["stop_gas_lookout", "Taxaco Overlook", 0, -590.0, -288.0, 0xFF8822],
+	["stop_gas_lookout", "Taxaco Overlook", 0, -606.9112, -228.4432, 0xFF8822],
 	["stop_store_westgate", "Totaled Wine", 2, -719.0, -107.0, 0xFF3366],
 	["stop_wash_canyon", "Mister Meanor Canyon", 1, -680.0, 140.0, 0x22EEFF],
 	["stop_pit_tarmac", "Iffy Lube Runway", 3, -365.0, 344.0, 0x33B5FF],
@@ -42,10 +47,14 @@ func _ready() -> void:
 	if not Engine.is_editor_hint():
 		RoadSigns.build.call_deferred(self, _sample_y) # once the ground is cut for the roads
 	_build_coastal_landmarks()
-	_build_world_biome()
 	_build_vegetation()
 	if not Engine.is_editor_hint():
-		_build_drop_rails()
+		# The visible terrain triangles change when the deferred road cut lands.
+		var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+		if terrain != null and not terrain._road_carving_active:
+			terrain.ground_settled.connect(_build_drop_rails, CONNECT_ONE_SHOT)
+		else:
+			_build_drop_rails()
 
 ## Guard rails where a road edge drops more than 3 m (Will's decision 1, 2026-12-20).
 ## Runs last, so junction pads and roadside-stop driveways exist (DropRailBuilder).
@@ -74,6 +83,9 @@ func _cap_coast_spur_ends() -> void:
 		var end := pts[-1]
 		var fwd := ((pts[-1] - pts[-3]) * Vector3(1, 0, 1)).normalized()
 		var past := end + fwd * 3.0
+		if rs.road_id == "spur_smuggler_cave":
+			CoastalSpur.add_turnaround(rs, runs)
+			continue
 		if end.y - terrain.sample_height(past.x, past.z) <= 0.5:
 			continue
 		var right := fwd.cross(Vector3.UP).normalized() * (rs.road_width * 0.5 + 0.3)
@@ -277,7 +289,7 @@ func _build_arterial_roads() -> void:
 		Vector2(-525.0, 429.0), Vector2(-460.0, 426.0),
 		Vector2(-416.0, 412.0), Vector2(-418.0, 382.0),
 		# Enter bridge 2 tangent along z=360 so the approach never overlaps the rising deck edge.
-		Vector2(b2_west.x - 24.0, 360.0), Vector2(b2_west.x - 10.0, 360.0),
+		Vector2(b2_west.x - 10.0, 360.0),
 	])
 	shw_pts.append(b2_west)
 	_add_spline("south_haul_west", shw_pts, 14.0, 24.0, false, false, 7.5)
@@ -338,48 +350,10 @@ func _build_arterial_roads() -> void:
 		_build_road_graph()
 		_trim_district_sidewalks()
 
-## Coast spurs stop where the land does (road plan 2026-12-22, Task 1). The targets give only the
-## direction: a spur ends at the last dry ground (SPUR_DRY_MIN_Y, the carver's dry line) on the way
-## to its target, and SPUR_END_SETBACK_M short of it when open sea follows (ground under SPUR_WET_Y
-## for more than SPUR_MAX_WET_M), so it stops at the top of the beach instead of running on over
-## the sea at the 1.5 m deck floor (Shipwreck Cove ran 99 m past its beach). Water crossed on the
-## way to land (the causeways to Black Sand Spit and the Glowworm headland) stays: it leads somewhere.
-const SPUR_STEP_M := 2.0
-const SPUR_WET_Y := 0.3
-const SPUR_MAX_WET_M := 20.0
-const SPUR_DRY_MIN_Y := 0.75
-const SPUR_END_SETBACK_M := 4.0
-
 func _coast_spur_end(anchor: Vector3, target: Vector2) -> Vector3:
 	var terrain := get_node_or_null("IslandTerrain3D") as IslandTerrain3D
-	var start := Vector2(anchor.x, anchor.z)
-	var span := start.distance_to(target)
-	if terrain == null or span < SPUR_STEP_M:
-		return Vector3(target.x, _sample_road_y(target.x, target.y, 1.5), target.y)
-	var dir := (target - start) / span
-	var steps := int(span / SPUR_STEP_M)
-	var last_dry := 0.0
-	var sea_after := false # an open-sea run after last_dry
-	var wet_from := -1.0
-	for i in range(1, steps + 2):
-		var d := minf(i * SPUR_STEP_M, span)
-		var q := start + dir * d
-		var h := terrain.sample_height(q.x, q.y)
-		if h >= SPUR_DRY_MIN_Y:
-			last_dry = d
-			sea_after = false
-		if h < SPUR_WET_Y:
-			if wet_from < 0.0:
-				wet_from = d
-			if d - wet_from >= SPUR_MAX_WET_M:
-				sea_after = true
-		else:
-			wet_from = -1.0
-	var end_d := span
-	if last_dry < span - 0.01:
-		end_d = maxf(0.0, last_dry - (SPUR_END_SETBACK_M if sea_after else 0.0))
-	var end2 := start + dir * end_d
-	return Vector3(end2.x, _sample_road_y(end2.x, end2.y, 1.5), end2.y)
+	var point := CoastalSpur.endpoint(terrain, anchor, target)
+	return Vector3(point.x, _sample_road_y(point.x, point.y, 1.5), point.y)
 
 ## Road layout (2026-12-20 rework). Three tiers:
 ##  1. Coastal ring highway, the three river bridges and the two cross-island boulevards.
@@ -428,6 +402,10 @@ func _build_city_grid() -> void:
 		var fixed := float(line[2])
 		var a := Vector2(fixed, float(line[3])) if line[1] == "ns" else Vector2(float(line[3]), fixed)
 		var b := Vector2(fixed, float(line[4])) if line[1] == "ns" else Vector2(float(line[4]), fixed)
+		if Waterfront.active and line[0] == "downtown_st_n90":
+			# Keep the street straight. Overrun the link by one grid step plus
+			# the join tolerance so _emit_street_candidates cuts to its baked axis.
+			a.x = WEST_N90_JOIN.x - DISTRICT_STREET_STEP - STREET_TOUCH_M
 		_collect_line_runs(str(line[0]), a, b, arterials, CITY_GRID_WIDTH, CITY_GRID_SPEED)
 
 func _build_district_cross_streets() -> void:
@@ -843,11 +821,42 @@ func _build_road_graph() -> void:
 		_roads_root.add_child(jb)
 	jb.rebuild_junctions(graph, Build.junction_road_mat(), {}, get_node_or_null("IslandTerrain3D") as IslandTerrain3D)
 
+## Insert the waterfront bends into the original curve. Leave the approach
+## into Bridgeview and the departure from the bridge abutment untouched.
+func _shape_west_stops_link(rs: RoadSpline3D) -> void:
+	var curve := rs.curve
+	var bridgeview := 1
+	var abutment := 2
+	var approach := -curve.get_point_in(bridgeview)
+	var departure := curve.get_point_out(abutment)
+	if approach.z <= 0.01 or departure.z <= 0.01:
+		push_error("West stops link needs southbound tangents at its two anchors")
+		return
+	# Shorten the two inside handles before inserting knots. Keep each tangent
+	# parallel to its outside partner, including the original vertical grade.
+	curve.set_point_out(bridgeview, approach * (19.0 / approach.z))
+	curve.set_point_in(abutment, departure * (-14.0 / departure.z))
+
+	var bends := _pts_from_2d([
+		WEST_N90_JOIN + Vector2(0.0, -9.0),
+		WEST_N90_JOIN + Vector2(0.0, 12.0),
+		Vector2(-167.0, -40.0), # Leave room for the service yard to the east.
+	])
+	# The middle 21 m is straight through the T. Horizontal handles meet
+	# the terrain-sampled heights without lifting the deck over a short bend.
+	curve.add_point(bends[0], Vector3.FORWARD * 19.0, Vector3.BACK * 7.0, 2)
+	curve.add_point(bends[1], Vector3.FORWARD * 7.0, Vector3.BACK * 12.0, 3)
+	curve.add_point(bends[2], Vector3.FORWARD * 13.0, Vector3.BACK * 12.0, 4)
+	rs.level_turns = [Vector3(WEST_N90_JOIN.x, bends[0].y, WEST_N90_JOIN.y)]
+	for p in bends:
+		_road_samples_2d.append(Vector2(p.x, p.z))
+
 func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 		closed: bool, guardrails: bool, interval := 7.5, conform := true, trim_start := 0.0) -> void:
 	var rs := RoadSpline3D.new()
 	rs.name = "Road_" + id
 	rs.road_id = id
+	rs.register_traffic_lanes = id != "spur_smuggler_cave"
 	rs.road_width = width
 	rs.sample_interval = interval
 	rs.speed_limit_mps = speed
@@ -858,6 +867,9 @@ func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 	rs.curve = RoadSpline3D.make_smooth_curve(pts, closed)
 	# Keep the main deck level through side-road mouths, including the apron.
 	match id:
+		"central_west_stops_link":
+			if Waterfront.active:
+				_shape_west_stops_link(rs)
 		"coastal_ring_highway":
 			# North approaches and the Glowworm Cave turnoff.
 			rs.level_turns = [_nearest_pt_on(Vector2(0, -700), pts), _nearest_pt_on(Vector2(65, -680), pts),
@@ -868,8 +880,22 @@ func _add_spline(id: String, pts: Array[Vector3], width: float, speed: float,
 			rs.level_turns = [pts[0]]
 		"central_ns_boulevard":
 			rs.level_turns = [Vector3(0, 0, -552)]
+		"west_canyon_rd":
+			# The long approach gives the short bend a 47 m handle on a 38 m span.
+			# Shorten only its two facing handles so the lane and asphalt turn together.
+			var bend := pts.size() - 3
+			rs.curve.set_point_out(bend, rs.curve.get_point_out(bend) * 0.4)
+			rs.curve.set_point_in(bend + 1, rs.curve.get_point_in(bend + 1) * 0.6)
 		"river_bridge_1", "river_bridge_2":
 			rs.level_turns = [pts[-1]]
+		"south_haul_west":
+			# Round the 22 m northbound turn into the last 10 m of straight deck.
+			# An extra corner at z=360 made the inside asphalt fold onto the shoulder.
+			var entry := pts.size() - 3
+			rs.curve.set_point_in(entry, Vector3.BACK * 9.0)
+			rs.curve.set_point_out(entry, Vector3.FORWARD * 9.0)
+			rs.curve.set_point_in(entry + 1, Vector3.LEFT * 10.0)
+			rs.curve.set_point_out(entry + 1, Vector3.RIGHT * 3.0)
 	if id.begins_with("river_bridge_"):
 		rs.guardrail_end_trim_m = 14.0
 	var refs: Array = []
@@ -961,6 +987,7 @@ func _build_settled_world_steps() -> void:
 		return
 	Step6RoadDressing.build_world(self, _sample_y)
 	Step10HiddenLocations.build_world(self, _sample_y)
+	_build_world_biome()
 
 
 func rebuild_vegetation(quality: String = "") -> void:
@@ -976,6 +1003,7 @@ func rebuild_vegetation(quality: String = "") -> void:
 		else:
 			q = "high"
 	veg.clear()
+	veg.clearings = Step10HiddenLocations.placed_clearings(self)
 	VegetationBiomes.build_highlands_disc(veg, terrain)
 	VegetationBiomes.build_stone_replacements(veg, terrain, self)
 	var districts_node := get_node_or_null("Districts")

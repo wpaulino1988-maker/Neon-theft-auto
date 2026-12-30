@@ -5,19 +5,42 @@ extends Node3D
 ## with shared per-cell custom_aabb and zero fade margins, and attaches sibling static colliders
 ## for tree trunks and rock hulls.
 
+const Colliders := preload("res://core/world/vegetation_colliders.gd")
 const CELL_SIZE := 60.0
 const CELL_AABB_PAD := 1.5
 const ROCK_FAR_TINT := Color(0.82, 0.80, 0.77)
 
 ## World-space placement records: {"asset": String, "tf": Transform3D, "tint": float, "tag": String}
 var records: Array[Dictionary] = []
+var clearings: Array = Step10HiddenLocations.CLEARINGS
 ## World-space garden hedge sides: {"district": String, "lot_idx": int, "a": Vector3, "b": Vector3, "centers": PackedVector3Array, "seg_len": float}
 var hedge_sides: Array[Dictionary] = []
 
-static var _rock_hulls: Dictionary = {} # asset -> PackedVector3Array (from _mid mesh)
+
+# Expand only the inexpensive tree silhouettes as the camera climbs.
+var _canopy: Array[MultiMeshInstance3D] = []
+var _ground_range := 0.0
+var _last_range := 0.0
+
+func _process(_delta: float) -> void:
+	if _canopy.is_empty():
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var climb := smoothstep(40.0, 165.0, camera.global_position.y)
+	var reach := lerpf(_ground_range, maxf(_ground_range, camera.far), climb)
+	if absf(reach - _last_range) < 5.0 and reach != _ground_range and reach != camera.far:
+		return
+	if reach == _last_range:
+		return
+	_last_range = reach
+	for batch in _canopy:
+		batch.visibility_range_end = reach
 
 
 func clear() -> void:
+	_canopy.clear()
 	records.clear()
 	hedge_sides.clear()
 	while get_child_count() > 0:
@@ -27,6 +50,8 @@ func clear() -> void:
 
 
 func add(asset: String, world_tf: Transform3D, tint: float = 0.5, tag: String = "") -> void:
+	if not VegetationPlacement.is_clear_of_step10(world_tf.origin.x, world_tf.origin.z, 0.0, clearings):
+		return
 	records.append({
 		"asset": asset,
 		"tf": world_tf,
@@ -36,6 +61,7 @@ func add(asset: String, world_tf: Transform3D, tint: float = 0.5, tag: String = 
 
 
 func commit(quality: String) -> void:
+	_canopy.clear()
 	while get_child_count() > 0:
 		var ch := get_child(0)
 		remove_child(ch)
@@ -46,6 +72,8 @@ func commit(quality: String) -> void:
 	var p_near := float(p.get("near", 60.0))
 	var p_mid := float(p.get("mid", 160.0))
 	var p_far := float(p.get("far", 420.0))
+	_ground_range = p_far
+	_last_range = p_far
 	var p_plants := float(p.get("plants", 85.0))
 	var p_hedge := float(p.get("hedge", 180.0))
 	var p_rock := float(p.get("rock", 240.0))
@@ -62,6 +90,8 @@ func commit(quality: String) -> void:
 		var spec: Dictionary = VegetationCatalog.ASSETS[asset]
 		var kind := str(spec.get("kind", ""))
 		var tf := rec.get("tf", Transform3D.IDENTITY) as Transform3D
+		if kind == "tree" and VegetationPlacement.scattered_tree_blocks_demo_bridge(spec, tf):
+			continue
 		if kind == "plant" and not _plant_keep(idx, tf.origin, p_density):
 			continue
 		var cell := Vector2i(int(floor(tf.origin.x / CELL_SIZE)), int(floor(tf.origin.z / CELL_SIZE)))
@@ -183,6 +213,8 @@ func commit(quality: String) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			var asset := str(bk["asset"])
 			var band := str(bk["band"])
+			if band == "far":
+				_canopy.append(mmi)
 			mmi.name = "VegMM_%s_%s" % [asset, band]
 			mmi.multimesh = mm
 			mmi.position = Vector3.ZERO
@@ -199,11 +231,11 @@ func commit(quality: String) -> void:
 			cell_node.add_child(mmi)
 
 		if not trunk_items.is_empty():
-			_add_trunk_body(cell_node, trunk_items)
+			Colliders.add_trunk_body(cell_node, trunk_items)
 		if not rock_items.is_empty():
-			_add_rock_body(cell_node, rock_items)
+			Colliders.add_rock_body(cell_node, rock_items)
 		if not hedge_items.is_empty():
-			_add_hedge_body(cell_node, hedge_items)
+			Colliders.add_hedge_body(cell_node, hedge_items)
 
 	if GameSession != null and GameSession.camera_rig != null:
 		GameSession.camera_rig._ignore_trunks()
@@ -267,101 +299,3 @@ static func _plant_keep(idx: int, pos: Vector3, density: float) -> bool:
 		return false
 	var h := hash(Vector3i(idx, int(round(pos.x * 100.0)), int(round(pos.z * 100.0))))
 	return (float(h & 0xFFFF) / 65536.0) < density
-
-
-static func _add_trunk_body(cell_node: Node3D, items: Array) -> void:
-	var body := StaticBody3D.new()
-	body.name = "VegTrunks"
-	body.collision_layer = PhysicsLayers.STATIC
-	body.collision_mask = 0
-	body.set_meta(&"surface", "offroad")
-	body.set_meta(&"veg_scatter", true)
-	body.set_meta(&"items", items)
-	body.add_to_group(&"solid_scenery")
-	body.add_to_group(&"tree_trunks")
-	for it: Array in items:
-		var asset := str(it[0])
-		var tf := it[1] as Transform3D
-		var spec: Dictionary = VegetationCatalog.ASSETS.get(asset, {})
-		var trunk_r := float(spec.get("trunk_r", 0.28))
-		var horiz_scale := (tf.basis.x.length() + tf.basis.z.length()) * 0.5
-		var y_scale := tf.basis.y.length()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = trunk_r * horiz_scale
-		cyl.height = 4.0 * y_scale
-		var cs := CollisionShape3D.new()
-		cs.shape = cyl
-		cs.position = tf.origin + Vector3(0.0, 2.0 * y_scale, 0.0)
-		body.add_child(cs)
-	cell_node.add_child(body)
-
-
-static func _add_rock_body(cell_node: Node3D, items: Array) -> void:
-	var body := StaticBody3D.new()
-	body.name = "VegRocks"
-	body.collision_layer = PhysicsLayers.STATIC
-	body.collision_mask = 0
-	body.set_meta(&"surface", "offroad")
-	body.set_meta(&"veg_scatter", true)
-	body.set_meta(&"items", items)
-	body.add_to_group(&"solid_scenery")
-	body.add_to_group(&"solid_rocks")
-	for it: Array in items:
-		var asset := str(it[0])
-		var tf := it[1] as Transform3D
-		var base_pts := _rock_hull(asset)
-		if base_pts.is_empty():
-			continue
-		var pts := PackedVector3Array()
-		pts.resize(base_pts.size())
-		for i in base_pts.size():
-			pts[i] = tf.basis * base_pts[i]
-		var hull := ConvexPolygonShape3D.new()
-		hull.points = pts
-		var cs := CollisionShape3D.new()
-		cs.shape = hull
-		cs.position = tf.origin
-		body.add_child(cs)
-	cell_node.add_child(body)
-
-
-static func _add_hedge_body(cell_node: Node3D, items: Array) -> void:
-	var body := StaticBody3D.new()
-	body.name = "VegHedges"
-	body.collision_layer = PhysicsLayers.STATIC
-	body.collision_mask = 0
-	body.set_meta(&"surface", "offroad")
-	body.set_meta(&"veg_scatter", true)
-	body.set_meta(&"items", items)
-	body.add_to_group(&"solid_hedges")
-	for it: Array in items:
-		var asset := str(it[0])
-		var tf := it[1] as Transform3D
-		var spec: Dictionary = VegetationCatalog.ASSETS.get(asset, {})
-		var base_size := spec.get("box_size", Vector3(2.0, 1.1, 0.7)) as Vector3
-		var sx := tf.basis.x.length()
-		var sy := tf.basis.y.length()
-		var sz := tf.basis.z.length()
-		var box := BoxShape3D.new()
-		box.size = Vector3(base_size.x * sx, base_size.y * sy, base_size.z * sz)
-		var cs := CollisionShape3D.new()
-		cs.shape = box
-		cs.transform = Transform3D(tf.basis.orthonormalized(), tf * Vector3(0.0, base_size.y * 0.5, 0.0))
-		body.add_child(cs)
-	cell_node.add_child(body)
-
-
-static func _rock_hull(asset: String) -> PackedVector3Array:
-	if _rock_hulls.has(asset):
-		return _rock_hulls[asset] as PackedVector3Array
-	var pts := PackedVector3Array()
-	var spec: Dictionary = VegetationCatalog.ASSETS.get(asset, {})
-	var mesh := VegetationCatalog.load_mesh(str(spec.get("mid", "")))
-	if mesh == null:
-		mesh = VegetationCatalog.load_mesh(str(spec.get("near", "")))
-	if mesh != null:
-		var shape := mesh.create_convex_shape(true, true)
-		if shape != null:
-			pts = shape.points
-	_rock_hulls[asset] = pts
-	return pts

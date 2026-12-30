@@ -10,21 +10,37 @@ git status -sb
 git log -10 --stat
 git diff --stat
 .\tools\godot_mcp.cmd --path
-$env:GODOT = (Resolve-Path '.\.godot\bin\Godot_v4.7.2-stable_win64_console.exe').Path
+$env:GODOT = (Resolve-Path '.\.godot\bin\Godot_v4.8-stable_win64_console.exe').Path
 Get-Command git, node, rtk -ErrorAction SilentlyContinue
 ```
 
-The previous missing-executable fix was verified here. The launcher prints the **GUI executable** `C:\Dev\Neon-theft-auto\.godot\bin\Godot_v4.7.2-stable_win64.exe`. The check wrappers use the **console executable** in `GODOT`. Keep both files. On a different computer first restore Godot 4.7.2 and the binary assets. See [recovery](#asset-and-repository-recovery).
+The 4.8 launcher targets the **GUI executable** `.godot\bin\Godot_v4.8-stable_win64.exe`. The check wrappers use the **console executable** in `GODOT`. Keep both files. On a different computer first restore Godot 4.8 and the binary assets. See [recovery](#asset-and-repository-recovery).
+
+## Godot 4.8 and Rust
+
+Keep the 4.7.2 pair for recovery. The QA-004 launcher and MCP use the 4.8 GUI binary. PowerShell prefers the 4.8 console unless an explicit override is supplied. Restart any existing MCP connection before relying on the new version. See the [4.8 comparison](../MASTER_PLAN.md#engine-001-comparison) for the import, headless results and outstanding issues.
+
+Run `tools\ride_frequency.cmd` from a VS 2022 x64 developer prompt for the offline Rust suspension report. It uses the project-local stable MSVC toolchain under `.godot/rust` or a system Rust compiler. It reads stock GEVP defaults and estimates undamped single-wheel natural frequency from sag. It does not measure chassis roll or modify tuning. The game has no Rust runtime dependency.
+
+For a compatibility investigation use `-ShowDiagnostics` with `Invoke-GodotImport` or `tools\check.cmd` to see engine output on completion. For a specific leaking scene use `-VerboseEngine` with `-Scene` to include Godot's resource names. Keep logs private. The wrapper repeats the engine's PASS line with timing. Count each scene once and inspect shutdown messages even on exit 0.
+
+[Shift 1.2](https://store.godotengine.org/asset/kakoii-hito/shift-advanced-vehicle-physics/) provides the frequency-based comparison convention. [Terrain3D 1.1](https://store.godotengine.org/asset/tokisangames/terrain3d/) provides terrain detiling and shader references for GFX-003. Checksum-verified archives are held outside the imported resource tree in `.godot/references`. Keep GEVP and the custom island active until comparisons are reviewed.
+
+## Shared worker setup
+
+All workers can use the host's available plugins, skills and tools within their assignment. Discover capabilities through the current tool catalog and read the relevant skill instructions. For Superpowers, start with using-superpowers. Trace bugs with systematic-debugging, demonstrate the failure before a repair with test-driven-development and inspect fresh evidence with verification-before-completion. Use Plugin Management to check the directory for missing capabilities. No dedicated Godot plugin was listed at the 4.8 setup check.
+
+The lead supplies the task ID, starting revision, allowed paths, expected behavior and existing evidence. Keep one assignment through review. Post questions, blockers and evidence on the private team board linked from the local handover. The master plan remains the only queue. Return read-only findings or an assigned private patch for review. Name any unavailable capability and provide the exact targeted check for the lead. Only the designated operator runs the engine. Preserve the shared Blender scene, original assets and personal profiles.
 
 ## MCP connections
 
 | Tool | What worked here | How to use it in a new client |
 | --- | --- | --- |
-| Godot MCP, Coding-Solo | `get_godot_version` returned 4.7.2. `get_project_info` identified Neon-theft-auto | Recheck both with this checkout. Use `run_project`, `get_debug_output` and `stop_project` for focused runtime diagnostics. Use UID tools for resource references. This server has no general live scene-tree inspector |
-| Blender MCP, Blender 5.3.0 | Connected to the default scene. Isolated background inspection supplied bounds for selected vehicle assets | Check `get_scene_info` first, then `look` or `execute_blender_code` for scoped inspection. Verify the installed client exposes these calls. One client on localhost port 9876 at a time |
+| Godot MCP, Coding-Solo | A fresh server returned 4.8 stable, 183 scenes and 443 scripts for this checkout via `get_project_info` | Reconnect stale sessions and confirm the version before use. Use project wrappers for isolated launches. The MCP inventory counts files, while compile checks exclude add-ons. This server has no general live scene-tree inspector |
+| Blender MCP | Reconnected during 4.8 setup. `get_scene_info` confirmed the unsaved default scene with a cube, light and camera | Check `get_scene_info` first, then `look` or `execute_blender_code` for scoped inspection. Verify the intended file before editing. One client on localhost port 9876 at a time |
 | Git, PowerShell, Node.js and optional `rtk` | Local CLI tools | Git for status and history, PowerShell for wrappers, Node for the Godot server, `rtk` for concise output. Keep complete test logs |
 
-For a Google client that supports stdio, launch `cmd.exe` with arguments `/d`, `/c` and `C:\Dev\Neon-theft-auto\tools\godot_mcp.cmd`. The wrapper sets `GODOT_PATH` for its process and runs `%USERPROFILE%\.codex\mcp\godot\node_modules\@coding-solo\godot-mcp\build\index.js`. Verify this installation exists under the current account. If launching the server directly, set `GODOT_PATH` to the GUI path in the client. The optional `--configure` flag persists that variable for the Windows user and requires a client restart. It was already configured here.
+For a Google client that supports stdio, launch `cmd.exe` with arguments `/d`, `/c` and `tools\godot_mcp.cmd`. The wrapper sets `GODOT_PATH` for its process and runs `%USERPROFILE%\.codex\mcp\godot\node_modules\@coding-solo\godot-mcp\build\index.js`. Verify this installation exists under the current account. If launching the server directly, set `GODOT_PATH` to the GUI path in the client. The optional `--configure` flag persists that variable for the Windows user and requires a client restart. It was already configured here.
 
 Blender is useful for orientation, pivot, wheel sockets, transformed bounds, materials, LOD and rig inspection. Use an isolated scene or separate factory-startup background process. Preserve the user's open file. Roads are generated by Godot. Test them in Godot. If either MCP is unavailable, document the missing capability and continue independent wrapper checks.
 
@@ -51,7 +67,9 @@ Check the assigned row, existing evidence and [test workflow](../docs/testing/te
 - Full audits, demo stages and visual captures require explicit owner approval. The [historical audit review](../docs/AUDITS.md) describes an earlier inventory. Use a fresh output directory and inspect captured images. Record revision, inputs, results, remaining risks and next step in the master plan.
 - [Demo stages](demo_audit.ps1) include Boot, Roads, Vehicles, Population, Framing, Profiles, Legacy and Gallery. Handling, Drive, Camera, Traffic and Playtest are opt-in. Boot uses rendered mode after compile preflight.
 - [Low FPS baseline](../MASTER_PLAN.md#low-performance-baseline) uses 1600×900, calm police and seed 41729. Chase holds three stars and live permits normal police activity. Keep quality, power and refresh conditions matched. The owner skipped the post-crowd gate.
-- [Observation wrapper](observe.ps1) defaults to the full city route. CITY-002 remains on hold. See the [smoke limitations](../docs/testing/checkpoint-2026-12-27.md#crowd-and-window-settings) before using an approved capture.
+- For [city observations](observe.ps1) select exactly one of `-MovingSmoke` or `-CrowdSmoke`. The moving check needs all three sites with pedestrians, eligible patrol samples, no wall hits and no road drift. Half-second sampling can miss a brief sidestep. Use `-VerboseEngine` to diagnose shutdown. CITY-002 remains on hold. The separate window check uses `-Scene window_modes`. Captures require permission.
+- For an approved private Downtown ground comparison use `look_review.cmd -Set ground -Quality low -TraceStartup` with a fresh private `-OutDir`. Each row shows one view with preset filtering, occlusion off, 16× filtering and the plaza material marked magenta. These overrides only affect the review process.
+- Use `-Set courtyard` for the S3 office gap at street level. For flight-height checks use `-Set air_ground` on Low and Medium. The first column is the regular view, the second temporarily restores the original 240 or 380 m cutoff, and the third highlights paving. Check the regular view first. The six heights are 45, 110, 185, 215, 260 and 395 m. These are camera comparisons, not flight controls or performance benchmarks.
 
 Debug controls include P for the sandbox menu, F3 for performance, F6 or Shift+F10 for storm stress, F8 for weather, F9 for lightning, F11 for bottleneck isolation and F7 to add a wanted star. Use J for a job, G for the garage menu and hold R for 1.2 seconds for recovery.
 

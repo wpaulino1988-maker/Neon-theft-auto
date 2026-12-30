@@ -261,9 +261,15 @@ func save_personal_ride(vehicle: Node3D) -> void:
 	if vehicle != null and vehicle.has_method("get_mod_state"):
 		personal_ride = vehicle.call("get_mod_state") as Dictionary
 		spawned_personal_vehicle = vehicle
+		_snapshot_energy()
 		GameSession.notify("Saved Personal Signature Ride!", 2.6, "info")
 
+func _snapshot_energy() -> void:
+	if not personal_ride.is_empty() and is_instance_valid(spawned_personal_vehicle) and spawned_personal_vehicle is CarVehicle:
+		personal_ride["energy_fraction"] = (spawned_personal_vehicle as CarVehicle).energy_fraction
+
 func summon_personal_ride(near_pos: Vector3, yaw := 0.0) -> Node3D:
+	_snapshot_energy()
 	var parent := get_tree().current_scene.get_node_or_null("Vehicles")
 	if parent == null:
 		parent = get_parent()
@@ -279,9 +285,13 @@ func summon_personal_ride(near_pos: Vector3, yaw := 0.0) -> Node3D:
 	spawned_personal_vehicle = veh
 	if veh is CarVehicle:
 		apply_owned_upgrades_to_vehicle(veh as CarVehicle)
+		var energy: Variant = personal_ride.get("energy_fraction", 1.0)
+		if (energy is float or energy is int) and is_finite(float(energy)):
+			(veh as CarVehicle).energy_fraction = clampf(float(energy), 0.0, 1.0)
 	return veh
 
 func serialize_state() -> Dictionary:
+	_snapshot_energy()
 	return {
 		"pledged_crew_id": pledged_crew_id,
 		"personal_ride": personal_ride.duplicate(true),
@@ -293,6 +303,8 @@ func deserialize_state(data: Variant) -> void:
 	var d: Dictionary = data as Dictionary
 	var cid: String = str(d.get("pledged_crew_id", ""))
 	pledged_crew_id = cid if CrewCatalog.is_valid_crew(cid) else ""
+	spawned_personal_vehicle = null
+	personal_ride = {}
 	var pr: Variant = d.get("personal_ride", {})
 	if pr is Dictionary:
 		personal_ride = (pr as Dictionary).duplicate(true)

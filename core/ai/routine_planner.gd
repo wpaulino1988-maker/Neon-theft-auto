@@ -23,11 +23,11 @@ static func band(hour: float) -> int:
 		return 3
 	return 4
 
-## District kinds share a mix: city, nightlife, harbor, beach, suburb, country.
+## Map districts to civilian role mixes by time of day.
 const DISTRICT_KIND := {
 	"downtown": "city", "midtown": "city", "civic_oldtown": "city", "arts_neon": "nightlife",
 	"harbor_industrial": "harbor", "marina_beach": "beach", "suburbs_east": "suburb",
-	"estates_west": "suburb", "highlands": "country", "airfield": "country",
+	"estates_west": "suburb", "highlands": "highlands", "airfield": "airfield",
 }
 
 ## [district kind][band] -> {role: weight}. Normalised by role_mix.
@@ -67,6 +67,20 @@ const ROLE_MIX := {
 		{&"commuter": 0.7, &"shopper": 0.3},
 		{&"commuter": 1.0},
 	],
+	"highlands": [
+		{&"jogger": 0.45, &"tourist": 0.30, &"commuter": 0.25},
+		{&"tourist": 0.75, &"jogger": 0.20, &"commuter": 0.05},
+		{&"tourist": 0.55, &"jogger": 0.30, &"commuter": 0.15},
+		{&"tourist": 0.25, &"commuter": 0.75},
+		{&"commuter": 1.0},
+	],
+	"airfield": [
+		{&"commuter": 0.65, &"office_worker": 0.35},
+		{&"commuter": 0.45, &"office_worker": 0.35, &"tourist": 0.20},
+		{&"commuter": 0.65, &"office_worker": 0.35},
+		{&"commuter": 0.75, &"office_worker": 0.25},
+		{&"commuter": 1.0},
+	],
 	"country": [
 		{&"jogger": 0.5, &"commuter": 0.5},
 		{&"tourist": 0.5, &"jogger": 0.3, &"commuter": 0.2},
@@ -78,6 +92,7 @@ const ROLE_MIX := {
 
 ## [role][band] -> {kind: weight}.
 const GOAL_WEIGHTS := {
+	&"airfield_military": [{&"walk": 1.0}, {&"walk": 1.0}, {&"walk": 1.0}, {&"walk": 1.0}, {&"walk": 1.0}],
 	&"commuter": [
 		{&"wait_transit": 0.78, &"walk": 0.14, &"phone": 0.04, &"use_vending": 0.04},
 		{&"walk": 0.34, &"window_shop": 0.12, &"phone": 0.18, &"sit_or_lean": 0.14, &"chat": 0.05, &"wait_transit": 0.05, &"use_atm": 0.06, &"use_vending": 0.06},
@@ -149,6 +164,10 @@ const ROLE_SPEED := {&"jogger": 3.0, &"tourist": 1.45, &"dog_walker": 1.4}
 
 ## role -> share (sums to 1) for a district id and hour.
 static func role_mix(district: String, hour: float) -> Dictionary:
+	# Only designated patrol routes use this profile. Keep the diner and other
+	# public airfield spawns in the civilian shift mix.
+	if district == "airfield_military":
+		return {&"airfield_military": 1.0}
 	var kind: String = DISTRICT_KIND.get(district, "country")
 	var table: Dictionary = (ROLE_MIX[kind] as Array)[band(hour)]
 	var total := 0.0

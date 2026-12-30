@@ -89,7 +89,7 @@ static func readable(c: Color) -> Color:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.013, 0.036, 0.055))
+	draw_rect(Rect2(Vector2.ZERO, size), NeonUi.INK)
 	var k := px_per_m()
 	if _pic != null:
 		var half := SPAN_M * 0.5
@@ -110,15 +110,35 @@ func _draw() -> void:
 	_draw_player()
 
 
+static func _road_lines(lanes: Array[Dictionary]) -> Array[PackedVector3Array]:
+	# RoadSpline3D registers opposite offsets in reverse sample order.
+	var reverse := {}
+	for lane in lanes:
+		var id := str(lane.get("id", ""))
+		if id.ends_with("_rev"):
+			reverse[id.trim_suffix("_rev")] = lane.get("points", PackedVector3Array())
+	var lines: Array[PackedVector3Array] = []
+	for lane in lanes:
+		var id := str(lane.get("id", ""))
+		if not id.ends_with("_fwd"):
+			continue
+		var points: PackedVector3Array = lane.get("points", PackedVector3Array())
+		if points.size() < 2:
+			continue
+		var other: PackedVector3Array = reverse.get(id.trim_suffix("_fwd"), PackedVector3Array())
+		if other.size() == points.size():
+			points = points.duplicate()
+			for i in points.size():
+				points[i] = points[i].lerp(other[-1 - i], 0.5)
+		lines.append(points)
+	return lines
+
+
 func _draw_roads(k: float) -> void:
-	var lit := Color(1.0, 0.70, 0.34)
+	var lit := NeonUi.CYAN
+	var roads := _road_lines(WorldRegistry.road_lanes)
 	for wide: bool in [true, false]:
-		for lane: Dictionary in WorldRegistry.road_lanes:
-			if not str(lane.get("id", "")).ends_with("_fwd"): # both ways lie on one another
-				continue
-			var pts3: PackedVector3Array = lane.get("points", PackedVector3Array())
-			if pts3.size() < 2:
-				continue
+		for pts3 in roads:
 			var line := PackedVector2Array()
 			line.resize(pts3.size())
 			for i in pts3.size():
@@ -161,17 +181,25 @@ func _draw_district_names(k: float, taken: Array[Rect2]) -> void:
 		taken.append(best)
 		for i in lines.size():
 			var p := Vector2(best.get_center().x - float(lines[i][1]) * 0.5, best.position.y + 3.0 + px * (0.88 + 1.05 * i))
-			draw_string_outline(f, p, str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, 10, Color(0.01, 0.025, 0.035, 0.80))
+			draw_string_outline(f, p, str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, 10, Color(NeonUi.INK, 0.80))
 			draw_string(f, p, str(lines[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, NeonUi.PAPER)
 
 
 func _places_in_view() -> Array:
 	var spots: Array = []
+	var nearest := 18.0
+	var hovered := -1
 	for poi: Dictionary in WorldRegistry.pois:
 		var c: Vector3 = poi.get("pos", Vector3.ZERO)
 		var at := to_screen(c.x, c.z)
 		if Rect2(Vector2.ZERO, size).grow(-4.0).has_point(at):
-			spots.append([at, pic_of(poi), readable(poi.get("color", Color.WHITE) as Color), str(poi.get("name", "")), hover.distance_to(at) < 18.0])
+			spots.append([at, pic_of(poi), readable(poi.get("color", Color.WHITE) as Color), str(poi.get("name", "")), false])
+			var distance := hover.distance_to(at)
+			if distance < nearest:
+				nearest = distance
+				hovered = spots.size() - 1
+	if hovered >= 0:
+		spots[hovered][4] = true
 	spots.sort_custom(func(a: Array, b: Array) -> bool:
 		if a[4] != b[4]:
 			return bool(a[4])
@@ -179,15 +207,31 @@ func _places_in_view() -> Array:
 	return spots
 
 
+## Keep the map position fixed and shrink nearby disks on the full chart.
+func _place_radius(index: int, spots: Array, big: float) -> float:
+	var radius := big * 0.66
+	if not names:
+		return radius
+	var at: Vector2 = spots[index][0]
+	for other_index in spots.size():
+		if index == other_index:
+			continue
+		var other: Vector2 = spots[other_index][0]
+		radius = minf(radius, maxf(4.0, at.distance_to(other) * 0.5 - 1.0))
+	return radius
+
+
 func _draw_places(spots: Array, big: float) -> void:
-	for s: Array in spots:
+	for i in spots.size():
+		var s: Array = spots[i]
 		var at: Vector2 = s[0]
-		draw_circle(at, big * 0.66, Color(0.012, 0.028, 0.036, 0.90))
-		draw_arc(at, big * 0.66, 0.0, TAU, 24, Color(s[2] as Color, 0.55), 1.2, true)
-		_stamp(int(s[1]), at, big * 0.86, s[2] as Color)
+		var radius := _place_radius(i, spots, big)
+		draw_circle(at, radius, Color(NeonUi.PANEL, 0.96))
+		draw_arc(at, radius, 0.0, TAU, 24, Color(s[2] as Color, 0.55), 1.2, true)
+		_stamp(int(s[1]), at, minf(big * 0.86, radius * 1.65), s[2] as Color)
 
 
-## Every place the mouse is on has its name; the others only where the name has room.
+## The place nearest the pointer has its name; the others only where the name has room.
 func _draw_place_names(k: float, spots: Array, big: float, taken: Array[Rect2]) -> void:
 	if not names:
 		return
@@ -205,7 +249,7 @@ func _draw_place_names(k: float, spots: Array, big: float, taken: Array[Rect2]) 
 					free = false
 					break
 			if free or bool(s[4]):
-				draw_string_outline(f, at + off, str(s[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, 7, Color(0.01, 0.025, 0.035, 0.9))
+				draw_string_outline(f, at + off, str(s[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, 7, Color(NeonUi.INK, 0.9))
 				draw_string(f, at + off, str(s[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, px, (s[2] as Color).lerp(NeonUi.PAPER, 0.45))
 				taken.append(r)
 				break
@@ -228,8 +272,8 @@ func _draw_player() -> void:
 	draw_arc(at, 12.0 + beat * 22.0, 0.0, TAU, 40, Color(NeonUi.CYAN, 0.75 * (1.0 - beat)), 2.5, true)
 	var fwd := -pawn.global_transform.basis.z
 	draw_set_transform(at, Vector2(0, -1).angle_to(Vector2(fwd.x, fwd.z)))
-	_stamp(Pic.YOU, Vector2(0, 0), 34.0, Color(0.01, 0.03, 0.04, 0.9))
-	_stamp(Pic.YOU, Vector2(0, 0), 26.0, Color.WHITE)
+	_stamp(Pic.YOU, Vector2(0, 0), 34.0, Color(NeonUi.INK, 0.9))
+	_stamp(Pic.YOU, Vector2(0, 0), 26.0, NeonUi.PAPER)
 	draw_set_transform(Vector2.ZERO)
 
 

@@ -46,25 +46,27 @@ static func exit_crosswalk_hold(a: TrafficAgent3D) -> float:
 	return clampf((gap - EXIT_HOLD_M) * 1.2, 0.0, a.speed_limit)
 
 
-## Returns {desired_spd, signal_brake}, plus "entered" (bool) when the car reached the stop
+## Outside the approach window the empty result leaves requested speed unchanged.
+## Otherwise returns {desired_spd, signal_brake}, plus "entered" when the car reached the stop
 ## line and tried to start its turn this tick (false = no way on: recycle the car).
 static func evaluate_approach(a: TrafficAgent3D, dt: float, desired_in: float) -> Dictionary:
-	var out := {"desired_spd": desired_in, "signal_brake": false}
+	const NO_APPROACH := {}
 	var edge: RoadGraph.RoadEdge = a._graph.edges.get(a._edge_id, null) as RoadGraph.RoadEdge
 	if edge == null:
-		return out
+		return NO_APPROACH
 	var target_node_id: StringName = edge.end_node_id if a._dir >= 0 else edge.start_node_id
 	var target_node: RoadGraph.RoadNode = a._graph.nodes.get(target_node_id, null) as RoadGraph.RoadNode
 	if target_node == null:
-		return out
+		return NO_APPROACH
 	var in_dir: Vector3 = target_node.incoming_dirs.get(a._edge_id, Vector3.FORWARD) as Vector3
 	var to_center := Vector3(target_node.position.x - a.global_position.x, 0.0, target_node.position.z - a.global_position.z)
 	var stop_offset: float = float(target_node.stop_line_offsets.get(a._edge_id, target_node.radius))
 	if to_center.length_squared() > (stop_offset + 24.0) * (stop_offset + 24.0):
-		return out
+		return NO_APPROACH
 	var dist_to_stop := to_center.dot(in_dir) - stop_offset
 	if dist_to_stop <= -1.5 or dist_to_stop >= APPROACH_WINDOW_M:
-		return out
+		return NO_APPROACH
+	var out := {"desired_spd": desired_in, "signal_brake": false}
 	var desired_spd := desired_in
 	var can_enter := true
 	# Choose the turn on approach, so the car knows which exit crosswalk it will cross.

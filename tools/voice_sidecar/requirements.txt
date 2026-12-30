@@ -1,3 +1,6 @@
 # CPU-only local Voice NPC dependencies (MIT / Apache 2.0):
 useful-moonshine-onnx
 kokoro-onnx
+
+# Moonshine calls Tokenizer.decode_batch, removed in tokenizers 1.x.
+tokenizers>=0.20,<1

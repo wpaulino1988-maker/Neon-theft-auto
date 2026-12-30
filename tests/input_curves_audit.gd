@@ -14,7 +14,52 @@ func _check(cond: bool, msg: String) -> void:
 		push_error("Assertion failed: " + msg)
 
 
+func _axis(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = Gamepad.device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _sub_controls() -> void:
+	var saved := Gamepad.device
+	Gamepad.device = 12
+	var player := PlayerController.new()
+	var boat := WatercraftVehicle.new()
+	player.current_vehicle = boat
+	var cmd := player._pawn_input
+	_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	player._populate_pawn_input()
+	_check(cmd.throttle == 1.0, "surface boat retains trigger thrust")
+	boat.craft_kind = "submarine"
+	player._populate_pawn_input()
+	_check(cmd.trigger_r == 1.0 and cmd.throttle == 0.0 and cmd.gas == 0.0, "R2 rises without thrust")
+	_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	player._populate_pawn_input()
+	_check(cmd.trigger_l == 1.0 and cmd.throttle == 0.0 and cmd.brake == 0.0, "L2 dives without reversing")
+	_axis(JOY_AXIS_LEFT_X, 0.6)
+	_axis(JOY_AXIS_LEFT_Y, -0.8)
+	player._populate_pawn_input()
+	_check(cmd.steer < 0.0 and cmd.throttle > 0.5 and cmd.trigger_l == 1.0, "steer and go forward while diving")
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	_axis(JOY_AXIS_LEFT_Y, 0.0)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	Input.action_press("move_back")
+	Input.action_press("jump")
+	player._populate_pawn_input()
+	_check(cmd.throttle == -1.0 and cmd.jump_pressed, "keyboard reverse and rise")
+	Input.action_release("move_back")
+	Input.action_release("jump")
+	Gamepad.device = saved
+	player.free()
+	boat.free()
+
+
 func _ready() -> void:
+	_sub_controls()
 	var car: Vector3 = InputCurves.profile(&"car")
 	_check(InputCurves.stick(0.0, car.x, car.y) == 0.0, "centre gives zero")
 	_check(InputCurves.stick(car.x * 0.9, car.x, car.y) == 0.0, "inside the dead zone gives zero")
@@ -36,7 +81,7 @@ func _ready() -> void:
 	_check(half_trigger > 0.0 and half_trigger < 0.5, "half a trigger pull gives less than half power (%.3f)" % half_trigger)
 	_check(is_equal_approx(InputCurves.trigger(1.0, car.z), 1.0), "full trigger gives full power")
 	_check(InputCurves.trigger(0.0, car.z) == 0.0, "released trigger gives nothing")
-	for kind: StringName in [&"car", &"bike", &"boat", &"air", &"heli"]:
+	for kind: StringName in [&"car", &"bike", &"boat", &"sub", &"air", &"heli"]:
 		var p: Vector3 = InputCurves.profile(kind)
 		_check(p.x > 0.0 and p.x < 0.2 and p.y >= 1.0 and p.y <= 2.2, "%s has a dead zone and a curve" % kind)
 	_check(InputCurves.vehicle_kind(null) == &"foot", "on foot when not in a vehicle")
@@ -53,4 +98,4 @@ func _ready() -> void:
 		print("PASS input_curves_audit: %d checks" % _checks)
 	else:
 		print("FAIL input_curves_audit: %d of %d checks failed" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)

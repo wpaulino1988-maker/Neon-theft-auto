@@ -128,7 +128,7 @@ func _ready() -> void:
 	world.queue_free()
 	await get_tree().process_frame
 	print("%s vegetation_audit: %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _wait_settled(world: Node3D, terrain: IslandTerrain3D) -> void:

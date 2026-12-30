@@ -15,6 +15,7 @@ const SIGN_ATLAS_PATH := TEX_DIR + "hidden_locations_signs_atlas.png"
 const SIGN_JSON_PATH := TEX_DIR + "hidden_locations_signs_atlas.json"
 const DECAL_ATLAS_PATH := TEX_DIR + "hidden_locations_decals.png"
 
+const TunnelSite := preload("res://core/world/tunnel_site.gd")
 const GLB_TUNNEL := "res://assets/buildings/step10/abandoned_tunnel.glb"
 const GLB_SHIPWRECK := "res://assets/buildings/step10/shipwreck_hideout.glb"
 const GLB_LAKESIDE_RUIN := "res://assets/buildings/step10/lakeside_ruin.glb"
@@ -57,6 +58,18 @@ static var _decal_cache: Dictionary = {}
 static var _tunnel_site_cache: Dictionary = {}
 
 
+## Resolve the search origins once per world after terrain-dependent placement.
+static func placed_clearings(world: Node) -> Array:
+	var discs := CLEARINGS.duplicate(true)
+	var root := world.get_node_or_null(ROOT_NAME) if world != null else null
+	if root != null:
+		for disc: Dictionary in discs:
+			var site := root.get_node_or_null(str(disc["name"])) as Node3D
+			if site != null:
+				disc["pos"] = Vector2(site.global_position.x, site.global_position.z)
+	return discs
+
+
 static func build_world(world: Node3D, ground: Callable) -> Node3D:
 	if world == null or not is_instance_valid(world):
 		return null
@@ -79,54 +92,8 @@ static func build_world(world: Node3D, ground: Callable) -> Node3D:
 
 # --- 1. Abandoned Tunnel (North Ridge inland hillside) -----------------------
 
-static func _sample_uncarved_y(terrain: IslandTerrain3D, ground: Callable, wx: float, wz: float) -> float:
-	if terrain != null and is_instance_valid(terrain):
-		return terrain._sample_base_height(wx, wz)
-	return _sample_raw_y(terrain, ground, wx, wz)
-
-
 static func compute_tunnel_site(terrain: IslandTerrain3D, ground: Callable = Callable()) -> Dictionary:
-	# Deterministic inland hillside probe using uncarved base terrain height so both
-	# IslandTerrain3D's tunnel bore carve and Step10HiddenLocations agree on the exact spot.
-	var best_p := TUNNEL_POS
-	var best_y := _sample_uncarved_y(terrain, ground, TUNNEL_POS.x, TUNNEL_POS.y)
-	var best_yaw := atan2(-TUNNEL_POS.x, -TUNNEL_POS.y)
-	var best_score := -1e9
-
-	for ox in range(-48, 49, 12):
-		for oz in range(-48, 49, 12):
-			var cand := TUNNEL_POS + Vector2(float(ox), float(oz))
-			if WorldRegistry.is_point_on_road(Vector3(cand.x, 0.0, cand.y), 20.0):
-				continue
-			if cand.distance_to(BARN_POS) < 80.0:
-				continue
-			var cy := _sample_uncarved_y(terrain, ground, cand.x, cand.y)
-			if cy < 3.0:
-				continue
-			# Evaluate 8 candidate portal orientations (+Z glTF faces downhill / open approach)
-			for i in 8:
-				var ang := float(i) * (TAU / 8.0)
-				var dir := Vector2(sin(ang), cos(ang))
-				var f_p := cand + dir * 12.0
-				var b_p := cand - dir * 22.0
-				if WorldRegistry.is_point_on_road(Vector3(f_p.x, 0.0, f_p.y), 12.0):
-					continue
-				var h_front := _sample_uncarved_y(terrain, ground, f_p.x, f_p.y)
-				var h_back := _sample_uncarved_y(terrain, ground, b_p.x, b_p.y)
-				if h_front < 1.5:
-					continue
-				var h_mouth := _sample_uncarved_y(terrain, ground, cand.x + dir.x * 5.0, cand.y + dir.y * 5.0)
-				var rise := h_back - h_front
-				var mouth_bump := maxf(0.0, h_mouth - cy) * 2.5
-				var dist_pen := cand.distance_to(TUNNEL_POS) * 0.02
-				var score := minf(rise, 8.0) - maxf(0.0, rise - 8.0) * 0.5 - dist_pen - mouth_bump
-				if score > best_score:
-					best_score = score
-					best_p = cand
-					best_y = maxf(cy, h_mouth) + 0.15
-					best_yaw = ang
-
-	return {"pos": Vector3(best_p.x, best_y, best_p.y), "yaw": best_yaw}
+	return TunnelSite.compute(terrain, ground, TUNNEL_POS, BARN_POS)
 
 
 static func get_cached_tunnel_site() -> Dictionary:
@@ -150,14 +117,7 @@ static func tunnel_carve_pad(terrain: IslandTerrain3D) -> Array:
 		return []
 	var site := compute_tunnel_site(terrain)
 	_tunnel_site_cache = site
-	var origin: Vector3 = site["pos"] as Vector3
-	var yaw: float = float(site["yaw"])
-	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
-	# Carve 0.55 m below tunnel floor (target_y = py - CARVE_DEPTH -> py = floor_y + CARVE_DEPTH - 0.55)
-	var carve_y := origin.y + IslandTerrain3D.CARVE_DEPTH - 0.55
-	var a := Vector3(origin.x + fwd.x * 4.0, carve_y, origin.z + fwd.z * 4.0)
-	var b := Vector3(origin.x - fwd.x * 30.0, carve_y, origin.z - fwd.z * 30.0)
-	return [a, b, 4.2]
+	return TunnelSite.carve_pad(site)
 
 
 static func _build_abandoned_tunnel(root: Node3D, terrain: IslandTerrain3D, ground: Callable, low: bool) -> void:
@@ -618,7 +578,7 @@ static func _local_ground_y(group: Node3D, terrain: IslandTerrain3D, ground: Cal
 static func _tunnel_cap_target_y(g: Node3D, terrain: IslandTerrain3D, lx: float, lz: float) -> float:
 	var wp := g.to_global(Vector3(lx, 0.0, lz))
 	var drawn_y := (terrain.drawn_height(wp.x, wp.z) - g.position.y) if (terrain != null and is_instance_valid(terrain)) else 0.0
-	var base_y := (terrain._sample_base_height(wp.x, wp.z) - g.position.y) if (terrain != null and is_instance_valid(terrain)) else drawn_y
+	var base_y := (terrain.sample_base_height(wp.x, wp.z) - g.position.y) if (terrain != null and is_instance_valid(terrain)) else drawn_y
 	var zw := smoothstep(4.0, -8.5, lz) * (1.0 - smoothstep(-28.0, -54.0, lz))
 	var xw := 1.0 - smoothstep(11.0, 44.0, absf(lx))
 	var hill_y := maxf(base_y, lerpf(base_y, 9.4, zw * xw))

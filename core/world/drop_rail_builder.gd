@@ -39,9 +39,12 @@ static func build(world: BaseIslandWorld, roads_root: Node3D) -> void:
 				var m: PackedVector3Array = d.get_meta(&"drive_mouth")
 				var l: PackedVector3Array = d.get_meta(&"drive_lot")
 				(areas["drives"] as Array).append(PackedVector3Array([m[0], m[1], l[1], l[0]]))
+	var terrain := world.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
+	var probes := RailProbeCache.new(terrain, roads_root)
 	for ch in roads_root.get_children():
 		if ch is RoadSpline3D:
-			(ch as RoadSpline3D).build_drop_rails(areas)
+			(ch as RoadSpline3D).build_drop_rails(areas, terrain, probes)
+	probes.finish()
 	_build_pad_rails(world, roads_root, jb, areas)
 	_bridge_joint_gaps(world, roads_root, areas)
 
@@ -92,15 +95,22 @@ static func _build_pad_rails(world: BaseIslandWorld, roads_root: Node3D, jb: Roa
 		var out := along.cross(Vector3.UP).normalized()
 		if out.dot((a + b) * 0.5 - centre) < 0.0:
 			out = -out
-		var steps := maxi(1, ceili(length / PAD_RAIL_STEP_M))
+		# A short exposed patch can lie entirely between two posts. Sample the
+		# actual triangles closely, but keep the usual spacing inside each run.
+		var steps := maxi(1, ceili(length / 0.1))
 		var run: Array[Vector3] = []
+		var last := Vector3.ZERO
 		for k in steps + 1:
 			var p := a.lerp(b, float(k) / float(steps))
 			var foot := p + out * PAD_DROP_PROBE_M
-			var drop := p.y - terrain.sample_height(foot.x, foot.z)
+			var drop := p.y - terrain.sample_mesh_height(foot.x, foot.z)
 			var rail := drop > RoadSpline3D.MAX_SHOULDER_DROP and not RailOpenings.is_open(p, out, areas, null, false)
 			if rail:
-				run.append(RailOpenings.push_off_roads(p, out, areas))
+				last = RailOpenings.push_off_roads(p, out, areas)
+				if run.is_empty() or run[-1].distance_to(last) >= PAD_RAIL_STEP_M:
+					run.append(last)
+			if (not rail or k == steps) and not run.is_empty() and run[-1].distance_to(last) > 0.001:
+				run.append(last)
 			if (not rail or k == steps) and run.size() >= 2:
 				runs.append({"pts": run.duplicate(), "rights": _filled(out, run.size()), "side": 1.0})
 				var edge := PackedVector3Array(run)

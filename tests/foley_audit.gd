@@ -30,13 +30,9 @@ func _ready() -> void:
 	for id: String in SfxFiles.FOLEY: # the same start with and without the recordings on this machine
 		AudioManager.set_sfx_bank(id, [])
 	_audit_ground_names()
-	var helper: Node3D = (load("res://tests/locomotion_audit.gd") as GDScript).new()
-	var bones: PackedScene = helper.call("_player_bones")
-	helper.free()
-	_check(bones != null, "the player's skeleton can be built")
-	Human._scene_cache["peter"] = bones
 	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
 	add_child(_player)
+	_check(_player.get_human_rig().get_meta("model_kind") == "kit47", "main player is Kit at 47")
 	_player.set_physics_process(false)
 	_rig = CameraRig.new() # not in the tree: only its yaw is used
 	_rig.yaw = PI
@@ -56,7 +52,6 @@ func _ready() -> void:
 	GameSession.player = null
 	GameSession.set_active_pawn(null)
 	_rig.free()
-	Human._scene_cache.erase("peter")
 	_check(_checks == EXPECTED_CHECKS - 1, "ran %d of %d checks" % [_checks + 1, EXPECTED_CHECKS])
 	print("PASS foley_audit: %d checks" % _checks if _failures == 0 else "FAIL foley_audit: %d of %d checks failed" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
@@ -269,7 +264,7 @@ func _audit_walkers() -> void:
 	PedestrianManager.current = crowd
 	for d: float in [3.0, 5.0, 7.0, 9.0, 40.0]:
 		var p := PedestrianAgent.new()
-		p.model_kind_override = "peter"
+		p.model_kind_override = "nathan"
 		add_child(p)
 		p.set_physics_process(false)
 		p.set_process(false)
@@ -341,7 +336,7 @@ func _audit_doors() -> void:
 
 func _audit_gears() -> void:
 	_floor(Vector3(0.0, 0.0, 20000.0), Vector3(12000.0, 1.0, 12000.0))
-	for key: String in ["sports", "tesla_model_3"]:
+	for key: String in ["bmw_e36_m3", "tesla_model_3"]:
 		var car := VehicleSpawner.spawn(self, key, Vector3(0.0, 0.8, 20000.0), 0.0) as CarVehicle
 		var d := Node3D.new()
 		add_child(d)
@@ -353,7 +348,7 @@ func _audit_gears() -> void:
 		_check(_foley.heard("gear_shift") == 0, "%s: getting in changes no gear" % key)
 		await _drive(car, 1.0, 9.0)
 		var ups := _foley.heard("gear_shift")
-		if key == "sports":
+		if key == "bmw_e36_m3":
 			_check(ups >= 2 and ups <= 7, "pulling away goes up through the gears (%d)" % ups)
 			_check(_foley.last_db() < -16.0, "a change at speed is only just heard (%.1f)" % _foley.last_db())
 			await _drive(car, -1.0, 9.0)

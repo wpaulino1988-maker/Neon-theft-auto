@@ -149,6 +149,20 @@ func _ready() -> void:
 	_check(on_road == 0, "%d rail points stand on another road's asphalt" % on_road)
 	_check(pinched == 0, "%d rail points pinch a turn through a junction (closer than %.1f m)" % [pinched, LANE_CLEAR_M])
 
+	# Reach the real barrier across the formerly exposed last half metre of
+	# each approach. A nearby rail vertex alone cannot establish coverage.
+	var space := (world as Node3D).get_world_3d().direct_space_state
+	for sample: Array in [
+		["Black Sand right", Vector3(-109.30, 1.32, -720.17), Vector3(0.89, 0, -0.46)],
+		["Black Sand left", Vector3(-118.83, 1.33, -717.91), Vector3(-0.89, 0, 0.46)],
+		["Highlands fillet", Vector3(-224.90, 12.62, -483.32), Vector3(-0.11, 0, -0.99)],
+	]:
+		var point: Vector3 = sample[1] + Vector3.UP * 0.45
+		var normal: Vector3 = sample[2]
+		var cross_ray := PhysicsRayQueryParameters3D.create(point - normal * 0.6, point + normal * 1.4, PhysicsLayers.STATIC)
+		var barrier := space.intersect_ray(cross_ray)
+		_check(not barrier.is_empty() and str((barrier["collider"] as Node).name).contains("RailCollider"), "%s exposed edge at %s" % [sample[0], point])
+
 	# city_st_s200 west end: a ray from the lane toward the drop side hits a rail collider.
 	var s200: RoadSpline3D = null
 	for rs: RoadSpline3D in roads:

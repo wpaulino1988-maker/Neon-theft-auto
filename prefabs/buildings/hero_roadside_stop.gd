@@ -111,7 +111,7 @@ func _build_gas_station(root: Node3D) -> void:
 			Build.add_solid_box(root, Vector3(1.2, 0.22, 4.2), Vector3(px, 0.35, 3.5), steel)
 			Build.add_solid_box(root, Vector3(0.7, 1.55, 0.65), Vector3(px, 1.2, 2.5), pump_mat)
 			Build.add_solid_box(root, Vector3(0.7, 1.55, 0.65), Vector3(px, 1.2, 4.5), pump_mat)
-	_add_interactable(root, Vector3(0.0, 1.3, 3.5), "Fuel Canopy — Repair & Top-Up", "gas_pump", 4.8)
+	_add_interactable(root, Vector3(0.0, 1.3, 3.5), "Refuel / Charge & Repair", "gas_pump", 4.8)
 
 	# Rear mini-mart kiosk
 	Build.add_solid_box(root, Vector3(12.2, 0.35, 6.2), Vector3(0.0, 4.35, -4.5), wall)

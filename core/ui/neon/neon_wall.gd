@@ -1,6 +1,6 @@
 class_name NeonWall
 extends ColorRect
-## The breeze-block wall behind a menu. It is lit by the menu's title and by whatever has the
+## The framed steel panel behind a menu. It is lit by the menu's title and by whatever has the
 ## controller's focus, so the light walks down the wall with the selection.
 ## Costs one flat pass over its own rectangle, only while a menu is open.
 
@@ -41,6 +41,6 @@ func _process(delta: float) -> void:
 		var k := 1.0 - exp(-delta * 16.0)
 		_focus_y = lerpf(_focus_y, to.y, k)
 		_focus_x = lerpf(_focus_x, to.x, k)
-	_mat.set_shader_parameter(&"lamp_b", Vector4(_focus_x, _focus_y, 240.0, 1.05))
-	_mat.set_shader_parameter(&"lamp_b_color", NeonUi.SODIUM)
+	_mat.set_shader_parameter(&"lamp_b", Vector4(_focus_x, _focus_y, 216.0, 0.94))
+	_mat.set_shader_parameter(&"lamp_b_color", NeonUi.NEON)
 	_mat.set_shader_parameter(&"lamp_c", Vector4(size.x * 0.12, size.y * 1.02, size.y * 0.55, 0.62))

@@ -17,6 +17,7 @@ var ammo_reserve: Dictionary = {"sidearms": 0, "smgs": 0, "shotguns": 0, "rifles
 var mag_ammo: Dictionary = {}
 
 var _fire_cd := 0.0
+var _fire_needs_release := false
 var _reload_timer := 0.0
 var _weapon_mount: Node3D = null
 var _muzzle_socket: Node3D = null
@@ -403,16 +404,20 @@ func _process(delta: float) -> void:
 	if _warmup_frames > 0 and GameSession.started:
 		_step_shader_warmup()
 	_step_projectiles(delta)
+	var fire_held := Input.is_action_pressed("fire")
 	if not enabled:
+		_fire_needs_release = fire_held
 		if _weapon_mount != null and is_instance_valid(_weapon_mount):
 			_weapon_mount.visible = false
 		_reset_aim()
 		return
-	if GameSession.paused or not GameSession.started:
+	if GameSession.paused or GameSession.has_open_modal() or not GameSession.started:
+		_fire_needs_release = fire_held
 		_reset_aim()
 		return
 	var p := GameSession.player as PlayerController
 	if p == null or p.is_in_vehicle or p.flight_override:
+		_fire_needs_release = fire_held
 		if _weapon_mount != null and is_instance_valid(_weapon_mount):
 			_weapon_mount.visible = false
 		_reset_aim()
@@ -458,7 +463,12 @@ func _process(delta: float) -> void:
 	else:
 		_reset_aim()
 
-	var wants_fire := Input.is_action_pressed("fire") if bool(w.get("auto", false)) else Input.is_action_just_pressed("fire")
+	# A held accelerator or a press made in a menu cannot carry into combat.
+	if _fire_needs_release:
+		if not fire_held:
+			_fire_needs_release = false
+		return
+	var wants_fire := fire_held if bool(w.get("auto", false)) else Input.is_action_just_pressed("fire")
 	if wants_fire and _fire_cd <= 0.0 and _reload_timer <= 0.0:
 		_fire_weapon(w, p)
 

@@ -9,7 +9,7 @@ extends Node3D
 ##     and SettingsManager quality far-clip sync.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 19
+const EXPECTED_CHECKS := 29
 
 var _failures: int = 0
 var _checks: int = 0
@@ -45,6 +45,7 @@ func _ready() -> void:
 	GameSession.paused = false
 
 	_audit_camera_chase_math()
+	_audit_car_basis_interpolation()
 	await _audit_live_camera_rig()
 	_audit_weighted_chase()
 
@@ -155,11 +156,23 @@ func _audit_live_camera_rig() -> void:
 	var bike := FakeVehicle.new()
 	bike.forward_sign = 1.0
 	add_child(bike)
-	rig._on_pawn_changed(bike)
+	_audit_car_pose(rig, bike)
 	_check(is_equal_approx(absf(rig.yaw), PI),
 			"Non-car (+Z forward) aligns CameraRig yaw to PI rad (got %.2f)" % rig.yaw)
 
+	# Non-unit scaled basis.z normalizes cleanly for yaw alignment.
+	var scaled_car := FakeVehicle.new()
+	scaled_car.forward_sign = -1.0
+	scaled_car.basis = Basis(Vector3.UP, 0.5).scaled(Vector3(2.0, 1.0, 3.0))
+	add_child(scaled_car)
+	rig._on_pawn_changed(scaled_car)
+	var expected_fwd := (scaled_car.global_transform.basis.z * -1.0).normalized()
+	_check(is_equal_approx(rig.yaw, atan2(-expected_fwd.x, -expected_fwd.z)),
+			"Non-unit scaled basis.z aligns CameraRig yaw accurately (got %.4f)" % rig.yaw)
+	scaled_car.free()
+
 	# Shake trauma clamps to 1.0 and decays cleanly back to 0.0.
+	rig._on_pawn_changed(bike)
 	rig.add_shake(0.8)
 	rig.add_shake(0.8)
 	_check(is_equal_approx(rig._shake_trauma, 1.0), "add_shake clamps trauma to 1.0")
@@ -181,6 +194,101 @@ func _audit_live_camera_rig() -> void:
 	bike.free()
 	rig.free()
 	await get_tree().process_frame
+
+
+func _audit_car_pose(rig: CameraRig, next: Node3D) -> void:
+	var car := VehicleSpawner.spawn(self, "mercedes_maybach_2022", Vector3(8, 2, 4), 0.3) as CarVehicle
+	rig._on_pawn_changed(car)
+	var chassis := car.global_transform
+	var original: Dictionary[Node3D, Transform3D] = {car._visual: car._visual.global_transform}
+	var hubs: Dictionary[Node3D, Transform3D] = {}
+	for wheel in car.wheel_array:
+		var hub := wheel.wheel_node
+		hubs[hub] = hub.global_transform
+		var art := hub.get_child(0) as Node3D
+		original[art] = art.global_transform
+	var pose := Transform3D(Basis(Vector3.UP, 0.09) * chassis.basis, chassis.origin + Vector3.RIGHT * 0.3)
+	rig._pose_car(car, pose)
+	var aligned := original.size() == 5
+	for part: Node3D in original:
+		var expected := pose * chassis.affine_inverse() * original[part]
+		aligned = aligned and part.global_transform.is_equal_approx(expected)
+	_check(aligned, "body and all four wheel meshes follow the same turning pose")
+	var unchanged := car.global_transform == chassis
+	for hub: Node3D in hubs:
+		unchanged = unchanged and hub.global_transform == hubs[hub]
+	_check(unchanged, "render alignment leaves chassis and suspension hubs unchanged")
+
+	# Non-unit chassis scale is preserved across body and all four wheel meshes.
+	rig._restore_car_art()
+	var scale_vec := Vector3(1.05, 1.0, 0.98)
+	var scaled_pose := Transform3D(Basis(Vector3.UP, 0.7).scaled_local(scale_vec), chassis.origin + Vector3.RIGHT * 0.3)
+	var scaled_corr := scaled_pose * chassis.affine_inverse()
+	rig._pose_car(car, scaled_pose)
+	var expected_det := (scale_vec.x * scale_vec.y * scale_vec.z) / chassis.basis.determinant()
+	var scale_ok := rig._render_parts.size() == 5
+	for part: Node3D in original:
+		var expected := scaled_corr * original[part]
+		var det_ratio := part.global_transform.basis.determinant() / original[part].basis.determinant()
+		scale_ok = scale_ok and part.global_transform.is_equal_approx(expected) and absf(det_ratio - expected_det) < 0.002
+	_check(scale_ok, "non-unit chassis scale preserved on body and all four wheel meshes")
+
+	# Drifted non-orthonormal bases from diagnostics.txt interpolate cleanly inside _process.
+	rig._on_pawn_changed(car)
+	rig._prev_car_basis = Basis(
+		Vector3(0.088083, 0.000539, 0.996052),
+		Vector3(-0.014246, 0.999898, 0.000719),
+		Vector3(-0.99595, -0.014253, 0.088082)
+	)
+	rig._curr_car_basis = Basis(
+		Vector3(0.076901, 0.000716, 0.996977),
+		Vector3(-0.013061, 0.999915, 0.000289),
+		Vector3(-0.996892, -0.013044, 0.076904)
+	)
+	rig._process(0.016)
+	_check(rig.global_transform.is_finite() and rig._render_parts.size() == 5,
+			"drifted car basis interpolates cleanly through _process without errors")
+
+	rig._on_pawn_changed(next)
+	var restored := rig._render_parts.is_empty()
+	for part: Node3D in original:
+		restored = restored and part.global_transform.is_equal_approx(original[part])
+	_check(restored, "changing targets removes all interpolation offsets")
+	car.free()
+
+
+func _audit_car_basis_interpolation() -> void:
+	# Exact drifted vectors (~0.99992 length) logged at camera_rig.gd:344.
+	var prev_b := Basis(
+		Vector3(0.088083, 0.000539, 0.996052),
+		Vector3(-0.014246, 0.999898, 0.000719),
+		Vector3(-0.99595, -0.014253, 0.088082)
+	)
+	var curr_b := Basis(
+		Vector3(0.076901, 0.000716, 0.996977),
+		Vector3(-0.013061, 0.999915, 0.000289),
+		Vector3(-0.996892, -0.013044, 0.076904)
+	)
+	var mid := CameraRig.interpolate_car_basis(prev_b, curr_b, 0.5)
+	var q0 := prev_b.get_rotation_quaternion().normalized()
+	var q1 := curr_b.get_rotation_quaternion().normalized()
+	var qm := mid.get_rotation_quaternion().normalized()
+	_check(mid.is_finite() and mid.determinant() > 0.0 and absf(qm.dot(q0)) > 0.999 and absf(qm.dot(q1)) > 0.999,
+			"interpolate_car_basis handles drifted bases with smooth heading and positive determinant")
+	_check(mid.get_scale().is_equal_approx(prev_b.get_scale().lerp(curr_b.get_scale(), 0.5)),
+			"interpolate_car_basis lerps drifted basis scale accurately")
+
+	var s0 := Vector3(1.05, 1.0, 0.98)
+	var s1 := Vector3(1.02, 1.04, 0.95)
+	var b0 := Basis(Vector3.UP, 0.7).scaled_local(s0)
+	var b1 := Basis(Vector3.UP, 0.9).scaled_local(s1)
+	var smid := CameraRig.interpolate_car_basis(b0, b1, 0.5)
+	var mid_yaw := smid.get_rotation_quaternion().normalized().get_euler().y
+	_check(smid.get_scale().is_equal_approx(s0.lerp(s1, 0.5)) and is_equal_approx(mid_yaw, 0.8),
+			"interpolate_car_basis preserves anisotropic scale and midpoint yaw (got %.3f)" % mid_yaw)
+
+	var zmid := CameraRig.interpolate_car_basis(Basis.from_scale(Vector3.ZERO), Basis.IDENTITY, 0.5)
+	_check(zmid.is_finite(), "interpolate_car_basis stays finite on degenerate zero-scale basis")
 
 
 ## Part 5 (Milestone 1 Task 1.5): the chase camera swings round a beat late on a hard turn and

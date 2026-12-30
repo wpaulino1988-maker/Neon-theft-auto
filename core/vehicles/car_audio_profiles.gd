@@ -3,13 +3,13 @@ extends RefCounted
 ## Engine sound profile lookup and turbo tuning rules per catalog car
 ## (Will's per-vehicle audio v3), extracted from CarVehicle.
 
-const ELECTRIC_IDS := ["tesla_model_3"]
+const ELECTRIC_IDS := ["tesla_model_3", "porsche_911_carrera_4s"]
 const FACTORY_TURBO_IDS := ["porsche_911_930", "toyota_celica"]
 const DIESEL_IDS := ["town_bus", "gmc_motorhome", "toyota_hilux"]
 const V8_IDS := ["oldsmobile_cutlass_71", "police_crown_vic"]
 const EXOTIC_AUDIO_IDS := ["audi_r8_v10", "lamborghini_countach", "mclaren_f1_1993"]
 const STOCK_AUDIO_IDS := ["bmw_e34", "toyota_ae86", "mercedes_maybach_2022"]
-const SPORTS_AUDIO_IDS := ["bmw_e36_m3", "bmw_m3_e30", "porsche_911_930", "porsche_911_carrera_4s", "toyota_celica"]
+const SPORTS_AUDIO_IDS := ["bmw_e36_m3", "bmw_m3_e30", "porsche_911_930", "toyota_celica"]
 
 
 ## A car in one of the lists keeps its sound whatever style traffic gives it (passenger

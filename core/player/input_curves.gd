@@ -10,6 +10,7 @@ const PROFILES := {
 	&"car": Vector3(0.10, 1.6, 1.3),
 	&"bike": Vector3(0.10, 1.5, 1.3),
 	&"boat": Vector3(0.12, 1.3, 1.2),
+	&"sub": Vector3(0.12, 1.3, 1.2),
 	&"air": Vector3(0.08, 1.4, 1.0),
 	&"heli": Vector3(0.08, 1.4, 1.0),
 	&"foot": Vector3(0.16, 1.0, 1.0),
@@ -52,7 +53,7 @@ static func vehicle_kind(vehicle: Node) -> StringName:
 	if vehicle is BikeVehicle:
 		return &"bike"
 	if vehicle is WatercraftVehicle:
-		return &"boat"
+		return &"sub" if vehicle.craft_kind == "submarine" else &"boat"
 	if vehicle is HelicopterVehicle:
 		return &"heli"
 	if vehicle is PlaneVehicle:

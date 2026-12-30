@@ -221,7 +221,7 @@ function Invoke-AuditStage {
 try {
     Write-RunReport
     $GodotExe = Resolve-GodotConsole $GodotPath
-    if (-not $GodotExe) { throw "Godot console not found. Set GODOT to the 4.7 console executable." }
+    if (-not $GodotExe) { throw "Godot console not found. Set GODOT to the 4.8 console executable." }
     if (@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^Godot' -and $_.ProcessName -notmatch 'console' }).Count) {
         throw "Close the running Godot editor or game before collecting isolated results."
     }

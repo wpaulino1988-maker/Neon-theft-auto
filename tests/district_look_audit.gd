@@ -13,7 +13,31 @@ extends Node3D
 ##     after dark, and Low draws them flat.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 143
+const EXPECTED_CHECKS := 151
+
+
+class PavingChunk extends DistrictChunk3D:
+	# Build just the floor, without registering another district in the live world.
+	func _ready() -> void:
+		set_process(false)
+
+
+class WalkChunk extends PavingChunk:
+	var centres: Array[int] = []
+
+	# Observe the actual submission before the headless renderer discards transforms.
+	func _push_batch_mesh(_mesh: Mesh, local_tf: Transform3D, _mats: Array[Material], _mat: Material, _cull: float, _shadow: int) -> void:
+		centres.append(roundi(local_tf.origin.x))
+
+	func sample_local_terrain_y(_tx: float, _tz: float) -> float:
+		return 0.0
+
+	func _dist_to_road_edge(p: Vector3) -> float:
+		# One isolated tile and a separate two-tile run on the same verge.
+		var clear := (p.x >= 0.0 and p.x <= 4.0) or (p.x >= 12.0 and p.x <= 20.0)
+		return 2.0 if clear and is_equal_approx(p.z, 8.8) else INF
+
+
 const LOOKS: Array = [ # look, style, width, depth, height, kind
 	[&"downtown", "concrete", 18.0, 16.0, 44.0, DistrictLook.LIMESTONE], [&"downtown", "glass", 18.0, 16.0, 50.0, DistrictLook.PODIUM],
 	[&"midtown", "brick", 17.0, 16.0, 22.0, DistrictLook.TENEMENT], [&"midtown", "concrete", 15.0, 16.0, 30.0, DistrictLook.IRON],
@@ -62,7 +86,7 @@ func _ready() -> void:
 		print("PASS district_look_audit: %d checks (%s)" % [_checks, seen])
 	else:
 		print("FAIL district_look_audit: %d of %d checks failed (%s)" % [_failures, _checks, seen])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _build(l: Array, look: StringName, neon := false, roads: Array[Dictionary] = []) -> BuildingArchitect:
@@ -368,7 +392,38 @@ static func commit(_arch) -> void: commits += 1
 	plain.free()
 
 
+func _audit_airborne_floor(district: String, mat: Material) -> void:
+	for low in [true, false]:
+		var chunk := PavingChunk.new()
+		chunk.district_id = district
+		chunk._low_quality = low
+		add_child(chunk)
+		chunk._gen_root = Node3D.new()
+		chunk.add_child(chunk._gen_root)
+		DistrictPaving._lay(chunk, Transform3D.IDENTITY, mat)
+		chunk._commit_static_batches()
+		var floors := chunk.find_children("*", "MultiMeshInstance3D", true, false)
+		_check(floors.size() == 1 and (floors[0] as MultiMeshInstance3D).visibility_range_end == 0.0,
+			"%s ground must stay visible to the camera limit in flight (Low %s)" % [district, low])
+		chunk.free()
+
+
+func _audit_walk_tiles() -> void:
+	var chunk := WalkChunk.new()
+	chunk.position.y = 1.5
+	add_child(chunk)
+	DistrictStreetBuilder.build_footpaths(chunk, 24.0, Build.footpath_mat())
+	_check(chunk.centres == [14, 18], "draw only the two connected footpath tiles, got %s" % str(chunk.centres))
+	_check(chunk.footpaths.size() == 1 and is_equal_approx(chunk.footpaths[0][0].x, 12.5)
+			and is_equal_approx(chunk.footpaths[0][1].x, 19.5), "register only the matching two-tile walk")
+	chunk.free()
+
+
 func _audit_paving() -> void:
+	_audit_walk_tiles()
+	_audit_airborne_floor("downtown", Build.plaza_mat())
+	_audit_airborne_floor("midtown", Build.plaza_mat())
+	_audit_airborne_floor("marina_beach", Build.terrace_mat(&"marina"))
 	var flat := func(_at: Vector2) -> float: return 2.0
 	var road: Array[Dictionary] = [{"a": Vector2(-100, 0), "b": Vector2(100, 0), "half_w": 7.0}, {"a": Vector2(-60, -90), "b": Vector2(80, 90), "half_w": 5.0}]
 	var tile := Rect2(-18, 0, 36, 36)

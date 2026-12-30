@@ -10,6 +10,8 @@ function Test-SafePath([string]$p) {
 
 function Resolve-GodotConsole([string]$Explicit = $env:GODOT) {
     if (Test-SafePath $Explicit) { return $Explicit }
+    $pinned = Join-Path $script:RepoRoot ".godot\bin\Godot_v4.8-stable_win64_console.exe"
+    if (Test-SafePath $pinned) { return $pinned }
     $cmd = Get-Command "Godot*_console.exe", "godot*_console.exe", "godot4", "godot" -ErrorAction SilentlyContinue |
         Where-Object { $_.Source -and (Test-SafePath $_.Source) } |
         Select-Object -First 1
@@ -145,10 +147,14 @@ function Invoke-IsolatedGodotProcess([System.Diagnostics.ProcessStartInfo]$Start
     }
 }
 
-function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [int]$Timeout, [string]$Police = "calm", [int]$Seed = 41729) {
+function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [int]$Timeout, [string]$Police = "calm", [int]$Seed = 41729, [bool]$Flight = $false) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $Exe
     $psi.Arguments = "--path `"$Root`" res://tests/fps_gate.tscn -- --gate-quality=$Q --gate-res=$R --gate-police=$Police --gate-seed=$Seed"
+    if ($Flight) {
+        $psi.Arguments = "--windowed --resolution $R " + $psi.Arguments + " --gate-flight"
+        if ($env:NEON_FLIGHT_TRACE) { $psi.Arguments = "--verbose --log-file `"$env:NEON_FLIGHT_TRACE`" " + $psi.Arguments }
+    }
     $psi.WorkingDirectory = $Root
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
@@ -173,15 +179,15 @@ function Invoke-FpsGate([string]$Exe, [string]$Root, [string]$Q, [string]$R, [in
     }
     $all = ($result.stdout + "`n" + $result.stderr) -split "\r?\n"
     $bad = "Could not find type|Failed to load script|Parse Error|Compile Error"
-    $keep = @($all | Where-Object { $_ -match "^FPS_GATE|SCRIPT ERROR|resources? still in use|$bad" } | Select-Object -First 60)
-    $invalid = @($all | Where-Object { $_ -match $bad }).Count -gt 0
+    $keep = @($all | Where-Object { $_ -match "^FPS_GATE|ERROR:|SCRIPT ERROR|resources? still in use|$bad" } | Select-Object -First 60)
+    $invalid = @($all | Where-Object { $_ -match ("^ERROR:|SCRIPT ERROR|" + $bad) }).Count -gt 0
     # The graphics driver refused memory: models lose meshes or materials and every frame logs errors.
     $gpu = @($all | Where-Object { $_ -match "VkResult error|Can't create buffer of size|CreateResource failed with error" }).Count
     return @{ code = $result.code; lines = $keep; invalid = $invalid; gpuErrors = $gpu }
 }
 
 # Rescans scripts and imports for the checkout in $Root (headless editor, then quits).
-function Invoke-GodotImport([string]$Exe, [string]$Root, [int]$Timeout) {
+function Invoke-GodotImport([string]$Exe, [string]$Root, [int]$Timeout, [switch]$ShowDiagnostics) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $Exe
     $psi.Arguments = "--headless --path `"$Root`" --import"
@@ -194,6 +200,11 @@ function Invoke-GodotImport([string]$Exe, [string]$Root, [int]$Timeout) {
         $result = Invoke-IsolatedGodotProcess $psi $Timeout
     } finally {
         Remove-IsolatedGodotProfile $profile
+    }
+    if ($ShowDiagnostics) {
+        Write-Host "[import] exit=$($result.code) timedOut=$($result.timedOut)"
+        Write-Host $result.stdout
+        Write-Host $result.stderr
     }
     if ($result.timedOut) {
         return @{ bad = @("import timed out after ${Timeout}s") }

@@ -10,19 +10,34 @@ extends RigidBody3D
 @export var paint_color := Color(0.95, 0.96, 0.98)
 @export var accent_color := Color(0.12, 0.62, 0.92)
 
-const BACKWARDS_WATERCRAFT := ["boat_fishing"]
+const BACKWARDS_WATERCRAFT := ["boat_fishing", "boat_fishing_ship"]
 ## A model that lies skewed in its file: the turn that points its bow along +Z, the hull's middle
 ## after that turn, and the hull's own size (its oars reach 2.3 m each side and don't collide).
 const SKEWED_WATERCRAFT := {
 	"boat_old_rowboat": {"yaw_deg": -52.0, "middle": Vector3(-0.268, 0.0, 0.37), "size": Vector3(1.9, 1.0, 4.66)},
 }
 
+# Pelvis positions in fitted hull space (+Z bow), after hull rotation
+# and centering.
+const HELM_PELVIS := {
+	"jetski": Vector3(0.0, 0.80, -0.23),
+	"speedboat": Vector3(-0.44, 0.95, -1.12),
+	"boat_fishing": Vector3(-0.03, 0.68, -0.23),
+	"boat_old_rowboat": Vector3(0.0, 0.85, -0.78),
+	"boat_fishing_ship": Vector3(-0.78, 6.60, 4.96),
+}
+# The player's origin stays at standing foot level when Human.sit bends the legs.
+const RIDER_PELVIS := Vector3(0.0, 1.056, 0.06)
+var _block_hull := false
 var driver: Node3D = null
 var max_hp := 700.0
 var hp := 700.0
 var wrecked := false
 var _damage: VehicleDamageVisuals = null # visible damage (Task 1.14), null while undamaged
+const SUB_MAX_DEPTH := 16.0
+const SUB_CLEARANCE := 1.0 # Allow for spring overshoot when stopping a 4 m/s dive.
 var _sub_depth := 0.0
+var _sub_limit := SUB_MAX_DEPTH
 var _size_m := Vector3(2.4, 1.25, 6.2)
 ## The speedboat: a 10 m race boat modelled on Will's PC (2026-12-22, Will: "Yes, add it at 10 m";
 ## was a 6.2 m block). Bow at +Z. Like every model, the file isn't in Git; without it the block
@@ -31,9 +46,15 @@ const SPEEDBOAT_GLB := "res://assets/vehicles/boats/speedboat/body.glb"
 const SPEEDBOAT_SIZE := Vector3(2.4, 1.25, 10.0)
 ## The old hull, whose inertia the new one keeps so it turns and pitches as before.
 const SPEEDBOAT_FEEL_BOX := Vector3(2.4, 1.25, 6.2)
+const TRAWLER_DRAFT_M := 2.5 # fitted mesh cross-section at the waterline
+const TRAWLER_RUDDER_SCALE := 3.0
 var _last_throttle := 0.0
 ## Hold-to-dock (Will, 2026-12-21): the berth on offer, the run under way, and moored.
 var moored := false
+var _pause_held := false
+var _pause_mode := RigidBody3D.FREEZE_MODE_STATIC
+var _pause_linear := Vector3.ZERO
+var _pause_angular := Vector3.ZERO
 var falling := false # off the edge of the world
 var _dock_offer: Dictionary = {}
 var _dock_plan: Dictionary = {}
@@ -49,6 +70,8 @@ var _prev_hspeed := 0.0
 var _last_steer := 0.0
 var _tank := SecretSets.Tank.new()
 var _chicken: Node3D
+
+var _splash := VehicleSplash.Crossing.new()
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -95,7 +118,10 @@ func _build_hull() -> void:
 				body.position = -(skew["middle"] as Vector3)
 			if AABB(Vector3.ZERO, visual_size).has_volume():
 				_size_m = visual_size
+			if model_id in ["boat_fishing", "boat_fishing_ship"]:
+				_build_helm_stool(lod_dist)
 		else:
+			_block_hull = true
 			var fallback := Node3D.new()
 			fallback.name = "HullVisual"
 			var hull_fb := Build.matte(paint_color, 0.32)
@@ -182,6 +208,7 @@ func hull_gap(from: Vector3) -> float:
 ## Going off the edge of the world (EdgeModule moves the boat): out of the water's hands, unhurt,
 ## then set down still.
 func set_falling(on: bool) -> void:
+	_pause_held = false
 	falling = on
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = on
@@ -210,6 +237,37 @@ func take_damage(amount: float) -> void:
 	if hp <= 0.0:
 		wrecked = true
 		VehicleSpawner.eject_and_scorch(driver, self, 25.0)
+
+# These two models have bare decks at the helm (0.02 m and 5.94 m).
+# Fit the stool after centring so it cannot alter hull bounds or physics.
+func _build_helm_stool(lod_dist: float) -> void:
+	var stool := Node3D.new()
+	stool.name = "HelmStool"
+	stool.position = _helm_pelvis() - Vector3.UP * 0.66
+	add_child(stool)
+	var alloy := Build.metal(Color(0.43, 0.48, 0.53))
+	Build.put_cyl(stool, 0.15, 0.04, Vector3.UP * 0.01, alloy)
+	Build.put_cyl(stool, 0.045, 0.43, Vector3.UP * 0.245, alloy)
+	Build.put_cyl(stool, 0.21, 0.02, Vector3.UP * 0.45, alloy, 20)
+	Build.put_cyl(stool, 0.22, 0.08, Vector3.UP * 0.50, Build.matte(Color(0.09, 0.14, 0.19)), 20)
+	VehicleVisuals.apply_lod_culling(stool, lod_dist, true)
+
+
+func has_open_seat() -> bool:
+	return craft_kind != "submarine"
+
+
+func _helm_pelvis() -> Vector3:
+	var key := model_id if HELM_PELVIS.has(model_id) else craft_kind
+	var pelvis: Vector3 = HELM_PELVIS.get(key, HELM_PELVIS["speedboat"])
+	if _block_hull:
+		pelvis.y = _size_m.y * 0.67 + 0.12
+	return pelvis
+
+
+func get_rider_seat_transform() -> Transform3D:
+	return global_transform * Transform3D(Basis.IDENTITY, _helm_pelvis() - RIDER_PELVIS)
+
 
 func enter_seat(actor: Node3D) -> void:
 	if wrecked:
@@ -252,19 +310,102 @@ func get_telemetry() -> Dictionary:
 		"hp_pct": hp / maxf(1.0, max_hp),
 		"cam_dist": 28.0 if is_trawler else maxf(5.8 if craft_kind == "jetski" else 8.6, _size_m.z * 1.45),
 		"cam_offset": Vector3(0.0, 5.8, 0.0) if is_trawler else Vector3(0.0, maxf(2.2, _size_m.y * 0.85), 0.0),
-		"fpv_offset": Vector3(0.0, 4.2, 2.2) if is_trawler else Vector3(0.0, maxf(1.35, _size_m.y * 0.65), 0.3),
+		"chase_yaw_offset": deg_to_rad(-42.0) if is_trawler else 0.0,
+		"fpv_offset": _helm_pelvis() + Vector3(0.0, 0.68, 0.1) if has_open_seat() else Vector3(0.0, 1.35, 0.3),
 	}
 
-func _physics_process(_delta: float) -> void:
-	if GameSession.paused or not GameSession.started or falling:
+# A partly submerged hull can still rise and reverse when the origin has just
+# crossed a side or the bottom. Check the water column under its footprint.
+func _sub_volume() -> WaterVolume3D:
+	for node in WorldRegistry.water_volumes:
+		var sea := node as WaterVolume3D
+		if not is_instance_valid(sea):
+			continue
+		var depth := sea.surface_y - global_position.y
+		if depth < -0.35 or depth > sea.volume_size.y + _size_m.y:
+			continue
+		var probe := global_position
+		probe.y = sea.surface_y
+		if sea.contains_point(probe):
+			return sea
+		for point in HullForces.float_points(_size_m):
+			probe = global_transform * point
+			probe.y = sea.surface_y
+			if sea.contains_point(probe):
+				return sea
+	return null
+
+
+func _sub_depth_limit(sea: WaterVolume3D) -> float:
+	var space := get_world_3d().direct_space_state
+	var limit := SUB_MAX_DEPTH
+	var half := _size_m * 0.5
+	# Collision box starts at local y = 0. Account for the lowest corner in a turn.
+	for local: Vector3 in [Vector3.ZERO, Vector3(half.x, 0, half.z), Vector3(-half.x, 0, half.z),
+			Vector3(half.x, 0, -half.z), Vector3(-half.x, 0, -half.z)]:
+		var offset := global_basis * local
+		var start := global_position + offset
+		start.y = sea.surface_y
+		var bottom := sea.volume_size.y
+		var ray := PhysicsRayQueryParameters3D.create(start, start + Vector3.DOWN * minf(bottom, SUB_MAX_DEPTH + SUB_CLEARANCE + half.length()), PhysicsLayers.WORLD_SOLID)
+		ray.exclude = [get_rid()]
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			bottom = start.y - (hit.position as Vector3).y
+		limit = minf(limit, bottom + offset.y - SUB_CLEARANCE)
+	return maxf(0.0, limit)
+
+
+# A modal pauses hull forces, but Jolt continues to integrate gravity.
+# Only release a freeze we own. Berths, parked boats and the guide hold their own.
+func _hold_paused() -> void:
+	if freeze or sleeping:
 		return
+	_pause_mode = freeze_mode
+	_pause_linear = linear_velocity
+	_pause_angular = angular_velocity
+	_pause_held = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = true
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+
+func _release_paused() -> void:
+	if not _pause_held:
+		return
+	_pause_held = false
+	freeze_mode = _pause_mode
+	freeze = false
+	linear_velocity = _pause_linear
+	angular_velocity = _pause_angular
+	sleeping = false
+
+func _draft_m() -> float:
+	if craft_kind == "submarine":
+		return _sub_depth
+	return TRAWLER_DRAFT_M if model_id == "boat_fishing_ship" else 0.25
+
+func _physics_process(_delta: float) -> void:
+	if falling:
+		return
+	if GameSession.paused or not GameSession.started:
+		_hold_paused()
+		return
+	_release_paused()
 	if (driver == null or wrecked) and sleeping:
 		return
 
 	var surf_y: float = WorldRegistry.get_water_level_at(global_position)
+	_splash.sample(self, surf_y - global_position.y, linear_velocity, _delta, true)
+	if craft_kind == "submarine":
+		var sea := _sub_volume()
+		if sea != null:
+			surf_y = sea.surface_y
+			_sub_limit = _sub_depth_limit(sea)
+			_sub_depth = minf(_sub_depth, _sub_limit)
 	_prop_out = not is_finite(surf_y) # high above the sea or on land
 	if is_finite(surf_y):
-		var draft := 0.25 if craft_kind != "submarine" else _sub_depth
+		var draft := _draft_m()
 		var target_y := surf_y - draft
 		var rest_y := target_y # the float springs carry the hull's weight at this height
 		if moored and freeze:
@@ -293,31 +434,47 @@ func _physics_process(_delta: float) -> void:
 				var wy := WorldRegistry.get_water_height_at(global_position)
 				global_position.y = (wy if is_finite(wy) else surf_y) - draft
 				return
-		_apply_hull_forces(draft)
+		_apply_hull_forces(draft, surf_y)
+
+var _aground_q: PhysicsRayQueryParameters3D = null
 
 ## Buoyancy at four corners on the waves, directional water drag, bow lift and bank (Task 1.6).
-func _apply_hull_forces(draft: float) -> void:
+func _apply_hull_forces(draft: float, surf_y: float) -> void:
 	var b := global_transform.basis
 	var sets := SecretSets.for_driver(driver)
 	var damping := 3.3 / HullForces.BUOY_DAMP if "cant_sink" in sets else 1.0
+	# Brake the last two metres of an ascent before the floats leave the water.
+	# Critical damping for the lift spring avoids launching the keel into the air.
+	if craft_kind == "submarine" and draft > 0.0 and linear_velocity.y > 0.0 and surf_y - global_position.y < 2.0:
+		damping = 2.0 * sqrt(HullForces.BUOY_K) / HullForces.BUOY_DAMP
 	var per := mass / 4.0
 	_aground_bow = 0
 	_aground_stern = 0
 	var stern_wet := false
 	var space := get_world_3d().direct_space_state
+	var _aground_q_local := _aground_q
+	if _aground_q_local == null:
+		_aground_q_local = PhysicsRayQueryParameters3D.new()
+		_aground_q_local.collision_mask = PhysicsLayers.WORLD_SOLID
+		_aground_q_local.exclude = [get_rid()]
+		_aground_q = _aground_q_local
 	for lp: Vector3 in HullForces.float_points(_size_m):
 		var wp := global_transform * lp
-		var wy := WorldRegistry.get_water_height_at(wp) if craft_kind != "submarine" else WorldRegistry.get_water_level_at(wp)
-		if not is_finite(wy):
-			continue
+		# Sample the keel, not the force point. The trawler's force points sit
+		# over 7 m above its keel, outside the water volume even at rest.
 		var keel_y := wp.y - (b * Vector3(0.0, lp.y, 0.0)).y
+		var keel := Vector3(wp.x, keel_y, wp.z)
+		var wy := WorldRegistry.get_water_height_at(keel) if craft_kind != "submarine" else surf_y
+		# Share the sub's water column across side and bottom edges only. A float
+		# above WaterVolume3D's surface tolerance must still dry out on a beach.
+		if not is_finite(wy) or (craft_kind == "submarine" and wp.y > wy + 0.35):
+			continue
 		var d := (wy - draft) - keel_y
 		stern_wet = stern_wet or (lp.z < 0.0 and wy > keel_y)
 		# Aground: the bottom is right under the keel here (Task 1.10).
-		var keel := Vector3(wp.x, keel_y, wp.z)
-		var gq := PhysicsRayQueryParameters3D.create(keel + Vector3.UP * 0.4, keel + Vector3.DOWN * HullForces.AGROUND_PROBE_M, PhysicsLayers.WORLD_SOLID)
-		gq.exclude = [get_rid()]
-		if not space.intersect_ray(gq).is_empty():
+		_aground_q_local.from = keel + Vector3.UP * 0.4
+		_aground_q_local.to = keel + Vector3.DOWN * HullForces.AGROUND_PROBE_M
+		if not space.intersect_ray(_aground_q_local).is_empty():
 			if lp.z > 0.0:
 				_aground_bow += 1
 			else:
@@ -381,6 +538,7 @@ func _apply_hull_forces(draft: float) -> void:
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked or falling:
 		return
+	_release_paused() # Input may arrive before this hull's first resumed tick.
 	var profile := HullForces.drive_profile(model_id, craft_kind)
 	var sets := SecretSets.for_driver(driver)
 	if cmd.horn_just_pressed and "cant_sink" in sets:
@@ -391,7 +549,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if _start_due:
 		_start_due = false
 		AudioManager.boat_audio.play_start(voice)
-	var afloat := is_finite(WorldRegistry.get_water_level_at(global_position))
+	var afloat := _sub_volume() != null if craft_kind == "submarine" else is_finite(WorldRegistry.get_water_level_at(global_position))
 	if "full_of_gas" in sets:
 		_tank.step(cmd.sprint and cmd.throttle > 0.04 and afloat and not _prop_out, delta)
 	if not afloat:
@@ -400,13 +558,15 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	var throttle := cmd.throttle
 	var steer := cmd.steer
 
+	var vertical := 0.0
 	if craft_kind == "submarine":
-		if cmd.crouch_pressed:
-			_sub_depth = clampf(_sub_depth + 4.0 * delta, 0.2, 16.0)
-		elif cmd.jump_pressed:
-			_sub_depth = clampf(_sub_depth - 4.0 * delta, 0.2, 16.0)
+		var dive := 1.0 if cmd.crouch_pressed else cmd.trigger_l
+		var rise := 1.0 if cmd.jump_pressed else cmd.trigger_r
+		vertical = dive - rise
+		if not is_zero_approx(vertical):
+			_sub_depth = clampf(_sub_depth + vertical * 4.0 * delta, minf(0.2, _sub_limit), _sub_limit)
 
-	if _update_dock(cmd, throttle, steer, delta):
+	if _update_dock(cmd, throttle, steer, delta, vertical):
 		return
 	if _damage != null and throttle != 0.0:
 		throttle *= _damage.sputter(delta)
@@ -426,6 +586,9 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	apply_central_force(global_transform.basis.z * throttle * thrust)
 	var flow := HullForces.rudder_flow(fwd_speed, throttle)
 	var rudder := 6.5 / HullForces.RUDDER_K if "all_green" in sets else 1.0
+	# The long trawler has much greater yaw inertia than the smaller hulls.
+	if model_id == "boat_fishing_ship":
+		rudder *= TRAWLER_RUDDER_SCALE
 	rudder *= 0.7 if burning else 1.0
 	apply_torque(Vector3(0.0, steer * mass * HullForces.RUDDER_K * flow * rudder, 0.0))
 	_last_throttle = throttle
@@ -453,8 +616,8 @@ func dock_offered() -> bool:
 
 
 ## Hold-to-dock. Returns true while the autopilot (or the mooring) has the boat this tick.
-func _update_dock(cmd: PawnInput, throttle: float, steer: float, delta: float) -> bool:
-	var took_over := BoatAutodock.driver_took_over(steer, throttle)
+func _update_dock(cmd: PawnInput, throttle: float, steer: float, delta: float, vertical := 0.0) -> bool:
+	var took_over := BoatAutodock.driver_took_over(steer, throttle) or not is_zero_approx(vertical)
 	if moored:
 		if not took_over:
 			_last_throttle = 0.0
@@ -504,5 +667,5 @@ func _moor(plan: Dictionary) -> void:
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true
 	var wy := WorldRegistry.get_water_height_at(target)
-	var draft := 0.25 if craft_kind != "submarine" else _sub_depth
+	var draft := _draft_m()
 	global_transform = Transform3D(Basis.looking_at(-heading, Vector3.UP), Vector3(target.x, (wy if is_finite(wy) else target.y) - draft, target.z))

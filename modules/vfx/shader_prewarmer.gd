@@ -202,6 +202,8 @@ func _add_steam_warmup() -> void:
 	mat.albedo_color = Color(0.84, 0.88, 0.94, 0.28)
 	mat.roughness = 0.95
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.proximity_fade_enabled = true
+	mat.proximity_fade_distance = VehicleWheelVFX.PROXIMITY_FADE_M
 	quad.material = mat
 
 	_spawn_warmup_particles("WarmupSteam", pm, quad)

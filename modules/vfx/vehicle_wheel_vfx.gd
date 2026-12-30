@@ -23,6 +23,7 @@ const TYRE_SMOKE_PUFFS := 64
 const LOW_PUFF_SHARE := 0.5 # ... and this share of them on Low
 const FADE_NEAR_M := 0.8 # puffs this close to the camera are gone ...
 const FADE_FAR_M := 3.0 # ... and full from here
+const PROXIMITY_FADE_M := 0.85 # soft fade where puffs meet asphalt, curbs, or bodywork
 const SIM_FPS := 60 # at the usual 30 the puffs leave in clumps at speed
 
 @export var vehicle_path: NodePath = NodePath()
@@ -185,6 +186,8 @@ static func make_puff_quad(tex: Texture2D, color: Color, roughness: float) -> Qu
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	mat.distance_fade_min_distance = FADE_NEAR_M
 	mat.distance_fade_max_distance = FADE_FAR_M
+	mat.proximity_fade_enabled = true
+	mat.proximity_fade_distance = PROXIMITY_FADE_M
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE # the particle scale is the size in metres
 	quad.material = mat
@@ -309,6 +312,13 @@ func _get_tracked_vehicle() -> Node3D:
 			return pawn as Node3D
 	return null
 
+var _all_disabled := false
+var _surface_poll_accum := 0.0
+var _cached_grounded := false
+var _cached_surface := "asphalt"
+var _last_surface_target: Node3D = null
+const SURFACE_POLL_SEC := 0.05
+
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.1)
 	if _atmosphere == null:
@@ -316,9 +326,13 @@ func _process(delta: float) -> void:
 
 	var target := _get_tracked_vehicle()
 	if target == null:
-		_disable_all()
+		if not _all_disabled:
+			_disable_all()
+			_all_disabled = true
+		_last_surface_target = null
 		_has_prev_pos = false
 		return
+	_all_disabled = false
 
 	var pos := target.global_position
 	var speed := _measure_horiz_speed(target, pos, dt)
@@ -326,9 +340,15 @@ func _process(delta: float) -> void:
 	if _atmosphere != null and _atmosphere.has_method("get_wetness"):
 		wetness = clampf(float(_atmosphere.call("get_wetness")), 0.0, 1.0)
 
-	var surface_info := _sample_ground_surface(target, pos)
-	var grounded: bool = bool(surface_info["grounded"])
-	var surface: String = str(surface_info["surface"])
+	_surface_poll_accum += dt
+	if target != _last_surface_target or _surface_poll_accum >= SURFACE_POLL_SEC:
+		_last_surface_target = target
+		_surface_poll_accum = 0.0
+		var surface_info := _sample_ground_surface(target, pos)
+		_cached_grounded = bool(surface_info["grounded"])
+		_cached_surface = str(surface_info["surface"])
+	var grounded := _cached_grounded
+	var surface := _cached_surface
 
 	# Position pooled emitters at rear-left & rear-right wheel anchors
 	# Offsets are for +Z-forward vehicles; cars face -Z, so their rear is at +Z.
@@ -387,10 +407,11 @@ func _process(delta: float) -> void:
 		_spray_left.emitting = ratio > 0.02
 		_spray_right.emitting = ratio > 0.02
 	else:
-		_spray_left.emitting = false
-		_spray_right.emitting = false
-		_spray_left.amount_ratio = 0.0
-		_spray_right.amount_ratio = 0.0
+		if _spray_left.emitting or _spray_left.amount_ratio != 0.0:
+			_spray_left.emitting = false
+			_spray_right.emitting = false
+			_spray_left.amount_ratio = 0.0
+			_spray_right.amount_ratio = 0.0
 
 	if grounded and is_offroad and speed > 3.5:
 		var ratio := clampf(((speed - 3.5) / 22.0 + slip_frac * 0.55) * wet_damp, 0.0, 1.0)
@@ -405,10 +426,11 @@ func _process(delta: float) -> void:
 		_dust_left.emitting = ratio > 0.02
 		_dust_right.emitting = ratio > 0.02
 	else:
-		_dust_left.emitting = false
-		_dust_right.emitting = false
-		_dust_left.amount_ratio = 0.0
-		_dust_right.amount_ratio = 0.0
+		if _dust_left.emitting or _dust_left.amount_ratio != 0.0:
+			_dust_left.emitting = false
+			_dust_right.emitting = false
+			_dust_left.amount_ratio = 0.0
+			_dust_right.amount_ratio = 0.0
 
 	# Drift tire smoke when sliding laterally on asphalt or handbraking at speed
 	var dry_share := lerpf(1.0, 0.35, clampf((wetness - 0.25) / 0.75, 0.0, 1.0))
@@ -426,16 +448,17 @@ func _process(delta: float) -> void:
 		_smoke_left.emitting = s_ratio > 0.03
 		_smoke_right.emitting = s_ratio > 0.03
 	else:
-		_smoke_left.emitting = false
-		_smoke_right.emitting = false
-		_smoke_left.amount_ratio = 0.0
-		_smoke_right.amount_ratio = 0.0
+		if _smoke_left.emitting or _smoke_left.amount_ratio != 0.0:
+			_smoke_left.emitting = false
+			_smoke_right.emitting = false
+			_smoke_left.amount_ratio = 0.0
+			_smoke_right.amount_ratio = 0.0
 
 	_draw_burnout(target as CarVehicle, is_asphalt and grounded, back_dir, wind_vel, dry_share)
 
 	# Nitrous exhaust flame burst
 	var nitro_on := false
-	if target.has_method("get_nitro_state"):
+	if target.has_method("get_nitro_state") and not (target is CarVehicle and (target as CarVehicle).is_electric_car()):
 		var ns: Dictionary = target.call("get_nitro_state") as Dictionary
 		nitro_on = bool(ns.get("active", false))
 	if nitro_on:
@@ -443,15 +466,16 @@ func _process(delta: float) -> void:
 		_nitro_flame.amount_ratio = 1.0
 		_nitro_flame.emitting = true
 	else:
-		_nitro_flame.emitting = false
-		_nitro_flame.amount_ratio = 0.0
+		if _nitro_flame.emitting or _nitro_flame.amount_ratio != 0.0:
+			_nitro_flame.emitting = false
+			_nitro_flame.amount_ratio = 0.0
 
 ## Smoke from each wheel that spins in a burnout.
 func _draw_burnout(car: CarVehicle, on_road: bool, back_dir: Vector3, wind: Vector3, dry_share: float) -> void:
 	var thick := car.burnout.smoke * dry_share if car != null and car.burnout != null and on_road else 0.0
 	for i in burnout_smoke.size():
 		var p := burnout_smoke[i]
-		var on := thick > 0.03 and (i >= 2 or car.burnout.all_wheels)
+		var on := thick > 0.03 and (car.burnout.all_wheels or (i < 2 if car.burnout.front_wheels else i >= 2))
 		p.amount_ratio = thick if on else 0.0
 		p.emitting = on
 		if on:

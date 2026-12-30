@@ -398,6 +398,8 @@ func _process(delta: float) -> void:
 	if _stream_t >= STREAM_INTERVAL:
 		_stream_t = 0.0
 		_stream(focus)
+	if _active <= 0:
+		return
 	var anim_sq := ANIM_DIST * ANIM_DIST
 	for p: Dictionary in posts:
 		var npc := p["npc"] as StaffNPC
@@ -420,7 +422,7 @@ func _stream(focus: Vector3) -> void:
 		if d2 < LET_GO_M * LET_GO_M:
 			around[who] = true
 		if live and d2 < AHEAD_M * AHEAD_M:
-			PeopleCast.expect(who)
+			PeopleCast.expect(who, get_instance_id())
 		if p["npc"] != null:
 			if (d2 > despawn_sq or not live) and not _in_conversation(p["npc"]):
 				_release(p)
@@ -533,6 +535,8 @@ func _release_all() -> void:
 
 
 func _exit_tree() -> void:
+	# Staff prefetched outside the spawn radius never entered a pool.
+	PeopleCast.finish_staff_reads(get_instance_id())
 	# Pooled staff are out of the tree, so free them here or they leak.
 	for role in _pools:
 		for npc: StaffNPC in _pools[role]:

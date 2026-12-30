@@ -25,6 +25,17 @@ static func finish(tree: SceneTree, code: int = 0) -> void:
 		tree.quit(code)
 
 
+## A fixed-fps test can finish several simulated seconds before the mixer next runs.
+## Leave shared batch audio alone. Drain only after the last standalone assertion.
+static func finish_after_audio(tree: SceneTree, code: int) -> void:
+	if not batch_mode:
+		AudioManager.stop_playback_for_exit()
+		OS.delay_msec(150)
+		for i in 3:
+			await tree.process_frame
+	finish(tree, code)
+
+
 static func acquire_world(parent: Node) -> Node3D:
 	if shared_world != null and is_instance_valid(shared_world):
 		return shared_world

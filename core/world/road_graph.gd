@@ -11,6 +11,7 @@ extends RefCounted
 ## - Indexes edges and nodes into a 64 m uniform 2D spatial hash for O(1)
 ##   pedestrian, traffic, and forgiving arcade PoliceModule queries.
 
+const SEGMENTS_PER_CHUNK := 8
 const CELL_SIZE_M: float = 64.0
 const VERTICAL_TOLERANCE_M: float = 2.5
 const JUNCTION_SNAP_TOLERANCE_M: float = 4.5
@@ -29,6 +30,7 @@ class RoadEdge extends RefCounted:
 	var end_node_id: StringName = &""
 	var length_m: float = 0.0
 	var centerline: PackedVector3Array = PackedVector3Array()
+	var chunk_bounds: Array[Rect2] = []
 	var fwd_lanes: Array[PackedVector3Array] = []
 	var rev_lanes: Array[PackedVector3Array] = []
 	var left_sidewalk: PackedVector3Array = PackedVector3Array()
@@ -275,31 +277,43 @@ func find_nearest_edge(world_pos: Vector3, max_search_m: float = 32.0) -> Dictio
 		if edge == null:
 			continue
 		var pts: PackedVector3Array = edge.centerline
-		for i: int in range(pts.size() - 1):
-			var p0: Vector3 = pts[i]
-			var p1: Vector3 = pts[i + 1]
-			# _closest_point_on_segment_xz inlined: this runs for every nearby segment of every
-			# pedestrian road check, and the helper allocates a Dictionary per call.
-			var abx: float = p1.x - p0.x
-			var abz: float = p1.z - p0.z
-			var len_sq: float = abx * abx + abz * abz
-			var t: float = 0.0
-			if len_sq > 0.00001:
-				t = clampf(((world_pos.x - p0.x) * abx + (world_pos.z - p0.z) * abz) / len_sq, 0.0, 1.0)
-			var cp: Vector3 = p0.lerp(p1, t)
-			if absf(world_pos.y - cp.y) > VERTICAL_TOLERANCE_M:
-				continue
-			var dx: float = world_pos.x - cp.x
-			var dz: float = world_pos.z - cp.z
-			var d_xz: float = sqrt(dx * dx + dz * dz)
-			if d_xz < best_dist_xz:
-				best_dist_xz = d_xz
-				best_edge = edge
-				best_point = cp
-				var seg_v: Vector3 = p1 - p0
-				seg_v.y = 0.0
-				best_dir = seg_v.normalized() if seg_v.length_squared() > 0.0001 else Vector3.FORWARD
-				best_seg_idx = i
+		var chunks := ceili(float(pts.size() - 1) / SEGMENTS_PER_CHUNK)
+		for chunk in range(chunks):
+			# Missing bounds (e.g. a manually constructed edge) use the full scan.
+			if edge.chunk_bounds.size() == chunks:
+				var bounds := edge.chunk_bounds[chunk]
+				var bound_end := bounds.end
+				var bound_dx := maxf(0.0, maxf(bounds.position.x - world_pos.x, world_pos.x - bound_end.x))
+				var bound_dz := maxf(0.0, maxf(bounds.position.y - world_pos.z, world_pos.z - bound_end.y))
+				var limit := best_dist_xz + 0.01 # conservative float rounding margin
+				if bound_dx * bound_dx + bound_dz * bound_dz > limit * limit:
+					continue
+			var first := chunk * SEGMENTS_PER_CHUNK
+			for i: int in range(first, mini(first + SEGMENTS_PER_CHUNK, pts.size() - 1)):
+				var p0: Vector3 = pts[i]
+				var p1: Vector3 = pts[i + 1]
+				# _closest_point_on_segment_xz inlined: this runs for every nearby segment of every
+				# pedestrian road check, and the helper allocates a Dictionary per call.
+				var abx: float = p1.x - p0.x
+				var abz: float = p1.z - p0.z
+				var len_sq: float = abx * abx + abz * abz
+				var t: float = 0.0
+				if len_sq > 0.00001:
+					t = clampf(((world_pos.x - p0.x) * abx + (world_pos.z - p0.z) * abz) / len_sq, 0.0, 1.0)
+				var cp: Vector3 = p0.lerp(p1, t)
+				if absf(world_pos.y - cp.y) > VERTICAL_TOLERANCE_M:
+					continue
+				var dx: float = world_pos.x - cp.x
+				var dz: float = world_pos.z - cp.z
+				var d_xz: float = sqrt(dx * dx + dz * dz)
+				if d_xz < best_dist_xz:
+					best_dist_xz = d_xz
+					best_edge = edge
+					best_point = cp
+					var seg_v: Vector3 = p1 - p0
+					seg_v.y = 0.0
+					best_dir = seg_v.normalized() if seg_v.length_squared() > 0.0001 else Vector3.FORWARD
+					best_seg_idx = i
 
 	if best_edge == null:
 		return {}
@@ -842,6 +856,13 @@ func _find_interior_crossings(
 
 
 func _index_edge(edge: RoadEdge) -> void:
+	edge.chunk_bounds.clear()
+	var pts := edge.centerline
+	for first in range(0, pts.size() - 1, SEGMENTS_PER_CHUNK):
+		var bounds := Rect2(Vector2(pts[first].x, pts[first].z), Vector2.ZERO)
+		for j in range(first + 1, mini(first + SEGMENTS_PER_CHUNK + 1, pts.size())):
+			bounds = bounds.expand(Vector2(pts[j].x, pts[j].z))
+		edge.chunk_bounds.append(bounds)
 	var cmin: Vector2i = _cell_key(edge.aabb_min)
 	var cmax: Vector2i = _cell_key(edge.aabb_max)
 	for cx: int in range(cmin.x, cmax.x + 1):

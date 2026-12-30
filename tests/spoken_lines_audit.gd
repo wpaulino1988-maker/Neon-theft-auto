@@ -25,7 +25,7 @@ func _ready() -> void:
 	_vm._models.dry_run_for_test = true
 	_vm._bridge.dry_run_for_test = true
 	_vm.pursuit_bark_played.connect(func(_event: String, line: String, _channel: String) -> void: _heard.append(line))
-	while _vm.spoken._task >= 0:
+	while _vm.spoken.is_loading():
 		await get_tree().process_frame
 	# Also exercise the disk loader whenever a recording or a temporary Ogg fixture is present.
 	var real := _vm.spoken._bank
@@ -52,12 +52,16 @@ func _ready() -> void:
 	_check(bridge.health_check_count + bridge.bark_request_count + bridge.turn_request_count + bridge.bark_state_count == 0, "no AI requests")
 	_vm.queue_free()
 	await get_tree().process_frame
-	# Fixed-fps headless runs can finish before the audio thread drains the stopped tones.
-	for i in 10:
-		OS.delay_msec(16)
-		await get_tree().process_frame
-	print("%s spoken_lines_audit: %d checks" % ["PASS" if _failures == 0 else "FAIL", _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	# An immediate exit must join the reader even before its first process frame.
+	var early := SpokenLines.new()
+	add_child(early)
+	if DirAccess.dir_exists_absolute(SpokenLines.ROOT):
+		_check(early.is_loading(), "recording bank started asynchronously before early exit")
+	remove_child(early)
+	_check(not early.is_loading(), "early exit joins the voice reader")
+	early.free()
+	print("PASS spoken_lines_audit: %d checks" % _checks if _failures == 0 else "FAIL spoken_lines_audit: %d of %d" % [_failures, _checks])
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _pool(voice: String, event: String, lines: Array) -> void:

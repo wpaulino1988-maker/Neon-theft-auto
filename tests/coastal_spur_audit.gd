@@ -40,12 +40,57 @@ func _ground(p: Vector3) -> float:
 	return NAN if hit.is_empty() else (hit["position"] as Vector3).y
 
 
+func _check_bridge(rs: RoadSpline3D) -> void:
+	var road := rs.get_node_or_null("RoadMesh") as MeshInstance3D
+	var dashes: Variant = road.get_instance_shader_parameter(&"quarter_dashes") if road != null else null
+	_check(rs.road_width < 14.0 and dashes is float and is_zero_approx(float(dashes)),
+			"%s narrow deck must disable quarter dashes (got %s)" % [rs.road_id, str(dashes)])
+	var shell := rs.get_node_or_null("DeckShell") as MeshInstance3D
+	var body := rs.get_node_or_null("RoadCollider") as StaticBody3D
+	var shape_node := body.get_child(0) as CollisionShape3D if body != null and body.get_child_count() > 0 else null
+	var shape := shape_node.shape as ConcavePolygonShape3D if shape_node != null else null
+	if shell == null or shell.mesh == null or shape == null:
+		_check(false, "%s missing deck shell mesh or collider" % rs.road_id)
+		return
+	var rendered := shell.mesh.get_faces()
+	var collider := shape.get_faces()
+	var to_mesh := shell.global_transform.affine_inverse() * shape_node.global_transform
+	var bottoms := 0
+	var matched := 0
+	for i in range(0, collider.size(), 3):
+		var a := to_mesh * collider[i]
+		var b := to_mesh * collider[i + 1]
+		var c := to_mesh * collider[i + 2]
+		# Godot front faces are clockwise. Ignore sides, shoulders and caps.
+		if (c - a).cross(b - a).normalized().y > -0.5:
+			continue
+		bottoms += 1
+		# A cyclic shift is equivalent, but reversed winding disappears from below.
+		for j in range(0, rendered.size(), 3):
+			var found := false
+			for k in 3:
+				if a.distance_squared_to(rendered[j + k]) < 0.000001 and b.distance_squared_to(rendered[j + (k + 1) % 3]) < 0.000001 and c.distance_squared_to(rendered[j + (k + 2) % 3]) < 0.000001:
+					found = true
+					break
+			if found:
+				matched += 1
+				break
+	_check(bottoms > 0 and matched == bottoms and shell.visible,
+			"%s visible underside matches %d/%d downward collider faces" % [rs.road_id, matched, bottoms])
+
+
 func _ready() -> void:
 	var world := AuditRun.acquire_world(self)
 	if not AuditRun.is_shared_world(world):
 		for i in 12:
 			await get_tree().physics_frame
 	_space = world.get_world_3d().direct_space_state
+	for id: String in ["spur_glowworm_cave", "spur_blacksand_spit", "east_bluffs_link"]:
+		var bridge := world.get_node_or_null("_ArterialRoads/Road_" + id) as RoadSpline3D
+		if bridge == null:
+			_check(false, "missing bridge " + id)
+		else:
+			_check_bridge(bridge)
 	var seen := 0
 	for ch in world.get_node("_ArterialRoads").get_children():
 		var rs := ch as RoadSpline3D

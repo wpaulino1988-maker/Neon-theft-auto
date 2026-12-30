@@ -32,9 +32,16 @@ func _ready() -> void:
 ## The dial never changes, so it is drawn once behind the blips (and again only on resize).
 func _draw_backdrop() -> void:
 	var center := size * 0.5
-	_backdrop.draw_circle(center, RADAR_RADIUS, Color(0.04, 0.06, 0.10, 0.80))
-	_backdrop.draw_arc(center, RADAR_RADIUS * 0.5, 0.0, TAU, 36, Color(0.20, 0.78, 0.96, 0.16), 1.0, true)
-	_backdrop.draw_arc(center, RADAR_RADIUS, 0.0, TAU, 48, Color(0.22, 0.84, 0.98, 0.65), 2.0, true)
+	_backdrop.draw_circle(center, RADAR_RADIUS, NeonUi.PANEL)
+	_backdrop.draw_arc(center, RADAR_RADIUS * 0.5, 0.0, TAU, 48, Color(NeonUi.CYAN, 0.18), 1.0, true)
+	_backdrop.draw_arc(center, RADAR_RADIUS, 0.0, TAU, 96, Color(NeonUi.CYAN, 0.19), 6.0, true)
+	_backdrop.draw_arc(center, RADAR_RADIUS, 0.0, TAU, 96, NeonUi.CYAN, 1.6, true)
+	for start: float in [0.18, PI + 0.18]:
+		_backdrop.draw_arc(center, RADAR_RADIUS + 3.0, start, start + 1.05, 24, NeonUi.NEON, 2.0, true)
+	for i in 12:
+		var axis := Vector2.RIGHT.rotated(i * TAU / 12.0)
+		var tick := 5.0 if i % 3 == 0 else 2.5
+		_backdrop.draw_line(center + axis * (RADAR_RADIUS - tick), center + axis * (RADAR_RADIUS - 1.0), Color(NeonUi.PAPER, 0.72), 1.25, true)
 
 func _resolve_nodes() -> void:
 	if _resolved:
@@ -120,7 +127,7 @@ func _draw() -> void:
 		var bi := _world_to_radar(bpos, origin, cam_fwd, cam_right, true)
 		if bool(bi["visible"]):
 			var bp: Vector2 = center + (bi["pos"] as Vector2)
-			var bcol := Color(1.0, 0.82, 0.14) if is_delivery else Color(0.14, 0.94, 1.0)
+			var bcol := Color(1.0, 0.82, 0.14) if is_delivery else NeonUi.CYAN
 			var pulse := 1.0 + sin(_pulse_t * 6.0) * 0.25
 			draw_circle(bp, 4.8 * pulse, bcol)
 			draw_arc(bp, 7.5 * pulse, 0.0, TAU, 16, Color(bcol.r, bcol.g, bcol.b, 0.55), 1.5, true)
@@ -147,7 +154,7 @@ func _draw() -> void:
 		var cp_v: Variant = rm.get_next_checkpoint_pos()
 		if cp_v is Vector3:
 			var ci := _world_to_radar(cp_v as Vector3, origin, cam_fwd, cam_right, true)
-			draw_arc(center + (ci["pos"] as Vector2), 5.8, 0.0, TAU, 20, Color(0.25, 0.95, 1.0), 2.2, true)
+			draw_arc(center + (ci["pos"] as Vector2), 5.8, 0.0, TAU, 20, NeonUi.CYAN, 2.2, true)
 		for rv: RivalRacerAgent in rm.get_active_rivals():
 			if is_instance_valid(rv):
 				var ri := _world_to_radar(rv.global_position, origin, cam_fwd, cam_right, false)

@@ -2,13 +2,15 @@ class_name VehicleHaptics
 extends Node
 ## Controller vibration for the "Pad Haptics" setting (it switched nothing on before:
 ## Gamepad had a mixer that no gameplay code fed). Feeds Gamepad.set_engine / Gamepad.pulse:
-## - driving: a light engine hum that grows with speed;
-## - a hit or a hard landing while driving: a short jolt scaled by the speed lost;
+## - boats: a light engine hum that grows with speed;
+## - road vehicles and aircraft: no continuous engine or flying rumble (distinct pulses only);
+## - a hit, touchdown, or hard landing: a short jolt scaled by the speed lost;
 ## - on foot: a kick when the player fires and a thump when the player is hurt.
 ## Gamepad itself drops everything while the setting is off or no pad is connected.
 
 const ENGINE_WEAK_IDLE := 0.05
 const ENGINE_WEAK_TOP := 0.16
+const ENGINE_IDLE_SPEED_MPS := 0.5 # stopped/parked vehicles do not continuously rumble the pad
 const ENGINE_TOP_SPEED_MPS := 55.0
 const IMPACT_MIN_DV := 3.0 # m/s lost in one physics step that counts as a hit
 const IMPACT_FULL_DV := 14.0
@@ -16,35 +18,29 @@ const TELEPORT_M := 12.0 # a jump this far in one step is a reset or recovery, n
 const SHOT_PULSE := Vector3(0.35, 0.15, 0.08) # weak, strong, seconds
 const HURT_PULSE := Vector3(0.2, 0.55, 0.22)
 ## Task 1.13: each kind of vehicle feels different in the hands.
-const BIKE_SCALE := 0.65 # a bike's hum is lighter than a car's
 const AIR_STRONG := 0.07 # planes and helicopters: a steady low rumble on the heavy motor
 const PROP_BUZZ := 0.06 # propeller planes add a buzz on the light motor
 const PROP_PLANES := ["prop_plane", "supermarine_spitfire"]
 const ROTOR_THROB_HZ := 4.0
 const WAVE_MIN_DV := 1.2 # a boat's nose coming down on a wave this hard (m/s, upward) taps the pad
 const WAVE_PULSE := Vector3(0.18, 0.3, 0.09)
-const TOUCHDOWN_PULSE := Vector3(0.3, 0.55, 0.18)
 const KERB_MIN_DVY := 0.85 # crisp light tap for kerbs and suspension bumps
 const KERB_COOLDOWN_S := 0.14
 const KERB_PULSE := Vector3(0.22, 0.14, 0.055)
 const LAND_MIN_VY := -2.0
 const BLAST_REACH_M := 48.0
-const SLIP_START_MPS := 3.0
-const SLIP_FULL_MPS := 12.0
 
 var _prev_vel := Vector3.ZERO
 var _prev_pos := Vector3.ZERO
 var _prev_pawn_id := 0
 var _player: PlayerController = null
 var _prev_hp := -1.0
-var _prev_on_ground := true
 var _kerb_cd := 0.0
 var _t := 0.0
 ## Tests read these.
 var last_engine := Vector2.ZERO
 var impacts := 0
 var wave_hits := 0
-var touchdowns := 0
 
 
 func _ready() -> void:
@@ -87,33 +83,20 @@ func tick(pawn: Node3D, delta: float) -> void:
 		_prev_pawn_id = pawn.get_instance_id()
 		_prev_vel = vel
 		_prev_pos = pos
-		_prev_on_ground = _on_ground(pawn)
 		_kerb_cd = 0.0
 		return
 	var kind := kind_of(pawn)
 	var mix := engine_mix(kind, String(pawn.get("model_id")) if pawn.get("model_id") != null else "", vel.length(), _t)
-	if (kind == &"car" or kind == &"bike") and pawn is RigidBody3D and vel.length() > 5.0:
-		var local_v := pawn.global_transform.basis.inverse() * vel
-		var hb: bool = pawn.get("_handbrake") == true
-		var slip := clampf((absf(local_v.x) - SLIP_START_MPS) / (SLIP_FULL_MPS - SLIP_START_MPS), 0.0, 1.0)
-		var scrub := maxf(slip, 0.45 if hb else 0.0)
-		if scrub > 0.01:
-			mix = Vector2(clampf(mix.x + scrub * 0.22, 0.0, 1.0), clampf(mix.y + scrub * 0.14, 0.0, 1.0))
 	Gamepad.set_engine(mix.x, mix.y)
 	last_engine = mix
-	var landed := _on_ground(pawn)
-	var touched := pawn is PlaneVehicle and landed and not _prev_on_ground
-	if touched:
-		Gamepad.pulse(TOUCHDOWN_PULSE.x, TOUCHDOWN_PULSE.y, TOUCHDOWN_PULSE.z) # wheels on the runway
-		touchdowns += 1
-	_prev_on_ground = landed
 	var teleported := pos.distance_to(_prev_pos) >= TELEPORT_M
 	var dvy := vel.y - _prev_vel.y
 	var dv := (_prev_vel - vel).length()
 	if not teleported and pawn is WatercraftVehicle and dvy >= WAVE_MIN_DV and dv < IMPACT_MIN_DV:
 		Gamepad.pulse(WAVE_PULSE.x, WAVE_PULSE.y, WAVE_PULSE.z) # the hull slapping a wave
 		wave_hits += 1
-	if not teleported and not touched:
+	# Fixed-wing planes fire from the actual touchdown/impact, even if it ejects the pilot.
+	if not teleported and (not (pawn is PlaneVehicle) or (pawn as PlaneVehicle)._hover):
 		if dv >= IMPACT_MIN_DV:
 			var k := clampf((dv - IMPACT_MIN_DV) / (IMPACT_FULL_DV - IMPACT_MIN_DV), 0.0, 1.0)
 			var is_landing := (kind == &"car" or kind == &"bike") and _prev_vel.y < LAND_MIN_VY and dvy >= 2.0
@@ -217,23 +200,10 @@ static func kind_of(pawn: Node) -> StringName:
 	return &"car"
 
 
-## Engine rumble (weak, strong) for a kind of vehicle at a speed. t drives the rotor throb.
-static func engine_mix(kind: StringName, model_id: String, speed: float, t: float) -> Vector2:
+## Engine rumble for boats only. Road vehicles and aircraft use distinct pulses only
+## (no continuous rumble while flying or driving).
+static func engine_mix(kind: StringName, _model_id: String, speed: float, _t: float) -> Vector2:
+	if kind == &"car" or kind == &"bike" or kind == &"plane" or kind == &"heli" or speed < ENGINE_IDLE_SPEED_MPS:
+		return Vector2.ZERO
 	var weak := lerpf(ENGINE_WEAK_IDLE, ENGINE_WEAK_TOP, clampf(speed / ENGINE_TOP_SPEED_MPS, 0.0, 1.0))
-	var strong := 0.0
-	match kind:
-		&"bike":
-			weak *= BIKE_SCALE
-		&"plane":
-			strong = AIR_STRONG
-			if model_id in PROP_PLANES:
-				weak += PROP_BUZZ
-		&"heli":
-			strong = AIR_STRONG * (0.7 + 0.3 * sin(TAU * ROTOR_THROB_HZ * t))
-	return Vector2(weak, strong)
-
-
-func _on_ground(pawn: Node) -> bool:
-	if pawn is PlaneVehicle:
-		return (pawn as PlaneVehicle).flight.on_ground
-	return true
+	return Vector2(weak, 0.0)

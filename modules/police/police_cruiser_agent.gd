@@ -14,6 +14,10 @@ const PREDICT_SEC := 0.65
 const STUCK_SPEED_MPS := 1.6
 const STUCK_TRIGGER_SEC := 0.9
 const REVERSE_DURATION_SEC := 1.05
+const PURSUIT_SPEED_HEADROOM := 10.0
+const BRAKE_DECEL := 20.0
+const FOOT_STOP_CLEARANCE := 7.0
+const FOOT_BRAKE_DECEL := BRAKE_DECEL * 0.8
 
 var display_name := "Police Cruiser"
 var model_id := "police_crown_vic"
@@ -169,7 +173,7 @@ func _make_light(col: Color, pos: Vector3) -> OmniLight3D:
 	return l
 
 func _build_rays(size_v: Vector3) -> void:
-	var mask := PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE
+	var mask := PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE | PhysicsLayers.PLAYER
 	var nose: float = size_v.z * 0.5 + 0.25
 	_ray = _make_ray(Vector3(0.0, 0.9, nose), Vector3(0.0, 0.0, 16.0), mask)
 	_ray_left = _make_ray(Vector3(-0.65, 0.9, nose - 0.1), Vector3(-4.8, 0.0, 11.5), mask)
@@ -242,9 +246,12 @@ func reset_for_pursuit(spawn_pos: Vector3, spd: float, module_ref: Node, face_po
 	tactical_role = TacticalRole.CHASER
 	tactical_target = Vector3.ZERO
 	box_slot = Vector3.INF
+	_box_held = false
 	pit_ok = false
 	velocity = Vector3.ZERO
 	parked = false
+	collision_layer = PhysicsLayers.VEHICLE
+	collision_mask = PhysicsLayers.VEHICLE_MASK
 	pursuit_speed = spd
 	pursuit_module = module_ref as PoliceModule
 	global_position = spawn_pos
@@ -271,6 +278,11 @@ func take_damage(amount: float) -> void:
 		_recycle_or_free()
 
 func enter_seat(actor: Node3D) -> void:
+	collision_layer = 0
+	collision_mask = 0
+	if _col != null:
+		_col.set_deferred("disabled", true)
+	velocity = Vector3.ZERO
 	VehicleSpawner.convert_agent_to_car(self, actor, display_name, model_id, "sedan", -1, 2)
 	_recycle_or_free()
 
@@ -321,12 +333,13 @@ func _physics_process(delta: float) -> void:
 	# No boxing, leading or PIT against a boat or a swimmer: those moves would drive into the sea.
 	var sees_player: bool = (not is_instance_valid(pursuit_module) or pursuit_module.has_los) \
 			and not (is_instance_valid(pursuit_module) and pursuit_module.player_on_water())
-	var target_vel: Vector3 = _pawn_velocity(pawn) if sees_player else Vector3.ZERO
+	var pawn_vel: Vector3 = _pawn_velocity(pawn)
+	var target_vel: Vector3 = pawn_vel if sees_player else Vector3.ZERO
 	var base_target: Vector3 = _chase_target()
 	var target: Vector3 = base_target
 	var pl := GameSession.player as PlayerController
 	var pl_on_foot := pl != null and not pl.is_in_vehicle
-	var pl_stopped_car := not pl_on_foot and _pawn_velocity(pawn).length() < 3.0
+	var pl_stopped_car := not pl_on_foot and pawn_vel.length_squared() < 9.0
 
 	# Speed set by a close manoeuvre (box, follow, PIT) or the search; below 0 = none.
 	var order_spd := -1.0
@@ -345,7 +358,7 @@ func _physics_process(delta: float) -> void:
 			order_spd = close[1]
 			if pit_ok:
 				pursuit_module.maneuvers.try_pit(self, pawn as RigidBody3D)
-		elif pl_stopped_car and to_p.length() < 16.0:
+		elif pl_stopped_car and to_p.length_squared() < 256.0:
 			# Pull up alongside the stopped car (driver's side nearest us) so the bust can start.
 			var side_dir := pawn.global_transform.basis.x
 			side_dir.y = 0.0
@@ -359,29 +372,36 @@ func _physics_process(delta: float) -> void:
 	var dist := to_t.length()
 	if boxing:
 		order_spd = PoliceManeuvers.box_speed(dist, pursuit_speed)
-		if dist < 3.0 and _speed < 3.0 and (_box_held or _last_pos.distance_to(global_position) < 0.3 * dt):
+		# Hold only at the assigned slot, never at a temporary bypass waypoint.
+		_box_held = target == box_slot and dist < 3.0 and _speed < 3.0 \
+				and (_box_held or _last_pos.distance_to(global_position) < 0.3 * dt)
+		if _box_held:
 			order_spd = 0.0 # against the car or another cruiser: close enough, stay there
-			_box_held = true
 	else:
 		_box_held = false
-	var player_dist := Vector2(pawn.global_position.x - global_position.x, pawn.global_position.z - global_position.z).length()
+	var pdx := pawn.global_position.x - global_position.x
+	var pdz := pawn.global_position.z - global_position.z
+	var player_dist_sq := pdx * pdx + pdz * pdz
 
 	if is_lead:
 		_siren_t += dt
 		if _siren_t >= 0.9:
 			_siren_t = 0.0
-			if player_dist < 140.0:
+			if player_dist_sq < 140.0 * 140.0:
 				var pitch := 1.0 if fmod(_strobe_t, 1.8) < 0.9 else 1.22
 				AudioManager.play_vehicle_call(self, "siren", pitch)
 
-	if not _deployed and player_dist < 18.0 and pl_on_foot:
+	if not _deployed and player_dist_sq < 18.0 * 18.0 and pl_on_foot:
 		_deployed = true
 		officer_requested.emit(global_position + global_transform.basis.x * 2.4)
 
-	_update_avoidance(dt, dist)
+	_update_avoidance(dt, dist, to_t if boxing else Vector3.ZERO)
 
 	# Stuck detection & reverse recovery so cruisers never stay wedged on corners
-	var moved_mps := Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length() / dt
+	var mdx := global_position.x - _last_pos.x
+	var mdz := global_position.z - _last_pos.z
+	var stuck_step := STUCK_SPEED_MPS * dt
+	var moved_slow := (mdx * mdx + mdz * mdz) < stuck_step * stuck_step
 	_last_pos = global_position
 	if _reverse_timer > 0.0:
 		_reverse_timer -= dt
@@ -393,7 +413,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 		move_and_slide()
 		return
-	elif (_blocked or _pinned_on_wall()) and moved_mps < STUCK_SPEED_MPS and not (boxing and dist < 3.0) and not (sees_player and (pl_on_foot or pl_stopped_car) and player_dist < 12.0) and not (tactical_role == TacticalRole.BLOCKER and dist < 8.0):
+	elif (_blocked or _pinned_on_wall()) and moved_slow and not (boxing and dist < 3.0) and not (sees_player and (pl_on_foot or pl_stopped_car) and player_dist_sq < 12.0 * 12.0) and not (tactical_role == TacticalRole.BLOCKER and dist < 8.0):
 		_stuck_timer += dt
 		if _stuck_timer >= STUCK_TRIGGER_SEC:
 			_stuck_timer = 0.0
@@ -403,13 +423,13 @@ func _physics_process(delta: float) -> void:
 		_stuck_timer = maxf(0.0, _stuck_timer - dt * 1.5)
 
 	# Blocker role: park sideways across the lane once on station ahead of the player
-	if not boxing and sees_player and tactical_role == TacticalRole.BLOCKER and dist < 7.5 and player_dist > 16.0:
+	if not boxing and sees_player and not pl_on_foot and tactical_role == TacticalRole.BLOCKER and dist < 7.5 and player_dist_sq > 16.0 * 16.0:
 		_speed = move_toward(_speed, 0.0, 26.0 * dt)
 		var to_pl := pawn.global_position - global_position
 		to_pl.y = 0.0
 		if to_pl.length_squared() > 0.1:
 			var broadside_yaw := atan2(to_pl.x, to_pl.z) + PI * 0.5
-			rotation.y = lerp_angle(rotation.y, broadside_yaw, minf(1.0, 3.2 * dt))
+			_turn_toward(broadside_yaw, dt, 3.2)
 		var bfwd := global_transform.basis.z
 		velocity.x = bfwd.x * _speed
 		velocity.z = bfwd.z * _speed
@@ -417,6 +437,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	var player_dist := sqrt(player_dist_sq)
 	var desired_spd: float = _base_desired_speed(pawn, player_dist, pl_on_foot, target_vel)
 	if order_spd >= 0.0:
 		desired_spd = order_spd
@@ -424,21 +445,25 @@ func _physics_process(delta: float) -> void:
 		# Unseen, the player's real position must not matter: go by the search point alone.
 		desired_spd = PoliceManeuvers.search_speed(_base_desired_speed(pawn, 20.0, pl_on_foot, target_vel), dist, pursuit_module._lost_t)
 
-	# Corner-speed braking so cruisers take 90-degree city-grid turns cleanly
+	# Brake before entering follow range, even when the target is moving slowly.
+	if sees_player and not pl_on_foot and tactical_role == TacticalRole.CHASER and not boxing and not pit_ok:
+		var gap := 4.5 if pl_stopped_car else PoliceManeuvers.FOLLOW_GAP_M
+		var room := maxf(player_dist - gap, 0.0)
+		var approach_cap := sqrt(target_vel.length_squared() + 2.0 * BRAKE_DECEL * 0.8 * room)
+		desired_spd = minf(desired_spd, approach_cap)
+
+	# Slow down enough to turn inside the target distance instead of orbiting it.
 	if dist > (0.8 if boxing else 2.0) and not _box_held:
 		var raw_yaw := atan2(to_t.x, to_t.z)
-		var angle_err := absf(angle_difference(rotation.y, raw_yaw))
-		if angle_err > 0.55:
-			var corner_factor := clampf(1.0 - (angle_err - 0.55) * 0.55, 0.35, 1.0)
-			desired_spd = minf(desired_spd, maxf(12.0, desired_spd * corner_factor))
+		desired_spd = _corner_speed(desired_spd, global_basis.z.dot(to_t / dist))
 		# Lining up on a box slot, the other cruisers are neighbours, not obstacles.
 		var yaw_target := raw_yaw + _avoid_steer * (0.2 if boxing and dist < 10.0 else 0.92)
-		var turn_rate := 5.6 if _speed < 18.0 else 4.6
-		rotation.y = lerp_angle(rotation.y, yaw_target, minf(1.0, turn_rate * dt))
+		_turn_toward(yaw_target, dt, 5.6 if _speed < 18.0 else 4.6)
 
 	if _blocked and dist > 12.0:
 		desired_spd = minf(desired_spd, 11.0)
-	var accel: float = 15.0 if desired_spd > _speed else 20.0
+	desired_spd = _limited_pursuit_speed(desired_spd, sees_player and pl_on_foot, player_dist)
+	var accel: float = 15.0 if desired_spd > _speed else BRAKE_DECEL
 	_speed = move_toward(_speed, desired_spd, accel * dt)
 
 	var fwd := global_transform.basis.z
@@ -447,19 +472,27 @@ func _physics_process(delta: float) -> void:
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * dt
 	move_and_slide()
 
-## Speed wanted before corner / blocked caps. Every role slows down next to the player:
-## to 0 by a player on foot, to a stop beside a stopped car, otherwise just under its speed.
+## Speed wanted before corner, obstacle and safety caps.
 func _base_desired_speed(pawn: Node3D, player_dist: float, pl_on_foot: bool, target_vel: Vector3) -> float:
-	if pl_on_foot and player_dist < 11.0:
-		return 0.0
+	if pl_on_foot:
+		return pursuit_speed
 	if player_dist < 10.0:
-		if not pl_on_foot and target_vel.length() < 3.0:
+		if target_vel.length_squared() < 9.0:
 			return clampf((player_dist - 4.5) * 1.1, 0.0, 5.0)
 		return maxf(target_vel.length() * 0.92, 5.0)
 	var rubber: float = 1.06 if player_dist > 90.0 else (1.02 if tactical_role != TacticalRole.CHASER else 0.97)
-	return maxf(pursuit_speed, _pawn_max_speed(pawn) * rubber) if not pl_on_foot else pursuit_speed
+	return maxf(pursuit_speed, _pawn_max_speed(pawn) * rubber)
 
-func _update_avoidance(dt: float, dist: float) -> void:
+## Cap direct chase and close orders alike. On foot, reserve room for the nose
+## and use gentler planned deceleration than the brakes can deliver.
+func _limited_pursuit_speed(desired_spd: float, sees_player_on_foot: bool, player_dist: float) -> float:
+	var cap := pursuit_speed + PURSUIT_SPEED_HEADROOM
+	if sees_player_on_foot:
+		var braking_room := maxf(player_dist - FOOT_STOP_CLEARANCE, 0.0)
+		cap = minf(cap, sqrt(2.0 * FOOT_BRAKE_DECEL * braking_room))
+	return minf(desired_spd, cap)
+
+func _update_avoidance(dt: float, dist: float, box_approach := Vector3.ZERO) -> void:
 	_avoid_accum += dt
 	var interval: float = AVOID_INTERVAL
 	if dist > 45.0 and SettingsManager.get_effective_quality() == "low":
@@ -495,7 +528,13 @@ func _update_avoidance(dt: float, dist: float) -> void:
 		steer -= 0.35
 	if hit_f:
 		if absf(steer) < 0.15:
-			steer = 1.0 if fmod(_strobe_t, 2.0) < 1.0 else -1.0
+			# Equal openings: pass a teammate on the side of our assigned approach.
+			# Otherwise keep the escape side until a ray favours the other.
+			var side := global_basis.x.dot(box_approach)
+			if absf(side) > 0.5 and _ray.get_collider() is PoliceCruiserAgent:
+				steer = signf(side)
+			else:
+				steer = -1.0 if _avoid_steer < 0.0 else 1.0
 		else:
 			steer = signf(steer) * 1.0
 	_avoid_steer = clampf(steer, -1.0, 1.0)
@@ -522,12 +561,25 @@ static func _is_player_vehicle(obj: Object) -> bool:
 	if node == null:
 		return false
 	var pawn: Node3D = GameSession.active_pawn
-	if is_instance_valid(pawn) and (node == pawn or pawn.is_ancestor_of(node)):
-		return true
 	var pl := GameSession.player as PlayerController
+	if is_instance_valid(pawn) and pawn != pl and (node == pawn or pawn.is_ancestor_of(node)):
+		return true
 	if pl != null and pl.is_in_vehicle and is_instance_valid(pl.current_vehicle):
 		return node == pl.current_vehicle or pl.current_vehicle.is_ancestor_of(node)
 	return false
+
+func _corner_speed(desired: float, alignment: float) -> float:
+	var forward := clampf(alignment, 0.0, 1.0)
+	return lerpf(minf(3.0, desired), desired, forward * forward)
+
+
+## Keep the response to small corrections but bound a reversal at every AI update rate.
+func _turn_toward(target_yaw: float, dt: float, response: float) -> void:
+	var limit := lerpf(2.1, 0.85, clampf(absf(_speed) / 26.0, 0.0, 1.0))
+	var correction := angle_difference(rotation.y, target_yaw) * minf(1.0, response * dt)
+	var budget := limit * minf(dt, 0.25)
+	rotation.y += clampf(correction, -budget, budget)
+
 
 ## Far away (LOD 1): no collision, glide toward the target over the terrain at 5-10 Hz.
 func _step_far(delta: float) -> void:
@@ -541,12 +593,17 @@ func _step_far(delta: float) -> void:
 	to_t.y = 0.0
 	var dist: float = to_t.length()
 	if dist <= 1.0:
+		_speed = 0.0
 		return
 	var dir: Vector3 = to_t / dist
-	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, 5.2 * dt))
-	var step: float = minf(dist, pursuit_speed * dt)
-	var nx: float = global_position.x + dir.x * step
-	var nz: float = global_position.z + dir.z * step
+	_turn_toward(atan2(dir.x, dir.z), dt, 5.2)
+	var forward := global_basis.z
+	var desired := _corner_speed(pursuit_speed, forward.dot(dir))
+	var tick := minf(dt, 0.25)
+	_speed = move_toward(maxf(_speed, 0.0), desired, (15.0 if desired > _speed else BRAKE_DECEL) * tick)
+	var step := minf(dist, _speed * tick)
+	var nx := global_position.x + forward.x * step
+	var nz := global_position.z + forward.z * step
 	global_position = Vector3(nx, WorldRegistry.get_terrain_height(nx, nz) + 0.4, nz)
 
 func _step_lightbar(dt: float) -> void:

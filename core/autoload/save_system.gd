@@ -8,8 +8,12 @@ const MAX_SLOTS := 3
 const AUTOSAVE_INTERVAL := 30.0
 const SCHEMA_VERSION: int = 3
 const VALID_WEATHERS: Array[String] = ["clear", "overcast", "sunset_haze", "rain"]
+const MODE_FREE_ROAM := "free_roam"
+const MODE_STORY := "story"
 
 var active_slot: int = 1
+var active_mode: String = MODE_FREE_ROAM
+var _mode_slots: Dictionary = {MODE_FREE_ROAM: 1, MODE_STORY: 1}
 ## Overridable only by headless audits (tests/systems_audit.gd) to isolate real saves.
 var save_dir: String = SAVE_DIR
 var _autosave_t: float = 0.0
@@ -30,11 +34,40 @@ func _ready() -> void:
 	if err != OK:
 		push_warning("SaveSystem: failed to create save_dir %s (err %d)" % [save_dir, err])
 
-func _slot_path(slot: int) -> String:
-	return "%s/slot_%d.json" % [save_dir, clampi(slot, 1, MAX_SLOTS)]
+func set_mode(mode: String) -> void:
+	var target := MODE_STORY if mode == MODE_STORY else MODE_FREE_ROAM
+	if target == active_mode:
+		return
+	_mode_slots[active_mode] = active_slot
+	active_mode = target
+	active_slot = clampi(int(_mode_slots.get(active_mode, 1)), 1, MAX_SLOTS)
+	_slot_bound = false
+	_cleared = false
+
+func is_story_mode() -> bool:
+	return active_mode == MODE_STORY
+
+func _slot_path(slot: int, mode: String = active_mode) -> String:
+	var clamped := clampi(slot, 1, MAX_SLOTS)
+	if mode == MODE_STORY:
+		return "%s/story_slot_%d.json" % [save_dir, clamped]
+	return "%s/slot_%d.json" % [save_dir, clamped]
+
+func _checkpoint_path(slot: int) -> String:
+	return "%s/story_checkpoint_%d.json" % [save_dir, clampi(slot, 1, MAX_SLOTS)]
 
 func has_save(slot: int) -> bool:
 	return FileAccess.file_exists(_slot_path(slot))
+
+func has_story_checkpoint(slot: int = active_slot) -> bool:
+	return FileAccess.file_exists(_checkpoint_path(slot))
+
+func clear_story_checkpoint(slot: int = active_slot) -> void:
+	var path := _checkpoint_path(slot)
+	if FileAccess.file_exists(path):
+		var err: Error = DirAccess.remove_absolute(path)
+		if err != OK:
+			push_warning("SaveSystem: failed to remove story checkpoint %s (err %d)" % [path, err])
 
 ## The slot saved most recently, or 0 when there is no save.
 func latest_slot() -> int:
@@ -96,6 +129,8 @@ static func _is_usable(parsed: Variant) -> bool:
 	if not (parsed is Dictionary):
 		return false
 	var d := parsed as Dictionary
+	if d.get("mode", MODE_FREE_ROAM) not in [MODE_FREE_ROAM, MODE_STORY]:
+		return false
 	var player: Variant = d.get("player", {})
 	if not (player is Dictionary) or not (d.get("modules", {}) is Dictionary) \
 			or not (d.get("profile", {}) is Dictionary):
@@ -136,6 +171,8 @@ func _migrate_to_current(data: Dictionary) -> Dictionary:
 			out["district"] = "Downtown Financial Core"
 		ver = 3
 		out["version"] = SCHEMA_VERSION
+	if not out.has("mode") or str(out.get("mode", "")) not in [MODE_FREE_ROAM, MODE_STORY]:
+		out["mode"] = MODE_FREE_ROAM
 	out["version"] = SCHEMA_VERSION
 	return out
 
@@ -168,10 +205,12 @@ func save_slot(slot: int = active_slot) -> bool:
 	return true
 
 func _write_slot(slot: int, payload: Dictionary) -> bool:
+	return _write_json_atomic(_slot_path(slot), payload)
+
+func _write_json_atomic(final_path: String, payload: Dictionary) -> bool:
 	var mk_err: Error = DirAccess.make_dir_recursive_absolute(save_dir)
 	if mk_err != OK:
 		push_warning("SaveSystem: failed to create save_dir %s (err %d)" % [save_dir, mk_err])
-	var final_path: String = _slot_path(slot)
 	var tmp_path: String = final_path + ".tmp"
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
@@ -181,14 +220,50 @@ func _write_slot(slot: int, payload: Dictionary) -> bool:
 		return false
 	f.flush()
 	f.close()
-	var err: Error = DirAccess.rename_absolute(tmp_path, final_path)
-	if err != OK:
-		if FileAccess.file_exists(final_path):
-			var rm_err: Error = DirAccess.remove_absolute(final_path)
-			if rm_err != OK:
-				push_warning("SaveSystem: failed to remove old save %s (err %d)" % [final_path, rm_err])
-		err = DirAccess.rename_absolute(tmp_path, final_path)
-	return err == OK
+	# If replacement fails, keep the existing save intact.
+	return DirAccess.rename_absolute(tmp_path, final_path) == OK
+
+## Saves an isolated Story checkpoint without overwriting story_slot_N.json or Free Roam slots.
+func save_story_checkpoint(checkpoint_id: String, story_state: Dictionary = {}, slot: int = active_slot) -> bool:
+	if not GameSession.started or not is_story_mode():
+		return false
+	var payload := _build_payload()
+	payload["checkpoint_id"] = checkpoint_id
+	payload["story_state"] = story_state.duplicate(true)
+	return _write_json_atomic(_checkpoint_path(slot), payload)
+
+## Loads an isolated Story checkpoint, applies its world/player payload, and returns
+## { "checkpoint_id": String, "story_state": Dictionary } (or {} on failure).
+func load_story_checkpoint(slot: int = active_slot) -> Dictionary:
+	var clamped := clampi(slot, 1, MAX_SLOTS)
+	var path := _checkpoint_path(clamped)
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if not _is_usable(parsed):
+		return {}
+	var migrated := _migrate_to_current(parsed as Dictionary)
+	if str(migrated.get("mode", MODE_FREE_ROAM)) != MODE_STORY:
+		return {}
+	if active_mode != MODE_STORY:
+		set_mode(MODE_STORY)
+	active_slot = clamped
+	_slot_bound = true
+	_cleared = false
+	demo_active = false
+	var police := GameSession.get_module("police")
+	if police != null:
+		police.call("clear_wanted")
+	_apply_payload(migrated)
+	var st: Variant = migrated.get("story_state", {})
+	return {
+		"checkpoint_id": str(migrated.get("checkpoint_id", "")),
+		"story_state": (st as Dictionary).duplicate(true) if st is Dictionary else {},
+	}
 
 func _economy() -> Node:
 	return get_tree().get_first_node_in_group(&"player_economy")
@@ -217,6 +292,7 @@ func _build_payload() -> Dictionary:
 	var econ := _economy()
 	return {
 		"version": SCHEMA_VERSION,
+		"mode": active_mode,
 		"saved_at": Time.get_unix_time_from_system(),
 		"player": player_state,
 		"time_hours": GameSession.time_hours,
@@ -242,6 +318,9 @@ func load_slot(slot: int = active_slot) -> bool:
 	f.close()
 	if not _is_usable(parsed):
 		return false
+	var migrated := _migrate_to_current(parsed as Dictionary)
+	if str(migrated.get("mode", MODE_FREE_ROAM)) != active_mode:
+		return false
 	# Only now: a failed load must not point autosave at a save it could not read.
 	active_slot = from_slot
 	_slot_bound = true
@@ -253,7 +332,7 @@ func load_slot(slot: int = active_slot) -> bool:
 	if police != null:
 		police.call("clear_wanted")
 
-	_apply_payload(_migrate_to_current(parsed as Dictionary))
+	_apply_payload(migrated)
 	return true
 
 func _apply_payload(d: Dictionary) -> void:
@@ -313,6 +392,11 @@ func _apply_payload(d: Dictionary) -> void:
 			var mnode: Node = GameSession.get_module(str(mid))
 			if is_instance_valid(mnode) and mnode.has_method("deserialize_state"):
 				mnode.call("deserialize_state", (mdata as Dictionary)[mid])
+
+	# A pre-conversation save must not inherit the previous slot's relationships.
+	var voice_memory := GameSession.get_module("voice_npc")
+	if is_instance_valid(voice_memory) and voice_memory.has_method("deserialize_state") and not (mdata is Dictionary and (mdata as Dictionary).has("voice_npc")):
+		voice_memory.call("deserialize_state", {})
 
 	# Saves from before the edge of the world: never been, whatever the game on screen had.
 	var edge := GameSession.get_module("edge") as EdgeModule
@@ -399,6 +483,8 @@ func delete_slot(slot: int) -> void:
 			push_warning("SaveSystem: failed to delete slot %d (err %d)" % [slot, err])
 		elif clampi(slot, 1, MAX_SLOTS) == active_slot:
 			_cleared = true
+	if active_mode == MODE_STORY:
+		clear_story_checkpoint(slot)
 
 func _process(delta: float) -> void:
 	if not GameSession.started or GameSession.paused:

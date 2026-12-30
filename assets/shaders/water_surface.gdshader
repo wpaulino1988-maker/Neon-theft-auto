@@ -66,11 +66,9 @@ float caustic_pattern(vec2 uv, float t) {
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	water_world = wp;
 	// Dampen swell inside the sheltered inland river corridor (x ~ -290, |z| < 780)
 	float in_river = (1.0 - smoothstep(45.0, 110.0, abs(wp.x + 290.0))) * (1.0 - smoothstep(680.0, 820.0, abs(wp.z)));
 	v_in_river = in_river;
-	v_cam_dist = length((VIEW_MATRIX * vec4(wp, 1.0)).xyz);
 	float amp = wave_amp * mix(1.0, 0.04, in_river);
 	if (edge_radius > 0.0 && edge_taper_m > 0.0) {
 		float r_edge = length(wp.xz);
@@ -91,22 +89,30 @@ void vertex() {
 	VERTEX.x += (cos(ph1) * 0.35) * amp * chop;
 	VERTEX.z += (cos(ph2) * 0.30) * amp * chop;
 	VERTEX.y += h;
+
+	// Store displaced world position for accurate vertical water column depth
+	water_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_cam_dist = length((VIEW_MATRIX * vec4(water_world, 1.0)).xyz);
+
 	float raw_crest = clamp((h / max(amp, 0.001)) * 0.5 + 0.5, 0.0, 1.0);
 	wave_crest = mix(raw_crest, 0.5, in_river);
 }
 
 void fragment() {
-	if (edge_radius > 0.0 && dot(water_world.xz, water_world.xz) > (edge_radius - 60.0) * (edge_radius - 60.0)) {
-		discard;
-	}
-	float t = TIME * wave_speed;
 	vec2 p = water_world.xz;
-	float night_f = clamp(world_night, 0.0, 1.0);
-
-	// Screen-space footprint & grazing angle damping (computed outside branches for derivative safety)
+	// Screen-space footprint computed BEFORE any discard or branch (D3D12/Vulkan derivative safety)
 	vec2 fw_p = fwidth(p);
 	float px_foot = max(fw_p.x, fw_p.y);
-	float view_up = clamp(dot(normalize(VIEW_MATRIX[1].xyz), VIEW), 0.0, 1.0);
+
+	if (edge_radius > 0.0 && dot(p, p) > (edge_radius - 60.0) * (edge_radius - 60.0)) {
+		discard;
+	}
+
+	float t = TIME * wave_speed;
+	float night_f = clamp(world_night, 0.0, 1.0);
+
+	// Use abs() so grazing/wave damping stays valid when viewing the surface from underwater (!FRONT_FACING)
+	float view_up = clamp(abs(dot(normalize(VIEW_MATRIX[1].xyz), VIEW)), 0.0, 1.0);
 	float graze_damp = smoothstep(0.03, 0.36, view_up);
 
 	// Smooth octave fade: crisp near chop, silky horizon with zero shimmer/moire
@@ -117,19 +123,25 @@ void fragment() {
 	float river_lo = mix(1.0, 0.24, v_in_river);
 	float river_mid = mix(1.0, 0.09, v_in_river);
 
-	// Reconstruct true water depth from scene depth buffer (Mip 0 nearest: crisp & cheap)
+	// Reconstruct true world-space background position from scene depth buffer (Mip 0 nearest)
 	float raw_depth = textureLod(depth_tex, SCREEN_UV, 0.0).r;
-	vec3 ndc_bg = vec3(SCREEN_UV * 2.0 - 1.0, raw_depth);
-	vec4 view_bg = INV_PROJECTION_MATRIX * vec4(ndc_bg, 1.0);
-	view_bg.xyz /= max(view_bg.w, 0.0001);
+	vec4 view_bg = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_depth, 1.0);
+	view_bg.xyz /= max(abs(view_bg.w), 0.0001);
+	vec3 bg_world = (INV_VIEW_MATRIX * vec4(view_bg.xyz, 1.0)).xyz;
 	float bg_dist = -view_bg.z;
 	float surf_dist = -VERTEX.z;
-	float water_depth = max(0.0, bg_dist - surf_dist);
+	float ray_depth = max(0.0, bg_dist - surf_dist);
+	// True vertical water column depth prevents shoreline stretching/glare at grazing camera angles
+	float col_depth = max(0.0, water_world.y - bg_world.y);
+	// Snell-clamped optical path length (water IOR 1.333 => max refracted path <= ~1.55x vertical depth)
+	float optical_depth = min(ray_depth, col_depth * 1.55);
+
 	// Suppress artificial beach/shoreline foam and depth fade where the ocean meets WaterCurtain (r = 2,340 m).
 	float edge_sea = 0.0;
 	if (edge_radius > 0.0) {
-		edge_sea = smoothstep(edge_radius - 108.0, edge_radius - 68.0, length(water_world.xz));
-		water_depth = max(water_depth, mix(0.0, 28.0, edge_sea));
+		edge_sea = smoothstep(edge_radius - 108.0, edge_radius - 68.0, length(p));
+		col_depth = max(col_depth, mix(0.0, 28.0, edge_sea));
+		optical_depth = max(optical_depth, mix(0.0, 28.0, edge_sea));
 	}
 
 	// Wave normals & height from pre-baked choppy FFT slopes (R,G: slope/3.2*0.5+0.5, B: height)
@@ -166,7 +178,7 @@ void fragment() {
 		vec3 g1 = vnoise_grad(p1);
 		slope = g1.yz * (0.085 * fade_lo * river_lo);
 		fn_fallback = g1.x;
-		if ((fade_mid * river_mid) > 0.008 || water_depth < foam_depth * 1.35) {
+		if ((fade_mid * river_mid) > 0.008 || col_depth < foam_depth * 1.35) {
 			const float CS2 = 0.7986;
 			const float SN2 = 0.6018;
 			vec2 p2 = rot2(p * 0.19, CS2, SN2) + vec2(-t * 0.22, t * 0.17) + (g1.x - 0.5) * mix(0.45, 0.75, v_in_river);
@@ -185,115 +197,154 @@ void fragment() {
 	}
 
 	vec3 n_world = normalize(vec3(-slope.x, 1.0, -slope.y));
-	vec3 view_n = normalize(mat3(VIEW_MATRIX) * n_world);
+	vec3 n_surf = FRONT_FACING ? n_world : -n_world;
+	vec3 view_n = normalize(mat3(VIEW_MATRIX) * n_surf);
 	NORMAL = view_n;
 
-	// Shoreline-safe UV refraction (skip second depth lookup in deep/distant water)
-	float refract_fade = smoothstep(0.0, 0.75, water_depth);
-	vec2 refr_uv = SCREEN_UV;
-	if (refract_fade > 0.01 && water_depth < 5.5 && v_cam_dist < 90.0) {
-		vec2 refr_off = n_world.xz * 0.008 * refract_fade;
-		vec2 cand_uv = clamp(SCREEN_UV + refr_off, vec2(0.002), vec2(0.998));
-		float raw_refr_depth = textureLod(depth_tex, cand_uv, 0.0).r;
-		vec4 view_refr = INV_PROJECTION_MATRIX * vec4(cand_uv * 2.0 - 1.0, raw_refr_depth, 1.0);
-		view_refr.xyz /= max(view_refr.w, 0.0001);
-		if (-view_refr.z >= surf_dist && abs(-view_refr.z - bg_dist) < 1.2) {
-			refr_uv = cand_uv;
-		}
-	}
-	vec3 bed_col = textureLod(screen_tex, refr_uv, 0.0).rgb;
-
-	// Dancing shallow seabed caustics (< 4.6 m, < 95 m; bright by day, soft at night)
-	float caust_mask = (1.0 - smoothstep(0.25, 4.6, water_depth))
-		* smoothstep(0.0, 0.35, water_depth)
-		* (1.0 - smoothstep(55.0, 95.0, v_cam_dist))
-		* (1.0 - edge_sea);
-	if (caust_mask > 0.005) {
-		float caust = 0.0;
-		if (has_foam_tex) {
-			float c_lod = clamp(log2(max(px_foot * 48.0, 1.0)), 0.0, 3.5);
-			float c1 = textureLod(foam_tex, p * 0.085 + vec2(t * 0.032, t * 0.021), c_lod).a;
-			float c2 = textureLod(foam_tex, rot2(p * 0.125, 0.7986, 0.6018) + vec2(-t * 0.026, t * 0.034), c_lod).a;
-			caust = (max(c1, c2) * 0.55 + (c1 * c2) * 1.15);
-		} else {
-			caust = caustic_pattern(p * 0.38, t * 0.9) + caustic_pattern(p * 0.62 + vec2(3.7, -2.1), t * 1.2) * 0.6;
-		}
-		bed_col += vec3(0.18, 0.36, 0.34) * caust * mix(0.65, 0.12, night_f) * caust_mask;
-	}
-
-	// Beer-Lambert per-channel absorption: vibrant Miami turquoise shallows -> deep Atlantic sapphire
-	vec3 trans = exp(-water_depth * absorption_density * vec3(1.55, 0.62, 0.38));
-	float depth_mix = smoothstep(0.12, 1.0, 1.0 - trans.g);
-	vec3 coastal_shallow = mix(shallow_color, vec3(0.025, 0.24, 0.255), 0.52);
-	coastal_shallow = mix(coastal_shallow, vec3(0.045, 0.19, 0.25), night_f * 0.25);
-	vec3 coastal_deep = deep_color * vec3(1.10, 1.28, 1.52) + vec3(0.002, 0.010, 0.026);
-	vec3 water_tint = mix(coastal_shallow, coastal_deep, depth_mix);
-
-	// Emerald subsurface glow along backlit/steep wave crests (pow-free, muted at night)
 	float ndotv = clamp(dot(view_n, VIEW), 0.0, 1.0);
 	float omv = 1.0 - ndotv;
 	float omv2 = omv * omv;
-	float fresnel = 0.02 + 0.98 * (omv2 * omv2);
-	float crest_drive = mix(wave_crest, wave_h, 0.58);
-	float wc = clamp(crest_drive, 0.0, 1.0);
-	float wc2 = wc * wc;
-	float sss_angle = mix(0.45, 1.25, omv2);
-	float sss = (wc2 * wc) * (1.0 - depth_mix * 0.50) * sss_angle * 0.36 * river_lo * mix(1.0, 0.25, night_f);
-	water_tint += sss_color * sss;
+	float fresnel = 0.02 + 0.98 * (omv2 * omv2 * omv);
 
-	vec3 body_col = bed_col * trans + water_tint * (1.0 - trans * 0.90);
-	// Subtle night readability lift so moon/city reflections never drop into pitch-black soup
-	body_col = mix(body_col, body_col * 1.15 + vec3(0.008, 0.024, 0.042), night_f * 0.65);
+	vec3 coastal_shallow = mix(shallow_color, vec3(0.025, 0.24, 0.255), 0.52);
+	coastal_shallow = mix(coastal_shallow, vec3(0.045, 0.19, 0.25), night_f * 0.25);
+	vec3 coastal_deep = deep_color * vec3(1.10, 1.28, 1.52) + vec3(0.002, 0.010, 0.026);
 
-	// Organic lacy shoreline swash, broken surf bands, and choppy open-ocean whitecaps
-	float foam = 0.0;
-	bool need_foam = (water_depth < foam_depth * 1.45)
-		|| (v_cam_dist < 620.0 && v_in_river < 0.92 && crest_drive > 0.62);
-	if (need_foam) {
-		float foam_web = fn_fallback;
-		float foam_fbm = fn_fallback;
-		float foam_patch = 0.55;
-		if (has_foam_tex) {
-			float foam_lod = clamp(log2(max(px_foot * 32.0, 1.0)), 0.0, 4.0);
-			vec3 fa = textureLod(foam_tex, p * 0.11 + vec2(t * 0.018, -t * 0.012), foam_lod).rgb;
-			vec3 fb = textureLod(foam_tex, rot2(p * 0.21, 0.7986, 0.6018) + vec2(-t * 0.024, t * 0.016), foam_lod).rgb;
-			foam_web = mix(fa.r, fb.r, 0.45);
-			foam_fbm = mix(fa.g, fb.g, 0.45);
-			foam_patch = fa.b;
+	// Underwater backface: Snell's window (critical angle ~48.6 deg) + total internal reflection
+	if (!FRONT_FACING) {
+		float tir = 1.0 - smoothstep(0.50, 0.72, ndotv);
+		vec2 uw_uv = clamp(SCREEN_UV + n_world.xz * 0.018 * (1.0 - tir * 0.65), vec2(0.002), vec2(0.998));
+		vec3 above_col = textureLod(screen_tex, uw_uv, 0.0).rgb;
+		vec3 above_excess = max(above_col - vec3(1.0), vec3(0.0));
+		above_col = min(above_col, vec3(1.0)) + above_excess / (vec3(1.0) + above_excess * 1.2);
+		vec3 uw_tint = mix(coastal_shallow * 0.55, coastal_deep * 0.95, tir);
+		uw_tint = mix(uw_tint, uw_tint * 1.15 + vec3(0.006, 0.018, 0.032), night_f * 0.6);
+		ALBEDO = uw_tint * tir;
+		EMISSION = above_col * mix(vec3(0.76, 0.94, 0.96), vec3(0.55, 0.72, 0.85), night_f) * (1.0 - tir) * 0.85;
+		ROUGHNESS = mix(0.07, 0.18, tir);
+		METALLIC = 0.0;
+		SPECULAR = 0.25;
+		ALPHA = mix(0.42, 0.88, tir);
+	} else {
+		// Shoreline-safe UV refraction (skip second depth lookup in deep/distant water)
+		float refract_fade = smoothstep(0.0, 0.65, col_depth);
+		vec2 refr_uv = SCREEN_UV;
+		vec3 refr_bg_world = bg_world;
+		if (refract_fade > 0.01 && col_depth < 5.2 && v_cam_dist < 85.0) {
+			vec2 refr_off = n_world.xz * 0.009 * refract_fade;
+			vec2 cand_uv = clamp(SCREEN_UV + refr_off, vec2(0.002), vec2(0.998));
+			float raw_refr_depth = textureLod(depth_tex, cand_uv, 0.0).r;
+			vec4 view_refr = INV_PROJECTION_MATRIX * vec4(cand_uv * 2.0 - 1.0, raw_refr_depth, 1.0);
+			view_refr.xyz /= max(abs(view_refr.w), 0.0001);
+			if (-view_refr.z >= surf_dist && abs(-view_refr.z - bg_dist) < 1.2) {
+				refr_uv = cand_uv;
+				refr_bg_world = (INV_VIEW_MATRIX * vec4(view_refr.xyz, 1.0)).xyz;
+			}
 		}
-		float edge_foam = (1.0 - smoothstep(0.0, 0.42, water_depth))
-			* smoothstep(0.18, 0.68, foam_web * 0.65 + foam_fbm * 0.55)
-			* mix(1.0, 0.45, v_in_river)
+		vec3 bed_col = textureLod(screen_tex, refr_uv, 0.0).rgb;
+
+		// Dancing seabed caustics projected onto true 3D seabed position (derivative-safe explicit LOD)
+		float caust_mask = (1.0 - smoothstep(0.30, 4.2, col_depth))
+			* smoothstep(0.05, 0.35, col_depth)
+			* (1.0 - smoothstep(50.0, 90.0, v_cam_dist))
 			* (1.0 - edge_sea);
-		float surf_wave = smoothstep(0.42, 0.90, sin(water_depth * 6.5 - t * 2.1 + foam_fbm * 3.6 + foam_patch * 1.4));
-		float surf_band = surf_wave
-			* (1.0 - smoothstep(0.18, foam_depth * 1.35, water_depth))
-			* smoothstep(0.04, 0.22, water_depth)
-			* smoothstep(0.22, 0.72, foam_web * 0.78 + foam_fbm * 0.35)
-			* mix(0.88, 0.20, v_in_river)
-			* (1.0 - edge_sea);
-		float whitecap = smoothstep(0.66, 0.88, crest_drive)
-			* smoothstep(0.32, 0.78, foam_web * 0.72 + foam_patch * 0.42)
-			* smoothstep(1.6, 5.5, water_depth)
-			* (1.0 - smoothstep(180.0, 620.0, v_cam_dist))
-			* 0.68
-			* (1.0 - v_in_river);
-		foam = clamp(max(edge_foam, max(surf_band, whitecap)), 0.0, 1.0);
+		if (caust_mask > 0.005) {
+			vec2 cp = refr_bg_world.xz;
+			float caust = 0.0;
+			if (has_foam_tex) {
+				float c_lod = clamp(log2(max(px_foot * 48.0, 1.0)), 0.0, 3.5);
+				float c1 = textureLod(foam_tex, cp * 0.085 + vec2(t * 0.032, t * 0.021), c_lod).a;
+				float c2 = textureLod(foam_tex, rot2(cp * 0.125, 0.7986, 0.6018) + vec2(-t * 0.026, t * 0.034), c_lod).a;
+				caust = (max(c1, c2) * 0.50 + (c1 * c2) * 1.05);
+			} else {
+				caust = caustic_pattern(cp * 0.38, t * 0.9) + caustic_pattern(cp * 0.62 + vec2(3.7, -2.1), t * 1.2) * 0.55;
+			}
+			// Energy-conserving multiplicative modulation prevents midday sand whiteout
+			float caust_mod = (caust - 0.22) * mix(0.55, 0.14, night_f) * caust_mask;
+			bed_col *= max(vec3(0.76), vec3(1.0) + vec3(0.72, 1.05, 1.02) * caust_mod);
+		}
+
+		// Wet submerged seabed darkening + soft daylight HDR shoulder (keeps shallow sand readable & bloom-free)
+		float wet_atten = mix(1.0, 0.68, smoothstep(0.0, 0.28, col_depth) * (1.0 - night_f * 0.65));
+		bed_col *= wet_atten;
+		vec3 bed_excess = max(bed_col - vec3(0.85), vec3(0.0));
+		bed_col = min(bed_col, vec3(0.85)) + bed_excess / (vec3(1.0) + bed_excess * 1.45);
+
+		// Beer-Lambert per-channel absorption: crystal-clear turquoise shallows -> deep Atlantic sapphire
+		vec3 trans = exp(-optical_depth * absorption_density * vec3(1.85, 0.68, 0.42));
+		float depth_mix = smoothstep(0.10, 0.98, 1.0 - trans.g);
+		vec3 water_tint = mix(coastal_shallow, coastal_deep, depth_mix);
+
+		// Emerald subsurface glow along backlit/steep offshore wave crests (muted at shoreline & night)
+		float crest_drive = mix(wave_crest, wave_h, 0.58);
+		float wc = clamp(crest_drive, 0.0, 1.0);
+		float wc2 = wc * wc;
+		float sss_angle = mix(0.45, 1.25, omv2);
+		float sss_depth_gate = smoothstep(0.45, 2.2, col_depth);
+		float sss = (wc2 * wc) * (1.0 - depth_mix * 0.48) * sss_angle * 0.34 * river_lo * sss_depth_gate * mix(1.0, 0.22, night_f);
+		water_tint += sss_color * sss;
+
+		// Subtle night readability lift so moon/city reflections never drop into pitch-black soup
+		vec3 night_lift = vec3(0.006, 0.020, 0.036) * (night_f * 0.65);
+		water_tint = mix(water_tint, water_tint * 1.15 + night_lift, night_f * 0.65);
+
+		// Organic lacy shoreline swash, broken surf bands, and choppy open-ocean whitecaps
+		float foam = 0.0;
+		bool need_foam = (col_depth < foam_depth * 1.45)
+			|| (v_cam_dist < 620.0 && v_in_river < 0.92 && crest_drive > 0.62);
+		if (need_foam) {
+			float foam_web = fn_fallback;
+			float foam_fbm = fn_fallback;
+			float foam_patch = 0.55;
+			if (has_foam_tex) {
+				float foam_lod = clamp(log2(max(px_foot * 32.0, 1.0)), 0.0, 4.0);
+				vec3 fa = textureLod(foam_tex, p * 0.11 + vec2(t * 0.018, -t * 0.012), foam_lod).rgb;
+				vec3 fb = textureLod(foam_tex, rot2(p * 0.21, 0.7986, 0.6018) + vec2(-t * 0.024, t * 0.016), foam_lod).rgb;
+				foam_web = mix(fa.r, fb.r, 0.45);
+				foam_fbm = mix(fa.g, fb.g, 0.45);
+				foam_patch = fa.b;
+			}
+			float edge_foam = (1.0 - smoothstep(0.0, 0.36, col_depth))
+				* smoothstep(0.24, 0.72, foam_web * 0.65 + foam_fbm * 0.55)
+				* mix(0.88, 0.42, v_in_river)
+				* (1.0 - edge_sea);
+			float surf_wave = smoothstep(0.46, 0.92, sin(col_depth * 6.5 - t * 2.1 + foam_fbm * 3.6 + foam_patch * 1.4));
+			float surf_band = surf_wave
+				* (1.0 - smoothstep(0.18, foam_depth * 1.25, col_depth))
+				* smoothstep(0.05, 0.22, col_depth)
+				* smoothstep(0.26, 0.74, foam_web * 0.78 + foam_fbm * 0.35)
+				* mix(0.78, 0.18, v_in_river)
+				* (1.0 - edge_sea);
+			float whitecap = smoothstep(0.66, 0.88, crest_drive)
+				* smoothstep(0.32, 0.78, foam_web * 0.72 + foam_patch * 0.42)
+				* smoothstep(1.6, 5.5, col_depth)
+				* (1.0 - smoothstep(180.0, 620.0, v_cam_dist))
+				* 0.68
+				* (1.0 - v_in_river);
+			foam = clamp(max(edge_foam, max(surf_band, whitecap)), 0.0, 0.92);
+		}
+
+		// Softened foam albedo stays crisp and detailed under 3.1 midday sun without blooming to solid white
+		vec3 eff_foam = mix(foam_color * vec3(0.66, 0.74, 0.78), foam_color * vec3(0.46, 0.56, 0.68), night_f * 0.55);
+
+		// Energy-conserving roughness broadening (0.045..0.26): crisp sparkles near, silky sun path far
+		float normal_fade = 1.0 - (fade_lo * 0.42 + fade_mid * 0.34 + fade_hi * 0.24);
+		float ocean_rough = mix(0.045, 0.26, clamp(normal_fade * 0.85 + (1.0 - graze_damp) * 0.42, 0.0, 1.0));
+		float river_rough = mix(0.080, 0.24, clamp(normal_fade * 0.55 + (1.0 - graze_damp) * 0.50 + 0.18, 0.0, 1.0));
+		float water_rough = mix(ocean_rough, river_rough, v_in_river);
+
+		// Strict radiometric separation:
+		// - Transmitted seabed light (already lit in screen_tex) passes through EMISSION once, attenuated by (1 - F) and (1 - foam).
+		// - Only water volume in-scattering and foam enter ALBEDO so nothing is ever double-lit by the midday sun.
+		float transmit_mask = (1.0 - fresnel) * (1.0 - foam);
+		vec3 transmitted = bed_col * trans * transmit_mask;
+		vec3 volume_scatter = water_tint * (1.0 - trans) * (1.0 - fresnel * 0.85);
+
+		ALBEDO = mix(volume_scatter, eff_foam, foam);
+		EMISSION = transmitted;
+		ROUGHNESS = mix(water_rough, 0.76, foam);
+		METALLIC = 0.0;
+		SPECULAR = mix(0.25, 0.08, foam);
+		ALPHA = clamp(max(max(smoothstep(0.0, 0.14, col_depth), foam * 0.88), edge_sea), 0.0, 1.0);
 	}
-
-	vec3 eff_foam = mix(foam_color, foam_color * vec3(0.68, 0.78, 0.90), night_f * 0.45);
-	vec3 final_col = mix(body_col, coastal_shallow * mix(0.95, 1.15, night_f), fresnel * 0.22);
-	final_col = mix(final_col, eff_foam, foam);
-
-	// Energy-conserving roughness broadening (0.045..0.28): crisp sparkles near, silky sun path far
-	float normal_fade = 1.0 - (fade_lo * 0.42 + fade_mid * 0.34 + fade_hi * 0.24);
-	float ocean_rough = mix(0.048, 0.27, clamp(normal_fade * 0.85 + (1.0 - graze_damp) * 0.42, 0.0, 1.0));
-	float river_rough = mix(0.085, 0.25, clamp(normal_fade * 0.55 + (1.0 - graze_damp) * 0.50 + 0.18, 0.0, 1.0));
-	float water_rough = mix(ocean_rough, river_rough, v_in_river);
-
-	ALBEDO = final_col;
-	ROUGHNESS = mix(water_rough, 0.68, foam);
-	METALLIC = mix(0.04, 0.0, foam);
-	SPECULAR = mix(0.55, 0.18, foam);
-	ALPHA = clamp(max(max(smoothstep(0.0, 0.16, water_depth), foam * 0.92), edge_sea), 0.0, 1.0);
 }

@@ -13,6 +13,11 @@ import argparse, csv, glob, json, os, shutil, sys
 
 import numpy as np
 
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mounted_backup import mounted_backup_path
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 RATE = 44100
 # Will's own vehicle recordings: they stay, whatever a list says.
@@ -278,7 +283,7 @@ def add_credits(old, new):
 
 
 def install(a):
-    to, note = game_audio(a.install), os.path.join(a.backup, "installed.json")
+    to, note = game_audio(a.install), os.path.join(a.backup, "installed.json") if a.dry_run else mounted_backup_path(os.path.join(a.backup, "installed.json"))
     seen = json.load(open(note)) if os.path.isfile(note) else {}
     names = ["CREDITS_recordings.md"]
     for d in FOLDERS:
@@ -298,8 +303,9 @@ def install(a):
         if name not in seen:  # only the first time: later runs would back up our own file
             seen[name] = os.path.isfile(old)
             if seen[name]:
-                os.makedirs(os.path.dirname(os.path.join(a.backup, name)), exist_ok=True)
-                shutil.copy2(old, os.path.join(a.backup, name))
+                backup_file = mounted_backup_path(os.path.join(a.backup, name))
+                os.makedirs(os.path.dirname(backup_file), exist_ok=True)
+                shutil.copy2(old, backup_file)
             os.makedirs(a.backup, exist_ok=True)
             json.dump(seen, open(note, "w"), indent=1)
         os.makedirs(os.path.dirname(old), exist_ok=True)
@@ -314,14 +320,14 @@ def install(a):
 
 
 def undo(a):
-    to, note = game_audio(a.undo), os.path.join(a.backup, "installed.json")
+    to, note = game_audio(a.undo), mounted_backup_path(os.path.join(a.backup, "installed.json"))
     if not os.path.isfile(note):
         raise SystemExit("no backup in " + a.backup)
     seen = json.load(open(note))
     for name, was_there in seen.items():
         old = os.path.join(to, name)
         if was_there:
-            shutil.copy2(os.path.join(a.backup, name), old)
+            shutil.copy2(mounted_backup_path(os.path.join(a.backup, name)), old)
         elif os.path.isfile(old):
             os.remove(old)
     os.replace(note, note + ".undone")
@@ -338,6 +344,10 @@ def main():
     a = p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
     if (a.install or a.undo) and not a.backup:
         p.error("--backup is needed")
+    if a.undo and a.dry_run:
+        p.error("--dry-run cannot be used with --undo")
+    if (a.install or a.undo) and not a.dry_run:
+        a.backup = mounted_backup_path(a.backup)
     if a.undo:
         undo(a)
     elif a.install:

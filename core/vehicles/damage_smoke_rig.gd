@@ -259,6 +259,8 @@ static func make_puff_mesh() -> QuadMesh:
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 	mat.distance_fade_min_distance = FADE_NEAR_M
 	mat.distance_fade_max_distance = FADE_FAR_M
+	mat.proximity_fade_enabled = true
+	mat.proximity_fade_distance = VehicleWheelVFX.PROXIMITY_FADE_M
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.material = mat

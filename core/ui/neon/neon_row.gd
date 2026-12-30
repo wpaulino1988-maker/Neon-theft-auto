@@ -4,13 +4,13 @@ extends PanelContainer
 
 var line := HBoxContainer.new()
 var _idle := NeonUi.box(NeonUi.ROW, Vector2(18, 6))
-var _lit := _warm()
+var _lit := _focused_box()
 
 
-static func _warm() -> StyleBoxFlat:
-	var sb := NeonUi.box(Color(NeonUi.SODIUM, 0.17), Vector2(18, 6))
+static func _focused_box() -> StyleBoxFlat:
+	var sb := NeonUi.box(Color(NeonUi.NEON, 0.19), Vector2(18, 6))
 	sb.border_width_left = 5
-	sb.border_color = Color(1.0, 0.80, 0.46)
+	sb.border_color = NeonUi.CYAN
 	return sb
 
 

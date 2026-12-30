@@ -4,8 +4,8 @@
 
 Needs Pillow and numpy (like make_badges.py) and Blender. The models are other artists' work, so they are never in the
 repo: this makes them again from the originals. Nothing in the game changes until all four bodies have come out right.
-Every file it replaces is first copied to --keep (default: a folder beside the game, ..._before_four_cars), once: a
-second run doesn't write over that copy. --check only looks whether the originals are there. Import twice afterwards.
+The default --keep folder is on mounted Google Drive. A second run preserves the first copy.
+--check only verifies that the originals are available. Import twice afterwards.
 """
 import json
 import os
@@ -13,6 +13,10 @@ import shutil
 import struct
 import subprocess
 import sys
+
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mounted_backup import mounted_backup_path
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -25,6 +29,7 @@ CARS = {
 }
 SPOKES = {"mercedes_maybach_2022": 43241}  # left in the body once its spokes are in the wheels
 NEAR = 0.01        # another Blender cuts a few triangles more or less
+
 
 
 def triangles(path):
@@ -47,7 +52,7 @@ def run(cmd, log):
 
 def save(dst, keep):
     """Copies a file of the game to the keep folder, unless one is there from before."""
-    old = os.path.join(keep, os.path.relpath(dst, ROOT))
+    old = mounted_backup_path(os.path.join(keep, os.path.relpath(dst, ROOT)))
     if os.path.exists(dst) and not os.path.exists(old):
         os.makedirs(os.path.dirname(old), exist_ok=True)
         shutil.copy2(dst, old)
@@ -70,6 +75,7 @@ def main(library, blender, keep, only_check):
             stop("%s should have %d triangles: this isn't the file the repair was made with" % (car, many))
     if only_check:
         return print("FOUR CARS: the originals are all here")
+    keep = mounted_backup_path(keep)
     work = tempfile.mkdtemp(prefix="four_cars_")
     tool = lambda name: os.path.join(ROOT, "tools", "blender", name)
     in_blender = [blender, "-b", "--factory-startup", "-P"] if blender else [sys.executable]
@@ -131,4 +137,4 @@ if __name__ == "__main__":
     opt = dict((x[2:].split("=", 1) + [""])[:2] for x in sys.argv[1:] if x.startswith("--"))
     if len(a) != 1:
         stop("say where the originals are")
-    main(a[0], opt.get("blender", ""), os.path.abspath(opt.get("keep", ROOT.rstrip("/\\") + "_before_four_cars")), "check" in opt)
+    main(a[0], opt.get("blender", ""), opt.get("keep", "G:/My Drive/Neon-theft-auto-backups/before-four-cars"), "check" in opt)

@@ -57,13 +57,13 @@ static func compute_chase_offset_and_arm(veh_fwd: Vector3, horiz_vel: Vector3,
 
 static func step_yaw_follow(yaw: float, yaw_vel: float, pitch: float,
 		veh_fwd: Vector3, horiz_vel: Vector3, horiz_speed_mps: float, fwd_speed: float,
-		orbit_idle_timer: float, stiffness: float, dt: float) -> Dictionary:
+		orbit_idle_timer: float, stiffness: float, dt: float, yaw_offset := 0.0) -> Dictionary:
 	if orbit_idle_timer > ORBIT_AUTO_FOLLOW_DELAY and fwd_speed > 2.0:
 		var follow_dir := veh_fwd
 		if horiz_speed_mps > 4.0 and horiz_vel.length_squared() > 0.0001:
 			var vel_blend := clampf((horiz_speed_mps - 4.0) / 28.0, 0.0, 1.0) * 0.55
 			follow_dir = veh_fwd.lerp(horiz_vel.normalized(), vel_blend).normalized()
-		var follow_yaw := atan2(-follow_dir.x, -follow_dir.z)
+		var follow_yaw := atan2(-follow_dir.x, -follow_dir.z) + yaw_offset
 		var yaw_err := wrapf(follow_yaw - yaw, -PI, PI)
 		var damping := 2.0 * sqrt(maxf(stiffness, 0.5)) * 1.15
 		var next_vel := yaw_vel + (yaw_err * stiffness - yaw_vel * damping) * dt

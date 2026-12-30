@@ -23,12 +23,15 @@ extends Node3D
 		if is_inside_tree():
 			rebuild()
 
+const Waterfront := preload("res://core/world/downtown_waterfront.gd")
 const BATCH_CELL_SIZE := 240.0
 const LOW_QUALITY_BATCH_CELL_SIZE := 384.0
 
 var _gen_root: Node3D
 var _sidewalks_root: Node3D
 var footpaths: Array[PackedVector3Array] = []
+## Limits ground queries only. The road inside this box is never itself a footpath.
+var n90_bounds := Rect2()
 ## XZ footprints of the procedural buildings placed by the last build (chunk-local).
 var building_rects: Array[Rect2] = []
 ## Street tree planters placed by the last build (chunk-local), for tests/street_tree_audit.
@@ -59,6 +62,10 @@ var _airfield_rects: Array[Rect2] = []
 var _arterials_applied: bool = false
 var _deferred_rebuild_queued: bool = false
 var _low_quality: bool = false
+var _downtown_gen_id: int = 0
+var _downtown_committed_gen: int = 0
+var _downtown_active: bool = false
+var _downtown_settled_cb: Callable = Callable()
 
 func _ready() -> void:
 	_low_quality = _check_low_quality()
@@ -86,6 +93,9 @@ func _ready() -> void:
 	else:
 		_collect_road_clearance_data()
 		rebuild()
+
+func _exit_tree() -> void:
+	DowntownSwitch.on_exit_tree(self)
 
 func _ensure_rebuilt_with_roads() -> void:
 	if not _deferred_rebuild_queued:
@@ -143,6 +153,25 @@ func _spawn_speed_shop(shop_id: String, local_pos: Vector3, yaw: float) -> void:
 
 func rebuild() -> void:
 	_low_quality = _check_low_quality()
+	if not _arterials_applied and _road_segments.is_empty():
+		_collect_road_clearance_data()
+	elif _airfield_rects.is_empty():
+		_populate_airfield_rects()
+
+	# Collect exclusion zones from any hand-placed child Hero Buildings or PoiMarkers
+	var exclusions: Array[Vector3] = []
+	for ch in get_children():
+		if ch == _gen_root:
+			continue
+		if ch is Node3D and (ch.has_method("is_hero_building") or ch.name.begins_with("Hero")):
+			exclusions.append((ch as Node3D).position)
+
+	# Pre-legacy Downtown preflight & atomic switch: chooses one path per generation
+	# and never tears down an existing working generation before a settled replacement is ready.
+	if DowntownSwitch.handle_rebuild(self, exclusions):
+		return
+	var deferred_downtown := (DowntownSwitch.last_status == &"deferred_unsettled")
+
 	if _gen_root != null and is_instance_valid(_gen_root):
 		_gen_root.queue_free()
 	_sidewalks_root = null
@@ -159,24 +188,12 @@ func rebuild() -> void:
 	_gen_root = Node3D.new()
 	_gen_root.name = "_GeneratedDistrict"
 	add_child(_gen_root)
-
-	if not _arterials_applied and _road_segments.is_empty():
-		_collect_road_clearance_data()
-	elif _airfield_rects.is_empty():
-		_populate_airfield_rects()
-
-	# Collect exclusion zones from any hand-placed child Hero Buildings or PoiMarkers
-	var exclusions: Array[Vector3] = []
-	for ch in get_children():
-		if ch == _gen_root:
-			continue
-		if ch is Node3D and (ch.has_method("is_hero_building") or ch.name.begins_with("Hero")):
-			exclusions.append((ch as Node3D).position)
 	_exclusions = exclusions
 
 	# 1) District cross-avenue roads + traffic lanes
 	paved.clear()
 	paved_lie.clear()
+	n90_bounds = Rect2()
 	_build_district_streets()
 
 	# 2) Procedural buildings via chunked BuildingArchitect
@@ -202,12 +219,52 @@ func rebuild() -> void:
 		DistrictServiceDressing.build(self)
 		TrashTruck.build(self)
 		DowntownBlockDresser.build(self)
+		if deferred_downtown:
+			DowntownSwitch.arm_settled_rebuild(self)
 
 	_commit_static_batches()
 
 	# 3) Stream knockable street props & dynamic kits based on player distance at runtime
 	if spawn_props and not Engine.is_editor_hint():
 		_update_prop_streaming()
+
+func _on_downtown_ground_settled(expected_gen_id: int) -> void:
+	DowntownSwitch.on_ground_settled(self, expected_gen_id)
+
+## Only the ground path enters generic sidewalk searches. Both sides stop at the
+## kerb. PedCrossing owns any transfer over the street.
+func _build_sugar_walk(generation: Node3D, approach: DowntownApproach = null, publish_trip: bool = true) -> bool:
+	if not Waterfront.active or district_id != "downtown" or not _arterials_applied:
+		return false
+	if not is_instance_valid(generation) or generation != _gen_root or generation.is_queued_for_deletion():
+		return false
+	if generation.has_node(^"N90Approach") or generation.has_node(^"SteelWalk"):
+		return false
+	var profile := DowntownWalk.layout(to_local(Waterfront.LANDING_NORTH), to_local(Waterfront.LANDING_SOUTH))
+	if profile.is_empty():
+		return false
+	var lower: PackedVector3Array = profile["ground"]
+	var upper: PackedVector3Array = profile["upper"]
+	if approach == null:
+		approach = DowntownApproach.plan(self, lower)
+	if approach == null or not approach.matches(self, lower):
+		push_warning("Downtown N90 approach unavailable. No waterfront paths registered.")
+		return false
+	if not DowntownWalk.build(self, lower, upper, publish_trip):
+		push_warning("Downtown waterfront site is not clear. No waterfront paths registered.")
+		return false
+	approach.attach(self)
+	for i in range(1, lower.size()):
+		footpaths.append(PackedVector3Array([to_global(lower[i-1]), to_global(lower[i])]))
+	return true
+
+
+func near_waterfront(pos: Vector3, margin: float = 0.0) -> bool:
+	if not Waterfront.active or district_id != "downtown":
+		return false
+	var xz := Vector2(pos.x, pos.z)
+	return Waterfront.TERRACE.grow(margin).has_point(xz) or (n90_bounds.has_area() and n90_bounds.grow(margin).has_point(xz))
+
 
 func _get_focus_pos() -> Variant:
 	if not Engine.is_editor_hint():
@@ -253,10 +310,17 @@ func _check_low_quality() -> bool:
 func _update_prop_streaming() -> void:
 	if _gen_root == null or not is_instance_valid(_gen_root):
 		return
-	var focus: Variant = _get_focus_pos()
-	if not (focus is Vector3):
+	# These two kits contain only permanent buildings. Loading the house
+	# inside 220 m causes a first-pass hitch even above its old mesh range.
+	var permanent := architectural_style in ["highlands", "airfield"]
+	if permanent and _props_loaded:
 		return
-	var dist_sq := global_position.distance_squared_to(focus as Vector3)
+	var dist_sq := 0.0
+	if not permanent:
+		var focus: Variant = _get_focus_pos()
+		if not (focus is Vector3):
+			return
+		dist_sq = global_position.distance_squared_to(focus as Vector3)
 	if not _props_loaded and dist_sq < 220.0 * 220.0:
 		_props_loaded = true
 		if not _props_built or _props_root == null or not is_instance_valid(_props_root):
@@ -392,7 +456,7 @@ func _is_clear_of_district_lanes(local_pos: Vector3, half_extent: float) -> bool
 	return DistrictRoadClearance.is_clear_of_district_lanes(self, local_pos, half_extent)
 
 func _is_on_dry_land(local_pos: Vector3, min_world_y: float) -> bool:
-	return _sample_world_terrain_y(global_position.x + local_pos.x, global_position.z + local_pos.z) >= min_world_y
+	return sample_world_terrain_y(global_position.x + local_pos.x, global_position.z + local_pos.z) >= min_world_y
 
 func _is_building_site_valid(local_pos: Vector3, w: float, d: float, min_world_y: float) -> bool:
 	return DistrictRoadClearance.is_building_site_valid(self, local_pos, w, d, min_world_y)
@@ -519,7 +583,7 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 		if blocked:
 			continue
 
-		pos.y = _sample_local_terrain_y(lx, lz)
+		pos.y = sample_local_terrain_y(lx, lz)
 		placed.append({"pos": pos, "r": half_extent})
 		placed_positions.append(pos)
 		building_rects.append(Rect2(pos.x - w * 0.5, pos.z - d * 0.5, w, d))
@@ -532,7 +596,8 @@ func _populate_urban_buildings(arch: BuildingArchitect, rng: RandomNumberGenerat
 func _build_airfield_features(arch: BuildingArchitect, rng: RandomNumberGenerator, exclusions: Array[Vector3] = []) -> void:
 	DistrictLandscaping.build_airfield_features(self, arch, rng, exclusions)
 
-func _resolve_terrain() -> IslandTerrain3D:
+## Resolve the cached terrain, including editor scenes without a world registry.
+func resolve_terrain() -> IslandTerrain3D:
 	if terrain_ref != null and is_instance_valid(terrain_ref):
 		return terrain_ref
 	var p := get_parent()
@@ -543,18 +608,20 @@ func _resolve_terrain() -> IslandTerrain3D:
 				return terrain_ref
 	return null
 
-func _sample_world_terrain_y(wx: float, wz: float) -> float:
+## World XZ to world height. A standalone chunk falls back to its own origin.
+func sample_world_terrain_y(wx: float, wz: float) -> float:
 	if not Engine.is_editor_hint():
 		var wr: Node = get_node_or_null("/root/WorldRegistry")
 		if wr != null:
 			return float(wr.call("get_terrain_height", wx, wz))
-	var terrain := _resolve_terrain()
+	var terrain := resolve_terrain()
 	if terrain != null:
 		return terrain.sample_height(wx, wz)
 	return global_position.y
 
-func _sample_local_terrain_y(tx: float, tz: float) -> float:
-	return _sample_world_terrain_y(global_position.x + tx, global_position.z + tz) - global_position.y
+## Chunk-local XZ to local height for dressing and street placement.
+func sample_local_terrain_y(tx: float, tz: float) -> float:
+	return sample_world_terrain_y(global_position.x + tx, global_position.z + tz) - global_position.y
 
 func _is_excluded(local_pos: Vector3, exclusions: Array[Vector3]) -> bool:
 	for ex in exclusions:
@@ -595,7 +662,7 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 		"suburbs":
 			var house_pos := Vector3(110.0, 0.0, 95.0)
 			if not _is_excluded(house_pos, exclusions) and _is_clear_of_roads(house_pos, 10.0) and _is_clear_of_airfield(house_pos, 12.0) and _is_building_site_valid(house_pos, 8.5, 6.5, 1.2):
-				house_pos.y = _sample_local_terrain_y(house_pos.x, house_pos.z)
+				house_pos.y = sample_local_terrain_y(house_pos.x, house_pos.z)
 				var house_basis := Basis(Vector3.UP, 0.5)
 				var wall_size := Vector3(8.5, 4.2, 6.5)
 				var wall_tf := Transform3D(house_basis, house_pos + Vector3(0.0, 2.1, 0.0))
@@ -609,7 +676,7 @@ func _spawn_static_kits(exclusions: Array[Vector3]) -> void:
 		"marina":
 			var b_pos := Vector3(118.0, 0.0, 108.0)
 			if _is_prop_spot_valid(b_pos, 4.5, 0.55, exclusions):
-				b_pos.y = _sample_local_terrain_y(b_pos.x, b_pos.z)
+				b_pos.y = sample_local_terrain_y(b_pos.x, b_pos.z)
 				_push_world_prop("lifeguard_tower", Transform3D(Basis(Vector3.UP, -0.75), b_pos), 300.0)
 				_push_batch_box_collider(Transform3D(Basis(Vector3.UP, -0.75), b_pos + Vector3(0.0, 2.5, 0.0)), Vector3(3.4, 5.0, 3.4))
 			for pi in 6:
@@ -642,7 +709,10 @@ func _spawn_streamed_glb_prop(res_path: String, local_pos: Vector3, box_size: Ve
 		vis.name = "HighlandsHouse"
 	vis.position = local_pos
 	vis.rotation.y = yaw
-	VehicleVisuals.apply_lod_culling(vis, 120.0 if _low_quality else 300.0, not _low_quality)
+	var reach := 120.0 if _low_quality else 300.0
+	if architectural_style in ["highlands", "airfield"]:
+		reach = 0.0 # Clip these landmarks with the rest of the skyline.
+	VehicleVisuals.apply_lod_culling(vis, reach, not _low_quality)
 	_props_root.add_child(vis)
 	var sb := StaticBody3D.new()
 	sb.collision_layer = PhysicsLayers.STATIC
@@ -692,14 +762,14 @@ func _spawn_dynamic_kits(exclusions: Array[Vector3]) -> void:
 			_spawn_parked_bike("jawa_custom_bike", Vector3(-8.4, 0.15, 24.0), PI, exclusions)
 		"airfield":
 			# Extract one diner at real scale instead of displaying an entire 11 cm tall sample kit.
-			_spawn_streamed_glb_prop("res://assets/buildings/building_rural_set.glb", Vector3(100.0, _sample_local_terrain_y(100.0, 130.0), 130.0), Vector3(14.0, 4.6, 7.0), 0.4, exclusions, "Rural_Diner_1_")
+			_spawn_streamed_glb_prop("res://assets/buildings/building_rural_set.glb", Vector3(100.0, sample_local_terrain_y(100.0, 130.0), 130.0), Vector3(14.0, 4.6, 7.0), 0.4, exclusions, "Rural_Diner_1_")
 		"highlands":
 			var h_kits := [
 				["res://assets/buildings/building_old_house.glb", Vector3(72.0, 0.0, 96.0), Vector3(7.22, 4.42, 6.83), 1.2],
 			]
 			for k: Array in h_kits:
 				var p: Vector3 = k[1]
-				p.y = _sample_local_terrain_y(p.x, p.z)
+				p.y = sample_local_terrain_y(p.x, p.z)
 				_spawn_streamed_glb_prop(str(k[0]), p, k[2] as Vector3, float(k[3]), exclusions)
 		"suburbs":
 			_spawn_parked_bike("scooter", Vector3(8.4, 0.15, 20.0), -0.08, exclusions)
@@ -722,7 +792,7 @@ func _spawn_dynamic_kits(exclusions: Array[Vector3]) -> void:
 			_spawn_parked_bike("jawa_custom_bike", Vector3(8.4, 0.15, -20.0), 0.18, exclusions)
 			var rusty_pos := Vector3(-92.0, 0.0, 88.0)
 			if _is_prop_spot_valid(rusty_pos, 3.5, 0.75, exclusions):
-				rusty_pos.y = _sample_local_terrain_y(rusty_pos.x, rusty_pos.z)
+				rusty_pos.y = sample_local_terrain_y(rusty_pos.x, rusty_pos.z)
 				var rusty := KnockableProp3D.new()
 				rusty.prop_type = "rusty_car"
 				rusty.position = rusty_pos

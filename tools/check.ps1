@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Headless Godot 4.7 verification helper for Neon-theft-auto.
+Headless Godot 4.8 verification helper for Neon-theft-auto.
 Usage:
   .\tools\check.ps1                          # Fast compile + boot check
   .\tools\check.ps1 -Fast                    # compile_audit + all lightweight audits (skips full-world boots)
@@ -9,6 +9,8 @@ Usage:
   .\tools\check.ps1 -Scene res://tests/world_collision_audit.tscn
 Optional switches:
   -SkipImport                                # Skip Godot --import rescan when no new class_name was added
+  -ShowDiagnostics                           # Include engine output for private compatibility review
+  -VerboseEngine                             # Also ask Godot to identify leaked resources
   -Jobs 1 -HeavyJobs 1                       # Compatibility options. Runs use one worker.
 #>
 param(
@@ -20,7 +22,9 @@ param(
     [string]$Scene = "",
     [int]$TimeoutSec = 60,
     [int]$Jobs = 1,
-    [int]$HeavyJobs = 1
+    [int]$HeavyJobs = 1,
+    [switch]$ShowDiagnostics,
+    [switch]$VerboseEngine
 )
 
 $ErrorActionPreference = "Stop"
@@ -82,6 +86,7 @@ function Start-GodotHeadless([string[]]$ArgsList, [string]$Label, [int]$LimitOve
     } elseif ("road_surface_audit" -in $BatchExpected) {
         $ArgsList += "--list"
     }
+    if ($VerboseEngine) { $ArgsList = @("--verbose") + $ArgsList }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $GodotExe
     $psi.Arguments = (($ArgsList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' ')
@@ -149,8 +154,12 @@ function Complete-GodotHeadless($Run, [bool]$TimedOut = $false) {
     $proc.Dispose()
 
     $combined = ($outTask.GetAwaiter().GetResult() + "`n" + $errTask.GetAwaiter().GetResult())
+    if ($ShowDiagnostics -or $VerboseEngine) {
+        Write-Host "[$Label] exit=$exitCode"
+        Write-Host $combined
+    }
     $allLines = @($combined -split "\r?\n" | Where-Object { $_ -ne "" })
-    $allLines | Where-Object { $_ -match '^\[SURFACE\]' } | ForEach-Object { Write-Host $_ }
+    $allLines | Where-Object { $_ -match '^\[(SURFACE|FEEL|TURN|ROLL)\]' } | ForEach-Object { Write-Host $_ }
     $errors = @($allLines | Select-String -Pattern "SCRIPT ERROR:|PARSE ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|Failed loading resource|Resource file not found|Invalid get index|Invalid set index|Invalid call|Invalid assignment" | Select-Object -First 25)
     $passLines = @($allLines | Select-String -Pattern "^PASS\b")
     if ($errors -match "Could not find type|not declared in the current scope") {
@@ -253,7 +262,7 @@ try {
 
     if ($Audit -or $Fast -or $Area.Count -gt 0) {
         if (-not $SkipImport) {
-            $imp = Invoke-GodotImport $GodotExe $script:RepoRoot 600
+            $imp = Invoke-GodotImport $GodotExe $script:RepoRoot 600 -ShowDiagnostics:$ShowDiagnostics
             foreach ($line in @($imp.bad)) { Write-Host "import: $line" }
             if ($imp.bad.Count) { exit 1 }
         }

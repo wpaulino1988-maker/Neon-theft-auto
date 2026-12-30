@@ -4,12 +4,13 @@ extends Node3D
 ## crosswalk sends waiting walkers elsewhere within 8 s; a walker against a wall picks a new
 ## target; a storm sends walkers near a shelter under it; recycling clears crosswalks, phones
 ## and calls. Part 2 (the game world): a walker knocked onto a Downtown road walks back to
-## the kerb within 10 s; a walker fleeing on a Harbor quay never ends in the water.
+## the kerb within 10 s; a player beside a walker does not push them off the sidewalk;
+## a walker fleeing on a Harbor quay never ends in the water.
 ## Failures print "Assertion failed: ...".
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 7
+const EXPECTED_CHECKS := 11
 
 var _failures := 0
 var _checks := 0
@@ -177,6 +178,8 @@ func _flat_part() -> void:
 	WorldRegistry.active_vehicles.erase(car)
 	car.queue_free()
 	_clear()
+	await _check_red_then_walk(ctrl, node)
+	await _check_interrupted_crossing(node)
 	WorldRegistry.road_graph = null
 	WorldRegistry.intersection_controller = null
 	ctrl.queue_free()
@@ -229,6 +232,95 @@ func _flat_part() -> void:
 	await get_tree().physics_frame
 
 
+func _check_red_then_walk(ctrl: IntersectionController, node: RoadGraph.RoadNode) -> void:
+	var cw: Dictionary = node.crosswalk_segments[0]
+	var a: Vector3 = cw["a"]
+	var b: Vector3 = cw["b"]
+	var across := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+	var start := a - across * 0.4 + Vector3.UP * 0.05
+	var finish := b + across * 0.4 + Vector3.UP * 0.05
+	var walker := _ped(start, 14)
+	walker._begin_crossing({"node_id": node.node_id, "cw_idx": 0, "kerb_a": start, "kerb_b": finish, "a": a, "b": b, "midblock": false})
+	var approach_group := 0
+	for i in node.phase_groups.size():
+		if node.phase_groups[i].has(String(cw["edge_id"])):
+			approach_group = i
+			break
+	var control: Dictionary = ctrl._controllers[node.node_id]
+	control["cycle_time"] = float(approach_group) * IntersectionController.PHASE_LEN_SEC + 2.0
+	ctrl._evaluate_node(control, 0.0, false)
+	await _run(0.4)
+	var red := not ctrl.is_crosswalk_walkable(node.node_id, 0)
+	var waiting := walker._cross_phase == PedCrossing.Phase.WAIT
+
+	# A stationary player beside the waiting walker triggers the usual personal-space response.
+	# Stand along the kerb so the unchecked sidestep would run toward the carriageway.
+	var pawn := Node3D.new()
+	add_child(pawn)
+	pawn.global_position = start - Vector3.UP.cross(across) * 0.9
+	_mgr.sense_player(pawn, true, false, Vector3.ZERO, PedestrianManager.CLOSE_STAND_S + 0.1)
+	var red_watch := {"drift_m": 0.0, "held": true}
+	await _run(0.9, func() -> void:
+		var offset := walker.global_position - start
+		red_watch["drift_m"] = maxf(float(red_watch["drift_m"]), Vector2(offset.x, offset.z).length())
+		red_watch["held"] = bool(red_watch["held"]) and walker._cross_phase == PedCrossing.Phase.WAIT and not PedCrossing.is_claimed(node.node_id, 0))
+	_check(red and waiting and bool(red_watch["held"]) and float(red_watch["drift_m"]) < 0.15,
+		"a walker waiting on red holds the kerb when a player stands close (red %s, waiting %s, drift %.2f m)" % [red, waiting, red_watch["drift_m"]])
+	pawn.queue_free()
+
+	var walk_group := (approach_group + 1) % node.phase_groups.size()
+	control["cycle_time"] = float(walk_group) * IntersectionController.PHASE_LEN_SEC + 2.0
+	ctrl._evaluate_node(control, 0.0, false)
+	var walk := ctrl.is_crosswalk_walkable(node.node_id, 0)
+	var claimed := false
+	var entered := false
+	var elapsed := 0.0
+	while elapsed < 12.0 and walker.crossings_done == 0:
+		await get_tree().physics_frame
+		elapsed += get_physics_process_delta_time()
+		if walker._cross_phase == PedCrossing.Phase.CROSS:
+			claimed = claimed or PedCrossing.is_claimed(node.node_id, 0)
+			entered = entered or WorldRegistry.is_point_on_road(walker.global_position, 0.0)
+	var remaining := finish - walker.global_position
+	var gap_m := Vector2(remaining.x, remaining.z).length()
+	var off_road := not WorldRegistry.is_point_on_road(walker.global_position, 0.0)
+	var released := not PedCrossing.is_claimed(node.node_id, 0)
+	_check(walk and claimed and entered and walker.crossings_done == 1 and gap_m < 1.0 and off_road and released,
+		"the walk signal lets the same walker claim, traverse and clear the crosswalk (walk %s, claimed %s, entered %s, completed %d, far kerb gap %.2f m, off road %s, released %s)"
+		% [walk, claimed, entered, walker.crossings_done, gap_m, off_road, released])
+	_clear()
+
+
+func _check_interrupted_crossing(node: RoadGraph.RoadNode) -> void:
+	var cw: Dictionary = node.crosswalk_segments[0]
+	var a: Vector3 = cw["a"]
+	var b: Vector3 = cw["b"]
+	var across := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+	var along := across.cross(Vector3.UP)
+	if along.dot(a.lerp(b, 0.5) - node.position) < 0.0:
+		along = -along
+	var start := a - across * 0.4 + Vector3.UP * 0.05
+	var finish := b + across * 0.4 + Vector3.UP * 0.05
+	var walker := _ped(start, 15)
+	walker._begin_crossing({"node_id": node.node_id, "cw_idx": 0, "kerb_a": start, "kerb_b": finish, "a": a, "b": b, "midblock": false})
+	walker._cross_phase = PedCrossing.Phase.WAIT
+
+	# Simulate where the scare leaves the walker, well away from the crosswalk on the same sidewalk.
+	var landing := start + along * 22.0
+	walker.global_position = landing
+	walker.alert_flee(landing - along * 4.0)
+	walker._flee_timer = 0.05
+	var unsafe_old_route := WorldRegistry.is_segment_crossing_road(landing, finish, 0.0, 8)
+	var watch := {"on_road": Vector3.INF}
+	await _run(8.0, func() -> void:
+		if WorldRegistry.is_point_on_road(walker.global_position, 0.0):
+			watch["on_road"] = walker.global_position)
+	_check(unsafe_old_route and not (watch["on_road"] as Vector3).is_finite(),
+		"a frightened walker who has left the crossing waits for a new route (old route crossed road %s, asphalt sample %s)"
+		% [unsafe_old_route, watch["on_road"]])
+	_clear()
+
+
 func _world_part() -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
@@ -273,6 +365,8 @@ func _world_part() -> void:
 		_mgr._release_ped(kp)
 	_check(back, "a walker knocked onto a Downtown road is back off the road within 10 s of getting up")
 
+	await _check_downtown_sidestep(graph)
+
 	# Fleeing on a Harbor quay: never into the water.
 	var staff := get_tree().get_first_node_in_group(&"staff_manager") as StaffManager
 	if staff.posts.is_empty():
@@ -304,3 +398,61 @@ func _world_part() -> void:
 			wet = wet or fp.global_position.y < PedUpkeep.DRY_CLAMP_Y - 0.05 or WorldRegistry.get_water_level_at(fp.global_position) > fp.global_position.y + 0.1
 		_mgr._release_ped(fp)
 	_check(quay.is_finite() and not wet, "a walker fleeing on a Harbor quay never ends in the water (lowest %.2f m)" % lowest)
+
+
+## A real Downtown sidewalk with a clear sidestep inland and asphalt within the same step the other way.
+func _find_sidestep_kerb(graph: RoadGraph) -> Array[Vector3]:
+	for value: Variant in graph.edges.values():
+		var edge := value as RoadGraph.RoadEdge
+		for i in range(1, edge.centerline.size() - 1):
+			var centre := edge.centerline[i]
+			if PedestrianManager.district_id_at(centre) != "downtown":
+				continue
+			var along := edge.centerline[i + 1] - edge.centerline[i - 1]
+			var right := Vector3(along.z, 0.0, -along.x).normalized()
+			for roadward: Vector3 in [right, -right]:
+				for gap: float in [0.6, 1.0, 1.4, 1.8]:
+					var guess := centre - roadward * (edge.total_width * 0.5 + gap)
+					var start := WorldRegistry.walk_floor(guess + Vector3.UP * 0.3)
+					if not start.is_finite() or WorldRegistry.is_point_on_road(start, 0.2):
+						continue
+					var along_kerb := Vector3.UP.cross(roadward)
+					var into_road := (roadward + along_kerb * 0.3).normalized()
+					var inside := start + into_road * 2.8
+					var clear := start + (-roadward + along_kerb * 0.3).normalized() * 1.35
+					if not WorldRegistry.is_point_on_road(inside, -0.2) or not WorldRegistry.is_paved_walk_spot(clear):
+						continue
+					if PedCrossing.distance_to_crosswalk(graph, inside) <= 3.0:
+						continue
+					if not PedestrianAgent.has_patrol_clearance(get_world_3d(), start, inside):
+						continue
+					if PedestrianAgent.has_patrol_clearance(get_world_3d(), start, clear):
+						return [start, along_kerb]
+	return []
+
+
+func _check_downtown_sidestep(graph: RoadGraph) -> void:
+	var site := _find_sidestep_kerb(graph)
+	if site.is_empty():
+		_check(false, "a clear Downtown kerb site for the sidestep")
+		return
+	var start := site[0] + Vector3.UP * 0.05
+	var walker := _ped(start, 51)
+	walker._retarget_wait = 99.0
+	var pawn := Node3D.new()
+	add_child(pawn)
+	pawn.global_position = start - site[1] * 0.9
+	await get_tree().physics_frame
+	_mgr.sense_player(pawn, true, false, Vector3.ZERO, PedestrianManager.CLOSE_STAND_S + 0.1)
+	var watch := {"road_sample": Vector3.INF, "left_pavement": false}
+	await _run(1.0, func() -> void:
+		var at := walker.global_position
+		if WorldRegistry.is_point_on_road(at, 0.0):
+			watch["road_sample"] = at
+		watch["left_pavement"] = bool(watch["left_pavement"]) or not WorldRegistry.is_paved_walk_spot(at))
+	var moved := walker.global_position - start
+	var movement_m := Vector2(moved.x, moved.z).length()
+	_check(movement_m > 0.35 and not bool(watch["left_pavement"]) and not (watch["road_sample"] as Vector3).is_finite(),
+		"a Downtown walker makes room and stays on the sidewalk (moved %.2f m, start %s, road sample %s)" % [movement_m, start, watch["road_sample"]])
+	pawn.queue_free()
+	_clear()

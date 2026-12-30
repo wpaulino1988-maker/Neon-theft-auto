@@ -68,12 +68,16 @@ void fragment() {
 	if (slabs > 0.0) { ALBEDO *= paving(UV / scale); }
 #endif
 	METALLIC = metallic;
-	SPECULAR = 0.5;
+	// Reduce broad sun reflections on horizontal surfaces without dulling walls.
+	float up_dot = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float distant = smoothstep(0.8, 0.98, up_dot) * smoothstep(45.0, 175.0, length(VERTEX));
+	SPECULAR = mix(0.5, 0.16, distant);
 #ifdef SURFACE_ROUGHNESS
 	ROUGHNESS = roughness * textureGrad(texture_roughness, uv, dx, dy).r;
 #else
 	ROUGHNESS = roughness;
 #endif
+	ROUGHNESS = mix(ROUGHNESS, max(ROUGHNESS, 0.72), distant);
 	NORMAL_MAP = textureGrad(texture_normal, uv, dx, dy).rgb;
 	NORMAL_MAP_DEPTH = normal_depth;
 }

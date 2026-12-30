@@ -6,6 +6,8 @@ extends RefCounted
 var basis := Basis.IDENTITY
 var velocity := Vector3.ZERO
 var roll_rate := 0.0
+var pitch_rate := 0.0
+var yaw_rate := 0.0
 var stalled := false
 var aoa := 0.0
 var on_ground := true

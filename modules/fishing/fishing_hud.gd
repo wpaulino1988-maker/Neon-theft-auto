@@ -3,11 +3,11 @@ extends CanvasLayer
 ## The screen while fishing: one line that says what to do now, how hard the line sings, how much of it
 ## is out, which way to lean, and a card for the catch. Everything the rumble says shows here too.
 
-const MINT := Color(0.56, 0.86, 0.77)
+const MINT := NeonUi.CYAN
 const CORAL := Color(0.95, 0.44, 0.35)
 const SUN := Color(0.98, 0.78, 0.32)
-const PAPER := Color(0.97, 0.95, 0.88)
-const NIGHT := Color(0.05, 0.10, 0.14, 0.82)
+const PAPER := NeonUi.PAPER
+const NIGHT := NeonUi.PANEL
 
 var _root: Control
 var _do: Label
@@ -43,13 +43,7 @@ func _ready() -> void:
 		push_warning("FishingHud: failed to connect the dial")
 	_root.add_child(_dial)
 	_do = _label(24, PAPER)
-	var plate := StyleBoxFlat.new() # orange planks and white sand lie under these words
-	plate.bg_color = NIGHT
-	plate.set_corner_radius_all(6)
-	plate.content_margin_left = 22
-	plate.content_margin_right = 22
-	plate.content_margin_top = 6
-	plate.content_margin_bottom = 6
+	var plate := HudStack.plate(NeonUi.CYAN, Vector2(22, 6))
 	_do.add_theme_stylebox_override("normal", plate)
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -61,12 +55,7 @@ func _ready() -> void:
 	_root.add_child(middle)
 	middle.add_child(_do)
 	_card = PanelContainer.new()
-	var box := StyleBoxFlat.new()
-	box.bg_color = NIGHT
-	box.border_color = MINT
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(22)
+	var box := HudStack.plate(NeonUi.NEON, Vector2(22, 22))
 	_card.add_theme_stylebox_override("panel", box)
 	_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_card.offset_left = -300
@@ -77,7 +66,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	_card.add_child(col)
-	_name = _label(32, CORAL)
+	_name = _label(32, NeonUi.SODIUM)
 	_line = _label(19, PAPER)
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_facts = _label(22, MINT)

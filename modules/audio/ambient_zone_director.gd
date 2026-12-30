@@ -192,7 +192,20 @@ func _sample_biome() -> String:
 					if b == "urban" or b == "beach" or b == "rural":
 						return b
 
-	# 2. Lightweight radial distance fallback
+	# A large distance from downtown can also mean inland hills or the airfield.
+	return biome_at(pos)
+
+
+func biome_at(pos: Vector3) -> String:
+	match WorldRegistry.district_info_at(pos).get("id", ""):
+		"marina_beach":
+			return "beach"
+		"highlands", "estates_west":
+			return "rural"
+		"downtown", "midtown", "arts_neon", "civic_oldtown", "harbor_industrial", "suburbs_east", "airfield":
+			return "urban"
+
+	# Unregistered terrain retains the radial fallback.
 	var dist := Vector2(pos.x - urban_center.x, pos.z - urban_center.z).length()
 	if dist <= urban_radius:
 		return "urban"

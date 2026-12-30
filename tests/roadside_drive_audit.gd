@@ -77,6 +77,7 @@ func _ready() -> void:
 	_space = world.get_world_3d().direct_space_state
 	var drives := world.get_node("_RoadsideDriveways").get_children()
 	_check(drives.size() == 16, "expected 16 driveways, found %d" % drives.size())
+	var checked_lookout := false
 	for d in drives:
 		var body := d as StaticBody3D
 		_check(body != null and body.has_meta(&"drive_mouth") and body.has_meta(&"drive_lot"), "%s has no mouth/lot corners" % d.name)
@@ -113,8 +114,17 @@ func _ready() -> void:
 		var b := (lot[0] + lot[1]) * 0.5
 		var run := Vector2(b.x - a.x, b.z - a.z).length()
 		var slope := absf(b.y - a.y) / maxf(run, 0.01)
+		var worst_edge := maxf(absf(lot[0].y - mouth[0].y), absf(lot[1].y - mouth[1].y)) / maxf(run, 0.01)
+		for stop: Node3D in world.get_node("_RoadsideStops").get_children():
+			if stop.global_position.distance_to(b) < 4.2:
+				var crossfall := absf(mouth[1].y - mouth[0].y) / RoadsideStopBuilder.DRIVE_WIDTH_M
+				print("[EDGE] ", stop.name, " ", stop.global_position, " side grade ", worst_edge, " crossfall ", crossfall)
+				if stop.name == &"Stop_stop_gas_lookout":
+					checked_lookout = true
+					_check(maxf(worst_edge, crossfall) <= MAX_SLOPE, "Overlook driveway edges and crossfall within 12%")
 		_check(slope <= MAX_SLOPE, "driveway at %s climbs %.0f%% (limit %.0f%%)" % [where, slope * 100.0, MAX_SLOPE * 100.0])
 		print("[DRIVE] %s: run %.1f m, slope %.0f%%, worst above road %.2f m" % [where, run, slope * 100.0, worst])
+	_check(checked_lookout, "Matched the Overlook driveway to its forecourt")
 	# 4 every stop on dry ground, off the road, within reach of its driveway's mouth.
 	var mouths: Array[Vector3] = []
 	for d in drives:
@@ -133,6 +143,74 @@ func _ready() -> void:
 		_check(not WorldRegistry.is_point_on_road(p, 1.0), "%s stands on a road" % s.name)
 		_check(near <= REACH_M, "%s is %.0f m from any road" % [s.name, near])
 		_check_lot(world, s as Node3D)
-	print("%s roadside_drive_audit: %s" % ["PASS" if _failures == 0 else "FAIL",
-			"%d checks" % _checks if _failures == 0 else "%d of %d checks failed" % [_failures, _checks]])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	if not AuditRun.is_shared_world(world):
+		var stop := world.get_node("_RoadsideStops/Stop_stop_gas_lookout") as Node3D
+		var started := GameSession.started
+		var paused := GameSession.paused
+		GameSession.started = true
+		GameSession.paused = false
+		await _walk_overlook(stop)
+		await _drive_overlook(stop, 18.0, 4.8)
+		await _drive_overlook(stop, 4.8, 18.0)
+		GameSession.started = started
+		GameSession.paused = paused
+		world.queue_free()
+	if _failures == 0:
+		print("PASS roadside_drive_audit: %d checks" % _checks)
+	else:
+		print("FAIL roadside_drive_audit: %d of %d checks failed" % [_failures, _checks])
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
+
+
+# Each leg crosses the mouth and apron lip. Local +Z points toward the road.
+func _walk_overlook(stop: Node3D) -> void:
+	var player := (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
+	add_child(player)
+	player.set_physics_process(false)
+	player.global_position = stop.to_global(Vector3(0, 1.6, 18))
+	var cmd := PawnInput.new()
+	for dest: float in [-2.5, 18.0]:
+		for tick in 1300:
+			var to_goal := stop.to_global(Vector3(0, 0, dest)) - player.global_position
+			var heading := Vector2(to_goal.x, to_goal.z)
+			if heading.length() < 0.25 and player.is_on_floor():
+				break
+			cmd.move_vec = heading.normalized().rotated(player._facing_yaw) * 0.5
+			player.apply_pawn_input(cmd, 1.0 / 60.0)
+			await get_tree().physics_frame
+		var pos := stop.to_local(player.global_position)
+		print("[WALK] Overlook ", dest, " reached ", pos)
+		_check(player.is_on_floor() and absf(pos.z - dest) < 0.3 and absf(pos.x) < 0.3, "Walk between road and kiosk at Overlook")
+	GameSession.set_active_pawn(null)
+	GameSession.player = null
+	player.free()
+
+
+func _drive_overlook(stop: Node3D, start: float, dest: float) -> void:
+	var direction := signf(dest - start)
+	var yaw := stop.global_rotation.y + (PI if direction < 0 else 0.0)
+	var start_pos := stop.to_global(Vector3(0, 1.6 if start > 10 else 0.55, start))
+	var car := VehicleSpawner.spawn(self, "tesla_model_3", start_pos, yaw) as CarVehicle
+	var driver := Node3D.new()
+	add_child(driver)
+	car.enter_seat(driver)
+	GameSession.set_active_pawn(car)
+	var cmd := PawnInput.new()
+	var drift := 0.0
+	for tick in 600:
+		var p := stop.to_local(car.global_position)
+		drift = maxf(drift, absf(p.x))
+		var left := (dest - p.z) * direction
+		var speed := car.linear_velocity.dot(-car.global_basis.z)
+		if left < 0.9 and car.linear_velocity.length() < 0.4:
+			break
+		cmd.throttle = 0.0 if tick < 60 else clampf((minf(3.0, left * 1.5) - speed) * 0.45, -0.7, 0.55)
+		car.apply_pawn_input(cmd, 1.0 / 60.0)
+		await get_tree().physics_frame
+	var end := stop.to_local(car.global_position)
+	print("[CAR] Overlook ", dest, " reached ", end, " speed ", car.linear_velocity.length(), " drift ", drift)
+	_check(absf(end.z - dest) < 1.0 and drift < 1.3 and not car.wrecked and car.linear_velocity.length() < 0.6, "Drive between road and pump lane at Overlook")
+	_check(car.front_left_wheel.is_colliding() and car.front_right_wheel.is_colliding() and car.rear_left_wheel.is_colliding() and car.rear_right_wheel.is_colliding(), "Car stopped on solid ground")
+	GameSession.set_active_pawn(null)
+	car.free()
+	driver.free()

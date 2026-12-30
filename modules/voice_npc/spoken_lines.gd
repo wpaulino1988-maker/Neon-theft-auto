@@ -15,8 +15,7 @@ const SHOPS := {
 const DISPATCH := ["dispatcher_1", "dispatcher_2"]
 
 var _bank := {} # voice/event_nn -> takes, all held in memory
-var _loading := {}
-var _task := -1
+var _reader := Thread.new()
 var _playing: Array[Node] = []
 var _live: Array[Node] = []
 var _radio := AudioStreamPlayer.new()
@@ -31,11 +30,17 @@ func _ready() -> void:
 	GameSession.pause_changed.connect(_pause)
 	set_process(false)
 	if DirAccess.dir_exists_absolute(ROOT):
-		_task = WorkerThreadPool.add_task(_read_bank)
-		set_process(true)
+		# ResourceLoader inside a pool task leaves nested load tokens at shutdown.
+		# Keep the bank local to one reader until it has been joined.
+		if _reader.start(_read_bank) == OK:
+			set_process(true)
+		else:
+			push_warning("Voice reader could not start. Loading recordings synchronously.")
+			_bank = _read_bank()
 
 
-func _read_bank() -> void:
+static func _read_bank() -> Dictionary:
+	var bank := {}
 	# In an export only the .import remaps are listed. In a checkout accept raw takes too.
 	for voice in DirAccess.get_directories_at(ROOT):
 		var folder := ROOT.path_join(voice)
@@ -54,7 +59,8 @@ func _read_bank() -> void:
 			elif FileAccess.file_exists(path):
 				stream = AudioStreamOggVorbis.load_from_file(path)
 			if stream != null:
-				add_take(_loading, voice, name_only, stream)
+				add_take(bank, voice, name_only, stream)
+	return bank
 
 
 static func add_take(bank: Dictionary, voice: String, file: String, stream: AudioStream) -> void:
@@ -68,11 +74,13 @@ static func add_take(bank: Dictionary, voice: String, file: String, stream: Audi
 	bank[key].append(stream)
 
 
+func is_loading() -> bool:
+	return _reader.is_started()
+
+
 func _process(_delta: float) -> void:
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		_bank = _loading
+	if is_loading() and not _reader.is_alive():
+		_bank = _reader.wait_to_finish()
 	if _caller != null:
 		var caller := _caller.get_ref() as Node3D
 		if caller == null or not caller.is_inside_tree() or not caller.is_visible_in_tree():
@@ -88,12 +96,12 @@ func _process(_delta: float) -> void:
 			p.call("stop")
 		if not p.get("playing"):
 			_playing.remove_at(i)
-	set_process(_task >= 0 or not _playing.is_empty())
+	set_process(is_loading() or not _playing.is_empty())
 
 
 func _exit_tree() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if is_loading():
+		_reader.wait_to_finish()
 	stop_all()
 
 

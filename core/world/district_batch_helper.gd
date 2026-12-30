@@ -61,6 +61,8 @@ func reset() -> void:
 
 
 func push_world_prop(chunk: DistrictChunk3D, asset_name: String, local_tf: Transform3D, cull_dist: float, lamp_color := Color(1.0, 0.80, 0.48)) -> void:
+	if TREE_PROPS.has(asset_name) and VegetationPlacement.tree_prop_blocks_demo_bridge(asset_name, chunk.global_transform * local_tf):
+		return
 	var eff_cull := cull_dist
 	if chunk._low_quality:
 		if TREE_PROPS.has(asset_name):

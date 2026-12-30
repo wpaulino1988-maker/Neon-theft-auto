@@ -100,7 +100,6 @@ var _bust_paused_by_voice: bool = false
 ## Seconds a talk with a cop may hold off the bust and officer fire, per conversation.
 const BUST_PAUSE_BUDGET_SEC := 20.0
 var _bust_pause_left: float = 0.0
-var _ptt_down: bool = false
 var _shunned_npcs: Dictionary = {} # instance_id -> true: raised the alarm / kicked you out
 var _health_poll_left: int = 0
 var _health_poll_t: float = 0.0
@@ -110,6 +109,7 @@ var _discount_day_by_shop: Dictionary = {} # shop_id -> in-game day of the last 
 var _discount_mult_by_shop: Dictionary = {} # shop_id -> price multiplier for that day
 var _models: AiModelManager = null
 var _mic: MicCapture = null
+var _voice_input := VoiceInput.new()
 var _bridge: LocalAIBridge = null
 var _hud: VoiceHud = null
 var _radio_mgr: VehicleRadioModule = null
@@ -127,9 +127,12 @@ var _active_voice_id: String = "am_michael"
 var _patience: int = 3
 var _max_patience: int = 3
 var _history: Array[Dictionary] = []
+var _social := preload("res://modules/voice_npc/social_memory.gd").new()
+var _last_outcome := ""
+var _speaker_key := ""
+var _heard := {}
 var _recent_deeds: Array[String] = []
 var _idle_timer: float = 0.0
-var _talking_held: bool = false
 var spoken := SpokenLines.new()
 var _bark_cd: float = 0.0
 var _prox_timer: float = 0.0
@@ -142,12 +145,11 @@ var _pending_bark_speaker_name: String = "NCPD Radio"
 
 func _ready() -> void:
 	GameSession.register_module("voice_npc", self)
-	InputManager.register_action_group("Voice NPC", [
-		# No default pad button: D-pad left is Reload and every other button is taken (rebindable).
-		{"name": "voice_talk", "label": "Push-to-Talk (Argue / Radio Call-In)", "key": KEY_T, "mouse": 0, "pad": -1},
-		{"name": "radio_next", "label": "Next Radio Station", "key": KEY_BRACKETRIGHT, "mouse": 0, "pad": -1},
-		{"name": "radio_prev", "label": "Previous Radio Station", "key": KEY_BRACKETLEFT, "mouse": 0, "pad": -1},
-	])
+	VoiceInput.register_actions()
+	if GameSession.pause_changed.connect(_on_voice_pause_changed) != OK:
+		push_warning("VoiceNpcModule: failed to connect pause_changed")
+	if Input.joy_connection_changed.connect(_on_voice_pad_changed) != OK:
+		push_warning("VoiceNpcModule: failed to connect joy_connection_changed")
 	enabled = SettingsManager.module_voice_npc
 	_last_time_hours = GameSession.time_hours
 	if SettingsManager.changed.connect(_on_settings_changed) != OK:
@@ -233,6 +235,8 @@ func register_voice_npc(npc: Node3D, role: String, info: Dictionary = {}) -> voi
 		return
 	npc.add_to_group(VoiceRoleCatalog.GROUP_UNIVERSAL)
 	npc.set_meta(&"voice_role", role)
+	if info.has("character_id") and str(info.character_id) != "":
+		npc.set_meta(&"voice_npc_key", "cast:" + str(info.character_id))
 	if info.has("display_name"):
 		npc.set_meta(&"display_name", str(info["display_name"]))
 	if info.has("shop_name"):
@@ -318,17 +322,8 @@ func _on_player_busted(_fine: int) -> void:
 	var district: String = GameSession.current_district if GameSession.current_district != "" else "the city"
 	record_street_deed("just got busted by NCPD in %s" % district)
 
-func _on_crime_committed(crime_type: StringName, world_pos: Vector3, _severity: int) -> void:
-	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
-	var ct: String = String(crime_type)
-	if ct == "store_robbery":
-		record_street_deed("robbed a store in %s" % district)
-	elif ct == "gunshot" or ct == "explosion":
-		record_street_deed("started a shootout in %s" % district)
-	elif ct == "carjack":
-		record_street_deed("jacked a car in %s" % district)
-	elif ct == "vehicular_assault" or ct == "vehicular_manslaughter":
-		_await_witness_deed("ran someone down in %s" % district, world_pos)
+func _on_crime_committed(crime_type: StringName, world_pos: Vector3, severity: int) -> void:
+	VoiceSocialHelper.on_crime_committed(self, crime_type, world_pos, severity)
 
 ## A knockdown only becomes street talk once a witness or the police report it (the same
 ## gate as the stars), so NPCs never talk about a crime nobody saw.
@@ -340,76 +335,18 @@ var _last_report_pos := Vector3.INF
 var _last_report_frame := -1
 
 func _await_witness_deed(deed: String, pos: Vector3) -> void:
-	_connect_police_reports()
-	# Police in view report inside the same crime signal, which may reach them first.
-	if _last_report_frame == Engine.get_process_frames() and _last_report_pos.distance_to(pos) <= WITNESS_DEED_RADIUS:
-		record_street_deed(deed)
-		return
-	_pending_deeds.append({"deed": deed, "pos": pos, "at": Time.get_ticks_msec()})
-	while _pending_deeds.size() > MAX_PENDING_DEEDS:
-		_pending_deeds.pop_front()
+	VoiceSocialHelper.await_witness_deed(self, deed, pos)
 
 func _connect_police_reports() -> void:
 	var police: Node = _get_police_module()
 	if police != null and police.has_signal("crime_reported") and not police.is_connected("crime_reported", _on_crime_reported):
 		police.connect("crime_reported", _on_crime_reported)
 
-func _on_crime_reported(_severity: int, pos: Vector3) -> void:
-	_last_report_pos = pos
-	_last_report_frame = Engine.get_process_frames()
-	var now := Time.get_ticks_msec()
-	for i in range(_pending_deeds.size() - 1, -1, -1):
-		var d: Dictionary = _pending_deeds[i]
-		if now - int(d["at"]) > WITNESS_DEED_WAIT_MSEC:
-			_pending_deeds.remove_at(i)
-		elif (d["pos"] as Vector3).distance_to(pos) <= WITNESS_DEED_RADIUS:
-			_pending_deeds.remove_at(i)
-			record_street_deed(str(d["deed"]))
+func _on_crime_reported(severity: int, pos: Vector3) -> void:
+	VoiceSocialHelper.on_crime_reported(self, severity, pos)
 
-func _on_interaction_triggered(_actor: Node3D, interactable: Node3D, kind: StringName) -> void:
-	var chat := enabled and not _is_headless()
-	var k: String = String(kind).to_lower()
-	var district: String = GameSession.current_district if GameSession.current_district != "" else "Downtown"
-	var bark_event: String = ""
-	if k == "pit_service":
-		bark_event = "shop_mod"
-	elif k.contains("speed_shop") or k.contains("mod_vehicle") or k.contains("pit_stop"):
-		bark_event = "shop_mod"
-		if chat:
-			record_street_deed("upgraded their ride in %s" % district)
-	elif k.contains("precinct") or k.contains("clear_wanted"):
-		bark_event = "precinct_clear"
-		if chat:
-			record_street_deed("paid off a warrant at the precinct")
-	elif k.contains("rob"):
-		bark_event = "robbery_alarm"
-	elif k.contains("diner") or k.contains("meal") or k.contains("snack"):
-		bark_event = "diner_order"
-	elif k.contains("wash"):
-		bark_event = "car_wash"
-		if chat:
-			record_street_deed("washed off police heat at a car wash")
-	elif k.contains("flight"):
-		bark_event = "flight_ops"
-	elif k.contains("armory") or k.contains("gun") or k.contains("browse") or k.contains("store"):
-		bark_event = "store_browse"
-	if bark_event == "":
-		return
-	var building: Node = interactable
-	while building != null and not building is HeroBuildingBase:
-		building = building.get_parent()
-	var shop := (building as HeroBuildingBase).poi_id if building != null else ""
-	var npc := _find_nearest_talkable(BARK_NEAR_RANGE_M, shop)
-	# Wash bays have no staffed post. The voice comes from the attendant's station.
-	if bark_event == "car_wash" and npc == null and shop.begins_with("stop_wash_") \
-			and spoken.pick(shop, bark_event, VoiceRoleCatalog.ACTION_FALLBACK_BARKS[bark_event].size(), true) >= 0:
-		interactable.set_meta(&"shop_id", shop)
-		trigger_npc_bark(interactable, bark_event, {"recorded_only": true})
-		return
-	if npc == null and chat and shop != "":
-		npc = _find_nearest_talkable(BARK_NEAR_RANGE_M)
-	if npc != null:
-		trigger_npc_bark(npc, bark_event, {"recorded_only": true} if k == "pit_service" else {})
+func _on_interaction_triggered(actor: Node3D, interactable: Node3D, kind: StringName) -> void:
+	VoiceSocialHelper.on_interaction_triggered(self, actor, interactable, kind)
 
 func _exit_tree() -> void:
 	_set_police_bust_paused(false)
@@ -467,11 +404,8 @@ func _deactivate_voice() -> void:
 	_kill_sidecar()
 
 func _end_voice_session(outcome: String) -> void:
-	_radio_call_active = false
-	_talking_held = false
-	_ptt_down = false
-	if _mic != null:
-		_mic.shutdown()
+	_bridge.cancel_turn()
+	_voice_input.reset(self)
 	if _active_npc != null:
 		_end_dialogue(outcome)
 	_set_police_bust_paused(false)
@@ -514,31 +448,33 @@ func _track_game_day() -> void:
 		_game_day += 1
 	_last_time_hours = h
 
+func _on_voice_pause_changed(paused: bool) -> void:
+	if paused:
+		_voice_input.suspend_for_menu(self)
+
+
+func _on_voice_pad_changed(device: int, connected: bool) -> void:
+	if not connected:
+		_voice_input.cancel_disconnected_pad(self, device)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if GameSession.paused or GameSession.has_open_modal():
-		return
-	if event.is_action_pressed("radio_next") and _radio_mgr != null:
-		_radio_mgr.cycle_station(1)
-		return
-	if event.is_action_pressed("radio_prev") and _radio_mgr != null:
-		_radio_mgr.cycle_station(-1)
-		return
-	if not enabled:
-		return
-	if OS.is_debug_build() and event is InputEventKey:
-		var kev := event as InputEventKey
-		if kev.pressed and not kev.echo and kev.keycode == KEY_F5:
-			_trigger_debug_text_turn()
+	_voice_input.handle_event(self, event)
 
 func _process(delta: float) -> void:
 	_track_game_day()
 	if _bark_cd > 0.0:
 		_bark_cd = maxf(0.0, _bark_cd - delta)
-	if not enabled or _is_headless():
+	if _voice_input.suspend_for_menu(self):
+		return
+	var interactive := not _is_headless()
+	if not enabled or not interactive:
 		if _hud != null and _hud_shown:
 			_hud.set_proximity_prompt("")
 			_hud.hide_dialogue()
 			_hud_shown = false
+		if interactive:
+			_voice_input.poll_push_to_talk(self)
 		return
 	_hud_shown = true
 	_refill_state_t -= delta
@@ -551,21 +487,10 @@ func _process(delta: float) -> void:
 			_health_poll_t = HEALTH_POLL_SEC
 			_health_poll_left -= 1
 			_bridge.check_health()
-	if GameSession.paused or GameSession.has_open_modal():
-		if _talking_held:
-			_talking_held = false
-			var _discard: PackedByteArray = _mic.stop_and_encode_wav()
-		_ptt_down = false
-		_radio_call_active = false
-		if _hud != null:
-			_hud.set_proximity_prompt("")
-		return
-
-	if _talking_held and _hud != null:
-		_hud.update_mic_level(_mic.get_input_level())
+	_voice_input.update_mic_meter(self)
 
 	if _active_npc != null:
-		if not is_instance_valid(_active_npc) or _distance_to_player(_active_npc) > TALK_RANGE_M + 3.0:
+		if not _same_person() or _distance_to_player(_active_npc) > TALK_RANGE_M + 3.0:
 			_stop_npc_voice(_active_npc)
 			_end_dialogue("walked_away")
 		else:
@@ -575,7 +500,7 @@ func _process(delta: float) -> void:
 				if _bust_pause_left <= 0.0:
 					# Taps that never send a turn must not keep the bust off forever.
 					_end_dialogue("cop_lost_patience")
-			if _active_npc != null and _idle_timer >= DIALOGUE_IDLE_TIMEOUT_SEC and not _talking_held and not _bridge.is_busy():
+			if _active_npc != null and _idle_timer >= DIALOGUE_IDLE_TIMEOUT_SEC and not _voice_input.talking_held and not _bridge.is_busy():
 				_end_dialogue("timeout")
 	else:
 		_prox_timer += delta
@@ -583,14 +508,7 @@ func _process(delta: float) -> void:
 			_prox_timer = 0.0
 			_update_proximity_hud()
 
-	var held: bool = InputManager.is_held("voice_talk")
-	if held and not _ptt_down:
-		_ptt_down = true
-		_begin_ptt()
-	elif not held and _ptt_down:
-		_ptt_down = false
-		if _talking_held:
-			_finish_ptt()
+	_voice_input.poll_push_to_talk(self)
 
 func _update_proximity_hud() -> void:
 	if _hud == null:
@@ -625,103 +543,9 @@ func _on_bark_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 func _on_bark_failed(reason: String) -> void:
 	VoiceBarkDispatcher.on_bark_failed(self, reason)
 
-func _begin_ptt() -> void:
-	if _bridge.is_busy():
-		return
-	if not _can_converse():
-		return
-	if _radio_mgr != null and _radio_mgr.is_radio_on():
-		_radio_call_active = true
-		_radio_call_info = _radio_mgr.get_active_station_info()
-		_radio_mgr.duck_for_priority(10.0)
-		if not _mic.start_recording():
-			_radio_call_active = false
-			GameSession.notify("Mic input unavailable — press [F5] in debug build to call into the radio.", 3.0, "warn")
-			return
-		_talking_held = true
-		GameSession.notify("Live caller line (%s)..." % str(_radio_call_info.get("host_name", "DJ")), 2.0, "info")
-		return
-	var target: Node3D = _find_nearest_talkable(TALK_RANGE_M)
-	if target == null:
-		GameSession.notify("Move closer to a cop, clerk, mechanic, or contact to talk [T].", 2.0, "info")
-		return
-	if _shunned_npcs.has(_npc_key(target)):
-		GameSession.notify("They're done talking to you.", 2.0, "warn")
-		return
-	var started_now := target != _active_npc
-	if started_now:
-		_start_dialogue(target)
-	if not _mic.start_recording():
-		GameSession.notify("Mic input unavailable — press [F5] in debug build to test text mode.", 3.0, "warn")
-		if started_now:
-			_end_dialogue("no_mic")
-		return
-	_talking_held = true
-	_idle_timer = 0.0
-	if _hud != null:
-		_hud.show_dialogue(_active_name, _patience, _max_patience, "Listening... (release [T] when done)", true)
-
-func _finish_ptt() -> void:
-	_talking_held = false
-	var wav_bytes: PackedByteArray = _mic.stop_and_encode_wav()
-	if wav_bytes.size() <= 44:
-		_radio_call_active = false
-		if _hud != null and _active_npc != null:
-			_hud.show_dialogue(_active_name, _patience, _max_patience, "Hold [T] to speak...", false)
-		return
-	if _radio_call_active:
-		_send_radio_call_to_sidecar("", Marshalls.raw_to_base64(wav_bytes))
-		return
-	if _active_npc == null:
-		return
-	if _hud != null:
-		_hud.show_dialogue(_active_name, _patience, _max_patience, "Thinking...", false)
-	_send_turn_to_sidecar("", Marshalls.raw_to_base64(wav_bytes))
-
-## A conversation needs voice chat on, the models in place and the local runtime answering.
-func _can_converse() -> bool:
-	if not enabled:
-		return false
-	if _models.is_downloading():
-		GameSession.notify("Voice AI models are still downloading in the background...", 2.4, "info")
-		return false
-	if not sidecar_ready:
-		GameSession.notify("Voice chat is still starting up.", 2.0, "info")
-		return false
-	return true
-
-func _trigger_debug_text_turn() -> void:
-	if _bridge.is_busy() or not _can_converse():
-		return
-	if _radio_mgr != null and _radio_mgr.is_radio_on():
-		_radio_call_active = true
-		_radio_call_info = _radio_mgr.get_active_station_info()
-		_radio_mgr.duck_for_priority(10.0)
-		var radio_sample: String = "Yo, where's a good spot to make cash or ditch the cops right now?"
-		GameSession.notify("[TEST CALL] You: \"%s\"" % radio_sample, 2.4, "info")
-		_send_radio_call_to_sidecar(radio_sample, "")
-		return
-	var target: Node3D = _find_nearest_talkable(TALK_RANGE_M)
-	if target == null:
-		GameSession.notify("No talkable NPC within %.1fm for [F5] voice test." % TALK_RANGE_M, 2.4, "warn")
-		return
-	if _shunned_npcs.has(_npc_key(target)):
-		return
-	if target != _active_npc:
-		_start_dialogue(target)
-	var sample_line: String = "Seriously? That price is a ripoff, give me a discount!"
-	if _active_archetype == "cop" or _active_archetype == "desk_sergeant":
-		sample_line = "Come on officer, my speedometer is broken, cut me a break!"
-	elif _active_archetype == "cargo_contact":
-		sample_line = "How hot is the route and how much time do I have?"
-	elif _active_archetype == "armed_guard":
-		sample_line = "Relax, I'm just looking around, I don't want trouble."
-	if _hud != null:
-		_hud.show_dialogue(_active_name, _patience, _max_patience, "[TEST] You: \"%s\"" % sample_line, false)
-	_send_turn_to_sidecar(sample_line, "")
-
 func _start_dialogue(npc: Node3D) -> void:
 	_active_npc = npc
+	_speaker_key = _person_key(npc)
 	_history.clear()
 	_idle_timer = 0.0
 	var is_police_officer: bool = _is_active_police_officer(npc)
@@ -757,10 +581,14 @@ func _start_dialogue(npc: Node3D) -> void:
 const OUTCOME_REACTIONS := {"alarm": "alarm", "escalated": "escalate"}
 
 func _end_dialogue(outcome: String) -> void:
+	_last_outcome = str({"alarm":"alarm", "kicked_out":"kick_out", "escalated":"escalate", "bribed":"bribe_ok", "talked_out":"let_go"}.get(outcome, ""))
 	var prev: Node3D = _active_npc
 	if OUTCOME_REACTIONS.has(outcome) and is_instance_valid(prev) and prev.has_method("on_voice_reaction"):
 		prev.call("on_voice_reaction", OUTCOME_REACTIONS[outcome])
 	_set_police_bust_paused(false)
+	_speaker_key = ""
+	if not _radio_call_active:
+		_bridge.cancel_turn()
 	_active_npc = null
 	_active_role = ""
 	_active_archetype = ""
@@ -775,6 +603,7 @@ func _end_dialogue(outcome: String) -> void:
 
 func _send_turn_to_sidecar(text_override: String, wav_b64: String) -> void:
 	var payload: Dictionary = {
+		"social": _social_context(_person_key(_active_npc), _active_role),
 		"role": _active_role,
 		"archetype": _active_archetype,
 		"npc_name": _active_name,
@@ -797,6 +626,7 @@ func _send_turn_to_sidecar(text_override: String, wav_b64: String) -> void:
 
 func _send_radio_call_to_sidecar(text_override: String, wav_b64: String) -> void:
 	var payload: Dictionary = {
+		"social": _social_context(_host_key(_radio_call_info), "radio_dj", true),
 		"role": "radio_dj",
 		"archetype": "radio_dj",
 		"station_id": str(_radio_call_info.get("station_id", "neon_fm")),
@@ -813,14 +643,32 @@ func _send_radio_call_to_sidecar(text_override: String, wav_b64: String) -> void
 		"text_override": text_override,
 		"audio_wav_base64": wav_b64,
 	}
-	if not _bridge.send_turn(payload):
+	if _bridge.send_turn(payload):
+		_show_radio_call_status("Connecting to studio…")
+	else:
 		_radio_call_active = false
+
+func _is_radio_call_current() -> bool:
+	if _radio_mgr == null or not _radio_mgr.is_radio_on():
+		return false
+	var current := _radio_mgr.get_active_station_info()
+	return int(current.get("vehicle_session_id", -1)) == int(_radio_call_info.get("vehicle_session_id", -2)) \
+		and _host_key(current) == _host_key(_radio_call_info)
+
+func _show_radio_call_status(message: String) -> void:
+	if _is_radio_call_current():
+		_radio_mgr.play_dj_stream(null, 1.0, "", message)
+
 
 func _on_converse_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 	if _radio_call_active:
 		_radio_call_active = false
+		if not _is_radio_call_current():
+			GameSession.notify("Radio call ended when the station or vehicle changed.", 2.8, "info")
+			return
 		var r_reply: String = str(data.get("reply", "")).strip_edges()
 		var r_intent: String = str(data.get("intent", "hype"))
+		_social.remember(_host_key(_radio_call_info), [], "hang_up" if r_intent == "hang_up" else "none")
 		var host_name: String = str(_radio_call_info.get("host_name", "Radio DJ"))
 		var st_name: String = str(_radio_call_info.get("station_name", "RADIO"))
 		var pitch: float = float(_radio_call_info.get("pitch_scale", 1.0))
@@ -828,6 +676,8 @@ func _on_converse_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 			_radio_mgr.play_dj_stream(stream, pitch, "%s • %s" % [st_name, host_name], r_reply)
 		elif r_reply != "":
 			GameSession.notify("%s: \"%s\"" % [host_name, r_reply], 4.5, "info")
+		if stream == null and r_reply != "" and not _is_headless():
+			GameSession.notify("The DJ replied without audio. Try another call.", 3.5, "warn")
 		if r_intent == "drop_tip" and _radio_mgr != null:
 			var from_pos: Vector3 = GameSession.active_pawn.global_position if is_instance_valid(GameSession.active_pawn) else Vector3.ZERO
 			var tip: Dictionary = _radio_mgr.pick_tip_waypoint(_get_wanted_stars() > 0, from_pos)
@@ -839,6 +689,9 @@ func _on_converse_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 		return
 	if _active_npc == null or not is_instance_valid(_active_npc):
 		return
+	if not _speaker_key.is_empty() and not _same_person():
+		_end_dialogue("changed")
+		return
 	_idle_timer = 0.0
 	var transcript: String = str(data.get("transcript", "")).strip_edges()
 	var reply: String = str(data.get("reply", "")).strip_edges()
@@ -846,24 +699,61 @@ func _on_converse_completed(data: Dictionary, stream: AudioStreamWAV) -> void:
 	var delta_p: int = clampi(int(data.get("patience_delta", 0)), -2, 1)
 	_patience = clampi(_patience + delta_p, 0, _max_patience)
 
-	if transcript != "":
+	var ops: Array = data.memory_ops if data.get("memory_ops") is Array else []
+	if not ops.is_empty():
+		_history.clear()
+	var person := _person_key(_active_npc)
+	var old_discounts := discounts_granted
+	_last_outcome = ""
+	if transcript != "" and ops.is_empty():
 		_history.append({"speaker": "player", "text": transcript})
 	if reply != "":
-		_history.append({"speaker": "npc", "text": reply})
+		if ops.is_empty():
+			_history.append({"speaker": "npc", "text": reply})
+			_history = _history.slice(-6)
 		if _hud != null:
 			_hud.show_dialogue(_active_name, _patience, _max_patience, "\"%s\"" % reply, false)
 		else:
 			GameSession.notify("%s: \"%s\"" % [_active_name, reply], 4.2, "info")
 
 	_play_npc_voice(_active_npc, stream)
+	if stream == null and reply != "" and not _is_headless():
+		GameSession.notify("The reply has no audio. Try speaking again.", 3.5, "warn")
 	if _active_npc.has_method("on_voice_reaction"):
 		_active_npc.call("on_voice_reaction", intent)
 	dialogue_reply.emit(_active_npc, reply, intent, _patience)
 	_apply_gameplay_consequence(intent)
+	var event := "discount" if discounts_granted > old_discounts else _last_outcome
+	if event == "" and intent == "job_tip":
+		event = "job_tip"
+	if event.is_empty() and ops.is_empty() and intent == "none":
+		var said := transcript.to_lower().strip_edges().trim_suffix(".").trim_suffix("!")
+		if said in ["thank you", "thanks", "thanks for your help", "i appreciate it"]:
+			event = "thanks"
+		elif said in ["sorry", "i am sorry", "i'm sorry"]:
+			event = "apology"
+	_social.remember(person, ops, event)
 
 func _on_converse_failed(reason: String) -> void:
+	var was_radio_call := _radio_call_active
 	_radio_call_active = false
-	GameSession.notify("Voice AI runtime starting up or unavailable (%s)" % reason, 2.8, "warn")
+	if reason == "no_speech":
+		var message := "I couldn't hear that. Hold %s and try again." % InputManager.prompt_badge("voice_talk")
+		if was_radio_call:
+			_show_radio_call_status(message)
+		elif _active_npc != null:
+			if _active_archetype == "cop":
+				_end_dialogue("no_speech")
+			else:
+				_idle_timer = 0.0
+				if _hud != null:
+					_hud.show_dialogue(_active_name, _patience, _max_patience, message, false)
+		GameSession.notify(message, 3.5, "warn")
+		return
+	if reason == "timeout":
+		GameSession.notify("Voice reply timed out. Hold %s to try again." % InputManager.prompt_badge("voice_talk"), 3.2, "warn")
+	else:
+		GameSession.notify("Voice AI unavailable. Check local voice setup and try again (%s)." % reason, 3.5, "warn")
 	_set_police_bust_paused(false)
 	if _active_npc != null:
 		_end_dialogue("failed")
@@ -912,53 +802,11 @@ func _sanitize_intent(intent: String) -> String:
 func _apply_gameplay_consequence(raw_intent: String) -> void:
 	VoiceIntentRules.apply_gameplay_consequence(self, raw_intent)
 
-## Pooled staff (StaffManager) move between posts, so they carry a per-post key.
-static func _npc_key(npc: Node) -> Variant:
-	return VoiceIntentRules.npc_key(npc)
-
 func _find_nearest_talkable(max_dist: float, shop := "") -> Node3D:
-	var pawn: Node3D = GameSession.active_pawn
-	if pawn == null or not is_instance_valid(pawn):
-		return null
-	var best: Node3D = null
-	var best_sq: float = max_dist * max_dist
-	var ppos: Vector3 = pawn.global_position
-	var tree: SceneTree = get_tree()
-	if tree != null:
-		for grp: StringName in [VoiceRoleCatalog.GROUP_UNIVERSAL, VoiceRoleCatalog.GROUP_LEGACY]:
-			for node: Node in tree.get_nodes_in_group(grp):
-				if node is Node3D and is_instance_valid(node):
-					var n3 := node as Node3D
-					if not n3.visible:
-						continue
-					var dsq: float = n3.global_position.distance_squared_to(ppos)
-					if dsq < best_sq:
-						if shop != "" and VoiceRoleCatalog.resolve_npc_profile(n3)["shop_id"] != shop:
-							continue
-						best_sq = dsq
-						best = n3
-	if shop != "":
-		return best
-	var police: Node = _get_police_module()
-	if police != null and police.has_method("get_active_officers"):
-		var officers: Variant = police.call("get_active_officers")
-		if officers is Array:
-			for o: Variant in (officers as Array):
-				if o is Node3D and is_instance_valid(o):
-					var o3 := o as Node3D
-					var dsq: float = o3.global_position.distance_squared_to(ppos)
-					if dsq < best_sq:
-						best_sq = dsq
-						best = o3
-	return best
+	return VoiceSocialHelper.find_nearest_talkable(self, max_dist, shop)
 
 func _is_active_police_officer(npc: Node3D) -> bool:
-	var police: Node = _get_police_module()
-	if police != null and police.has_method("get_active_officers"):
-		var officers: Variant = police.call("get_active_officers")
-		if officers is Array:
-			return (officers as Array).has(npc)
-	return false
+	return VoiceSocialHelper.is_active_police_officer(npc)
 
 func _distance_to_player(node: Node3D) -> float:
 	var pawn: Node3D = GameSession.active_pawn
@@ -993,3 +841,26 @@ func _set_police_bust_paused(paused: bool) -> void:
 	var police: Node = _get_police_module()
 	if police != null and police.has_method("set_bust_paused_for_dialogue"):
 		police.call("set_bust_paused_for_dialogue", want)
+
+## Character memory stays in the selected save. Never persist microphone buffers,
+## conversation transcripts, node instance IDs, or transient world observations.
+func serialize_state() -> Dictionary:
+	return VoiceSocialHelper.serialize_state(self)
+
+func deserialize_state(state: Dictionary) -> void:
+	VoiceSocialHelper.deserialize_state(self, state)
+
+func _person_key(npc: Node3D) -> String:
+	return VoiceSocialHelper.person_key(npc)
+
+func _host_key(info: Dictionary) -> String:
+	return VoiceSocialHelper.host_key(info)
+
+func _observe_sound(kind: String, pos: Vector3) -> void:
+	VoiceSocialHelper.observe_sound(self, kind, pos, TALK_RANGE_M)
+
+func _social_context(key: String, role: String, broadcast := false) -> Dictionary:
+	return VoiceSocialHelper.social_context(self, key, role, broadcast)
+
+func _same_person() -> bool:
+	return is_instance_valid(_active_npc) and _active_npc.is_visible_in_tree() and _person_key(_active_npc) == _speaker_key

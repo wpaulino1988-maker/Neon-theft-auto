@@ -16,7 +16,7 @@ const STORES := [
 	["road_nein", "speed_shop_outlaws", -537.4, 427.5, 1.595],
 	["road_gas", "stop_gas_northgate", 36.0, -595.2, 2.278],
 	["road_pit", "stop_pit_foothill", -241.6, -491.2, 1.345],
-	["road_gas", "stop_gas_lookout", -611.9, -304.6, 2.733],
+	["road_gas", "stop_gas_lookout", -618.1, -223.2, 2.766],
 	["road_wine", "stop_store_westgate", -691.9, -79.7, 2.834],
 	["road_wash", "stop_wash_canyon", -745.5, 117.3, 3.001],
 	["road_pit", "stop_pit_tarmac", -374.7, 347.4, 1.571],

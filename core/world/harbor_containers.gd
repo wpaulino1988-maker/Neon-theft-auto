@@ -29,7 +29,7 @@ static func places(chunk: DistrictChunk3D) -> Array[Transform3D]:
 		if int(s[2]) == 0:
 			for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
 				var p := tf * Vector3(c.x * SIZE.x * 0.5, 0.0, c.y * SIZE.z * 0.5)
-				y = maxf(y, maxf(chunk._sample_local_terrain_y(p.x, p.z), DistrictPaving.top_over(chunk, Vector2(p.x, p.z))))
+				y = maxf(y, maxf(chunk.sample_local_terrain_y(p.x, p.z), DistrictPaving.top_over(chunk, Vector2(p.x, p.z))))
 			y -= 0.03
 		else: # on the one below it
 			for i in out.size():

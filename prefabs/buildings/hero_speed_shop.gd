@@ -132,7 +132,7 @@ func _set_near_details_active(active: bool) -> void:
 	_built_root.add_child(_near_root)
 	var mech := NpcClerkProp.new()
 	mech.name = "SpeedShopMechanic"
-	mech.configure("mechanic", crew_name + " Mechanic", building_name, "am_michael", "peter", shop_id)
+	mech.configure("mechanic", crew_name + " Mechanic", building_name, "am_michael", "nathan", shop_id)
 	mech.position = Vector3(6.2, 0.3, -4.5)
 	mech.rotation.y = -0.35
 	_near_root.add_child(mech)

@@ -77,13 +77,13 @@ func rebuild_junctions(
 
 	pad_st.generate_normals()
 	pad_st.generate_tangents()
-	var cull_dist: float = BuildingArchitect.get_world_cull_dist()
+
 	var pad_mesh: ArrayMesh = pad_st.commit()
 	var pad_mi: MeshInstance3D = MeshInstance3D.new()
 	pad_mi.name = &"RoadJunctionPads"
 	pad_mi.mesh = pad_mesh
 	pad_mi.material_override = junction_material
-	pad_mi.visibility_range_end = cull_dist + pad_mesh.get_aabb().size.length() * 0.5
+	pad_mi.visibility_range_end = 0.0
 	pad_mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	pad_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pad_mi)
@@ -93,7 +93,7 @@ func rebuild_junctions(
 	line_mi.name = &"RoadJunctionStopLines"
 	line_mi.mesh = line_st.commit()
 	line_mi.material_override = _stop_line_mat
-	line_mi.visibility_range_end = cull_dist + line_mi.get_aabb().size.length() * 0.5
+	line_mi.visibility_range_end = 0.0
 	line_mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	line_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(line_mi)
@@ -149,11 +149,14 @@ func rebuild_junctions(
 			if da.is_finite() or db.is_finite():
 				fa = da if da.is_finite() else fa
 				fb = db if db.is_finite() else fb
-				_push_tri_world_uv(slope_st, ea, fa, eb)
-				_push_tri_world_uv(slope_st, eb, fa, fb)
-				slopes += 1
+		# A shallow flange can sit above a descending lane too. Draw the
+		# exact wheel contact faces with the same winding as the collider.
+		var first := shell_faces.size()
 		_append_oriented_tri(shell_faces, ea, eb, fa, Vector3.UP + out_n)
 		_append_oriented_tri(shell_faces, fa, eb, fb, Vector3.UP + out_n)
+		for i in range(first, shell_faces.size(), 3):
+			_push_tri_world_uv(slope_st, shell_faces[i], shell_faces[i + 1], shell_faces[i + 2])
+			slopes += 1
 		_append_oriented_tri(shell_faces, fa, fb, fa + deck_drop, out_n)
 		_append_oriented_tri(shell_faces, fb, fb + deck_drop, fa + deck_drop, out_n)
 		_append_oriented_tri(shell_faces, ea + deck_drop, eb + deck_drop, fa + deck_drop, Vector3.DOWN)
@@ -164,7 +167,7 @@ func rebuild_junctions(
 		slope_mi.name = &"RoadJunctionSlopes"
 		slope_mi.mesh = slope_st.commit()
 		slope_mi.material_override = junction_material
-		slope_mi.visibility_range_end = cull_dist
+		slope_mi.visibility_range_end = 0.0
 		slope_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(slope_mi)
 	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()

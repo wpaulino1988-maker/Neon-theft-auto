@@ -1,8 +1,12 @@
 # Neon Theft Auto | All agents
 
-**Start with [MASTER_PLAN.md](MASTER_PLAN.md).** It is the only work register. Codex is Lead Dev. The project owner retains creative and final approval. Other agents use the lead’s assigned ID and starting revision. Ignore old routing, task claims and rules in historical files.
+**LeadDev starts here.** Any agent named or assigned LeadDev, Lead Dev or lead developer must open [LEAD_DEV.md](LEAD_DEV.md) first and work from its Shazam instructions throughout the shift.
+
+**Use [MASTER_PLAN.md](MASTER_PLAN.md) for task IDs and scope.** It is the only work register. Claude is the sole LeadDev. Codex, Antigravity, the former lead and all other agents are coders reporting to Claude. Only Claude assigns, reviews and approves work. Claude writes no game code. Codex installs each patch Claude approves, as the only checkout writer. Follow the mandatory [Lead Dev workflow](LEAD_DEV.md). Shazam is the inbox and outbox for all team messages. Studio Live is a read-only view of the master plan. The project owner retains creative and final approval. Other agents use the lead’s assigned ID and starting revision. Ignore old routing, task claims and rules in historical files.
 
 ## Before editing
+
+- The lead shares the full available plugin, skill and tool catalog with every worker. Include the [toolkit](tools/TOOLKIT.md#shared-worker-setup), current engine pin, task scope and verification access in each brief. Lead and every worker use the applicable Superpowers skills on every assignment, including verification before completion. The whole team works one master-plan ID at a time. Workers check their live capabilities and report missing connections to the lead. Keep credentials and personal configuration private. Shared access does not change the single-writer or serial launch rules.
 
 - Check Codex account usage at start, periodically and before long operations. Check every available window. Warn the owner at 20% remaining or below, reporting 100 minus usedPercent and reset time. Never estimate unavailable limits.
 - Read the assigned row, [workflow](docs/testing/team.md), relevant [design decisions](docs/design/decisions.md) and applicable technical notes. Check git status, git log -10 --stat and existing results. Distinguish an untested change from unfinished implementation.

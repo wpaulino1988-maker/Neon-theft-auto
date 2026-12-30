@@ -111,6 +111,10 @@ func setup(body: CharacterBody3D, rig: Node3D, gait: PlayerGait) -> bool:
 		var foot_inv := foot_tf.affine_inverse()
 		leg.heel_at = foot_inv * Vector3(foot_tf.origin.x, 0.0, foot_tf.origin.z - HEEL_BACK_M)
 		leg.ball_at = foot_inv * Vector3(ball_tf.origin.x, 0.0, ball_tf.origin.z)
+		# Kit's boot has one rigid bone. Roll about the end of the measured sole
+		# rather than an imaginary toe joint 9 cm behind it.
+		if leg.toes < 0 and rig.get_meta("model_kind", "") == "kit47":
+			leg.ball_at = foot_inv * Vector3(foot_tf.origin.x, 0.0, foot_tf.origin.z + 0.208)
 		leg.toe_at = ball_tf.affine_inverse() * Vector3(ball_tf.origin.x, 0.0, ball_tf.origin.z + TOE_AHEAD_M)
 		_legs.append(leg)
 	_hips = sk.get_bone_parent(gait.leg_bones(0).x)
@@ -217,9 +221,39 @@ func _aim_foot(sk: Skeleton3D, world: Transform3D, leg: FootLeg, side: int, plan
 
 	var heel_y := _ground(heel, plane)
 	var ball_y := _ground(ball, plane)
+	# When the rigid toe overhangs a descending kerb, the forefoot
+	# still bears weight. Roll on that contact until it clears the edge.
+	var forefoot_need := -INF
+	if leg.toes < 0 and absf(heel_y - ball_y) > STEP_M:
+		var forefoot := heel.lerp(ball, 0.19 / 0.278)
+		var support_y := _ground(forefoot, plane)
+		forefoot_need = support_y - forefoot.y
+		if support_y - ball_y > STEP_M:
+			ball = forefoot
+			ball_y = support_y
 	var run := maxf(Vector2(ball.x - heel.x, ball.z - heel.z).length(), 0.05)
 	var rise := (ball_y - heel_y) / run
 	var edge := absf(rise) > MAX_SLOPE
+	# A 15 cm kerb across a long boot can look like a walkable slope.
+	# A real ramp also passes through the midpoint of the sole.
+	if not edge and leg.toes < 0 and absf(ball_y - heel_y) > STEP_M:
+		var middle := _ground((heel + ball) * 0.5, plane)
+		edge = absf(middle - (heel_y + ball_y) * 0.5) > STEP_M * 0.5
+	if edge and leg.toes < 0 and absf(heel_y - ball_y) > STEP_M:
+		# The rigid sole pivots on the kerb lip until the heel clears it.
+		var ascending := ball_y > heel_y
+		var upper := ball if ascending else heel
+		var lower := heel if ascending else ball
+		for i in 5:
+			var mid := (upper + lower) * 0.5
+			if _ground(mid, plane) > (heel_y + ball_y) * 0.5:
+				upper = mid
+			else:
+				lower = mid
+		forefoot_need = maxf(forefoot_need, maxf(heel_y, ball_y) - upper.y)
+		if not ascending and forefoot_need >= ball_y - ball.y:
+			ball = upper
+			ball_y = heel_y
 	leg.turned = foot.basis
 	if not edge:
 		# A planted sole lies along the slope; it eases in as the foot comes down.
@@ -229,12 +263,12 @@ func _aim_foot(sk: Skeleton3D, world: Transform3D, leg: FootLeg, side: int, plan
 		var heel_was := heel
 		var ball_was := ball
 		heel = Transform3D(leg.turned, foot.origin) * leg.heel_at
-		ball = Transform3D(leg.turned, foot.origin) * leg.ball_at
+		ball = foot.origin + Basis(tilt) * (ball_was - foot.origin)
 		# Tilting moved the sole points along the slope a little.
 		heel_y -= (up.x * (heel.x - heel_was.x) + up.z * (heel.z - heel_was.z)) / up.y
 		ball_y -= (up.x * (ball.x - ball_was.x) + up.z * (ball.z - ball_was.z)) / up.y
 	# Whichever sole point is nearest its ground decides; over an edge, the ball carries.
-	var need := maxf(heel_y - heel.y, ball_y - ball.y)
+	var need := maxf(forefoot_need, maxf(heel_y - heel.y, ball_y - ball.y))
 	var goal := need + lift
 	if lands_in[side] < INF:
 		# Be up at the height of the landing spot before getting there.
@@ -246,8 +280,11 @@ func _aim_foot(sk: Skeleton3D, world: Transform3D, leg: FootLeg, side: int, plan
 	if hold < 0.01 and not _fresh:
 		# The toe tip, hanging below the ball while the heel is up, has to clear a step too.
 		var toward := Vector3(ball.x - heel.x, 0.0, ball.z - heel.z).normalized()
-		var tip_y := ball.y - maxf(heel.y - ball.y, 0.0) * 0.5
-		goal = maxf(goal, _ground(ball + toward * (TOE_AHEAD_M + TOE_LOOK_M), plane) + LOOK_CLEAR_M - tip_y)
+		var overhang := TOE_AHEAD_M if leg.toes >= 0 else 0.0
+		var tip_y := ball.y - (maxf(heel.y - ball.y, 0.0) * 0.5 if leg.toes >= 0 else 0.0)
+		var ahead_y := _ground(ball + toward * (overhang + TOE_LOOK_M), plane)
+		if leg.toes >= 0 or ahead_y - ball_y > STEP_M:
+			goal = maxf(goal, ahead_y + LOOK_CLEAR_M - tip_y)
 	if _fresh:
 		leg.raise = goal
 	else:
@@ -269,7 +306,7 @@ func _toes_in_step(heel: Vector3, ball: Vector3, leg: FootLeg, plane: float) -> 
 	# The toe tip hangs below the ball while the heel is up.
 	var clear := at.y + leg.raise + GROUND_RATE / 60.0 - maxf(heel.y - ball.y, 0.0) * 0.5
 	var back := 0.0
-	var tip := TOE_AHEAD_M + 0.02
+	var tip := (TOE_AHEAD_M if leg.toes >= 0 else 0.0) + 0.02
 	if _ground(at + toward * tip, plane) <= _ground(at, plane) + MAX_SLOPE * tip:
 		return Vector3.ZERO # the ball is already over the step
 	while back < 0.18:
@@ -347,7 +384,8 @@ func _move_hips(sk: Skeleton3D, world: Transform3D, plane: float, dt: float) -> 
 		_drop = must
 	else:
 		# Past this rate the foot leaves the ground early instead of the hips snapping down.
-		must = minf(must, _drop + HIP_GIVE_RATE * dt)
+		var give_rate := 0.8 if _legs[0].toes < 0 else HIP_GIVE_RATE
+		must = minf(must, _drop + give_rate * dt)
 		_drop = maxf(must, clampf(soon_must, _drop - HIP_EASE * dt, _drop + HIP_EASE * dt))
 	return shift - _drop
 

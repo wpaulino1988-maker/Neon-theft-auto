@@ -75,33 +75,23 @@ func _build_motorsport_park() -> void:
 	_track_root.name = "HorizonMotorsportPark"
 	add_child(_track_root)
 
-	var rs := RoadSpline3D.new()
-	rs.road_id = "horizon_motorsport_circuit"
-	rs.road_width = 16.0
-	rs.closed_loop = true
-	rs.add_guardrails = true
-	rs.register_traffic_lanes = false
-	rs.surface_y_offset = 0.22
-	var c := Curve3D.new()
-	for i in range(33):
-		var a := float(i) / 32.0 * TAU
-		var px := TRACK_CENTER.x + cos(a) * RX
-		var pz := TRACK_CENTER.z + sin(a) * RZ
-		var ty := float(WorldRegistry.call("get_terrain_height", px, pz)) if WorldRegistry.has_method("get_terrain_height") else TRACK_CENTER.y
-		c.add_point(Vector3(px, maxf(TRACK_CENTER.y, ty), pz))
-	rs.curve = c
-	_track_root.add_child(rs)
+	var circuit := preload("res://modules/racing/circuit.gd").new()
+	_track_root.add_child(circuit)
+	circuit.build()
+	var access := preload("res://modules/racing/pit_access.gd").new()
+	_track_root.add_child(access)
+	access.build()
 
+	# Follow the actual banked deck. The last row repeats the start line.
+	var rows := circuit.baked_surface_pts.size() - 1
 	_track_points.clear()
-	for i in range(TRACK_SAMPLE_COUNT):
-		var a := float(i) / float(TRACK_SAMPLE_COUNT) * TAU
-		_track_points.append(TRACK_CENTER + Vector3(cos(a) * RX, 0.25, sin(a) * RZ))
+	for i in TRACK_SAMPLE_COUNT:
+		_track_points.append(circuit.baked_surface_pts[roundi(float(i * rows) / TRACK_SAMPLE_COUNT)])
 
 	_checkpoints.clear()
 	for i in CHECKPOINT_COUNT:
-		var a := float(i) / float(CHECKPOINT_COUNT) * TAU
-		var cp := TRACK_CENTER + Vector3(cos(a) * RX, 1.5, sin(a) * RZ)
-		_checkpoints.append(cp)
+		var index := roundi(float(i * TRACK_SAMPLE_COUNT) / CHECKPOINT_COUNT)
+		_checkpoints.append(_track_points[index] + Vector3.UP * 1.25)
 
 	# Start/Finish gantry arch
 	var arch_pos := _checkpoints[0]

@@ -5,31 +5,18 @@ extends Node3D
 ## (90m), fallback grid loop when no RoadSpline3D lanes exist, and 4 Hz night
 ## volumetric SpotLight3D budget capped at the 5 closest cars to the camera.
 
+const LocalSchedules := preload("res://core/ai/city_local_schedules.gd")
 const TrafficAgentScript := preload("res://modules/traffic/traffic_agent_3d.gd")
 
-const EMERGENCY_IDS: Array[String] = [
-	"police_crown_vic", "civil_police_sedan", "civil_ambulance", "civil_fire_truck",
-]
-# Models with >=100MB uncompressed 4K/8K RGBA textures that eat the 900MB static RAM margin if prewarmed
-const TEXTURE_HEAVY_IDS: Array[String] = [
-	"bmw_m3_e30", "gmc_motorhome", "oldsmobile_cutlass_71", "lamborghini_countach",
-	"porsche_911_930", "toyota_ae86", "mercedes_maybach_2022",
-	"toyota_hilux", "porsche_911_carrera_4s", "tesla_model_3", "audi_r8_v10", "toyota_celica",
-]
-const EXOTIC_IDS: Array[String] = [
-	"mclaren_f1_1993", "lamborghini_countach", "porsche_911_930",
-]
-const MODEL_POOL: Array[String] = [
-	"bmw_e34", "bmw_e36_m3",
-	"town_bus",
-	"mclaren_f1_1993", "porsche_911_930",
-]
-const STYLES: Array[String] = ["sedan", "coupe", "sports"]
-## Paint and how many cars in a hundred wear it, close to a real American street.
-const PAINTS := {
-	0xe4e5e6: 25, 0x0d0e11: 20, 0x4a4e54: 18, 0xa6aaaf: 12, # white, black, grey, silver
-	0x1d3c78: 9, 0x9c1a1c: 8, 0xb3a386: 3, 0x23482f: 3, 0xc2551b: 2, # blue, red, beige, green, orange
-}
+const Roster := preload("res://modules/traffic/traffic_roster.gd")
+const SpawnLanes := preload("res://modules/traffic/traffic_spawn_lanes.gd")
+const EMERGENCY_IDS = Roster.EMERGENCY_IDS
+const TEXTURE_HEAVY_IDS = Roster.TEXTURE_HEAVY_IDS
+const EXOTIC_IDS = Roster.EXOTIC_IDS
+const MODEL_POOL = Roster.MODEL_POOL
+const STYLES = Roster.STYLES
+const PAINTS = Roster.PAINTS
+
 ## Sprint 07 time-based density: share of the traffic setting that drives at full night
 ## (pedestrians use 0.45). Day and dusk blend by WorldAtmosphere.get_world_night().
 const NIGHT_TRAFFIC_DENSITY := 0.55
@@ -60,10 +47,7 @@ var _pool: NodePool = null
 var _pool_roster: Array[Dictionary] = []
 var _traffic_scenes: Array[PackedScene] = []
 var _active: Array[Node] = []
-var _fallback_lanes: Array[Dictionary] = []
-var _cached_graph: RefCounted = null
-var _graph_spawns: Array[Dictionary] = []
-var _graph_spawns_by_edge: Dictionary = {} # StringName -> Array[Dictionary]
+var _spawn_lanes := SpawnLanes.new()
 var _atmosphere: Node = null
 var _atmo_searched: bool = false
 
@@ -93,37 +77,17 @@ var _top_indices: PackedInt32Array = PackedInt32Array()
 var _top_d2: PackedFloat32Array = PackedFloat32Array()
 var _shadow_indices: PackedInt32Array = PackedInt32Array()
 var _shadow_d2: PackedFloat32Array = PackedFloat32Array()
-var _near_spawns_buf: Array[Dictionary] = []
 var _prev_lights_on: bool = false
 var _spawn_ray_q: PhysicsRayQueryParameters3D = null
 var _overlap_q: PhysicsShapeQueryParameters3D = null
 
 static func classify_traffic_entry(entry: Dictionary) -> String:
-	var mid := str(entry.get("id", ""))
-	if mid == "" or str(entry.get("vehicle_class", "")) != "car":
-		return ""
-	if mid in EMERGENCY_IDS:
-		return ""
-	# A heavy car may drive once it has its light copy (TrafficCarLibrary).
-	if mid in TEXTURE_HEAVY_IDS and not TrafficCarLibrary.may_drive(mid):
-		return ""
-	if int(entry.get("tri_count", 999999)) > TrafficCar.MAX_TRAFFIC_TRIS:
-		return ""
-	var cat := str(entry.get("category", "car"))
-	if mid.begins_with("civil_") or cat in ["bus", "truck"] or mid in ["town_bus", "gmc_motorhome"]:
-		return "civil_service"
-	if mid in EXOTIC_IDS or cat in ["hyper", "exotic"]:
-		return "exotic"
-	return "passenger"
+	return Roster.classify_traffic_entry(entry)
 
-## The paint of the i-th car. Any hundred in a row hold every colour's share, and two in a row differ.
+
 static func street_colour(i: int) -> int:
-	var left := posmod(i * 37, 100)
-	for hex: int in PAINTS:
-		left -= int(PAINTS[hex])
-		if left < 0:
-			return hex
-	return 0xe4e5e6
+	return Roster.street_colour(i)
+
 
 static func pool_for(quality: String) -> int:
 	return int(POOL_BY_LEVEL.get(quality, POOL_BY_LEVEL["medium"]))
@@ -140,80 +104,6 @@ func cars_wanted() -> int:
 	if pool_size >= 0:
 		return TrafficDirector.target_count(pool_size, SettingsManager.traffic_density, _world_night())
 	return TrafficDirector.cars_for(_level, SettingsManager.traffic_density, _world_night())
-
-static func _style_for_category(tcat: String, idx: int) -> String:
-	if tcat == "exotic":
-		return "sports"
-	if tcat == "civil_service":
-		return "sedan"
-	return STYLES[idx % 2]
-
-func _build_weighted_roster(target_size: int) -> Array[Dictionary]:
-	var passengers: Array[Dictionary] = []
-	var civils: Array[Dictionary] = []
-	var exotics: Array[Dictionary] = []
-	for entry: Dictionary in VehicleVisuals.list_all_vehicles():
-		var tcat := classify_traffic_entry(entry)
-		match tcat:
-			"passenger":
-				passengers.append(entry)
-			"civil_service":
-				civils.append(entry)
-			"exotic":
-				exotics.append(entry)
-	var by_id := func(a: Dictionary, b: Dictionary) -> bool:
-		return str(a.get("id", "")) < str(b.get("id", ""))
-	passengers.sort_custom(by_id)
-	civils.sort_custom(by_id)
-	exotics.sort_custom(by_id)
-
-	var roster: Array[Dictionary] = []
-	if passengers.is_empty() and civils.is_empty() and exotics.is_empty():
-		for i in maxi(1, target_size):
-			var mid: String = MODEL_POOL[i % MODEL_POOL.size()]
-			roster.append({
-				"id": mid,
-				"display_name": "Traffic " + mid,
-				"traffic_category": "passenger",
-				"style": STYLES[i % STYLES.size()],
-			})
-		return roster
-
-	var n_exotic := clampi(maxi(exotics.size(), int(round(float(target_size) * 0.13))), 0, target_size) if not exotics.is_empty() else 0
-	var rem := maxi(0, target_size - n_exotic)
-	var n_civil := clampi(maxi(civils.size(), int(round(float(target_size) * 0.13))), 0, rem) if not civils.is_empty() else 0
-	var n_passenger := maxi(0, target_size - n_exotic - n_civil)
-	if passengers.is_empty() and n_passenger > 0:
-		n_civil += n_passenger
-		n_passenger = 0
-
-	for i in n_passenger:
-		var e: Dictionary = passengers[i % passengers.size()]
-		roster.append({
-			"id": str(e.get("id", "")),
-			"display_name": str(e.get("display_name", "Traffic Sedan")),
-			"traffic_category": "passenger",
-			"style": _style_for_category("passenger", i),
-		})
-	for i in n_civil:
-		var e: Dictionary = civils[i % civils.size()]
-		roster.append({
-			"id": str(e.get("id", "")),
-			"display_name": str(e.get("display_name", "Service Vehicle")),
-			"traffic_category": "civil_service",
-			"style": "sedan",
-		})
-	for i in n_exotic:
-		var e: Dictionary = exotics[i % exotics.size()]
-		roster.append({
-			"id": str(e.get("id", "")),
-			"display_name": str(e.get("display_name", "Sports Car")),
-			"traffic_category": "exotic",
-			"style": "sports",
-		})
-	# Group identical model_ids during prewarm so VehicleVisuals scene cache hits 100%
-	roster.sort_custom(by_id)
-	return roster
 
 func _ready() -> void:
 	add_to_group(&"traffic_director")
@@ -268,7 +158,7 @@ func _fill_pool() -> void:
 	var there := _pool.active_count() + _pool.pooled_count()
 	if size <= there:
 		return
-	_pool_roster = _build_weighted_roster(size - there)
+	_pool_roster = Roster.build_weighted_roster(size - there)
 	_factory_idx = there
 	_roster_from = there
 	_pool.prewarm(size - there)
@@ -341,7 +231,12 @@ func _on_agent_acquire(n: Node) -> void:
 	_agent_meshes[id] = geos
 	_agent_shadow_on[id] = not _is_low_quality
 
+func _street_appearance(n: Node) -> String:
+	return "%s|%d" % [str(n.get("model_id")), int(n.get("paint_hex"))]
+
 func _on_agent_release(n: Node) -> void:
+	if n is Node3D:
+		LocalSchedules.release(n, (n as Node3D).global_position, GameSession.time_hours)
 	AudioManager.stop_vehicle_call(n)
 	WorldRegistry.unregister_vehicle(n)
 	if _agent_meshes.has(n.get_instance_id()):
@@ -375,6 +270,7 @@ func _on_agent_return_requested(car: TrafficCar) -> void:
 		_pool.release(car)
 
 func _process(delta: float) -> void:
+	LocalSchedules.sync(GameSession.time_hours)
 	if GameSession.paused or not GameSession.started:
 		return
 
@@ -453,13 +349,15 @@ func _step_awareness() -> void:
 static func nearest_light_car(at: Vector3, cars: Array) -> String:
 	var best := ""
 	var best_d2 := TrafficCarLibrary.WARM_M * TrafficCarLibrary.WARM_M
-	for c: Variant in cars:
-		if not is_instance_valid(c) or not ((c as Node).get("_light_copy") == true or (c as Node).get("wears_light") == true):
+	for candidate: Variant in cars:
+		if not is_instance_valid(candidate) or not candidate is Node3D:
 			continue
-		var d2 := (c as Node3D).global_position.distance_squared_to(at)
-		if d2 <= best_d2:
+		var car := candidate as Node3D
+		var d2 := car.global_position.distance_squared_to(at)
+		# Reject distant vehicles before asking about either light-copy format.
+		if d2 <= best_d2 and (car.get(&"_light_copy") == true or car.get(&"wears_light") == true):
 			best_d2 = d2
-			best = str((c as Node).get("model_id"))
+			best = str(car.get(&"model_id"))
 	return best
 
 ## The nearest bike in front of this car, one in its way before one that is only close by.
@@ -476,64 +374,13 @@ func _bike_to_watch(car: TrafficCar) -> BikeVehicle:
 			best = b
 	return best
 
+# The road graph audit checks the unfiltered lane list.
 func _get_graph_spawns() -> Array[Dictionary]:
-	var g: RoadGraph = WorldRegistry.road_graph as RoadGraph
-	if g == null or g.edges.is_empty():
-		return []
-	if _cached_graph == g and not _graph_spawns.is_empty():
-		return _graph_spawns
-	_cached_graph = g
-	_graph_spawns.clear()
-	_graph_spawns_by_edge.clear()
-	for e_var: Variant in g.edges.values():
-		var edge: RoadGraph.RoadEdge = e_var as RoadGraph.RoadEdge
-		if edge == null or edge.length_m < 14.0:
-			continue
-		var edge_list: Array[Dictionary] = []
-		if not edge.fwd_lanes.is_empty() and edge.fwd_lanes[0].size() >= 2:
-			var entry_f: Dictionary = {
-				"edge": edge,
-				"dir": 1,
-				"points": edge.fwd_lanes[0],
-				"road_width": edge.total_width,
-			}
-			_graph_spawns.append(entry_f)
-			edge_list.append(entry_f)
-		if not edge.one_way and not edge.rev_lanes.is_empty() and edge.rev_lanes[0].size() >= 2:
-			var entry_r: Dictionary = {
-				"edge": edge,
-				"dir": -1,
-				"points": edge.rev_lanes[0],
-				"road_width": edge.total_width,
-			}
-			_graph_spawns.append(entry_r)
-			edge_list.append(entry_r)
-		if not edge_list.is_empty():
-			_graph_spawns_by_edge[edge.edge_id] = edge_list
-	return _graph_spawns
-
-
-func _get_graph_spawns_near(focus_pos: Vector3, radius_m: float) -> Array[Dictionary]:
-	var all_spawns: Array[Dictionary] = _get_graph_spawns()
-	if all_spawns.is_empty():
-		return all_spawns
-	var g: RoadGraph = _cached_graph as RoadGraph
-	if g == null:
-		return all_spawns
-	var near_ids: Array[StringName] = g.get_nearby_edge_ids(focus_pos, radius_m)
-	if near_ids.is_empty():
-		return all_spawns
-	_near_spawns_buf.clear()
-	for eid: StringName in near_ids:
-		var bucket: Variant = _graph_spawns_by_edge.get(eid, null)
-		if bucket is Array:
-			for entry_var: Variant in (bucket as Array):
-				_near_spawns_buf.append(entry_var as Dictionary)
-	return _near_spawns_buf if not _near_spawns_buf.is_empty() else all_spawns
+	return _spawn_lanes.graph_spawns()
 
 
 static func get_edge_lane(edge: RoadGraph.RoadEdge, dir: int) -> PackedVector3Array:
-	if edge == null:
+	if edge == null or edge.source_road_id == &"spur_smuggler_cave":
 		return PackedVector3Array()
 	if dir >= 0 and not edge.fwd_lanes.is_empty():
 		return edge.fwd_lanes[0]
@@ -541,47 +388,6 @@ static func get_edge_lane(edge: RoadGraph.RoadEdge, dir: int) -> PackedVector3Ar
 		return edge.rev_lanes[0]
 	return PackedVector3Array()
 
-
-func _get_lanes(anchor: Vector3) -> Array[Dictionary]:
-	if not WorldRegistry.road_lanes.is_empty():
-		return WorldRegistry.road_lanes
-	if _fallback_lanes.is_empty():
-		_build_fallback_grid_lanes(anchor)
-	return _fallback_lanes
-
-func _build_fallback_grid_lanes(center: Vector3) -> void:
-	var half := 160.0
-	var y := center.y + 0.15
-	var cx := center.x
-	var cz := center.z
-	var step := 20.0
-
-	var outer_cw := PackedVector3Array()
-	var outer_ccw := PackedVector3Array()
-	var d := -half
-	while d <= half:
-		outer_cw.append(Vector3(cx + d, y, cz - half))
-		d += step
-	d = -half + step
-	while d <= half:
-		outer_cw.append(Vector3(cx + half, y, cz + d))
-		d += step
-	d = half - step
-	while d >= -half:
-		outer_cw.append(Vector3(cx + d, y, cz + half))
-		d -= step
-	d = half - step
-	while d > -half:
-		outer_cw.append(Vector3(cx - half, y, cz + d))
-		d -= step
-
-	for i in range(outer_cw.size() - 1, -1, -1):
-		var p := outer_cw[i]
-		var inset := (Vector3(cx, y, cz) - p).normalized() * 6.5
-		outer_ccw.append(p + inset)
-
-	_fallback_lanes.append({"id": "fallback_cw", "points": outer_cw, "closed": true, "speed_limit": 15.0, "width": 6.5})
-	_fallback_lanes.append({"id": "fallback_ccw", "points": outer_ccw, "closed": true, "speed_limit": 14.0, "width": 6.5})
 
 static func night_traffic_scale(night: float) -> float:
 	return lerpf(1.0, NIGHT_TRAFFIC_DENSITY, clampf(night, 0.0, 1.0))
@@ -627,6 +433,31 @@ func _step_ring_recycle() -> void:
 	_refill_ring()
 	_undress_spares()
 
+## Prefer dormant drivers on nearby lanes when the normal spawn checks permit it.
+func _returning_spawns(entries: Array[Dictionary], focus: Vector3, min_d2: float, max_d2: float) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry: Dictionary in entries:
+		var edge := entry["edge"] as RoadGraph.RoadEdge
+		var key := LocalSchedules.traffic_key(edge.edge_id, int(entry["dir"]))
+		var rec := LocalSchedules.lookup(&"traffic", key, GameSession.time_hours)
+		if rec.is_empty() or LocalSchedules.active.has(rec["id"]):
+			continue
+		var home: Vector3 = rec["home"]
+		var d2 := home.distance_squared_to(focus)
+		if d2 < min_d2 or d2 > max_d2:
+			continue
+		var points: PackedVector3Array = entry["points"]
+		var best_idx := -1
+		var best_d2 := 4.0
+		for i in range(points.size() - 1):
+			var candidate_d2 := points[i].distance_squared_to(home)
+			if candidate_d2 < best_d2:
+				best_idx = i
+				best_d2 = candidate_d2
+		if best_idx >= 0:
+			result.append({"entry": entry, "idx": best_idx})
+	return result
+
 func _refill_ring() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var focus_pos: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
@@ -652,10 +483,10 @@ func _refill_ring() -> void:
 	var graph: RoadGraph = WorldRegistry.road_graph as RoadGraph
 	var graph_spawns: Array[Dictionary] = []
 	if graph != null:
-		graph_spawns = _get_graph_spawns_near(focus_pos, max_active_dist)
+		graph_spawns = _spawn_lanes.graph_spawns_near(focus_pos, max_active_dist)
 	var lanes: Array[Dictionary] = []
 	if graph_spawns.is_empty():
-		lanes = _get_lanes(focus_pos)
+		lanes = _spawn_lanes.lanes(focus_pos)
 	if graph_spawns.is_empty() and lanes.is_empty():
 		return
 
@@ -668,6 +499,7 @@ func _refill_ring() -> void:
 	var frustum_d2 := frustum_safe_dist * frustum_safe_dist
 	var clear_d2 := min_lane_clearance * min_lane_clearance
 
+	var returning := _returning_spawns(graph_spawns, focus_pos, min_d2, spawn_max_d2)
 	var spawned := 0
 	var fresh_attached := 0
 	for attempt in 18:
@@ -676,12 +508,15 @@ func _refill_ring() -> void:
 		if fresh_attached >= 1 and _dressed_spares.is_empty():
 			break
 		var use_graph: bool = not graph_spawns.is_empty()
-		var g_entry: Dictionary = graph_spawns[_rng.randi() % graph_spawns.size()] if use_graph else {}
+		var preferred: Dictionary = returning.pop_back() if not returning.is_empty() else {}
+		var g_entry: Dictionary = preferred["entry"] if not preferred.is_empty() else (graph_spawns[_rng.randi() % graph_spawns.size()] if use_graph else {})
 		var lane: Dictionary = {} if use_graph else lanes[_rng.randi() % lanes.size()]
 		var pts: PackedVector3Array = (g_entry.get("points", PackedVector3Array()) if use_graph else lane.get("points", PackedVector3Array())) as PackedVector3Array
 		if pts.size() < 2:
 			continue
 		var idx: int = (_rng.randi() % maxi(1, pts.size() - 1)) if use_graph else (_rng.randi() % pts.size())
+		if not preferred.is_empty():
+			idx = int(preferred["idx"])
 		var sp := _snap_spawn_ground(pts[idx])
 		var d2 := sp.distance_squared_to(focus_pos)
 		if d2 < min_d2 or d2 > spawn_max_d2:
@@ -710,8 +545,23 @@ func _refill_ring() -> void:
 			continue
 
 		var allow_heavy: bool = (float(g_entry.get("road_width", 12.0)) >= MIN_HEAVY_ROAD_WIDTH) if use_graph else (float(lane.get("width", 6.5)) >= MIN_HEAVY_LANE_WIDTH)
+		var local_key := LocalSchedules.traffic_key(g_entry.get("edge_id", (g_entry["edge"] as RoadGraph.RoadEdge).edge_id) as StringName, int(g_entry["dir"])) if use_graph else ""
+		var local_rec := LocalSchedules.lookup(&"traffic", local_key, GameSession.time_hours)
+		var local_id := LocalSchedules.identity(&"traffic", local_key, GameSession.time_hours)
+		if LocalSchedules.active.has(local_id):
+			local_key = ""
+			local_rec = {}
+		var paint_key: String = local_rec.get("appearance", "")
 		var agent: Node = null
-		if allow_heavy:
+		if not paint_key.is_empty():
+			agent = _pool.acquire_matching(func(n: Node) -> bool:
+				return (allow_heavy or _is_non_heavy_agent(n)) and _street_appearance(n) == paint_key, false)
+			if agent == null:
+				if not preferred.is_empty():
+					continue
+				local_key = ""
+				agent = _pool.acquire() if allow_heavy else _pool.acquire_matching(_is_non_heavy_agent, false)
+		elif allow_heavy:
 			agent = _pool.acquire()
 		else:
 			agent = _pool.acquire_matching(_is_non_heavy_agent, false)
@@ -726,6 +576,10 @@ func _refill_ring() -> void:
 			agent.call("reset_for_graph_edge", graph, edge.edge_id, g_dir, mini(idx + 1, pts.size() - 1), sp, cruise)
 		elif agent.has_method("reset_for_lane"):
 			agent.call("reset_for_lane", pts, bool(lane.get("closed", false)), cruise, (idx + 1) % pts.size(), sp)
+		if not local_key.is_empty():
+			var claim := LocalSchedules.claim(&"traffic", local_key, agent, sp, sp, GameSession.time_hours, &"shift_driver")
+			if not claim.is_empty():
+				LocalSchedules.appearance(agent, _street_appearance(agent))
 		_active.append(agent)
 		spawned += 1
 	if fresh_attached >= 1 and _active.size() < want:

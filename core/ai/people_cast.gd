@@ -132,7 +132,7 @@ static var _reading: Array[String] = [] # asked for by start_reading(), not take
 static var late_loads := 0 # bodies read from disk after load_all(); tests read this
 static var _scenes := {}
 static var _all_loaded := false
-static var _coming := {} # workers being read from disk on another thread
+static var _coming := {} # worker kind -> ID of the manager that requested it (0 for independent loads)
 static var _paints := {}
 static var _small := false
 static var _next_cop := 0
@@ -192,10 +192,18 @@ static func streams(kind: String) -> bool:
 
 
 ## The player is coming near: read this body on another thread.
-static func expect(kind: String) -> void:
+static func expect(kind: String, requester_id := 0) -> void:
 	if streams(kind) and not _scenes.has(kind) and not _coming.has(kind) and available() and _has(kind) \
 			and ResourceLoader.load_threaded_request(path_of(kind)) == OK:
-		_coming[kind] = true
+		_coming[kind] = requester_id
+
+
+## Only at teardown. Even a finished threaded read needs its matching get.
+static func finish_staff_reads(requester_id: int) -> void:
+	for kind: String in _coming.keys():
+		if _coming[kind] == requester_id:
+			ResourceLoader.load_threaded_get(path_of(kind))
+			_coming.erase(kind)
 
 
 ## False only while a body is on its way. True also for one that isn't on this machine: staff_kind

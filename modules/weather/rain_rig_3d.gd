@@ -49,8 +49,12 @@ var _wetness: float = 0.25
 var _last_pushed_wetness: float = -1.0
 var _last_rain_tint_key: float = -1.0
 var _high_lit: bool = false
+var _gs: Node = null
+var _roof_q: PhysicsRayQueryParameters3D = null
+var _last_lpf_muffle: float = -1.0
 
 func _ready() -> void:
+	_gs = get_node_or_null("/root/GameSession")
 	_sm = get_node_or_null("/root/SettingsManager")
 	if _sm != null and _sm.has_signal("changed"):
 		if not _sm.is_connected("changed", _on_settings_changed):
@@ -341,11 +345,15 @@ func _process(delta: float) -> void:
 					_last_hf_pos = cam_pos
 					_heightfield.global_position = Vector3(cam_pos.x, cam_pos.y + 8.0, cam_pos.z)
 
-	# Roof check raycast for audio muffling
-	_roof_accum += dt
-	if _roof_accum >= 0.2:
+	# Roof check raycast for audio muffling (only needed when raining or windy)
+	if is_raining or _wind_intensity > 0.05:
+		_roof_accum += dt
+		if _roof_accum >= 0.2:
+			_roof_accum = 0.0
+			_under_roof = _check_roof_overhead(cam_pos)
+	else:
+		_under_roof = false
 		_roof_accum = 0.0
-		_under_roof = _check_roof_overhead(cam_pos)
 	_roof_muffle_t = move_toward(_roof_muffle_t, 1.0 if _under_roof else 0.0, dt * 4.0)
 
 	# Ramp wetness up quickly under rain (+0.08/s), dry slowly after leaving (-0.015/s)
@@ -370,24 +378,22 @@ func _check_roof_overhead(origin: Vector3) -> bool:
 	var space := w3d.direct_space_state
 	if space == null:
 		return false
-	var query := PhysicsRayQueryParameters3D.create(
-		origin + Vector3(0.0, 0.35, 0.0),
-		origin + Vector3(0.0, roof_check_distance, 0.0),
-		PhysicsLayers.WORLD_SOLID
-	)
-	query.collide_with_areas = false
+	if _roof_q == null:
+		_roof_q = PhysicsRayQueryParameters3D.new()
+		_roof_q.collision_mask = PhysicsLayers.WORLD_SOLID
+		_roof_q.collide_with_areas = false
+	_roof_q.from = origin + Vector3(0.0, 0.35, 0.0)
+	_roof_q.to = origin + Vector3(0.0, roof_check_distance, 0.0)
 	var excl: Array[RID] = []
-	var gs := get_node_or_null("/root/GameSession")
-	if gs != null:
-		var pawn: Variant = gs.get("active_pawn")
+	if _gs != null:
+		var pawn: Variant = _gs.get("active_pawn")
 		if pawn is CollisionObject3D and is_instance_valid(pawn):
 			excl.append((pawn as CollisionObject3D).get_rid())
-		var pl: Variant = gs.get("player")
+		var pl: Variant = _gs.get("player")
 		if pl is CollisionObject3D and is_instance_valid(pl) and pl != pawn:
 			excl.append((pl as CollisionObject3D).get_rid())
-	if not excl.is_empty():
-		query.exclude = excl
-	var hit := space.intersect_ray(query)
+	_roof_q.exclude = excl
+	var hit := space.intersect_ray(_roof_q)
 	return not hit.is_empty()
 
 func _drive_layer(player: AudioStreamPlayer, weight: float, min_db: float, max_db: float) -> void:
@@ -401,7 +407,8 @@ func _drive_layer(player: AudioStreamPlayer, weight: float, min_db: float, max_d
 		player.stop()
 
 func _update_audio() -> void:
-	if _rain_lpf != null:
+	if _rain_lpf != null and not is_equal_approx(_roof_muffle_t, _last_lpf_muffle):
+		_last_lpf_muffle = _roof_muffle_t
 		_rain_lpf.cutoff_hz = lerpf(18000.0, 1400.0, _roof_muffle_t)
 
 	var has_light_rain := _rain_light_player != null and _rain_light_player.stream != null

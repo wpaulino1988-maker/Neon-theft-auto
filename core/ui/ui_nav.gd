@@ -1,7 +1,7 @@
 class_name UiNav
 ## Makes any Control subtree controller-navigable with visible focus rings and modal focus fencing.
 
-const HILITE := Color(0.96, 0.80, 0.36)
+const HILITE := NeonUi.CYAN
 
 static func apply(root: Node) -> void:
 	if root == null or not is_instance_valid(root):
@@ -31,6 +31,8 @@ static func _focus_box(b: Button) -> StyleBoxFlat:
 		sb = StyleBoxFlat.new()
 	sb.set_border_width_all(3)
 	sb.border_color = HILITE
+	sb.shadow_color = Color(NeonUi.NEON, 0.34)
+	sb.shadow_size = 6
 	sb.set_corner_radius_all(maxi(sb.corner_radius_top_left, 4))
 	return sb
 

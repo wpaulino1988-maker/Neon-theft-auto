@@ -24,6 +24,9 @@ const HURT_SHAKE := Vector2(0.25, 0.7) # shake when the player loses a little, o
 const CAM_MAX_ARM_MPS := 40.0
 var _last_base_pos := Vector3.ZERO
 var _last_target: Node3D = null
+var _shore_exit_car: CarVehicle
+var _shore_probe := SphereShape3D.new()
+var _default_probe: Shape3D
 var yaw := 0.0
 var pitch := -0.26
 var first_person := false
@@ -42,6 +45,9 @@ var _spring_arm: SpringArm3D
 var _camera: Camera3D
 var _prev_pawn_pos := Vector3.ZERO
 var _curr_pawn_pos := Vector3.ZERO
+var _prev_car_basis := Basis.IDENTITY
+var _curr_car_basis := Basis.IDENTITY
+var _render_parts: Dictionary[Node3D, Transform3D] = {}
 var _has_interp_sample := false
 var _last_fp_player: PlayerController = null
 var _look_ahead_offset := Vector3.ZERO
@@ -50,12 +56,17 @@ var _reverse_timer := 0.0
 var _cabin_muffle_active: bool = false
 
 func _ready() -> void:
+	# GEVP updates wheel spin in _process. Sample it before positioning the art.
+	process_priority = 10
+	get_tree().physics_frame.connect(_restore_car_art)
 	_spring_arm = get_node_or_null("SpringArm3D") as SpringArm3D
 	if _spring_arm == null:
 		_spring_arm = SpringArm3D.new()
 		_spring_arm.name = "SpringArm3D"
 		add_child(_spring_arm)
 	_spring_arm.collision_mask = PhysicsLayers.CAMERA_MASK
+	_default_probe = _spring_arm.shape
+	_shore_probe.radius = 0.32
 	_spring_arm.margin = 0.25
 	_spring_arm.spring_length = 4.6
 
@@ -90,11 +101,23 @@ func _apply_graphics_quality() -> void:
 		return
 	_camera.far = CameraChaseMath.compute_far_clip(SettingsManager.get_effective_quality())
 
+func reset_after_respawn(player: Node3D) -> void:
+	_last_target = null
+	_on_pawn_changed(player)
+
 func _on_pawn_changed(new_pawn: Node3D) -> void:
+	_restore_car_art()
 	_ignore_trunks()
 	if _last_fp_player != null and is_instance_valid(_last_fp_player) and _last_fp_player != new_pawn:
 		_last_fp_player.set_first_person_hidden(false)
 		_last_fp_player = null
+	_shore_exit_car = null
+	_spring_arm.shape = _default_probe
+	_spring_arm.collision_mask = PhysicsLayers.CAMERA_MASK
+	if new_pawn is PlayerController and is_instance_valid(target_pawn) and target_pawn is CarVehicle:
+		var car := target_pawn as CarVehicle
+		if car.engine_drowned or car.water_depth_m > 0.02:
+			_shore_exit_car = car
 	target_pawn = new_pawn
 	_feel.forget()
 	_orbit_idle_timer = 2.5
@@ -104,11 +127,17 @@ func _on_pawn_changed(new_pawn: Node3D) -> void:
 	if new_pawn != null and is_instance_valid(new_pawn):
 		_prev_pawn_pos = new_pawn.global_position
 		_curr_pawn_pos = new_pawn.global_position
+		_curr_car_basis = new_pawn.global_basis
+		_prev_car_basis = _curr_car_basis
 		_has_interp_sample = true
 		if new_pawn.has_method("get_telemetry"):
 			var t0: Dictionary = new_pawn.call("get_telemetry") as Dictionary
 			var veh_fwd := new_pawn.global_transform.basis.z * float(t0.get("forward_sign", 1.0))
+			if veh_fwd.length_squared() > 0.0001:
+				veh_fwd = veh_fwd.normalized()
 			yaw = atan2(-veh_fwd.x, -veh_fwd.z)
+			if not first_person:
+				yaw += float(t0.get("chase_yaw_offset", 0.0))
 			pitch = CameraChaseMath.DEFAULT_VEHICLE_PITCH
 	else:
 		_has_interp_sample = false
@@ -119,13 +148,82 @@ func _physics_process(delta: float) -> void:
 		return
 	_sample_feel(delta)
 	var p := target_pawn.global_position
+	# A water bailout sets the final foot position after pawn_changed. Keep
+	# the arm on the swimmer's side of the car without turning their view.
+	if is_instance_valid(_shore_exit_car) and p.distance_squared_to(_shore_exit_car.global_position) > 36.0:
+		_shore_exit_car = null
+	var mask := PhysicsLayers.CAMERA_MASK
+	if is_instance_valid(_shore_exit_car) and not first_person and not directed:
+		mask |= PhysicsLayers.VEHICLE
+	if _spring_arm.collision_mask != mask:
+		_spring_arm.collision_mask = mask
+		# The automatic near-plane sweep can place the camera origin inside a door.
+		_spring_arm.shape = _shore_probe if (mask & PhysicsLayers.VEHICLE) != 0 else _default_probe
 	if not _has_interp_sample or p.distance_squared_to(_curr_pawn_pos) > 64.0:
 		_prev_pawn_pos = p
 		_curr_pawn_pos = p
+		_curr_car_basis = target_pawn.global_basis
+		_prev_car_basis = _curr_car_basis
 		_has_interp_sample = true
 	else:
 		_prev_pawn_pos = _curr_pawn_pos
 		_curr_pawn_pos = p
+		_prev_car_basis = _curr_car_basis
+		_curr_car_basis = target_pawn.global_basis
+
+
+# Only the active car's art follows the same sub-frame pose as the chase rig.
+# Restore exact local transforms before physics, model swaps and the next draw.
+func _restore_car_art() -> void:
+	for part: Node3D in _render_parts:
+		if is_instance_valid(part):
+			part.transform = _render_parts[part]
+	_render_parts.clear()
+
+
+func _pose_part(part: Node3D, correction: Transform3D) -> void:
+	if is_instance_valid(part) and not part.is_queued_for_deletion():
+		_render_parts[part] = part.transform
+		part.global_transform = correction * part.global_transform
+
+
+## Interpolates two car bases safely using unit rotation quaternions and column scales,
+## avoiding Basis.slerp()'s strict orthonormal requirement on drifted or scaled chassis bases.
+static func interpolate_car_basis(prev_b: Basis, curr_b: Basis, frac: float) -> Basis:
+	var t := clampf(frac, 0.0, 1.0)
+	var valid0 := prev_b.x.length_squared() > 1e-8 and prev_b.y.length_squared() > 1e-8 and prev_b.z.length_squared() > 1e-8 and not is_zero_approx(prev_b.determinant())
+	var valid1 := curr_b.x.length_squared() > 1e-8 and curr_b.y.length_squared() > 1e-8 and curr_b.z.length_squared() > 1e-8 and not is_zero_approx(curr_b.determinant())
+	if not valid0 and not valid1:
+		return Basis.IDENTITY
+	if not valid0:
+		return curr_b
+	if not valid1:
+		return prev_b
+	var s0 := prev_b.get_scale()
+	var s1 := curr_b.get_scale()
+	var b0 := prev_b.orthonormalized()
+	var b1 := curr_b.orthonormalized()
+	if b0.determinant() < 0.0:
+		b0 = b0.scaled_local(Vector3(-1.0, 1.0, 1.0))
+	if b1.determinant() < 0.0:
+		b1 = b1.scaled_local(Vector3(-1.0, 1.0, 1.0))
+	var q0 := b0.get_rotation_quaternion().normalized()
+	var q1 := b1.get_rotation_quaternion().normalized()
+	var q := q0.slerp(q1, t).normalized()
+	return Basis(q).scaled_local(s0.lerp(s1, t))
+
+
+func _pose_car(car: CarVehicle, pose: Transform3D) -> void:
+	if car.is_physics_interpolated_and_enabled() or not is_instance_valid(car._visual):
+		return
+	var correction := pose * car.global_transform.affine_inverse()
+	_pose_part(car._visual, correction)
+	for wheel in car.wheel_array:
+		if is_instance_valid(wheel.wheel_node):
+			# Leave the ray, hub and suspension in physics space.
+			for part in wheel.wheel_node.get_children():
+				if part is Node3D:
+					_pose_part(part, correction)
 
 func get_yaw() -> float:
 	return yaw
@@ -176,6 +274,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_orbit_idle_timer = 0.0
 
 func _process(delta: float) -> void:
+	_restore_car_art()
 	if GameSession.paused or not GameSession.started or target_pawn == null or not is_instance_valid(target_pawn):
 		# Menus and shop screens play their clicks on SFX: never leave them muffled.
 		_set_cabin_muffle(false)
@@ -184,9 +283,10 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 
 	# Toggle 1st / 3rd person view
+	var toggled_view := not directed and Input.is_action_just_pressed("camera_toggle")
 	if directed:
 		_orbit_idle_timer = 0.0
-	elif Input.is_action_just_pressed("camera_toggle"):
+	elif toggled_view:
 		first_person = not first_person
 
 	# Right-stick look
@@ -231,6 +331,12 @@ func _process(delta: float) -> void:
 		desired_arm = float(telem.get("cam_dist", 7.8))
 		anchor_offset = telem.get("cam_offset", Vector3(0.0, 2.0, 0.0))
 		var veh_fwd := target_pawn.global_transform.basis.z * float(telem.get("forward_sign", 1.0))
+		if veh_fwd.length_squared() > 0.0001:
+			veh_fwd = veh_fwd.normalized()
+		var chase_yaw_offset := float(telem.get("chase_yaw_offset", 0.0))
+		if toggled_view and not is_zero_approx(chase_yaw_offset):
+			yaw = atan2(-veh_fwd.x, -veh_fwd.z) + (0.0 if first_person else chase_yaw_offset)
+			_yaw_follow_vel = 0.0
 		var vel: Vector3 = Vector3.ZERO
 		if target_pawn is RigidBody3D:
 			vel = (target_pawn as RigidBody3D).linear_velocity
@@ -258,7 +364,7 @@ func _process(delta: float) -> void:
 			# Smooth velocity-aligned yaw-follow spring after 1.2s of no manual orbit
 			var follow: Dictionary = CameraChaseMath.step_yaw_follow(
 				yaw, _yaw_follow_vel, pitch, veh_fwd, horiz_vel, horiz_speed_mps,
-				fwd_speed, _orbit_idle_timer, yaw_follow_stiffness, dt
+				fwd_speed, _orbit_idle_timer, yaw_follow_stiffness, dt, chase_yaw_offset
 			)
 			yaw = float(follow["yaw"])
 			_yaw_follow_vel = float(follow["yaw_vel"])
@@ -290,16 +396,22 @@ func _process(delta: float) -> void:
 
 	# Sub-frame physics interpolation of pawn origin to eliminate render/physics beat jitter
 	var base_pos := target_pawn.global_position
+	var view_basis := target_pawn.global_basis
 	if _has_interp_sample and base_pos.distance_squared_to(_curr_pawn_pos) <= 64.0:
 		var frac := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 		base_pos = _prev_pawn_pos.lerp(_curr_pawn_pos, frac)
+		if target_pawn is CarVehicle:
+			view_basis = interpolate_car_basis(_prev_car_basis, _curr_car_basis, frac)
+			_pose_car(target_pawn, Transform3D(view_basis, base_pos))
 	else:
 		_prev_pawn_pos = base_pos
 		_curr_pawn_pos = base_pos
+		_curr_car_basis = view_basis
+		_prev_car_basis = view_basis
 		_has_interp_sample = true
 
 	# Position & orient rig (rotate FPV offset into world space)
-	var target_pos := base_pos + ((target_pawn.global_transform.basis * anchor_offset) if (is_vehicle and first_person) else (anchor_offset + _look_ahead_offset))
+	var target_pos := base_pos + ((view_basis * anchor_offset) if (is_vehicle and first_person) else (anchor_offset + _look_ahead_offset))
 	var prev_rig := global_position
 	var pawn_step := (base_pos - _last_base_pos) if target_pawn == _last_target else Vector3.ZERO
 	_last_base_pos = base_pos
@@ -348,4 +460,5 @@ func _set_cabin_muffle(on: bool) -> void:
 		AudioManager.set_cabin_muffle(on)
 
 func _exit_tree() -> void:
+	_restore_car_art()
 	_set_cabin_muffle(false)

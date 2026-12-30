@@ -1,26 +1,11 @@
 class_name VegetationBiomes
-extends RefCounted
+extends VegetationPlacement
 ## Seeded biome scatter rules for VegetationScatter.
 ## Covers the Highlands 240 m disc (plus standalone 120x120 m PILOT), former stone
 ## outcrops, Suburbs/Estates gardens and wall ivy, Marina drifts, Harbor Industrial
 ## wall weeds, and Downtown/Midtown/Neon/Civic planters and hedges.
 
 const PILOT := Rect2(-460.0, -600.0, 120.0, 120.0)
-const HIGHLANDS_CENTER := Vector2(-520.0, -540.0)
-const HIGHLANDS_RADIUS := 240.0
-const HIGHLANDS_LOOKOUT_R := 42.0
-const HIGHLANDS_HOUSE_XZ := Vector2(-448.0, -444.0)
-const HIGHLANDS_HOUSE_R := 10.5
-const HIGHLANDS_BARN_XZ := Vector2(-635.0, -585.0)
-const HIGHLANDS_BARN_R := 13.5
-const HIGHLANDS_SHED_XZ := Vector2(-645.0, -600.0)
-const HIGHLANDS_SHED_R := 7.0
-const HIGHLANDS_BRIDGE_XZ := Vector2(-620.0, -570.0)
-const HIGHLANDS_BRIDGE_R := 9.5
-const HIGHLANDS_GULLY_RAMP_XZ := Vector2(-604.0, -577.0)
-const HIGHLANDS_GULLY_RAMP_R := 10.5
-const HIGHLANDS_CABIN_XZ := Vector2(-432.0, -622.0)
-const HIGHLANDS_CABIN_R := 10.0
 const SEED := 52001
 
 const MIN_GROUND_Y := 0.85
@@ -159,7 +144,7 @@ static func _populate_highlands(
 				continue
 		if grove_noise.get_noise_2d(x, z) < -0.34:
 			continue
-		if not _is_clear_of_highlands_structures(x, z, 0.8):
+		if not _is_clear_of_highlands_structures(x, z, 0.8, scatter.clearings):
 			continue
 		var center_y := terrain.sample_mesh_height(x, z)
 		if center_y < MIN_TREE_BASE_Y:
@@ -170,7 +155,7 @@ static func _populate_highlands(
 			continue
 		if RoadSigns.near_post(x, z):
 			continue
-		if not _is_clear_of_pois(wr, x, z, POI_MARGIN):
+		if not _is_clear_of_pois(wr, x, z, POI_MARGIN, scatter.clearings):
 			continue
 		var too_close := false
 		for pt: Vector3 in placed_trees:
@@ -226,7 +211,7 @@ static func _populate_highlands(
 			z = lerpf(area.position.y, area.end.y, u2)
 			if not covers(x, z):
 				continue
-		if not _is_clear_of_highlands_structures(x, z, 0.4):
+		if not _is_clear_of_highlands_structures(x, z, 0.4, scatter.clearings):
 			continue
 		var y := terrain.sample_mesh_height(x, z)
 		if y < MIN_GROUND_Y:
@@ -237,7 +222,7 @@ static func _populate_highlands(
 			continue
 		if RoadSigns.near_post(x, z):
 			continue
-		if not _is_clear_of_pois(wr, x, z, POI_MARGIN):
+		if not _is_clear_of_pois(wr, x, z, POI_MARGIN, scatter.clearings):
 			continue
 		var too_close := false
 		for rp: Vector2 in placed_rocks:
@@ -289,7 +274,7 @@ static func _populate_highlands(
 				continue
 		if plant_noise.get_noise_2d(x, z) < -0.32:
 			continue
-		if not _is_clear_of_highlands_structures(x, z, 0.4):
+		if not _is_clear_of_highlands_structures(x, z, 0.4, scatter.clearings):
 			continue
 		var y := terrain.sample_mesh_height(x, z)
 		if y < MIN_GROUND_Y:
@@ -300,7 +285,7 @@ static func _populate_highlands(
 			continue
 		if RoadSigns.near_post(x, z):
 			continue
-		if not _is_clear_of_pois(wr, x, z, POI_MARGIN):
+		if not _is_clear_of_pois(wr, x, z, POI_MARGIN, scatter.clearings):
 			continue
 
 		var inside_trunk := false
@@ -368,7 +353,7 @@ static func build_stone_replacements(scatter: VegetationScatter, terrain: Island
 		var site := STONE_OUTCROP_SITES[s_idx]
 		var ctx := _road_context(scatter, Rect2(site - Vector2(40.0, 40.0), Vector2(80.0, 80.0)))
 		var wr: Node = ctx["wr"] as Node
-		var anchor := _find_outcrop_anchor(site, terrain, ctx, wr, airfield_rects, bldg_rects, s_idx == 0)
+		var anchor := _find_outcrop_anchor(site, terrain, ctx, wr, airfield_rects, bldg_rects, s_idx == 0, scatter.clearings)
 		if not anchor.is_finite():
 			continue
 		var count := 3 if (s_idx % 2 == 0) else 2
@@ -377,8 +362,8 @@ static func build_stone_replacements(scatter: VegetationScatter, terrain: Island
 			var dist := rng.randf_range(1.6, 2.6) if r_i > 0 else 0.0
 			var rx := anchor.x + cos(ang) * dist
 			var rz := anchor.y + sin(ang) * dist
-			if not _is_outcrop_spot_valid(rx, rz, terrain, ctx, wr, airfield_rects, bldg_rects, s_idx == 0):
-				var alt := _find_outcrop_anchor(Vector2(rx, rz), terrain, ctx, wr, airfield_rects, bldg_rects, s_idx == 0)
+			if not _is_outcrop_spot_valid(rx, rz, terrain, ctx, wr, airfield_rects, bldg_rects, s_idx == 0, scatter.clearings):
+				var alt := _find_outcrop_anchor(Vector2(rx, rz), terrain, ctx, wr, airfield_rects, bldg_rects, s_idx == 0, scatter.clearings)
 				if not alt.is_finite():
 					continue
 				rx = alt.x
@@ -410,9 +395,10 @@ static func _find_outcrop_anchor(
 	wr: Node,
 	airfield_rects: Array[Rect2],
 	bldg_rects: Array[Rect2],
-	check_highlands: bool
+	check_highlands: bool,
+	discs: Array
 ) -> Vector2:
-	if _is_outcrop_spot_valid(site.x, site.y, terrain, ctx, wr, airfield_rects, bldg_rects, check_highlands):
+	if _is_outcrop_spot_valid(site.x, site.y, terrain, ctx, wr, airfield_rects, bldg_rects, check_highlands, discs):
 		return site
 	for step in range(1, 20):
 		var rad := float(step) * 1.6
@@ -421,7 +407,7 @@ static func _find_outcrop_anchor(
 			var a := float(k) / float(samples) * TAU
 			var tx := site.x + cos(a) * rad
 			var tz := site.y + sin(a) * rad
-			if _is_outcrop_spot_valid(tx, tz, terrain, ctx, wr, airfield_rects, bldg_rects, check_highlands):
+			if _is_outcrop_spot_valid(tx, tz, terrain, ctx, wr, airfield_rects, bldg_rects, check_highlands, discs):
 				return Vector2(tx, tz)
 	return Vector2.INF
 
@@ -434,7 +420,8 @@ static func _is_outcrop_spot_valid(
 	wr: Node,
 	airfield_rects: Array[Rect2],
 	bldg_rects: Array[Rect2],
-	check_highlands: bool
+	check_highlands: bool,
+	discs: Array
 ) -> bool:
 	var y := terrain.sample_mesh_height(x, z)
 	if y < MIN_GROUND_Y:
@@ -443,9 +430,9 @@ static func _is_outcrop_spot_valid(
 		return false
 	if RoadSigns.near_post(x, z):
 		return false
-	if not _is_clear_of_pois(wr, x, z, POI_MARGIN):
+	if not _is_clear_of_pois(wr, x, z, POI_MARGIN, discs):
 		return false
-	if check_highlands and not _is_clear_of_highlands_structures(x, z, 1.0):
+	if check_highlands and not _is_clear_of_highlands_structures(x, z, 1.0, discs):
 		return false
 	var p := Vector2(x, z)
 	for ar: Rect2 in airfield_rects:
@@ -555,7 +542,7 @@ static func build_gardens(scatter: VegetationScatter, terrain: IslandTerrain3D, 
 					if _is_near_chunk_exclusion(chunk, c2.x, c2.y, 0.65):
 						side_ok = false
 						break
-					if RoadSigns.near_post(c2.x, c2.y) or not _is_clear_of_pois(wr, c2.x, c2.y, POI_MARGIN):
+					if RoadSigns.near_post(c2.x, c2.y) or not _is_clear_of_pois(wr, c2.x, c2.y, POI_MARGIN, scatter.clearings):
 						side_ok = false
 						break
 					var overlap_hedge := false
@@ -611,7 +598,7 @@ static func build_gardens(scatter: VegetationScatter, terrain: IslandTerrain3D, 
 					continue
 				if _dist_to_footpaths_xz(chunk, tx, tz) < 1.8:
 					continue
-				if RoadSigns.near_post(tx, tz) or not _is_clear_of_pois(wr, tx, tz, POI_MARGIN):
+				if RoadSigns.near_post(tx, tz) or not _is_clear_of_pois(wr, tx, tz, POI_MARGIN, scatter.clearings):
 					continue
 				var too_close := false
 				for et: Vector2 in existing_trees:
@@ -662,7 +649,7 @@ static func build_gardens(scatter: VegetationScatter, terrain: IslandTerrain3D, 
 				continue
 			if _dist_to_footpaths_xz(chunk, px, pz) < 1.2:
 				continue
-			if RoadSigns.near_post(px, pz) or not _is_clear_of_pois(wr, px, pz, POI_MARGIN):
+			if RoadSigns.near_post(px, pz) or not _is_clear_of_pois(wr, px, pz, POI_MARGIN, scatter.clearings):
 				continue
 			var on_tree := false
 			for et: Vector2 in existing_trees:
@@ -781,7 +768,7 @@ static func build_marina(scatter: VegetationScatter, terrain: IslandTerrain3D, c
 				continue
 			if _dist_to_footpaths_xz(chunk, px, pz) < 2.6:
 				continue
-			if RoadSigns.near_post(px, pz) or not _is_clear_of_pois(wr, px, pz, POI_MARGIN):
+			if RoadSigns.near_post(px, pz) or not _is_clear_of_pois(wr, px, pz, POI_MARGIN, scatter.clearings):
 				continue
 			var p_asset := "veg_grass_clump"
 			if roll < 0.22:
@@ -886,7 +873,7 @@ static func build_industrial_weeds(scatter: VegetationScatter, terrain: IslandTe
 				continue
 			if _dist_to_footpaths_xz(chunk, wx, wz) < 1.65:
 				continue
-			if RoadSigns.near_post(wx, wz) or not _is_clear_of_pois(wr, wx, wz, POI_MARGIN):
+			if RoadSigns.near_post(wx, wz) or not _is_clear_of_pois(wr, wx, wz, POI_MARGIN, scatter.clearings):
 				continue
 			var w_asset := "veg_weed_a" if roll < 0.5 else "veg_weed_b"
 			scatter.add(w_asset, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sy, sc)), Vector3(wx, wy, wz)), tint, "industrial")
@@ -954,7 +941,7 @@ static func build_city_hedges(scatter: VegetationScatter, terrain: IslandTerrain
 				continue
 			if _is_near_chunk_exclusion(chunk, hx, hz, 1.0):
 				continue
-			if RoadSigns.near_post(hx, hz) or not _is_clear_of_pois(wr, hx, hz, POI_MARGIN):
+			if RoadSigns.near_post(hx, hz) or not _is_clear_of_pois(wr, hx, hz, POI_MARGIN, scatter.clearings):
 				continue
 			var overlap := false
 			for prev: Vector2 in placed_city_hedges:
@@ -966,222 +953,3 @@ static func build_city_hedges(scatter: VegetationScatter, terrain: IslandTerrain
 			scatter.add("veg_hedge_2m", Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), Vector3(hx, min_y - 0.04, hz)), tint, "city_hedge")
 			placed_city_hedges.append(p2)
 			break
-
-
-static func _road_context(scatter: VegetationScatter, search_rect: Rect2) -> Dictionary:
-	var tree_ref: SceneTree = scatter.get_tree()
-	var wr: Node = tree_ref.root.get_node_or_null("WorldRegistry") if (tree_ref != null and tree_ref.root != null) else null
-	var graph: RoadGraph = wr.get("road_graph") as RoadGraph if wr != null else null
-	var near_edges: Array[RoadGraph.RoadEdge] = []
-	var near_nodes: Array[RoadGraph.RoadNode] = []
-	if graph != null:
-		for edge_var: Variant in graph.edges.values():
-			var edge := edge_var as RoadGraph.RoadEdge
-			if edge == null:
-				continue
-			var er := Rect2(edge.aabb_min.x, edge.aabb_min.z, edge.aabb_max.x - edge.aabb_min.x, edge.aabb_max.z - edge.aabb_min.z).grow(edge.total_width * 0.5 + 1.0)
-			if er.intersects(search_rect):
-				near_edges.append(edge)
-		for node_var: Variant in graph.nodes.values():
-			var node := node_var as RoadGraph.RoadNode
-			if node == null:
-				continue
-			if search_rect.has_point(Vector2(node.position.x, node.position.z)):
-				near_nodes.append(node)
-	return {
-		"wr": wr,
-		"graph": graph,
-		"edges": near_edges,
-		"nodes": near_nodes,
-	}
-
-
-static func _is_clear_of_highlands_structures(x: float, z: float, pad: float) -> bool:
-	var p := Vector2(x, z)
-	var r0 := HIGHLANDS_LOOKOUT_R + pad
-	if p.distance_squared_to(HIGHLANDS_CENTER) < r0 * r0:
-		return false
-	var r1 := HIGHLANDS_HOUSE_R + pad
-	if p.distance_squared_to(HIGHLANDS_HOUSE_XZ) < r1 * r1:
-		return false
-	var r2 := HIGHLANDS_BARN_R + pad
-	if p.distance_squared_to(HIGHLANDS_BARN_XZ) < r2 * r2:
-		return false
-	var r2b := HIGHLANDS_SHED_R + pad
-	if p.distance_squared_to(HIGHLANDS_SHED_XZ) < r2b * r2b:
-		return false
-	var r2c := HIGHLANDS_BRIDGE_R + pad
-	if p.distance_squared_to(HIGHLANDS_BRIDGE_XZ) < r2c * r2c:
-		return false
-	var r2d := HIGHLANDS_GULLY_RAMP_R + pad
-	if p.distance_squared_to(HIGHLANDS_GULLY_RAMP_XZ) < r2d * r2d:
-		return false
-	var r3 := HIGHLANDS_CABIN_R + pad
-	if p.distance_squared_to(HIGHLANDS_CABIN_XZ) < r3 * r3:
-		return false
-	if not is_clear_of_step10(x, z, pad):
-		return false
-	return true
-
-
-static func is_clear_of_step10(x: float, z: float, pad: float = 0.0) -> bool:
-	var p := Vector2(x, z)
-	for cl: Dictionary in Step10HiddenLocations.CLEARINGS:
-		var c := cl["pos"] as Vector2
-		var r := float(cl["r"]) + pad
-		if p.distance_squared_to(c) < r * r:
-			return false
-	return true
-
-
-static func _is_clear_of_pois(wr: Node, x: float, z: float, margin: float) -> bool:
-	if not is_clear_of_step10(x, z, 0.0):
-		return false
-	if wr == null:
-		return true
-	var pois_var: Variant = wr.get("pois")
-	if not (pois_var is Array):
-		return true
-	var m_sq := margin * margin
-	for pv: Variant in pois_var as Array:
-		if not (pv is Dictionary):
-			continue
-		var pos_var: Variant = (pv as Dictionary).get("pos", null)
-		if pos_var is Vector3:
-			var pos := pos_var as Vector3
-			var dx := x - pos.x
-			var dz := z - pos.z
-			if dx * dx + dz * dz < m_sq:
-				return false
-	return true
-
-
-static func _seat_tree_y(terrain: IslandTerrain3D, x: float, z: float, probe_r: float, min_floor: float, max_drop: float) -> float:
-	var center_y := terrain.sample_mesh_height(x, z)
-	var min_y := center_y
-	var max_y := center_y
-	for off: Vector2 in [
-		Vector2(probe_r, 0.0),
-		Vector2(-probe_r, 0.0),
-		Vector2(0.0, probe_r),
-		Vector2(0.0, -probe_r),
-	]:
-		var py := terrain.sample_mesh_height(x + off.x, z + off.y)
-		if py < min_y:
-			min_y = py
-		if py > max_y:
-			max_y = py
-	if min_y < min_floor or (max_y - min_y) > max_drop:
-		return NAN
-	return min_y
-
-
-static func _dist_to_footpaths_xz(chunk: DistrictChunk3D, wx: float, wz: float) -> float:
-	var p := Vector2(wx, wz)
-	var best := INF
-	for fp: PackedVector3Array in chunk.footpaths:
-		for i in range(fp.size() - 1):
-			var a := Vector2(fp[i].x, fp[i].z)
-			var b := Vector2(fp[i + 1].x, fp[i + 1].z)
-			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
-			if d < best:
-				best = d
-	return best
-
-
-static func _dist_to_rect_edge_xz(p: Vector2, r: Rect2) -> float:
-	var dx := maxf(maxf(r.position.x - p.x, 0.0), p.x - r.end.x)
-	var dy := maxf(maxf(r.position.y - p.y, 0.0), p.y - r.end.y)
-	if dx > 0.0 or dy > 0.0:
-		return sqrt(dx * dx + dy * dy)
-	return -minf(minf(p.x - r.position.x, r.end.x - p.x), minf(p.y - r.position.y, r.end.y - p.y))
-
-
-static func _inside_any_rect_grown(p: Vector2, rects: Array[Rect2], grow_m: float) -> bool:
-	for r: Rect2 in rects:
-		if r.grow(grow_m).has_point(p):
-			return true
-	return false
-
-
-static func _is_near_chunk_exclusion(chunk: DistrictChunk3D, wx: float, wz: float, scale_factor: float) -> bool:
-	var excl_r := chunk.hero_exclusion_radius * scale_factor
-	var excl_r_sq := excl_r * excl_r
-	var ox := chunk.global_position.x
-	var oz := chunk.global_position.z
-	for ex: Vector3 in chunk._exclusions:
-		var dx := wx - (ox + ex.x)
-		var dz := wz - (oz + ex.z)
-		if dx * dx + dz * dz < excl_r_sq:
-			return true
-	return false
-
-
-static func _slope_ny(terrain: IslandTerrain3D, x: float, z: float) -> float:
-	var hl := terrain.sample_mesh_height(x - 1.5, z)
-	var hr := terrain.sample_mesh_height(x + 1.5, z)
-	var hd := terrain.sample_mesh_height(x, z - 1.5)
-	var hu := terrain.sample_mesh_height(x, z + 1.5)
-	return Vector3(hl - hr, 3.0, hd - hu).normalized().y
-
-
-static func _is_clear_of_roads(ctx: Dictionary, x: float, y: float, z: float, margin: float) -> bool:
-	var wr: Node = ctx["wr"] as Node
-	var graph: RoadGraph = ctx["graph"] as RoadGraph
-	var near_edges: Array[RoadGraph.RoadEdge] = ctx["edges"]
-	var near_nodes: Array[RoadGraph.RoadNode] = ctx["nodes"]
-	if wr != null and bool(wr.call("is_point_on_road", Vector3(x, y, z), margin)):
-		return false
-	if graph != null:
-		# Horizontal XZ clearance ignoring RoadGraph.VERTICAL_TOLERANCE_M so steep cuttings stay clear.
-		for edge: RoadGraph.RoadEdge in near_edges:
-			var req := edge.total_width * 0.5 + margin
-			var req_sq := req * req
-			var pts: PackedVector3Array = edge.centerline
-			for i in range(pts.size() - 1):
-				var p0 := pts[i]
-				var p1 := pts[i + 1]
-				var abx := p1.x - p0.x
-				var abz := p1.z - p0.z
-				var len_sq := abx * abx + abz * abz
-				var t := 0.0
-				if len_sq > 0.00001:
-					t = clampf(((x - p0.x) * abx + (z - p0.z) * abz) / len_sq, 0.0, 1.0)
-				var cx := p0.x + abx * t
-				var cz := p0.z + abz * t
-				var dx := x - cx
-				var dz := z - cz
-				if dx * dx + dz * dz < req_sq:
-					return false
-		for node: RoadGraph.RoadNode in near_nodes:
-			var nreq := node.radius + margin
-			var dx := x - node.position.x
-			var dz := z - node.position.z
-			if dx * dx + dz * dz < nreq * nreq:
-				return false
-	elif wr != null:
-		var lanes: Array = wr.get("road_lanes") as Array
-		for lane_var: Variant in lanes:
-			var lane := lane_var as Dictionary
-			var pts_var: Variant = lane.get("points", null)
-			if not (pts_var is PackedVector3Array):
-				continue
-			var pts := pts_var as PackedVector3Array
-			var req := float(lane.get("width", 7.0)) * 0.5 + margin
-			var req_sq := req * req
-			for i in range(pts.size() - 1):
-				var p0 := pts[i]
-				var p1 := pts[i + 1]
-				var abx := p1.x - p0.x
-				var abz := p1.z - p0.z
-				var len_sq := abx * abx + abz * abz
-				var t := 0.0
-				if len_sq > 0.00001:
-					t = clampf(((x - p0.x) * abx + (z - p0.z) * abz) / len_sq, 0.0, 1.0)
-				var cx := p0.x + abx * t
-				var cz := p0.z + abz * t
-				var dx := x - cx
-				var dz := z - cz
-				if dx * dx + dz * dz < req_sq:
-					return false
-	return true

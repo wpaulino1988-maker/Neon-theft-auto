@@ -377,6 +377,8 @@ func _walker_part() -> void:
 	for w in walkers:
 		if is_instance_valid(w) and mgr._peds.has(w):
 			mgr._release_ped(w)
+	if is_instance_valid(far) and mgr._peds.has(far):
+		mgr._release_ped(far)
 	_check(PedCrossing.claim_count() == 0, "recycled walkers free their crosswalks (%d left)" % PedCrossing.claim_count())
 
 

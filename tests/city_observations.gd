@@ -7,6 +7,13 @@ var failures := {}
 var valid := true
 
 func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var moving := "--moving-smoke" in args
+	var crowd := "--crowd-smoke" in args
+	if moving == crowd:
+		print("CITY INVALID select one smoke mode. CITY-002 is on hold.")
+		get_tree().quit(1)
+		return
 	SaveSystem.save_dir = OS.get_user_data_dir().path_join("city_test")
 	SettingsManager.graphics_quality = "low"
 	SettingsManager.window_mode = "windowed"
@@ -33,13 +40,15 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	print("CITY setup ", SettingsManager.pedestrian_density, " traffic ", SettingsManager.traffic_density, " ", DisplayServer.window_get_size(), " ", RenderingServer.get_video_adapter_name())
 	if BeachLife.shore.is_empty():
-		get_tree().quit(1)
+		print("CITY missing beach shoreline")
+		valid = false
+		await _finish_smoke()
 		return
 	var s: Dictionary = BeachLife.shore[BeachLife.shore.size() / 2]
 	var sand: Vector3 = s.wet - s.out * 12.0
 	var stops := STOPS.duplicate()
 	stops["beach"] = Vector2(sand.x,sand.z)
-	if "--moving-smoke" in OS.get_cmdline_user_args():
+	if moving:
 		var layer := main.ped_mgr.get_node("DistantCrowd") as MultiMeshInstance3D
 		var caps := CapsuleShape3D.new()
 		caps.radius = 0.28
@@ -68,6 +77,7 @@ func _ready() -> void:
 			var promo_before := main.ped_mgr.promoted_from_distant
 			var wall_hits := 0
 			var road_drift := 0
+			var road_samples := 0
 			var ped_samples := 0
 			var sample_accum := 0.0
 			var times := PackedFloat64Array()
@@ -95,18 +105,19 @@ func _ready() -> void:
 						q.transform = Transform3D(Basis.IDENTITY, p.global_position + Vector3.UP * 1.05)
 						if not space.intersect_shape(q, 1).is_empty():
 							wall_hits += 1
-						if p._state == PedestrianAgent.PedState.PATROL and not p.on_crossing() and p._flee_timer <= 0.0 and WorldRegistry.is_point_on_road(p.global_position, 0.35):
-							road_drift += 1
+						if p._state == PedestrianAgent.PedState.PATROL and not p.on_crossing() and p._flee_timer <= 0.0:
+							road_samples += 1
+							if WorldRegistry.is_point_on_road(p.global_position, 0.35):
+								road_drift += 1
 			times.sort()
 			var fps := times.size() * 1000000.0 / maxf(1.0, float(last_u - start_u))
 			var p95 := times[int(times.size() * 0.95)] if not times.is_empty() else 0.0
 			await capture("moving_" + site)
+			var site_ok := ped_samples > 0 and road_samples > 0 and wall_hits == 0 and road_drift == 0
+			valid = valid and site_ok
 			var promo_delta := main.ped_mgr.promoted_from_distant - promo_before
-			print("CITY moving ", site, " agents=", main.ped_mgr._peds.size(), " batch=", layer.multimesh.visible_instance_count, " promoted+=", promo_delta, " wall_hits=", wall_hits, "/", ped_samples, " road_drift=", road_drift, "/", ped_samples, " fps/p95=%.1f/%.2fms" % [fps, p95])
-		print("CITY PASS" if valid else "CITY INVALID")
-		get_tree().quit(0 if valid else 1)
-		return
-	if "--crowd-smoke" in OS.get_cmdline_user_args():
+			print("CITY moving ", site, " ok=", site_ok, " agents=", main.ped_mgr._peds.size(), " batch=", layer.multimesh.visible_instance_count, " promoted+=", promo_delta, " wall_hits=", wall_hits, "/", ped_samples, " road_drift=", road_drift, "/", road_samples, " fps/p95=%.1f/%.2fms" % [fps, p95])
+	elif crowd:
 		var layer := main.ped_mgr.get_node("DistantCrowd") as MultiMeshInstance3D
 		for site: String in ["highlands", "airfield", "arts_neon", "beach"]:
 			GameSession.time_hours = 23 if site == "arts_neon" else 11
@@ -155,9 +166,18 @@ func _ready() -> void:
 					if is_instance_valid(p) and camera.is_position_in_frustum(p.global_position + Vector3.UP):
 						sea_fg += 1
 				print("CITY smoke beach_sea agents=", main.ped_mgr._peds.size(), " fg_view=", sea_fg, " batch=", layer.multimesh.visible_instance_count)
-		print("CITY PASS" if valid else "CITY INVALID")
-		get_tree().quit(0 if valid else 1)
-		return
+	await _finish_smoke()
+
+func _finish_smoke() -> void:
+	# Release scene-owned emitters before draining the shared mixer.
+	GameSession.started = false
+	main.queue_free()
+	await get_tree().process_frame
+	print("CITY PASS" if valid else "CITY INVALID")
+	await AuditRun.finish_after_audio(get_tree(), 0 if valid else 1)
+
+## CITY-002 is on hold. Keep its route separate from both smoke modes.
+func _run_matrix(stops: Dictionary) -> void:
 	for hour in [8,17,23,2]:
 		GameSession.time_hours = hour
 		for site: String in stops:

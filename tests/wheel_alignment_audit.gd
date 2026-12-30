@@ -3,7 +3,8 @@ extends Node3D
 ## Measures each wheel at rest (hub offset, axle tilt, radius vs catalog, ground gap,
 ## left/right symmetry, axle yaw) AND in motion (spin wobble at 0/90/180/270 deg,
 ## steering pivot stability on front wheels).
-## Writes build/wheel-alignment/report.tsv and summary.tsv.
+## Fleet reports live in build/wheel-alignment/. Single-model reports and captures
+## live under models/<id>/ there, so a spot check never replaces fleet evidence.
 ## Env: WHEEL_MODEL=<id> (single model), WHEEL_CAPTURE=1 (save <id>_top.png).
 
 const Fleet = preload("res://tests/demo/vehicles.gd")
@@ -19,6 +20,7 @@ const YAW_TOL_DEG := 0.75  # axle line yaw off vehicle X axis (deg)
 
 var _failures := 0
 var _checks := 0
+var _output_dir := ""
 var _rows: PackedStringArray = ["model\tkind\twheel\tcenter_x\tcenter_y\tcenter_z\thub_off\thub_x\thub_y\thub_z\tradius\tcat_radius\twidth\taxle_ok\tground_gap\twheel_yaw_deg\twobble\tsteer_drift\tflags"]
 var _summary: PackedStringArray = ["model\tkind\tfront_axle_yaw\trear_axle_yaw\tbody_yaw\tmax_wheel_yaw\tmax_wobble\tmax_steer_drift\tflags"]
 
@@ -30,7 +32,41 @@ func _check(cond: bool, msg: String) -> void:
 		push_error("Assertion failed: " + msg)
 
 
+func _abort(reason: String) -> void:
+	print("FAIL wheel_alignment_audit: " + reason)
+	AuditRun.finish(get_tree(), 1)
+
+
+func _write_report(filename: String, rows: PackedStringArray) -> void:
+	var path := _output_dir.path_join(filename)
+	var out := FileAccess.open(path, FileAccess.WRITE)
+	if out == null:
+		_check(false, "cannot open %s: %s" % [path, error_string(FileAccess.get_open_error())])
+		return
+	out.store_string("\n".join(rows) + "\n")
+	out.flush()
+	var err := out.get_error()
+	out.close()
+	if err != OK:
+		_check(false, "cannot write %s: %s" % [path, error_string(err)])
+
+
 func _ready() -> void:
+	var models := Fleet.indexed_models()
+	var filter := OS.get_environment("WHEEL_MODEL")
+	if models.is_empty():
+		_abort("no indexed vehicles")
+		return
+	if filter != "" and (not models.has(filter) or not filter.is_valid_filename()):
+		_abort("unknown WHEEL_MODEL: " + filter)
+		return
+	_output_dir = ProjectSettings.globalize_path("res://build/wheel-alignment")
+	if filter != "":
+		_output_dir = _output_dir.path_join("models").path_join(filter)
+	var err := DirAccess.make_dir_recursive_absolute(_output_dir)
+	if err != OK:
+		_abort("cannot create %s: %s" % [_output_dir, error_string(err)])
+		return
 	GameSession.started = true
 	GameSession.paused = false
 	GameSession.godmode = true
@@ -46,26 +82,20 @@ func _ready() -> void:
 	shape.position.y = -0.5
 	floor_body.add_child(shape)
 	add_child(floor_body)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/wheel-alignment/"))
-	var models := Fleet.indexed_models()
 	var ids: Array = models.keys()
 	ids.sort()
-	var filter := OS.get_environment("WHEEL_MODEL")
 	for id: String in ids:
 		if filter != "" and id != filter:
 			continue
 		await _audit_model(id, str(models[id]))
 		VehicleVisuals.clear_scene_cache()
-	var dir := ProjectSettings.globalize_path("res://build/wheel-alignment/")
-	var out := FileAccess.open(dir + "report.tsv", FileAccess.WRITE)
-	if out != null:
-		out.store_string("\n".join(_rows) + "\n")
-		out.close()
-	var sum := FileAccess.open(dir + "summary.tsv", FileAccess.WRITE)
-	if sum != null:
-		sum.store_string("\n".join(_summary) + "\n")
-		sum.close()
-	_check(_checks > 0, "no wheels measured")
+	if _rows.size() <= 1 or _summary.size() <= 1:
+		_abort("no wheels measured, previous reports preserved")
+		return
+	_check(_summary.size() - 1 == (1 if filter != "" else ids.size()), "missing vehicle summaries")
+	_write_report("report.tsv", _rows)
+	_write_report("summary.tsv", _summary)
+	print("WHEEL reports: ", _output_dir)
 	print("PASS wheel_alignment_audit: %d checks" % _checks if _failures == 0 else "FAIL wheel_alignment_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
@@ -155,20 +185,22 @@ func _capture_top(vehicle: Node3D, id: String) -> void:
 	line.global_transform = Transform3D(vehicle.global_basis, vehicle.global_position + Vector3(0, 3.0, 0))
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
-	var dir := ProjectSettings.globalize_path("res://build/wheel-alignment/")
-	get_viewport().get_texture().get_image().save_png(dir + id + "_top.png")
+	var path := _output_dir.path_join(id + "_top.png")
+	var err := get_viewport().get_texture().get_image().save_png(path)
+	if err != OK:
+		_check(false, "cannot save %s: %s" % [path, error_string(err)])
 	line.queue_free()
 	cam.queue_free()
 
 
 ## Resolves the unique wheel entries for BOTH cars (GevpWheel->WheelHub->WheelMesh)
-## and bikes (VehicleWheel3D->WheelMesh), avoiding nested duplicate meshes.
+## and bikes (embedded hubs or legacy WheelMesh), avoiding duplicate meshes.
 func _collect_wheels(vehicle: Node3D) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for ch in vehicle.get_children():
 		if ch is VehicleWheel3D:
 			var vw := ch as VehicleWheel3D
-			var wm := vw.get_node_or_null("WheelMesh") as Node3D
+			var wm := Fleet.tire_visual(vw)
 			if wm != null and wm.is_visible_in_tree():
 				out.append({"mount": vw, "hub": vw, "mesh": wm, "is_gevp": false})
 		elif ch is RayCast3D:

@@ -1,7 +1,7 @@
 extends Node3D
 ## Headless checks for CarSpecAndModHelper, VehicleHandlingConfig, and CarVehicle
 ## mod-state / calibration contracts:
-## (a) All 17 REAL_SPECS entries have matching TORQUE_CAL and valid positive specs;
+## (a) All 18 REAL_SPECS entries have matching TORQUE_CAL and valid positive specs;
 ## (b) Mid/rear-engine brake bias + drag calibration (McLaren F1) vs front-heavy cars;
 ## (c) Top-speed governor fade window [0.985, 1.02] and nitrous cap scaling;
 ## (d) VehicleHandlingConfig wet grip, wet brake, and progressive steering curves;
@@ -9,7 +9,7 @@ extends Node3D
 ##     HP scaling, underglow toggling, and paint tinting (skipping transparent/dark).
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 42
+const EXPECTED_CHECKS := 50
 
 var _failures: int = 0
 var _checks: int = 0
@@ -41,13 +41,13 @@ func _ready() -> void:
 		print("PASS car_specs_and_mods_audit: %d checks" % _checks)
 	else:
 		print("FAIL car_specs_and_mods_audit: %d of %d checks failed" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _audit_real_spec_tables() -> void:
 	var specs: Dictionary = CarSpecAndModHelper.REAL_SPECS
 	var cals: Dictionary = CarSpecAndModHelper.TORQUE_CAL
-	_check(specs.size() == 17 and specs == CarVehicle.REAL_SPECS, "REAL_SPECS should contain all 17 catalog cars and alias onto CarVehicle (got %d)" % specs.size())
+	_check(specs.size() == 18 and specs == CarVehicle.REAL_SPECS, "REAL_SPECS should contain all 18 catalog cars and alias onto CarVehicle (got %d)" % specs.size())
 	var all_valid: bool = true
 	for id: String in specs.keys():
 		var row: Array = specs[id] as Array
@@ -73,6 +73,24 @@ func _audit_catalog_and_tuning_math() -> void:
 	var bus_cat: Dictionary = CarSpecAndModHelper.compute_catalog_physics("bus", "sedan", "town_bus", 9.5)
 	_check(is_equal_approx(float(bus_cat["vehicle_mass"]), 3800.0) and is_equal_approx(float(bus_cat["max_steer"]), 0.34),
 			"Bus catalog physics assigns heavy mass and 0.34 steer limit")
+	for id: String in ["passenger_compact", "passenger_hatchback"]:
+		var city := CarSpecAndModHelper.compute_catalog_physics("car", "sedan", id, 4.0)
+		var pip := id == "passenger_compact"
+		_check(is_equal_approx(float(city["max_speed_mps"]) * 3.6, 100.0 if pip else 108.0)
+				and is_equal_approx(float(city["max_torque"]), 230.0 if pip else 210.0)
+				and float(city["front_torque_split"]) == 1.0, id + " city tune and front drive")
+	for id: String in ["passenger_sedan", "passenger_wagon"]:
+		var parcel := CarSpecAndModHelper.compute_catalog_physics("car", "sedan", id, 4.8)
+		_check(is_equal_approx(float(parcel["max_speed_mps"]) * 3.6, 105.0)
+				and float(parcel["max_torque"]) == 230.0
+				and float(parcel["front_torque_split"]) == 1.0, id + " slower front-drive tune")
+	_check(CarSpecAndModHelper.class_of("passenger_sport") == CarSpecAndModHelper.class_of("mclaren_elva")
+			and not CarSpecAndModHelper.drift_eligible("passenger_sport"), "Rook uses supercar handling only")
+	_check(CarVehicle.REAL_SPECS["passenger_pickup"] == CarVehicle.REAL_SPECS["toyota_hilux"]
+			and CarSpecAndModHelper.class_of("passenger_pickup", "truck") == CarSpecAndModHelper.class_of("toyota_hilux"),
+			"Both pickups share the same performance targets and handling")
+	var motorhome := CarSpecAndModHelper.compute_catalog_physics("truck", "heavy", "gmc_motorhome", 7.8)
+	_check(float(motorhome["front_torque_split"]) == 0.0, "Motorhome front wheels steer without drive")
 	var exotic_cat: Dictionary = CarSpecAndModHelper.compute_catalog_physics("car", "sports", "mclaren_f1_1993", 4.3)
 	_check(is_equal_approx(float(exotic_cat["max_speed_mps"]), 62.0) and is_equal_approx(float(exotic_cat["max_torque"]), 760.0),
 			"Exotic catalog physics assigns exotic baseline speed and torque")
@@ -134,6 +152,9 @@ func _audit_live_car_mod_state() -> void:
 		{"engine": 3, "ecu": 2, "handling": 2, "brakes": 2, "armor": 2}
 	)
 
+	var original := {}
+	for part: MeshInstance3D in car._visual.find_children("*", "MeshInstance3D", true, false):
+		original[part] = part.material_override
 	car.apply_mod_state({
 		"paint_hex": 0x22c55e,
 		"apply_paint": true,
@@ -154,6 +175,16 @@ func _audit_live_car_mod_state() -> void:
 	_check(car._underglow_light != null and car._underglow_light.visible and car._underglow_light.light_color.is_equal_approx(Color(0.18, 0.96, 0.48)),
 			"Underglow alpha > 0.05 creates and lights UnderglowLight with matching RGB")
 
+	var changed := 0
+	var correct := true
+	for part: MeshInstance3D in original:
+		var actual := part.get_active_material(0) as StandardMaterial3D
+		if part.has_meta(&"paint_panel"):
+			changed += 1
+			correct = correct and actual != null and actual.albedo_color.is_equal_approx(Build.hex(0x22c55e))
+		else:
+			correct = correct and actual == original[part]
+	_check(changed == 4 and correct, "only fallback body, trunk, hood and roof show the new paint")
 	var saved: Dictionary = car.get_mod_state()
 	car.apply_mod_state({"underglow_color": [0.0, 0.0, 0.0, 0.0], "perf_stage": {"engine": -2}})
 	_check(int(car.perf_stage["engine"]) == 0 and car._underglow_light != null and not car._underglow_light.visible and int(saved["paint_hex"]) == 0x22c55e,

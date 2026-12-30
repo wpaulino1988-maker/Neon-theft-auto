@@ -1,7 +1,7 @@
 extends Node3D
 ## Swimming (SWIM1): the player's body in the water, measured on the real PlayerController and the
 ## recorded strokes in assets/motion/body_motions.json. The sea, its floor, a beach and a dock are
-## built in code. The player's bones come from peter/scene.gltf, which is in Git (locomotion_audit).
+## built in code. The player uses Kit’s imported gameplay rig.
 ## Prints `PASS swim_audit: N checks` and exits 0, or `FAIL` lines and exits 1.
 
 const DT := 1.0 / 60.0
@@ -36,12 +36,9 @@ func _ready() -> void:
 	_box(Vector3(-60.0, -0.1, 6.0), Vector3(20.0, 2.0, 8.0)) # a dock, its top 0.9 m above the water
 	_box(Vector3(120.0, -1.3, 0.0), Vector3(20.0, 1.0, 20.0)) # a sandbank 0.8 m under the water
 	_box(Vector3(160.0, -1.6, 0.0), Vector3(20.0, 1.0, 40.0)) # and one 1.1 m under it
-	var bones := _player_bones()
-	_check(bones != null, "the player's skeleton can be built from peter/scene.gltf")
-	if bones != null:
-		Human._scene_cache["peter"] = bones
 	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
 	add_child(_player)
+	_check(_player.get_human_rig().get_meta("model_kind") == "kit47", "main player is Kit at 47")
 	_player.set_physics_process(false)
 	_rig = CameraRig.new() # not in the tree: only its yaw is used (forward = +Z)
 	_rig.yaw = PI
@@ -49,7 +46,7 @@ func _ready() -> void:
 	GameSession.started = true
 	GameSession.paused = false
 	_sk = _player.get_human_rig().get_meta("skel") as Skeleton3D
-	for b: String in ["pelvis", "neck_01", "head", "hand_l", "hand_r", "foot_l", "foot_r", "calf_l"]:
+	for b: String in ["pelvis", "spine", "head", "hand_l", "hand_r", "foot_l", "foot_r", "calf_l"]:
 		_bones[b] = BodyMotion._bone(_sk, b)
 		_check(int(_bones[b]) >= 0, "the player has no bone for %s" % b)
 
@@ -110,7 +107,7 @@ func _at(bone: String) -> Vector3:
 
 ## How far the back is from lying flat, degrees: 0 flat, 90 upright.
 func _upright() -> float:
-	return rad_to_deg(asin(clampf((_at("neck_01") - _at("pelvis")).normalized().y, -1.0, 1.0)))
+	return rad_to_deg(asin(clampf((_at("head") - _at("pelvis")).normalized().y, -1.0, 1.0)))
 
 
 ## Watches the body for `n` ticks: where the parts were, against the water with its waves.
@@ -175,7 +172,7 @@ func _audit_strokes() -> void:
 		_check(float(r["head_high"]) > 0.0 and float(r["head_high"]) < 0.5, "in the %s the face never comes out of the water (%.2f m)" % [what, r["head_high"]])
 		_check(float(r["step"]) < 0.30, "in the %s a hand or foot jumps %.2f m in one tick" % [what, r["step"]])
 		var ahead := Vector3(sin(0.7), 0.0, cos(0.7))
-		_check((_at("neck_01") - _at("pelvis")).dot(ahead) > 0.2 and (_at("foot_l") - _at("pelvis")).dot(ahead) < 0.0, "in the %s the head doesn't lead the way he swims" % what)
+		_check((_at("head") - _at("pelvis")).dot(ahead) > 0.2 and (_at("foot_l") - _at("pelvis")).dot(ahead) < 0.0, "in the %s the head doesn't lead the way he swims" % what)
 		if gait[4] == &"swim_crawl":
 			_check((r["hand_high"] as Vector2).x > 0.05 and (r["hand_high"] as Vector2).y > 0.05, "in the %s an arm never comes over the water" % what)
 			_check((r["hand_low"] as Vector2).x < -0.22 and (r["hand_low"] as Vector2).y < -0.22, "in the %s an arm never pulls through the water" % what)
@@ -294,27 +291,3 @@ func _audit_seat() -> void:
 	_player._physics_process(DT)
 	_check(BodyMotion.playing(_player.get_human_rig()) == &"" and _player.get_human_rig().position == Vector3.ZERO, "someone else poses him, but he still swims")
 	_player.flight_override = false
-
-
-## The player's skeleton without its mesh, as in locomotion_audit.
-func _player_bones() -> PackedScene:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/peter/scene.gltf"))
-	if not (parsed is Dictionary):
-		return null
-	var j := parsed as Dictionary
-	for key: String in ["meshes", "buffers", "bufferViews", "accessors", "materials", "textures", "images", "samplers", "animations", "extensionsUsed", "extensionsRequired"]:
-		j.erase(key)
-	for node: Dictionary in j["nodes"]:
-		node.erase("mesh")
-		node.erase("skin")
-	for skin: Dictionary in j["skins"]:
-		skin.erase("inverseBindMatrices")
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_buffer(JSON.stringify(j).to_utf8_buffer(), "", state) != OK:
-		return null
-	var root := doc.generate_scene(state)
-	var packed := PackedScene.new()
-	var ok := packed.pack(root) == OK
-	root.free()
-	return packed if ok else null

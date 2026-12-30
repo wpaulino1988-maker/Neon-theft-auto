@@ -22,6 +22,7 @@ const CLEAR := [ # nobody settles here: the jetty's foot and pier, and the boats
 ]
 const LYING: Array[StringName] = [&"lounger", &"towel"]
 const IN_WATER: Array[StringName] = [&"swim", &"wade"]
+const BLOCKING_KINDS: Array[StringName] = [&"towel", &"sit", &"toss", &"talk", &"yoga"]
 ## Share of each thing to do, by the time of day.
 const MORNING := {&"jog": 0.22, &"stroll": 0.30, &"yoga": 0.18, &"sit": 0.12, &"swim": 0.12, &"photo": 0.06}
 const DAY := {&"lounger": 0.24, &"towel": 0.16, &"sit": 0.14, &"swim": 0.14, &"wade": 0.09, &"toss": 0.08, &"talk": 0.06, &"stroll": 0.06, &"photo": 0.03}
@@ -29,6 +30,7 @@ const EVENING := {&"sit": 0.26, &"stroll": 0.24, &"photo": 0.14, &"talk": 0.10, 
 const NIGHT := {&"stroll": 0.7, &"sit": 0.15, &"talk": 0.15}
 const RAIN := {&"stroll": 1.0}
 
+static var _blocking_places := PackedVector3Array()
 static var places: Array[Dictionary] = []
 static var shore: Array[Dictionary] = [] # wet, knee, swim (points) and out (toward the sea)
 static var _loungers: Array[Transform3D] = []
@@ -41,6 +43,7 @@ static var _cars_at := -1.0
 ## The decorator starts over (a new game, another graphics level).
 static func clear() -> void:
 	places.clear()
+	_blocking_places.clear()
 	shore.clear()
 	_loungers.clear()
 	_towers.clear()
@@ -61,6 +64,7 @@ static func ground(p: Vector3) -> float:
 static func prepare(height: Callable) -> void:
 	_height = height
 	places.clear()
+	_blocking_places.clear()
 	shore.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41017
@@ -174,8 +178,8 @@ static func _fits(kind: StringName, p: Vector3) -> bool:
 	for tf in _towers:
 		if Vector2(tf.origin.x - p.x, tf.origin.z - p.z).length_squared() < 30.0:
 			return false
-	for q: Dictionary in places:
-		if q["kind"] in [&"towel", &"sit", &"toss", &"talk", &"yoga"] and (q["at"] as Vector3).distance_squared_to(p) < 3.6:
+	for at: Vector3 in _blocking_places:
+		if at.distance_squared_to(p) < 3.6:
 			return false
 	return true
 
@@ -184,6 +188,8 @@ static func _add(kind: StringName, p: Vector3, yaw: float, at_shore := -1) -> bo
 	if not _fits(kind, p):
 		return false
 	places.append({"kind": kind, "at": p if kind == &"lounger" else _on(p), "yaw": yaw, "by": 0, "mate": -1, "shore": at_shore})
+	if kind in BLOCKING_KINDS:
+		_blocking_places.append(places[-1]["at"])
 	return true
 
 
@@ -194,6 +200,9 @@ static func _pair(kind: StringName, a: Vector3, yaw_a: float, b: Vector3, yaw_b:
 	var i := places.size()
 	places.append({"kind": kind, "at": _on(a), "yaw": yaw_a, "by": 0, "mate": i + 1, "shore": at_shore})
 	places.append({"kind": kind, "at": _on(b), "yaw": yaw_b, "by": 0, "mate": i, "shore": at_shore})
+	if kind in BLOCKING_KINDS:
+		_blocking_places.append(places[i]["at"])
+		_blocking_places.append(places[i + 1]["at"])
 
 
 static func is_wet_weather() -> bool:

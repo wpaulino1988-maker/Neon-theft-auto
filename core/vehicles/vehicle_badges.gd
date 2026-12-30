@@ -10,9 +10,7 @@ const DIR := "res://assets/vehicles/badges/"
 const TABLE := DIR + "vehicle_badges.json"
 const SHEET := "vehicle_badges.png"
 const OURS := "own_badges"
-## The bits of a surface's format that tell what kind of extra data its points carry.
-const OWN_DATA := (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
-	| (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT)
+
 
 static var enabled := true
 static var _table: Dictionary = {}
@@ -120,7 +118,11 @@ static func _swap_pictures(mesh: ArrayMesh, row: Dictionary) -> void:
 
 ## Takes the faces off that lie whole in a box. The rest of their material stays.
 static func _take_off(mesh: ArrayMesh, to_model: Transform3D, cuts: Array) -> void:
-	for s in range(mesh.get_surface_count() - 1, -1, -1):
+	if cuts.is_empty():
+		return
+	var surfaces: Array = mesh.get("_surfaces")
+	var changed := false
+	for s in range(surfaces.size() - 1, -1, -1):
 		var mat := mesh.surface_get_material(s)
 		var boxes: Array[AABB] = []
 		for c: Dictionary in cuts:
@@ -128,42 +130,61 @@ static func _take_off(mesh: ArrayMesh, to_model: Transform3D, cuts: Array) -> vo
 				var b: Array = c["box"]
 				var low := Vector3(b[0], b[1], b[2])
 				boxes.append(AABB(low, Vector3(b[3], b[4], b[5]) - low).grow(0.0001))
-		if boxes.is_empty():
+		var row: Dictionary = surfaces[s]
+		if boxes.is_empty() or not row.has("index_data"):
 			continue
-		var arrays := mesh.surface_get_arrays(s)
-		var pts: PackedVector3Array = to_model * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
-		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var keep := PackedInt32Array()
-		for i in range(0, idx.size(), 3):
-			var gone := false
-			for box in boxes:
-				if box.has_point(pts[idx[i]]) and box.has_point(pts[idx[i + 1]]) and box.has_point(pts[idx[i + 2]]):
-					gone = true
-					break
-			if not gone:
-				keep.append(idx[i])
-				keep.append(idx[i + 1])
-				keep.append(idx[i + 2])
-		if keep.size() == idx.size():
+		# Keep the original vertex streams and surface order. Cutting only LOD0
+		# used to discard the distance chain of the entire panel carrying a badge.
+		var points: PackedVector3Array = to_model * (mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		var masks := PackedInt32Array()
+		masks.resize(points.size())
+		for i in points.size():
+			for box in boxes.size():
+				if boxes[box].has_point(points[i]):
+					masks[i] |= 1 << box
+		var stride := int(row.index_data.size()) / int(row.index_count)
+		var keep := _clip(row.index_data, stride, masks)
+		if keep.size() == row.index_data.size():
 			continue
-		mesh.shadow_mesh = null # see _lay_on
-		var again: Array = [] # a surface goes back in at the end: see-through ones that came after it go after it again
-		if not keep.is_empty():
-			arrays[Mesh.ARRAY_INDEX] = keep
-			again.append([arrays, mesh.surface_get_name(s), mat, mesh.surface_get_format(s)])
-			for later in range(mesh.get_surface_count() - 1, s, -1):
-				if _see_through(mat) and _see_through(mesh.surface_get_material(later)):
-					again.insert(1, [mesh.surface_get_arrays(later), mesh.surface_get_name(later), mesh.surface_get_material(later), mesh.surface_get_format(later)])
-					mesh.surface_remove(later)
-		mesh.surface_remove(s)
-		for part: Array in again:
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part[0], [], {}, int(part[3]) & OWN_DATA)
-			mesh.surface_set_name(mesh.get_surface_count() - 1, part[1])
-			mesh.surface_set_material(mesh.get_surface_count() - 1, part[2])
+		changed = true
+		if keep.is_empty():
+			surfaces.remove_at(s)
+			continue
+		row.index_data = keep
+		row.index_count = keep.size() / stride
+		var lods: Array = row.get("lods", [])
+		var previous := keep.size()
+		var clipped := []
+		for i in range(0, lods.size(), 2):
+			var indices := _clip(lods[i + 1], stride, masks)
+			if not indices.is_empty() and indices.size() < previous:
+				clipped.append_array([lods[i], indices])
+				previous = indices.size()
+		if clipped.is_empty():
+			row.erase("lods")
+		else:
+			row.lods = clipped
+	if changed:
+		mesh.shadow_mesh = null
+		mesh.clear_surfaces()
+		mesh.set("_surfaces", surfaces)
 
 
-static func _see_through(mat: Material) -> bool:
-	return mat is BaseMaterial3D and (mat as BaseMaterial3D).transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS]
+static func _clip(data: PackedByteArray, stride: int, masks: PackedInt32Array) -> PackedByteArray:
+	# Copy contiguous runs so large untouched panels don't allocate per triangle.
+	var start := 0
+	var keep := PackedByteArray()
+	for offset in range(0, data.size(), stride * 3):
+		var a := data.decode_u16(offset) if stride == 2 else data.decode_u32(offset)
+		if masks[a] == 0:
+			continue
+		var b := data.decode_u16(offset + 2) if stride == 2 else data.decode_u32(offset + 4)
+		var c := data.decode_u16(offset + 4) if stride == 2 else data.decode_u32(offset + 8)
+		if (masks[a] & masks[b] & masks[c]) != 0:
+			keep.append_array(data.slice(start, offset))
+			start = offset + stride * 3
+	keep.append_array(data.slice(start))
+	return keep
 
 
 ## All badges of a model are one piece of its biggest part: one draw, and it comes and goes with the body.

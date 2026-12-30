@@ -3,7 +3,7 @@ extends Node3D
 ## collision sums, looks exactly as if it drove with them, and drives with them again before the
 ## player gets to it. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 14
+const EXPECTED_CHECKS := 23
 const SLOPE := 0.10 # a steep street
 const ROAD := [Vector3(0.0, 0.0, -80.0), Vector3(0.0, 0.0, 0.0), Vector3(0.0, 6.0, 60.0), Vector3(0.0, 6.0, 140.0)]
 
@@ -32,6 +32,7 @@ func _ready() -> void:
 	for id: String in ["bmw_e34", "town_bus"]:
 		await _check_same_drive(id)
 	await _check_handover()
+	_check_road_basis()
 	await _check_stops_for_others()
 	GameSession.active_pawn = pawn_was
 	GameSession.started = started_was
@@ -61,6 +62,28 @@ func _car(id: String) -> TrafficAgent3D:
 	add_child(car)
 	car.reset_for_lane(PackedVector3Array([ROAD[0], ROAD[1], ROAD[2], ROAD[3]]), false, 14.0, 1, ROAD[0] + Vector3(0.0, 0.05, 0.0))
 	return car
+
+
+func _check_road_basis() -> void:
+	var east := Basis(Vector3.UP, PI * 0.5)
+	for bad: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3(1, 0.000001, 0), Vector3(NAN, 1, 0)]:
+		var level := TrafficAgent3D._road_basis(Vector3.RIGHT, bad)
+		_check(level.is_equal_approx(east), "bad support %s keeps eastward heading and unit scale" % bad)
+	_check(TrafficAgent3D._road_basis(Vector3.ZERO, Vector3.UP) == Basis.IDENTITY, "no heading still yields a rotation")
+	var bank := Vector3(0.2, 1.0, -SLOPE)
+	var road := TrafficAgent3D._road_basis(Vector3.BACK, bank)
+	_check(road.y.is_equal_approx(bank.normalized()) and road.z.z > 0.9 and road.z.y > 0.0
+			and is_equal_approx(road.determinant(), 1.0) and (road.transposed() * road).is_equal_approx(Basis.IDENTITY),
+			"banked climb keeps +Z forward and an orthonormal frame")
+	_check(TrafficAgent3D._support_up(Vector3.UP + Vector3.DOWN) == Vector3.ZERO, "cancelled support rejects gliding")
+	var car := _car("bmw_e34")
+	car._glide_up = Vector3.DOWN
+	car._glide(Vector3.ZERO, 1.0 / 24.0) # halfway between opposite normals
+	var area := car.get_node("VehicleNpcHitSensor/NpcHitArea") as Area3D
+	_check(car.global_basis.is_equal_approx(Basis.IDENTITY), "degenerate glide preserves the car's +Z heading")
+	_check(area.global_basis.is_equal_approx(car.global_basis) and is_equal_approx(area.global_basis.determinant(), 1.0),
+			"NPC hit area inherits a valid basis")
+	car.free()
 
 
 ## One drive over flat, uphill and flat road: where the car was in every step.

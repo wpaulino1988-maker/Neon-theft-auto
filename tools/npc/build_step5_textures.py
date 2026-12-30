@@ -1,7 +1,7 @@
 """Build VRAM-efficient 1K PBR sets and packed atlases for Step 5 NPC Activities.
 
-Source originals live in C:\\Dev\\nta-look\\step5_textures\\originals\\ (read-only).
-Outputs go into C:\\Dev\\Neon-theft-auto\\assets\\textures\\ (git-ignored).
+Read-only sources in the sibling nta-look/Inputs/Textures/step5 directory.
+Outputs go under the game assets/textures directory (git-ignored).
 """
 from __future__ import annotations
 
@@ -11,8 +11,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-ORIG_DIR = Path(r"C:\Dev\nta-look\step5_textures\originals")
-TEX_ROOT = Path(r"C:\Dev\Neon-theft-auto\assets\textures")
+GAME_ROOT = Path(__file__).resolve().parents[2]
+ORIG_DIR = GAME_ROOT.parent / "nta-look" / "Inputs" / "Textures" / "step5"
+TEX_ROOT = GAME_ROOT / "assets" / "textures"
 
 PBR_SPECS = [
     # (src_name, dst_rel_dir, normal_strength, rough_min, rough_max, metal_mode)

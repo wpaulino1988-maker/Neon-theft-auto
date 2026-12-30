@@ -1,6 +1,6 @@
 class_name NeonScreen
 extends Control
-## A whole menu in the shared look: the motel wall with a neon title and the entries on the left,
+## A whole menu in the shared look: the garage panel with a neon title and the entries on the left,
 ## and a card with the lit entry's page. Up and down walks the wall and the page follows; right or
 ## press steps into the page, back steps out again. A menu makes one of these, adds its pages and
 ## its entries, and keeps only its own work.
@@ -25,17 +25,36 @@ func _init(words: String, title_px := 98, share := 0.375, card_x := Vector2(0.41
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = load("res://core/ui/theme/base_theme.tres") as Theme
 	var clear_middle := card_x.x - share > 0.10
-	var dim := TextureRect.new() # the game stays in view, darker towards the wall
+	# The speed shop keeps its working 3D preview in the middle.
+	if not clear_middle and ResourceLoader.exists("res://core/ui/theme/garage.png"):
+		var garage := TextureRect.new()
+		garage.name = "Garage"
+		garage.set_anchors_preset(Control.PRESET_FULL_RECT)
+		garage.texture = load("res://core/ui/theme/garage.png") as Texture2D
+		garage.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		garage.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		garage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(garage)
+	var dim := TextureRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.texture = NeonUi.shade(Color(NeonUi.INK, 0.80 if clear_middle else 0.92), Color(NeonUi.INK, 0.12 if clear_middle else 0.48))
+	dim.texture = NeonUi.shade(Color(NeonUi.INK, 0.78 if clear_middle else 0.38), Color(NeonUi.INK, 0.12 if clear_middle else 0.05))
 	dim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
+	var foot := Panel.new()
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.offset_top = -74.0
+	var band := NeonUi.box(Color(NeonUi.INK, 0.86), Vector2.ZERO, 0)
+	band.border_width_top = 2
+	band.border_color = Color(NeonUi.CYAN, 0.68)
+	foot.add_theme_stylebox_override(&"panel", band)
+	add_child(foot)
 	title = NeonText.new(words, title_px, NeonUi.NEON, buzz)
 	var side := NeonUi.sign_wall(self, title, share, 56 if share > 0.32 else 38)
 	side.add_theme_constant_override(&"separation", 8)
-	var logo := NeonText.new("NEON THEFT AUTO", 27 if share > 0.32 else 21, NeonUi.CYAN)
-	logo.tracking = 0.16
+	var logo := NeonText.new("NEON THEFT AUTO", 29 if share > 0.32 else 21, NeonUi.CYAN)
+	logo.tracking = 0.13
 	side.add_child(logo)
 	side.move_child(logo, 0)
 	nav.add_theme_constant_override(&"separation", 2)
@@ -76,7 +95,7 @@ func _init(words: String, title_px := 98, share := 0.375, card_x := Vector2(0.41
 	_hints.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_hints.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_hints.offset_right = -56.0
-	_hints.offset_bottom = -34.0
+	_hints.offset_bottom = -25.0
 	add_child(_hints)
 
 
@@ -130,6 +149,11 @@ func show_page(id: String, from: Button = null) -> void:
 		(_pages[k]["box"] as Control).visible = k == id
 	_page_title.text = str(_pages[id]["title"])
 	line.text = str(_pages[id]["line"])
+	_page_title.visible = not _page_title.text.is_empty()
+	line.visible = not _page_title.text.is_empty() or not line.text.is_empty()
+	card.anchor_top = 0.035 if not _page_title.visible else 0.085
+	card.anchor_bottom = card.anchor_top
+	card.offset_bottom = 0.0
 	_scroll.scroll_vertical = 0
 	_fit.call_deferred()
 

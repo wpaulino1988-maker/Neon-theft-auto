@@ -1,14 +1,14 @@
 id	display_name	category	vehicle_class	wheels_sep	size_w_h_l_m	tris	body_glb
 audi_r8_v10	Audi R8 V10	car	car	yes	2.05x1.14x4.43	1368490	res://assets/vehicles/cars/audi_r8_v10/body.glb
 bmw_e34	BMW E34 Stance	car	car	yes	1.87x1.28x4.72	45420	res://assets/vehicles/cars/bmw_e34/body.glb
-bmw_e36_m3	BMW E36 M3	car	car	yes	1.81x1.24x4.43	46918	res://assets/vehicles/cars/bmw_e36_m3/body.glb
+bmw_e36_m3	BMW E36 M3	car	car	yes	1.81x1.24x4.43	46638	res://assets/vehicles/cars/bmw_e36_m3/studio/body.glb
 bmw_m3_e30	BMW M3 E30	car	car	yes	1.75x1.21x4.35	89901	res://assets/vehicles/cars/bmw_m3_e30/body.glb
 boat_fishing	Harbor Skiff	boat	watercraft	no	1.31x0.80x3.19	15838	res://assets/vehicles/boats/boat_fishing/body.glb
 boat_fishing_ship	Offshore Trawler	boat	watercraft	no	10.82x15.92x22.00	22506	res://assets/vehicles/boats/boat_fishing_ship/body.glb
 boat_old_rowboat	Wooden Rowboat	boat	watercraft	no	3.95x1.36x3.80	5484	res://assets/vehicles/boats/boat_old_rowboat/body.glb
 f22_raptor	F-22 Raptor	aircraft	plane	no	13.49x5.16x18.90	41072	res://assets/vehicles/aircraft/f22_raptor/body.glb
 global_6000_jet	Global 6000 Jet	aircraft	plane	no	27.33x7.83x30.30	508198	res://assets/vehicles/aircraft/global_6000_jet/body.glb
-gmc_motorhome	GMC Motorhome	truck	car	yes	2.69x2.67x7.80	36336	res://assets/vehicles/cars/gmc_motorhome/body.glb
+gmc_motorhome	GMC Motorhome	truck	car	yes	2.69x2.67x7.80	32324	res://assets/vehicles/cars/gmc_motorhome/studio/body.glb
 jawa_custom_bike	Jawa Custom Bike	bike	bike	yes	0.76x1.00x1.84	34638	res://assets/vehicles/bikes/jawa_custom_bike/body.glb
 lamborghini_countach	Lamborghini Countach LPI 800-4	car	car	yes	2.40x1.13x4.87	162020	res://assets/vehicles/cars/lamborghini_countach/body.glb
 mclaren_f1_1993	1993 McLaren F1	car	car	yes	1.94x1.07x4.29	54420	res://assets/vehicles/cars/mclaren_f1_1993/body.glb
@@ -25,7 +25,26 @@ scooter	City Scooter	bike	bike	yes	0.92x1.20x1.85	2663	res://assets/vehicles/bik
 spy_hypersport	Spy Hypersport Bike	bike	bike	yes	0.55x1.08x2.10	256389	res://assets/vehicles/bikes/spy_hypersport/body.glb
 supermarine_spitfire	Supermarine Spitfire	aircraft	plane	no	7.64x2.09x9.12	6298	res://assets/vehicles/aircraft/supermarine_spitfire/body.glb
 tesla_model_3	2018 Tesla Model 3	car	car	yes	2.18x1.27x4.69	567753	res://assets/vehicles/cars/tesla_model_3/body.glb
-town_bus	Metro City Bus	bus	car	yes	2.80x2.85x11.50	43367	res://assets/vehicles/cars/town_bus/body.glb
+town_bus	Metro City Bus	bus	car	yes	2.80x2.85x11.50	19651	res://assets/vehicles/cars/town_bus/studio/body.glb
 toyota_ae86	Toyota AE86 Sprinter Trueno	car	car	yes	1.92x1.14x4.21	463812	res://assets/vehicles/cars/toyota_ae86/body.glb
-toyota_celica	Toyota Celica ST205	car	car	yes	1.85x1.26x4.42	289833	res://assets/vehicles/cars/toyota_celica/body.glb
+toyota_celica	Toyota Celica ST205	car	car	yes	1.85x1.26x4.42	47835	res://assets/vehicles/cars/toyota_celica/studio/body.glb
 toyota_hilux	2022 Toyota Hilux	truck	car	yes	2.08x1.66x5.33	895653	res://assets/vehicles/cars/toyota_hilux/body.glb
+passenger_compact	Passenger Compact	car	car	yes	2.05x1.53x4.15	5101	res://assets/vehicles/cars/passenger_compact/body.glb
+passenger_coupe	Passenger Coupe	car	car	yes	2.02x1.25x4.55	4082	res://assets/vehicles/cars/passenger_coupe/body.glb
+passenger_hatchback	Passenger Hatchback	car	car	yes	1.87x1.31x4.25	4540	res://assets/vehicles/cars/passenger_hatchback/body.glb
+passenger_minivan	Passenger Minivan	car	car	yes	2.01x1.72x4.95	4994	res://assets/vehicles/cars/passenger_minivan/body.glb
+passenger_offroad	Passenger Offroad SUV	car	car	yes	2.36x1.66x4.75	4334	res://assets/vehicles/cars/passenger_offroad/body.glb
+passenger_pickup	Passenger Pickup Truck	truck	car	yes	2.10x1.53x5.25	4581	res://assets/vehicles/cars/passenger_pickup/body.glb
+passenger_sedan	Passenger Sedan	car	car	yes	2.09x1.29x4.70	4754	res://assets/vehicles/cars/passenger_sedan/body.glb
+passenger_sport	Passenger Sports Car	car	car	yes	2.06x1.12x4.55	3856	res://assets/vehicles/cars/passenger_sport/body.glb
+passenger_suv	Passenger SUV	car	car	yes	2.15x1.60x4.80	5614	res://assets/vehicles/cars/passenger_suv/body.glb
+passenger_wagon	Passenger Station Wagon	car	car	yes	2.14x1.35x4.80	4614	res://assets/vehicles/cars/passenger_wagon/body.glb
+ferrari_f40	Ferrari F40	car	car	yes	2.03x1.04x4.36	185662	res://assets/vehicles/cars/ferrari_f40/body.glb
+ghs_sports_car	GHS Sports Car	car	car	yes	2.16x1.13x4.50	138319	res://assets/vehicles/cars/ghs_sports_car/studio/body.glb
+mclaren_elva	McLaren Elva	car	car	yes	2.25x1.09x4.61	104776	res://assets/vehicles/cars/mclaren_elva/studio/body.glb
+reheat_88	Reheat Eighty-Eight	coupe	car	yes	2.16x1.40x4.78	125292	res://assets/vehicles/cars/reheat_88/body.glb
+four_sight	Four Sight	coupe	car	yes	2.00x1.33x4.71	80466	res://assets/vehicles/cars/four_sight/body.glb
+pocket_mustard	Pocket Mustard	sports	car	yes	1.76x1.36x4.13	233603	res://assets/vehicles/cars/pocket_mustard/body.glb
+rattle_cage	Rattle Cage	suv	car	yes	2.03x1.77x3.48	39668	res://assets/vehicles/cars/rattle_cage/body.glb
+fender_blender	Fender Blender	car	car	yes	2.02x1.69x3.89	92412	res://assets/vehicles/cars/fender_blender/body.glb
+lime_and_punishment	Lime and Punishment	suv	car	yes	2.71x1.96x4.69	20554	res://assets/vehicles/cars/lime_and_punishment/body.glb

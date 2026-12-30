@@ -19,17 +19,41 @@
       "x_offset": 0.029,
       "yaw_deg": 2.8
     },
+    "passenger_compact": {
+      "source_yaw_front_deg": -3.81,
+      "source_yaw_rear_deg": -3.81,
+      "x_offset": -0.029,
+      "yaw_deg": -3.81
+    },
+    "passenger_coupe": {
+      "source_yaw_front_deg": -1.78,
+      "source_yaw_rear_deg": -1.78,
+      "x_offset": -0.012,
+      "yaw_deg": -1.78
+    },
+    "passenger_minivan": {
+      "source_yaw_front_deg": 2.21,
+      "source_yaw_rear_deg": 2.22,
+      "x_offset": 0.037,
+      "yaw_deg": 2.22
+    },
+    "passenger_sport": {
+      "source_yaw_front_deg": 0.84,
+      "source_yaw_rear_deg": 0.84,
+      "x_offset": 0.005,
+      "yaw_deg": 0.84
+    },
+    "passenger_wagon": {
+      "source_yaw_front_deg": 3.74,
+      "source_yaw_rear_deg": 3.74,
+      "x_offset": 0.038,
+      "yaw_deg": 3.74
+    },
     "police_crown_vic": {
       "source_yaw_front_deg": -0.99,
       "source_yaw_rear_deg": -0.99,
       "x_offset": -0.004,
       "yaw_deg": -0.99
-    },
-    "porsche_911_930": {
-      "source_yaw_front_deg": -0.24,
-      "source_yaw_rear_deg": -1.0,
-      "x_offset": -0.014,
-      "yaw_deg": -0.62
     },
     "tesla_model_3": {
       "source_yaw_front_deg": 3.0,

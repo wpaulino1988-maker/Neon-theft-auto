@@ -8,6 +8,9 @@ extends RefCounted
 ## Top speed sets max_speed_mps and the final drive (top gear reaches it near the red line);
 ## mass and torque come from the real car, then TORQUE_CAL scales torque so the game car
 ## hits the real 0-target time on the runway (tests/demo/handling.gd measures it).
+# Both pickups share the 2.5L Canyon 4x4 road-test targets (99 mph, 0–60 in 9.2 s).
+const UTILITY_LIMIT_KMH := 99.0 * 1.609344
+const PICKUP_SPEC := [UTILITY_LIMIT_KMH, 9.2, 96.56064, 1950.0, 260.0, 0.55]
 const REAL_SPECS := {
 	"audi_r8_v10": [324.0, 3.5, 100.0, 1595.0, 560.0, 0.42],
 	"bmw_e34": [235.0, 7.6, 100.0, 1500.0, 305.0, 0.52],
@@ -25,7 +28,8 @@ const REAL_SPECS := {
 	"town_bus": [100.0, 11.0, 50.0, 11500.0, 1600.0, 0.35],
 	"toyota_ae86": [195.0, 8.5, 100.0, 940.0, 149.0, 0.53],
 	"toyota_celica": [245.0, 5.9, 100.0, 1380.0, 304.0, 0.60],
-	"toyota_hilux": [175.0, 10.0, 100.0, 2100.0, 500.0, 0.55],
+	"toyota_hilux": PICKUP_SPEC,
+	"passenger_pickup": PICKUP_SPEC,
 }
 
 ## Air drag scale for cars whose real top speed is past what their real power reaches
@@ -55,13 +59,37 @@ const TORQUE_CAL := {
 	"town_bus": 0.392, # 0-50 10.87 s (real 11.0)
 	"toyota_ae86": 1.331, # 0-100 8.67 s (real 8.5)
 	"toyota_celica": 1.127, # 0-100 5.77 s (real 5.9)
-	"toyota_hilux": 0.581, # 0-100 10.08 s (real 10.0)
+	"toyota_hilux": 1.09,
+	"passenger_pickup": 1.095,
 }
 
 const EXOTIC_IDS := [
 	"audi_r8_v10", "lamborghini_countach",
 	"mclaren_f1_1993", "porsche_911_carrera_4s", "porsche_911_930"
 ]
+
+## Provisional class defaults for newly imported ART-002 cars. These are not real-world specs.
+const PROVISIONAL_EXOTIC_IDS := ["ferrari_f40", "mclaren_elva", "ghs_sports_car"]
+## Share stock handling without inheriting badges, parts or visuals.
+const HANDLING_DONORS := {
+	"pocket_mustard": "passenger_hatchback",
+	"four_sight": "bmw_e36_m3",
+	"reheat_88": "bmw_m3_e30",
+	"fender_blender": "toyota_ae86",
+	"rattle_cage": "passenger_pickup",
+	"lime_and_punishment": "toyota_hilux",
+}
+
+const FRONT_DRIVE_IDS := ["pocket_mustard", "passenger_compact", "passenger_hatchback", "passenger_sedan", "passenger_wagon"]
+
+## Stock street tune (governor km/h, torque factor). Keep reference specs
+## and gearing intact. Upgrades still apply once on top of the stock tune.
+const STREET_TUNE := {
+	"lamborghini_countach": Vector2(275, 0.78),
+	"mclaren_f1_1993": Vector2(295, 0.86),
+	"audi_r8_v10": Vector2(270, 0.93),
+	"porsche_911_carrera_4s": Vector2(265, 0.95),
+}
 
 const WET_BRAKE_SCALE := 0.68
 const WET_TRACTION_SCALE := 0.70
@@ -84,7 +112,17 @@ const CAR_CLASSES := {
 	"town_bus": "heavy", "gmc_motorhome": "heavy",
 }
 const CLASS_LATERAL_GRIP := {
-	"sports": 0.44, "sedan": 0.32, "muscle": 0.35, "pickup": 0.29, "heavy": 0.33,
+	"sports": 0.47, "sedan": 0.36, "muscle": 0.39, "pickup": 0.33, "heavy": 0.36,
+}
+
+## Physical suspension tuning per class. x raises the center of gravity in meters;
+## y reduces both anti-roll ratios together to preserve the front/rear balance.
+const CLASS_SUSPENSION := {
+	"sports": Vector2(0.01, 0.005),
+	"sedan": Vector2(0.06, 0.025),
+	"muscle": Vector2(0.08, 0.030),
+	"pickup": Vector2(0.11, 0.035),
+	"heavy": Vector2(0.12, 0.035),
 }
 
 
@@ -161,6 +199,9 @@ static func apply_drift(car: CarVehicle) -> void:
 
 ## Handling class of a car. Cars outside the table fall back by catalog category and style.
 static func class_of(id: String, cat: String = "car", car_style: String = "") -> String:
+	id = str(HANDLING_DONORS.get(id, id))
+	if id in PROVISIONAL_EXOTIC_IDS or id == "passenger_sport":
+		return "sports"
 	if CAR_CLASSES.has(id):
 		return str(CAR_CLASSES[id])
 	if cat == "bus":
@@ -206,12 +247,13 @@ static func real_accel_target(id: String) -> Dictionary:
 
 
 static func compute_catalog_physics(cat: String, car_style: String, id: String, size_z: float) -> Dictionary:
+	id = str(HANDLING_DONORS.get(id, id))
 	if cat == "bus" or (cat == "truck" and size_z > 6.0):
 		return {
 			"vehicle_mass": 3800.0,
 			"max_torque": 960.0,
 			"motor_moment": 0.55,
-			"front_torque_split": 0.30,
+			"front_torque_split": 0.0 if id == "gmc_motorhome" else 0.30,
 			"engine_power": 9200.0,
 			"max_speed_mps": 34.0,
 			"max_steer": 0.34,
@@ -226,29 +268,44 @@ static func compute_catalog_physics(cat: String, car_style: String, id: String, 
 			"max_speed_mps": 43.0,
 			"max_steer": -1.0,
 		}
-	if id in EXOTIC_IDS:
+	if id in EXOTIC_IDS or id in PROVISIONAL_EXOTIC_IDS:
 		return {
 			"vehicle_mass": 1320.0,
-			"max_torque": 760.0,
+			# Imports without model-specific gearing launched to 100 km/h in 2.4 s.
+			"max_torque": 490.0 if id in PROVISIONAL_EXOTIC_IDS else 760.0,
 			"motor_moment": 0.45,
 			"front_torque_split": 0.42,
 			"engine_power": 6400.0,
 			"max_speed_mps": 62.0,
 			"max_steer": -1.0,
 		}
+	var torque := 520.0
+	var limit_mps := 46.0
+	match id:
+		"passenger_compact", "passenger_sedan", "passenger_wagon":
+			torque = 230.0
+			limit_mps = (100.0 if id == "passenger_compact" else 105.0) / 3.6
+		"passenger_hatchback":
+			torque = 210.0
+			limit_mps = 108.0 / 3.6
+		"passenger_suv":
+			# Preserve the Bluff chassis. Match the Wrangler Unlimited 0–60 time.
+			torque = 195.0
+			limit_mps = UTILITY_LIMIT_KMH / 3.6
 	return {
 		"vehicle_mass": 1420.0,
-		"max_torque": 520.0,
+		"max_torque": torque,
 		"motor_moment": 0.45,
-		"front_torque_split": 0.38,
+		"front_torque_split": 1.0 if id in FRONT_DRIVE_IDS else 0.38,
 		"engine_power": 4100.0,
-		"max_speed_mps": 46.0,
+		"max_speed_mps": limit_mps,
 		"max_steer": -1.0,
 	}
 
 
 static func compute_real_spec_tuning(id: String, rear_tire_radius: float, top_gear_ratio: float,
 		max_rpm: float, current_final_drive: float) -> Dictionary:
+	id = str(HANDLING_DONORS.get(id, id))
 	if not REAL_SPECS.has(id):
 		return {}
 	var spec: Array = REAL_SPECS[id]
@@ -340,6 +397,9 @@ static func apply_real_specs(car: CarVehicle) -> void:
 	car.max_speed_mps = float(tuning["max_speed_mps"])
 	car.vehicle_mass = float(tuning["vehicle_mass"])
 	car.max_torque = float(tuning["max_torque"])
+	if car.model_id == "lime_and_punishment":
+		# Size the clutch and upgrades for full boost. The motor meters the lag.
+		car.max_torque *= CarVehicle.LIME_TURBO_GAIN
 	car.front_weight_distribution = float(tuning["front_weight_distribution"])
 	car.coefficient_of_drag = float(tuning["coefficient_of_drag"])
 	if tuning["override_brake_bias"] == true:
@@ -347,6 +407,12 @@ static func apply_real_specs(car: CarVehicle) -> void:
 		car._handbrake_bias_comp = float(tuning["handbrake_bias_comp"])
 	car.clutch_out_rpm = float(tuning["clutch_out_rpm"])
 	car.final_drive = float(tuning["final_drive"])
+	if STREET_TUNE.has(car.model_id):
+		var tune: Vector2 = STREET_TUNE[car.model_id]
+		car.max_speed_mps = tune.x / 3.6
+		car.max_torque *= tune.y
+		# Reduce the loss of steering rate at speed without increasing parking lock.
+		car.steering_speed_decay = 0.075
 
 
 static func get_mod_state(car: CarVehicle) -> Dictionary:
@@ -469,6 +535,16 @@ static func _tint(visual: Node3D, hex_val: int, names: Array, no_picture := fals
 	if visual == null:
 		return
 	var col := Build.hex(hex_val)
+	if visual.has_meta(&"fallback_paint"):
+		# A per-surface tint never wins over a primitive's instance override.
+		var finish: StandardMaterial3D
+		for panel: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+			if panel.has_meta(&"paint_panel") and panel.material_override is StandardMaterial3D:
+				if finish == null:
+					finish = panel.material_override.duplicate() as StandardMaterial3D
+					finish.albedo_color = col
+				panel.material_override = finish
+		return
 	var painted := {} # material before: the same in the new colour, so parts that shared one still do
 	for ch: Node in visual.find_children("*", "MeshInstance3D", true, false):
 		var mi := ch as MeshInstance3D
@@ -479,7 +555,7 @@ static func _tint(visual: Node3D, hex_val: int, names: Array, no_picture := fals
 			if mat is StandardMaterial3D:
 				var sm := mat as StandardMaterial3D
 				if names.is_empty():
-					if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					if mi.name == &"TrimPack" or sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 						continue
 					if sm.albedo_color.get_luminance() < 0.14:
 						continue

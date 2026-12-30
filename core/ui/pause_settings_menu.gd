@@ -1,5 +1,8 @@
 class_name PauseSettingsMenu
 extends CanvasLayer
+
+signal benchmark_requested()
+signal benchmark_cancel_requested()
 ## Pause, 3-Slot Save/Load, Display/Camera/Audio/World/Module Settings, & KBM/Pad Keybind Editor.
 ## Looks like a motel wall at night: the entries hang under a neon sign on the left, the lit
 ## entry's page opens on the right. Focus moves the light down the wall. Shared look: NeonUi.
@@ -7,33 +10,62 @@ extends CanvasLayer
 var is_open := false
 var _panel: Control
 var _screen: NeonScreen
-var _city_name: NeonText
+var _city_name: Label
 var _city_map: IslandMap
-var _city_facts: Dictionary = {}
+var _city_facts: Label
 var _city_slot: Label
 var _status_lbl: Label
 var _slot_labels: Array[Label] = []
+var _slot_save_btns: Array[Button] = []
 var _slot_load_btns: Array[Button] = []
 var _slot_del_btns: Array[Button] = []
 var _keybinds_box: VBoxContainer
 var _keybinds_toggle_btn: Button
+var _keybinds_reset_btn: Button
 var _keybinds_built := false
 var _rebind_buttons: Dictionary = {} # "action:device" -> Button
 var _rebinding_action := ""
 var _rebinding_device := ""
+const PAD_CANCEL_MS := 600
+var _circle_press: InputEventJoypadButton
+var _circle_started_ms := 0
+var _pad_back_press: InputEventJoypadButton
 var _voice_toggle: CheckButton = null
 var _new_game_btn: Button
 var _new_game_armed := false
+var _benchmark_btn: Button
+var _benchmark_result: Label
+var _benchmark_hint: PanelContainer
+var _benchmark_focus: Control
+var _benchmark_running := false
+var _benchmark_cancel_sent := false
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var tour := preload("res://core/ui/drive_benchmark.gd").new()
+	add_child(tour)
+	benchmark_requested.connect(tour.start)
+	benchmark_cancel_requested.connect(tour.cancel)
+	tour.finished.connect(benchmark_finished)
 	layer = 30
 	visible = false
 	_screen = NeonScreen.new("PAUSED", 98, 0.375, Vector2(0.415, 0.965), 4)
 	add_child(_screen)
+	_benchmark_hint = PanelContainer.new()
+	_benchmark_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_benchmark_hint.add_theme_stylebox_override("panel", NeonUi.box(NeonUi.INK, Vector2(18, 10)))
+	add_child(_benchmark_hint)
+	_benchmark_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_benchmark_hint.offset_left = -230
+	_benchmark_hint.offset_right = 230
+	_benchmark_hint.offset_top = 20
+	_benchmark_hint.offset_bottom = 70
+	_benchmark_hint.add_child(NeonUi.label("Benchmark running  ·  Pause / Back to cancel", NeonUi.FACE_TEXT_BOLD, 21, NeonUi.PAPER))
+	_benchmark_hint.visible = false
 	_panel = _screen
 	_status_lbl = _screen.line
 
-	_build_city_page(_screen.page("city", "Right now", "Where you are, and how much trouble you're in."))
+	_build_city_page(_screen.page("city", "", ""))
 	_build_saves_page(_screen.page("saves", "Save & Load", "Three slots. New Game keeps the ones you have."))
 	_build_demo_page(_screen.page("demo", "Play Demo", "About 15 minutes. Your game is saved first."))
 	_build_display_page(_screen.page("display", "Display & Camera", "How the city looks, and how fast you look around it."))
@@ -57,44 +89,45 @@ func _ready() -> void:
 		get_tree().quit())
 	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
 		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
+	if Input.joy_connection_changed.connect(_rebind_connection_changed) != OK:
+		push_warning("PauseSettingsMenu: failed to connect controller disconnect")
 
 
 func _build_city_page(box: VBoxContainer) -> void:
+	var overview := _hbox(box, 16)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", NeonUi.box(Color(NeonUi.CYAN, 0.30), Vector2(1, 1), 0))
-	box.add_child(frame)
+	overview.add_child(frame)
 	_city_map = IslandMap.new()
-	_city_map.custom_minimum_size.y = 372.0
+	_city_map.custom_minimum_size = Vector2(112, 108)
 	_city_map.metres = 640.0
 	_city_map.names = false
 	_city_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(_city_map)
-	var over := MarginContainer.new()
-	over.add_theme_constant_override("margin_left", 22)
-	over.add_theme_constant_override("margin_top", 10)
-	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(over)
-	_city_name = NeonText.new("ISLAND", 54, NeonUi.CYAN)
-	over.add_child(_city_name)
-	box.add_theme_constant_override("separation", 12)
-	var row := _hbox(box, 12)
-	for key: String in ["Time", "Weather", "Cash", "Wanted"]:
-		_city_facts[key] = NeonUi.fact(row, key)
-	_city_slot = NeonUi.para(box, "")
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 8)
+	overview.add_child(info)
+	_city_name = NeonUi.label("ISLAND", NeonUi.FACE_SHOUT, 29, NeonUi.CYAN)
+	_city_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(_city_name)
+	_city_facts = NeonUi.label("", NeonUi.FACE_TEXT_BOLD, 22, NeonUi.PAPER)
+	_city_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(_city_facts)
+	_city_slot = NeonUi.para(info, "")
 
 
 func _refresh_city() -> void:
 	_city_name.text = GameSession.current_district.to_upper()
 	var pawn := GameSession.active_pawn
-	if is_instance_valid(pawn): # you, a little under the middle, clear of the sign
-		_city_map.center = Vector2(pawn.global_position.x, pawn.global_position.z - 50.0)
+	if is_instance_valid(pawn):
+		_city_map.center = Vector2(pawn.global_position.x, pawn.global_position.z)
 	var police := GameSession.get_module("police") as PoliceModule
 	var stars: int = police.wanted_stars if police != null else 0
-	(_city_facts["Time"] as Label).text = GameSession.format_clock()
-	(_city_facts["Weather"] as Label).text = GameSession.weather.replace("_", " ").capitalize()
-	(_city_facts["Cash"] as Label).text = GameSession.format_money(GameSession.cash)
-	(_city_facts["Wanted"] as Label).text = "★".repeat(stars) if stars > 0 else "Nobody cares"
-	_city_slot.text = "Playing in slot %d. It keeps itself saved." % SaveSystem.active_slot if SaveSystem.active_slot > 0 else "Not in a slot yet. Save once and it keeps itself saved."
+	_city_facts.text = "%s    •    %s    •    %s    •    %s" % [
+		GameSession.format_clock(), GameSession.weather.replace("_", " ").capitalize(),
+		GameSession.format_money(GameSession.cash), "★".repeat(stars) if stars > 0 else "No heat"]
+	_city_slot.text = "FREE ROAM    /    SLOT %d    /    AUTOSAVE ON" % SaveSystem.active_slot if SaveSystem.active_slot > 0 else "FREE ROAM    /    Save once to enable autosave."
 
 
 func _build_saves_page(box: VBoxContainer) -> void:
@@ -108,16 +141,17 @@ func _build_saves_page(box: VBoxContainer) -> void:
 		sl_lbl.clip_text = true
 		card.add_child(sl_lbl)
 		_slot_labels.append(sl_lbl)
-		_btn(card, "Save", func() -> void:
+		_slot_save_btns.append(_btn(card, "Save", func() -> void:
 			_status_lbl.text = "Saved Slot %d." % slot if SaveSystem.save_slot(slot) else "Failed to save Slot %d." % slot
 			_refresh_slot_summaries()
-		, 88.0)
+		, 88.0))
 		_slot_load_btns.append(_btn(card, "Load", func() -> void:
 			if SaveSystem.load_slot(slot):
 				_status_lbl.text = "Loaded Slot %d." % slot
 				toggle(false)
 			else:
 				_status_lbl.text = "Slot %d is empty." % slot
+				_refresh_slot_summaries()
 		, 88.0))
 		_slot_del_btns.append(_btn(card, "Clear", func() -> void:
 			SaveSystem.delete_slot(slot)
@@ -156,13 +190,15 @@ func _build_display_page(box: VBoxContainer) -> void:
 	for preset in GraphicsPresetRules.VALID_QUALITIES:
 		quality_button.add_item(preset.capitalize())
 	quality_button.select(GraphicsPresetRules.VALID_QUALITIES.find(SettingsManager.graphics_quality))
-	quality_button.tooltip_text = "Ultra High renders at 150% on each axis with 2× MSAA. For high-end GPUs with ample video memory. World detail, parked cars and traffic budgets change after a restart."
+	quality_button.tooltip_text = "Ultra High uses 2× MSAA and renders at 150% on each axis below 1440 pixels in height or at native resolution at 1440 pixels and above. For high-end GPUs with ample video memory. World detail, parked cars and traffic budgets change after a restart."
 	quality_button.item_selected.connect(func(index: int) -> void:
 		SettingsManager.graphics_quality = GraphicsPresetRules.VALID_QUALITIES[index]
 		_commit_settings()
 		_status_lbl.text = "Quality changed. Restart the game for full world detail."
 	)
 	NeonUi.setting(box, "Graphics quality").add_child(quality_button)
+	_benchmark_btn = _btn(box, "Run graphics benchmark", _request_benchmark)
+	_benchmark_result = NeonUi.para(box, "36-second graphics tour. Simulation paused, current scenery loaded. Results stay on this PC.")
 	_toggle(box, "VSync", SettingsManager.vsync_enabled, func(on: bool) -> void: SettingsManager.vsync_enabled = on; _commit_settings())
 	_section(box, "Camera and stick")
 	_slider(box, "Field of view", 60.0, 105.0, 1.0, SettingsManager.base_fov, "%d°", func(v: float) -> void: SettingsManager.base_fov = v; _commit_settings())
@@ -200,6 +236,7 @@ func _build_controls_page(box: VBoxContainer) -> void:
 	_cycle(NeonUi.setting(box, "Button pictures"), "Pad Icons", ["auto", "xbox", "playstation"], SettingsManager.pad_glyph_style, func(v: String) -> void:
 		SettingsManager.pad_glyph_style = v; _commit_settings(); _refresh_rebind_labels(); _screen.refresh_hints())
 	_toggle(box, "Rumble", SettingsManager.haptics_enabled, func(on: bool) -> void: SettingsManager.haptics_enabled = on; _commit_settings())
+	_toggle(box, "Show control hints", SettingsManager.show_control_hints, func(on: bool) -> void: SettingsManager.show_control_hints = on; _commit_settings())
 	_keybinds_toggle_btn = _btn(box, "Change keys and buttons ▾", _toggle_keybinds_section)
 	_keybinds_box = VBoxContainer.new()
 	_keybinds_box.visible = false
@@ -225,7 +262,10 @@ func _on_new_game() -> void:
 	_disarm_new_game()
 	if SaveSystem.new_game():
 		toggle(false)
-		GameSession.notify("New game in Slot %d." % slot, 4.0, "info")
+		var text := "New game in Slot %d." % slot
+		if SettingsManager.show_control_hints:
+			text += " Walk up to a car and press [%s] to drive." % InputManager.action_label("enter_exit")
+		GameSession.notify(text, 5.0, "info")
 	else:
 		_status_lbl.text = "The new game could not be saved. Check your disk space."
 
@@ -250,6 +290,7 @@ func _sync_voice_toggle() -> void:
 		_voice_toggle.set_pressed_no_signal(SettingsManager.module_voice_npc)
 
 func _commit_settings() -> void:
+	_pad_back_press = null
 	SettingsManager.apply_all()
 	SettingsManager.save_settings()
 
@@ -322,9 +363,12 @@ func _toggle(parent: Control, title: String, initial: bool, cb: Callable) -> Che
 	return chk
 
 func _refresh_slot_summaries() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
 	for i: int in _slot_labels.size():
 		var has: bool = SaveSystem.has_save(i + 1)
 		_slot_labels[i].text = SaveSystem.get_slot_summary(i + 1)
+		if not has and (focused == _slot_load_btns[i] or focused == _slot_del_btns[i]):
+			_slot_save_btns[i].grab_focus()
 		_slot_load_btns[i].disabled = not has
 		_slot_del_btns[i].disabled = not has
 
@@ -333,17 +377,21 @@ func _toggle_keybinds_section() -> void:
 		_build_keybinds_section()
 	_keybinds_box.visible = not _keybinds_box.visible
 	_keybinds_toggle_btn.text = "Hide keys and buttons ▴" if _keybinds_box.visible else "Change keys and buttons ▾"
+	_keybinds_toggle_btn.focus_neighbor_bottom = _keybinds_toggle_btn.get_path_to(_keybinds_reset_btn) if _keybinds_box.visible else NodePath()
 	if _keybinds_box.visible:
 		_refresh_rebind_labels()
-		_keybinds_toggle_btn.grab_focus()
+	_keybinds_toggle_btn.grab_focus()
 
 func _build_keybinds_section() -> void:
 	_keybinds_built = true
-	_btn(_keybinds_box, "Reset All Controls to Defaults", func() -> void:
+	_keybinds_reset_btn = _btn(_keybinds_box, "Reset All Controls to Defaults", func() -> void:
 		_cancel_rebind()
 		InputManager.reset_defaults()
 		_status_lbl.text = "Controls reset to defaults."
 	)
+	_keybinds_reset_btn.focus_neighbor_top = _keybinds_reset_btn.get_path_to(_keybinds_toggle_btn)
+	var previous_keyboard := _keybinds_reset_btn
+	var previous_pad := _keybinds_reset_btn
 	for grp: String in InputManager.group_order:
 		var entries: Array[Dictionary] = InputManager.actions_in_group(grp)
 		if entries.is_empty():
@@ -352,16 +400,54 @@ func _build_keybinds_section() -> void:
 		for entry: Dictionary in entries:
 			var act := str(entry.get("name", ""))
 			var row := NeonUi.setting(_keybinds_box, str(entry.get("label", act)))
-			_rebind_buttons[act + ":kb"] = _btn(row, "", func() -> void: _begin_rebind(act, "kb"), 170.0)
-			_rebind_buttons[act + ":pad"] = _btn(row, "", func() -> void: _begin_rebind(act, "pad"), 170.0)
+			var keyboard := _btn(row, "", func() -> void: _begin_rebind(act, "kb"), 170.0)
+			var pad := _btn(row, "", func() -> void: _begin_rebind(act, "pad"), 170.0)
+			_rebind_buttons[act + ":kb"] = keyboard
+			_rebind_buttons[act + ":pad"] = pad
+			keyboard.focus_neighbor_right = keyboard.get_path_to(pad)
+			pad.focus_neighbor_left = pad.get_path_to(keyboard)
+			keyboard.focus_neighbor_top = keyboard.get_path_to(previous_keyboard)
+			pad.focus_neighbor_top = pad.get_path_to(previous_pad)
+			# Reset enters the first pad cell. Later rows retain their current column.
+			if previous_keyboard != previous_pad:
+				previous_keyboard.focus_neighbor_bottom = previous_keyboard.get_path_to(keyboard)
+			previous_pad.focus_neighbor_bottom = previous_pad.get_path_to(pad)
+			previous_keyboard = keyboard
+			previous_pad = pad
+	previous_keyboard.focus_neighbor_bottom = previous_keyboard.get_path_to(previous_keyboard)
+	previous_pad.focus_neighbor_bottom = previous_pad.get_path_to(previous_pad)
 
 func _begin_rebind(action_name: String, device: String) -> void:
+	_clear_circle()
+	_pad_back_press = null
 	_rebinding_action = action_name
 	_rebinding_device = device
 	_refresh_rebind_labels()
-	_status_lbl.text = "Listening for %s (%s) — Press Esc to cancel." % [InputManager.label_for(action_name), device.to_upper()]
+	if device == "pad":
+		var back := "Circle" if Gamepad.active_glyph_style() == "playstation" else "B"
+		var trigger_hint := " Press either trigger to bind." if InputManager.accepts_trigger_rebind(action_name) else ""
+		_status_lbl.text = "Tap %s to bind. Hold 0.6 s and release to cancel. Esc also cancels.%s" % [back, trigger_hint]
+		return
+	var cancel := "Circle" if Gamepad.active_glyph_style() == "playstation" else "B"
+	_status_lbl.text = "Press a key or mouse button for %s. Esc or %s cancels." % [InputManager.label_for(action_name), cancel]
+
+func _clear_circle() -> void:
+	_circle_press = null
+	_circle_started_ms = 0
+
+func _rebind_connection_changed(device: int, connected: bool) -> void:
+	if not connected and _pad_back_press != null and _pad_back_press.device == device:
+		_pad_back_press = null
+	if connected or _rebinding_device != "pad":
+		return
+	if _circle_press != null and device != _circle_press.device:
+		return
+	_cancel_rebind()
+	_status_lbl.text = "Controller disconnected. Rebind cancelled."
 
 func _cancel_rebind() -> void:
+	_clear_circle()
+	_pad_back_press = null
 	if _rebinding_action == "":
 		return
 	_rebinding_action = ""
@@ -382,14 +468,21 @@ func _refresh_rebind_labels() -> void:
 			btn.text = ("KB: " if parts[1] == "kb" else "Pad: ") + InputManager.binding_text(parts[0], parts[1])
 
 func _finish_rebind(dev: String, ev: InputEvent) -> void:
+	_clear_circle()
 	var act := _rebinding_action
 	_rebinding_action = ""
 	_rebinding_device = ""
-	InputManager.rebind(act, dev, ev)
-	_status_lbl.text = "Bound %s -> %s" % [InputManager.label_for(act), InputManager.binding_text(act, dev)]
+	if InputManager.rebind(act, dev, ev):
+		_status_lbl.text = "Bound %s -> %s" % [InputManager.label_for(act), InputManager.binding_text(act, dev)]
+	else:
+		_refresh_rebind_labels()
+		_status_lbl.text = "That button is reserved for another control in this menu."
 	get_viewport().set_input_as_handled()
 
 func toggle(force_state: Variant = null) -> void:
+	if _benchmark_running:
+		benchmark_cancel_requested.emit()
+		return
 	is_open = not is_open if force_state == null else bool(force_state)
 	visible = is_open
 	_cancel_rebind()
@@ -404,8 +497,80 @@ func toggle(force_state: Variant = null) -> void:
 	else:
 		GameSession.close_modal("pause")
 
+func _request_benchmark() -> void:
+	if _benchmark_running:
+		return
+	if benchmark_requested.get_connections().is_empty():
+		_benchmark_result.text = "Benchmark is unavailable here."
+		return
+	_benchmark_focus = get_viewport().gui_get_focus_owner()
+	_benchmark_running = true
+	_pad_back_press = null
+	_benchmark_cancel_sent = false
+	_screen.visible = false # Keep the pause modal open while the benchmark owns the camera.
+	_benchmark_hint.visible = true
+	benchmark_requested.emit()
+
+## Called by the benchmark controller after restoring the camera and world state.
+func benchmark_finished(report: Dictionary) -> void:
+	if not _benchmark_running:
+		return
+	_benchmark_running = false
+	_benchmark_cancel_sent = false
+	_benchmark_hint.visible = false
+	_screen.visible = true
+	var state := "Complete" if bool(report.get("complete", false)) else "Incomplete"
+	var lines := PackedStringArray(["Graphics benchmark · " + state])
+	lines.append("Preset: %s  ·  Output: %s  ·  Render scale: %s" % [
+		str(report.get("preset", "Unavailable")), str(report.get("output_resolution", "Unavailable")),
+		_benchmark_number(report, "render_scale", "%.0f%%", 100.0)])
+	lines.append("Average: %s  ·  1%% low: %s" % [
+		_benchmark_number(report, "average_fps", "%.1f FPS"), _benchmark_number(report, "one_percent_low_fps", "%.1f FPS")])
+	lines.append("Mean frame: %s  ·  P95: %s" % [
+		_benchmark_number(report, "mean_frame_ms", "%.1f ms"), _benchmark_number(report, "p95_frame_ms", "%.1f ms")])
+	lines.append("Hardware: %s" % str(report.get("hardware", "Unavailable")))
+	if not str(report.get("reason", "")).is_empty():
+		lines.append(str(report["reason"]))
+	if not str(report.get("report_path", "")).is_empty():
+		lines.append("Local report: %s" % str(report["report_path"]))
+	_benchmark_result.text = "\n".join(lines)
+	if is_instance_valid(_benchmark_focus) and _benchmark_focus.is_visible_in_tree():
+		_benchmark_focus.grab_focus.call_deferred()
+	else:
+		_benchmark_btn.grab_focus.call_deferred()
+	_benchmark_focus = null
+
+func _benchmark_number(report: Dictionary, key: String, format: String, multiplier := 1.0) -> String:
+	var value: Variant = report.get(key, null)
+	return format % (float(value) * multiplier) if typeof(value) in [TYPE_FLOAT, TYPE_INT] else "Unavailable"
+
 func _input(event: InputEvent) -> void:
-	if not is_open or _rebinding_action == "":
+	if _benchmark_running:
+		if not _benchmark_cancel_sent and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+			_benchmark_cancel_sent = true
+			benchmark_cancel_requested.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if not is_open:
+		return
+	if not _pause_owns_input():
+		_pad_back_press = null
+		return
+	if _rebinding_action.is_empty():
+		if event is InputEventJoypadButton and _is_pad_back(event):
+			get_viewport().set_input_as_handled()
+			if _released_pad_back(event):
+				if event.button_index == JOY_BUTTON_START:
+					toggle(false)
+				else:
+					_back_one_level()
+		return
+	# Capture owns focus until it commits or is cancelled.
+	get_viewport().set_input_as_handled()
+	if _rebinding_device == "kb" and event is InputEventJoypadButton and _is_pad_back(event):
+		if _released_pad_back(event):
+			_cancel_rebind()
+			_status_lbl.text = "Rebind cancelled."
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		if (event as InputEventKey).physical_keycode == KEY_ESCAPE:
@@ -416,16 +581,66 @@ func _input(event: InputEvent) -> void:
 			_finish_rebind("kb", event)
 	elif _rebinding_device == "kb" and event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		_finish_rebind("kb", event)
-	elif _rebinding_device == "pad" and event is InputEventJoypadButton and (event as InputEventJoypadButton).pressed:
-		_finish_rebind("pad", event)
+	elif _rebinding_device == "pad" and event is InputEventJoypadMotion:
+		if _circle_press == null and InputManager.accepts_trigger_rebind(_rebinding_action):
+			var motion := event as InputEventJoypadMotion
+			if motion.axis_value >= 0.75 and motion.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+				_finish_rebind("pad", motion)
+	elif _rebinding_device == "pad" and event is InputEventJoypadButton:
+		var button := event as InputEventJoypadButton
+		if _circle_press != null:
+			if button.device != _circle_press.device or button.button_index != JOY_BUTTON_B or button.pressed:
+				return
+			if Time.get_ticks_msec() - _circle_started_ms >= PAD_CANCEL_MS:
+				_cancel_rebind()
+				_status_lbl.text = "Rebind cancelled."
+			else:
+				_finish_rebind("pad", _circle_press)
+		elif button.pressed:
+			if button.button_index == JOY_BUTTON_B:
+				_circle_press = button.duplicate() as InputEventJoypadButton
+				_circle_started_ms = Time.get_ticks_msec()
+			else:
+				_finish_rebind("pad", button)
+
+func _pause_owns_input() -> bool:
+	if not GameSession.is_modal_open("pause"):
+		return false
+	var voice := GameSession.get_module("voice_npc") as VoiceNpcModule
+	return voice == null or not voice.is_download_confirm_open()
+
+
+static func _is_pad_back(event: InputEventJoypadButton) -> bool:
+	return event.button_index == JOY_BUTTON_B or event.button_index == JOY_BUTTON_START
+
+
+func _released_pad_back(event: InputEventJoypadButton) -> bool:
+	if event.pressed:
+		_pad_back_press = event
+		return false
+	if _pad_back_press == null or _pad_back_press.device != event.device or _pad_back_press.button_index != event.button_index:
+		return false
+	_pad_back_press = null
+	return true
+
+
+func _back_one_level() -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	if _screen.open_page == "controls" and _keybinds_box.visible and focused != null \
+			and (focused == _keybinds_toggle_btn or _keybinds_box.is_ancestor_of(focused)):
+		_toggle_keybinds_section()
+	elif not _screen.back():
+		toggle(false)
+
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open and not _pause_owns_input():
+		return
 	if event.is_action_pressed("pause"):
 		if not is_open and GameSession.has_open_modal():
 			return
 		toggle()
 		get_viewport().set_input_as_handled()
 	elif is_open and event.is_action_pressed("ui_cancel"):
-		if not _screen.back(): # one step back first: page, wall, game
-			toggle(false)
+		_back_one_level()
 		get_viewport().set_input_as_handled()

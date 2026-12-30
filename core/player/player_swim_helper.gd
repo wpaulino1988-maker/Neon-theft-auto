@@ -82,6 +82,10 @@ func _show(player: PlayerController, dt: float, surface_y: float, cmd: PawnInput
 	BodyMotion.advance(rig, dt)
 	# Along the way it goes: head down in a dive, up again after it, and leaning into a turn.
 	var pitch := clampf(-player.velocity.y / maxf(flat, 1.5), -0.5, DIVE_PITCH) if under or cmd.crouch_pressed else (CRAWL_PITCH if clip == &"swim_crawl" else 0.0)
+	# Kit has a single spine and no neck joint. Raise the shoulders around
+	# the hips during surface breaststroke without changing dive controls.
+	if clip == &"swim_breast" and not under and not cmd.crouch_pressed:
+		pitch = -0.28
 	var turn := wrapf(player._facing_yaw - _last_yaw, -PI, PI) / maxf(dt, 0.001)
 	_last_yaw = player._facing_yaw
 	var lean := clampf(turn * 0.16, -TURN_LEAN, TURN_LEAN) if clip != &"swim_tread" else 0.0
@@ -91,6 +95,8 @@ func _show(player: PlayerController, dt: float, surface_y: float, cmd: PawnInput
 	var wave := WorldRegistry.get_water_height_at(player.global_position + Vector3.UP) - surface_y
 	# Over a shoal the ground holds the feet higher than they would hang.
 	var lift := minf(deep, FLOAT_M) + BodyMotion.float_height(rig, clip) + (wave if is_finite(wave) else 0.0)
+	if clip == &"swim_tread":
+		lift += 0.08
 	_offset = lerpf(_offset, lift, minf(1.0, 6.0 * dt))
 	_place(rig)
 

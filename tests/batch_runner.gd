@@ -95,4 +95,4 @@ func _ready() -> void:
 	if owned_world != null and is_instance_valid(owned_world):
 		owned_world.free()
 	AuditRun.batch_mode = false
-	get_tree().quit(0 if failed == 0 else 1)
+	await AuditRun.finish_after_audio(get_tree(), 0 if failed == 0 else 1)

@@ -462,6 +462,11 @@ def optimize_glb(glb_path, target_tris, min_ratio, max_tex, do_decimate, split_t
     orig_mb = glb_path.stat().st_size / (1024.0 * 1024.0)
     clear_scene()
     bpy.ops.import_scene.gltf(filepath=str(glb_path))
+    # Baking world transforms and joining meshes would destroy the working
+    # axle pivots and let the legacy loader attach a second set of tyres.
+    if any(o.name in {"Wheel_F", "Wheel_R"} for o in bpy.context.scene.objects):
+        print(f"  [SKIP] Embedded wheel assembly in {glb_path}")
+        return None
     mesh_objs = get_mesh_objects()
     if not mesh_objs:
         print(f"  [SKIP] No meshes in {glb_path.name}")

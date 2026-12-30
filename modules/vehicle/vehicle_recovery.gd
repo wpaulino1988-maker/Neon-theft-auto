@@ -41,12 +41,7 @@ func _build_hud() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.visible = false
 
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.07, 0.11, 0.84)
-	sb.border_color = Color(0.95, 0.78, 0.25, 0.70)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(6)
+	var sb := HudStack.plate(NeonUi.NEON, Vector2(6, 6))
 	_panel.add_theme_stylebox_override("panel", sb)
 
 	var vbox := VBoxContainer.new()
@@ -54,7 +49,7 @@ func _build_hud() -> void:
 	_label = Label.new()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.add_theme_font_size_override("font_size", 13)
-	_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35))
+	_label.add_theme_color_override("font_color", NeonUi.PAPER)
 	_label.text = "Resetting vehicle..."
 	vbox.add_child(_label)
 
@@ -68,7 +63,7 @@ func _build_hud() -> void:
 	_panel.add_child(vbox)
 	root.add_child(_panel)
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _cooldown_t > 0.0:
 		_cooldown_t = maxf(0.0, _cooldown_t - delta)
 
@@ -108,45 +103,59 @@ func _reset_hold() -> void:
 		_bar.value = 0.0
 
 func _recover_vehicle(car: CarVehicle) -> void:
-	var preserved_yaw := car.global_rotation.y
 	var target_pos := _find_safe_recovery_pos(car)
-
+	if not target_pos.is_finite():
+		GameSession.notify("No clear landing. Try again when traffic moves.", 3.0, "warn")
+		return
+	var preserved_yaw := car.global_rotation.y
 	car.linear_velocity = Vector3.ZERO
 	car.angular_velocity = Vector3.ZERO
 	car.sleeping = false
-	car.global_transform = Transform3D(Basis(Vector3.UP, preserved_yaw), target_pos + Vector3(0.0, 1.5, 0.0))
+	car.global_transform = Transform3D(Basis(Vector3.UP, preserved_yaw), target_pos + Vector3.UP * 1.5)
 	car.sync_physics_origin()
 
 func _find_safe_recovery_pos(car: CarVehicle) -> Vector3:
 	var origin := car.global_position
-	var best_pt := origin
-	var best_d2 := ROAD_SNAP_RADIUS * ROAD_SNAP_RADIUS
-
-	# Prefer nearest road spline waypoint if within 35m
+	var candidates: Array[Vector3] = []
 	for lane: Dictionary in WorldRegistry.road_lanes:
 		var pts: PackedVector3Array = lane.get("points", PackedVector3Array())
-		for p: Vector3 in pts:
-			var dx := p.x - origin.x
-			var dz := p.z - origin.z
-			var d2 := dx * dx + dz * dz
-			if d2 < best_d2:
-				best_d2 = d2
-				best_pt = p
+		for p in pts:
+			if (p - origin).length_squared() <= ROAD_SNAP_RADIUS * ROAD_SNAP_RADIUS:
+				candidates.append(p)
+	candidates.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+		return a.distance_squared_to(origin) < b.distance_squared_to(origin))
+	# Also cover private tracks and remote roads without traffic waypoints.
+	candidates.append(origin)
+	var upright := Basis(Vector3.UP, car.global_rotation.y)
+	for axis: Vector3 in [upright.z, -upright.z, upright.x, -upright.x]:
+		candidates.append(origin + axis * (car._size_m.z + 1.0))
 
-	var w3d := car.get_world_3d()
-	if w3d != null and w3d.direct_space_state != null:
-		var q := PhysicsRayQueryParameters3D.create(
-			Vector3(best_pt.x, best_pt.y + 150.0, best_pt.z),
-			Vector3(best_pt.x, best_pt.y - 150.0, best_pt.z),
-			PhysicsLayers.WORLD_SOLID
-		)
-		q.collide_with_areas = false
-		q.exclude = [car.get_rid()]
-		var hit := w3d.direct_space_state.intersect_ray(q)
-		if not hit.is_empty():
-			return hit["position"] as Vector3
-
-	if WorldRegistry.has_method("get_terrain_height"):
-		var ty := float(WorldRegistry.call("get_terrain_height", best_pt.x, best_pt.z))
-		return Vector3(best_pt.x, ty, best_pt.z)
-	return best_pt
+	var space := car.get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	# Reserve the whole descent, including low traffic and the nose and tail.
+	box.size = Vector3(car._size_m.x + 0.6, car._size_m.y + 1.5, car._size_m.z + 0.8)
+	var clearance := PhysicsShapeQueryParameters3D.new()
+	clearance.shape = box
+	clearance.exclude = [car.get_rid()]
+	clearance.collision_mask = PhysicsLayers.VEHICLE | PhysicsLayers.PLAYER | PhysicsLayers.NPC | PhysicsLayers.PROP
+	var ground := PhysicsRayQueryParameters3D.create(origin, origin, PhysicsLayers.WORLD_SOLID)
+	for point in candidates:
+		ground.from = point + Vector3.UP * 3.0
+		ground.to = point - Vector3.UP * 5.0
+		var hit := space.intersect_ray(ground)
+		if hit.is_empty() or (hit.normal as Vector3).y < 0.85:
+			continue
+		var surface: Vector3 = hit.position
+		if absf(surface.y - point.y) > 2.5 or surface.y < 0.1:
+			continue
+		clearance.transform = Transform3D(upright, surface + Vector3.UP * box.size.y * 0.5)
+		if not space.intersect_shape(clearance, 1).is_empty():
+			continue
+		# Check fixed obstructions separately, allowing for grade beneath the wheels.
+		clearance.collision_mask = PhysicsLayers.STATIC
+		clearance.transform = Transform3D(upright, surface + Vector3.UP * (box.size.y * 0.5 + 0.65))
+		var blocked := not space.intersect_shape(clearance, 1).is_empty()
+		clearance.collision_mask = PhysicsLayers.VEHICLE | PhysicsLayers.PLAYER | PhysicsLayers.NPC | PhysicsLayers.PROP
+		if not blocked:
+			return surface
+	return Vector3.INF

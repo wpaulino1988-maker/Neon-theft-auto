@@ -52,4 +52,4 @@ static func water_drag(vel: Vector3) -> Vector3:
 static func float_lift(t: float, d: float) -> float:
 	if d < 0.3:
 		return 0.0
-	return FLOAT_LIFT * clampf(1.0 - t / FLOAT_S, 0.0, 1.0)
+	return FLOAT_LIFT * clampf((d - 0.3) / 0.45, 0.0, 1.0) * clampf(1.0 - t / FLOAT_S, 0.0, 1.0)

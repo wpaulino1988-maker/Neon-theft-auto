@@ -6,7 +6,7 @@ extends Node3D
 ## for the same seed, and walkers in the game take up routine goals.
 ## Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 12
+const EXPECTED_CHECKS := 16
 
 var _failures := 0
 var _checks := 0
@@ -36,6 +36,25 @@ func _transit_share(hour: float) -> float:
 
 
 func _pure_checks() -> void:
+	var hills := RoutinePlanner.role_mix("highlands", 12.0)
+	var shift := RoutinePlanner.role_mix("airfield", 8.0)
+	_check(hills[&"tourist"] > hills[&"commuter"] and shift[&"commuter"] > shift[&"tourist"] \
+		and shift[&"office_worker"] > 0 and not shift.has(&"airfield_military"),
+		"Highlands sightseers and airfield shift workers have distinct civilian routines")
+	var duty_ok := true
+	for hour: float in [3.0, 8.0, 12.0, 17.0, 22.0]:
+		var mix := RoutinePlanner.role_mix("airfield_military", hour)
+		duty_ok = duty_ok and mix.get(&"airfield_military", 0.0) == 1.0 \
+			and RoutinePlanner.next_goal(&"airfield_military", hour, "airfield", 42).kind == &"walk"
+	_check(duty_ok, "airfield duty stays on patrol through all shifts")
+	_check(WorldRegistry.inland_walk_zone(Vector2(-500, 438)) \
+		and not WorldRegistry.is_restricted_airfield(Vector3(-500, 2, 438)) \
+		and not WorldRegistry.is_restricted_airfield(Vector3(-460, 2, 590)), "public walk and diner remain accessible")
+	_check(WorldRegistry.is_restricted_airfield(Vector3(-560, 2, 430)) \
+		and WorldRegistry.is_restricted_airfield(Vector3(-500, 2, 441)) \
+		and WorldRegistry.is_restricted_airfield(Vector3(-500, 2, 491)) \
+		and WorldRegistry.crosses_restricted_airfield(Vector3(-500, 2, 437), Vector3(-500, 2, 535)),
+		"civilian routes cannot cross the apron, taxiway or runway even with public endpoints")
 	var m8 := _transit_share(8.0)
 	var m17 := _transit_share(17.0)
 	var m13 := _transit_share(13.0)

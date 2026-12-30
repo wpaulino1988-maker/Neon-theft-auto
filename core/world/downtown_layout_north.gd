@@ -3,6 +3,7 @@ extends RefCounted
 ## Street dressing for the Downtown blocks north of the avenue (chunk-local z < 0). Pure data,
 ## built by the block dresser. Frontage props are [asset, t, lateral, yaw offset], in metres along
 ## and out from the street centre; group props are [asset, x, y, z, yaw, collider size].
+## An optional fifth value replaces t in the Downtown preview, to keep a shop door clear.
 ## Positions were checked against the seed 1001 building layout and ray-measured ground.
 
 const APRON := DistrictServiceDressing.APRON_Y
@@ -82,7 +83,7 @@ const LAYOUTS := [
 					["city_post_box", 107.5, 10.45, 0.0],
 					["city_bin_large", 119.2, 10.45, 0.0],
 					["city_bench_concrete", 121.6, 10.5, 0.0],
-					["city_bench_concrete", 125.4, 10.5, 0.0],
+					["city_bench_concrete", 125.4, 10.5, 0.0, 123.9],
 					["city_manhole", 131.0, 1.9, 0.0],
 				],
 				"bays": [],

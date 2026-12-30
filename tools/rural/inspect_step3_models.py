@@ -1,7 +1,7 @@
 """Headless Blender 5.3 inspector for Step 3 rural building GLBs."""
 import json
 import os
-import sys
+from pathlib import Path
 import bpy
 
 MODELS = [
@@ -12,8 +12,9 @@ MODELS = [
     "building_cars_barn.glb",
     "building_wooden_bridge_pack.glb",
 ]
-BASE = r"C:\Dev\Neon-theft-auto\assets\buildings"
-OUT = r"C:\Dev\nta-look\step3_model_inventory.json"
+GAME_ROOT = Path(__file__).resolve().parents[2]
+BASE = GAME_ROOT / "assets" / "buildings"
+OUT = GAME_ROOT.parent / "nta-look" / "Reports" / "Models" / "step3_model_inventory.json"
 
 
 def world_bbox(obj):
@@ -81,6 +82,7 @@ def main():
     for m in MODELS:
         print(f"Inspecting {m}...", flush=True)
         results[m] = inspect_glb(m)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
     print(f"WROTE {OUT}", flush=True)

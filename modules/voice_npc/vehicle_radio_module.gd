@@ -17,6 +17,7 @@ const MUSIC_DUCK_PRIORITY_DB := -24.0
 const MUSIC_MUTED_DB := -48.0
 const DJ_BREAK_INTERVAL_SEC := 45.0
 const CHASE_COMMENT_CD_SEC := 22.0
+const MAX_LOAD_RETRIES := 4
 const RADIO_LINES_PATH := "res://tools/voice_sidecar/radio_lines.json"
 const FOLDERS: Array[String] = ["neon_fm", "neon_fm_day", "neon_fm_night", "metro_talk", "voltage_rock", "outlaw_country", "calor_caribe", "zion_reggae"]
 
@@ -111,16 +112,21 @@ var spoken: SpokenLines
 var _dj_player: AudioStreamPlayer = null
 var _in_vehicle: bool = false
 var _current_vehicle: Node3D = null
+var _vehicle_session_id := 0
 var _station_idx: int = 0
 var _was_night: bool = false
+var _pending_handover: bool = false
 var _priority_duck_timer: float = 0.0
 var _dj_break_timer: float = 18.0
 var _chase_comment_cd: float = 0.0
 var _last_podcast_tail: String = ""
 var _last_track_title: String = ""
+var _session_clock_sec: float = 0.0
+var _station_offsets: Array[float] = []
 var _station_clocks: Array[float] = []
 var _playlists: Dictionary = {}
 var _track_cursors: Dictionary = {}
+var _load_retries: int = 0
 var offline_lines_shown: int = 0
 var _radio_lines: Dictionary = {}
 var _load_token: int = 0
@@ -132,15 +138,20 @@ func _is_headless() -> bool:
 	return DisplayServer.get_name() == "headless" and not force_non_headless_for_test
 
 func _ready() -> void:
+	_station_offsets.resize(STATIONS.size())
 	_station_clocks.resize(STATIONS.size())
 	for i: int in range(STATIONS.size()):
-		_station_clocks[i] = randf_range(0.0, 120.0)
+		var off := randf_range(0.0, 120.0)
+		_station_offsets[i] = off
+		_station_clocks[i] = off
 	_was_night = _is_night_now()
 
 	if DisplayServer.get_name() != "headless":
 		_hud = RadioHud.new()
 		_hud.name = "RadioHud"
 		add_child(_hud)
+		_hud.source_selected.connect(_select_tile)
+		_hud.station_step.connect(cycle_station)
 
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "RadioMusicPlayer"
@@ -164,6 +175,8 @@ func _ready() -> void:
 	_radio_lines = _load_radio_lines()
 	if DisplayServer.get_name() != "headless":
 		_ensure_user_radio_dirs()
+		DirAccess.make_dir_recursive_absolute(PERSONAL_DIR)
+		_scan_dir_into(PERSONAL_DIR, _personal_tracks)
 		_scan_all_playlists()
 
 func is_in_vehicle() -> bool:
@@ -185,6 +198,7 @@ func get_active_station_info() -> Dictionary:
 	var night: bool = _is_night_now()
 	var host: Dictionary = _resolve_host(st, night)
 	return {
+		"vehicle_session_id": _vehicle_session_id,
 		"station_id": str(st["id"]),
 		"station_name": str(st["name"]),
 		"station_type": str(st["type"]),
@@ -203,10 +217,19 @@ func cycle_station(step: int) -> void:
 	if not _in_vehicle:
 		return
 	var total: int = STATIONS.size() + 1
-	_station_idx = posmod(_station_idx + step, total)
+	if not _personal_tracks.is_empty():
+		total += 1
+	_tune(posmod(_station_idx + step, total), step)
+
+func _tune(index: int, direction := 1) -> void:
+	_station_idx = index
+	_load_token += 1
+	if _hud != null:
+		_hud.clear_dj()
+		_hud.dial_options(not _personal_tracks.is_empty(), direction)
 	if is_instance_valid(_current_vehicle):
 		_current_vehicle.set_meta(&"radio_station_idx", _station_idx)
-	if AudioManager != null:
+	if AudioManager != null and SettingsManager.radio_volume > 0.005:
 		AudioManager.play_2d("fm_static", -8.0, randf_range(0.92, 1.08), &"UI")
 	if spoken != null:
 		spoken.stop_all()
@@ -341,10 +364,14 @@ func _reap_load_tasks() -> void:
 		i -= 1
 
 func _process(delta: float) -> void:
+	_update_motion(delta)
 	if not _load_tasks.is_empty():
 		_reap_load_tasks()
-	for i: int in range(_station_clocks.size()):
-		_station_clocks[i] += delta
+	# Single unpaused session clock: advances on foot and while Off, freezes on pause.
+	if not GameSession.paused:
+		_session_clock_sec += delta
+		for i: int in range(_station_clocks.size()):
+			_station_clocks[i] = _session_clock_sec + _station_offsets[i]
 
 	if _priority_duck_timer > 0.0:
 		_priority_duck_timer = maxf(0.0, _priority_duck_timer - delta)
@@ -353,14 +380,19 @@ func _process(delta: float) -> void:
 
 	var night_now: bool = _is_night_now()
 	if night_now != _was_night:
-		_was_night = night_now
-		if is_radio_on() and _station_idx == 0:
-			_request_dj_bark("radio_handover", 0)
-			_show_current_toast()
+		if is_radio_on() and _station_idx == 0 and _music_player != null and _music_player.playing:
+			# Finish the current item before switching Neon FM's day/night host.
+			_pending_handover = true
+		else:
+			_was_night = night_now
+			_pending_handover = false
+			if is_radio_on() and _station_idx == 0:
+				_request_dj_bark("radio_handover", 0)
+				_show_current_toast()
 
 	if _music_player != null:
 		var target_db: float = MUSIC_MUTED_DB
-		if is_radio_on() and _music_player.playing:
+		if (is_radio_on() or _personal_on()) and _music_player.playing:
 			target_db = MUSIC_BASE_DB
 			if _priority_duck_timer > 0.0:
 				target_db = MUSIC_DUCK_PRIORITY_DB
@@ -385,6 +417,12 @@ func _on_vehicle_entered(_actor: Node3D, vehicle: Node3D) -> void:
 		return
 	_in_vehicle = true
 	_current_vehicle = vehicle
+	_vehicle_session_id += 1
+	if is_instance_valid(vehicle) and vehicle.is_inside_tree():
+		_last_position = vehicle.global_position
+		if _hud != null:
+			_hud.dial_options(not _personal_tracks.is_empty(), 1)
+		_update_motion(0.016)
 	if is_instance_valid(vehicle) and vehicle.has_meta(&"radio_station_idx"):
 		_station_idx = int(vehicle.get_meta(&"radio_station_idx"))
 	else:
@@ -395,6 +433,8 @@ func _on_vehicle_entered(_actor: Node3D, vehicle: Node3D) -> void:
 
 func _on_vehicle_exited(_actor: Node3D, _vehicle: Node3D) -> void:
 	_in_vehicle = false
+	_load_token += 1
+	_driving = false
 	_current_vehicle = null
 	if spoken != null:
 		spoken.stop_all()
@@ -405,31 +445,55 @@ func _on_vehicle_exited(_actor: Node3D, _vehicle: Node3D) -> void:
 	if _hud != null:
 		_hud.hide_all()
 
-func _apply_station_playback(user_tuned: bool) -> void:
+func _apply_station_playback(_user_tuned: bool) -> void:
+	if _personal_on():
+		_play_personal()
+		return
 	if not is_radio_on():
 		if _music_player != null:
 			_music_player.stop()
-		if _hud != null and user_tuned:
-			_hud.show_tuner("RADIO OFF", "", "Press [ or ] to tune", RadioHud.COL_DIM, 2.5)
+		if _hud != null:
+			_hud.set_station(8, "Vehicle audio", "Radio off")
+		if _hud != null:
+			_hud.show_tuner("RADIO OFF", "", "%s / %s   Tune" % [InputManager.action_label("radio_prev"), InputManager.action_label("radio_next")], RadioHud.COL_DIM, 2.5)
 		return
 
 	var st: Dictionary = STATIONS[_station_idx]
-	var night: bool = _is_night_now()
+	var night: bool = _was_night if (_station_idx == 0 and _pending_handover) else _is_night_now()
 	var tracks: Array = _get_tracks_for_station(st, night)
+	var folder_key: String = _active_folder_key(st, night)
+	_load_retries = 0
 	if not tracks.is_empty():
-		var folder_key: String = _active_folder_key(st, night)
-		var cursor: int = int(_track_cursors.get(folder_key, randi() % tracks.size())) % tracks.size()
-		_track_cursors[folder_key] = cursor
-		var item: Dictionary = tracks[cursor] as Dictionary
-		_play_track_item(item, true)
-	else:
-		_last_track_title = "Live Broadcast (Drop MP3/OGG in user://radio/%s)" % str(st["folder"])
-		if _music_player != null:
-			_music_player.stop()
-		_show_current_toast()
-		_request_dj_bark("radio_handover", 0)
+		var slot: Dictionary = resolve_station_slot(_station_idx, night)
+		if not slot.is_empty():
+			_track_cursors[folder_key] = int(slot["index"])
+			_play_track_item(slot["item"] as Dictionary, true, folder_key, int(slot["index"]), float(slot["offset_sec"]))
+			return
+	_fallback_to_live_broadcast()
 
-func _play_track_item(item: Dictionary, seek_by_clock: bool) -> void:
+
+## Deterministic schedule lookup for station_idx at the current unpaused session clock.
+func resolve_station_slot(station_idx: int, night: bool = _is_night_now()) -> Dictionary:
+	if station_idx < 0 or station_idx >= STATIONS.size():
+		return {}
+	var st: Dictionary = STATIONS[station_idx]
+	var tracks: Array = _get_tracks_for_station(st, night)
+	if tracks.is_empty():
+		return {}
+	var clk: float = _station_clocks[station_idx] if station_idx < _station_clocks.size() else _session_clock_sec
+	return RadioSchedule.resolve(clk, tracks)
+
+
+func _fallback_to_live_broadcast() -> void:
+	_last_track_title = "Live broadcast"
+	_last_podcast_tail = ""
+	if _music_player != null:
+		_music_player.stop()
+	_show_current_toast()
+	_request_dj_bark("radio_handover", 0)
+
+
+func _play_track_item(item: Dictionary, seek_by_clock: bool, folder_key: String = "", item_idx: int = -1, resolved_offset: float = 0.0) -> void:
 	var path: String = str(item.get("path", ""))
 	_last_track_title = str(item.get("title", "Live Mix"))
 	_last_podcast_tail = str(item.get("transcript_tail", ""))
@@ -443,45 +507,101 @@ func _play_track_item(item: Dictionary, seek_by_clock: bool) -> void:
 	var station: int = _station_idx
 	var task := func() -> void:
 		var stream: AudioStream = _load_audio_file(path)
-		_on_track_loaded.call_deferred(token, station, stream, seek_by_clock)
+		_on_track_loaded.call_deferred(token, station, folder_key, item_idx, stream, seek_by_clock, resolved_offset)
 	_load_tasks.append(WorkerThreadPool.add_task(task, false, "radio track load"))
 
-func _on_track_loaded(token: int, station: int, stream: AudioStream, seek_by_clock: bool) -> void:
-	if token != _load_token or station != _station_idx or not is_radio_on() or stream == null or _music_player == null:
+func _on_track_loaded(token: int, station: int, folder_key: String, item_idx: int, stream: AudioStream, seek_by_clock: bool, resolved_offset: float) -> void:
+	if token != _load_token or station != _station_idx or not (is_radio_on() or _personal_on()) or _music_player == null:
 		return
+	var bad_stream: bool = stream == null or stream.get_length() < RadioSchedule.MIN_VALID_DURATION_SEC
+	if bad_stream and _personal_on():
+		_personal_tracks.remove_at(_personal_cursor)
+		if _personal_tracks.is_empty():
+			_tune(OFF)
+		else:
+			_personal_cursor %= _personal_tracks.size()
+			_play_personal()
+		return
+	if bad_stream:
+		# Reject corrupt/zero-length items with bounded retries and fall back cleanly.
+		if folder_key != "" and _playlists.has(folder_key):
+			var list: Array = _playlists[folder_key] as Array
+			if item_idx >= 0 and item_idx < list.size() and list[item_idx] is Dictionary:
+				(list[item_idx] as Dictionary)["invalid"] = true
+		_load_retries += 1
+		if _load_retries <= MAX_LOAD_RETRIES and is_radio_on():
+			var next_slot: Dictionary = resolve_station_slot(station)
+			if not next_slot.is_empty():
+				_track_cursors[folder_key] = int(next_slot["index"])
+				_play_track_item(next_slot["item"] as Dictionary, true, folder_key, int(next_slot["index"]), float(next_slot["offset_sec"]))
+				return
+		_fallback_to_live_broadcast()
+		return
+
+	_load_retries = 0
+	var dur: float = stream.get_length()
+	var start_pos: float = resolved_offset
+	if folder_key != "" and _playlists.has(folder_key):
+		var list: Array = _playlists[folder_key] as Array
+		if item_idx >= 0 and item_idx < list.size() and list[item_idx] is Dictionary:
+			(list[item_idx] as Dictionary)["duration_sec"] = dur
+	if seek_by_clock and station >= 0 and station < STATIONS.size():
+		# Re-resolve against the live clock after async loading so offset and item stay exact.
+		var fresh: Dictionary = resolve_station_slot(station)
+		if not fresh.is_empty():
+			if int(fresh["index"]) != item_idx and _load_retries < MAX_LOAD_RETRIES:
+				_track_cursors[folder_key] = int(fresh["index"])
+				_play_track_item(fresh["item"] as Dictionary, true, folder_key, int(fresh["index"]), float(fresh["offset_sec"]))
+				return
+			start_pos = float(fresh["offset_sec"])
+			_last_track_title = str((fresh["item"] as Dictionary).get("title", _last_track_title))
+			_show_current_toast()
+	start_pos = clampf(start_pos, 0.0, maxf(0.0, dur - 0.05))
 	_music_player.stream = stream
-	var start_pos: float = 0.0
-	if seek_by_clock and station >= 0 and station < _station_clocks.size():
-		var dur: float = stream.get_length()
-		if dur > 8.0:
-			start_pos = fposmod(_station_clocks[station], maxf(1.0, dur - 4.0))
 	_music_player.play(start_pos)
 
 func _on_music_finished() -> void:
+	if _personal_on():
+		_personal_cursor = (_personal_cursor + 1) % _personal_tracks.size()
+		_play_personal()
+		return
 	if not is_radio_on():
 		return
 	var st: Dictionary = STATIONS[_station_idx]
+	if _station_idx == 0 and _pending_handover:
+		_pending_handover = false
+		_was_night = _is_night_now()
+		_request_dj_bark("radio_handover", 0)
 	var night: bool = _is_night_now()
 	var is_talk: bool = str(st["type"]) == "podcast_talk"
 	if is_talk:
 		if AudioManager != null:
 			AudioManager.play_2d("radio_cut_click", -5.0, 1.0, &"UI")
 		_request_dj_bark("radio_podcast_cutin", 0)
-	else:
+	elif not (_station_idx == 0 and night != _was_night):
 		_request_dj_bark("radio_outro", 0)
 
 	var tracks: Array = _get_tracks_for_station(st, night)
 	if tracks.is_empty():
 		return
 	var folder_key: String = _active_folder_key(st, night)
-	var next_idx: int = (int(_track_cursors.get(folder_key, 0)) + 1) % tracks.size()
-	_track_cursors[folder_key] = next_idx
-	_play_track_item(tracks[next_idx] as Dictionary, false)
+	var slot: Dictionary = resolve_station_slot(_station_idx, night)
+	if not slot.is_empty():
+		var next_idx: int = int(slot["index"])
+		if next_idx == int(_track_cursors.get(folder_key, -1)) and tracks.size() > 1:
+			next_idx = (next_idx + 1) % tracks.size()
+		_track_cursors[folder_key] = next_idx
+		_play_track_item(tracks[next_idx] as Dictionary, false, folder_key, next_idx, 0.0)
 
 func _show_current_toast() -> void:
+	if _hud != null and _personal_on():
+		_hud.set_station(6, "Personal library", _last_track_title)
+		_hud.show_tuner("MY MUSIC", "Local", _last_track_title, Color("b29aff"))
+		return
 	if _hud == null or not is_radio_on():
 		return
 	var info: Dictionary = get_active_station_info()
+	_hud.set_station(_station_idx, str(info["host_name"]) + "   /   " + str(info["station_name"]), _last_track_title)
 	_hud.show_tuner(
 		str(info.get("station_name", "RADIO")),
 		str(info.get("host_name", "DJ")),
@@ -650,3 +770,62 @@ func _pick_bus(preferred: StringName, fallback: StringName) -> StringName:
 	if AudioServer.get_bus_index(fallback) >= 0:
 		return fallback
 	return &"SFX"
+
+const OFF := 6
+const PERSONAL := 7
+const PERSONAL_DIR := "user://radio/my_music"
+var _personal_tracks: Array[Dictionary] = []
+var _personal_cursor := 0
+var _last_position := Vector3.ZERO
+var _driving := false
+
+func _update_motion(delta: float) -> void:
+	if not _in_vehicle or _hud == null:
+		return
+	if not is_instance_valid(_current_vehicle):
+		_on_vehicle_exited(null, null)
+		return
+	var pos := _current_vehicle.global_position
+	var speed := pos.distance_to(_last_position) / maxf(delta, 0.001)
+	_last_position = pos
+	if _current_vehicle is RigidBody3D:
+		speed = (_current_vehicle as RigidBody3D).linear_velocity.length()
+	elif _current_vehicle is CharacterBody3D:
+		speed = (_current_vehicle as CharacterBody3D).velocity.length()
+	_driving = speed > (0.22 if _driving else 0.55)
+	_hud.set_driving(_driving)
+
+func toggle_radio_menu() -> void:
+	if not _in_vehicle or _hud == null:
+		return
+	if _driving:
+		cycle_station(1)
+	else:
+		_hud.toggle_menu()
+
+func _select_tile(index: int) -> void:
+	if not _in_vehicle or _driving:
+		return
+	if index == 7:
+		if OS.shell_open("https://music.youtube.com/") == OK:
+			_tune(OFF)
+			_hud.set_station(7, "External player", "Playback controlled in browser")
+		return
+	if index == 6:
+		_personal_tracks.clear()
+		_scan_dir_into(PERSONAL_DIR, _personal_tracks)
+		if _personal_tracks.is_empty():
+			OS.shell_open(ProjectSettings.globalize_path(PERSONAL_DIR))
+			GameSession.notify("Add MP3, OGG or WAV files, then select My Music again.", 5.0)
+			return
+		_personal_tracks.shuffle()
+		_personal_cursor = 0
+		_tune(PERSONAL)
+		return
+	_tune(OFF if index == 8 else index)
+
+func _personal_on() -> bool:
+	return _in_vehicle and _station_idx == PERSONAL and not _personal_tracks.is_empty()
+
+func _play_personal() -> void:
+	_play_track_item(_personal_tracks[_personal_cursor], false)

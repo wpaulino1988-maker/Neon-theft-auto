@@ -1,8 +1,6 @@
 extends Node3D
 ## Milestone 2 Tasks 2.1 and 2.2: the player's walking and feet, measured on the real
-## PlayerController. Floors, kerbs and slopes are built in code. The player's real bones come
-## from assets/characters/peter/scene.gltf, which is in Git; its mesh and textures are not, and
-## are left out, so the numbers are the same here and on the PC.
+## PlayerController with Kit’s imported gameplay rig on simulated terrain.
 ## Prints `PASS locomotion_audit: N checks` and exits 0, or `FAIL` lines and exits 1.
 
 const DT := 1.0 / 60.0
@@ -33,12 +31,9 @@ func _ready() -> void:
 	Engine.time_scale = 4.0
 	Engine.max_physics_steps_per_frame = 32
 	_box(Vector3(0.0, -0.5, 0.0), Vector3(400.0, 1.0, 400.0))
-	var bones := _player_bones()
-	_check(bones != null, "the player's skeleton can be built from peter/scene.gltf")
-	if bones != null:
-		Human._scene_cache["peter"] = bones
 	_player = (load("res://core/player/player_controller.tscn") as PackedScene).instantiate() as PlayerController
 	add_child(_player)
+	_check(_player.get_human_rig().get_meta("model_kind") == "kit47", "main player is Kit at 47")
 	_player.set_physics_process(false)
 	_rig = CameraRig.new() # not in the tree: only its yaw is used (forward = +Z)
 	_rig.yaw = PI
@@ -57,6 +52,8 @@ func _ready() -> void:
 	if _find_feet():
 		await _audit_feet()
 		await _audit_feet_released()
+	# Preserve the existing gait phase for the planted-foot measurements.
+	await _audit_sprint_parity()
 
 	GameSession.started = false
 	GameSession.camera_rig = null
@@ -67,7 +64,7 @@ func _ready() -> void:
 		print("PASS locomotion_audit: %d checks" % _checks)
 	else:
 		print("FAIL locomotion_audit: %d of %d checks failed" % [_fails, _checks])
-	get_tree().quit(0 if _fails == 0 else 1)
+	await AuditRun.finish_after_audio(get_tree(), 0 if _fails == 0 else 1)
 
 
 func _box(center: Vector3, size: Vector3, tilt_x := 0.0) -> StaticBody3D:
@@ -114,6 +111,47 @@ func _flat_speed() -> float:
 
 func _facing() -> Vector3:
 	return _player.get_visual_root().global_basis.z
+
+
+## CTRL-001. Synthetic radial inputs and the default bindings, on the same flat
+## floor. Hardware travel and button dropout still need a physical controller.
+func _audit_sprint_parity() -> void:
+	var shift := InputEventKey.new()
+	shift.physical_keycode = KEY_SHIFT
+	shift.pressed = true
+	var l3 := InputEventJoypadButton.new()
+	l3.button_index = JOY_BUTTON_LEFT_STICK
+	l3.pressed = true
+	var keyboard := shift.is_action_pressed(&"sprint")
+	var pad := l3.is_action_pressed(&"sprint")
+	_check(keyboard and pad, "both Shift and L3 activate the sprint action")
+	var reference := 0.0
+	for sample: Array in [["Shift", Vector2.UP], ["L3", Vector2.UP], ["L3 diagonal", Vector2(0.6, -0.8)], ["L3 near rim", Vector2(0.0, -0.96)]]:
+		var label: String = sample[0]
+		var raw: Vector2 = sample[1]
+		await _place(Vector3(0.0, 0.1, -60.0))
+		var start := _player.global_position
+		_cmd.move_vec = raw if label == "Shift" else Gamepad._dz_radial(raw)
+		_cmd.sprint = keyboard if label == "Shift" else pad
+		var lo := INF
+		var hi := 0.0
+		for tick in 240:
+			await _tick()
+			if tick >= 60:
+				var speed := _flat_speed()
+				lo = minf(lo, speed)
+				hi = maxf(hi, speed)
+		var travel := (_player.global_position - start).slide(Vector3.UP).length()
+		print("CTRL-001 %s radius=%.4f processed=%.4f pace=%.3f..%.3f distance=%.3f stamina=%.2f" % [
+			label, raw.length(), _cmd.move_vec.length(), lo, hi, travel, _player.stamina])
+		if label == "Shift":
+			reference = travel
+		_check(absf(_player.stamina - 36.0) < 0.05, label + " drains 64 stamina over four seconds")
+		_check(is_equal_approx(LocomotionModel.pace(_cmd.move_vec.length(), false), JOG), label + " is in the full jog band")
+		_check(absf(lo - SPRINT) < 0.02 and absf(hi - SPRINT) < 0.02, label + " holds 6 m/s after acceleration")
+		_check(absf(travel - reference) < 0.05, label + " travels the same distance as Shift")
+	_check(is_equal_approx(LocomotionModel.pace(0.5, true), 0.5 * SPRINT), "half travel keeps analogue sprint")
+	_check(is_equal_approx(LocomotionModel.pace(0.9, true), 0.9 * SPRINT), "sprint response holds through 90 percent")
 
 
 func _audit_speeds() -> void:
@@ -346,31 +384,7 @@ const RUN_HIP_SNAP_MPS := 2.9
 const RUN_FOOT_SNAP_MPS := 10.5
 const FOOT_TOLERANCE := 0.03
 const HEEL_BACK := 0.07 # sole points, metres from the ankle and the ball of the foot
-const TOE_AHEAD := 0.09
-
-
-## The importer's own skeleton for the player, from the committed gltf without its mesh.
-func _player_bones() -> PackedScene:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/peter/scene.gltf"))
-	if not (parsed is Dictionary):
-		return null
-	var j := parsed as Dictionary
-	for key: String in ["meshes", "buffers", "bufferViews", "accessors", "materials", "textures", "images", "samplers", "animations", "extensionsUsed", "extensionsRequired"]:
-		j.erase(key)
-	for node: Dictionary in j["nodes"]:
-		node.erase("mesh")
-		node.erase("skin")
-	for skin: Dictionary in j["skins"]:
-		skin.erase("inverseBindMatrices")
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_buffer(JSON.stringify(j).to_utf8_buffer(), "", state) != OK:
-		return null
-	var root := doc.generate_scene(state)
-	var packed := PackedScene.new()
-	var ok := packed.pack(root) == OK
-	root.free()
-	return packed if ok else null
+const TOE_AHEAD := 0.088 # forward edge of Kit's rigid sole at 0.208 m
 
 
 func _find_feet() -> bool:
@@ -382,14 +396,19 @@ func _find_feet() -> bool:
 	# Sole points from the rest pose, where the soles are flat on the model's ground (y = 0).
 	var to_rig := rig.global_transform.affine_inverse() * sk.global_transform
 	for side: String in ["r", "l"]:
-		var foot := sk.find_bone("foot_r_0325" if side == "r" else "foot_l_0301")
-		var ball := sk.find_bone("ball_r_0326" if side == "r" else "ball_l_0302")
+		var foot := sk.find_bone("foot_" + side)
+		if foot < 0:
+			_check(false, "missing Kit foot " + side)
+			return false
+		# Kit has rigid boots. Measure the forefoot on the same bone as the heel.
+		var ball := foot
 		var ft := to_rig * sk.get_bone_global_rest(foot)
-		var bt := to_rig * sk.get_bone_global_rest(ball)
+		var bt := ft
+		bt.origin.z += 0.12
 		_feet.append({"sk": sk, "foot": foot, "ball": ball, "thigh": sk.get_bone_parent(sk.get_bone_parent(foot)),
 			"heel_at": ft.affine_inverse() * Vector3(ft.origin.x, 0.0, ft.origin.z - HEEL_BACK),
 			"ball_at": ft.affine_inverse() * Vector3(bt.origin.x, 0.0, bt.origin.z),
-			"toe_at": bt.affine_inverse() * Vector3(bt.origin.x, 0.0, bt.origin.z + TOE_AHEAD)})
+			"toe_at": ft.affine_inverse() * Vector3(bt.origin.x, 0.0, bt.origin.z + TOE_AHEAD)})
 	if sk.skeleton_updated.connect(_on_skeleton) != OK:
 		return false
 	return true
@@ -451,6 +470,21 @@ func _judge(what: String, ground: Callable, moving := true, running := false) ->
 			var was: Array = _track[t - 1][tag]
 			var low := INF
 			var low_k := 0
+			# A rigid boot can balance on the lip between markers. Sample
+			# the full sole at 1 cm intervals against the fixture independently.
+			var heel: Vector3 = now[0]
+			var toe: Vector3 = now[2]
+			if absf(float(ground.call(heel)) - float(ground.call(toe))) > 0.1:
+				for sample in range(1, 28):
+					var point := heel.lerp(toe, sample / 28.0)
+					var gap := point.y - float(ground.call(point))
+					if gap < low:
+						low = gap
+						low_k = 0 if sample < 10 else (1 if sample < 24 else 2)
+					if gap < sunk_worst:
+						for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+							gap = maxf(gap, point.y - float(ground.call(point + d * FACE_OVERLAP)))
+						sunk_worst = minf(sunk_worst, gap)
 			for k in 3:
 				var p := now[k] as Vector3
 				var c := p.y - float(ground.call(p))
@@ -461,7 +495,7 @@ func _judge(what: String, ground: Callable, moving := true, running := false) ->
 						c = maxf(c, p.y - float(ground.call(p + by * FACE_OVERLAP)))
 					sunk_worst = minf(sunk_worst, c)
 					c = p.y - float(ground.call(p))
-				if k < 2 and c < low:
+				if c < low:
 					low = c
 					low_k = k
 			var travel := (now[low_k] as Vector3) - (was[low_k] as Vector3)
@@ -471,7 +505,10 @@ func _judge(what: String, ground: Callable, moving := true, running := false) ->
 			if absf(low) <= FOOT_TOLERANCE:
 				supported = true
 				near += 1
-			if rate < 0.45:
+			# A swinging rigid boot can pivot about a nearly stationary tip
+			# in midair. Confirm the forefoot is settled too for toe-only support.
+			var forefoot_rate := (now[1] as Vector3).distance_to(was[1]) / DT
+			if rate < 0.45 and (low_k != 2 or forefoot_rate < 0.45):
 				planted_ticks += 1
 				skate += rate
 				if absf(low) > absf(planted_worst):
@@ -596,10 +633,15 @@ func _audit_feet_released() -> void:
 	var rig := _player.get_human_rig()
 	_check(rig.position.length() < 0.001 and absf(rig.rotation.y) < 0.001, "seated, the body keeps the walk's sway %s" % rig.position)
 	_check(not (ik as SkeletonModifier3D).active, "seated, the foot IK still runs")
+	var reference := Human.build_story("kit47")
+	add_child(reference)
+	Human.sit(reference, true)
+	var seated := reference.get_meta("skel") as Skeleton3D
 	for f in _feet:
 		var sk := f["sk"] as Skeleton3D
 		var foot := int(f["foot"])
-		_check(sk.get_bone_pose_rotation(foot).angle_to(sk.get_bone_rest(foot).basis.get_rotation_quaternion()) < 0.01, "seated, an ankle keeps the walk's angle")
+		_check(sk.get_bone_pose_rotation(foot).angle_to(seated.get_bone_pose_rotation(foot)) < 0.01, "seated ankle differs from Kit's authored riding pose")
+	reference.free()
 	_player.exit_current_vehicle()
 	bike.queue_free()
 	await _tick(5)

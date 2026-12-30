@@ -7,7 +7,7 @@
 # clone: it adds stand-in art (tools/cloud_art.py) and Godot rewrites .import files.
 # A test counts as failed when it says FAIL, stops without its PASS line, or hits a script error.
 cd "$(dirname "$0")/.." || exit 1
-G=${GODOT:-/opt/godot/Godot_v4.7.2-stable_linux.x86_64}; O=${OUT:-$(mktemp -d /tmp/audits.XXXX)}; mkdir -p "$O"
+G=${GODOT:-/opt/godot/Godot_v4.8-stable_linux.x86_64}; O=${OUT:-$(mktemp -d /tmp/audits.XXXX)}; mkdir -p "$O"
 if [ ! -f .cloud_art.json ]; then git checkout -q -- assets; python3 tools/cloud_art.py || exit 1; rm -f .godot/global_script_class_cache.cfg; fi
 [ -f .godot/global_script_class_cache.cfg ] || timeout 300 "$G" --headless --path . --import > "$O/import.log" 2>&1
 want=" $* "; list=""

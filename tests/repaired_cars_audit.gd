@@ -32,7 +32,7 @@ func _ready() -> void:
 		_look_at(id, glb, entry)
 	_look_at_spokes("mercedes_maybach_2022")
 	print("%s repaired_cars_audit: %d checks, %d failed" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _area(points: PackedVector3Array, index: Variant) -> float:

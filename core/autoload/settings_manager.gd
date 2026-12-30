@@ -15,6 +15,7 @@ var mouse_sensitivity: float = 0.0024
 var pad_sensitivity: float = 2.8
 var invert_y: bool = false
 var haptics_enabled: bool = true
+var show_control_hints := true
 var invert_flight_pitch: bool = false # planes: push forward to climb when on
 var pad_glyph_style: String = "auto" # "auto" | "xbox" | "playstation"
 
@@ -30,7 +31,7 @@ var traffic_density: float = 0.30
 ## the player's again. 0 leaves it alone. 0.35 is Will's yes of 2026-12-23.
 const TRAFFIC_RAISED_TO := 0.35
 var traffic_raised: bool = TRAFFIC_RAISED_TO > 0.0 # a new player has nothing to raise
-var pedestrian_density: float = 0.85
+var pedestrian_density: float = 0.40
 ## While the demo slice runs at its own density, the player's own value, which is what saves.
 var demo_saved_density: float = -1.0
 ## The same for traffic density.
@@ -130,6 +131,7 @@ func to_dict() -> Dictionary:
 		"pad_sensitivity": pad_sensitivity,
 		"invert_y": invert_y,
 		"haptics_enabled": haptics_enabled,
+		"show_control_hints": show_control_hints,
 		"invert_flight_pitch": invert_flight_pitch,
 		"pad_glyph_style": pad_glyph_style,
 		"master_volume": master_volume,
@@ -182,6 +184,7 @@ func apply_dict(pd: Dictionary) -> void:
 	pad_sensitivity = clampf(float(pd.get("pad_sensitivity", pad_sensitivity)) if pd.get("pad_sensitivity") != null else pad_sensitivity, 0.6, 6.0)
 	invert_y = GraphicsPresetRules.read_bool(pd, "invert_y", invert_y)
 	haptics_enabled = GraphicsPresetRules.read_bool(pd, "haptics_enabled", haptics_enabled)
+	show_control_hints = GraphicsPresetRules.read_bool(pd, "show_control_hints", show_control_hints)
 	invert_flight_pitch = GraphicsPresetRules.read_bool(pd, "invert_flight_pitch", invert_flight_pitch)
 	var pgs: Variant = pd.get("pad_glyph_style", pad_glyph_style)
 	if pgs is String:

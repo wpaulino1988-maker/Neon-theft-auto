@@ -120,15 +120,15 @@ func _draw() -> void:
 	for i in text.length():
 		var at := Vector2(_left() + _advance[i], y)
 		var on := _lit(i)
-		var glass := Color(0.20, 0.23, 0.235).lerp(Color(tube.r, tube.g, tube.b), on)
+		var glass := Color(0.20, 0.27, 0.38).lerp(Color(tube.r, tube.g, tube.b), on)
 		draw_string(_face, at, text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, glass)
-		var hot := Color(0.42, 0.47, 0.47).lerp(_core_color(), on)
+		var hot := Color(0.45, 0.52, 0.65).lerp(_core_color(), on)
 		draw_string(_core, at, text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, hot)
 
 
 ## The gas itself: its own colour burnt nearly to white, never plain white.
 func _core_color() -> Color:
-	return Color(minf(1.0, 0.55 + tube.r * 0.45), minf(1.0, 0.60 + tube.g * 0.45), minf(1.0, 0.52 + tube.b * 0.5))
+	return Color(minf(1.0, 0.65 + tube.r * 0.35), minf(1.0, 0.68 + tube.g * 0.32), minf(1.0, 0.63 + tube.b * 0.37))
 
 
 ## The light it throws, added on top.

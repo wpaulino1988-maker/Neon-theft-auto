@@ -4,7 +4,7 @@ extends Node3D
 ## out to the sides and left behind by cars (-Z forward) and bikes (+Z forward) alike, none when dry, standing,
 ## flooded or on foot, and no dust from under the water.
 
-const EXPECTED_CHECKS := 28
+const EXPECTED_CHECKS := 30
 const WATER_Y := 0.3
 
 var _failures := 0
@@ -109,7 +109,7 @@ func _ready() -> void:
 		print("PASS water_spray_audit: %d checks" % _checks)
 	else:
 		print("FAIL water_spray_audit: %d of %d checks failed" % [_failures, _checks])
-	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _audit_strength() -> void:
@@ -176,6 +176,10 @@ func _audit_bike() -> void:
 	_check(bike.water_depth_m > 0.0 and _spray().emitting, "a bike at speed in shallow water throws spray (%.2f m)" % bike.water_depth_m)
 	_check(_carried(Vector3.BACK) > 1.0 and _carried(Vector3.BACK) < 9.0, "a bike riding towards +Z drags it that way and leaves it behind")
 	_check((_spray().process_material as ParticleProcessMaterial).emission_shape_scale.x < 0.2, "from its two wheels in line")
+	_check(is_equal_approx((_spray().process_material as ParticleProcessMaterial).emission_shape_scale.z, BikeVehicle.WHEELBASE_M * 0.5), "procedural bike spray span")
+	bike.wheelbase_m = 1.24
+	_spray()._fit_wheels(bike)
+	_check(is_equal_approx((_spray().process_material as ParticleProcessMaterial).emission_shape_scale.z, 0.62), "short wheelbase spray span")
 	bike.queue_free()
 
 

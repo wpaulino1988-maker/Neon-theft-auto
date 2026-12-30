@@ -176,7 +176,7 @@ static func top_over(chunk: DistrictChunk3D, at: Vector2) -> float:
 ## Paves a rectangle of a district (its own metres). Returns how many slabs it took.
 static func fill(chunk: DistrictChunk3D, tile: Rect2, min_y: float, mat: Material) -> int:
 	var zero := Vector2(chunk.global_position.x, chunk.global_position.z)
-	var ground := func(at: Vector2) -> float: return chunk._sample_world_terrain_y(at.x, at.y)
+	var ground := func(at: Vector2) -> float: return chunk.sample_world_terrain_y(at.x, at.y)
 	var slabs := plan(Rect2(tile.position + zero, tile.size), chunk._road_segments, ground, min_y, LOW_SMALLEST if chunk._low_quality else SMALLEST, ROAD_GAP if chunk.district_id == "downtown" else STREET_GAP)
 	var laid: Array[Rect2] = []
 	var done := chunk.paved.filter(func(r: Rect2) -> bool: return r.intersects(tile))
@@ -204,7 +204,9 @@ static func _floor(chunk: DistrictChunk3D, seat_: Transform3D) -> void:
 
 
 static func _lay(chunk: DistrictChunk3D, seat_: Transform3D, mat: Material) -> void:
-	chunk._push_batch_mesh(DistrictBatchHelper.get_unit_box_mesh(), seat_.translated(-chunk.global_position), [] as Array[Material], mat, 240.0 if chunk._low_quality else 380.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	# Clip the ground at the camera far plane. A range from the batch centre
+	# exposes several blocks of grass at once in flight, even directly below us.
+	chunk._push_batch_mesh(DistrictBatchHelper.get_unit_box_mesh(), seat_.translated(-chunk.global_position), [] as Array[Material], mat, 0.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 
 
 ## How far paving reaches round the buildings of an area: the city's own for towers and blocks that
@@ -310,7 +312,7 @@ class Cover:
 static func _edge(chunk: DistrictChunk3D, coast: bool) -> void:
 	var zero := Vector2(chunk.global_position.x, chunk.global_position.z)
 	var roads := chunk._road_segments
-	var ground := func(at: Vector2) -> float: return chunk._sample_world_terrain_y(at.x, at.y)
+	var ground := func(at: Vector2) -> float: return chunk.sample_world_terrain_y(at.x, at.y)
 	var mat: Material = Build.terrace_mat(StringName(chunk.architectural_style)) if coast else Build.plaza_mat()
 	var index := RoadsNear.new(roads)
 	var walks := Walks.new(chunk.footpaths)
@@ -318,12 +320,14 @@ static func _edge(chunk: DistrictChunk3D, coast: bool) -> void:
 	for r: Rect2 in chunk.paved:
 		cover.add(Rect2(r.position + zero, r.size))
 	var pieces: Array[Transform3D] = []
+	var raised := chunk.district_id == "downtown"
 	if not coast:
-		var raised := chunk.district_id == "downtown" # its pavements have kerbs of their own
 		var wide := LOW_EDGE if chunk._low_quality else EDGE
-		pieces = edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and not walks.near(at, wide + 1.0), ground, 1.15, STREET_GAP, wide)
+		# Beyond the raised kerb's end ramp the plaza continues. Bring its
+		# edge strip all the way to the asphalt beside the narrower walk filler.
+		pieces = edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and not walks.near(at, wide + 1.0, not raised), ground, 1.15, STREET_GAP, wide)
 		if chunk._low_quality: # nearer to a footpath than its wide strip fits
-			pieces.append_array(edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and walks.near(at, wide + 1.0) and not walks.near(at, EDGE + 1.0), ground, 1.15, STREET_GAP, EDGE))
+			pieces.append_array(edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and walks.near(at, wide + 1.0, not raised) and not walks.near(at, EDGE + 1.0, not raised), ground, 1.15, STREET_GAP, EDGE))
 		pieces.append_array(walk_ends(chunk.footpaths, pieces, roads, ground, 1.15))
 		if not raised:
 			pieces.append_array(edge_strips(roads, func(at: Vector2) -> bool: return cover.slab_at(at) and walks.near(at, 1.2), ground, 1.15, STREET_GAP, WALK_APRON))
@@ -342,7 +346,14 @@ static func _edge(chunk: DistrictChunk3D, coast: bool) -> void:
 		pieces.append_array(end_skirts(t, open, lower))
 	for kind: int in [OPEN_NOTCH, OPEN_WIDE]: # the narrow gaps first: what is filled needs no slope
 		for i: int in chunk.paved.size():
-			var more := skirts(Rect2(chunk.paved[i].position + zero, chunk.paved[i].size), chunk.paved_lie[i], open, lower, kind)
+			var slab := chunk.paved[i]
+			# Past the sidewalk arms, the outer plaza meets slanted kerb strips.
+			# Run a gentler bank under those strips so a wheel crosses the seam
+			# without dropping into a narrow groove first.
+			var far_corner := slab.get_center().abs() + slab.size * 0.5
+			var rim := raised and maxf(far_corner.x, far_corner.y) > chunk.district_radius * 0.74
+			var reach := Vector2(2.5, SKIRT.y) if rim else SKIRT
+			var more := skirts(Rect2(slab.position + zero, slab.size), chunk.paved_lie[i], open, lower, kind, reach)
 			pieces.append_array(more)
 			if kind == OPEN_NOTCH:
 				for t: Transform3D in more:
@@ -363,7 +374,7 @@ static func _edge(chunk: DistrictChunk3D, coast: bool) -> void:
 
 ## Sloping pieces along the open sides of a slab, where the ground beside it will be lower: cut away for
 ## a road, or on a hillside, which the terrain's coarse mesh rounds off.
-static func skirts(r: Rect2, lie: Vector3, open: Callable, lower: Callable, kind: int) -> Array[Transform3D]:
+static func skirts(r: Rect2, lie: Vector3, open: Callable, lower: Callable, kind: int, reach := SKIRT) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
 	var hill := maxf(absf(lie.y), absf(lie.z)) > 0.02
 	for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
@@ -392,7 +403,7 @@ static func skirts(r: Rect2, lie: Vector3, open: Callable, lower: Callable, kind
 				var last := i + (0.5 if i < n else over)
 				var mid := from + along * side * (first + last) * 0.5 / n
 				var top := Vector3(r.get_center().x + mid.x, lie.x + lie.y * mid.x + lie.z * mid.y + TOP, r.get_center().y + mid.y)
-				out.append(_skirt(top, Vector3(along.x, lie.y * along.x + lie.z * along.y, along.y) * side * (last - first) / n, way, SKIRT if was == OPEN_WIDE else Vector2(NOTCH, 0.0)))
+				out.append(_skirt(top, Vector3(along.x, lie.y * along.x + lie.z * along.y, along.y) * side * (last - first) / n, way, reach if was == OPEN_WIDE else Vector2(NOTCH, 0.0)))
 				run = 0
 			run = run + 1 if is_ != OPEN_NOT else 0
 			was = is_
@@ -407,7 +418,7 @@ static func skirts(r: Rect2, lie: Vector3, open: Callable, lower: Callable, kind
 		if open.call(spot + a * 0.3 - b * 0.2) and open.call(spot + b * 0.3 - a * 0.2) and open.call(spot + corner * 0.25) and open.call(spot + corner * 0.9) and lower.call(spot + corner * 0.6, y):
 			for turn: float in [PI / 6.0, PI / 3.0]:
 				var way := a * cos(turn) + b * sin(turn)
-				out.append(_skirt(Vector3(spot.x, y + TOP, spot.y), Vector3(-way.y, 0.0, way.x), way, SKIRT))
+				out.append(_skirt(Vector3(spot.x, y + TOP, spot.y), Vector3(-way.y, 0.0, way.x), way, reach))
 	return out
 
 

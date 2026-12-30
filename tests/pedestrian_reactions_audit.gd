@@ -15,6 +15,11 @@ func _check(cond: bool, msg: String) -> void:
 
 
 func _ready() -> void:
+	for low in [true, false]:
+		var radius := 125.0 if low else 175.0
+		var overhead := Vector3.UP * radius
+		_check(not PedestrianManager._outside_population(overhead.length_squared(), low), "Keep walkers at the recycle boundary")
+		_check(PedestrianManager._outside_population(overhead.distance_squared_to(Vector3.RIGHT * 10.0), low), "Skip walkers outside the flight radius even when horizontally close")
 	var mgr := PedestrianManager.new()
 	add_child(mgr)
 	var near_civ := _ped(mgr, Vector3(5.0, 0.0, 0.0), true)

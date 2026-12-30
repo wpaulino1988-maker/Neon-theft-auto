@@ -34,8 +34,9 @@ func _ready() -> void:
 		_not_with_the_crowd()
 		await _coming_and_going()
 		await _gun_clerk()
+		await _leave_before_spawn()
 	print("%s shop_people_audit: %d checks, %d failed%s" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures, "" if art else " (no bodies here, their part skipped)"])
-	get_tree().quit(1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)
 
 
 func _casting() -> void:
@@ -163,6 +164,32 @@ func _coming_and_going() -> void:
 	_check(bare["npc"] != null and (bare["npc"] as StaffNPC).model_kind == "ubc", "a person whose body isn't here yet is played by the old one")
 	GameSession.time_hours = hour
 	_staff.queue_free()
+
+
+func _leave_before_spawn() -> void:
+	var manager := StaffManager.new()
+	add_child(manager)
+	await manager.posts_ready
+	manager.set_process(false)
+	manager.posts.clear()
+	var post := _post("speed_shop_veloce", StaffManager.ROLE_MECHANIC, Vector3.ZERO)
+	manager.posts.append(post)
+	var kind := str(post["who"])
+	PeopleCast.expect("apex_man")
+	manager._stream(Vector3(0, 0, StaffManager.AHEAD_M - 5.0))
+	_check(PeopleCast._coming.has(kind) and post["npc"] == null and manager._pools.is_empty(),
+		"closing the world before the prefetched mechanic appears")
+	manager.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not PeopleCast._coming.has(kind) and not PeopleCast._scenes.has(kind)
+		and ResourceLoader.load_threaded_get_status(PeopleCast.path_of(kind)) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
+		"leaving the world collects the unfinished staff request")
+	_check(PeopleCast._coming.has("apex_man"), "another shop keeps its own pending request")
+	for id in [kind, "apex_man"]:
+		if PeopleCast._coming.has(id):
+			PeopleCast.ready_to_show(id, true)
+		PeopleCast.let_go(id)
 
 
 func _is_at_rest(npc: StaffNPC) -> bool:

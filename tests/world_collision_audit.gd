@@ -49,7 +49,20 @@ func _ready() -> void:
 
 	var rm := RacingModule.new()
 	add_child(rm)
-	await get_tree().process_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	# A terrain hit in the gap is not a connection to the circuit.
+	var space := rm.get_world_3d().direct_space_state
+	for z: float in [207.5, 212.5]:
+		for x in range(-695, -651):
+			var at := Vector3(x, 0.0, z)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+				at + Vector3.UP * 8.0, at, PhysicsLayers.STATIC))
+			var body := hit.get("collider") as Node
+			if body == null or int(body.get_meta(&"surface_type", -1)) != SurfaceRegistry.SurfaceType.ASPHALT:
+				print("FAIL world_collision_audit: missing circuit access at ", at, " hit ", body)
+				get_tree().quit(1)
+				return
 	rm.spawn_rival_grid(3, 32.0)
 	assert(rm._rivals.size() == 4, "Expected 4 rival crew racers, got %d" % rm._rivals.size())
 	rm.cleanup_racers()

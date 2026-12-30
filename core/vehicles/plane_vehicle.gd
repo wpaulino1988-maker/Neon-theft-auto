@@ -9,7 +9,9 @@ extends CharacterBody3D
 @export var takeoff_speed := 24.0
 
 const MODEL_PATH := "res://assets/vehicles/plane_787/scene.gltf"
-const BACKWARDS_AIRCRAFT := ["f22_raptor", "supermarine_spitfire"]
+const SpitfirePropeller := preload("res://core/vehicles/spitfire_propeller.gd")
+const AircraftFinish := preload("res://core/vehicles/aircraft_finish.gd")
+const BACKWARDS_AIRCRAFT := ["f22_raptor"]
 static var _plane_scene: PackedScene = null
 
 var driver: Node3D = null
@@ -27,6 +29,7 @@ var _npc_sensor: VehicleNpcHitSensor = null
 ## Task 1.7: momentum, lift and stall for every aircraft but the hovercar, which keeps its hover.
 var flight := FlightState.new()
 var _flight_profile: Dictionary = {}
+var _propeller: MeshInstance3D = null
 var _hover := false
 ## Task 1.10: a slow, level touchdown on water floats then sinks (seconds since, or -1).
 var _ditch_t := -1.0
@@ -36,6 +39,8 @@ const DITCH_MAX_SINK := 5.0
 const DITCH_FLOAT_S := 3.0
 const CRASH_MPS := 25.0 # about 90 km/h: hitting something faster than this wrecks the plane
 const HARD_LANDING_SINK := 8.0
+
+var _splash := VehicleSplash.Crossing.new()
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -62,16 +67,23 @@ func _build_plane() -> void:
 			_hover = true
 		var sz: Array = entry.get("godot_size_m", [12.0, 3.6, 16.0])
 		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
+		# The Spitfire GLB has its propeller at -X and its wings along Z.
+		if model_id == "supermarine_spitfire":
+			_size_m = Vector3(_size_m.z, _size_m.y, _size_m.x)
 		var body: Node3D = null
 		if not VehicleVisuals._should_skip_poly(entry):
 			body = VehicleVisuals.instantiate_glb(str(entry.get("body_glb", "")))
 		var lod_dist := VehicleVisuals.body_lod_dist(420.0, 240.0)
 		if body != null:
 			body.name = "PlaneVisual"
-			if model_id in BACKWARDS_AIRCRAFT:
+			if model_id == "supermarine_spitfire":
+				body.rotation.y = PI * 0.5 # -X to flight forward (+Z)
+				_propeller = SpitfirePropeller.attach(body)
+			elif model_id in BACKWARDS_AIRCRAFT:
 				body.rotation.y = PI
 			VehicleVisuals.cull_low_quality_submeshes(body, model_id, true)
 			VehicleVisuals.apply_lod_culling(body, lod_dist, true)
+			AircraftFinish.apply(body, model_id)
 			add_child(body)
 		else:
 			var fallback := Node3D.new()
@@ -108,6 +120,7 @@ func _build_plane() -> void:
 		inst.scale = Vector3(0.45, 0.45, 0.45)
 		VehicleVisuals.cull_low_quality_submeshes(inst, "airliner_787", true)
 		VehicleVisuals.apply_lod_culling(inst, VehicleVisuals.body_lod_dist(420.0, 240.0), true)
+		AircraftFinish.apply(inst as Node3D, "airliner_787")
 		add_child(inst)
 		var visual_size := VehicleVisuals.fit_body_to_origin(inst as Node3D)
 		if AABB(Vector3.ZERO, visual_size).has_volume():
@@ -132,6 +145,9 @@ func repair_full() -> void:
 	VehicleSpawner.unscorch(self)
 
 func take_damage(amount: float) -> void:
+	_apply_damage(amount, 25.0)
+
+func _apply_damage(amount: float, ejection_damage: float) -> void:
 	if wrecked:
 		return
 	set_physics_process(true)
@@ -139,7 +155,7 @@ func take_damage(amount: float) -> void:
 	_damage = VehicleDamageVisuals.after_damage(self, _damage)
 	if hp <= 0.0:
 		wrecked = true
-		VehicleSpawner.eject_and_scorch(driver, self, 25.0)
+		VehicleSpawner.eject_and_scorch(driver, self, ejection_damage)
 
 func enter_seat(actor: Node3D) -> void:
 	if wrecked:
@@ -152,6 +168,8 @@ func enter_seat(actor: Node3D) -> void:
 	flight.on_ground = is_on_floor()
 	flight.stalled = false
 	flight.roll_rate = 0.0
+	flight.pitch_rate = 0.0
+	flight.yaw_rate = 0.0
 
 func exit_seat(_actor: Node3D) -> Vector3:
 	driver = null
@@ -184,6 +202,8 @@ func get_telemetry() -> Dictionary:
 func _physics_process(delta: float) -> void:
 	if GameSession.paused or not GameSession.started:
 		return
+	if _hover or driver == null:
+		_splash.sample(self, VehicleWater.depth(self), velocity, delta)
 	if _ditch_t >= 0.0:
 		_ditch_step(delta)
 		return
@@ -202,23 +222,36 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	if GameSession.paused or not GameSession.started or driver == null or wrecked or _ditch_t >= 0.0:
 		return
 
-	# Throttle up/down via Sprint/Jump or Gamepad triggers
-	if cmd.sprint or cmd.jump_pressed:
-		throttle = minf(1.0, throttle + 0.55 * delta)
-	elif cmd.crouch_pressed:
-		throttle = maxf(0.0, throttle - 0.65 * delta)
-	if cmd.trigger_r > 0.05:
-		throttle = minf(1.0, throttle + cmd.trigger_r * 0.65 * delta)
-	if cmd.trigger_l > 0.05:
-		throttle = maxf(0.0, throttle - cmd.trigger_l * 0.75 * delta)
+	# The hovercar uses held power. The fixed-wing aircraft retain a throttle lever.
+	var hover_brake := 0.0
+	if _hover:
+		hover_brake = 1.0 if cmd.crouch_pressed else (cmd.trigger_l if cmd.trigger_l > 0.05 else 0.0)
+		throttle = 1.0 if cmd.sprint or cmd.jump_pressed else (cmd.trigger_r if cmd.trigger_r > 0.05 else 0.0)
+		if hover_brake > 0.0:
+			throttle = 0.0
+	else:
+		# Throttle up/down via Sprint/Jump or Gamepad triggers
+		if cmd.sprint or cmd.jump_pressed:
+			throttle = minf(1.0, throttle + 0.95 * delta)
+		elif cmd.crouch_pressed:
+			throttle = maxf(0.0, throttle - 1.15 * delta)
+		if cmd.trigger_r > 0.05:
+			throttle = minf(1.0, throttle + cmd.trigger_r * 0.95 * delta)
+		if cmd.trigger_l > 0.05:
+			throttle = maxf(0.0, throttle - cmd.trigger_l * 1.15 * delta)
 
 	var pitch_in: float = cmd.move_vec.y
 	var roll_in: float = cmd.steer
 	if not _hover:
-		_fly(Vector2(roll_in, pitch_in), -cmd.yaw, delta)
+		if _propeller != null:
+			_propeller.rotate_x(lerpf(11.0, 28.0, throttle) * delta)
+		var braking := cmd.crouch_pressed or cmd.trigger_l > 0.05
+		_fly(Vector2(roll_in, pitch_in), -cmd.yaw, delta, braking)
 		return
 
-	_speed = lerpf(_speed, throttle * _engine_share(delta) * max_speed, 0.9 * delta)
+	var target_speed := throttle * _engine_share(delta) * max_speed
+	var rate := 8.0 if target_speed > _speed else lerpf(14.0, 28.0, hover_brake)
+	_speed = move_toward(_speed, target_speed, rate * delta)
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), throttle, 0.0)
 	var airborne := not is_on_floor() or _speed >= takeoff_speed
 
@@ -236,17 +269,17 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	rotation = Vector3(-_pitch, _yaw, -_roll)
 	var fwd := global_transform.basis.z
 	velocity = fwd * _speed
-	if _speed < takeoff_speed and not is_on_floor():
-		velocity.y -= (takeoff_speed - _speed) * 0.55
+	if throttle == 0.0:
+		velocity.y = 0.0 # Coast level even when power is released mid-climb.
 	move_and_slide()
 
 ## Momentum flight (Task 1.7): FlightModel moves the plane, move_and_slide keeps the landing
 ## and collision code as it was.
-func _fly(stick: Vector2, rudder: float, delta: float) -> void:
+func _fly(stick: Vector2, rudder: float, delta: float, braking: bool = false) -> void:
 	if _flight_profile.is_empty():
 		_flight_profile = FlightModel.profile(model_id)
 	AudioManager.set_vehicle_engine(true, audio_profile_for(model_id), throttle, 0.0)
-	FlightModel.step(flight, stick, rudder, throttle * _engine_share(delta), _flight_profile, is_on_floor(), delta)
+	FlightModel.step(flight, stick, rudder, throttle * _engine_share(delta), _flight_profile, is_on_floor(), delta, braking)
 	global_basis = flight.basis
 	velocity = flight.velocity
 	if flight.on_ground and flight.velocity.y <= 0.0:
@@ -258,10 +291,13 @@ func _fly(stick: Vector2, rudder: float, delta: float) -> void:
 	var before := flight.velocity
 	if _water_touch(before):
 		return
+	var was_on_floor := is_on_floor()
 	move_and_slide()
 	if _check_crash(before):
 		return
 	_knock_props(before)
+	if is_on_floor() and not was_on_floor and before.y < -0.6 and driver == GameSession.player:
+		Gamepad.pulse(0.30, 0.55, 0.24)
 	if is_on_floor() and flight.velocity.y <= 0.0:
 		flight.velocity.y = 0.0 # touched down (the runway takes the sink)
 	_speed = flight.velocity.length()
@@ -274,6 +310,7 @@ func _engine_share(delta: float) -> float:
 ## swims out); fast or steep wrecks the plane and kills the pilot. True when it touched.
 func _water_touch(vel: Vector3) -> bool:
 	var d := VehicleWater.depth(self)
+	_splash.sample(self, d, vel, get_physics_process_delta_time())
 	if not is_finite(d) or d < -0.05:
 		return false
 	var flat := Vector3(vel.x, 0.0, vel.z).length()
@@ -322,15 +359,26 @@ func _check_crash(before: Vector3) -> bool:
 		_crash()
 		return true
 	if worst > 3.0:
+		var local_pilot := driver == GameSession.player and driver != null
 		take_damage(worst * 40.0)
+		if local_pilot:
+			var strength := clampf(worst / 15.0, 0.25, 1.0)
+			Gamepad.pulse(0.3 + 0.4 * strength, 0.4 + 0.5 * strength, 0.18 + 0.2 * strength)
 		flight.velocity = velocity # what the slide left of the speed
 	return false
 
 func _crash() -> void:
+	if wrecked:
+		return
 	var pilot := driver
-	take_damage(hp + 1.0)
+	# Eject and scorch as usual. A second damage source could kill a hurt
+	# pilot and respawn them before die_of() reports the crash.
+	_apply_damage(hp + 1.0, 0.0 if pilot is PlayerController else 25.0)
 	if pilot is PlayerController:
 		(pilot as PlayerController).die_of("crash")
+		# Respawn clears the outgoing pawn's effects. Queue the collision pulse afterwards.
+		if pilot == GameSession.player:
+			Gamepad.pulse(0.7, 1.0, 0.42)
 
 ## Lamps and signs in the way are knocked over instead of stopping the plane.
 func _knock_props(vel: Vector3) -> void:

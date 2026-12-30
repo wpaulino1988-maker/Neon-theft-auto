@@ -1,6 +1,6 @@
-# Neon Theft Auto (Godot 4.7 + Jolt 3D)
+# Neon Theft Auto (Godot 4.8 + Jolt 3D)
 
-An original open-world driving and crime game for **Windows PC**, built in Godot 4.7 (Forward+, Jolt Physics) on a **2.4 km × 2.4 km island**. It grew out of a modular "FreeRoam Base World" template; this README describes what the game contains today.
+An original open-world driving and crime game for **Windows PC**, built in Godot 4.8 (Forward+, Jolt Physics) on a **2.4 km × 2.4 km island**. It grew out of a modular "FreeRoam Base World" template; this README describes what the game contains today.
 
 Start with [MASTER_PLAN.md](MASTER_PLAN.md) and [AGENTS.md](AGENTS.md). See the [toolkit](tools/TOOLKIT.md) for local assets and recovery.
 

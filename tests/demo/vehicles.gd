@@ -92,8 +92,8 @@ func run(main: MainBootstrapper, report: Report) -> void:
 	_check_backwards_list(main)
 
 	var expected := indexed_models()
-	report.check(expected.values().count("car") >= 17 and expected.values().count("bike") >= 5 and expected.has("scooter"),
-			"vehicle.index", "Require the indexed 17 cars and five bikes including City Scooter")
+	report.check(expected.values().count("car") >= 30 and expected.values().count("bike") >= 5 and expected.has("scooter"),
+			"vehicle.index", "Require the indexed 30 cars and five bikes including City Scooter")
 	var ids: Array[String] = []
 	var completed := 0
 	for entry in VehicleVisuals.list_all_vehicles():
@@ -295,7 +295,7 @@ func _check_backwards_list(main: MainBootstrapper) -> void:
 		var verdict := _taillight_offset(body, Vector3.BACK, hull.size.z)
 		if verdict.has("offset"):
 			var lamps_toward_plus_z := float(verdict["offset"]) > 0.0
-			var listed := model_id in VehicleVisuals.BACKWARDS_MODELS
+			var listed := model_id in VehicleVisuals.BACKWARDS_MODELS and not VehicleVisuals._embedded_bike(body, entry)
 			_report.check(lamps_toward_plus_z == listed, "vehicle.backwards_list",
 					"%s (%s): red lamps toward %s Z but BACKWARDS_MODELS says %s" % [model_id, kind,
 					"+" if lamps_toward_plus_z else "-", "backwards" if listed else "forward"],
@@ -364,6 +364,23 @@ func _taillight_offset(body: Node3D, direction: Vector3, length_m: float) -> Dic
 	return {"offset": offset}
 
 
+# VehicleWheel3D is a spring mount before the first simulation step. Later
+# its transform tracks the hub directly. Embedded art lives below BodyVisual.
+static func tire_visual(hub: Node3D) -> Node3D:
+	var bike := hub.get_parent() as BikeVehicle
+	if bike != null and bike.has_meta(&"embedded_bike_wheels") and hub is VehicleWheel3D:
+		return bike._visual.find_child("Wheel_F" if hub.use_as_steering else "Wheel_R", true, false) as Node3D
+	return hub.get_node_or_null("WheelMesh") as Node3D
+
+
+static func tire_at_spawn(hub: Node3D) -> AABB:
+	var mesh := tire_visual(hub)
+	var box := _bounds(mesh, hub)
+	if box.has_volume() and hub is VehicleWheel3D and hub.get_parent().has_meta(&"embedded_bike_wheels"):
+		box.position.y += hub.wheel_rest_length
+	return box
+
+
 static func _bounds(root: Node3D, reference: Node3D) -> AABB:
 	var box := AABB()
 	if root == null:
@@ -408,7 +425,7 @@ func _wheels(vehicle: RigidBody3D, kind: String) -> Array[Tire]:
 		_report.check(front == steering, "vehicle.axle", name + " front-only steering")
 		if not _report.check(tire.hub != null, "vehicle.hub", name):
 			continue
-		var box := _bounds(tire.hub.get_node_or_null("WheelMesh") as Node3D, tire.hub)
+		var box := tire_at_spawn(tire.hub)
 		if not _report.check(box.has_volume(), "vehicle.tire_mesh", name):
 			continue
 		tire.center = box.get_center()

@@ -4,7 +4,7 @@ extends RefCounted
 ## roads, sidewalks, pads, decks), the same surface the player and vehicles stand on.
 ##
 ## Do not check whether a model touches the ground with WorldRegistry.get_terrain_height or
-## DistrictChunk3D._sample_local_terrain_y. Those return the smooth height function, not the
+## DistrictChunk3D.sample_local_terrain_y. Those return the smooth height function, not the
 ## coarse terrain mesh (7.5-21 m grid) the player actually sees, and they ignore roads, bridges,
 ## slabs and pads. Props once passed a height audit while floating 0.3-0.5 m because of it.
 

@@ -1,5 +1,5 @@
 class_name HarborDressing
-extends RefCounted
+extends DressingProps
 ## Model Integration Step 4 — Industrial and harbor detail.
 ## Dresses HeroShippingWarehouse (loading bays, cargo stacks, wall pipes, rooftop pipe
 ## bridge), adds a Fuel Storage Tank Yard with flanged manifolds & diamond-plate catwalk,
@@ -21,27 +21,6 @@ const FUEL_YARD_CANDIDATES: Array[Vector3] = [
 	Vector3(-12.0, 0.0, -78.0),
 	Vector3(58.0, 0.0, -56.0),
 ]
-
-
-static func _make_root(chunk: DistrictChunk3D, node_name: String) -> Node3D:
-	var host: Node3D = chunk._props_root if chunk._props_root != null and is_instance_valid(chunk._props_root) else chunk
-	var existing := host.get_node_or_null(node_name) as Node3D
-	if existing != null:
-		return existing
-	var root := Node3D.new()
-	root.name = node_name
-	host.add_child(root)
-	return root
-
-
-static func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot := Vector3.ZERO, cast_shadow := true) -> MeshInstance3D:
-	var mi := Build.box(size.x, size.y, size.z, mat)
-	mi.position = pos
-	mi.rotation = rot
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 260.0
-	parent.add_child(mi)
-	return mi
 
 
 static func _add_quad(parent: Node3D, w: float, h: float, pos: Vector3, rot: Vector3, mat: Material) -> MeshInstance3D:
@@ -118,7 +97,7 @@ static func _add_stenciled_crate(parent: Node3D, pos: Vector3, yaw: float, size:
 
 
 static func _dress_warehouse(root: Node3D, chunk: DistrictChunk3D) -> void:
-	var wh_y := chunk._sample_local_terrain_y(WAREHOUSE_LOCAL.x, WAREHOUSE_LOCAL.z)
+	var wh_y := chunk.sample_local_terrain_y(WAREHOUSE_LOCAL.x, WAREHOUSE_LOCAL.z)
 	var wh_base := Vector3(WAREHOUSE_LOCAL.x, wh_y, WAREHOUSE_LOCAL.z)
 	var wh := Node3D.new()
 	wh.name = "WarehouseStep4"
@@ -197,7 +176,7 @@ static func _build_fuel_yard(root: Node3D, chunk: DistrictChunk3D, exclusions: A
 	var chosen := Vector3.ZERO
 	var found := false
 	for cand: Vector3 in FUEL_YARD_CANDIDATES:
-		var ty := chunk._sample_local_terrain_y(cand.x, cand.z)
+		var ty := chunk.sample_local_terrain_y(cand.x, cand.z)
 		var p := Vector3(cand.x, ty, cand.z)
 		if chunk._is_excluded(p, exclusions) or not chunk._is_clear_of_roads(p, 11.5) or not chunk._is_on_dry_land(p, 0.85):
 			continue
@@ -277,7 +256,7 @@ static func _build_fuel_yard(root: Node3D, chunk: DistrictChunk3D, exclusions: A
 
 
 static func _dress_containers_yard(root: Node3D, chunk: DistrictChunk3D) -> void:
-	var cy := chunk._sample_local_terrain_y(CONTAINERS_LOCAL.x, CONTAINERS_LOCAL.z)
+	var cy := chunk.sample_local_terrain_y(CONTAINERS_LOCAL.x, CONTAINERS_LOCAL.z)
 	var base := Vector3(CONTAINERS_LOCAL.x, cy, CONTAINERS_LOCAL.z)
 	var b := Basis(Vector3.UP, CONTAINERS_YAW)
 	# All placements stay outside container stack AND clear of the cover alley at local (-3.7, 0, -1.4)!
@@ -286,22 +265,22 @@ static func _dress_containers_yard(root: Node3D, chunk: DistrictChunk3D) -> void
 	root.add_child(yard)
 
 	var berth_p := base + b * Vector3(-8.8, 0.0, 2.6)
-	berth_p.y = chunk._sample_local_terrain_y(berth_p.x, berth_p.z)
+	berth_p.y = chunk.sample_local_terrain_y(berth_p.x, berth_p.z)
 	if chunk._is_clear_of_roads(berth_p, 3.0):
 		_add_sign_post(yard, "berth_4", berth_p, CONTAINERS_YAW, 1.85, 1.35, 2.45, true)
 
 	var auth_p := base + b * Vector3(9.4, 0.0, 2.2)
-	auth_p.y = chunk._sample_local_terrain_y(auth_p.x, auth_p.z)
+	auth_p.y = chunk.sample_local_terrain_y(auth_p.x, auth_p.z)
 	if chunk._is_clear_of_roads(auth_p, 3.0):
 		_add_sign_post(yard, "port_authority", auth_p, CONTAINERS_YAW, 1.75, 1.25, 2.30, true)
 
 	var deep_p := base + b * Vector3(7.6, 0.0, -7.8)
-	deep_p.y = chunk._sample_local_terrain_y(deep_p.x, deep_p.z)
+	deep_p.y = chunk.sample_local_terrain_y(deep_p.x, deep_p.z)
 	if chunk._is_clear_of_roads(deep_p, 3.0):
 		_add_sign_post(yard, "danger_deep_water", deep_p, CONTAINERS_YAW + PI * 0.5, 1.65, 1.20, 2.10, false)
 
 	var tarp_p := base + b * Vector3(4.8, 0.0, -6.2)
-	tarp_p.y = chunk._sample_local_terrain_y(tarp_p.x, tarp_p.z)
+	tarp_p.y = chunk.sample_local_terrain_y(tarp_p.x, tarp_p.z)
 	if chunk._is_clear_of_roads(tarp_p, 4.0) and chunk._is_on_dry_land(tarp_p, 0.75):
 		_spawn_glb(yard, "YardCargoTarp", "res://assets/props_world/step4/cargo_tarp_stack_2.glb", tarp_p, Vector3(0.0, CONTAINERS_YAW + 0.08, 0.0), Vector3.ONE, Vector3(3.0, 2.3, 3.8))
 

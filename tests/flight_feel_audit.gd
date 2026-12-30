@@ -278,4 +278,4 @@ func _ready() -> void:
 		print("PASS flight_feel_audit: %d checks" % _checks)
 	else:
 		print("FAIL flight_feel_audit: %d of %d checks failed" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)

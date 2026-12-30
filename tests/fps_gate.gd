@@ -1,4 +1,6 @@
 extends Node
+
+const DriveBenchmarkReport := preload("res://core/ui/drive_benchmark_report.gd")
 ## Windowed FPS gate (run with tools\fps_gate.cmd or tools\fps_ab.cmd, never headless).
 ## Boots the real game, stands the player in five spots (downtown, midtown, Estates, the
 ## Highlands vegetation pilot, and the bait shop's deck at the Edge of the World, looking along
@@ -16,6 +18,7 @@ extends Node
 ##       chase: wanted cleared, then 3 stars held for the whole spot (same police load each run)
 ##       live:  leave police alone (the old behaviour; results vary run to run)
 ##   --gate-seed=N                        default 41729, seeds the global RNG
+##   --gate-flight                        two live jet crossings instead of stationary spots
 ##   --gate-breakdown                     after downtown, hide each top-level part of
 ##       Main and of the world in turn and print what it costs (draws, tris, GPU ms),
 ##       then pause each one's scripts and physics in turn and print the frame time saved
@@ -59,11 +62,16 @@ const SPOTS := [
 	[EDGE, Vector2(438.5, 2356.0)],
 ]
 
+const FLIGHTS := ["highlands_airfield", "downtown_crossing"]
+var _flight := false
+var _jet: PlaneVehicle
+var _next_sample := 0.0
+
 var _main: Node = null
 var _spot := -1
 var _t := 0.0
 var _measuring := false
-var _frames: PackedFloat32Array = PackedFloat32Array()
+var _frames := PackedFloat64Array()
 var _last_us := 0
 var _draws := 0
 var _tris := 0
@@ -72,6 +80,8 @@ var _cpu_ms := 0.0
 var _proc_ms := 0.0
 var _phys_ms := 0.0
 var _samples := 0
+var _texture_peak_bytes := 0
+var _video_peak_bytes := 0
 # Slow frames (> SLOW_FRAME_MS) vs the rest: where the extra time goes.
 const SLOW_FRAME_MS := 25.0
 var _slow := PackedFloat64Array([0, 0, 0, 0, 0]) # count, process, physics, gpu, physics steps
@@ -119,7 +129,9 @@ func _ready() -> void:
 	var res := Vector2i(1600, 900)
 	var rng_seed := 41729
 	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--gate-police="):
+		if arg == "--gate-flight":
+			_flight = true
+		elif arg.begins_with("--gate-police="):
 			var m := arg.get_slice("=", 1).to_lower()
 			_police_mode = m if m in ["calm", "chase", "live"] else "calm"
 		elif arg == "--gate-breakdown":
@@ -196,7 +208,7 @@ static func estimate_ms(quality: String, adapter: String, window: Vector2i, gpu_
 
 func _next_spot() -> void:
 	_spot += 1
-	if _spot >= SPOTS.size():
+	if _spot >= (FLIGHTS.size() if _flight else SPOTS.size()):
 		print("FPS_GATE %s" % ("PASS" if _all_ok else "FAIL"))
 		get_tree().quit(0 if _all_ok else 1)
 		return
@@ -207,7 +219,9 @@ func _next_spot() -> void:
 		return
 	var xz: Vector2 = SPOTS[_spot][1]
 	var p := GameSession.player as Node3D
-	if p != null:
+	if _flight:
+		_launch_jet()
+	elif p != null:
 		# The edge is past the island, where find_safe_ground_point doesn't look.
 		if at_edge:
 			# At the end of the deck, the waterfall ahead.
@@ -233,6 +247,8 @@ func _next_spot() -> void:
 	_proc_ms = 0.0
 	_phys_ms = 0.0
 	_samples = 0
+	_texture_peak_bytes = 0
+	_video_peak_bytes = 0
 	_spikes_logged = 0
 	_slow = PackedFloat64Array([0, 0, 0, 0, 0])
 	_fast = PackedFloat64Array([0, 0, 0, 0, 0])
@@ -244,11 +260,32 @@ func _next_spot() -> void:
 	_set_police_for_spot()
 	_last_us = Time.get_ticks_usec()
 
+# Start offshore at cruise speed. From here the player controller, aircraft
+# physics, chase camera and district streaming run normally, including wind.
+func _launch_jet() -> void:
+	_next_sample = -900.0
+	var origin := Vector3(-470, 195, -1550) if _spot == 0 else Vector3(-1550, 245, 25)
+	var heading := Basis(Vector3.UP, 0.0 if _spot == 0 else PI * 0.5)
+	if _jet == null:
+		_jet = VehicleSpawner.spawn(_main, "plane", origin) as PlaneVehicle
+		(GameSession.player as PlayerController).enter_vehicle(_jet)
+	_jet.global_transform = Transform3D(heading, origin)
+	_jet.reset_physics_interpolation()
+	_jet.flight.basis = heading
+	_jet.flight.velocity = heading.z * 120.0
+	_jet.velocity = _jet.flight.velocity
+	_jet.throttle = 1.0
+
+
+func _along_track() -> float:
+	return _jet.global_position.z if _spot == 0 else _jet.global_position.x
+
+
 func _physics_process(_delta: float) -> void:
 	_phys_steps += 1
 
 func _process(delta: float) -> void:
-	if _spot < 0 or _spot >= SPOTS.size():
+	if _spot < 0 or _spot >= (FLIGHTS.size() if _flight else SPOTS.size()):
 		return
 	if _bd_frames > 0 or _bd_node != null or not _bd_queue.is_empty():
 		_step_breakdown()
@@ -257,8 +294,23 @@ func _process(delta: float) -> void:
 	var frame_ms := float(now - _last_us) / 1000.0
 	_last_us = now
 	_t += delta
+	if _flight:
+		var cam := get_viewport().get_camera_3d()
+		if not is_instance_valid(_jet) or _jet.wrecked or GameSession.active_pawn != _jet or _t > 60.0 or cam == null:
+			print("FPS_GATE FAIL invalid flight ", _spot_name())
+			get_tree().quit(1)
+			return
+		if _measuring and _along_track() >= _next_sample and _next_sample < WorldRegistry.MAP_HALF_SIZE:
+			_next_sample += 300.0
+			var director := get_tree().get_first_node_in_group(&"traffic_director")
+			var cars := int(director.call("get_pool_stats").get("active", 0)) if director != null else -1
+			print("FPS_GATE track ", _jet.global_position, " active_cars=", cars, " camera_far=", cam.far)
+		if _measuring and (cam.global_position.distance_to(_jet.global_position) > 100.0 or _jet.flight.on_ground):
+			_moved_spot = true
 	if not _measuring:
-		if _t >= WARM_SEC:
+		if (_along_track() >= -WorldRegistry.MAP_HALF_SIZE if _flight else _t >= WARM_SEC):
+			if _flight:
+				print("FPS_GATE start ", _spot_name(), " ", _jet.global_position, " camera ", get_viewport().get_camera_3d().global_position)
 			_measuring = true
 			_t = 0.0
 		return
@@ -275,6 +327,9 @@ func _process(delta: float) -> void:
 	_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(_vp_rid)
 	_proc_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	_phys_ms += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	# Only measured frames reach this point. Keep total video and its texture subset separate.
+	_texture_peak_bytes = maxi(_texture_peak_bytes, int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)))
+	_video_peak_bytes = maxi(_video_peak_bytes, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)))
 	_samples += 1
 	var bucket := _slow if frame_ms > SLOW_FRAME_MS else _fast
 	bucket[0] += 1
@@ -288,7 +343,7 @@ func _process(delta: float) -> void:
 		_fast = bucket
 	_phys_steps = 0
 	var pawn := GameSession.active_pawn as Node3D
-	if not _moved_spot and is_instance_valid(pawn):
+	if not _flight and not _moved_spot and is_instance_valid(pawn):
 		var xz: Vector2 = SPOTS[_spot][1]
 		var off_deck := _spot_name() == EDGE and pawn.global_position.y < _deck_y - 0.3
 		if off_deck or Vector2(pawn.global_position.x, pawn.global_position.z).distance_to(xz) > MOVED_DIST:
@@ -303,9 +358,12 @@ func _process(delta: float) -> void:
 	_police_max_stars = maxi(_police_max_stars, ps.x)
 	_police_max_cruisers = maxi(_police_max_cruisers, ps.y)
 	_police_max_officers = maxi(_police_max_officers, ps.z)
-	if _t >= MEASURE_SEC:
-		_report_spot()
-		if _breakdown and not _bd_done and _spot == 0:
+	if (_along_track() >= WorldRegistry.MAP_HALF_SIZE if _flight else _t >= MEASURE_SEC):
+		if _flight:
+			print("FPS_GATE finish ", _spot_name(), " ", _jet.global_position, " speed ", _jet.velocity.length())
+		if not _report_spot():
+			_all_ok = false
+		if not _flight and _breakdown and not _bd_done and _spot == 0:
 			_start_breakdown()
 			return
 		_next_spot()
@@ -447,6 +505,8 @@ func _on_crime(crime_type: StringName, world_pos: Vector3, severity: int) -> voi
 			"" if _measuring else " (warm-up)", "ignored (calm)" if _police_mode == "calm" else "counted"])
 
 func _spot_name() -> String:
+	if _flight:
+		return FLIGHTS[_spot] if _spot >= 0 and _spot < FLIGHTS.size() else "-"
 	return str(SPOTS[_spot][0]) if _spot >= 0 and _spot < SPOTS.size() else "-"
 
 func _on_node_added(n: Node) -> void:
@@ -472,59 +532,58 @@ func _log_spike(frame_ms: float) -> void:
 		print("FPS_GATE first mesh: ", _first_mesh_path, "  (active pawn ",
 			str(pawn.global_position.snapped(Vector3.ONE)) if is_instance_valid(pawn) else "none", ")")
 	print("FPS_GATE spike %s: %.1f ms at t=%.1fs, process %.1f ms, physics %.1f ms, nodes added %d [%s], objects %d, resources %d, video %.0f MB, pipeline compiles surface %d mesh %d draw %d specialization %d" % [
-		SPOTS[_spot][0], frame_ms, _t, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		_spot_name(), frame_ms, _t, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, _added_count, ", ".join(top),
 		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)), int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
 		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)), int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))])
 
-func _report_spot() -> void:
+func _report_spot() -> bool:
 	var n := _frames.size()
 	if n == 0:
-		return
+		return false
 	var director := get_tree().get_first_node_in_group(&"traffic_director")
 	print("FPS_GATE traffic %s: %d cars on the road, setting %d%%" % [_spot_name(),
 		int((director.call("get_pool_stats") as Dictionary).get("active", 0)) if director != null else 0,
 		roundi(SettingsManager.traffic_density * 100.0)])
-	var total := 0.0
-	var over17 := 0
-	var over33 := 0
-	for f in _frames:
-		total += f
-		if f > 17.0:
-			over17 += 1
-		if f > 33.0:
-			over33 += 1
-	var sorted := _frames.duplicate()
-	sorted.sort()
-	var p95: float = sorted[mini(n - 1, int(n * 0.95))]
-	var worst: float = sorted[n - 1]
-	var avg_ms := total / n
-	var avg_fps := 1000.0 / maxf(avg_ms, 0.001)
+	var summary := DriveBenchmarkReport.summarize(_frames)
+	var over17: int = summary["over17"]
+	var over33: int = summary["over33"]
+	var p95: float = summary["p95_ms"]
+	var worst: float = summary["worst_ms"]
+	var avg_ms: float = summary["mean_ms"]
+	var avg_fps: float = summary["fps"]
+	if _flight:
+		print("FPS_GATE slowest 1%% %s %.1f fps" % [_spot_name(), summary["low_1_fps"]])
 	var hz := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
 	print("FPS_GATE pacing %s hz=%.2f vsync=%d max_fps=%d frames=%d median_ms=%.2f" % [
-		SPOTS[_spot][0], hz, DisplayServer.window_get_vsync_mode(), Engine.max_fps, n, sorted[n / 2]])
+		_spot_name(), hz, DisplayServer.window_get_vsync_mode(), Engine.max_fps, n, summary["median_ms"]])
 	var mark := verdict(_quality, avg_fps, p95, _moved_spot)
 	if blocks(mark):
 		_all_ok = false
 	var s := float(maxi(1, _samples))
 	print("FPS_GATE %s %s: avg %.1f fps (%.2f ms), p95 %.2f ms, worst %.1f ms, >17ms %d, >33ms %d, gpu %.2f ms, render_cpu %.2f ms, process %.2f ms, physics %.2f ms, draws %d, tris %d" % [
-		mark, SPOTS[_spot][0], avg_fps, avg_ms, p95, worst, over17, over33,
+		mark, _spot_name(), avg_fps, avg_ms, p95, worst, over17, over33,
 		_gpu_ms / s, _cpu_ms / s, _proc_ms / s, _phys_ms / s,
 		_draws / maxi(1, _samples), _tris / maxi(1, _samples)])
+	var texture_peak := "%.2f" % (_texture_peak_bytes / 1048576.0) if _texture_peak_bytes > 0 else "unavailable"
+	var video_peak := "%.2f" % (_video_peak_bytes / 1048576.0) if _video_peak_bytes > 0 else "unavailable"
+	print("FPS_GATE memory %s quality=%s samples=%d texture_peak_MiB=%s video_peak_MiB=%s" % [
+		_spot_name(), _quality, _samples, texture_peak, video_peak])
 	var est := estimate_ms(_quality, RenderingServer.get_video_adapter_name(), DisplayServer.window_get_size(), _gpu_ms / s)
 	if est >= 0.0:
 		print("FPS_GATE estimate %s: about %.1f ms of graphics time on an %s (60 FPS needs under 16.7)" % [
-			SPOTS[_spot][0], est, TARGETS[_quality][0]])
+			_spot_name(), est, TARGETS[_quality][0]])
 	var parts: PackedStringArray = []
 	for pair in [["slow", _slow], ["fast", _fast]]:
 		var b: PackedFloat64Array = pair[1]
 		var c := maxf(1.0, b[0])
 		parts.append("%s %d: process %.2f, physics %.2f, gpu %.2f ms, physics steps %.2f" % [
 			pair[0], int(b[0]), b[1] / c, b[2] / c, b[3] / c, b[4] / c])
-	print("FPS_GATE frames %s (> %.0f ms is slow): %s" % [SPOTS[_spot][0], SLOW_FRAME_MS, "; ".join(parts)])
+	print("FPS_GATE frames %s (> %.0f ms is slow): %s" % [_spot_name(), SLOW_FRAME_MS, "; ".join(parts)])
 	var ps := _police_state()
 	print("FPS_GATE police %s: mode %s, end stars %d cruisers %d officers %d, max stars %d cruisers %d officers %d, crimes %d" % [
-		SPOTS[_spot][0], _police_mode, ps.x, ps.y, ps.z, _police_max_stars, _police_max_cruisers,
+		_spot_name(), _police_mode, ps.x, ps.y, ps.z, _police_max_stars, _police_max_cruisers,
 		_police_max_officers, _crimes_this_spot])
+	return true

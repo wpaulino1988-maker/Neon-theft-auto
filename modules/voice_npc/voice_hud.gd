@@ -1,15 +1,14 @@
 class_name VoiceHud
 extends CanvasLayer
 ## Non-blocking bottom-center Voice HUD strip for Neon Theft Auto.
-## Shows: (1) compact "[T] Talk to <Name>" proximity pill, (2) active dialogue card with
+## Shows: (1) a talk prompt, (2) an active dialogue card with
 ## live mic level meter + patience pips + subtitle, and (3) police radio / megaphone / staff bark bar.
 
-const COL_BG := Color(0.05, 0.06, 0.10, 0.84)
-const COL_CYAN := Color(0.22, 0.88, 0.98, 1.0)
+const COL_CYAN := NeonUi.CYAN
 const COL_AMBER := Color(1.0, 0.72, 0.18, 1.0)
 const COL_RED := Color(1.0, 0.28, 0.34, 1.0)
 const COL_GREEN := Color(0.32, 0.92, 0.56, 1.0)
-const COL_DIM := Color(0.68, 0.74, 0.82, 0.88)
+const COL_DIM := NeonUi.DIM
 
 var _root: Control = null
 var _prompt_panel: PanelContainer = null
@@ -51,7 +50,7 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
-	# 1. Proximity "[T] Talk" pill
+	# 1. Talk prompt
 	_prompt_panel = _make_panel(COL_CYAN, 12.0, 6.0)
 	_prompt_panel.anchor_left = 0.5
 	_prompt_panel.anchor_right = 0.5
@@ -68,8 +67,9 @@ func _build_ui() -> void:
 	_prompt_label = Label.new()
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_prompt_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_prompt_label.add_theme_font_size_override("font_size", 17)
-	_prompt_label.add_theme_color_override("font_color", Color.WHITE)
+	_prompt_label.add_theme_color_override("font_color", NeonUi.PAPER)
 	_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_child(_prompt_label)
 
@@ -83,7 +83,7 @@ func _build_ui() -> void:
 	_dialogue_panel.offset_right = 290.0
 	_dialogue_panel.offset_top = -132.0
 	_dialogue_panel.offset_bottom = -26.0
-	HudStack.add(_dialogue_panel, false, 0)
+	HudStack.add(_dialogue_panel, false, 0, true)
 	_dialogue_panel.visible = false
 	_root.add_child(_dialogue_panel)
 
@@ -113,7 +113,7 @@ func _build_ui() -> void:
 	_subtitle_label = Label.new()
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_subtitle_label.add_theme_font_size_override("font_size", 18)
-	_subtitle_label.add_theme_color_override("font_color", Color.WHITE)
+	_subtitle_label.add_theme_color_override("font_color", NeonUi.PAPER)
 	_subtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(_subtitle_label)
 
@@ -136,7 +136,7 @@ func _build_ui() -> void:
 	vbox.add_child(_mic_bar)
 
 	# 3. Radio / Megaphone / Staff Bark subtitle strip
-	_bark_panel = _make_panel(COL_AMBER, 12.0, 8.0)
+	_bark_panel = _make_panel(NeonUi.NEON, 12.0, 8.0)
 	_bark_panel.anchor_left = 0.5
 	_bark_panel.anchor_right = 0.5
 	_bark_panel.anchor_top = 1.0
@@ -145,7 +145,7 @@ func _build_ui() -> void:
 	_bark_panel.offset_right = 300.0
 	_bark_panel.offset_top = -108.0
 	_bark_panel.offset_bottom = -32.0
-	HudStack.add(_bark_panel, false, 3)
+	HudStack.add(_bark_panel, false, 3, true)
 	_bark_panel.visible = false
 	_root.add_child(_bark_panel)
 
@@ -156,7 +156,7 @@ func _build_ui() -> void:
 
 	_bark_accent = ColorRect.new()
 	_bark_accent.custom_minimum_size = Vector2(5.0, 0.0)
-	_bark_accent.color = COL_AMBER
+	_bark_accent.color = NeonUi.NEON
 	_bark_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bark_row.add_child(_bark_accent)
 
@@ -168,39 +168,35 @@ func _build_ui() -> void:
 
 	_bark_speaker_label = Label.new()
 	_bark_speaker_label.add_theme_font_size_override("font_size", 15)
-	_bark_speaker_label.add_theme_color_override("font_color", COL_AMBER)
+	_bark_speaker_label.add_theme_color_override("font_color", NeonUi.SODIUM)
 	_bark_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bark_col.add_child(_bark_speaker_label)
 
 	_bark_line_label = Label.new()
 	_bark_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bark_line_label.add_theme_font_size_override("font_size", 18)
-	_bark_line_label.add_theme_color_override("font_color", Color.WHITE)
+	_bark_line_label.add_theme_color_override("font_color", NeonUi.PAPER)
 	_bark_line_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bark_col.add_child(_bark_line_label)
 
 func _make_panel(border_col: Color, pad_x: float, pad_y: float) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_BG
-	sb.border_color = Color(border_col.r, border_col.g, border_col.b, 0.55)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = pad_x
-	sb.content_margin_right = pad_x
-	sb.content_margin_top = pad_y
-	sb.content_margin_bottom = pad_y
+	var sb := HudStack.plate(border_col, Vector2(pad_x, pad_y))
 	panel.add_theme_stylebox_override("panel", sb)
 	return panel
 
 func set_proximity_prompt(npc_name: String) -> void:
 	if _prompt_panel == null:
 		return
-	if _dialogue_active or npc_name == "":
+	if _dialogue_active or npc_name.is_empty() or not SettingsManager.show_control_hints:
 		_prompt_panel.visible = false
 		return
-	_prompt_label.text = "[T] Hold to talk to %s" % npc_name
+	var binding := InputManager.binding_text("voice_talk", InputManager.preferred_device())
+	if binding == "—":
+		_prompt_panel.hide()
+		return
+	_prompt_label.text = "Hold [%s] to talk to %s" % [binding, npc_name]
 	_prompt_panel.visible = not (_bark_panel != null and _bark_panel.visible)
 
 func show_dialogue(speaker_name: String, patience: int, max_patience: int, subtitle: String, show_mic: bool = false) -> void:

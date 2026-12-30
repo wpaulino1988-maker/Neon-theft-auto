@@ -23,6 +23,7 @@ uniform float normal_strength : hint_range(0.0, 2.0) = 0.45;
 uniform float photo_m = 4.6; // metres one repeat of the photo covers, on every road and junction alike
 uniform float shoulder_m = 3.0;
 uniform float lane_marking_alpha : hint_range(0.0, 1.0) = 1.0;
+instance uniform float quarter_dashes = 1.0;
 uniform bool is_junction_pad = false;
 
 varying vec3 v_world_pos;
@@ -176,7 +177,7 @@ void fragment() {
 			1.0 - smoothstep(div_half - aa_u, div_half + aa_u, abs(UV.x - 0.25)),
 			1.0 - smoothstep(div_half - aa_u, div_half + aa_u, abs(UV.x - 0.75))
 		) * clamp(0.0088 * inv_aa_u, 0.0, 1.0);
-		float lane_div = div_lat * dash_mask * mark_alpha;
+		float lane_div = div_lat * dash_mask * mark_alpha * quarter_dashes;
 
 		float edge_half = 0.0060;
 		float white_edge = max(
@@ -351,12 +352,13 @@ void fragment() {
 	}
 
 	ALBEDO = final_albedo;
-	ROUGHNESS = final_rough;
+	float distant = smoothstep(45.0, 175.0, length(VERTEX));
+	ROUGHNESS = mix(final_rough, max(final_rough, 0.72), distant);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.32, 0.78, clamp(damp_patch * 0.58 + puddle * 0.90 + night_boost * 0.10 * in_road, 0.0, 1.0));
-	CLEARCOAT = clamp((puddle * 0.72 + damp_patch * 0.30) * wet_drive, 0.0, 1.0) * in_road;
+	SPECULAR = mix(mix(0.32, 0.78, clamp(damp_patch * 0.58 + puddle * 0.90 + night_boost * 0.10 * in_road, 0.0, 1.0)), 0.16, distant);
+	CLEARCOAT = clamp((puddle * 0.72 + damp_patch * 0.30) * wet_drive, 0.0, 1.0) * in_road * (1.0 - distant);
 	CLEARCOAT_ROUGHNESS = mix(0.30, 0.075, puddle);
-	EMISSION = wet_emission;
+	EMISSION = wet_emission * (1.0 - distant);
 
 	if (!is_far && has_normal && shoulder_mask < 0.95) {
 		vec3 n_road = textureGrad(normal_tex, road_uv, road_dx, road_dy).rgb;

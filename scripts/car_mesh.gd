@@ -141,6 +141,11 @@ static func build(color: int, style := "sedan", open_hood := false,
 	var roof := Build.box(p.roof_w, 0.1, p.roof_d, body_m)
 	roof.position = Vector3(0, cab_y + p.cab_h / 2.0 + 0.05, p.cab_z)
 	g.add_child(roof)
+	# Fallback primitives share their meshes and read paint from the instance.
+	g.set_meta(&"fallback_paint", true)
+	for panel: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		if panel.material_override == body_m:
+			panel.set_meta(&"paint_panel", true)
 
 	# Wheels — each pair sits on a hub pivot so the front axle can visibly
 	# steer (callers yaw the "front_wheels" hubs from steering input).

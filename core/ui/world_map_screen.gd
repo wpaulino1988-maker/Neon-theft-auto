@@ -6,6 +6,15 @@ extends CanvasLayer
 ## The same motel wall as the pause menu on the left (Shared look: NeonUi), the chart on the right.
 
 const WALL := 0.245
+const MAP_ORIGIN := Vector2(0, -40)
+const ZOOM_STEP := 1.18
+const PAD_PAN_PIXELS := 80.0
+const PAD_PAN := {
+	JOY_BUTTON_DPAD_LEFT: Vector2.LEFT,
+	JOY_BUTTON_DPAD_RIGHT: Vector2.RIGHT,
+	JOY_BUTTON_DPAD_UP: Vector2.UP,
+	JOY_BUTTON_DPAD_DOWN: Vector2.DOWN,
+}
 
 var is_open := false
 var _root: Control
@@ -16,10 +25,15 @@ var _info_label: Label
 var _place: NeonText
 var _close_btn: Button
 var _hints: MarginContainer
+var _mouse_hints: HBoxContainer
+var _pad_hints: HBoxContainer
+var _pad_cursor: Label
+var _cancel_pad := -1
 
 func _ready() -> void:
 	layer = 20
 	visible = false
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.theme = load("res://core/ui/theme/base_theme.tres") as Theme
@@ -32,6 +46,14 @@ func _ready() -> void:
 	if _map_canvas.gui_input.connect(_on_map_input) != OK:
 		push_warning("WorldMapScreen: failed to connect gui_input")
 	_root.add_child(_map_canvas)
+	_map_canvas.focus_mode = Control.FOCUS_ALL
+	_pad_cursor = NeonUi.label("+", NeonUi.FACE_TEXT_BOLD, 30, NeonUi.CYAN)
+	_pad_cursor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pad_cursor.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pad_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_canvas.add_child(_pad_cursor)
+	_pad_cursor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pad_cursor.hide()
 
 	var side := NeonUi.sign_wall(_root, NeonText.new("THE ISLAND", 58, NeonUi.NEON, 6), WALL, 38)
 	_close_btn = NeonUi.wall_button("Close the map", 30)
@@ -72,7 +94,13 @@ func _ready() -> void:
 	_hints.offset_right = -30.0
 	_hints.offset_bottom = -22.0
 	_hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hints.add_child(NeonUi.hints([["LEFT CLICK", "Waypoint"], ["RIGHT CLICK", "Go there"], ["WHEEL", "Zoom"], ["M", "Close"]]))
+	_mouse_hints = NeonUi.hints([["LEFT CLICK", "Waypoint"], ["RIGHT CLICK", "Go there"], ["WHEEL", "Zoom"], ["ESC", "Close"]])
+	_hints.add_child(_mouse_hints)
+	var ps := Gamepad.active_glyph_style() == "playstation"
+	_pad_hints = NeonUi.hints([["D-PAD", "Pan"], ["L1 / R1" if ps else "LB / RB", "Zoom"],
+		["✕" if ps else "A", "Waypoint"], ["□" if ps else "X", "Go there"], ["○" if ps else "B", "Close"]])
+	_hints.add_child(_pad_hints)
+	_pad_hints.hide()
 	_root.add_child(_hints)
 
 static func place_icon(pic: int) -> AtlasTexture:
@@ -82,10 +110,12 @@ static func place_icon(pic: int) -> AtlasTexture:
 	return a
 
 func toggle(force_state: Variant = null) -> void:
+	_cancel_pad = -1
 	var next := not is_open if force_state == null else bool(force_state)
 	is_open = next
 	visible = is_open
 	if is_open:
+		_set_pad_controls(false)
 		GameSession.open_modal("world_map")
 	else:
 		GameSession.close_modal("world_map")
@@ -99,14 +129,77 @@ func toggle(force_state: Variant = null) -> void:
 ## Puts the chart where the zoom and the drag say.
 func _frame() -> void:
 	_map_canvas.metres = 1980.0 / _zoom
-	_map_canvas.center = -_pan / _map_canvas.px_per_m() + Vector2(0, -40.0)
+	_map_canvas.center = -_pan / _map_canvas.px_per_m() + MAP_ORIGIN
 	_map_canvas.queue_redraw()
+
+func _input(event: InputEvent) -> void:
+	if not is_open or not GameSession.is_modal_open("world_map") or not event is InputEventJoypadButton:
+		return
+	if event.button_index == JOY_BUTTON_B:
+		if event.pressed and _cancel_pad < 0:
+			_cancel_pad = event.device
+		elif not event.pressed and _cancel_pad == event.device:
+			toggle(false)
+		get_viewport().set_input_as_handled()
+	elif not event.is_action("map_toggle") and _handle_map_pad(event):
+		get_viewport().set_input_as_handled()
+
+
+func _handle_map_pad(event: InputEventJoypadButton) -> bool:
+	var button := event.button_index
+	if button not in PAD_PAN and button not in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_A, JOY_BUTTON_X]:
+		return false
+	if not event.pressed or _cancel_pad >= 0:
+		return true
+
+	_set_pad_controls(true)
+	var cursor := _map_canvas.size * 0.5
+	if button in PAD_PAN:
+		var scale_px := _map_canvas.px_per_m()
+		var edge := Vector2.ONE * IslandMap.SPAN_M * 0.5
+		var direction: Vector2 = PAD_PAN[button]
+		var target := (_map_canvas.center + direction * PAD_PAN_PIXELS / scale_px).clamp(-edge, edge)
+		_pan = (MAP_ORIGIN - target) * scale_px
+		_frame()
+	elif button == JOY_BUTTON_A:
+		_set_waypoint_at(cursor)
+	elif button == JOY_BUTTON_X:
+		_fast_travel_at(cursor)
+	else:
+		_zoom_at(cursor, ZOOM_STEP if button == JOY_BUTTON_RIGHT_SHOULDER else 1.0 / ZOOM_STEP)
+	return true
+
+
+func _set_pad_controls(active: bool) -> void:
+	_pad_cursor.visible = active
+	_pad_hints.visible = active
+	_mouse_hints.visible = not active
+	if active:
+		_map_canvas.grab_focus()
+	elif _map_canvas.has_focus():
+		_close_btn.grab_focus()
+
+
+func _on_pad_changed(device: int, connected: bool) -> void:
+	if not connected and _cancel_pad == device:
+		_cancel_pad = -1
+
+
+func _exit_tree() -> void:
+	if is_open:
+		GameSession.close_modal("world_map")
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("map_toggle"):
 		if not is_open and GameSession.has_open_modal():
 			return
 		toggle()
+		if is_open and event is InputEventJoypadButton:
+			_set_pad_controls(true)
+		get_viewport().set_input_as_handled()
+	elif is_open and event.is_action_pressed("ui_cancel"):
+		toggle(false)
 		get_viewport().set_input_as_handled()
 
 func _screen_to_world(screen_pos: Vector2) -> Vector3:
@@ -114,7 +207,7 @@ func _screen_to_world(screen_pos: Vector2) -> Vector3:
 	var wy: float = WorldRegistry.get_terrain_height(at.x, at.y)
 	return Vector3(at.x, maxf(wy, 0.5) + 1.2, at.y)
 
-## Zooms on what is under the mouse, so nothing slides away.
+## Keeps the pointer or controller cursor over the same world point while zooming.
 func _zoom_at(at: Vector2, by: float) -> void:
 	var was := _map_canvas.to_world(at)
 	_zoom = clampf(_zoom * by, 0.6, 4.5)
@@ -124,24 +217,43 @@ func _zoom_at(at: Vector2, by: float) -> void:
 
 func _on_map_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
+		if _pad_cursor.visible:
+			_set_pad_controls(false)
 		_map_canvas.hover = event.position
 		_map_canvas.queue_redraw()
 	if event is InputEventMouseButton and event.pressed:
+		_set_pad_controls(false)
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_at(event.position, 1.18)
+			_zoom_at(event.position, ZOOM_STEP)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_at(event.position, 1.0 / 1.18)
+			_zoom_at(event.position, 1.0 / ZOOM_STEP)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			var wp := _screen_to_world(event.position)
-			GameSession.set_waypoint(wp, "CUSTOM WAYPOINT")
-			GameSession.notify("Waypoint set at (%.0f, %.0f)" % [wp.x, wp.z], 2.4, "info")
-			_map_canvas.queue_redraw()
+			_set_waypoint_at(event.position)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			if EdgeModule.blocks_travel():
-				return
-			var dest := _screen_to_world(event.position)
-			dest = WorldRegistry.find_safe_ground_point(Vector2(dest.x, dest.z))
-			if GameSession.active_pawn != null:
-				GameSession.active_pawn.global_position = dest
-				GameSession.notify("Fast-traveled to (%.0f, %.0f)" % [dest.x, dest.z], 2.8, "info")
-				toggle(false)
+			_fast_travel_at(event.position)
+
+
+func _fast_travel_at(at: Vector2) -> bool:
+	if EdgeModule.blocks_travel():
+		return false
+	if GameSession.active_pawn == null or not is_instance_valid(GameSession.active_pawn):
+		return false
+	var dest := _screen_to_world(at)
+	dest = WorldRegistry.find_safe_ground_point(Vector2(dest.x, dest.z))
+	GameSession.active_pawn.global_position = dest
+	if GameSession.active_pawn is RigidBody3D:
+		var rb := GameSession.active_pawn as RigidBody3D
+		rb.linear_velocity = Vector3.ZERO
+		rb.angular_velocity = Vector3.ZERO
+	if GameSession.active_pawn.has_method("sync_physics_origin"):
+		GameSession.active_pawn.call("sync_physics_origin")
+	GameSession.notify("Fast-traveled to (%.0f, %.0f)" % [dest.x, dest.z], 2.8, "info")
+	toggle(false)
+	return true
+
+
+func _set_waypoint_at(at: Vector2) -> void:
+	var wp := _screen_to_world(at)
+	GameSession.set_waypoint(wp, "CUSTOM WAYPOINT")
+	GameSession.notify("Waypoint set at (%.0f, %.0f)" % [wp.x, wp.z], 2.4, "info")
+	_map_canvas.queue_redraw()

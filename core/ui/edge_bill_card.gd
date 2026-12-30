@@ -37,17 +37,14 @@ func _ready() -> void:
 	_panel.theme = load("res://core/ui/theme/base_theme.tres") as Theme
 	_panel.visible = false
 	add_child(_panel)
-	var paper := NeonUi.box(Color(0.93, 0.915, 0.875), Vector2(26, 18), 1)
-	paper.shadow_color = Color(0, 0, 0, 0.55)
-	paper.shadow_size = 14
-	paper.shadow_offset = Vector2(0, 5)
+	var paper := HudStack.plate(NeonUi.NEON, Vector2(26, 18))
 	_panel.add_theme_stylebox_override(&"panel", paper)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override(&"separation", 4)
 	_panel.add_child(rows)
-	var ink := Color(0.13, 0.13, 0.15)
+	var ink := NeonUi.PAPER
 	for head: Array in [["COAST RESCUE", NeonUi.FACE_SHOUT, 30], ["Thank you for falling with us", NeonUi.FACE_TEXT, 17], ["- - - - - - - - - - - - - - - - - - - - - - - - - -", NeonUi.FACE_NUMBERS, 18]]:
-		var l := NeonUi.label(str(head[0]), str(head[1]), int(head[2]), ink)
+		var l := NeonUi.label(str(head[0]), str(head[1]), int(head[2]), NeonUi.CYAN if head[0] == "COAST RESCUE" else ink)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.clip_text = true
 		rows.add_child(l)

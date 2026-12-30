@@ -112,7 +112,7 @@ func _fit_wheels(v: Node3D) -> void:
 		half_track = absf(car.front_right_wheel.position.x) + TYRE_EDGE_M
 		half_base = (absf(car.front_right_wheel.position.z) + absf(car.rear_right_wheel.position.z)) * 0.5
 	elif v is BikeVehicle:
-		half_base = BikeVehicle.WHEELBASE_M * 0.5
+		half_base = (v as BikeVehicle).wheelbase_m * 0.5
 	_throw.emission_shape_scale = Vector3(half_track, 1.0, half_base)
 
 

@@ -8,6 +8,9 @@ signal pool_return_requested(ped: PedestrianAgent)
 
 enum PedState { PATROL, FLEE, KNOCKDOWN_RECOVER, LETHAL_TUMBLE }
 
+const PedTargets := preload("res://core/ai/ped_targets.gd")
+const PedVehicleAvoidance := preload("res://core/ai/ped_vehicle_avoidance.gd")
+const PedTumble := preload("res://core/ai/ped_tumble.gd")
 const CIVILIAN_DEFAULT_HP: float = 45.0
 const COP_DEFAULT_HP: float = 85.0
 const IMPACT_COOLDOWN_SEC: float = 0.45
@@ -43,11 +46,16 @@ var _reaction: Array = []
 var _reaction_left := 0.0
 const REACTION_SECONDS := 0.38
 var _target := Vector3.ZERO
+var _walk_trip: DowntownTrip
+var _walk_ready_at := 0.0
 var _home := Vector3.ZERO
 var _phase := 0.0
 var _flee_timer := 0.0
 var _flee_from := Vector3.ZERO
 var _visual: Node3D = null
+var _duty_surfaces: Dictionary = {}
+const DUTY_BODIES := ["denim_man", "sweat_woman", "track_man", "red_track_man"]
+const DUTY_CLOTH := preload("res://core/ai/airfield_uniform.gdshader")
 var _primary_shadow_mesh: MeshInstance3D = null
 var _far_shadow_mesh: MeshInstance3D = null # the far body of the new people, where the near one ends
 var _shadow_enabled: bool = true
@@ -58,6 +66,7 @@ var _rest_settled := false # standing pose already applied where the walker is n
 var _pooled: bool = false
 var _ai_lod: int = 0
 var _lod_accum: float = 0.0
+var _lod_step: float = 0.1
 var _avoid_accum: float = 0.0
 var _cached_avoid_vec: Vector3 = Vector3.ZERO
 var _avoid_steer_ok: bool = true
@@ -173,6 +182,7 @@ func _build_visual(kind: String, skin: int, shirt_hex: int, pants_hex: int, hat_
 func use_model(kind: String) -> void:
 	if kind == model_kind or _visual == null:
 		return
+	clear_airfield_uniform()
 	remove_child(_visual)
 	_visual.queue_free()
 	var skins := [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524]
@@ -180,6 +190,58 @@ func use_model(kind: String) -> void:
 	_build_visual(kind, skins[rng.randi() % skins.size()], shirts[rng.randi() % shirts.size()], 0x1f2937, -1)
 	hold.new_body(self)
 
+## Unarmed cast bodies only. Keep the atlas and skeleton shared, and override
+## just this walker's near and far clothing for the duration of the shift.
+func wear_airfield_uniform() -> void:
+	if _visual == null or not _duty_surfaces.is_empty():
+		return
+	# Prefer the least represented nearby face. The position hash breaks ties.
+	var counts := {}
+	for n: Node in get_tree().get_nodes_in_group(&"airfield_duty"):
+		if n != self and n is Node3D and (n as Node3D).global_position.distance_squared_to(_home) < 144.0:
+			var kind := str(n.get("model_kind"))
+			counts[kind] = int(counts.get(kind, 0)) + 1
+	var first := posmod(hash(_home), DUTY_BODIES.size())
+	var selected := ""
+	var best := 2147483647
+	for i in DUTY_BODIES.size():
+		var kind: String = DUTY_BODIES[(first + i) % DUTY_BODIES.size()]
+		if PeopleCast.is_here(kind) and int(counts.get(kind, 0)) < best:
+			selected = kind
+			best = int(counts.get(kind, 0))
+	if selected == "":
+		return
+	use_model(selected)
+	if model_kind != selected or _visual == null:
+		return
+	var shades := [Vector3(1.0, 1.0, 1.0), Vector3(0.88, 0.95, 0.85),
+		Vector3(1.08, 0.98, 0.86), Vector3(0.93, 0.91, 0.84)]
+	var tint: Vector3 = shades[DUTY_BODIES.find(selected)]
+	for child in _visual.find_children("*", "MeshInstance3D", true, false):
+		var mi := child as MeshInstance3D
+		if mi.name != &"Body" and mi.name != &"Far":
+			continue
+		var base := mi.get_active_material(0) as BaseMaterial3D
+		if base == null or base.albedo_texture == null:
+			continue
+		# Each LOD needs its own atlas parameters.
+		var cloth := ShaderMaterial.new()
+		cloth.shader = DUTY_CLOTH
+		cloth.set_shader_parameter(&"person", base.albedo_texture)
+		cloth.set_shader_parameter(&"folds", base.normal_texture)
+		cloth.set_shader_parameter(&"cloth_tint", tint)
+		_duty_surfaces[mi] = mi.material_override
+		mi.material_override = cloth
+	if not _duty_surfaces.is_empty():
+		add_to_group(&"airfield_duty")
+
+func clear_airfield_uniform() -> void:
+	if is_in_group(&"airfield_duty"):
+		remove_from_group(&"airfield_duty")
+	for mi: MeshInstance3D in _duty_surfaces:
+		if is_instance_valid(mi):
+			mi.material_override = _duty_surfaces[mi] as Material
+	_duty_surfaces.clear()
 
 func _apply_npc_shadow_hierarchy(root: Node) -> void:
 	_primary_shadow_mesh = null
@@ -210,7 +272,6 @@ func _apply_npc_shadow_hierarchy(root: Node) -> void:
 		else:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-
 func set_primary_shadow_enabled(enabled: bool) -> void:
 	if _shadow_enabled == enabled:
 		return
@@ -219,8 +280,9 @@ func set_primary_shadow_enabled(enabled: bool) -> void:
 		if mi != null and is_instance_valid(mi):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-
 func set_ai_lod(tier: int) -> void:
+	if tier != 0:
+		_lod_step = 0.2 if SettingsManager.get_effective_quality() == "low" else 0.1
 	if tier == _ai_lod:
 		return
 	if _state == PedState.LETHAL_TUMBLE and tier >= 1:
@@ -243,8 +305,11 @@ func set_ai_lod(tier: int) -> void:
 		velocity = Vector3.ZERO
 		_lod_accum = 0.0
 
-
 func reset_pooled_state() -> void:
+	if _walk_trip != null:
+		DowntownWalk.clear(self)
+	_walk_ready_at = 0.0
+	clear_airfield_uniform()
 	steps.drop(self, false)
 	steps = PedSteps.new()
 	if _beach != null:
@@ -308,13 +373,15 @@ func reset_pooled_state() -> void:
 		_visual.position = Vector3.ZERO
 
 
-func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, civilian: bool = true, spawn_role: StringName = &"commuter") -> void:
+func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, civilian: bool = true, spawn_role: StringName = &"commuter", defer_goal := false) -> void:
 	reset_pooled_state()
 	role = spawn_role
 	hp = max_hp
 	is_civilian = civilian
 	if not is_civilian:
 		use_model(PeopleCast.cop_for(self, model_kind))
+	if WorldRegistry.in_lido(spawn_pos):
+		spawn_pos = WorldRegistry.lido_gate.to_global(Vector3(3.8, 0.1, 4.4))
 	global_position = spawn_pos
 	_home = spawn_pos
 	_phase = fposmod(spawn_pos.x + spawn_pos.z, TAU)
@@ -323,7 +390,10 @@ func reset_for_spawn(spawn_pos: Vector3, max_hp: float = CIVILIAN_DEFAULT_HP, ci
 	reset_physics_interpolation()
 	_walk_speed = (1.55 if _formal_walk else 1.8) + 0.22 * sin(_phase)
 	temperament = PedReactions.pick_temperament(rng)
-	_pick_next_target()
+	if defer_goal:
+		_target = spawn_pos
+	else:
+		_pick_next_target()
 	var to_t := _target - global_position
 	to_t.y = 0.0
 	if to_t.length_squared() > 0.25:
@@ -382,16 +452,17 @@ func _begin_crossing(pl: Dictionary) -> void:
 		_cross_phase = PedCrossing.Phase.TO_KERB
 	_target = pl["kerb_b"] as Vector3
 
-
 ## Drop the crossing plan and free its crosswalk (recycled, fleeing, knocked down, done).
 func _end_crossing() -> void:
 	if _cross_claimed and not _cross.is_empty():
 		PedCrossing.release(self, _cross["node_id"] as StringName, int(_cross["cw_idx"]))
+	if _cross_phase != PedCrossing.Phase.NONE and _target == (_cross.get("kerb_b", Vector3.INF) as Vector3):
+		# The far kerb is a destination only while the crossing plan is active.
+		_target = Vector3.INF
 	_cross_claimed = false
 	_cross = {}
 	_cross_phase = PedCrossing.Phase.NONE
 	_cross_hurry = false
-
 
 func _is_walkable_target(p: Vector3) -> bool:
 	if Vector2(p.x - _home.x, p.z - _home.z).length() > MAX_WANDER_FROM_HOME_M:
@@ -427,68 +498,8 @@ func _clear_patrol_path(dest: Vector3) -> bool:
 			return false
 	return true
 
-
 func _pick_next_target() -> void:
-	_end_crossing()
-	_end_activity()
-	# Sometimes cross the street, at a light or all-way-stop crosswalk (near walkers only).
-	var may_cross := is_civilian and _ai_lod == 0 and WorldRegistry.road_graph != null and PedestrianManager.behaviour_on
-	if may_cross and rng.randf() < PedCrossing.CROSS_CHANCE:
-		var pl := PedCrossing.plan(global_position, WorldRegistry.road_graph as RoadGraph, rng)
-		if not pl.is_empty():
-			if _clear_patrol_path(pl["kerb_a"] as Vector3):
-				_begin_crossing(pl)
-				return
-	# A routine goal: wait at a stop, lean by a bench, chat, look in a shop window...
-	if is_civilian and PedestrianManager.current != null and PedestrianManager.behaviour_on and rng.randf() < GOAL_CHANCE:
-		var act := PedestrianManager.current.make_activity(self)
-		if act != null:
-			_activity = act
-			_target = act.spot
-			return
-	# Near a road, walk along its sidewalk; elsewhere (parks, plazas) wander.
-	for _sw_try: int in range(3):
-		var along: float = rng.randf_range(12.0, 38.0) * (1.0 if rng.randf() < 0.5 else -1.0)
-		var sw: Dictionary = WorldRegistry.sidewalk_walk_target(global_position, along, 40.0)
-		if sw.is_empty():
-			break
-		var sp: Vector3 = sw["point"]
-		# A sidewalk line well above or below us is a bridge deck or an underpass:
-		# following it at our own height walked pedestrians off bridge ends into the
-		# river. Stay on dry, built-up ground near home.
-		if absf(sp.y - global_position.y) > 1.5 or not _is_walkable_target(sp):
-			continue
-		sp.y = global_position.y
-		if WorldRegistry.is_point_on_road(sp, 0.6):
-			continue
-		if WorldRegistry.is_segment_crossing_road(global_position, sp, 0.6, 4):
-			# Across the street: only on a quiet street outside the city, now and then.
-			if may_cross:
-				var mb := PedCrossing.plan_midblock(global_position, sp, PedestrianManager.district_id_at(global_position), rng)
-				if not mb.is_empty():
-					_begin_crossing(mb)
-					return
-			continue
-		if not _clear_patrol_path(sp):
-			continue
-		_target = sp
-		return
-	for _attempt: int in range(10):
-		var ang: float = rng.randf_range(0.0, TAU)
-		var dist: float = rng.randf_range(12.0, 38.0)
-		var cand: Vector3 = _home + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
-		cand.y = global_position.y
-		if not _is_walkable_target(cand):
-			continue
-		if WorldRegistry.is_point_on_road(cand, 1.5):
-			continue
-		if WorldRegistry.is_segment_crossing_road(global_position, cand, 1.5, 4):
-			continue
-		if not _clear_patrol_path(cand): # physics queries, so last
-			continue
-		_target = cand
-		return
-	_target = global_position
+	PedTargets.pick_next_target(self)
 
 
 ## Stop filming the player's car and put the phone away.
@@ -529,22 +540,33 @@ func duck_for_flyover() -> void:
 		_reaction = Human.Gaits.DUCK
 		_reaction_left = REACTION_SECONDS
 
-
 ## Someone stands in this walker's face for a while: step to the side and carry on.
-## A short, unhurried step to one side (making room on the pavement).
-func soft_dodge(dir: Vector3, secs: float, speed: float) -> void:
+## Make room only if that step can stay clear of the road and any crossing plan.
+func soft_dodge(dir: Vector3, secs: float, speed: float) -> bool:
+	if _dodge_timer > 0.0 or _cross_phase != PedCrossing.Phase.NONE or on_crossing():
+		return false
+	var start := global_position
+	var end := start + dir * secs * speed
+	if WorldRegistry.is_point_on_road(end, 0.0) or WorldRegistry.is_segment_crossing_road(start, end, 0.0, 2):
+		return false
+	if WorldRegistry.is_paved_walk_spot(start) and not WorldRegistry.is_paved_walk_spot(end):
+		return false
 	_dodge_dir = dir
 	_dodge_timer = secs
 	_dodge_speed = speed
+	return true
 
 
 func step_aside_from(pos: Vector3) -> void:
 	var away := global_position - pos
 	away.y = 0.0
 	var side := away.cross(Vector3.UP).normalized() if away.length_squared() > 0.01 else Vector3.RIGHT
-	_dodge_dir = (side + away.normalized() * 0.3).normalized()
-	_dodge_timer = 0.5
-	request_bark(&"greeting")
+	var retreat := away.normalized() * 0.3
+	var moved := soft_dodge((side + retreat).normalized(), PedUpkeep.STEP_ASIDE_S, PedUpkeep.STEP_ASIDE_MPS)
+	if not moved:
+		moved = soft_dodge((-side + retreat).normalized(), PedUpkeep.STEP_ASIDE_S, PedUpkeep.STEP_ASIDE_MPS)
+	if moved:
+		request_bark(&"greeting")
 
 
 ## A line from this walker (PedBarks applies Will's voice rules). True when one was shown or queued.
@@ -596,15 +618,8 @@ func take_damage(amount: float) -> void:
 		else:
 			queue_free()
 
-
 func _interrupt_for_hit() -> void:
-	_end_spotting()
-	_end_crossing()
-	_end_activity()
-	stop_call()
-	hold.drop_all_props(self)
-	if _dog != null: _dog.visible = false
-	steps.drop(self, false)
+	PedTumble._interrupt_for_hit(self)
 
 
 ## Called by VehicleNpcHitSensor on bumper/swept vehicle impact.
@@ -616,211 +631,24 @@ func apply_vehicle_impact(
 	_vehicle_kind: int = 0,
 	force_lethal: bool = false
 ) -> int:
-	if _state == PedState.LETHAL_TUMBLE or _impact_cooldown > 0.0:
-		return 0
-	_impact_cooldown = IMPACT_COOLDOWN_SEC
-
-	var rel_vel: Vector3 = veh_vel - velocity
-	var to_npc: Vector3 = global_position - hit_pos
-	to_npc.y = 0.0
-	var horiz_veh: Vector3 = Vector3(veh_vel.x, 0.0, veh_vel.z)
-	var impact_dir: Vector3 = to_npc.normalized() if to_npc.length_squared() > 0.001 else (horiz_veh.normalized() if horiz_veh.length_squared() > 0.001 else Vector3.FORWARD)
-	var closing_spd: float = maxf(0.0, rel_vel.dot(impact_dir))
-	var eff_spd: float = lerpf(rel_vel.length(), closing_spd, 0.7)
-	var is_ai_traffic: bool = (_vehicle_kind == VehicleNpcHitSensor.VehicleKind.AI_TRAFFIC)
-	var lethal_spd: float = 13.0 if (is_ai_traffic and not force_lethal) else (7.5 if is_civilian else 9.0)
-
-	var v_dir: Vector3 = horiz_veh.normalized() if horiz_veh.length_squared() > 0.001 else impact_dir
-	var right_v: Vector3 = v_dir.cross(Vector3.UP).normalized()
-	var away_sign: float = 1.0 if (global_position - veh.global_position).dot(right_v) >= 0.0 else -1.0
-	var away_kick: Vector3 = right_v * away_sign * 2.6
-
-	if force_lethal or eff_spd >= lethal_spd:
-		hp = 0.0
-		_enter_lethal_tumble(veh, veh_vel * 1.15 + away_kick + Vector3(0.0, 4.5, 0.0))
-		return 3
-
-	if eff_spd >= 3.0:
-		var dmg: float = clampf(eff_spd * 7.5, 35.0, 60.0)
-		if is_ai_traffic:
-			hp = maxf(5.0, hp - dmg)
-		else:
-			hp -= dmg
-		if hp <= 0.0:
-			_enter_lethal_tumble(veh, veh_vel * 1.1 + away_kick + Vector3(0.0, 4.2, 0.0))
-			return 3
-		_interrupt_for_hit()
-		_state = PedState.KNOCKDOWN_RECOVER
-		_tumble_vel = veh_vel * 0.95 + away_kick + Vector3(0.0, 3.2, 0.0)
-		_tumble_timer = KNOCKDOWN_RECOVER_SEC
-		_tumble_spin = Vector3(randf_range(4.5, 7.5), 0.0, randf_range(-2.5, 2.5))
-		_flee_from = veh.global_position
-		AudioManager.play_sfx("hit", -5.0)
-		# Like every other crime, PoliceModule decides who saw it: police in view report at
-		# once, a bystander calls it in after a few seconds, and an unseen knockdown is dropped.
-		if veh == GameSession.active_pawn:
-			GameSession.crime_committed.emit(&"vehicular_assault", global_position, 1)
-		return 2
-
-	if eff_spd >= 0.8:
-		hp = maxf(1.0, hp - 10.0)
-		velocity = away_kick * 1.6
-		alert_flee(veh.global_position)
-		return 1
-
-	return 0
-
+	return PedTumble.apply_vehicle_impact(self, veh, veh_vel, hit_pos, _vehicle_kind, force_lethal)
 
 func _enter_lethal_tumble(veh: Node3D, launch_vel: Vector3) -> void:
-	_interrupt_for_hit()
-	_state = PedState.LETHAL_TUMBLE
-	_tumble_vel = launch_vel
-	_tumble_timer = LETHAL_TUMBLE_SEC
-	_tumble_spin = Vector3(randf_range(5.5, 9.0), 0.0, randf_range(-4.0, 4.0))
-	# Keep _col enabled on TERRAIN | STATIC so launched corpses bounce off walls/curbs instead of clipping.
-	collision_layer = 0
-	collision_mask = PhysicsLayers.CORPSE_TUMBLE_MASK
-	if _col != null:
-		_col.set_deferred("disabled", false)
-	AudioManager.play_sfx("hit", -3.0)
-	if veh == GameSession.active_pawn:
-		GameSession.crime_committed.emit(&"vehicular_manslaughter", global_position, 1 if is_civilian else 2)
-
+	PedTumble._enter_lethal_tumble(self, veh, launch_vel)
 
 func _finish_lethal_tumble() -> void:
-	if _pooled:
-		reset_pooled_state()
-		pool_return_requested.emit(self)
-	else:
-		queue_free()
-
+	PedTumble._finish_lethal_tumble(self)
 
 func _step_tumble(delta: float, is_lethal: bool) -> void:
-	_tumble_timer -= delta
-	_tumble_vel.y -= 18.0 * delta
-	velocity = _tumble_vel
-	move_and_slide()
-
-	if is_on_wall():
-		var wn: Vector3 = get_wall_normal()
-		var bounced: Vector3 = _tumble_vel.bounce(wn)
-		_tumble_vel.x = bounced.x * 0.42
-		_tumble_vel.z = bounced.z * 0.42
-
-	if is_on_floor():
-		if _tumble_vel.y < -2.4:
-			_tumble_vel.y = -_tumble_vel.y * 0.28
-		else:
-			_tumble_vel.y = 0.0
-		var drag: float = maxf(0.0, 1.0 - 6.5 * delta)
-		_tumble_vel.x *= drag
-		_tumble_vel.z *= drag
-		if _visual != null:
-			_visual.rotation.x = lerp_angle(_visual.rotation.x, PI * 0.5, minf(1.0, 12.0 * delta))
-			_visual.rotation.z = lerp_angle(_visual.rotation.z, 0.0, minf(1.0, 10.0 * delta))
-			_visual.position.y = lerpf(_visual.position.y, 0.25, minf(1.0, 12.0 * delta))
-	elif _visual != null:
-		_visual.rotation.x = move_toward(_visual.rotation.x, PI * 0.5, 5.5 * delta)
-		_visual.rotation.z = lerp_angle(_visual.rotation.z, clampf(_tumble_spin.z * 0.08, -0.35, 0.35), minf(1.0, 6.0 * delta))
-		_visual.position.y = lerpf(_visual.position.y, 0.25, minf(1.0, 8.0 * delta))
-
-	if _tumble_timer <= 0.0:
-		if is_lethal:
-			_finish_lethal_tumble()
-		else:
-			_state = PedState.FLEE
-			_flee_timer = 8.0
-			_tumble_vel = Vector3.ZERO
-			_forget_kerb()
-			if _back_to_kerb(): # knocked onto the road
-				_state = PedState.PATROL
-				_flee_timer = 0.0
-			if _visual != null:
-				_visual.rotation = Vector3.ZERO
-				_visual.position = Vector3.ZERO
+	PedTumble._step_tumble(self, delta, is_lethal)
 
 
 func _check_oncoming_vehicles() -> void:
-	var best_d2: float = ONCOMING_RANGE_M * ONCOMING_RANGE_M
-	var chosen_dir: Vector3 = Vector3.ZERO
-	var threat_pos: Vector3 = Vector3.ZERO
-	var bike_threat := false
-	var threat_is_player := false
-
-	for v: Node3D in WorldRegistry.active_vehicles:
-		if not is_instance_valid(v):
-			continue
-		if absf(v.global_position.y - global_position.y) > 2.5:
-			continue
-		var to_npc: Vector3 = global_position - v.global_position
-		to_npc.y = 0.0
-		var d2: float = to_npc.length_squared()
-		if d2 > best_d2 or d2 < 0.04:
-			continue
-		var v_vel: Vector3 = _read_vehicle_velocity(v)
-		v_vel.y = 0.0
-		var spd: float = v_vel.length()
-		if spd <= ONCOMING_SPEED_MPS:
-			continue
-		var veh_dir: Vector3 = v_vel / spd
-		var to_npc_dir: Vector3 = to_npc / sqrt(d2)
-		if veh_dir.dot(to_npc_dir) <= 0.65:
-			continue
-		# Signed perpendicular dive guaranteed AWAY from the car's centerline.
-		var right_v: Vector3 = veh_dir.cross(Vector3.UP).normalized()
-		# A passing car in its lane isn't a threat to someone on the sidewalk.
-		var size: Variant = v.get("_size_m")
-		var half_width := (size as Vector3).x * 0.5 if size is Vector3 else 1.1
-		if absf(to_npc.dot(right_v)) > half_width + 0.65:
-			continue
-		var away_sign: float = 1.0 if to_npc.dot(right_v) >= 0.0 else -1.0
-		chosen_dir = (right_v * away_sign + veh_dir * 0.15).normalized()
-		threat_pos = v.global_position
-		bike_threat = v is BikeVehicle
-		threat_is_player = v == GameSession.active_pawn
-		best_d2 = d2
-
-	if chosen_dir != Vector3.ZERO:
-		if _dodge_timer <= 0.0:
-			_reaction = Human.Gaits.SIDESTEP if bike_threat else Human.Gaits.FLINCH
-			_reaction_left = REACTION_SECONDS
-		_dodge_dir = chosen_dir
-		_dodge_timer = 0.9
-		alert_flee(threat_pos)
-		if threat_is_player:
-			request_bark(&"near_miss")
+	PedVehicleAvoidance.check_oncoming_vehicles(self)
 
 
 func _compute_parked_vehicle_avoidance(desired_dir: Vector3) -> Vector3:
-	var steer_push: Vector3 = Vector3.ZERO
-	var max_r_sq: float = PARKED_AVOID_RANGE_M * PARKED_AVOID_RANGE_M
-
-	for v: Node3D in WorldRegistry.active_vehicles:
-		if not is_instance_valid(v):
-			continue
-		if absf(v.global_position.y - global_position.y) > 2.5:
-			continue
-		var away: Vector3 = global_position - v.global_position
-		away.y = 0.0
-		var d2: float = away.length_squared()
-		if d2 > max_r_sq:
-			continue
-		var v_vel: Vector3 = _read_vehicle_velocity(v)
-		v_vel.y = 0.0
-		if v_vel.length_squared() >= PARKED_SPEED_MAX_MPS * PARKED_SPEED_MAX_MPS:
-			continue
-		var avoid_r: float = _estimate_vehicle_radius(v) + 1.25
-		var dist: float = sqrt(d2)
-		if dist >= avoid_r:
-			continue
-		var radial: Vector3 = (away / dist) if dist > 0.01 else Vector3.RIGHT
-		var weight: float = clampf((avoid_r - dist) / avoid_r, 0.0, 1.0)
-		var tangent_a: Vector3 = Vector3(-radial.z, 0.0, radial.x)
-		var tangent_b: Vector3 = -tangent_a
-		var tangent: Vector3 = tangent_a if tangent_a.dot(desired_dir) >= tangent_b.dot(desired_dir) else tangent_b
-		steer_push += (radial * 1.45 + tangent * 1.25) * (0.65 + weight * 1.6)
-
-	return steer_push
+	return PedVehicleAvoidance.compute_parked_vehicle_avoidance(self, desired_dir)
 
 
 static func _read_vehicle_velocity(v: Node3D) -> Vector3:
@@ -861,14 +689,21 @@ func _physics_process(delta: float) -> void:
 	# gravity for a walker before that shape has actually been enabled.
 	if _ai_lod == 0 and _col != null and _col.disabled:
 		return
+	if _walk_trip != null and (not _walk_trip.attached() or not _walk_trip.on_level(global_position)):
+		# Pool release is synchronous. Do this only on the agent tick, before moving.
+		DowntownWalk.clear(self)
+		if _pooled:
+			pool_return_requested.emit(self)
+		else:
+			queue_free()
+		return
 	_anim_elapsed_total += delta
 	if _beach != null and _beach.run(self, delta):
 		return
 
 	if _ai_lod == 1:
 		_lod_accum += delta
-		var lod_step: float = 0.2 if SettingsManager.get_effective_quality() == "low" else 0.1
-		if _lod_accum < lod_step:
+		if _lod_accum < _lod_step:
 			return
 		var dt: float = _lod_accum
 		_lod_accum = 0.0
@@ -889,11 +724,16 @@ func _physics_process(delta: float) -> void:
 		_check_car_spotter()
 	var trying := _decide_motion(delta, true) and _m_spd > 0.3 and _m_dir.length_squared() > 0.01
 	PedMotion.step_near(self, _m_dir, _m_spd, delta)
+	if _walk_trip != null:
+		_walk_trip.follow_body(global_position)
 	_stuck_accum += delta
 	if _stuck_accum >= 1.0:
 		if PedUpkeep.check_stuck(self, _stuck_accum, trying and is_civilian and _state == PedState.PATROL):
 			reroutes += 1
-			_pick_next_target()
+			if _walk_trip != null:
+				_walk_trip.blocked()
+			else:
+				_pick_next_target()
 		_stuck_accum = 0.0
 
 
@@ -931,18 +771,24 @@ func _decide_motion(dt: float, near: bool) -> bool:
 	elif not is_civilian and has_pursuit_target:
 		var to_p := pursuit_target - global_position
 		to_p.y = 0.0
-		if to_p.length_squared() > standoff_distance() * standoff_distance():
+		var to_p_sq := to_p.length_squared()
+		var standoff := standoff_distance()
+		if to_p_sq > standoff * standoff:
 			_m_dir = to_p
 			_m_spd = 4.2
 		else:
 			_m_spd = 0.0
-			if to_p.length_squared() > 0.01:
+			if to_p_sq > 0.01:
 				rotation.y = lerp_angle(rotation.y, atan2(to_p.x, to_p.z), minf(1.0, 8.0 * dt))
 	elif _flee_timer > 0.0:
 		_flee_timer -= dt
 		_m_dir = global_position - _flee_from
 		_m_dir.y = 0.0
 		_m_spd = 4.9
+		if _walk_trip != null:
+			if _flee_timer <= 0.0:
+				_state = PedState.PATROL
+			return _walk_trip.steer(self, near)
 		if is_civilian and near:
 			# Never run off a quay into the water (checked 5 times a second, not every frame).
 			_flee_check_t -= dt
@@ -965,10 +811,14 @@ func _decide_motion(dt: float, near: bool) -> bool:
 		if _spot_timer <= 0.0:
 			_spot_target = null
 			_set_phone_visible(false)
+	elif _walk_trip != null:
+		_state = PedState.PATROL
+		return _walk_trip.steer(self, near)
 	elif _kerb_return:
 		_state = PedState.PATROL
 		_m_dir = Vector3(_target.x - global_position.x, 0.0, _target.z - global_position.z)
-		if _m_dir.length() < 0.8 or not WorldRegistry.is_point_on_road(global_position, 0.0) and _m_dir.length() < 3.0:
+		var kerb_d2 := _m_dir.length_squared()
+		if kerb_d2 < 0.64 or (kerb_d2 < 9.0 and not WorldRegistry.is_point_on_road(global_position, 0.0)):
 			_kerb_return = false
 			_pick_next_target()
 	elif _cross_phase != PedCrossing.Phase.NONE:
@@ -978,14 +828,25 @@ func _decide_motion(dt: float, near: bool) -> bool:
 		_state = PedState.PATROL
 		_activity.step(self, dt)
 		if _activity.done:
+			var completed := _activity
 			_activity = null
-			_pick_next_target()
+			var departure := Vector3.INF
+			if completed.kind == &"wait_transit" and completed.arrived() and PedestrianManager.current != null:
+				departure = PedestrianManager.current.airfield_departure(self)
+			if departure.is_finite():
+				_target = departure
+			else:
+				_pick_next_target()
 		return _m_dir.length_squared() > 0.01 or near
 	else:
 		_state = PedState.PATROL
+		if not _target.is_finite():
+			_pick_next_target()
+			return near
 		_m_dir = _target - global_position
 		_m_dir.y = 0.0
-		if _m_dir.length() < 2.0:
+		var patrol_d2 := _m_dir.length_squared()
+		if patrol_d2 < 4.0 and not (is_civilian and PedestrianManager.behaviour_on and DowntownTrip.closing_quay_turn(_target, patrol_d2)):
 			_m_dir = Vector3.ZERO
 			_crosswalk_wait_t = 0.0
 			_cw_blocked = false

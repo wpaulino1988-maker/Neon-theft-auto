@@ -13,6 +13,19 @@ const HOLD_POSE_RATE := 2.4 # radians a second through a standing loop (lean, ta
 const GLIDE_STEP_M := 0.45 # highest kerb a walker steps up on a crossing
 const REST_SNAP_S := 1.0 # blend time handed to the pose step: 1 s snaps straight to the pose
 
+static var _ground_q: PhysicsRayQueryParameters3D = null
+static var _low_q_frame := -1
+static var _is_low_q := false
+
+
+static func _query_ground(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
+	if _ground_q == null:
+		_ground_q = PhysicsRayQueryParameters3D.new()
+		_ground_q.collision_mask = PhysicsLayers.WORLD_SOLID
+	_ground_q.from = from
+	_ground_q.to = to
+	return space.intersect_ray(_ground_q)
+
 
 static func step_near(a: PedestrianAgent, dir_in: Vector3, spd_in: float, delta: float) -> void:
 	var dir := dir_in
@@ -41,7 +54,14 @@ static func step_near(a: PedestrianAgent, dir_in: Vector3, spd_in: float, delta:
 				dir = steered
 		a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_RATE * delta))
 
-	if a.on_crossing():
+	# Fleeing and avoidance bypass walk_floor. Stop those steps at the perimeter
+	# as well, without blocking police or changing knockdown physics.
+	if a.is_civilian and spd > 0.0 and WorldRegistry.crosses_restricted_airfield(a.global_position, a.global_position + dir * spd * delta):
+		spd = 0.0
+		a._target = a.global_position
+	if a._walk_trip != null and spd > 0.0 and dir.length_squared() > 0.01:
+		dir = a._walk_trip.limit_steering(a, dir, spd * delta)
+	if a.on_crossing() and a._walk_trip == null:
 		_glide(a, dir, spd, delta)
 	else:
 		a.velocity.x = dir.x * spd
@@ -50,15 +70,14 @@ static func step_near(a: PedestrianAgent, dir_in: Vector3, spd_in: float, delta:
 		a.move_and_slide()
 	_animate(a, delta)
 	if a._dog != null and a._dog.visible:
-		a._dog.follow(a, a.velocity.length() > 0.3, delta)
+		a._dog.follow(a, a.velocity.length_squared() > 0.09, delta)
 
 
 ## On a crossing the walker follows the ground by ray, so kerbs up and down do not stop it
 ## (a CharacterBody3D cannot step up a kerb). Cars give way to people on the crosswalk.
 static func _glide(a: PedestrianAgent, dir: Vector3, spd: float, delta: float) -> void:
 	var next := a.global_position + Vector3(dir.x, 0.0, dir.z) * spd * delta
-	var ground := a.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		next + Vector3.UP * GLIDE_STEP_M, next - Vector3.UP * 1.2, PhysicsLayers.WORLD_SOLID))
+	var ground := _query_ground(a.get_world_3d().direct_space_state, next + Vector3.UP * GLIDE_STEP_M, next - Vector3.UP * 1.2)
 	if ground.is_empty():
 		a.velocity = Vector3.ZERO
 		return
@@ -73,16 +92,25 @@ static func _glide(a: PedestrianAgent, dir: Vector3, spd: float, delta: float) -
 static func _animate(a: PedestrianAgent, delta: float) -> void:
 	if a._visual == null:
 		return
+	# A scene participant advances its own recorded clip during the activity.
+	if a._activity != null and a._activity.kind == &"city_night" and BodyMotion.playing(a._visual) != &"":
+		a.hold.apply(a, delta)
+		a._anim_elapsed = 0.0
+		return
 	# Drive cadence from actual horizontal travel so blocked walkers idle. A glide on a
 	# crossing moves by position, so its travel is its velocity for the step.
 	var travel := a.velocity * delta if a.on_crossing() else a.get_position_delta()
-	var distance := Vector2(travel.x, travel.z).length()
+	var distance := sqrt(travel.x * travel.x + travel.z * travel.z)
 	var actual := distance / maxf(delta, 0.001)
 	var stride := 3.1 if actual > 4.6 else (2.65 if actual > 2.4 else 1.78)
 	a._phase = fposmod(a._phase + TAU * (distance / stride if actual > 0.15 else delta * 0.4), TAU)
 	a._anim_elapsed += delta
 	var d2 := (a.global_position.distance_squared_to(GameSession.active_pawn.global_position) if is_instance_valid(GameSession.active_pawn) else 0.0)
-	var is_low := SettingsManager.get_effective_quality() == "low"
+	var pf := Engine.get_physics_frames()
+	if pf != _low_q_frame:
+		_low_q_frame = pf
+		_is_low_q = SettingsManager.get_effective_quality() == "low"
+	var is_low := _is_low_q
 	var max_anim_sq := (45.0 * 45.0) if is_low else (75.0 * 75.0)
 	var full_anim_sq := (28.0 * 28.0) if is_low else (45.0 * 45.0)
 	if a.steps.show(a, distance, delta):
@@ -117,6 +145,8 @@ static func animate_far(a: PedestrianAgent, moving: bool, dt: float) -> void:
 
 
 static func _settle_or_stride(a: PedestrianAgent, moving: bool, dt := 0.0) -> void:
+	if a._activity != null and a._activity.kind == &"city_night" and BodyMotion.playing(a._visual) != &"":
+		return
 	if not moving:
 		if not a._rest_settled:
 			a._rest_settled = true
@@ -137,9 +167,17 @@ static func step_far(a: PedestrianAgent, dir_in: Vector3, spd: float, dt: float)
 		return true
 	var dir := dir_in.normalized()
 	a.rotation.y = lerp_angle(a.rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_RATE * dt))
+	if a._walk_trip != null:
+		return a._walk_trip.step_far(a, spd * dt, dt)
 	var nx: float = a.global_position.x + dir.x * spd * dt
 	var nz: float = a.global_position.z + dir.z * spd * dt
 	var ny: float = a.global_position.y
+	if WorldRegistry.in_lido(Vector3(nx, ny, nz)):
+		a._target = a.global_position
+		return false
+	if a.is_civilian and WorldRegistry.crosses_restricted_airfield(a.global_position, Vector3(nx, ny, nz)):
+		a._target = a.global_position
+		return false
 	if a.is_civilian and a._state == PedestrianAgent.PedState.PATROL and a._flee_timer <= 0.0 and not a.on_crossing():
 		var floor_point := WorldRegistry.walk_floor(Vector3(nx, a.global_position.y, nz))
 		if not floor_point.is_finite():
@@ -150,8 +188,7 @@ static func step_far(a: PedestrianAgent, dir_in: Vector3, spd: float, dt: float)
 		# Fleeing pedestrians, people on a crossing and officers also need a solid floor.
 		# Terrain height alone is below sidewalks and bridge decks.
 		var origin := Vector3(nx, ny, nz)
-		var ground := a.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-			origin + Vector3.UP * 0.55, origin - Vector3.UP * 1.25, PhysicsLayers.WORLD_SOLID))
+		var ground := _query_ground(a.get_world_3d().direct_space_state, origin + Vector3.UP * 0.55, origin - Vector3.UP * 1.25)
 		if ground.is_empty() or (ground.position as Vector3).y < FAR_FLOOR_MIN_Y:
 			return false
 		ny = (ground.position as Vector3).y + 0.03

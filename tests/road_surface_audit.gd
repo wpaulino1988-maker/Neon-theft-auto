@@ -41,11 +41,11 @@ const HOLE_KNOWN := 0
 const POKE_KNOWN := 0
 const STEP_KNOWN := 0
 const BUMP_KNOWN := 0
-const ACROSS_KNOWN := 2 # the lane edge by the Runway Approach Pit Stop and on west_canyon_rd by the hangar (2026-12-22)
+const ACROSS_KNOWN := 0 # ROAD-003 fixed both pinched bends at the runway and hangar.
 const OBSTACLE_KNOWN := 0
 const OFFROAD_KNOWN := 0
 const PATHEND_KNOWN := 0
-const UNDER_KNOWN := 208 # roads standing high over low ground: see HANDOFF section 8, a look change (walls or fill under the road) for lead dev and Will
+const UNDER_KNOWN := 186 # ROAD-003 lowered the Southside approaches. Includes intentional high spans.
 const UNDER_GAP_M := 1.2 # a car fits under a road edge this high over the ground (a cruiser wedged under central_west_stops_link, 2026-12-22)
 const GRADE_KNOWN := 0 # Both directions at the River Bridge 0 crest and Smuggler's Cave spur now pass.
 

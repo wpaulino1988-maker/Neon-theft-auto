@@ -11,6 +11,7 @@ signal ground_settled
 ## beaches & coves, a north-south navigable river channel, flat urban district pads,
 ## and spatial-hashed road-corridor carving beneath every RoadSpline3D ribbon.
 
+const Waterfront := preload("res://core/world/downtown_waterfront.gd")
 const WORLD_SIZE := 2400.0
 const HALF_SIZE := 1200.0
 const CHUNKS_PER_AXIS := 8
@@ -151,7 +152,7 @@ func _terrace_soft(h: float, step_h: float, strength: float) -> float:
 	return (base + smooth_frac) * step_h
 
 ## Computes the un-carved natural terrain height at (x, z).
-func _sample_base_height(x: float, z: float) -> float:
+func sample_base_height(x: float, z: float) -> float:
 	if _noise == null or _ridge_noise == null or _detail_noise == null:
 		_init_noise()
 	var n1 := _noise.get_noise_2d(x, z)
@@ -256,6 +257,9 @@ func _sample_base_height(x: float, z: float) -> float:
 		rw = smoothstep(0.0, 1.0, rw)
 		h = lerpf(h, -6.2, rw)
 
+	if Waterfront.active:
+		h = Waterfront.grade_bank(x, z, river_x, h)
+
 	# 5) Carve dry rocky gully/wash perpendicularly under HighlandsWoodenBridge (-620, -570)
 	h = _apply_highlands_gully(x, z, h)
 
@@ -286,7 +290,7 @@ static func _apply_highlands_gully(x: float, z: float, h: float) -> float:
 
 ## Deterministic world height query at any (x, z) in meters (includes road-corridor carving).
 func sample_height(x: float, z: float) -> float:
-	var h := _sample_base_height(x, z)
+	var h := sample_base_height(x, z)
 	if _road_carving_active:
 		h = _apply_road_carve(x, z, h)
 	return h
@@ -607,6 +611,8 @@ func _get_chunk_subdiv(cx: int, cz: int) -> int:
 func _classify_chunk_subdiv(cx: int, cz: int, has_road: bool) -> int:
 	var x0 := -HALF_SIZE + float(cx) * CHUNK_WORLD_SIZE
 	var z0 := -HALF_SIZE + float(cz) * CHUNK_WORLD_SIZE
+	if Waterfront.active and Waterfront.contains_terrace(x0, z0, CHUNK_WORLD_SIZE):
+		return CHUNK_SUBDIV
 	# Always bake chunks overlapping the Highlands dry creek gully at full 7.5 m resolution
 	var gx_clamped := clampf(GULLY_CENTER.x, x0, x0 + CHUNK_WORLD_SIZE)
 	var gz_clamped := clampf(GULLY_CENTER.y, z0, z0 + CHUNK_WORLD_SIZE)
@@ -620,7 +626,7 @@ func _classify_chunk_subdiv(cx: int, cz: int, has_road: bool) -> int:
 		var wz := z0 + float(iz) * pstep
 		for ix in range(probe_steps + 1):
 			var wx := x0 + float(ix) * pstep
-			var h := _sample_base_height(wx, wz)
+			var h := sample_base_height(wx, wz)
 			if h < min_h:
 				min_h = h
 			if h > max_h:

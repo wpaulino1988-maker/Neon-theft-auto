@@ -171,6 +171,13 @@ func _check_table() -> void:
 		known[str(v.get("body_glb", "")).get_base_dir().trim_prefix("res://assets/vehicles/")] = true
 		for s: Dictionary in (v.get("wheel_sockets", {}) as Dictionary).values():
 			known[str(s.get("stock_glb", "")).get_base_dir().trim_prefix("res://assets/vehicles/")] = true
+	# Art replacements live in a studio subfolder. Original models are retained
+	# as fallback assets and still need their own badge definitions.
+	for folder: String in known.keys():
+		if folder.ends_with("/studio"):
+			var original := folder.get_base_dir()
+			if Array(DirAccess.get_files_at("res://assets/vehicles/" + original)).any(func(file: String) -> bool: return file.ends_with(".glb")):
+				known[original] = true
 	var strange: Array = table.keys().filter(func(k: String) -> bool: return not known.has(k))
 	_check(strange.is_empty(), "every model in the table is a vehicle of the game: %s" % [strange])
 	var must: Array[String] = ["cars/audi_r8_v10", "cars/lamborghini_countach", "cars/mclaren_f1_1993", "cars/porsche_911_carrera_4s", "cars/porsche_911_930",
@@ -267,8 +274,14 @@ func _check_models() -> void:
 						if not room.has_point(Vector3(m["pos"][i], m["pos"][i + 1], m["pos"][i + 2])):
 							far_off.append("%s %s" % [k, m["art"]])
 							break
-				if _draws(ours) > _draws(plain) + 1:
+				# Compare the same cabin, glazing and budget level with and
+				# without badges. The fleet audit caps the complete vehicle.
+				var base_path := VehicleVisuals.Budget.scene_path(path)
+				var unbadged := (ResourceLoader.load(base_path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as PackedScene).instantiate() as Node3D
+				VehicleVisuals.Budget.dress(unbadged, path)
+				if _draws(ours) > _draws(unbadged) + 1:
 					heavy.append(k)
+				unbadged.free()
 				var whole: Array = row.get("cut", []).map(func(c: Dictionary) -> String: return c["material"])
 				for m: String in _materials(plain):
 					if not _materials(ours).has(m) and not m in whole:

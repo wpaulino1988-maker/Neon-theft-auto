@@ -91,9 +91,33 @@ func _ready() -> void:
 	_check(not VegetationBiomes._is_clear_of_highlands_structures(-448.0, -444.0, 0.0), "house center (-448, -444) should be cleared")
 	_check(VegetationBiomes._is_clear_of_highlands_structures(-615.0, -615.0, 0.0), "old barn spot (-615, -615) should no longer be cleared")
 	_check(VegetationBiomes._is_clear_of_highlands_structures(-700.0, -700.0, 0.0), "open highlands (-700, -700) should be clear")
-	for cl: Dictionary in Step10HiddenLocations.CLEARINGS:
-		var c := cl["pos"] as Vector2
-		_check(not VegetationBiomes.is_clear_of_step10(c.x, c.y, 0.0), "Step 10 clearing center %s should be cleared" % str(cl["name"]))
+	var sites := world.find_child("Step10_HiddenLocations", true, false)
+	var scatter := world.find_child("_Vegetation", true, false) as VegetationScatter
+	var discs := scatter.clearings
+	_check(discs.size() == Step10HiddenLocations.CLEARINGS.size(), "all site clearings resolved")
+	var trunks := PackedVector2Array()
+	for body: Node in get_tree().get_nodes_in_group(&"tree_trunks"):
+		if world.is_ancestor_of(body):
+			for shape: Node in body.get_children():
+				if shape is CollisionShape3D:
+					var point := (shape as CollisionShape3D).global_position
+					trunks.append(Vector2(point.x, point.z))
+	_check(not trunks.is_empty() and not scatter.records.is_empty(), "placed vegetation present")
+	for cl: Dictionary in discs:
+		var site := sites.get_node(str(cl["name"])) as Node3D
+		var actual := Vector2(site.global_position.x, site.global_position.z)
+		var radius_sq := pow(float(cl["r"]), 2)
+		var hits := 0
+		for trunk: Vector2 in trunks:
+			if actual.distance_squared_to(trunk) < radius_sq:
+				print("TRUNK ", trunk)
+				hits += 1
+		for record: Dictionary in scatter.records:
+			var p := (record["tf"] as Transform3D).origin
+			if actual.distance_squared_to(Vector2(p.x, p.z)) < radius_sq:
+				hits += 1
+		print("SITE %s actual=%s conflicts=%d" % [cl["name"], actual, hits])
+		_check(actual.is_equal_approx(cl["pos"]) and hits == 0, "%s has a clear final site" % cl["name"])
 	_check(VegetationBiomes.is_clear_of_step10(0.0, 0.0, 0.0), "downtown origin should not be inside Step 10 clearing")
 
 	# Check 4: HighlandsWoodenBridge continuous walkable/drivable crossing profile (no hole, no step > 0.26 m).

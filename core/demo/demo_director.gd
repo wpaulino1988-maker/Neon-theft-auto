@@ -290,6 +290,7 @@ func _build_ui() -> void:
 	panel.offset_top = 16.0
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.theme = load("res://core/ui/theme/base_theme.tres") as Theme # the HUD's own look
+	panel.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.CYAN))
 	_layer.add_child(panel)
 	_goals_label = Label.new()
 	_goals_label.add_theme_font_size_override(&"font_size", 19)
@@ -304,6 +305,7 @@ func _build_ui() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.visible = false
 	_card.theme = panel.theme
+	_card.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.NEON))
 	_layer.add_child(_card)
 	var rows := VBoxContainer.new()
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER

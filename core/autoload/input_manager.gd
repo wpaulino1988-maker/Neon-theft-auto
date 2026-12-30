@@ -7,6 +7,9 @@ signal changed
 const SAVE_PATH := "user://controls.json"
 const PREFIX := "g_"
 const ALL_DEVICES := -1
+const TRIGGER_BINDINGS_VERSION := "_trigger_bindings_v1"
+const PAD_CONTEXT_GAMEPLAY := "gameplay"
+const SAVE_VERSION := 1
 
 var group_order: Array[String] = ["General", "On Foot", "Driving", "Flight"]
 var actions: Array[Dictionary] = []
@@ -46,8 +49,8 @@ func _register_core_actions() -> void:
 		{"name": "sprint", "label": "Sprint / Boost", "key": KEY_SHIFT, "mouse": 0, "pad": JOY_BUTTON_LEFT_STICK},
 		{"name": "jump", "label": "Jump / Climb / Swim Up", "key": KEY_SPACE, "mouse": 0, "pad": JOY_BUTTON_A},
 		{"name": "crouch", "label": "Crouch / Swim Down", "key": KEY_CTRL, "mouse": 0, "pad": JOY_BUTTON_B},
-		{"name": "fire", "label": "Primary Action / Fire", "key": 0, "mouse": MOUSE_BUTTON_LEFT, "pad": -1},
-		{"name": "aim", "label": "Aim / Alt Action", "key": 0, "mouse": MOUSE_BUTTON_RIGHT, "pad": -1},
+		{"name": "fire", "label": "Primary Action / Fire", "key": 0, "mouse": MOUSE_BUTTON_LEFT, "pad_axis": JOY_AXIS_TRIGGER_RIGHT},
+		{"name": "aim", "label": "Aim / Alt Action", "key": 0, "mouse": MOUSE_BUTTON_RIGHT, "pad_axis": JOY_AXIS_TRIGGER_LEFT},
 		{"name": "melee", "label": "Melee Strike", "key": KEY_C, "mouse": 0, "pad": JOY_BUTTON_RIGHT_STICK},
 		{"name": "weapon_next", "label": "Next Weapon", "key": KEY_Q, "mouse": 0, "pad": JOY_BUTTON_RIGHT_SHOULDER},
 		{"name": "weapon_prev", "label": "Previous Weapon", "key": KEY_Z, "mouse": 0, "pad": JOY_BUTTON_LEFT_SHOULDER},
@@ -129,9 +132,15 @@ func _input(event: InputEvent) -> void:
 	note_event(event)
 
 func note_event(event: InputEvent) -> void:
-	if event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and (event as InputEventMouseMotion).relative.length_squared() > 2.0):
+	if event is InputEventKey or event is InputEventMouseButton:
+		if event.is_pressed() and not event.is_echo():
+			_last_device = "kb"
+	elif event is InputEventMouseMotion and event.relative.length_squared() > 2.0:
 		_last_device = "kb"
-	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.25):
+	elif event is InputEventJoypadButton:
+		if event.pressed:
+			_last_device = "pad"
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.25:
 		_last_device = "pad"
 
 func preferred_device() -> String:
@@ -141,6 +150,12 @@ func preferred_device() -> String:
 
 func prompt_badge(action_name: String) -> String:
 	return "[%s]" % binding_text(action_name, preferred_device())
+
+func pad_event_is_shared(action_name: String, other_action: String, event: InputEvent) -> bool:
+	if not event is InputEventJoypadButton:
+		return false
+	return event.is_action(action_id(action_name)) and event.is_action(action_id(other_action))
+
 
 func binding_text(action_name: String, device: String) -> String:
 	var id := action_id(action_name)
@@ -154,6 +169,12 @@ func binding_text(action_name: String, device: String) -> String:
 				return _mouse_label(ev.button_index)
 		elif device == "pad" and ev is InputEventJoypadButton:
 			return _pad_label(ev.button_index)
+		elif device == "pad" and ev is InputEventJoypadMotion:
+			var ps := Gamepad.active_glyph_style() == "playstation"
+			if ev.axis == JOY_AXIS_TRIGGER_LEFT:
+				return "L2" if ps else "LT"
+			if ev.axis == JOY_AXIS_TRIGGER_RIGHT:
+				return "R2" if ps else "RT"
 	return "—"
 
 static func _key_label(kc: int) -> String:
@@ -182,6 +203,13 @@ static func _mouse_label(idx: int) -> String:
 		MOUSE_BUTTON_WHEEL_DOWN: return "WHEEL DOWN"
 		_: return "MOUSE %d" % idx
 
+static func _playstation_back_label(pad_name: String) -> String:
+	var model := pad_name.to_lower()
+	if "dualsense" in model or "ps5" in model or "playstation 5" in model:
+		return "CREATE"
+	return "SHARE"
+
+
 func _pad_label(idx: int) -> String:
 	var ps := Gamepad.active_glyph_style() == "playstation"
 	match idx:
@@ -193,17 +221,45 @@ func _pad_label(idx: int) -> String:
 		JOY_BUTTON_RIGHT_SHOULDER: return "R1" if ps else "RB"
 		JOY_BUTTON_LEFT_STICK: return "L3" if ps else "LS"
 		JOY_BUTTON_RIGHT_STICK: return "R3" if ps else "RS"
-		JOY_BUTTON_BACK: return "CREATE" if ps else "VIEW"
+		JOY_BUTTON_BACK: return _playstation_back_label(Gamepad.pad_name) if ps else "VIEW"
 		JOY_BUTTON_START: return "OPTIONS" if ps else "MENU"
+		JOY_BUTTON_TOUCHPAD: return "TOUCHPAD"
 		JOY_BUTTON_DPAD_UP: return "D-PAD ↑"
 		JOY_BUTTON_DPAD_DOWN: return "D-PAD ↓"
 		JOY_BUTTON_DPAD_LEFT: return "D-PAD ←"
 		JOY_BUTTON_DPAD_RIGHT: return "D-PAD →"
 		_: return "BTN %d" % idx
 
-func rebind(action_name: String, device: String, event: InputEvent) -> void:
-	if not _by_name.has(action_name):
-		return
+func accepts_trigger_rebind(action_name: String) -> bool:
+	return action_name == "aim" or action_name == "fire"
+
+func can_rebind(action_name: String, device: String, event: InputEvent) -> bool:
+	if not _by_name.has(action_name) or _event_device(event) != device:
+		return false
+	if event is InputEventJoypadMotion:
+		return accepts_trigger_rebind(action_name) and _is_trigger_axis(event.axis) and event.axis_value > 0.0
+	if not event is InputEventJoypadButton:
+		return true
+	# Options is owned by Pause and the guided Review gesture.
+	if event.button_index == JOY_BUTTON_START:
+		return false
+	var action: Dictionary = _by_name[action_name]
+	var reserved: Array = action.get("pad_reserved", [])
+	if reserved.has(event.button_index):
+		return false
+	var context: String = action.get("pad_context", PAD_CONTEXT_GAMEPLAY)
+	var additional_context: String = action.get("pad_additional_context", "")
+	for other in actions:
+		var other_context: String = other.get("pad_context", PAD_CONTEXT_GAMEPLAY)
+		var other_additional: String = other.get("pad_additional_context", "")
+		if (context == other_additional or additional_context == other_context) and event.is_action(action_id(other.name)):
+			return false
+	return true
+
+
+func rebind(action_name: String, device: String, event: InputEvent) -> bool:
+	if not can_rebind(action_name, device, event):
+		return false
 	var src_group: String = str(_by_name[action_name].group)
 	_clear_conflicts(device, event, action_name, src_group)
 	var id := action_id(action_name)
@@ -214,6 +270,7 @@ func rebind(action_name: String, device: String, event: InputEvent) -> void:
 	_sync_unprefixed_aliases()
 	save()
 	changed.emit()
+	return true
 
 func reset_defaults() -> void:
 	for a in actions:
@@ -238,10 +295,22 @@ func _add_default_events(id: StringName, a: Dictionary) -> void:
 		ej.button_index = int(a.pad) as JoyButton
 		_add_event(id, ej)
 
+	if a.has("pad_axis"):
+		_add_trigger_event(id, int(a.pad_axis))
+
+static func _is_trigger_axis(axis: int) -> bool:
+	return axis == JOY_AXIS_TRIGGER_LEFT or axis == JOY_AXIS_TRIGGER_RIGHT
+
+func _add_trigger_event(id: StringName, axis: int) -> void:
+	var trigger := InputEventJoypadMotion.new()
+	trigger.axis = axis as JoyAxis
+	trigger.axis_value = 1.0
+	_add_event(id, trigger)
+
 func _event_device(ev: InputEvent) -> String:
 	if ev is InputEventKey or ev is InputEventMouseButton:
 		return "kb"
-	if ev is InputEventJoypadButton:
+	if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
 		return "pad"
 	return ""
 
@@ -258,6 +327,12 @@ func _clear_conflicts(device: String, event: InputEvent, self_name: String, src_
 	for a in actions:
 		if a.name == self_name:
 			continue
+		if device == "pad":
+			var source: Dictionary = _by_name[self_name]
+			if source.get("pad_context", PAD_CONTEXT_GAMEPLAY) != a.get("pad_context", PAD_CONTEXT_GAMEPLAY):
+				continue
+			if source.get("pad_share", "") == a.name:
+				continue
 		var dst_ctx: String = EXCLUSIVE_CONTEXTS.get(a.group, "global")
 		if src_ctx != "global" and dst_ctx != "global" and src_ctx != dst_ctx:
 			continue
@@ -273,10 +348,12 @@ static func _same_input(a: InputEvent, b: InputEvent) -> bool:
 		return a.button_index == b.button_index
 	if a is InputEventJoypadButton and b is InputEventJoypadButton:
 		return a.button_index == b.button_index
+	if a is InputEventJoypadMotion and b is InputEventJoypadMotion:
+		return a.axis == b.axis
 	return false
 
 func save() -> void:
-	var out := {}
+	var out := {"_version": SAVE_VERSION, TRIGGER_BINDINGS_VERSION: true}
 	for a in actions:
 		var id := action_id(a.name)
 		var evs := []
@@ -287,6 +364,8 @@ func save() -> void:
 				evs.append({"t": "mouse", "v": ev.button_index})
 			elif ev is InputEventJoypadButton:
 				evs.append({"t": "pad", "v": ev.button_index})
+			elif ev is InputEventJoypadMotion:
+				evs.append({"t": "trigger", "v": ev.axis})
 		out[a.name] = evs
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
@@ -305,6 +384,7 @@ func load_bindings() -> void:
 	if not (parsed is Dictionary):
 		return
 	var d: Dictionary = parsed as Dictionary
+	var needs_pad_fallback: Array[Dictionary] = []
 	for a in actions:
 		if not d.has(a.name):
 			continue
@@ -314,6 +394,8 @@ func load_bindings() -> void:
 		var evs: Array = evs_raw as Array
 		var id := action_id(a.name)
 		InputMap.action_erase_events(id)
+		var has_pad := false
+		var had_pause_button := false
 		for e: Variant in evs:
 			if not (e is Dictionary):
 				continue
@@ -328,13 +410,86 @@ func load_bindings() -> void:
 					em.button_index = int(ed.get("v", 0)) as MouseButton
 					_add_event(id, em)
 				"pad":
+					var button := int(ed.get("v", 0)) as JoyButton
+					if button == JOY_BUTTON_START:
+						had_pause_button = true
+						continue
+					has_pad = true
 					var ej := InputEventJoypadButton.new()
-					ej.button_index = int(ed.get("v", 0)) as JoyButton
+					ej.button_index = button
 					if a.name == "horn" and ej.button_index == JOY_BUTTON_LEFT_STICK:
 						ej.button_index = JOY_BUTTON_RIGHT_STICK # old saves had horn on L3 with nitro
 					_add_event(id, ej)
+				"trigger":
+					var axis := int(ed.get("v", -1))
+					if accepts_trigger_rebind(a.name) and _is_trigger_axis(axis):
+						_add_trigger_event(id, axis)
+						has_pad = true
+		if had_pause_button and not has_pad:
+			needs_pad_fallback.append(a)
+		elif not d.has(TRIGGER_BINDINGS_VERSION) and a.has("pad_axis") and not has_pad:
+			_add_trigger_event(id, int(a.pad_axis))
+	if int(d.get("_version", 0)) < SAVE_VERSION:
+		_migrate_legacy_pad_defaults(d)
+	for action in needs_pad_fallback:
+		_restore_unclaimed_pad_default(action)
 	_sync_unprefixed_aliases()
 	changed.emit()
+
+func _restore_unclaimed_pad_default(action: Dictionary) -> void:
+	var fallback: InputEvent
+	var default_button := int(action.get("pad", -1))
+	var default_axis := int(action.get("pad_axis", -1))
+	if default_button >= 0:
+		var button := InputEventJoypadButton.new()
+		button.button_index = default_button as JoyButton
+		fallback = button
+	elif _is_trigger_axis(default_axis):
+		var trigger := InputEventJoypadMotion.new()
+		trigger.axis = default_axis as JoyAxis
+		trigger.axis_value = 1.0
+		fallback = trigger
+	if fallback == null or not can_rebind(action.name, "pad", fallback):
+		return
+	var context: String = action.get("pad_context", PAD_CONTEXT_GAMEPLAY)
+	for other in actions:
+		if other.name == action.name or other.get("pad_context", PAD_CONTEXT_GAMEPLAY) != context:
+			continue
+		if not fallback.is_action(action_id(other.name)):
+			continue
+		# Keep intentional default sharing, such as Interact and Handbrake on Square.
+		if default_button >= 0 and int(other.get("pad", -1)) == default_button:
+			continue
+		return
+	_add_event(action_id(action.name), fallback)
+
+func _migrate_legacy_pad_defaults(saved: Dictionary) -> void:
+	for a in actions:
+		if not a.get("legacy_pad_default", false):
+			continue
+		var id := action_id(a.name)
+		var events := InputMap.action_get_events(id)
+		# The old untouched state contained only the action's original keyboard key.
+		# Preserve old custom bindings, including fully unbound controls.
+		if saved.has(a.name) and (events.size() != 1 or not events[0] is InputEventKey
+				or (events[0] as InputEventKey).physical_keycode != a.key):
+			continue
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = int(a.pad) as JoyButton
+		pad.device = ALL_DEVICES
+		var available := true
+		var context: String = a.get("pad_context", PAD_CONTEXT_GAMEPLAY)
+		for other in actions:
+			if other.name == a.name or other.name == a.get("pad_share", ""):
+				continue
+			if context == other.get("pad_context", PAD_CONTEXT_GAMEPLAY) and pad.is_action(action_id(other.name)):
+				available = false
+				break
+		if not available and InputMap.action_has_event(id, pad):
+			InputMap.action_erase_event(id, pad)
+		elif available and not InputMap.action_has_event(id, pad):
+			_add_event(id, pad)
+
 
 func _sync_unprefixed_aliases() -> void:
 	# Mirror every g_<name> action onto its unprefixed name + friendly aliases

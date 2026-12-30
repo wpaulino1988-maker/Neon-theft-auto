@@ -40,6 +40,10 @@ const G := 9.81
 ## (demo play 2026-12-22: wind slid a parked helicopter 30 m in 7 s before takeoff).
 const SKID_GRIP := 14.0 # m/s per second of braking from the skids
 const LIFT_OFF_CLIMB := 0.05
+const WALL_CRASH_MPS := 25.0
+const VERTICAL_CRASH_MPS := 8.0
+
+var _splash := VehicleSplash.Crossing.new()
 
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
@@ -160,13 +164,25 @@ func repair_full() -> void:
 	VehicleSpawner.unscorch(_visual)
 
 func take_damage(amount: float) -> void:
+	_apply_damage(amount, 25.0)
+
+func _apply_damage(amount: float, ejection_damage: float) -> void:
 	if wrecked:
 		return
 	set_physics_process(true)
 	hp = maxf(0.0, hp - amount)
 	if hp <= 0.0:
 		wrecked = true
-		VehicleSpawner.eject_and_scorch(driver, _visual, 25.0)
+		VehicleSpawner.eject_and_scorch(driver, _visual, ejection_damage)
+
+func _crash() -> void:
+	if wrecked or driver == null:
+		return
+	var pilot := driver
+	# Only die_of should kill the pilot, even below ordinary ejection damage.
+	_apply_damage(hp + 1.0, 0.0 if pilot is PlayerController else 25.0)
+	if pilot is PlayerController:
+		(pilot as PlayerController).die_of("crash")
 
 func enter_seat(actor: Node3D) -> void:
 	if wrecked:
@@ -219,6 +235,7 @@ func _physics_process(delta: float) -> void:
 
 	# Water (Task 1.10): the rotors stop, it settles under, and the player gets out.
 	var wd := VehicleWater.depth(self)
+	_splash.sample(self, wd, velocity, delta)
 	if is_finite(wd) and wd > 0.4:
 		_water_t += delta
 		_rotor_speed = lerpf(_rotor_speed, 0.0, 3.0 * delta)
@@ -295,7 +312,15 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 
 	_visual.rotation.x = tilt.x
 	_visual.rotation.z = tilt.y + yaw_in * 0.12
+	var before := velocity
 	move_and_slide()
+	# Only piloted flight reaches this slide. Speed along the surface is a graze.
+	for i in get_slide_collision_count():
+		var normal := get_slide_collision(i).get_normal()
+		var limit := VERTICAL_CRASH_MPS if absf(normal.y) > 0.7 else WALL_CRASH_MPS
+		if -before.dot(normal) > limit:
+			_crash()
+			return
 
 
 ## One step of tilt flying: the body leans toward the stick (or, let go, a little against the

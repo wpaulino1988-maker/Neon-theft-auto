@@ -164,6 +164,7 @@ static func build_world(world: Node3D, ground: Callable) -> Node3D:
 					# Place up to 2 pedestrian-crossing warning signs on opposite approaches,
 					# plus 1 Palm Ave street blade near central intersections.
 					var ped_placed := 0
+					var preview_downtown: bool = WorldRegistry.Waterfront.active and WorldRegistry.district_info_at(node.position).get("id") == "downtown"
 					for eid_str: String in node.connected_edge_ids:
 						if sign_count >= MAX_SIGNS_TOTAL:
 							break
@@ -193,19 +194,19 @@ static func build_world(world: Node3D, ground: Callable) -> Node3D:
 							if decal_count < MAX_MARKING_DECALS and edge.length_m >= setback + 10.5:
 								var lane_off := half_w * 0.5 if not edge.one_way else 0.0
 								var a_xz := node.position + out_dir * (setback + TURN_ARROW_BACK_M) + right_v * lane_off
-								var ay := _nearest_centerline_y(edge.centerline, a_xz) + DECAL_Y_BIAS
 								var a_yaw := atan2(-in_dir.x, -in_dir.z)
 								var a_scale := Vector3(minf(2.2, edge.lane_width * 0.65), 1.0, 3.6)
-								_append_bucket(decal_buckets, "turn_arrow", Transform3D(Basis(Vector3.UP, a_yaw).scaled(a_scale), Vector3(a_xz.x, ay, a_xz.z)))
+								var marking: Transform3D = _marking_transform(edge.centerline, a_xz, a_yaw, a_scale, preview_downtown)
+								_append_bucket(decal_buckets, "turn_arrow", marking)
 								decal_count += 1
 
 							# Crosswalk bars decal at non-downtown 4-way intersections (Downtown already has shader zebra bars).
 							if not is_downtown_cw and decal_count < MAX_MARKING_DECALS and edge.length_m >= setback + 4.0:
 								var cw_xz := node.position + out_dir * maxf(2.0, setback - 1.1)
-								var cwy := _nearest_centerline_y(edge.centerline, cw_xz) + DECAL_Y_BIAS
 								var cw_yaw := atan2(-in_dir.x, -in_dir.z)
 								var cw_scale := Vector3(edge.total_width - 0.8, 1.0, 2.35)
-								_append_bucket(decal_buckets, "crosswalk_bars", Transform3D(Basis(Vector3.UP, cw_yaw).scaled(cw_scale), Vector3(cw_xz.x, cwy, cw_xz.z)))
+								var marking: Transform3D = _marking_transform(edge.centerline, cw_xz, cw_yaw, cw_scale, preview_downtown)
+								_append_bucket(decal_buckets, "crosswalk_bars", marking)
 								decal_count += 1
 
 					# Central street-name blade sign (Medium+ only).
@@ -340,7 +341,7 @@ static func dress_chunk(chunk: DistrictChunk3D, exclusions: Array[Vector3] = [])
 	var candidates := _chunk_service_candidates(chunk.district_id)
 	var chosen := Vector3.INF
 	for cand: Vector3 in candidates:
-		var ty := chunk._sample_local_terrain_y(cand.x, cand.z)
+		var ty := chunk.sample_local_terrain_y(cand.x, cand.z)
 		var p := Vector3(cand.x, ty, cand.z)
 		if not chunk._is_on_dry_land(p, 0.75):
 			continue
@@ -601,6 +602,22 @@ static func _chunk_service_candidates(district_id: String) -> Array[Vector3]:
 			return [Vector3(-34.0, 0.0, 24.0), Vector3(34.0, 0.0, -24.0)]
 		_:
 			return []
+
+
+static func _marking_transform(centerline: PackedVector3Array, at: Vector3, yaw: float, dimensions: Vector3, preview_downtown: bool) -> Transform3D:
+	var rotation := Basis(Vector3.UP, yaw)
+	if not preview_downtown:
+		at.y = _nearest_centerline_y(centerline, at) + DECAL_Y_BIAS
+		return Transform3D(rotation.scaled(dimensions), at)
+	var basis: Basis = rotation * Basis.from_scale(dimensions)
+	var half_length: Vector3 = basis.z * 0.5
+	var start_y: float = _nearest_centerline_y(centerline, at - half_length)
+	var end_y: float = _nearest_centerline_y(centerline, at + half_length)
+	# Preserve the footprint in XZ and put both ends of the unit plane above the road.
+	basis.z.y = end_y - start_y
+	basis.y = basis.z.cross(basis.x).normalized()
+	at.y = (start_y + end_y) * 0.5 + DECAL_Y_BIAS
+	return Transform3D(basis, at)
 
 
 static func _append_bucket(buckets: Dictionary, key: String, xf: Transform3D) -> void:

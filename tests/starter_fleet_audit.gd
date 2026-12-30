@@ -89,6 +89,7 @@ func _ready() -> void:
 	for _i in 150: # boats settle on the water
 		await get_tree().physics_frame
 	_space = get_world_3d().direct_space_state
+	_test_hangar_travel()
 	var player := GameSession.player as PlayerController
 	var fleet: Array[Node3D] = []
 	for v in WorldRegistry.active_vehicles:
@@ -202,5 +203,117 @@ func _ready() -> void:
 		else:
 			_check(d < 2.0, "getting out of the %s lands on open ground (drop %.2f m at %s)" % [name_s, d, str(player.global_position.snapped(Vector3.ONE * 0.1))])
 
+	GameSession.started = true
+	GameSession.set_active_pawn(player)
+	await _test_plane_calls(player)
+	GameSession.started = prev_started
 	print("PASS starter_fleet_audit: %d checks" % _checks if _failures == 0 else "FAIL starter_fleet_audit: %d of %d" % [_failures, _checks])
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _test_plane_calls(player: PlayerController) -> void:
+	# A flat isolated apron above the world, independent of parked airport traffic.
+	var apron := StaticBody3D.new()
+	apron.collision_layer = PhysicsLayers.STATIC
+	var floor_shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(150, 1, 150)
+	floor_shape.shape = box
+	apron.add_child(floor_shape)
+	add_child(apron)
+	apron.global_position = Vector3(0, 199.5, 0)
+	var menu := SandboxQuickMenu.new()
+	add_child(menu)
+	var container := Node3D.new()
+	add_child(container)
+	menu.vehicle_container = container
+	for key: String in ["plane", "airliner_787", "global_6000_jet", "prop_plane", "supermarine_spitfire", "merc_hovercar"]:
+		player.global_position = Vector3(0, 200.1, 0)
+		player.velocity = Vector3.ZERO
+		await get_tree().physics_frame
+		menu.toggle(true)
+		menu._spawn_vehicle_near_player(key)
+		var plane := container.get_child(0) as PlaneVehicle if container.get_child_count() else null
+		_check(plane != null, "%s spawns on clear apron" % key)
+		if plane == null:
+			continue
+		var start := plane.global_position
+		for tick in 12:
+			await get_tree().physics_frame
+		_check(absf(plane.global_position.y - 200.0) < 0.2 and start.distance_to(plane.global_position) < 0.6, "%s settles on this apron" % key)
+		var side := plane.global_basis.x
+		var edge := plane.global_position + side * (plane._size_m.x * 0.5 + 0.6)
+		_check(PlayerController.nearest_vehicle(edge) == plane, "%s boards from outside collision" % key)
+		_check(PlayerController.nearest_vehicle(edge + side * 4.0) != plane, "%s has limited reach" % key)
+		var closer := Node3D.new()
+		add_child(closer)
+		closer.global_position = edge + side
+		WorldRegistry.register_vehicle(closer)
+		_check(PlayerController.nearest_vehicle(edge) == closer, "%s leaves closer vehicle selectable" % key)
+		WorldRegistry.unregister_vehicle(closer)
+		closer.queue_free()
+		player.global_position = edge
+		if PlayerController.nearest_vehicle(edge) == plane:
+			player.enter_vehicle(plane)
+			_check(plane.driver == player and GameSession.active_pawn == plane, "%s transfers controls" % key)
+			player.exit_current_vehicle()
+			_check(GameSession.active_pawn == player and plane.driver == null, "%s releases controls on exit" % key)
+		plane.queue_free()
+		await get_tree().physics_frame
+	# A low ceiling leaves all ground samples valid but blocks the airframe.
+	var ceiling := apron.duplicate() as StaticBody3D
+	add_child(ceiling)
+	ceiling.global_position = Vector3(0, 203.5, 0)
+	player.global_position = Vector3(0, 200.1, 0)
+	await get_tree().physics_frame
+	menu.toggle(true)
+	menu._spawn_vehicle_near_player("plane")
+	_check(container.get_child_count() == 0, "aircraft cannot spawn through a ceiling")
+	ceiling.queue_free()
+	apron.queue_free()
+	await get_tree().physics_frame
+	player.global_position = Vector3(0, 200.1, 0)
+	menu.toggle(true)
+	menu._spawn_vehicle_near_player("plane")
+	_check(container.get_child_count() == 0, "no plane left over unsupported ground")
+	menu.queue_free()
+	container.queue_free()
+
+
+## Use the actual registered landmark and its menu button in the loaded island.
+func _test_hangar_travel() -> void:
+	var marker: Dictionary = {}
+	for poi: Dictionary in WorldRegistry.pois:
+		if str(poi.get("id", "")) == "hero_airport_hangar":
+			marker = poi
+			break
+	_check(not marker.is_empty(), "the hangar is registered for travel")
+	var pawn := GameSession.active_pawn
+	_check(pawn != null, "a pawn is available for hangar travel")
+	if marker.is_empty() or pawn == null:
+		return
+	var saved_position := pawn.global_position
+	var menu := SandboxQuickMenu.new()
+	add_child(menu)
+	menu.toggle(true)
+	var found := false
+	for node in menu._poi_box.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button.text != str(marker.get("name", "")):
+			continue
+		found = true
+		button.pressed.emit()
+		var dest := pawn.global_position
+		var terrain_y := WorldRegistry.get_terrain_height(dest.x, dest.z)
+		_check(Vector2(dest.x, dest.z).distance_to(Vector2(-545.0, 435.0)) < 0.5,
+				"hangar travel reaches the apron (%s)" % str(dest))
+		_check(absf(dest.y - terrain_y) < 1.5, "hangar travel lands near terrain height")
+		var headroom := PhysicsRayQueryParameters3D.create(dest + Vector3.UP * 0.4,
+				dest + Vector3.UP * 18.0, PhysicsLayers.STATIC)
+		_check(_space.intersect_ray(headroom).is_empty(), "hangar travel has open sky above the pawn")
+		break
+	_check(found, "the hangar has a travel button")
+	pawn.global_position = saved_position
+	if menu.is_open:
+		menu.toggle(false)
+	menu.queue_free()

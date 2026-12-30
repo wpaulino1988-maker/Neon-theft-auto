@@ -78,6 +78,7 @@ var _lean_base := Basis.IDENTITY
 var _lean_base_set := false
 var _lean_prev_vel := Vector3.ZERO
 var _lean_lat_g := 0.0 # sideways grip multiplier of this car's handling class (Task 1.1)
+var _handling_class := ""
 var _brake_mult := 1.0
 var _boost_mult := 1.45
 var _underglow_light: OmniLight3D = null
@@ -89,6 +90,7 @@ var _hit_spin := Vector3.ZERO
 var _handbrake: bool = false
 var _handbrake_bias_comp := 1.0
 var _boost_active: bool = false
+var energy_fraction := 1.0
 var _nitro_fuel: float = 1.0
 var _nitro_exhaust_light: OmniLight3D = null
 var _brake_light_mat: StandardMaterial3D = null
@@ -115,6 +117,8 @@ var _nitro_unlocked: bool = false
 var _ground_recover_cd: float = 0.0
 var _ground_check_accum: float = 0.0
 
+var _splash := VehicleSplash.Crossing.new()
+
 func _ready() -> void:
 	collision_layer = PhysicsLayers.VEHICLE
 	collision_mask = PhysicsLayers.VEHICLE_MASK
@@ -128,6 +132,19 @@ func _ready() -> void:
 	linear_damp = 0.0
 	_configure_gevp_defaults()
 	_build_chassis_and_wheels()
+	# Heavy tires need enough rotational inertia to keep tread speed near road speed.
+	if model_id == "town_bus":
+		front_wheel_mass = 105.0
+		rear_wheel_mass = 170.0
+	elif model_id == "gmc_motorhome":
+		front_wheel_mass = 40.0
+		rear_wheel_mass = 120.0
+	# Configure load transfer after catalog resolution and before GEVP builds the springs.
+	var suspension_class := CarSpecAndModHelper.class_of(model_id, _catalog_cat, style)
+	var suspension: Vector2 = CarSpecAndModHelper.CLASS_SUSPENSION[suspension_class]
+	center_of_gravity_height_offset += suspension.x
+	front_arb_ratio -= suspension.y
+	rear_arb_ratio -= suspension.y
 	_build_brake_lights()
 	_attach_npc_hit_sensor()
 	_base_power = engine_power
@@ -162,7 +179,7 @@ func _configure_gevp_defaults() -> void:
 	max_steering_angle = deg_to_rad(36.0)
 	steering_speed = 6.2
 	countersteer_speed = 13.5
-	steering_speed_decay = 0.12
+	steering_speed_decay = 0.10
 	countersteer_assist = 0.72
 	enable_stability = true
 	stability_yaw_strength = 5.0
@@ -194,63 +211,10 @@ func _configure_gevp_defaults() -> void:
 		torque_curve = c
 
 func _build_brake_lights() -> void:
-	if model_id != "" and VehicleVisuals.has_vehicle(model_id):
-		return
-	_brake_light_mat = StandardMaterial3D.new()
-	_brake_light_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_brake_light_mat.albedo_color = Color(0.55, 0.04, 0.04)
-	_brake_light_mat.emission_enabled = true
-	_brake_light_mat.emission = Color(1.0, 0.08, 0.05)
-	_brake_light_mat.emission_energy_multiplier = 0.0
-	var strip := BoxMesh.new()
-	strip.size = Vector3(0.38, 0.12, 0.05)
-	var z_pos := _size_m.z * 0.5 + 0.02
-	var y_pos := clampf(_size_m.y * 0.55, 0.52, 0.95)
-	var x_off := clampf(_size_m.x * 0.34, 0.52, 0.88)
-	for side: float in [-1.0, 1.0]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = strip
-		mi.material_override = _brake_light_mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = Vector3(side * x_off, y_pos, z_pos)
-		add_child(mi)
-	_headlight_mat = StandardMaterial3D.new()
-	_headlight_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_headlight_mat.albedo_color = Color(0.84, 0.88, 0.94)
-	_headlight_mat.emission_enabled = true
-	_headlight_mat.emission = Color(1.0, 0.96, 0.88)
-	_headlight_mat.emission_energy_multiplier = 0.0
-	var front_z: float = -(_size_m.z * 0.5 + 0.02)
-	for side: float in [-1.0, 1.0]:
-		var hl := MeshInstance3D.new()
-		hl.name = "PlayerHeadlight"
-		hl.mesh = strip
-		hl.material_override = _headlight_mat
-		hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		hl.position = Vector3(side * x_off, y_pos, front_z)
-		add_child(hl)
+	CarLightingAndRecovery.build_brake_lights(self)
 
-## The headlight beam is built the first time the player's headlights come on, for cars
-## with a real model too (their own lamps stay as modelled), so parked and traffic cars
-## carry no hidden light.
 func _ensure_headlight_spot() -> void:
-	if _headlight_spot != null:
-		return
-	var y_pos := clampf(_size_m.y * 0.55, 0.52, 0.95)
-	var front_z: float = -(_size_m.z * 0.5 + 0.02)
-	_headlight_spot = SpotLight3D.new()
-	_headlight_spot.name = "PlayerHeadlightSpot"
-	_headlight_spot.position = Vector3(0.0, y_pos + HEADLIGHT_RAISE_M, front_z - 0.10)
-	_headlight_spot.rotation = Vector3(-0.12, 0.0, 0.0)
-	_headlight_spot.light_color = Color(1.0, 0.95, 0.86)
-	_headlight_spot.light_energy = HEADLIGHT_ENERGY
-	_headlight_spot.light_volumetric_fog_energy = 0.15 # the same glow in fog as before
-	_headlight_spot.spot_range = 50.0
-	_headlight_spot.spot_angle = 34.0
-	_headlight_spot.spot_attenuation = 0.9
-	_headlight_spot.shadow_enabled = false
-	_headlight_spot.visible = false
-	add_child(_headlight_spot)
+	CarLightingAndRecovery.ensure_headlight_spot(self)
 
 func calculate_brake_force() -> void:
 	super.calculate_brake_force()
@@ -259,7 +223,7 @@ func calculate_brake_force() -> void:
 	if _class_grip_applied and _class_grip > 0.0:
 		max_brake_force /= _class_grip
 		max_handbrake_force /= _class_grip
-	max_brake_force *= CarSpecAndModHelper.class_brake(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
+	max_brake_force *= 1.08 * CarSpecAndModHelper.class_brake(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
 	max_handbrake_force *= _handbrake_bias_comp * float(_drift.get("handbrake_mult", 1.0))
 
 func _ensure_handling_config() -> void:
@@ -290,6 +254,8 @@ func _update_wetness(delta: float) -> void:
 	var wet_grip := float(handling_config.call("get_wet_grip_scale", _cached_wetness)) if handling_config != null else 1.0
 	if _class_grip < 0.0:
 		_class_grip = CarSpecAndModHelper.class_lateral_grip(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
+		if CarSpecAndModHelper.STREET_TUNE.has(model_id):
+			_class_grip *= 1.10
 	# The class scales sideways grip only; the along-tyre ratio is divided by the same
 	# factor so launch and braking grip stay as calibrated.
 	var lat_mult := float(_drift.get("lat_mult", 1.0))
@@ -339,6 +305,15 @@ func _build_chassis_and_wheels() -> void:
 		var sz: Array = entry.get("godot_size_m", [2.05, 1.15, 4.35])
 		_size_m = Vector3(float(sz[0]), float(sz[1]), float(sz[2]))
 		_apply_catalog_physics(entry)
+		if model_id == "lime_and_punishment":
+			# Keep the stock ride height. The arches allow 200 mm of bump travel.
+			front_spring_length = 0.38
+			rear_spring_length = 0.38
+			max_steering_angle = deg_to_rad(29.5) # Keep inside lock under 35 degrees after Ackermann.
+		elif model_id == "rattle_cage":
+			front_spring_length = 0.16
+			rear_spring_length = 0.16
+			max_steering_angle = deg_to_rad(29.5)
 		wears_light = wears_light and TrafficCarLibrary.may_drive(model_id)
 		if VehicleVisuals.attach_gevp_body_and_wheels(self, model_id, wheel_pack_glb, wears_light, paint_hex):
 			_visual = get_node_or_null("BodyVisual")
@@ -349,50 +324,16 @@ func _build_chassis_and_wheels() -> void:
 			var glb_col := CollisionShape3D.new()
 			var glb_box := BoxShape3D.new()
 			var chassis_bottom_y := maxf(0.18, minf(front_tire_radius, rear_tire_radius) * 0.55)
+			if model_id == "lime_and_punishment":
+				# Lowest fixed hardware on the imported frame measures 346 mm.
+				chassis_bottom_y = 0.34
 			glb_box.size = Vector3(_size_m.x * 0.94, maxf(0.55, _size_m.y - chassis_bottom_y), _size_m.z * 0.96)
 			glb_col.shape = glb_box
 			glb_col.position = Vector3(0.0, glb_box.size.y * 0.5 + chassis_bottom_y, 0.0)
 			add_child(glb_col)
 			return
 
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(2.0, 0.95, 4.3)
-	col.shape = box
-	col.position = Vector3(0.0, 0.72, 0.0)
-	add_child(col)
-
-	_visual = CarMesh.build(paint_hex, style)
-	_visual.rotation.y = PI
-	add_child(_visual)
-
-	front_tire_radius = 0.38
-	rear_tire_radius = 0.38
-	var specs := [
-		["FL", Vector3(-0.94, 0.38 + front_spring_length * (1.0 - front_resting_ratio), -1.42)],
-		["FR", Vector3(0.94, 0.38 + front_spring_length * (1.0 - front_resting_ratio), -1.42)],
-		["RL", Vector3(-0.94, 0.38 + rear_spring_length * (1.0 - rear_resting_ratio), 1.42)],
-		["RR", Vector3(0.94, 0.38 + rear_spring_length * (1.0 - rear_resting_ratio), 1.42)],
-	]
-	for sp: Array in specs:
-		var w := GevpWheel.new()
-		w.name = str(sp[0])
-		w.position = sp[1] as Vector3
-		w.collision_mask = PhysicsLayers.WORLD_SOLID
-		w.collide_with_areas = false
-		w.enabled = true
-		w.add_exception(self)
-		var hub := Node3D.new()
-		hub.name = "WheelHub"
-		w.add_child(hub)
-		w.wheel_node = hub
-		add_child(w)
-		match str(sp[0]):
-			"FL": front_left_wheel = w
-			"FR": front_right_wheel = w
-			"RL": rear_left_wheel = w
-			"RR": rear_right_wheel = w
-	_apply_wheel_ray_lift()
+	CarLightingAndRecovery.build_fallback_chassis_and_wheels(self)
 
 func _apply_wheel_ray_lift() -> void:
 	var corners: Array[GevpWheel] = [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
@@ -412,7 +353,13 @@ func _can_auto_sleep() -> bool:
 
 func _apply_catalog_physics(entry: Dictionary) -> void:
 	_catalog_cat = str(entry.get("category", "car"))
+	_handling_class = ""
 	CarSpecAndModHelper.apply_catalog_physics(self, entry)
+
+func _get_handling_class() -> String:
+	if _handling_class.is_empty():
+		_handling_class = CarSpecAndModHelper.class_of(model_id, _catalog_cat, style)
+	return _handling_class
 
 func _apply_real_specs() -> void:
 	CarSpecAndModHelper.apply_real_specs(self)
@@ -582,14 +529,55 @@ func get_telemetry() -> Dictionary:
 		"fpv_offset": Vector3(0.0, maxf(1.25, _size_m.y * 0.92), -0.25),
 	}
 
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	super._integrate_forces(state)
+	# A fully compressed wheel can deliver its whole bump-stop impulse before
+	# the next physics tick. Apply the existing kerb limit during integration
+	# too, without clipping a landing, an airborne car or a ramp departure.
+	var velocity := state.linear_velocity
+	if _prev_vy < 0.0 or velocity.y <= _prev_vy + CarImpactResponse.MAX_VY_GAIN_PER_TICK:
+		return
+	var bottomed := false
+	for wheel in wheel_array:
+		if wheel.last_collider == null:
+			continue
+		if wheel.last_collision_normal.y < 0.9999:
+			return
+		if wheel.spring_current_length <= 0.0 and wheel.spring_force > 0.0:
+			bottomed = true
+	if bottomed:
+		velocity.y = CarImpactResponse.limit_vertical_kick(_prev_vy, velocity.y, true)
+		state.linear_velocity = velocity
+
+
+## Lime's big turbo builds pressure under load, then comes on hard.
+const LIME_TURBO_GAIN := 3.6
+var _turbo_spool := 0.0
+
+
+## Countersteer at parking speed. Centre the rear axle before fast turns.
+func _lime_rear_steer(speed_mps: float) -> void:
+	rear_steering_ratio = -0.24 * (1.0 - smoothstep(20.0, 50.0, speed_mps * 3.6))
+	rear_left_wheel.steering_ratio = rear_steering_ratio
+	rear_right_wheel.steering_ratio = rear_steering_ratio
+
+
+func get_torque_at_rpm(lookup_rpm: float) -> float:
+	var peak := super.get_torque_at_rpm(lookup_rpm)
+	if model_id != "lime_and_punishment":
+		return peak
+	var boost := smoothstep(0.70, 1.0, _turbo_spool)
+	return peak * lerpf(1.0 / LIME_TURBO_GAIN, 1.0, boost)
+
+
 func _physics_process(delta: float) -> void:
 	if _resting:
 		if sleeping and driver == null:
 			return
 		ParkedLightCar.wake(self)
 	if GameSession.paused or not GameSession.started:
-		_forget_last_speed() # bodies keep moving while a menu is open: what they lose is no crash
-		return
+		ParkedLightCar.hold_paused(self); _forget_last_speed(); return
+	ParkedLightCar.release_paused(self)
 	var hv := CarImpactResponse.limit_squeeze_kick(self, _prev_hv, _size_m)
 	if hv.x != linear_velocity.x or hv.z != linear_velocity.z:
 		linear_velocity = Vector3(hv.x, linear_velocity.y, hv.z)
@@ -614,13 +602,20 @@ func _physics_process(delta: float) -> void:
 	_update_water(delta)
 
 	var parked := (driver == null or wrecked or controls_locked)
+	if model_id == "lime_and_punishment":
+		_lime_rear_steer(linear_velocity.length())
+		if parked or current_gear < 0:
+			_turbo_spool = 0.0
+		else:
+			var load_factor := smoothstep(0.25, 0.95, throttle_input)
+			var target := load_factor * smoothstep(1100.0, 2400.0, motor_rpm)
+			_turbo_spool = move_toward(_turbo_spool, target, delta * (0.8 if target > _turbo_spool else 3.0))
 	if burnout != null and (parked or burnout.left_alone()):
 		burnout.stop()
 		burnout = null
 	if parked:
-		if sleeping:
+		if sleeping and ParkedLightCar.try_rest(self):
 			_set_npc_sensor_active(false)
-			ParkedLightCar.rest(self)
 			return
 		_set_npc_sensor_active(true)
 		throttle_input = 0.0
@@ -659,7 +654,8 @@ func _physics_process(delta: float) -> void:
 	# Nitrous boost forward thrust along -Z
 	if _boost_active and not parked and get_wheel_contact_count() >= 2:
 		var fwd_dir := -global_transform.basis.z
-		if linear_velocity.length() < max_speed_mps * _boost_mult:
+		var max_boost_v := max_speed_mps * _boost_mult
+		if linear_velocity.length_squared() < max_boost_v * max_boost_v:
 			apply_central_force(fwd_dir * mass * 16.0)
 
 	# Put settled parked cars to sleep to save CPU (never freeze a bottomed-out car)
@@ -677,117 +673,19 @@ func _physics_process(delta: float) -> void:
 	else:
 		_park_settle_t = 0.0
 
-## Water (Task 1.10): shallow water slows the car; past its wading depth the engine cuts out,
-## trapped air holds it up nose-down for a couple of seconds, it sinks, and the player gets out.
 func _update_water(delta: float) -> void:
-	var d := VehicleWater.depth(self)
-	water_depth_m = d
-	# Once flooded it stays flooded while it is in the water (it bobs at the surface first).
-	if not is_finite(d) or (d <= 0.02 and _water_t == 0.0) or d < -0.5:
-		_water_t = 0.0
-		_wade_over_t = 0.0
-		engine_drowned = false
-		return
-	var wade := VehicleWater.wade_for_class(CarSpecAndModHelper.class_of(model_id, _catalog_cat, style))
-	if _water_t == 0.0 and d <= wade:
-		_wade_over_t = 0.0
-		apply_central_force(VehicleWater.wade_drag(linear_velocity, d / wade) * mass)
-		return
-	# Deeper than it can wade: the water holds and slows it from the first moment. The engine
-	# cuts out once it stays this deep (a splash in shallow water dips it only for a moment).
-	if _water_t == 0.0:
-		_wade_over_t += delta
-		if _wade_over_t >= VehicleWater.FLOOD_CONFIRM_S:
-			_water_t = delta
-	else:
-		_water_t += delta
-	engine_drowned = _water_t > 0.0
-	var lift := VehicleWater.float_lift(_wade_over_t + _water_t, d)
-	if lift > 0.0:
-		# The engine end goes down first: the air keeps the cabin and boot up (the rear is +Z).
-		apply_force(Vector3.UP * mass * 9.81 * lift, global_basis.z * _size_m.z * VehicleWater.FLOAT_REAR_SHIFT)
-	apply_central_force(VehicleWater.water_drag(linear_velocity) * mass)
-	apply_torque(-angular_velocity * mass * VehicleWater.WATER_SPIN_DAMP)
-	if _water_t >= VehicleWater.BAIL_AFTER_S and driver is PlayerController:
-		(driver as PlayerController).bail_out_into_water(self)
+	CarLightingAndRecovery.update_water(self, delta)
 
 ## Air time, the small levelling help in the air, and what a landing does (Part 4b).
 func _update_air(delta: float, grounded: bool) -> void:
-	if _loose_rear_t > 0.0:
-		_loose_rear_t = maxf(0.0, _loose_rear_t - delta)
-		if absf(rad_to_deg(CarJumpDynamics.slide_angle(global_basis, linear_velocity))) < CarJumpDynamics.LOOSE_REAR_END_DEG:
-			_loose_rear_t = 0.0
-		if _loose_rear_t == 0.0:
-			_wetness_accum = WETNESS_POLL_INTERVAL # put the rear grip back now
-	if not grounded:
-		_air_s += delta
-		# Hold the gear in the air: free-spinning wheels would make the automatic box upshift
-		# and land the car with no pull (the shift timer blocks every shift while this is fresh).
-		last_shift_delta_time = delta_time
-		if driver != null and not wrecked:
-			apply_torque(CarJumpDynamics.air_assist_torque(global_basis, angular_velocity, mass, _air_s))
-		return
-	if _air_s >= CarJumpDynamics.LAND_MIN_AIR_S and driver != null and not wrecked:
-		var shake := CarJumpDynamics.landing_shake(-_prev_vy)
-		if shake > 0.0 and self == GameSession.active_pawn and GameSession.camera_rig != null and GameSession.camera_rig.has_method("shake_to"):
-			GameSession.camera_rig.call("shake_to", shake)
-		var slide := CarJumpDynamics.slide_angle(global_basis, linear_velocity)
-		if float(_drift.get("slide_assist", -1.0)) >= 0.0 and absf(rad_to_deg(slide)) > 10.0:
-			_loose_rear_t = CarJumpDynamics.LOOSE_REAR_S
-			_wetness_accum = WETNESS_POLL_INTERVAL # loosen the rear now
-	_air_s = 0.0
+	CarLightingAndRecovery.update_air(self, delta, grounded)
 
 func _check_ground_recovery(delta: float) -> void:
-	if _ground_recover_cd > 0.0:
-		_ground_recover_cd = maxf(0.0, _ground_recover_cd - delta)
-		return
-	if WorldRegistry.terrain_node == null:
-		return
-	if linear_velocity.y > -2.0:
-		_ground_check_accum += delta
-		if _ground_check_accum < GROUND_RECOVER_POLL_INTERVAL:
-			return
-		_ground_check_accum = 0.0
-	else:
-		_ground_check_accum = 0.0
-	var pos := global_position
-	var terrain_y := WorldRegistry.get_terrain_height(pos.x, pos.z)
-	if pos.y >= terrain_y - GROUND_CLIP_DEPTH_M and pos.y >= VOID_FALL_Y_M:
-		return
-	var target_y := terrain_y + 0.9
-	var w3d := get_world_3d()
-	if w3d != null and w3d.direct_space_state != null:
-		var q := PhysicsRayQueryParameters3D.create(
-			Vector3(pos.x, maxf(terrain_y, pos.y) + 25.0, pos.z),
-			Vector3(pos.x, terrain_y - 2.0, pos.z),
-			PhysicsLayers.WORLD_SOLID
-		)
-		q.collide_with_areas = false
-		q.exclude = [get_rid()]
-		var hit := w3d.direct_space_state.intersect_ray(q)
-		if not hit.is_empty():
-			target_y = (hit["position"] as Vector3).y + 0.9
-	var preserved_yaw := global_rotation.y
-	linear_velocity = Vector3.ZERO
-	angular_velocity = Vector3.ZERO
-	global_transform = Transform3D(Basis(Vector3.UP, preserved_yaw), Vector3(pos.x, target_y, pos.z))
-	sync_physics_origin()
-	_ground_recover_cd = GROUND_RECOVER_COOLDOWN_S
+	CarLightingAndRecovery.check_ground_recovery(self, delta)
 
 ## Leans the car body (not the wheels) away from the turn by its class's amount (Task 1.1).
 func _update_body_lean(delta: float) -> void:
-	if _visual == null or delta <= 0.0:
-		return
-	if not _lean_base_set:
-		_lean_base = _visual.transform.basis
-		_lean_base_set = true
-	var right := global_basis.x
-	var lat_g := (linear_velocity - _lean_prev_vel).dot(right) / delta / 9.81
-	_lean_prev_vel = linear_velocity
-	_lean_lat_g = lerpf(_lean_lat_g, lat_g, 1.0 - exp(-6.0 * delta))
-	var cls := CarSpecAndModHelper.class_of(model_id, _catalog_cat, style)
-	var lean := CarSpecAndModHelper.body_lean_rad(_lean_lat_g, cls) * float(_drift.get("lean_mult", 1.0))
-	_visual.transform.basis = Basis(Vector3.BACK, lean) * _lean_base
+	CarLightingAndRecovery.update_body_lean(self, delta)
 
 func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	_update_body_lean(delta)
@@ -823,6 +721,29 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	_prev_speed = spd
 	_hit_vel = linear_velocity
 	_hit_spin = angular_velocity
+	var fwd_speed := linear_velocity.dot(-global_transform.basis.z)
+	if throttle * signf(fwd_speed) > 0.04 and energy_fraction > 0.0:
+		var range_m := 50000.0 if is_electric_car() else 40000.0
+		energy_fraction = maxf(0.0, energy_fraction - absf(fwd_speed) * delta / range_m)
+		if energy_fraction == 0.0:
+			GameSession.notify("Battery empty — recharge at Taxaco" if is_electric_car() else "Out of fuel — refuel at Taxaco", 4.0, "warn")
+	clutch_input = 1.0 if energy_fraction <= 0.0 else 0.0
+	if energy_fraction <= 0.0:
+		if burnout != null:
+			burnout.stop()
+			burnout = null
+		throttle_input = 0.0
+		throttle_amount = 0.0
+		_boost_active = false
+		_turbo_boost = 0.0
+		if _nitro_exhaust_light != null:
+			_nitro_exhaust_light.visible = false
+		AudioManager.set_vehicle_engine(false)
+		steering_input = clampf(steer_in, -1.0, 1.0)
+		_handbrake = cmd.handbrake or cmd.jump_pressed
+		handbrake_input = 1.0 if _handbrake else 0.0
+		brake_input = absf(throttle) if throttle * fwd_speed < 0.0 else (0.08 if spd < 2.0 else 0.0)
+		return
 	var speed_frac: float = spd / maxf(1.0, max_speed_mps)
 	if burnout != null:
 		speed_frac = maxf(speed_frac, burnout.spin_mps() / CarBurnout.SPIN_MPS * 0.45) # the engine is heard revving
@@ -875,7 +796,7 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 		if _nitro_unlocked:
 			_nitro_fuel = minf(1.0, _nitro_fuel + delta / 8.0)
 
-	if _boost_active or _backfire_flash_t > 0.0:
+	if not is_electric_car() and (_boost_active or _backfire_flash_t > 0.0):
 		if _nitro_exhaust_light == null:
 			_nitro_exhaust_light = OmniLight3D.new()
 			_nitro_exhaust_light.name = "NitroExhaustGlow"
@@ -896,7 +817,6 @@ func apply_pawn_input(cmd: PawnInput, delta: float) -> void:
 	_handbrake = cmd.handbrake or cmd.jump_pressed
 	handbrake_input = 1.0 if _handbrake else 0.0
 
-	var fwd_speed := linear_velocity.dot(-global_transform.basis.z)
 	if throttle > 0.04:
 		if fwd_speed < -1.5:
 			throttle_input = 0.0

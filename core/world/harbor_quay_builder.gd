@@ -62,7 +62,7 @@ static func build_harbor_walks(chunk: DistrictChunk3D, half_span: float, mat: Ma
 ## Local height for a flat walk across `pts`: dry, level ground, and each point between
 ## min_gap and max_gap metres from the nearest road edge. NAN when it does not fit.
 static func _harbor_walk_y(chunk: DistrictChunk3D, mid: Vector3, pts: Array, min_gap: float, max_gap: float) -> float:
-	var y := chunk._sample_local_terrain_y(mid.x, mid.z)
+	var y := chunk.sample_local_terrain_y(mid.x, mid.z)
 	if absf(y) >= 0.46 or chunk.global_position.y + y < 0.7:
 		return NAN
 	if _near_raised_road(chunk, mid, chunk.global_position.y + y, 8.0):
@@ -71,7 +71,7 @@ static func _harbor_walk_y(chunk: DistrictChunk3D, mid: Vector3, pts: Array, min
 		var gap := chunk._dist_to_road_edge(p)
 		if gap < min_gap or gap > max_gap:
 			return NAN
-		if absf(chunk._sample_local_terrain_y(p.x, p.z) - y) > 0.1:
+		if absf(chunk.sample_local_terrain_y(p.x, p.z) - y) > 0.1:
 			return NAN
 	return y
 
@@ -129,7 +129,7 @@ static func _shore_row(chunk: DistrictChunk3D, side: float, z: float) -> Vector3
 	var dry := INF
 	var x := 60.0
 	while x <= chunk.district_radius - 2.0:
-		var height := chunk._sample_world_terrain_y(chunk.global_position.x + side * x, chunk.global_position.z + z)
+		var height := chunk.sample_world_terrain_y(chunk.global_position.x + side * x, chunk.global_position.z + z)
 		if height < 0.7 and not is_finite(dry):
 			dry = x - 1.0
 		if x > dry + 25.0:
@@ -159,7 +159,7 @@ static func _lay_quay(chunk: DistrictChunk3D, side: float, rows: Array[Vector3],
 		if clear:
 			var p := Vector3(inner, 0.0, rows[i].z)
 			var lip := p + Vector3(side * width, 0.0, 0.0)
-			var y := chunk._sample_local_terrain_y(inner, p.z)
+			var y := chunk.sample_local_terrain_y(inner, p.z)
 			clear = absf(y) < 0.2 and chunk._dist_to_road_edge(p) > 4.0 and chunk._dist_to_road_edge(lip) > 4.0 \
 				and not _near_raised_road(chunk, p, chunk.global_position.y, 8.0)
 		if clear:

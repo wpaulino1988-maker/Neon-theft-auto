@@ -92,7 +92,7 @@ static func _dress_downtown(root: Node3D, chunk: DistrictChunk3D, exclusions: Ar
 		# Flanking park benches facing the fountain (wood slats PBR + bench POI)
 		for side: float in [-1.0, 1.0]:
 			var b_local := f_pos + Vector3(side * 3.5, 0.0, 1.1)
-			b_local.y = chunk._sample_local_terrain_y(b_local.x, b_local.z)
+			b_local.y = chunk.sample_local_terrain_y(b_local.x, b_local.z)
 			if _is_spot_clear(chunk, b_local, 1.1, exclusions, [], 3.0):
 				var b_yaw := -PI * 0.5 if side > 0.0 else PI * 0.5
 				_add_park_bench(fg, b_local - f_pos, b_yaw)
@@ -162,7 +162,7 @@ static func _dress_marina_beach(root: Node3D, chunk: DistrictChunk3D, exclusions
 		]:
 			var cp: Vector3 = vb_pos + (corner[0] as Vector3)
 			if chunk._is_on_dry_land(cp, 0.55) and chunk._is_clear_of_roads(cp, 3.0):
-				var cy := chunk._sample_local_terrain_y(cp.x, cp.z) - vb_pos.y + 0.04
+				var cy := chunk.sample_local_terrain_y(cp.x, cp.z) - vb_pos.y + 0.04
 				_add_quad(vg, 1.2, 1.2, Vector3((corner[0] as Vector3).x, cy, (corner[0] as Vector3).z),
 					Vector3(-PI * 0.5, float(corner[1]), 0.0), cmat)
 
@@ -207,7 +207,7 @@ static func _dress_harbor(root: Node3D, chunk: DistrictChunk3D, exclusions: Arra
 			PedPoi.register_world_spot(&"angler", q["edge"] as Vector3, q["face"] as Vector3)
 		var first_q: Dictionary = spots[0]
 		var sign_local := chunk.to_local(first_q["pos"] as Vector3)
-		sign_local.y = chunk._sample_local_terrain_y(sign_local.x, sign_local.z)
+		sign_local.y = chunk.sample_local_terrain_y(sign_local.x, sign_local.z)
 		if _is_spot_clear(chunk, sign_local, 0.9, exclusions, placed, 3.0):
 			placed.append({"pos": sign_local, "r": 1.1})
 			var hg := Node3D.new()
@@ -283,7 +283,7 @@ static func _build_distant_crowd(root: Node3D, chunk: DistrictChunk3D, exclusion
 	var buckets: Dictionary = {} # variant_idx -> Array[Transform3D]
 	var idx := 0
 	for cand: Vector3 in candidates:
-		var ty := chunk._sample_local_terrain_y(cand.x, cand.z)
+		var ty := chunk.sample_local_terrain_y(cand.x, cand.z)
 		var p := Vector3(cand.x, ty, cand.z)
 		if not _is_spot_clear(chunk, p, 0.6, exclusions, placed, 3.5):
 			continue
@@ -347,7 +347,7 @@ static func _make_root(chunk: DistrictChunk3D, node_name: String) -> Node3D:
 
 static func _find_clear_spot(chunk: DistrictChunk3D, candidates: Array[Vector3], footprint_r: float, exclusions: Array[Vector3], placed: Array[Dictionary], road_margin := 4.0) -> Vector3:
 	for cand: Vector3 in candidates:
-		var ty := chunk._sample_local_terrain_y(cand.x, cand.z)
+		var ty := chunk.sample_local_terrain_y(cand.x, cand.z)
 		var p := Vector3(cand.x, ty, cand.z)
 		if _is_spot_clear(chunk, p, footprint_r, exclusions, placed, road_margin):
 			return p

@@ -141,7 +141,7 @@ static func eject_and_scorch(drv: Node3D, visual_root: Node, dmg: float) -> void
 			drv.name, str(veh.get("model_id")) if veh != null else "?", vhp, spd, dmg, str(exit_pressed)])
 		if drv is PlayerController:
 			(drv as PlayerController).exit_current_vehicle()
-			(drv as PlayerController).take_damage(dmg)
+			(drv as PlayerController).take_damage(dmg, "crash")
 		else:
 			if drv.has_method("exit_current_vehicle"):
 				drv.call("exit_current_vehicle")
@@ -194,7 +194,11 @@ static func convert_agent_to_car(src: Node3D, actor: Node3D, dname: String, mid:
 	target_parent.add_child(car)
 	if paint >= 0 and wore_it:
 		car._apply_paint_tint(paint)
-	car.global_transform = tf * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	var clean_basis := tf.basis.orthonormalized() if not is_zero_approx(tf.basis.determinant()) else Basis.IDENTITY
+	if clean_basis.determinant() < 0.0:
+		clean_basis = clean_basis.scaled_local(Vector3(-1.0, 1.0, 1.0))
+	var clean_tf := Transform3D(clean_basis, tf.origin)
+	car.global_transform = clean_tf * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	car.linear_velocity = Vector3.ZERO
 	car.angular_velocity = Vector3.ZERO
 	car.sleeping = false

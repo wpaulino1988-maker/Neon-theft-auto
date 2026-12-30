@@ -90,9 +90,22 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	set_cabin_muffle(false)
+	stop_playback_for_exit()
+	_streams.clear()
+	_banks.clear()
+	_sfx_banks.clear()
+	_last_pick.clear()
+	_vehicle_loops.clear()
+	_vehicle_oneshots.clear()
+
+## Fast standalone checks can stop sources while the mixer still has frames to drain.
+func stop_playback_for_exit() -> void:
 	_voice_limiter.stop_all()
+	if is_instance_valid(boat_audio):
+		boat_audio.stop()
 	if _weather_tween != null:
 		_weather_tween.kill()
+		_weather_tween = null
 	for p: AudioStreamPlayer in [_weather_player, _weather_fading_out, _engine_player, _turbo_player]:
 		if p != null and is_instance_valid(p):
 			p.stop()
@@ -103,12 +116,6 @@ func _exit_tree() -> void:
 	for p3: AudioStreamPlayer3D in _players_3d:
 		p3.stop()
 		p3.stream = null
-	_streams.clear()
-	_banks.clear()
-	_sfx_banks.clear()
-	_last_pick.clear()
-	_vehicle_loops.clear()
-	_vehicle_oneshots.clear()
 
 func _setup_buses() -> void:
 	for bname: String in ["SFX", "Vehicles", "Ambient", "UI", "Voice", "RadioMusic"]:

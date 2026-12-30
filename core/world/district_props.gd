@@ -42,6 +42,15 @@ func _ready() -> void:
 		if not point.is_finite():
 			print("DISTRICT_PROPS no clear site for ", key)
 			continue
+		if key == "bicycle":
+			if get_node_or_null("DistrictPedalBicycle") == null:
+				var bike := PedalBicycle.new()
+				bike.name = "DistrictPedalBicycle"
+				bike.display_name = "Bicycle"
+				bike.position = to_local(point)
+				bike.rotation.y = deg_to_rad(spec[3])
+				add_child(bike)
+			continue
 		var site := Node3D.new()
 		site.name = key
 		add_child(site)

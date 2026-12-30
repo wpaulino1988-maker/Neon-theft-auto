@@ -1,6 +1,13 @@
 class_name Human
 ## Rigged human spawner & fast procedural/clip gait driver (+Z forward, origin at feet).
 
+const STORY_RIG := {
+	"height_scale": 1.0, "face_offset": 0.0, "clothed": true,
+	"bones": {"thigh_l": "thigh_l", "thigh_r": "thigh_r", "upperarm_l": "upperarm_l",
+		"upperarm_r": "upperarm_r", "hand_r": "hand_r", "hand_l": "hand_l", "head": "head", "hips": "hips"},
+	"joints": ["calf_l", "calf_r", "lowerarm_l", "lowerarm_r"],
+}
+const STORY_DIRS := {"kit47": "Kit47", "dad_main": "DadMain"}
 const SCENE_PATHS := {
 	"ubc_male": "res://assets/characters/ubc/male.gltf",
 	"ubc_female": "res://assets/characters/ubc/female.gltf",
@@ -9,17 +16,12 @@ const SCENE_PATHS := {
 	"vip_suit": "res://assets/characters/vip_suit/scene.gltf",
 	"guard_suit": "res://assets/characters/guard_suit/scene.gltf",
 	"nathan": "res://assets/characters/nathan/scene.gltf",
-	"peter": "res://assets/characters/peter/scene.gltf",
 }
-## The same man with our own patch, pins, seal and shirt print where a film hero's marks were (Will, Dec 23:
-## real names on models get covered up). Empty this list and he wears the first clothes again: both files stay.
-const OWN_SCENES := {"peter": "res://assets/characters/peter/scene_own.gltf"}
 const MODELS := {
 	"ubc": {"height_scale": 1.05, "face_offset": 0.0, "clothed": false, "bones": {"thigh_l": "thigh_l", "thigh_r": "thigh_r", "upperarm_l": "upperarm_l", "upperarm_r": "upperarm_r", "hand_r": "hand_r"}, "joints": ["calf_l", "calf_r", "lowerarm_l", "lowerarm_r"]},
 	"vip_suit": {"height_scale": 0.576, "face_offset": 0.0, "clothed": true, "bones": {"thigh_l": "leftupleg", "thigh_r": "rightupleg", "upperarm_l": "leftarm", "upperarm_r": "rightarm", "hand_r": "righthand"}, "joints": ["leftleg", "rightleg", "leftforearm", "rightforearm"]},
 	"guard_suit": {"height_scale": 0.1095, "face_offset": 0.0, "clothed": true, "bones": {"thigh_l": "thigh.l", "thigh_r": "thigh.r", "upperarm_l": "upper_arm.l", "upperarm_r": "upper_arm.r", "hand_r": "hand.r"}, "joints": ["shin.l", "shin.r", "forearm.l", "forearm.r"]},
 	"nathan": {"height_scale": 0.0102, "face_offset": 0.0, "clothed": true, "bones": {"thigh_l": "upperleg_l", "thigh_r": "upperleg_r", "upperarm_l": "upperarm_l", "upperarm_r": "upperarm_r", "hand_r": "hand_r"}, "joints": ["lowerleg_l", "lowerleg_r", "lowerarm_l", "lowerarm_r"]},
-	"peter": {"height_scale": 1.03, "face_offset": 0.0, "clothed": true, "bones": {"thigh_l": "thigh_l", "thigh_r": "thigh_r", "upperarm_l": "upperarm_l", "upperarm_r": "upperarm_r", "hand_r": "hand_r"}, "joints": ["calf_l", "calf_r", "lowerarm_l", "lowerarm_r"]},
 }
 const CIVILIAN_KINDS: Array[String] = ["vip_suit", "ubc", "nathan"]
 const GUARD_KIND := "guard_suit"
@@ -40,23 +42,36 @@ static func _get_lazy_scene(kind: String) -> PackedScene:
 	if not SCENE_PATHS.has(kind):
 		return null
 	if not _scene_cache.has(kind):
-		var scene: PackedScene = null
-		for path: String in [str(OWN_SCENES.get(kind, "")), str(SCENE_PATHS[kind])]:
-			if scene == null and path != "" and ResourceLoader.exists(path):
-				scene = load(path) as PackedScene
-		_scene_cache[kind] = scene
+		var path: String = SCENE_PATHS[kind]
+		_scene_cache[kind] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	return _scene_cache[kind]
 
 static func build(skin: int, shirt: int, pants := 0x2a2a3a, hair := 0x2a1a08, hat := -1, female := false) -> Node3D:
 	return build_model(DEFAULT_KIND, skin, shirt, pants, hair, hat, female)
 
+static func build_story(kind: String, tier := "play") -> Node3D:
+	if not STORY_DIRS.has(kind) or tier not in ["play", "dialogue", "far"]:
+		return null
+	var path := "res://assets/characters/story/%s/%s.glb" % [STORY_DIRS[kind], tier]
+	if not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	if scene == null:
+		return null
+	return _assemble(kind, STORY_RIG, scene, -1, -1, -1, -1, false)
+
 static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3a, hair := 0x2a1a08, hat := -1, female := false) -> Node3D:
+	if STORY_DIRS.has(kind):
+		return build_story(kind)
 	var cfg: Dictionary = PeopleCast.RIG if PeopleCast.knows(kind) else MODELS.get(kind, MODELS[DEFAULT_KIND])
-	var g := Node3D.new()
 	var scene_key := ("ubc_female" if female else "ubc_male") if kind == "ubc" else kind
 	var lazy_scene: PackedScene = _get_lazy_scene(scene_key)
 	if lazy_scene == null:
 		lazy_scene = _get_lazy_scene("ubc_female" if female else "ubc_male")
+	return _assemble(kind, cfg, lazy_scene, skin, shirt, hair, hat, female)
+
+static func _assemble(kind: String, cfg: Dictionary, lazy_scene: PackedScene, skin: int, shirt: int, hair: int, hat: int, female: bool) -> Node3D:
+	var g := Node3D.new()
 	var model: Node3D = lazy_scene.instantiate()
 	var hs: float = float(cfg["height_scale"])
 	model.scale = Vector3(hs, hs, hs)
@@ -64,6 +79,20 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
 	g.add_child(model)
 
 	var sk: Skeleton3D = _find(model, "Skeleton3D") as Skeleton3D
+	if STORY_DIRS.has(kind):
+		var player := _find(model, "AnimationPlayer") as AnimationPlayer
+		if sk == null or player == null:
+			g.free()
+			return null
+		for bone in STORY_RIG.bones.values() + STORY_RIG.joints:
+			if sk.find_bone(bone) < 0:
+				g.free()
+				return null
+		for clip in ["Idle_Look", "Walk", "Sit", "Ride_Scooter"]:
+			if not player.has_animation(clip):
+				g.free()
+				return null
+		g.set_meta("story_player", player)
 	if not bool(cfg["clothed"]):
 		_tint(model, Build.hex(skin).lerp(Build.hex(shirt), 0.5).lerp(Color.WHITE, 0.35), 0.32, 0.32, 0.32)
 		var hair_scene: PackedScene = _get_lazy_scene("hair_female" if female else "hair_male")
@@ -75,15 +104,6 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
 
 	var bonemap := {}
 	if sk != null:
-		if kind == "peter":
-			# This export puts the head 10 cm sideways in the neck's local Z axis.
-			# Correct the pose once, keeping the skin bind matrices and neck pitch intact.
-			var head := sk.find_bone("head_0121")
-			if head >= 0 and sk.get_bone_parent(head) == sk.find_bone("neck_02_0120"):
-				var offset := sk.get_bone_pose_position(head)
-				if is_equal_approx(offset.z, 0.10156766):
-					offset.z = 0.0
-					sk.set_bone_pose_position(head, offset)
 		var bones_cfg: Dictionary = cfg["bones"] as Dictionary
 		for logical: String in bones_cfg:
 			var idx := _find_bone_like(sk, str(bones_cfg[logical]))
@@ -95,9 +115,7 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
 			bonemap[ljoints[j]] = sk.get_bone_name(jidx) if jidx >= 0 else ""
 		if not _ARM_DOWN_CACHE.has(kind):
 			var measured := _measure_arm_down(sk, bonemap, _skel_to_model_basis(sk, g))
-			if kind == "peter":
-				measured -= 0.14
-			elif PeopleCast.knows(kind):
+			if PeopleCast.knows(kind):
 				measured -= PeopleCast.arms_out(kind)
 			_ARM_DOWN_CACHE[kind] = measured
 		g.set_meta("skel", sk)
@@ -118,10 +136,11 @@ static func build_model(kind: String, skin := -1, shirt := -1, _pants := 0x2a2a3
 				ap_stop.autoplay = ""
 				ap_stop.stop()
 		animate(g, 0.0, false, 0.7, 0.49, true)
-		g.tree_entered.connect(func() -> void:
-			Human.animate(g, 0.0, false, 0.7, 0.49, true)
-			Human.animate.call_deferred(g, 0.0, false, 0.7, 0.49, true)
-		, Object.CONNECT_ONE_SHOT)
+		if not g.has_meta("story_player"):
+			g.tree_entered.connect(func() -> void:
+				Human.animate(g, 0.0, false, 0.7, 0.49, true)
+				Human.animate.call_deferred(g, 0.0, false, 0.7, 0.49, true)
+			, Object.CONNECT_ONE_SHOT)
 
 	# Bone-attached right hand weapon marker (axis-aligned forward)
 	var armR := Node3D.new()
@@ -375,12 +394,22 @@ static func _play_clip(node: Node3D, fast: Dictionary, clip: Array, phase: float
 	node.rotation.y = pose[12] * 0.8
 
 
+static func _story_pose(node: Node3D, clip: StringName, phase: float) -> void:
+	var player := node.get_meta("story_player") as AnimationPlayer
+	if player.assigned_animation != clip:
+		player.play(clip)
+		player.pause()
+	player.seek(fposmod(phase, TAU) / TAU * player.current_animation_length, true)
+
 static func animate(node: Node3D, phase: float, moving: bool, leg_amp := 0.7, arm_amp := 0.49, force := false) -> void:
 	var fast: Dictionary = _get_anim_fast(node)
 	var mode: int = int(fast["mode"])
 	if mode < 0 or (not force and not moving and not bool(fast["was_moving"])):
 		return
 	fast["was_moving"] = moving
+	if node.has_meta("story_player"):
+		_story_pose(node, &"Walk" if moving else &"Idle_Look", phase if moving else 0.0)
+		return
 	if mode == 0:
 		var ap: AnimationPlayer = fast["ap"] as AnimationPlayer
 		if is_instance_valid(ap):
@@ -420,6 +449,9 @@ static func animate(node: Node3D, phase: float, moving: bool, leg_amp := 0.7, ar
 static func sit(node: Node3D, straddle := false) -> void:
 	var fast: Dictionary = _get_anim_fast(node)
 	fast["was_moving"] = true
+	if node.has_meta("story_player"):
+		_story_pose(node, &"Ride_Scooter" if straddle else &"Sit", 0.0)
+		return
 	if int(fast["mode"]) != 1:
 		return
 	var sk: Skeleton3D = fast["sk"] as Skeleton3D

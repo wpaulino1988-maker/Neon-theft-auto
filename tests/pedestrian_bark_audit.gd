@@ -144,4 +144,4 @@ func _ready() -> void:
 		GameSession.register_module("police", prev_police)
 	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
 	print("PASS pedestrian_bark_audit: %d checks" % _checks if _failures == 0 else "FAIL pedestrian_bark_audit: %d of %d" % [_failures, _checks])
-	get_tree().quit(1 if _failures > 0 else 0)
+	await AuditRun.finish_after_audio(get_tree(), 1 if _failures > 0 else 0)

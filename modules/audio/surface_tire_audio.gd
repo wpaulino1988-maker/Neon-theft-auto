@@ -30,6 +30,13 @@ var _prev_pos: Vector3 = Vector3.ZERO
 var _has_prev_pos: bool = false
 var _splash_timer: float = 2.4
 var _rng := RandomNumberGenerator.new()
+var _loops_stopped := false
+var _surface_poll_accum := 0.0
+var _cached_grounded := false
+var _cached_surface := "asphalt"
+var _last_surface_target: Node3D = null
+var _ground_q: PhysicsRayQueryParameters3D = null
+const SURFACE_POLL_SEC := 0.05
 
 func _ready() -> void:
 	_rng.randomize()
@@ -182,10 +189,14 @@ func _process(delta: float) -> void:
 
 	var target := _get_tracked_vehicle()
 	if target == null or GameSession.paused:
-		_stop_all_loops()
+		if not _loops_stopped:
+			_stop_all_loops()
+			_loops_stopped = true
 		slide_audio.quiet(dt, target == null)
+		_last_surface_target = null
 		_has_prev_pos = false
 		return
+	_loops_stopped = false
 
 	var pos := target.global_position
 	var speed := _measure_horiz_speed(target, pos, dt)
@@ -193,9 +204,15 @@ func _process(delta: float) -> void:
 	if _atmosphere != null and _atmosphere.has_method("get_wetness"):
 		wetness = clampf(float(_atmosphere.call("get_wetness")), 0.0, 1.0)
 
-	var surface_info := _sample_ground_surface(target, pos)
-	var grounded: bool = bool(surface_info["grounded"])
-	var surface: String = str(surface_info["surface"])
+	_surface_poll_accum += dt
+	if target != _last_surface_target or _surface_poll_accum >= SURFACE_POLL_SEC:
+		_last_surface_target = target
+		_surface_poll_accum = 0.0
+		var surface_info := _sample_ground_surface(target, pos)
+		_cached_grounded = bool(surface_info["grounded"])
+		_cached_surface = str(surface_info["surface"])
+	var grounded := _cached_grounded
+	var surface := _cached_surface
 	var is_asphalt := surface == "asphalt"
 	var is_offroad := surface == "offroad" or surface == "gravel" or surface == "sand"
 
@@ -252,15 +269,14 @@ func _sample_ground_surface(target: Node3D, pos: Vector3) -> Dictionary:
 	if w3d == null or w3d.direct_space_state == null:
 		return {"grounded": false, "surface": "asphalt"}
 	var origin := pos + Vector3(0.0, 0.6, 0.0)
-	var query := PhysicsRayQueryParameters3D.create(
-		origin,
-		origin + Vector3(0.0, -ground_ray_length, 0.0),
-		PhysicsLayers.WORLD_SOLID
-	)
-	query.collide_with_areas = false
-	if target is CollisionObject3D:
-		query.exclude = [(target as CollisionObject3D).get_rid()]
-	var hit := w3d.direct_space_state.intersect_ray(query)
+	if _ground_q == null:
+		_ground_q = PhysicsRayQueryParameters3D.new()
+		_ground_q.collision_mask = PhysicsLayers.WORLD_SOLID
+		_ground_q.collide_with_areas = false
+	_ground_q.from = origin
+	_ground_q.to = origin + Vector3(0.0, -ground_ray_length, 0.0)
+	_ground_q.exclude = [(target as CollisionObject3D).get_rid()] if target is CollisionObject3D else []
+	var hit := w3d.direct_space_state.intersect_ray(_ground_q)
 	if hit.is_empty():
 		return {"grounded": false, "surface": "asphalt"}
 

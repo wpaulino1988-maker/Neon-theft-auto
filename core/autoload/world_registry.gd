@@ -8,6 +8,7 @@ signal districts_changed
 
 const MAP_HALF_SIZE := 1200.0 # 2.4 km x 2.4 km island world (-1200 .. +1200)
 const MAP_SIZE := 2400.0
+const Waterfront := preload("res://core/world/downtown_waterfront.gd")
 const ROAD_VERTICAL_TOLERANCE_M := 2.5
 ## Downtown Plaza: where a new game starts and the player respawns.
 const PLAYER_START_XZ := Vector2(0.0, 14.0)
@@ -22,9 +23,18 @@ var intersection_controller: Node = null # IntersectionController attached in Ga
 var water_volumes: Array[Node3D] = []
 var active_vehicles: Array[Node3D] = []
 var terrain_node: Node3D = null
+var lido_gate: Node3D = null
+var lido_bounds := Rect2()
+
+
+## Public walkers must route around the staffed pool. Only the gate places patrons inside.
+func in_lido(pos: Vector3) -> bool:
+	return is_instance_valid(lido_gate) and lido_bounds.has_point(Vector2(pos.x, pos.z))
 
 
 func clear_all() -> void:
+	lido_gate = null
+	lido_bounds = Rect2()
 	districts.clear()
 	pois.clear()
 	road_lanes.clear()
@@ -136,7 +146,8 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 		var local := chunk.to_local(world_pos).abs()
 		var span := chunk.district_radius * (1.0 if chunk.free_footpaths else 0.74)
 		if maxf(local.x, local.z) > span + max_dist:
-			continue
+			if not Waterfront.active or not chunk.near_waterfront(world_pos, max_dist):
+				continue
 		for path in chunk.footpaths:
 			var point := Geometry3D.get_closest_point_to_segment(Vector3(world_pos.x, path[0].y, world_pos.z), path[0], path[1])
 			var dist := Vector2(point.x - world_pos.x, point.z - world_pos.z).length_squared()
@@ -146,29 +157,41 @@ func nearest_sidewalk(world_pos: Vector3, max_dist: float = 50.0) -> Dictionary:
 	if not best.is_empty():
 		return best
 	var cand: Dictionary = graph._gather_candidate_edges(world_pos, max_dist + 16.0)
+	var query := Vector2(world_pos.x, world_pos.z)
 	for eid_var: Variant in cand.keys():
 		var e := graph.edges.get(eid_var, null) as RoadGraph.RoadEdge
 		if e == null:
 			continue
+		# Both sidewalks preserve centerline point order. Expand each bound by
+		# the lateral offset, query reach and a centimeter for float rounding.
+		var reach := absf(max_dist) + e.total_width * 0.5 + RoadGraph.SIDEWALK_MARGIN_M + 0.01
 		for line: PackedVector3Array in [e.left_sidewalk, e.right_sidewalk]:
-			for i: int in range(line.size() - 1):
-				var a := line[i]
-				var b := line[i + 1]
-				var ab := Vector2(b.x - a.x, b.z - a.z)
-				var ap := Vector2(world_pos.x - a.x, world_pos.z - a.z)
-				var t := 0.0
-				if ab.length_squared() > 0.0001:
-					t = clampf(ap.dot(ab) / ab.length_squared(), 0.0, 1.0)
-				var c := a.lerp(b, t)
-				var d2 := Vector2(world_pos.x - c.x, world_pos.z - c.z).length_squared()
-				if d2 < best_d2:
-					best_d2 = d2
-					best = {"line": line, "seg": i, "point": c}
+			var chunks := ceili(float(line.size() - 1) / RoadGraph.SEGMENTS_PER_CHUNK)
+			var bounded := line.size() == e.centerline.size() and e.chunk_bounds.size() == chunks
+			for chunk in range(chunks):
+				if bounded and not e.chunk_bounds[chunk].grow(reach).has_point(query):
+					continue
+				var first := chunk * RoadGraph.SEGMENTS_PER_CHUNK
+				for i: int in range(first, mini(first + RoadGraph.SEGMENTS_PER_CHUNK, line.size() - 1)):
+					var a := line[i]
+					var b := line[i + 1]
+					var ab := Vector2(b.x - a.x, b.z - a.z)
+					var ap := Vector2(world_pos.x - a.x, world_pos.z - a.z)
+					var t := 0.0
+					if ab.length_squared() > 0.0001:
+						t = clampf(ap.dot(ab) / ab.length_squared(), 0.0, 1.0)
+					var c := a.lerp(b, t)
+					var d2 := Vector2(world_pos.x - c.x, world_pos.z - c.z).length_squared()
+					if d2 < best_d2:
+						best_d2 = d2
+						best = {"line": line, "seg": i, "point": c}
 	return best
 
 ## Graph offsets also run through grass and gaps cut for arterials.
 ## Use the built sidewalk colliders or the district's concrete plaza floor.
 func walk_floor(pos: Vector3) -> Vector3:
+	if in_lido(pos) or is_restricted_airfield(pos):
+		return Vector3.INF
 	if inland_walk_zone(Vector2(pos.x, pos.z)) and is_instance_valid(terrain_node):
 		var ground := Vector3(pos.x, get_terrain_height(pos.x, pos.z), pos.z)
 		if absf(ground.y - pos.y) > 1.5 or is_point_on_road(ground, 2.0):
@@ -189,7 +212,8 @@ func walk_floor(pos: Vector3) -> Vector3:
 		var local := node.to_local(pos).abs()
 		var span := node.district_radius * 0.74
 		var far := maxf(local.x, local.z)
-		if far > node.district_radius or local.y > 1.5:
+		var quay := Waterfront.active and node.near_waterfront(pos)
+		if (far > node.district_radius and not quay) or local.y > 1.5:
 			continue
 		var axis := minf(local.x, local.z)
 		var curb := 7.5 if node.district_id == "downtown" else 7.0
@@ -199,7 +223,7 @@ func walk_floor(pos: Vector3) -> Vector3:
 			# Off the centre-line sidewalks: only a footpath laid beside a real street or
 			# along a quay (the Harbor's) counts here.
 			plaza = false
-			on_path = node.free_footpaths and _near_footpath(node, pos, 0.8)
+			on_path = (node.free_footpaths or quay) and _near_footpath(node, pos, 0.8)
 			if not on_path:
 				continue
 		var center := Vector3(pos.x, node.global_position.y, pos.z)
@@ -225,10 +249,28 @@ func walk_floor(pos: Vector3) -> Vector3:
 			return point
 	return Vector3.INF
 
+## Ambient walks only. Aircraft, players and emergency responders retain access.
+## The public side includes Z 438. The diner lies beyond the runway at Z 590.
+func is_restricted_airfield(p: Vector3) -> bool:
+	return (p.x >= -750.0 and p.x <= -370.0 and p.z > 438.0 and p.z <= 525.0) or (
+			p.x >= -578.0 and p.x <= -542.0 and p.z >= 420.25 and p.z <= 440.0)
+
+
+## Include routes with two public endpoints that cut across a restricted corner.
+func crosses_restricted_airfield(a: Vector3, b: Vector3) -> bool:
+	if maxf(a.z, b.z) < 420.25 or minf(a.z, b.z) > 525.0 or maxf(a.x, b.x) < -750.0 or minf(a.x, b.x) > -370.0:
+		return false
+	var p := Vector3(a.x, 0.0, a.z)
+	var q := Vector3(b.x, 0.0, b.z)
+	if maxf(a.z, b.z) > 438.0 and AABB(Vector3(-750, -1, 438), Vector3(380, 2, 87)).intersects_segment(p, q) != null:
+		return true
+	return AABB(Vector3(-578, -1, 420.25), Vector3(36, 2, 19.75)).intersects_segment(p, q) != null
+
+
 ## Scenic pass and the public side of South Haul. Taxiway begins at z=441.
 func inland_walk_zone(xz: Vector2) -> bool:
-	# Keep the public walk well south of the cargo hangar doors and north of the taxiway.
-	return Rect2(-467, -559, 131, 105).has_point(xz) or Rect2(-540, 414, 120, 24).has_point(xz)
+	return Rect2(-467, -559, 131, 105).has_point(xz) or (
+			xz.x >= -540.0 and xz.x <= -420.0 and xz.y >= 414.0 and xz.y <= 438.0)
 
 ## Within `radius` (ground plane) of one of the district's footpath centre lines.
 static func _near_footpath(node: DistrictChunk3D, pos: Vector3, radius: float) -> bool:
@@ -304,7 +346,12 @@ const NO_WATER := {"in_water": false, "surface_y": -1000.0, "volume": null}
 
 
 func district_at(world_pos: Vector3) -> String:
-	var best_name := "Open Coast"
+	var district := district_info_at(world_pos)
+	return "Open Coast" if district.is_empty() else str(district.get("name", "District"))
+
+
+func district_info_at(world_pos: Vector3) -> Dictionary:
+	var best := {}
 	var best_d2 := INF
 	for d in districts:
 		var c: Vector3 = d.get("center", Vector3.ZERO)
@@ -312,10 +359,11 @@ func district_at(world_pos: Vector3) -> String:
 		var dx := world_pos.x - c.x
 		var dz := world_pos.z - c.z
 		var d2 := dx * dx + dz * dz
-		if d2 <= r * r and d2 < best_d2:
+		var quay: bool = Waterfront.active and d.get("id") == "downtown" and Waterfront.TERRACE.has_point(Vector2(world_pos.x, world_pos.z))
+		if (d2 <= r * r or quay) and d2 < best_d2:
 			best_d2 = d2
-			best_name = str(d.get("name", "District"))
-	return best_name
+			best = d
+	return best
 
 
 ## Query the terrain height directly (fallback if physics raycast isn't needed).

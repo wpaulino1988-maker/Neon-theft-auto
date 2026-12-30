@@ -43,6 +43,11 @@ func _ready() -> void:
 	WorldRegistry.terrain_node = terrain
 
 	await _audit_street_builder_and_chunk_streaming(terrain)
+	# Restore the registry before DistrictProps looks up buildings. The temporary
+	# street districts and pawn have already been freed by the first fixture.
+	WorldRegistry.districts.assign(prev_districts)
+	WorldRegistry.pois.assign(prev_pois)
+	GameSession.active_pawn = prev_pawn
 	await _audit_district_props_streaming()
 
 	WorldRegistry.terrain_node = prev_terrain

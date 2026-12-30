@@ -27,27 +27,33 @@ const CROSSWALK_CAR_M := 1.6 # a car this close to a crosswalk line blocks it
 
 ## Neighbour push for every walker from one pass over the crowd (the senses scan).
 static func update_separation(peds: Array[PedestrianAgent]) -> void:
-	var n := peds.size()
+	# Keep encounter order, but read each active walker's transform only once.
+	var active: Array[PedestrianAgent] = []
+	var positions := PackedVector3Array()
 	for p in peds:
-		if is_instance_valid(p):
-			p.separation_push = Vector3.ZERO
+		if not is_instance_valid(p):
+			continue
+		p.separation_push = Vector3.ZERO
+		if p._ai_lod == 0:
+			active.append(p)
+			positions.append(p.global_position)
 	var space := BODY_M + PERSONAL_SPACE_M
 	var r2 := PASS_LOOK_M * PASS_LOOK_M
+	var n := active.size()
 	for i in n:
-		var a := peds[i]
-		if not is_instance_valid(a) or a._ai_lod != 0:
-			continue
+		var a := active[i]
+		var pos := positions[i]
 		for j in range(i + 1, n):
-			var b := peds[j]
-			if not is_instance_valid(b) or b._ai_lod != 0:
-				continue
-			var d := a.global_position - b.global_position
+			var d := pos - positions[j]
 			d.y = 0.0
 			var d2 := d.length_squared()
 			if d2 >= r2 or d2 < 0.0001:
 				continue
-			var dist := sqrt(d2)
-			if dist < space:
+			var b := active[j]
+			if (a._walk_trip != null or b._walk_trip != null) and absf(pos.y - positions[j].y) >= 1.8:
+				continue
+			if d2 < space * space:
+				var dist := sqrt(d2)
 				var push := d / dist * (space - dist) / space * SEPARATION_PUSH
 				a.separation_push += push
 				b.separation_push -= push
@@ -69,13 +75,15 @@ static func maybe_step_aside(p: PedestrianAgent, ppos: Vector3, pvel: Vector3) -
 	if p._dodge_timer > 0.0 or pvel.length() < 0.8:
 		return
 	var to := p.global_position - ppos
+	if absf(to.y) >= 1.8 and DowntownTrip.in_site(p.global_position):
+		return
 	to.y = 0.0
 	var d := to.length()
 	if d > STEP_ASIDE_RANGE_M or d < 0.2 or (to / d).dot(pvel.normalized()) < 0.85:
 		return
 	var right := _right_of(p)
-	var side := right if WorldRegistry.is_paved_walk_spot(p.global_position + right) or not WorldRegistry.is_urban_walk_area(p.global_position) else -right
-	p.soft_dodge(side, STEP_ASIDE_S, STEP_ASIDE_MPS)
+	if not p.soft_dodge(right, STEP_ASIDE_S, STEP_ASIDE_MPS):
+		p.soft_dodge(-right, STEP_ASIDE_S, STEP_ASIDE_MPS)
 
 
 ## Called once a second by the walker: true when it has tried to move for STUCK_CHECK_S and

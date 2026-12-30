@@ -587,8 +587,8 @@ func _process(delta: float) -> void:
 ## Officers on foot hold about 10 m off a moving player, but busting needs BUST_OFFICER_DIST:
 ## when the player stands still on foot in sight, the nearest officer walks in to arrest.
 func _pick_arresting_officer(pawn: Node3D, pawn_pos: Vector3) -> void:
-	var spd := (pawn as CharacterBody3D).velocity.length() if pawn is CharacterBody3D else INF
-	var still := has_los and not _is_player_in_vehicle() and spd < BUST_SPEED_MPS \
+	var spd_sq := (pawn as CharacterBody3D).velocity.length_squared() if pawn is CharacterBody3D else INF
+	var still := has_los and not _is_player_in_vehicle() and spd_sq < BUST_SPEED_MPS * BUST_SPEED_MPS \
 		and not _bust_paused_for_dialogue and not GameSession.godmode
 	var nearest: PedestrianAgent = null
 	var best := INF
@@ -785,6 +785,17 @@ func _spawn_officer(near_pos: Vector3, exact_pos := Vector3.INF) -> void:
 	cop.reset_for_spawn(sp, cop_hp, false)
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
 	cop.set_primary_shadow_enabled(not is_low or sp.distance_squared_to(near_pos) <= SHADOW_DIST_SQ)
+	# Stable roster slots survive pooling. Two officers in the same uniform still
+	# have separate records, even when the cast has to reuse a body.
+	var roster := "patrol:" + cop.model_kind + ":"
+	var assigned := {}
+	for other in _officers:
+		if is_instance_valid(other):
+			assigned[str(other.get_meta(&"voice_npc_key", ""))] = true
+	var seat := 0
+	while assigned.has(roster + str(seat)):
+		seat += 1
+	cop.set_meta(&"voice_npc_key", roster + str(seat))
 	_officers.append(cop)
 
 ## Where new cruisers arrive: round the player while police know where they are, otherwise round

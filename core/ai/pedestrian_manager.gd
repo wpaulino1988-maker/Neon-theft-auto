@@ -8,6 +8,10 @@ signal activity_unavailable(reason: StringName)
 const MAX_PEDS := 72
 const MAX_PEDS_LOW := 48
 const PREWARM_COUNT := 8
+const LocalSchedules := preload("res://core/ai/city_local_schedules.gd")
+const Destinations := preload("res://core/ai/ped_destinations.gd")
+const CityNightScenes := preload("res://core/ai/city_night_scenes.gd")
+var _night_scenes := CityNightScenes.new()
 const LOD0_DIST_SQ := 90.0 * 90.0
 const LOD0_DIST_LOW_SQ := 58.0 * 58.0
 const CULL_DIST_SQ := 175.0 * 175.0
@@ -103,6 +107,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_night_scenes.active.clear()
+	LocalSchedules.clear()
 	if current == self:
 		current = null
 
@@ -144,16 +150,21 @@ func sense_player(pawn: Node3D, on_foot: bool, aiming: bool, aim_dir: Vector3, d
 	var now := PedReactions.now_s()
 	var aim_target: PedestrianAgent = null
 	var aim_best := AIM_RANGE_M * AIM_RANGE_M
+	var aim_flat := Vector3(aim_dir.x, 0.0, aim_dir.z).normalized() if aiming else Vector3.ZERO
+	var speed := pvel.length() if on_foot else 0.0
 	for p in _peds:
 		if not is_instance_valid(p) or not p.is_civilian or p._state != PedestrianAgent.PedState.PATROL:
 			continue
 		var to := p.global_position - ppos
+		if absf(to.y) >= 1.8 and DowntownTrip.in_site(p.global_position):
+			p.close_stand_t = 0.0
+			continue
 		to.y = 0.0
 		var d2 := to.length_squared()
-		if aiming and d2 < aim_best and d2 > 0.01 and (to / sqrt(d2)).dot(Vector3(aim_dir.x, 0.0, aim_dir.z).normalized()) > AIM_CONE_DOT:
+		if aiming and d2 < aim_best and d2 > 0.01 and (to / sqrt(d2)).dot(aim_flat) > AIM_CONE_DOT:
 			aim_best = d2
 			aim_target = p
-		if on_foot and d2 < BUMP_RANGE_M * BUMP_RANGE_M and pvel.length() > BUMP_MIN_MPS and now > p.sense_cooldown_until:
+		if on_foot and d2 < BUMP_RANGE_M * BUMP_RANGE_M and speed > BUMP_MIN_MPS and now > p.sense_cooldown_until:
 			p.sense_cooldown_until = now + EVENT_COOLDOWN_S
 			PedReactions.start(p, PedReactions.choose(&"bump", p.temperament, sqrt(d2), p.rng), pawn, ppos, &"bump")
 			p.request_bark(&"bumped")
@@ -163,7 +174,7 @@ func sense_player(pawn: Node3D, on_foot: bool, aiming: bool, aim_dir: Vector3, d
 			p.request_bark(&"chase_passing")
 		if on_foot and d2 < PedUpkeep.STEP_ASIDE_RANGE_M * PedUpkeep.STEP_ASIDE_RANGE_M:
 			PedUpkeep.maybe_step_aside(p, ppos, pvel)
-		if on_foot and d2 < CLOSE_STAND_M * CLOSE_STAND_M and pvel.length() < 0.5:
+		if on_foot and d2 < CLOSE_STAND_M * CLOSE_STAND_M and speed < 0.5:
 			p.close_stand_t += dt
 			if p.close_stand_t > CLOSE_STAND_S:
 				p.close_stand_t = 0.0
@@ -181,6 +192,8 @@ func send_to_shelter() -> int:
 	for p in _peds:
 		if not is_instance_valid(p) or not p.is_civilian or p._ai_lod != 0 or p._state != PedestrianAgent.PedState.PATROL:
 			continue
+		if p._walk_trip != null:
+			continue
 		if p._cross_phase != PedCrossing.Phase.NONE or p.memory.role != &"" or (p._activity != null and p._activity.kind == &"shelter"):
 			continue
 		var act := PedUpkeep.shelter_activity(p)
@@ -195,110 +208,25 @@ func send_to_shelter() -> int:
 ## A routine goal for this walker now (RoutinePlanner), resolved to a reachable spot near
 ## home, or null when the goal is a plain stroll or no spot fits.
 func make_activity(ped: PedestrianAgent) -> PedActivity:
-	var district := district_id_at(ped._home)
-	var hour := GameSession.time_hours
-	var goal := RoutinePlanner.next_goal(ped.role, hour, district, ped.rng.randi())
-	var kind: StringName = goal["kind"]
-	if kind == &"walk" or kind == &"go_home":
-		return null
-	var fair := not _raining and _storm < 0.15
-	if kind == &"fish" and (not fair or hour < 5.0 or hour >= 20.5):
-		return null
-	if kind == &"garden" and (not fair or hour < 6.0 or hour >= 19.0):
-		return null
-	if kind == &"busk" and not fair:
-		return null
-	var poi: StringName = goal["poi"]
-	if poi == &"none":
-		var face := Vector3(sin(ped.rotation.y), 0.0, cos(ped.rotation.y))
-		return PedActivity.make(kind, ped.global_position, face, float(goal["dwell_s"]))
-	var try_pois: Array[StringName] = [poi]
-	if kind == &"photo":
-		try_pois = [&"tourist_spot", &"fountain", &"quay"]
-	elif kind == &"fish":
-		try_pois = [&"angler", &"quay"]
-	var spot: Array = []
-	var used_poi: StringName = poi
-	for p_kind in try_pois:
-		spot = resolve_spot(p_kind, ped.global_position, ped._home, ped.rng)
-		if not spot.is_empty():
-			used_poi = p_kind
-			break
-	if spot.is_empty():
-		activity_unavailable.emit(&"no_spot")
-		return null
-	var pos := spot[0] as Vector3
-	var face_dir := spot[1] as Vector3
-	if kind == &"window_shop" and not ShopHours.open_at(ShopHours.kind_near(pos, 40.0), hour):
-		return null
-	var slot := 0
-	if kind == &"use_atm" or kind == &"use_vending":
-		var claim := PedPoi.claim_slot(used_poi, pos, face_dir, ped.get_instance_id(), 2)
-		if not bool(claim.get("ok", false)):
-			activity_unavailable.emit(&"queue_full")
-			return null
-		var qpos := claim["pos"] as Vector3
-		var qfloor := WorldRegistry.walk_floor(Vector3(qpos.x, pos.y, qpos.z))
-		if not qfloor.is_finite() or WorldRegistry.is_point_on_road(qfloor, 0.2):
-			PedPoi.release_slot(ped.get_instance_id())
-			activity_unavailable.emit(&"unsafe_slot")
-			return null
-		pos = qfloor
-		slot = int(claim["slot"])
-	return PedActivity.make(kind, pos, face_dir, float(goal["dwell_s"]), slot)
+	return Destinations.make_activity(self, ped)
+
+
+## Return to a nearby public walking leg after an airfield transit wait.
+func airfield_departure(ped: PedestrianAgent) -> Vector3:
+	return Destinations.airfield_departure(self, ped)
 
 
 ## [pos, face] of a spot of this type near from, on paved ground off the road, reachable
 ## without crossing a road, within GOAL_SEARCH_M of home. [] when none.
 func resolve_spot(poi: StringName, from: Vector3, home: Vector3, rng: RandomNumberGenerator) -> Array:
-	var cands := PedPoi.spots_near(poi, home, GOAL_SEARCH_M)
-	if cands.is_empty() and poi == &"bus_shelter":
-		return _kerb_wait_spot(from, home, rng) # most stops are a sign at the kerb, not a shelter
-	if cands.is_empty():
-		return []
-	cands.sort_custom(func(x: Array, y: Array) -> bool:
-		return (x[0] as Vector3).distance_squared_to(from) < (y[0] as Vector3).distance_squared_to(from))
-	var n := mini(GOAL_SPOT_PICK, cands.size())
-	var start := rng.randi() % n
-	for k in n:
-		var c: Array = cands[(start + k) % n]
-		var p := c[0] as Vector3
-		var floor_pt := WorldRegistry.walk_floor(Vector3(p.x, from.y, p.z))
-		if not floor_pt.is_finite():
-			floor_pt = WorldRegistry.walk_floor(p + Vector3.UP * 0.3)
-		if not floor_pt.is_finite() or WorldRegistry.is_point_on_road(floor_pt, 0.3):
-			continue
-		if _crosses_road(from, floor_pt):
-			continue
-		if not PedestrianAgent.has_patrol_clearance(get_world_3d(), from, floor_pt):
-			continue
-		return [floor_pt, c[1]]
-	return []
+	return Destinations.resolve_spot(self, poi, from, home, rng)
 
 
 ## A straight walk from a to b touches a road (sampled every 1.5 m, corners included).
 static func _crosses_road(a: Vector3, b: Vector3) -> bool:
+	if WorldRegistry.crosses_restricted_airfield(a, b):
+		return true
 	return WorldRegistry.is_segment_crossing_road(a, b, 0.4, maxi(6, ceili(a.distance_to(b) / 1.5)))
-
-
-## A spot at the road side of a nearby sidewalk, facing the road (waiting for a bus or a ride).
-func _kerb_wait_spot(from: Vector3, home: Vector3, rng: RandomNumberGenerator) -> Array:
-	for _try in 3:
-		var ang := rng.randf_range(0.0, TAU)
-		var probe := from + Vector3(cos(ang), 0.0, sin(ang)) * rng.randf_range(8.0, 30.0)
-		var sw := WorldRegistry.nearest_sidewalk(probe, 20.0)
-		if sw.is_empty():
-			continue
-		var p := WorldRegistry.walk_floor((sw["point"] as Vector3) + Vector3.UP * 0.3)
-		if not p.is_finite() or Vector2(p.x - home.x, p.z - home.z).length() > GOAL_SEARCH_M:
-			continue
-		if _crosses_road(from, p):
-			continue
-		for k in 8:
-			var d := Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0))
-			if WorldRegistry.is_point_on_road(p + d * 3.5, 0.0):
-				return [p, d]
-	return []
 
 
 func _on_weapon_fired(_shooter: Node3D, _weapon_id: StringName, origin: Vector3) -> void:
@@ -468,9 +396,95 @@ static func model_for_district(current_kind: String, district_id: String, rng: R
 	return ""
 
 
+
+## Restrict recurring locals to short, continuously walkable sidewalk legs.
+func _local_leg(a: Vector3, b: Vector3) -> bool:
+	if not a.is_finite() or not b.is_finite() or a.distance_to(b) > 12.0 or _crosses_road(a, b):
+		return false
+	if not PedestrianAgent.has_patrol_clearance(get_world_3d(), a, b, 0.55, PhysicsLayers.STATIC | PhysicsLayers.PROP | PhysicsLayers.VEHICLE):
+		return false
+	var steps := maxi(1, ceili(a.distance_to(b) / 1.5))
+	for i in range(steps + 1):
+		var sample := a.lerp(b, float(i) / steps)
+		var floor_pt := WorldRegistry.walk_floor(sample + Vector3.UP * 0.3)
+		if not floor_pt.is_finite() or absf(floor_pt.y - sample.y) > 0.5:
+			return false
+	return true
+
+func _schedule_local(ped: PedestrianAgent, spawn: Vector3, role: StringName, focus: Vector3, low: bool) -> StringName:
+	if role not in [&"commuter", &"office_worker", &"shopper", &"tourist"]:
+		return role
+	var key := LocalSchedules.walker_key(spawn)
+	if key.is_empty():
+		return role
+	var rec := LocalSchedules.lookup(&"walker", key, GameSession.time_hours)
+	var home: Vector3 = spawn
+	var goal := Vector3.INF
+	if rec.is_empty():
+		var sw := WorldRegistry.nearest_sidewalk(spawn, 8.0)
+		if sw.is_empty():
+			return role
+		var line: PackedVector3Array = sw["line"]
+		var seg: int = sw["seg"]
+		var direction := line[seg + 1] - line[seg]
+		direction.y = 0.0
+		if direction.length_squared() < 0.01:
+			return role
+		direction = direction.normalized()
+		for sign_value: float in [1.0, -1.0]:
+			var candidate := WorldRegistry.walk_floor(spawn + direction * (sign_value * 6.0) + Vector3.UP * 0.3)
+			if candidate.is_finite() and not WorldRegistry.is_point_on_road(candidate, 0.6) and _local_leg(spawn, candidate):
+				goal = candidate
+				break
+		if not goal.is_finite():
+			return role
+	else:
+		home = rec["home"]
+		goal = rec["end"]
+		if not _local_leg(home, goal):
+			return role
+		var resume: Vector3 = LocalSchedules.position_at(rec["id"], GameSession.time_hours)
+		var closest := Geometry3D.get_closest_point_to_segment(resume, home, goal)
+		if resume.distance_to(closest) > 0.7 or not _local_leg(resume, home) or not _local_leg(resume, goal):
+			return role
+		var distance_sq := resume.distance_squared_to(focus)
+		var minimum := 7.5 if low else 8.5
+		var maximum := (ON_FOOT_MAX_SPAWN_LOW_M if low else ON_FOOT_MAX_SPAWN_M) if GameSession.active_pawn is PlayerController else (82.0 if low else 110.0)
+		if distance_sq < minimum * minimum or distance_sq > maximum * maximum:
+			return role
+		for other in _peds:
+			if is_instance_valid(other) and other.global_position.distance_squared_to(resume) < 2.25:
+				return role
+	var claim := LocalSchedules.claim(&"walker", key, ped, home, goal, GameSession.time_hours, role)
+	if claim.is_empty():
+		return role
+	var position: Vector3 = claim["position"]
+	if claim["resumed"]:
+		ped.global_position = position
+		ped.reset_physics_interpolation()
+		ped._home = home
+		var appearance: String = rec.get("appearance", "")
+		if not appearance.is_empty():
+			ped.use_model(appearance)
+	LocalSchedules.appearance(ped, ped.model_kind)
+	return claim["role"]
+
+func local_target(ped: PedestrianAgent) -> Vector3:
+	var id := LocalSchedules.id_for(ped)
+	if id == &"":
+		return Vector3.INF
+	var rec := LocalSchedules.record(id)
+	if rec.is_empty():
+		return Vector3.INF
+	var goal := LocalSchedules.next_endpoint(id, GameSession.time_hours)
+	if ped.global_position.distance_to(goal) < 2.5:
+		goal = rec["home"] if goal == rec["end"] else rec["end"]
+	return goal if _local_leg(ped.global_position, goal) else Vector3.INF
+
 func _on_ped_release(n: Node) -> void:
 	var ped: PedestrianAgent = n as PedestrianAgent
 	if ped != null:
+		LocalSchedules.release(ped, ped.global_position, GameSession.time_hours)
 		ped.reset_pooled_state()
 
 
@@ -487,8 +501,14 @@ func _release_ped(ped: PedestrianAgent) -> void:
 
 
 func _process(delta: float) -> void:
+	LocalSchedules.sync(GameSession.time_hours)
 	if GameSession.paused or not GameSession.started:
 		return
+	if behaviour_on:
+		_night_scenes.tick(self, delta)
+	else:
+		for site: String in _night_scenes.active.keys():
+			_night_scenes.stop(self, site)
 	_flyover_timer += delta
 	if _flyover_timer >= FLYOVER_SCAN_S:
 		_flyover_timer = 0.0
@@ -511,11 +531,15 @@ func _process(delta: float) -> void:
 		_update_lod()
 
 
+# Apply the same 3D radius to new walkers and the next half-second recycle pass.
+static func _outside_population(d2: float, low: bool) -> bool:
+	return d2 > (CULL_DIST_LOW_SQ if low else CULL_DIST_SQ)
+
+
 func _update_lod() -> void:
 	var focus: Vector3 = GameSession.active_pawn.global_position if is_instance_valid(GameSession.active_pawn) else Vector3.ZERO
 	var is_low: bool = SettingsManager.get_effective_quality() == "low"
 	var lod0_sq: float = LOD0_DIST_LOW_SQ if is_low else LOD0_DIST_SQ
-	var cull_sq: float = CULL_DIST_LOW_SQ if is_low else CULL_DIST_SQ
 	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
 	var look := Vector3.ZERO
 	if cam != null:
@@ -528,8 +552,9 @@ func _update_lod() -> void:
 			_peds.remove_at(i)
 			continue
 		var d2: float = p.global_position.distance_squared_to(focus)
-		if d2 > cull_sq or (look != Vector3.ZERO and _behind_and_calm(p, focus, look, d2)):
-			if d2 <= cull_sq:
+		var outside := _outside_population(d2, is_low)
+		if outside or (look != Vector3.ZERO and _behind_and_calm(p, focus, look, d2)):
+			if not outside:
 				recycled_behind += 1
 			_peds.remove_at(i)
 			if _pool != null:
@@ -605,6 +630,15 @@ func _sync_population() -> void:
 
 	var spawned: int = 0
 	var fresh_spawned: int = 0
+	# Give two duty walkers first choice of existing slots. Each candidate still
+	# passes the normal distance, dry floor, traffic and capsule checks.
+	const POSTS := [-536.0, -530.0, -488.0, -468.0, -452.0, -436.0, -424.0, -480.0]
+	var duty_needed := 0
+	if absf(focus.z - 436.0) <= max_spawn and focus.x >= -540.0 - max_spawn and focus.x <= -420.0 + max_spawn:
+		duty_needed = 2
+		for walker in _peds:
+			if is_instance_valid(walker) and walker.role == &"airfield_military":
+				duty_needed -= 1
 	for _attempt in 48:
 		if _peds.size() >= target_count or spawned >= 10:
 			break
@@ -615,8 +649,16 @@ func _sync_population() -> void:
 		var dist: float = randf_range(min_spawn, minf(26.0, max_spawn)) if wide_fg else (randf_range(min_spawn, minf(40.0, max_spawn)) if _attempt < 30 else randf_range(min_spawn, max_spawn))
 		var sx: float = focus.x + cos(ang) * dist
 		var sz: float = focus.z + sin(ang) * dist
-		# Put pedestrians on the nearest sidewalk when a road is close by.
-		var sw: Dictionary = {} if WorldRegistry.inland_walk_zone(Vector2(sx, sz)) else WorldRegistry.nearest_sidewalk(Vector3(sx, 0.0, sz), 45.0)
+		var on_duty := duty_needed > 0 and _attempt < POSTS.size()
+		if on_duty:
+			sx = POSTS[_attempt]
+			sz = 436.0
+		# First two existing attempts may use a ground landing. All normal guards still apply.
+		var entry := DowntownTrip.spawn_point(_attempt, focus, min_spawn, max_spawn) if _attempt < 2 and not on_duty and behaviour_on else Vector3.INF
+		if entry.is_finite():
+			sx = entry.x
+			sz = entry.z
+		var sw: Dictionary = {} if entry.is_finite() or WorldRegistry.inland_walk_zone(Vector2(sx, sz)) else WorldRegistry.nearest_sidewalk(Vector3(sx, 0.0, sz), 45.0)
 		if not sw.is_empty():
 			var swp: Vector3 = sw["point"]
 			var line: PackedVector3Array = sw["line"]
@@ -633,10 +675,13 @@ func _sync_population() -> void:
 		if dist < min_spawn or dist > max_spawn:
 			continue
 		var sy: float = (sw["point"] as Vector3).y if not sw.is_empty() else WorldRegistry.get_terrain_height(sx, sz)
-		var spawn_pt := WorldRegistry.walk_floor(Vector3(sx, sy, sz))
+		var spawn_pt := WorldRegistry.walk_floor(entry if entry.is_finite() else Vector3(sx, sy, sz))
 		if not spawn_pt.is_finite():
 			continue
 		spawn_pt.y += 0.03
+		var distance_sq := spawn_pt.distance_squared_to(focus)
+		if _outside_population(distance_sq, is_low):
+			continue
 		# Many radial samples project onto the same end of a short footpath.
 		var occupied := false
 		for other in _peds:
@@ -655,17 +700,28 @@ func _sync_population() -> void:
 			break
 		if not was_pooled:
 			fresh_spawned += 1
-		var spawn_district := district_id_at(spawn_pt)
+		var spawn_district := "airfield_military" if on_duty else district_id_at(spawn_pt)
 		var spawn_role := RoutinePlanner.pick_role(spawn_district, GameSession.time_hours, ped.rng)
-		ped.reset_for_spawn(spawn_pt, PedestrianAgent.CIVILIAN_DEFAULT_HP, true, spawn_role)
-		var want := model_for_district(ped.model_kind, spawn_district, ped.rng, _bodies_out())
-		if want != "":
-			ped.use_model(want)
+		var defer_goal := DowntownTrip.at_landing(spawn_pt)
+		ped.reset_for_spawn(spawn_pt, PedestrianAgent.CIVILIAN_DEFAULT_HP, true, spawn_role, defer_goal)
+		if on_duty:
+			duty_needed -= 1
+		else:
+			var want := model_for_district(ped.model_kind, spawn_district, ped.rng, _bodies_out())
+			if want != "":
+				ped.use_model(want)
+		if not on_duty:
+			spawn_role = _schedule_local(ped, spawn_pt, spawn_role, focus, is_low)
 		PedActivity.apply_role(ped, spawn_role)
+		if defer_goal or LocalSchedules.id_for(ped) != &"":
+			ped._pick_next_target()
+			var facing := ped._target - ped.global_position
+			if facing.length_squared() > 0.25:
+				ped.rotation.y = atan2(facing.x, facing.z)
 		ped.hurry = _hurry
-		if dist >= lod0_dist:
+		if distance_sq >= lod0_dist * lod0_dist:
 			ped.set_ai_lod(1)
-		ped.set_primary_shadow_enabled(not is_low or dist * dist <= SHADOW_DIST_SQ)
+		ped.set_primary_shadow_enabled(not is_low or distance_sq <= SHADOW_DIST_SQ)
 		_peds.append(ped)
 		spawned += 1
 	if spawned > 0 and _peds.size() < target_count:
@@ -675,7 +731,7 @@ func _sync_population() -> void:
 ## Promotes an approaching distant route-walker into a pooled foreground PedestrianAgent.
 ## Returns true when a real walker takes over at pos walking along heading.
 func try_promote_distant(pos: Vector3, heading: Vector3) -> bool:
-	if _pool == null or not pos.is_finite() or _pool.pooled_count() == 0:
+	if _pool == null or not pos.is_finite() or _pool.pooled_count() == 0 or WorldRegistry.is_restricted_airfield(pos):
 		return false
 	var pawn := GameSession.active_pawn as Node3D
 	var focus := pawn.global_position if is_instance_valid(pawn) else pos
@@ -686,6 +742,8 @@ func try_promote_distant(pos: Vector3, heading: Vector3) -> bool:
 		return false
 	var pt := pos
 	pt.y += 0.03
+	if _outside_population(pt.distance_squared_to(focus), is_low):
+		return false
 	if WorldRegistry.is_point_on_road(pt, 1.2):
 		return false
 	for other in _peds:

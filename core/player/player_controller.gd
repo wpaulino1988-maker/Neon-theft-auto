@@ -5,6 +5,8 @@ extends CharacterBody3D
 ## chest/head-raycast ledge mantling, universal ocean/river swimming,
 ## vehicle entry/exit, Interactable3D triggers, and optional Flight Suit override.
 
+const PLAYER_MODEL := "kit47"
+
 signal stats_changed(hp: float, armor: float, stamina: float)
 signal prompt_changed(text: String)
 ## Task 1.10: the player died (cause: "hurt", "drowned", "fall", "crash"), just before the respawn.
@@ -107,7 +109,7 @@ func _ready() -> void:
 		_visual_root.name = "VisualRoot"
 		add_child(_visual_root)
 
-	_human_rig = Human.build_model("peter", 0xdfb28a, 0x1e5a8c, 0x242834, 0x261a10, -1, false)
+	_human_rig = Human.build_model(PLAYER_MODEL)
 	_visual_root.add_child(_human_rig)
 	Human.animate(_human_rig, 0.0, false, 0.7, 0.49, true)
 	if _gait.setup(_human_rig):
@@ -211,7 +213,7 @@ func heal_full() -> void:
 	stamina = 100.0
 	stats_changed.emit(hp, armor, stamina)
 
-func take_damage(amount: float) -> void:
+func take_damage(amount: float, cause := "hurt") -> void:
 	if GameSession.godmode or EdgeModule.is_falling():
 		return
 	var rem := amount
@@ -222,17 +224,12 @@ func take_damage(amount: float) -> void:
 	hp = maxf(0.0, hp - rem)
 	stats_changed.emit(hp, armor, stamina)
 	if hp <= 0.0:
-		died.emit(_death_cause)
-		_death_cause = "hurt"
-		_respawn()
-
-var _death_cause := "hurt"
+		died.emit(cause)
+		_respawn(cause)
 
 ## Dies of `cause` (a crash, a drowning, a fall). Godmode keeps the player alive as for any harm.
 func die_of(cause: String) -> void:
-	_death_cause = cause
-	take_damage(max_hp + max_armor + 10000.0)
-	_death_cause = "hurt"
+	take_damage(max_hp + max_armor + 10000.0, cause)
 
 ## Task 1.10 (Will: the player jumps out of a sinking car, or dies if that isn't possible).
 ## Out of a flooded vehicle into the water: either side, then over the roof, wherever the body
@@ -271,6 +268,7 @@ func bail_out_into_water(v: Node3D) -> bool:
 	return false
 
 func _reset_knockdown_state() -> void:
+	_exit_lean = 0.0
 	# An interrupted climb must not finish later and pull the player back to the old ledge.
 	is_mantling = false
 	_mantle_helper.is_mantling = false
@@ -315,6 +313,7 @@ func apply_vehicle_impact(veh: Node3D, veh_vel: Vector3, hit_pos: Vector3, _vehi
 		flight_override = false
 
 	is_knocked_down = true
+	_exit_lean = 0.0
 	_knockdown_timer = KNOCKDOWN_GETUP_SEC
 	_knockdown_vel = veh_vel * 0.85 + away_kick + Vector3(0.0, clampf(eff_spd * 0.22, 2.4, 4.4), 0.0)
 	collision_mask = PhysicsLayers.WORLD_SOLID
@@ -344,7 +343,7 @@ func _step_knockdown(delta: float) -> void:
 	if _knockdown_timer <= 0.0:
 		_reset_knockdown_state()
 
-func _respawn() -> void:
+func _respawn(cause: String) -> void:
 	if is_in_vehicle and current_vehicle != null:
 		exit_current_vehicle()
 	_reset_knockdown_state()
@@ -354,7 +353,17 @@ func _respawn() -> void:
 		start = WorldRegistry.find_safe_ground_point(WorldRegistry.PLAYER_START_XZ)
 	global_position = start + Vector3(0.0, 0.5, 0.0)
 	velocity = Vector3.ZERO
-	GameSession.notify("Respawned at Downtown Plaza.", 3.0, "info")
+	_pawn_input.reset()
+	_jump_buf = 0.0
+	_air_bail = false
+	_nearby_vehicle = null
+	_nearby_interactable = null
+	reset_physics_interpolation()
+	Gamepad.stop_vibration()
+	if GameSession.camera_rig is CameraRig and GameSession.active_pawn == self:
+		(GameSession.camera_rig as CameraRig).reset_after_respawn(self)
+	var message := "Fatal crash. Respawned at Downtown Plaza." if cause == "crash" else "Respawned at Downtown Plaza."
+	GameSession.notify(message, 3.0, "warn" if cause == "crash" else "info")
 
 ## Interact pressed this tick, in or out of a vehicle.
 func wants_interact() -> bool:
@@ -379,7 +388,8 @@ func _populate_pawn_input() -> void:
 		throttle = rt - lt
 	if current_vehicle != null:
 		# Vehicles: one dead zone and a response curve per kind (Task 1.2), from the raw pad.
-		var prof := InputCurves.profile(InputCurves.vehicle_kind(current_vehicle))
+		var kind := InputCurves.vehicle_kind(current_vehicle)
+		var prof := InputCurves.profile(kind)
 		var raw := Gamepad.left_stick_raw()
 		if absf(raw.x) > prof.x or absf(raw.y) > prof.x:
 			ix = InputCurves.stick(raw.x, prof.x, prof.y)
@@ -393,6 +403,11 @@ func _populate_pawn_input() -> void:
 			throttle = rt - lt
 			gas = rt
 			brake = lt
+		if kind == &"sub":
+			# Triggers control depth only. Keep travel independent for audio and boost too.
+			throttle = -iz
+			gas = maxf(throttle, 0.0)
+			brake = maxf(-throttle, 0.0)
 		if current_vehicle is PlaneVehicle or current_vehicle is HelicopterVehicle:
 			if current_vehicle is PlaneVehicle:
 				iz = InputCurves.flight_pitch(iz, SettingsManager.invert_flight_pitch)
@@ -434,6 +449,9 @@ func _physics_process(delta: float) -> void:
 	if is_knocked_down:
 		_step_knockdown(delta)
 		return
+	if _exit_lean > 0.0:
+		_exit_lean = move_toward(_exit_lean, 0.0, delta * 0.85)
+		_visual_root.rotation.x = _exit_lean
 
 	# Track current district dynamically (throttled to 4 Hz)
 	_dist_accum += delta
@@ -458,8 +476,7 @@ func _physics_process(delta: float) -> void:
 				if _visual_root != null:
 					_visual_root.rotation = Vector3.ZERO
 				if _human_rig != null and not _seated_pose_applied:
-					Human.sit(_human_rig, true)
-					_seated_pose_applied = true
+					_apply_seated_pose()
 			else:
 				global_position = current_vehicle.global_position
 			if do_scan:
@@ -474,7 +491,7 @@ func _physics_process(delta: float) -> void:
 			elif _has_apply_pawn_input:
 				current_vehicle.call("apply_pawn_input", _pawn_input, delta)
 		if Input.is_action_just_pressed("enter_exit") and not EdgeModule.is_falling():
-			exit_current_vehicle()
+			exit_current_vehicle(true)
 		return
 
 	if flight_override or EdgeModule.is_falling():
@@ -681,87 +698,35 @@ func _release_gait() -> void:
 	if _foot_ik != null:
 		_foot_ik.active = false
 
-func _scan_vehicle_interactable() -> void:
-	_nearby_interactable = null
-	var new_prompt := ""
-	if is_instance_valid(current_vehicle) and _veh_inter_q != null:
-		var space := get_world_3d().direct_space_state
-		_veh_inter_q.transform = Transform3D(Basis.IDENTITY, current_vehicle.global_position + Vector3(0.0, 1.0, 0.0))
-		_nearby_interactable = nearest_interactable(space.intersect_shape(_veh_inter_q, 8), current_vehicle.global_position, false)
-		if _nearby_interactable != null:
-			new_prompt = "[%s] %s" % [InputManager.action_label("interact"), _nearby_interactable.get_prompt(self)]
-	if new_prompt != _active_prompt:
-		_active_prompt = new_prompt
-		prompt_changed.emit(_active_prompt)
+## Discard the HUD cache so the next physics scan can publish the current target.
+func invalidate_interaction_prompt() -> void:
+	_active_prompt = ""
+	_scan_accum = 0.10
 
-## The nearest vehicle a player at `from` can get into, or null: its middle within ENTER_M. Boats
-## also count from the hull's edge, since a long one's middle is far from the dock it lies at
-## (Will, 2026-12-22: the 10 m speedboat could not be boarded from the dock).
+
+func _scan_vehicle_interactable() -> void:
+	PlayerInteractionScanner.scan_vehicle_interactable(self)
+
+## Boats and planes also allow boarding from the edge of their collision footprint.
 static func nearest_vehicle(from: Vector3) -> Node3D:
-	var best: Node3D = null
-	var best_d := ENTER_M
-	for v: Node3D in WorldRegistry.active_vehicles:
-		if not is_instance_valid(v):
-			continue
-		var d := from.distance_to(v.global_position)
-		if v is WatercraftVehicle and absf(from.y - v.global_position.y) < ENTER_M:
-			d = minf(d, (v as WatercraftVehicle).hull_gap(from) + ENTER_M - BOARD_GAP_M)
-		if d < best_d:
-			best_d = d
-			best = v
-	return best
+	return PlayerInteractionScanner.nearest_vehicle(from, ENTER_M, BOARD_GAP_M)
 
 ## How near the till you must be before one press robs the place, with something else in reach.
-const ROB_M := 1.6
+const ROB_M := PlayerInteractionScanner.ROB_M
 
-## Of everything in reach, the thing you stand nearest to. The engine gives them in no order, so at a
-## counter the till could win from the customers' side and one press robbed the shop (2026-12-23). A
-## robbery wins only close to the till, or where it is the only thing in reach: on foot (own_reach)
-## that means within the till's own reach, not from the shop's door.
 static func nearest_interactable(hits: Array[Dictionary], from: Vector3, own_reach := true) -> Interactable3D:
-	var best: Interactable3D = null
-	var best_d := INF
-	var till: Interactable3D = null
-	for h in hits:
-		var col := h.get("collider") as Interactable3D
-		if col == null or not col.enabled:
-			continue
-		var d := Vector2(col.global_position.x - from.x, col.global_position.z - from.z).length()
-		if col.action_id == Interactable3D.ACT_ROB_REGISTER and d > ROB_M:
-			if d <= col.trigger_radius or not own_reach:
-				till = col
-		elif d < best_d:
-			best_d = d
-			best = col
-	return best if best != null else till
-
+	return PlayerInteractionScanner.nearest_interactable(hits, from, own_reach)
 
 func _scan_interactions() -> void:
-	_nearby_interactable = null
-	_nearby_vehicle = null
-	var new_prompt := ""
+	PlayerInteractionScanner.scan_interactions(self)
 
-	# 1) Nearest registered vehicle in reach
-	_nearby_vehicle = nearest_vehicle(global_position)
-	if _nearby_vehicle != null:
-		var dn: Variant = _nearby_vehicle.get("display_name")
-		var v_name := str(dn) if dn != null else "Vehicle"
-		var key_lbl: String = InputManager.action_label("enter_exit")
-		new_prompt = "[%s] Enter %s" % [key_lbl, v_name]
+func _apply_seated_pose() -> void:
+	var boat := current_vehicle as WatercraftVehicle
+	Human.sit(_human_rig, _driving_bike != null or (boat != null and boat.craft_kind == "jetski"))
+	if _driving_bike != null:
+		_driving_bike.fit_rider(_human_rig)
+	_seated_pose_applied = true
 
-	# 2) Physics overlap check for Interactable3D on Layer 8
-	if _foot_inter_q != null:
-		var space := get_world_3d().direct_space_state
-		_foot_inter_q.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, 1.0, 0.0))
-		_nearby_interactable = nearest_interactable(space.intersect_shape(_foot_inter_q, 8), global_position)
-		if _nearby_interactable != null:
-			var key_lbl: String = InputManager.action_label("interact")
-			var inter_txt := "[%s] %s" % [key_lbl, _nearby_interactable.get_prompt(self)]
-			new_prompt = inter_txt if new_prompt.is_empty() else ("%s  |  %s" % [new_prompt, inter_txt])
-
-	if new_prompt != _active_prompt:
-		_active_prompt = new_prompt
-		prompt_changed.emit(_active_prompt)
 
 func enter_vehicle(vehicle: Node3D) -> void:
 	if is_in_vehicle or not is_instance_valid(vehicle) or vehicle.is_queued_for_deletion() or not vehicle.has_method("enter_seat"):
@@ -781,9 +746,13 @@ func enter_vehicle(vehicle: Node3D) -> void:
 	_has_apply_pawn_input = (_driving_car != null) or (_driving_bike != null) or vehicle.has_method("apply_pawn_input")
 	# First time in each kind of vehicle this session: show its controls (full list in Settings).
 	var vkind := InputCurves.vehicle_kind(vehicle)
-	if not _controls_shown.has(vkind):
+	if SettingsManager.show_control_hints and not _controls_shown.has(vkind):
 		_controls_shown[vkind] = true
-		GameSession.notify("Controls: " + "  ·  ".join(VehicleControlMap.describe(vkind).slice(0, 4)), 6.0, "info")
+		if vkind in [&"car", &"bike"]:
+			# The HUD follows device changes. Avoid caching button names in a timed notice.
+			GameSession.notify("Open Controls in the pause menu for driving tips.", 3.0, "info")
+		else:
+			GameSession.notify("Controls: " + "  ·  ".join(VehicleControlMap.describe(vkind).slice(0, 4)), 6.0, "info")
 	_seated_pose_applied = false
 	_idle_grounded_ticks = 0
 	_release_gait()
@@ -801,23 +770,34 @@ func enter_vehicle(vehicle: Node3D) -> void:
 		if _visual_root != null:
 			_visual_root.rotation = Vector3.ZERO
 		if _human_rig != null:
-			Human.sit(_human_rig, true)
-			_seated_pose_applied = true
+			_apply_seated_pose()
 	if current_vehicle == vehicle:
 		GameSession.set_active_pawn(vehicle)
 		GameSession.vehicle_entered.emit(self, vehicle)
 
-func exit_current_vehicle() -> void:
+var _exit_lean := 0.0
+
+func exit_current_vehicle(deliberate := false) -> void:
 	if not is_in_vehicle:
 		return
 	var v: Node3D = current_vehicle if is_instance_valid(current_vehicle) else null
 	var exit_pos := global_position
+	var carry := Vector3.ZERO
+	if deliberate and (v is CarVehicle or v is BikeVehicle):
+		carry = (v as RigidBody3D).linear_velocity.slide(Vector3.UP).limit_length(LocomotionModel.SPRINT_MPS)
 	_air_bail = false
 	if v != null:
 		exit_pos = v.global_position + v.global_transform.basis.x * 2.6 + Vector3(0.0, 0.6, 0.0)
 		if v.has_method("exit_seat"):
 			exit_pos = v.call("exit_seat", self) as Vector3
 		exit_pos = _grounded_exit_spot(v, exit_pos)
+		# Keep the established safe exit if the stopping distance would cross a ledge.
+		if carry.length_squared() > 1.0:
+			var stop := exit_pos + carry * (carry.length() / (2.0 * LocomotionModel.BRAKE) + 0.08)
+			var ground := _exit_ground(v, stop, true)
+			if ground.is_finite() and absf(ground.y - exit_pos.y) < 0.35:
+				_facing_yaw = atan2(carry.x, carry.z)
+				_exit_lean = carry.length() * 0.045
 		var airborne_craft := (v is PlaneVehicle or v is HelicopterVehicle) and v is CharacterBody3D and not (v as CharacterBody3D).is_on_floor()
 		_air_bail = airborne_craft and not _exit_spot_grounded(exit_pos + Vector3.DOWN * 2.0)
 		VehicleVisuals.set_player_detail(v, false)
@@ -841,105 +821,24 @@ func exit_current_vehicle() -> void:
 	collision_layer = PhysicsLayers.PLAYER
 	collision_mask = PhysicsLayers.PLAYER_MASK
 	_col_shape.disabled = false
-	velocity = Vector3.ZERO
+	velocity = carry if _exit_lean > 0.0 else Vector3.ZERO
+	if _exit_lean > 0.0:
+		_visual_root.rotation.x = _exit_lean
 	GameSession.set_active_pawn(self)
 	GameSession.vehicle_exited.emit(self, v)
 
-## Sprint 06 / Task 1.9: the vehicle's own exit spot unless it would leave the player over a
-## drop (a pier or deck edge, a bridge side), inside a wall or kerb (the body is checked, not
-## just a line to the spot) or on the roof in a narrow alley. Then the other side, behind, in
-## front, or a step further out, the first that is clear and has ground within EXIT_MAX_DROP_M
-## below; the player is set on that ground. Off a boat, a dock or shore beside it comes first;
-## with none, the player steps into the water as before.
-const EXIT_MAX_DROP_M := 2.0
+const EXIT_MAX_DROP_M := PlayerExitHelper.EXIT_MAX_DROP_M
 func _grounded_exit_spot(v: Node3D, spot: Vector3) -> Vector3:
-	var boat := v is WatercraftVehicle
-	var flat := spot - v.global_position
-	flat.y = 0.0
-	var lat := maxf(flat.length(), 2.2)
-	var b := v.global_transform.basis
-	var half_len := 2.6
-	if v.get("_size_m") is Vector3:
-		half_len = maxf((v.get("_size_m") as Vector3).z * 0.5 + 1.0, 1.8)
-	var side := flat.normalized() if flat.length_squared() > 0.01 else b.x
-	var up := Vector3(0.0, clampf(spot.y - v.global_position.y, 0.6, 1.2), 0.0)
-	var cands: Array[Vector3] = [spot]
-	for offset: Vector3 in [-side * lat, -b.z * half_len, b.z * half_len, side * (lat + 1.0), -side * (lat + 1.0)]:
-		cands.append(v.global_position + offset + up)
-	for cand in cands:
-		var ground := _exit_ground(v, cand, boat)
-		if ground.is_finite():
-			return ground
-	return spot
+	return PlayerExitHelper.grounded_exit_spot(self, v, spot)
 
-## Where the player would stand at cand: on the ground below it, clear of walls and vehicles;
-## INF if that spot doesn't work. For boats the ground must be dry (a dock or the shore).
 func _exit_ground(v: Node3D, cand: Vector3, dry_only: bool) -> Vector3:
-	var space := get_world_3d().direct_space_state
-	# Clear path at chest height (a dock edge or kerb below that is stepped onto, not walked through).
-	var chest := maxf(cand.y, v.global_position.y) + 1.2
-	var q := PhysicsRayQueryParameters3D.create(Vector3(v.global_position.x, chest, v.global_position.z), Vector3(cand.x, chest, cand.z), PhysicsLayers.WORLD_SOLID)
-	if not space.intersect_ray(q).is_empty():
-		return Vector3.INF
-	# Ground from a little above the spot (a dock can sit higher than a boat's deck) to the drop limit.
-	var down := PhysicsRayQueryParameters3D.create(cand + Vector3.UP * 1.2, cand + Vector3.DOWN * (EXIT_MAX_DROP_M + 0.3), PhysicsLayers.WORLD_SOLID)
-	var hit := space.intersect_ray(down)
-	if hit.is_empty():
-		return Vector3.INF
-	var feet := (hit["position"] as Vector3) + Vector3.UP * 0.05
-	if dry_only:
-		var wl: float = WorldRegistry.get_water_level_at(feet)
-		if is_finite(wl) and feet.y < wl + 0.05:
-			return Vector3.INF
-	if _col_shape != null:
-		var sq := PhysicsShapeQueryParameters3D.new()
-		sq.shape = _col_shape.shape
-		sq.transform = Transform3D(Basis.IDENTITY, feet + _col_shape.position + Vector3.UP * 0.04)
-		sq.collision_mask = PhysicsLayers.WORLD_SOLID | PhysicsLayers.VEHICLE
-		sq.exclude = [get_rid()]
-		sq.margin = -0.02
-		if not space.intersect_shape(sq, 1).is_empty():
-			return Vector3.INF
-	return feet
+	return PlayerExitHelper.exit_ground(self, v, cand, dry_only)
 
 func _exit_spot_grounded(spot: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.3, spot + Vector3.DOWN * (EXIT_MAX_DROP_M + 0.3), PhysicsLayers.WORLD_SOLID)
-	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return PlayerExitHelper.exit_spot_grounded(self, spot)
 
 func serialize_state() -> Dictionary:
-	# Vehicles aren't saved, so a save made while seated stores where the player would stand
-	# (Task 1.9): beside the vehicle, under a flying plane, or the nearest shore from a boat.
-	var at := SeatedSaveSpot.find(self, current_vehicle) if is_in_vehicle and current_vehicle != null else global_position
-	# Past the island there is only sea and the bait shop, and a load would leave you there without a boat.
-	if EdgeModule.is_falling() or maxf(absf(at.x), absf(at.z)) > WorldRegistry.MAP_HALF_SIZE:
-		at = EdgeModule.DOCK_STAND
-	return {
-		"pos": [at.x, at.y, at.z],
-		"yaw": _facing_yaw,
-		"hp": hp,
-		"armor": armor,
-	}
+	return PlayerExitHelper.serialize_state(self)
 
 func deserialize_state(d: Dictionary) -> void:
-	if is_in_vehicle:
-		exit_current_vehicle()
-	_reset_knockdown_state()
-	var p: Variant = d.get("pos", null)
-	if p is Array and (p as Array).size() >= 3:
-		var arr: Array = p as Array
-		var candidate := Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
-		if candidate.is_finite():
-			global_position = candidate
-		else:
-			global_position = Vector3(0.0, 3.0, 14.0)
-	if d.has("yaw"):
-		var y_val: float = float(d.get("yaw", 0.0))
-		_facing_yaw = y_val if is_finite(y_val) else 0.0
-		if _visual_root != null:
-			_visual_root.rotation.y = _facing_yaw
-	var raw_hp: float = float(d.get("hp", max_hp))
-	hp = clampf(raw_hp if is_finite(raw_hp) else max_hp, 1.0, max_hp)
-	var raw_armor: float = float(d.get("armor", 0.0))
-	armor = clampf(raw_armor if is_finite(raw_armor) else 0.0, 0.0, max_armor)
-	velocity = Vector3.ZERO
-	stats_changed.emit(hp, armor, stamina)
+	PlayerExitHelper.deserialize_state(self, d)

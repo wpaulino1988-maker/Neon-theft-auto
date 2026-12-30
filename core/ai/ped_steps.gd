@@ -41,6 +41,9 @@ var _way: Array = []
 
 ## Before the walker moves. True: he moves by `dir` and `speed`, already turned; false: he moves as he was told.
 func run(a: PedestrianAgent, want: Vector3, want_speed: float, far: float, dt: float) -> bool:
+	# The scene owns the standing clip after arrival.
+	if a._activity != null and a._activity.kind == &"city_night" and a._activity.arrived():
+		return false
 	if clip != &"" and BodyMotion.playing(a._visual) != clip:
 		clip = &"" # somebody else took the body over
 	var goes := want.length_squared() > 0.01 and want_speed > 0.3

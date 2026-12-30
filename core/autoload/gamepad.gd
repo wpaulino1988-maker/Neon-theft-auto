@@ -17,6 +17,9 @@ var _base_weak := 0.0
 var _base_strong := 0.0
 var _pulses: Array = []
 var _emitting := false
+var _last_weak := 0.0
+var _last_strong := 0.0
+var _refresh_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -34,6 +37,7 @@ func _pick_device() -> void:
 		return
 	if device >= 0:
 		Input.stop_joy_vibration(device)
+	_clear_vibration_state()
 	device = new_dev
 	if device >= 0:
 		pad_name = Input.get_joy_name(device)
@@ -132,10 +136,26 @@ func pressed(button: int) -> bool:
 
 func set_haptics(on: bool) -> void:
 	haptics_enabled = on
-	if not on and device >= 0:
+	if not on:
+		stop_vibration()
+
+func stop_vibration() -> void:
+	if device >= 0:
 		Input.stop_joy_vibration(device)
+	_clear_vibration_state()
+
+func _clear_vibration_state() -> void:
+	_base_weak = 0.0
+	_base_strong = 0.0
+	_pulses.clear()
+	_emitting = false
+	_last_weak = 0.0
+	_last_strong = 0.0
+	_refresh_t = 0.0
 
 func set_engine(weak: float, strong: float) -> void:
+	if not haptics_enabled or device < 0:
+		return
 	_base_weak = maxf(_base_weak, clampf(weak, 0.0, 1.0))
 	_base_strong = maxf(_base_strong, clampf(strong, 0.0, 1.0))
 
@@ -175,7 +195,16 @@ func _process(delta: float) -> void:
 		if _emitting:
 			Input.stop_joy_vibration(device)
 			_emitting = false
+			_last_weak = 0.0
+			_last_strong = 0.0
+			_refresh_t = 0.0
 		return
 
-	Input.start_joy_vibration(device, weak, strong, VIBRATION_REFRESH)
-	_emitting = true
+	_refresh_t += delta
+	var changed := absf(weak - _last_weak) > 0.02 or absf(strong - _last_strong) > 0.02
+	if not _emitting or changed or _refresh_t >= VIBRATION_REFRESH * 0.65:
+		Input.start_joy_vibration(device, weak, strong, VIBRATION_REFRESH)
+		_emitting = true
+		_last_weak = weak
+		_last_strong = strong
+		_refresh_t = 0.0

@@ -117,6 +117,10 @@ func finish(a: PedestrianAgent) -> void:
 
 static func apply_role(a: PedestrianAgent, r: StringName) -> void:
 	a.role = r
+	if r == &"airfield_military" and a.is_civilian:
+		a.wear_airfield_uniform()
+	else:
+		a.clear_airfield_uniform()
 	var spd: float = float(RoutinePlanner.ROLE_SPEED.get(r, 0.0))
 	if spd > 0.0:
 		a._walk_speed = spd + 0.1 * sin(a._phase)

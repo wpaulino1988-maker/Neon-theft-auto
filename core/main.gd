@@ -133,7 +133,7 @@ func _ready() -> void:
 
 	GameSession.started = true
 	GameSession.set_paused(false)
-	GameSession.notify("Welcome to FreeRoam Base World! [M] Map  |  [P] Sandbox  |  [V] Exo-Suit  |  [Esc] Menu", 5.5, "info")
+	GameSession.notify(welcome_text(), 5.5, "info")
 
 	if not is_headless:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
@@ -146,6 +146,31 @@ func _ready() -> void:
 	# Only a real launch: tests load this scene inside their own.
 	if get_tree().current_scene == self:
 		_continue_last_save()
+
+static func welcome_text(device := "") -> String:
+	const TITLE := "Welcome to Neon Theft Auto!"
+	if not SettingsManager.show_control_hints:
+		return TITLE
+	# Before the first input, the last-device tracker still defaults to keyboard.
+	if device.is_empty():
+		device = "pad" if Gamepad.connected() else "kb"
+	var actions := {"world_map": "Map", "sandbox_menu": "Sandbox"}
+	if SettingsManager.module_flight_suit:
+		actions["toggle_suit"] = "Exo-Suit"
+	var hints := PackedStringArray()
+	for action: String in actions:
+		var key := InputManager.binding_text(action, device)
+		if key != "—":
+			hints.append("[%s] %s" % [key, actions[action]])
+	# Pause is a reserved action outside the remappable g_ namespace.
+	for event in InputMap.action_get_events(&"pause"):
+		if device == "kb" and event is InputEventKey:
+			hints.append("[%s] Menu" % InputManager._key_label(event.physical_keycode))
+			break
+		if device == "pad" and event is InputEventJoypadButton:
+			hints.append("[%s] Menu" % InputManager._pad_label(event.button_index))
+			break
+	return TITLE if hints.is_empty() else TITLE + "\n" + "  |  ".join(hints)
 
 ## Starts the player on the Downtown Plaza sidewalk, not in the avenue's traffic. Runs before
 ## remember_fresh_start so New Game starts there too.

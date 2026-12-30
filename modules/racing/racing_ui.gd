@@ -50,7 +50,8 @@ func setup(tiers: Dictionary) -> void:
 	_race_hud_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_race_hud_lbl.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_NUMBERS))
 	_race_hud_lbl.add_theme_font_size_override("font_size", 26)
-	_race_hud_lbl.add_theme_color_override("font_outline_color", Color(NeonUi.INK, 0.85))
+	_race_hud_lbl.add_theme_color_override("font_color", NeonUi.CYAN)
+	_race_hud_lbl.add_theme_color_override("font_outline_color", Color(NeonUi.INK, 0.96))
 	_race_hud_lbl.add_theme_constant_override("outline_size", 8)
 	hud_root.add_child(_race_hud_lbl)
 
@@ -64,8 +65,8 @@ func setup(tiers: Dictionary) -> void:
 	_countdown_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_countdown_lbl.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_SIGN))
 	_countdown_lbl.add_theme_font_size_override("font_size", 128)
-	_countdown_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.74))
-	_countdown_lbl.add_theme_color_override("font_outline_color", Color(NeonUi.NEON, 0.55))
+	_countdown_lbl.add_theme_color_override("font_color", NeonUi.PAPER)
+	_countdown_lbl.add_theme_color_override("font_outline_color", Color(NeonUi.NEON, 0.70))
 	_countdown_lbl.add_theme_constant_override("outline_size", 22)
 	hud_root.add_child(_countdown_lbl)
 

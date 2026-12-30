@@ -27,6 +27,7 @@ var _nitro_box: VBoxContainer
 var _nitro_bar: ProgressBar
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
+var _prompt_player: PlayerController
 var _toast_label: Label
 var _toast_timer := 0.0
 var _toast_queue: Array[Dictionary] = []
@@ -82,16 +83,19 @@ func _ready() -> void:
 	_radar_ctrl.offset_right = 178.0
 	_radar_ctrl.offset_top = -178.0
 	_radar_ctrl.offset_bottom = -18.0
+	_radar_ctrl.add_to_group(HudStack.GROUP_BOTTOM_LEFT)
 	root.add_child(_radar_ctrl)
 
 	# 2) Top-right district / clock / stats
 	var top_panel := PanelContainer.new()
 	top_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	top_panel.offset_left = -330
+	top_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	top_panel.offset_left = -400
 	top_panel.offset_top = 16
 	top_panel.offset_right = -16
 	top_panel.offset_bottom = 84
 	top_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_panel.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.CYAN))
 	root.add_child(top_panel)
 	var top_vb := VBoxContainer.new()
 	top_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -99,6 +103,7 @@ func _ready() -> void:
 	_top_info = Label.new()
 	_top_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_top_info.add_theme_font_override("font", NeonUi.font(NeonUi.FACE_TEXT_BOLD))
+	_top_info.add_theme_color_override("font_color", NeonUi.CYAN)
 	top_vb.add_child(_top_info)
 	_stats_label = Label.new()
 	_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -109,16 +114,23 @@ func _ready() -> void:
 	# 3) Police evade / busted bar (under the stats, only while wanted)
 	_police_panel = PanelContainer.new()
 	_police_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_police_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_police_panel.offset_left = -246
 	_police_panel.offset_top = 96
 	_police_panel.offset_right = -16
 	_police_panel.offset_bottom = 152
 	_police_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_police_panel.visible = false
+	_police_panel.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.CYAN))
 	root.add_child(_police_panel)
 	var police_vb := VBoxContainer.new()
 	police_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_police_panel.add_child(police_vb)
+	# The police strip follows the measured stats, including a second district line.
+	var place_police := func() -> void:
+		_police_panel.position.y = top_panel.get_rect().end.y + 8.0
+	top_panel.resized.connect(place_police)
+	place_police.call()
 	_police_label = Label.new()
 	_police_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_police_label.add_theme_font_size_override("font_size", 17)
@@ -139,6 +151,7 @@ func _ready() -> void:
 	_obj_panel.offset_bottom = 104.0
 	_obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_obj_panel.visible = false
+	_obj_panel.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.NEON))
 	root.add_child(_obj_panel)
 	var obj_vb := VBoxContainer.new()
 	obj_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -154,12 +167,15 @@ func _ready() -> void:
 	# 5) Bottom-right vehicle telemetry + nitrous bar
 	var veh_panel := PanelContainer.new()
 	veh_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	veh_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	veh_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	veh_panel.offset_left = -380
+	veh_panel.offset_left = -400
 	veh_panel.offset_top = -98
 	veh_panel.offset_right = -16
 	veh_panel.offset_bottom = -16
 	veh_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veh_panel.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.CYAN))
+	veh_panel.add_to_group(HudStack.GROUP_BOTTOM_RIGHT)
 	root.add_child(veh_panel)
 	var veh_vb := VBoxContainer.new()
 	veh_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -177,7 +193,7 @@ func _ready() -> void:
 	nitro_lbl.text = "NITROUS [SHIFT]"
 	nitro_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	nitro_lbl.add_theme_font_size_override("font_size", 14)
-	nitro_lbl.add_theme_color_override("font_color", Color(0.35, 0.90, 1.0))
+	nitro_lbl.add_theme_color_override("font_color", NeonUi.CYAN)
 	_nitro_box.add_child(nitro_lbl)
 	_nitro_bar = ProgressBar.new()
 	_nitro_bar.custom_minimum_size = Vector2(160.0, 10.0)
@@ -196,9 +212,12 @@ func _ready() -> void:
 	_prompt_panel.offset_bottom = -74
 	_prompt_panel.visible = false
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_panel.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.NEON))
 	root.add_child(_prompt_panel)
 	_prompt_label = Label.new()
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_label.add_theme_color_override("font_color", NeonUi.PAPER)
 	_prompt_panel.add_child(_prompt_label)
 
 	# 7) Top-centre toast line (below the radio tuner, outlined for sky contrast)
@@ -207,15 +226,22 @@ func _ready() -> void:
 	_toast_label.offset_left = -380
 	_toast_label.offset_top = 74
 	_toast_label.offset_right = 380
-	_toast_label.offset_bottom = 112
+	_toast_label.offset_bottom = 140
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast_label.add_theme_font_size_override("font_size", 19)
 	_toast_label.add_theme_constant_override("outline_size", 4)
-	_toast_label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.09, 0.92))
+	_toast_label.add_theme_color_override("font_outline_color", Color(NeonUi.INK, 0.95))
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_label.visible = false
 	root.add_child(_toast_label)
+	# Leave both corner columns clear. HudStack sets the actual wrapped height.
+	var fit_toast := func() -> void:
+		var half_width := clampf(root.size.x * 0.5 - 412.0, 110.0, 380.0)
+		_toast_label.offset_left = -half_width
+		_toast_label.offset_right = half_width
+	root.resized.connect(fit_toast)
+	fit_toast.call()
 
 	# 8) Subtle centre reticle
 	_crosshair = Control.new()
@@ -236,6 +262,7 @@ func _ready() -> void:
 	_dbg_panel.offset_top = 16
 	_dbg_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dbg_panel.visible = false
+	_dbg_panel.add_theme_stylebox_override("panel", HudStack.plate(NeonUi.CYAN))
 	root.add_child(_dbg_panel)
 	_dbg_label = Label.new()
 	_dbg_label.add_theme_font_size_override("font_size", 14)
@@ -252,6 +279,12 @@ func _ready() -> void:
 	if GameSession.cash_changed.connect(_on_cash_changed) != OK:
 		push_warning("CoreHUD: failed to connect cash_changed")
 	_last_cash = GameSession.cash
+	if GameSession.pawn_changed.connect(_on_prompt_pawn_changed) != OK:
+		push_warning("CoreHUD: failed to connect pawn_changed")
+	if GameSession.pause_changed.connect(_on_prompt_pause_changed) != OK:
+		push_warning("CoreHUD: failed to connect pause_changed")
+	if GameSession.new_game_started.connect(_clear_interaction_prompt) != OK:
+		push_warning("CoreHUD: failed to connect new_game_started")
 
 func _make_center_label(font_size: int, col: Color) -> Label:
 	var l := Label.new()
@@ -274,9 +307,21 @@ func _on_hit_confirmed(_target: Node3D, _damage: float) -> void:
 	flash_hitmarker()
 
 func bind_player(p: PlayerController) -> void:
-	if p != null:
+	if p == _prompt_player:
+		return
+	if is_instance_valid(_prompt_player):
+		_prompt_player.prompt_changed.disconnect(_on_prompt)
+		_prompt_player.died.disconnect(_on_prompt_player_died)
+		_prompt_player.tree_exiting.disconnect(_clear_interaction_prompt)
+	_prompt_player = p
+	if is_instance_valid(p):
 		if p.prompt_changed.connect(_on_prompt) != OK:
 			push_warning("CoreHUD: failed to connect prompt_changed")
+		if p.died.connect(_on_prompt_player_died) != OK:
+			push_warning("CoreHUD: failed to connect died")
+		if p.tree_exiting.connect(_clear_interaction_prompt) != OK:
+			push_warning("CoreHUD: failed to connect player tree_exiting")
+	_clear_interaction_prompt()
 
 ## Shows the delivery card and announces job events for this JobDirector.
 func bind_jobs(director: Node) -> void:
@@ -332,8 +377,27 @@ func _sync_objective_visibility() -> void:
 		_obj_accum = OBJECTIVE_REFRESH
 
 func _on_prompt(text: String) -> void:
-	_prompt_label.text = text
-	_prompt_panel.visible = not text.is_empty()
+	_prompt_label.text = "" if GameSession.paused else text
+	_prompt_panel.visible = not _prompt_label.text.is_empty()
+
+
+func _on_prompt_pawn_changed(_pawn: Node3D) -> void:
+	_clear_interaction_prompt()
+
+
+func _on_prompt_pause_changed(paused: bool) -> void:
+	if paused:
+		_clear_interaction_prompt()
+
+
+func _on_prompt_player_died(_cause: String) -> void:
+	_clear_interaction_prompt()
+
+
+func _clear_interaction_prompt() -> void:
+	_on_prompt("")
+	if is_instance_valid(_prompt_player):
+		_prompt_player.invalidate_interaction_prompt()
 
 func _on_cash_changed(new_cash: int) -> void:
 	if new_cash > _last_cash and _last_cash >= 0:
@@ -354,7 +418,7 @@ func _on_toast(text: String, duration: float, kind: String) -> void:
 func _show_toast(item: Dictionary) -> void:
 	_toast_label.text = str(item.get("text", ""))
 	var warn := str(item.get("kind", "info")) == "warn"
-	_toast_label.modulate = Color(1.0, 0.42, 0.36) if warn else Color(0.32, 0.94, 0.98)
+	_toast_label.modulate = Color(1.0, 0.42, 0.36) if warn else NeonUi.CYAN
 	_toast_label.visible = true
 	_toast_timer = float(item.get("duration", 3.0))
 
@@ -444,6 +508,8 @@ func _update_debug_overlay(delta: float) -> void:
 	_dbg_dt_max = 0.0
 
 func _process(delta: float) -> void:
+	if _prompt_panel.visible and is_instance_valid(_prompt_player) and _prompt_player.is_knocked_down:
+		_clear_interaction_prompt()
 	HudStack.layout(get_tree()) # centre pieces never draw over each other
 	if _dbg_visible:
 		_update_debug_overlay(delta)
@@ -476,7 +542,7 @@ func _process(delta: float) -> void:
 	var pm := GameSession.get_module("police") as PoliceModule
 	var stars: int = pm.wanted_stars if pm != null else 0
 	var wanted_str := ("  |  " + "★".repeat(stars)) if stars > 0 else ""
-	_top_info.text = "%s  |  %s%s" % [GameSession.current_district, GameSession.format_clock(), wanted_str]
+	_set_label_text(_top_info, _hud_pair(_top_info, GameSession.current_district, GameSession.format_clock() + wanted_str, "  |  "))
 	_update_police_panel(pm)
 
 	var hp_val := 100
@@ -485,7 +551,7 @@ func _process(delta: float) -> void:
 		var pl := GameSession.player as PlayerController
 		hp_val = int(round(pl.hp))
 		ar_val = int(round(pl.armor))
-	_stats_label.text = "HP %d  |  ARM %d  |  %s" % [hp_val, ar_val, GameSession.format_money(GameSession.cash)]
+	_set_label_text(_stats_label, _hud_pair(_stats_label, "HP %d  |  ARM %d" % [hp_val, ar_val], GameSession.format_money(GameSession.cash), "  |  "))
 
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	if pawn != null and pawn.has_method("get_telemetry"):
@@ -494,23 +560,35 @@ func _process(delta: float) -> void:
 		var kmh := int(round(_cached_speed_mps * 3.6))
 		var alt := int(round(float(t.get("altitude_m", 0.0))))
 		var hp_suffix := ""
+		if pawn is CarVehicle:
+			var car := pawn as CarVehicle
+			hp_suffix = "\n%s %d%%" % ["CHARGE" if car.is_electric_car() else "FUEL", ceili(car.energy_fraction * 100.0)]
 		if t.has("hp_pct"):
 			var hp_pct := int(round(float(t.get("hp_pct", 1.0)) * 100.0))
 			if hp_pct < 100:
-				hp_suffix = "  |  HULL %d%%" % hp_pct
-		var exit_lbl: String = InputManager.action_label("enter_exit")
-		var flip_lbl: String = InputManager.action_label("vehicle_flip")
-		_vehicle_label.text = "%s\n%d km/h  |  ALT %dm%s\n[J] Job   [Hold %s] Flip   [%s] Exit" % [str(t.get("name", "Vehicle")), kmh, alt, hp_suffix, flip_lbl, exit_lbl]
+				hp_suffix += "  |  HULL %d%%" % hp_pct
+		var readout := "%s\n%d km/h  |  ALT %dm%s" % [str(t.get("name", "Vehicle")), kmh, alt, hp_suffix]
+		if SettingsManager.show_control_hints:
+			var device := InputManager.preferred_device()
+			var exit_hint := _hud_action_hint("enter_exit", "Exit", device)
+			var flip_hint := _hud_action_hint("vehicle_flip", "Flip", device, true) if pawn is CarVehicle or pawn is BikeVehicle else ""
+			readout += _hud_hint_line(flip_hint, exit_hint)
+		_set_label_text(_vehicle_label, readout)
 	else:
 		_cached_speed_mps = 0.0
 		var w_name := "Unarmed"
 		var cm := GameSession.get_module("combat") as CombatModule
 		if cm != null and cm.enabled:
 			w_name = cm.get_hud_status()
-		var map_lbl: String = InputManager.action_label("world_map")
-		var sb_lbl: String = InputManager.action_label("sandbox_menu")
-		var suit_lbl: String = InputManager.action_label("suit_toggle")
-		_vehicle_label.text = "On Foot  |  %s\n[J] Job   [%s] Map   [%s] Sandbox   [%s] Exo-Suit" % [w_name, map_lbl, sb_lbl, suit_lbl]
+		var readout := "On Foot  |  %s" % w_name
+		if SettingsManager.show_control_hints:
+			var device := InputManager.preferred_device()
+			var job_hint := "[J] Job" if device == "kb" and is_instance_valid(_job_director) and not _obj_panel.visible else ""
+			var map_hint := _hud_action_hint("world_map", "Map", device)
+			var sandbox_hint := _hud_action_hint("sandbox_menu", "Sandbox", device)
+			var suit_hint := _hud_action_hint("toggle_suit", "Exo-Suit", device) if SettingsManager.module_flight_suit else ""
+			readout += _hud_hint_line(job_hint, map_hint) + _hud_hint_line(sandbox_hint, suit_hint)
+		_set_label_text(_vehicle_label, readout)
 
 	var show_nitro := false
 	if pawn is CarVehicle or pawn is WatercraftVehicle:
@@ -520,10 +598,37 @@ func _process(delta: float) -> void:
 			_nitro_bar.value = float(ns.get("fuel", 0.0))
 	_nitro_box.visible = show_nitro
 
-## Writing the colour a label already has still makes it lay out its text again (about 20 us).
+func _hud_action_hint(action: String, caption: String, device: String, hold := false) -> String:
+	var binding := InputManager.binding_text(action, device)
+	if binding == "—":
+		return ""
+	return "[%s%s] %s" % ["Hold " if hold else "", binding, caption]
+
+
+func _hud_hint_line(left: String, right: String) -> String:
+	if left.is_empty():
+		return "" if right.is_empty() else "\n" + right
+	if right.is_empty():
+		return "\n" + left
+	return "\n" + _hud_pair(_vehicle_label, left, right)
+
+
+## Writing the same string or colour a label already has forces a full text layout pass.
+func _set_label_text(label: Label, text: String) -> void:
+	if label.text != text:
+		label.text = text
+
+
 func _set_label_color(label: Label, col: Color) -> void:
 	if label.get_theme_color(&"font_color") != col:
 		label.add_theme_color_override(&"font_color", col)
+
+# Keep control names, button glyphs and the clock with its stars together.
+# Each 384 px panel has 18 px of theme padding on either side.
+func _hud_pair(label: Label, left: String, right: String, divider := "   ") -> String:
+	var line := left + divider + right
+	var width := label.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+	return line if width <= 348.0 else left + "\n" + right
 
 func _update_police_panel(pm: PoliceModule) -> void:
 	if pm == null or pm.wanted_stars <= 0:
@@ -538,7 +643,7 @@ func _update_police_panel(pm: PoliceModule) -> void:
 		_police_bar.value = bust
 	elif bool(st.get("evading", false)):
 		_police_label.text = "EVADING — stay out of sight"
-		_set_label_color(_police_label, Color(0.32, 0.92, 1.0))
+		_set_label_color(_police_label, NeonUi.CYAN)
 		_police_bar.value = float(st.get("evade_progress", 0.0))
 	else:
 		_police_label.text = "POLICE CAN SEE YOU"
@@ -564,7 +669,7 @@ func _update_objective() -> void:
 	elif rem < 15.0:
 		_set_label_color(_obj_meta_label, Color(1.0, 0.72, 0.20))
 	else:
-		_set_label_color(_obj_meta_label, Color(0.95, 0.97, 1.0))
+		_set_label_color(_obj_meta_label, NeonUi.PAPER)
 	_update_compass_chevron(target_pos)
 
 func _update_compass_chevron(target_pos: Vector3) -> void:

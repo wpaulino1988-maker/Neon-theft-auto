@@ -4,7 +4,7 @@
 # Nothing is written to the game folder. Run it again after a break: it skips what it already has.
 param(
     [string]$List = (Join-Path $PSScriptRoot 'sound_sources.tsv'),
-    [string]$Out = 'C:\Dev\nta-look\downloads\audio',
+    [string]$Out = ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..\nta-look\Inputs\Audio'))),
     [string]$DriveOut = 'G:\My Drive\Neon-theft-auto-reviews\audio',
     [string[]]$Only = @(),
     [int]$MaxMB = 4,

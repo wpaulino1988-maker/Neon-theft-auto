@@ -107,7 +107,7 @@ func _audit_seat_roundtrips(gs: Node) -> String:
 		_check(player.is_in_vehicle and player.current_vehicle == v, "[%s] enter: player not seated" % key)
 		_check(v.get("driver") == player, "[%s] enter: vehicle.driver != player" % key)
 		_check(gs.active_pawn == v, "[%s] enter: GameSession.active_pawn != vehicle" % key)
-		var expect_vis := v.has_method("has_open_seat") and bool(v.call("has_open_seat"))
+		var expect_vis := key in ["bike", "speedboat"]
 		_check(player._col_shape.disabled and player.visible == expect_vis, "[%s] enter: player collision/visibility mismatch (vis=%s expected=%s)" % [key, str(player.visible), str(expect_vis)])
 		for _i in 2:
 			await get_tree().physics_frame
@@ -194,7 +194,9 @@ func _audit_player_start(gs: Node) -> void:
 		var p: Vector3 = (gs.player as Node3D).global_position
 		_check(Vector2(p.x, p.z).distance_to(Vector2(start.x, start.z)) <= 0.5, "Player boots at %s, not at the sidewalk start %s" % [p, start])
 		_check(not wr.is_point_on_road(Vector3(p.x, start.y, p.z), 1.0), "Player boots on a road at %s" % p)
-		gs.player.call("_respawn")
+		gs.player.call("_respawn", "hurt")
+		var player_body := (gs.player as PlayerController).get_human_rig()
+		_check(player_body != null and player_body.get_meta("model_kind") == "kit47", "Kit at 47 survives respawn")
 		var r: Vector3 = (gs.player as Node3D).global_position
 		_check(Vector2(r.x, r.z).distance_to(Vector2(start.x, start.z)) <= 0.5 and not wr.is_point_on_road(Vector3(r.x, start.y, r.z), 1.0), "Respawn at %s is not the sidewalk start %s" % [r, start])
 		print("  player start: %s (road at the old spot: %s)" % [start, wr.is_point_on_road(wr.find_safe_ground_point(WorldRegistry.PLAYER_START_XZ), 1.0)])

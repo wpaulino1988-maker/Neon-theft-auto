@@ -43,6 +43,7 @@ var _progress_accum: float = 0.0
 var download_start_count: int = 0
 ## Test hook: count and flag the download but never touch the network.
 var dry_run_for_test: bool = false
+var simulate_missing_for_test := false
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
@@ -67,6 +68,8 @@ func get_user_models_dir() -> String:
 	return d
 
 func resolve_model_paths() -> Dictionary:
+	if dry_run_for_test and simulate_missing_for_test:
+		return {}
 	var bundled_models := get_bundled_runtime_dir().path_join("models")
 	var user_models := get_user_models_dir()
 	var out: Dictionary = {}
