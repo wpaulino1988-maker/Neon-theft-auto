@@ -523,8 +523,7 @@ func _on_animal_acquire(n: Node) -> void:
 	if ap != null and is_instance_valid(ap):
 		var anim: String = str(n.get_meta("_default_anim", ""))
 		if anim != "":
-			var speed: float = float(n.get_meta("_anim_speed", 1.0))
-			ap.play(anim, -1.0, speed)
+			ap.play(anim) # its own speed is speed_scale, set in _place_animal
 			# A pose right now: Low pauses far animals at once, and unposed they show the file's raw
 			# bind pose (the fox upright on its tail). A random moment, so two never move in step.
 			ap.seek(randf() * ap.get_animation(anim).length, true)
@@ -811,7 +810,6 @@ func _place_animal(species: String, pos: Vector3, sp_d2: float, anim_speed: floa
 	_loaded_scene = null
 	if inst == null:
 		return false
-	inst.set_meta("_anim_speed", anim_speed)
 	var ap: AnimationPlayer = inst.get_meta("_cached_ap") as AnimationPlayer if inst.has_meta("_cached_ap") else null
 	if ap != null and is_instance_valid(ap):
 		ap.speed_scale = anim_speed
