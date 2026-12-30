@@ -8,6 +8,7 @@ extends Node3D
 ## Env: WHEEL_MODEL=<id> (single model), WHEEL_CAPTURE=1 (save <id>_top.png).
 
 const Fleet = preload("res://tests/demo/vehicles.gd")
+const NeedArt := preload("res://tests/need_art.gd")
 const SETTLE := 90
 const HUB_TOL := 0.04      # wheel mesh centre off its hub (m)
 const WOBBLE_TOL := 0.015  # max centre drift over 360 deg wheel spin (m)
@@ -56,6 +57,9 @@ func _ready() -> void:
 	var filter := OS.get_environment("WHEEL_MODEL")
 	if models.is_empty():
 		_abort("no indexed vehicles")
+		return
+	var bodies: Array = models.keys().map(func(id: String) -> String: return str(VehicleVisuals.load_vehicle_entry(id).get("body_glb", "")))
+	if not bodies.any(NeedArt.here) and NeedArt.skip(self, "wheel_alignment_audit", bodies[0]):
 		return
 	if filter != "" and (not models.has(filter) or not filter.is_valid_filename()):
 		_abort("unknown WHEEL_MODEL: " + filter)

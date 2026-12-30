@@ -1,5 +1,6 @@
 extends Node3D
 ## AIR-002. GLB nose directions are measured in PlaneVisual local space.
+const NeedArt := preload("res://tests/need_art.gd")
 const NOSE := {
 	"supermarine_spitfire": Vector3.LEFT,
 	"f22_raptor": Vector3.FORWARD,
@@ -72,9 +73,14 @@ func _drive(key: String, route: String, start: Vector3, direction: Vector3, dist
 		await get_tree().physics_frame
 	print("FLEET start ",label,plane.position,plane.is_on_floor())
 	var visual := plane.get_node("PlaneVisual") as Node3D
-	if route == "runway":
-		_geometry(plane, visual, label)
 	var axis: Vector3 = NOSE[key]
+	var file := str(VehicleVisuals.load_vehicle_entry(key).get("body_glb", ""))
+	if key == "airliner_787":
+		file = PlaneVehicle.MODEL_PATH.get_base_dir().path_join("scene.bin")
+	if not NeedArt.here(file):
+		axis = Vector3.BACK # the plain plane that stands in points along the flight axis
+	if route == "runway" and not NeedArt.skip_part("fleet_taxi_audit", "2 checks of the model's size on " + key, file):
+		_geometry(plane, visual, label)
 	var nose := (visual.global_basis * axis).normalized()
 	_check(nose.dot(direction) > 0.999 and plane.global_basis.z.dot(direction) > 0.999,label + " aligned before taxi")
 	_check(plane.is_on_floor() and absf(plane.position.y - start.y + 0.06) < 0.025, label + " settled on expected surface")

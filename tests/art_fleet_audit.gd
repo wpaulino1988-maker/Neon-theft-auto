@@ -27,6 +27,11 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		_block(Vector3(60.0 + side * 1.85, 0.6, 6), Vector3(0.2, 1.2, 18))
 	_block(Vector3(60, 0.15, 6), Vector3(3.45, 0.30, 1.2))
+	# Without the six models the drive itself is still judged.
+	var no_model := {}
+	for id: String in IDS:
+		if NeedArt.skip_part("art_fleet_audit", "%d checks of the body and wheel models of %s" % [21 if id == "fender_blender" else 16, id], str(VehicleVisuals.load_vehicle_entry(id)["body_glb"])):
+			no_model[id] = true
 	var cars: Array[CarVehicle] = []
 	var rotor: Node3D
 	var initial := Basis.IDENTITY
@@ -39,7 +44,8 @@ func _ready() -> void:
 			continue
 		cars.append(car)
 		var body := car.get_node_or_null("BodyVisual") as Node3D
-		_check(body != null and not body.find_children("*", "MeshInstance3D", true, false).is_empty(), id + " body")
+		if not no_model.has(id):
+			_check(body != null and not body.find_children("*", "MeshInstance3D", true, false).is_empty(), id + " body")
 		_check(not car.find_children("*", "CollisionShape3D", false, false).is_empty(), id + " collision")
 		var driver := Node3D.new()
 		add_child(driver)
@@ -53,7 +59,8 @@ func _ready() -> void:
 	for car in cars:
 		var id := car.model_id
 		var wheels := _collect_wheels(car)
-		_check(wheels.size() == 4, id + " stock wheels")
+		if not no_model.has(id):
+			_check(wheels.size() == 4, id + " stock wheels")
 		var donor := str(CarSpecAndModHelper.HANDLING_DONORS[id])
 		var ref := VehicleVisuals.load_vehicle_entry(donor)
 		var cat := str(ref.get("category", "car"))
@@ -131,7 +138,8 @@ func _ready() -> void:
 			for wn in _collect_wheels(car):
 				var guard := car.find_child("Guard" + str(wn.mount.get_meta(&"catalog_slot")), true, false) as Node3D
 				_check(guard != null and guard.global_position.distance_to(wn.hub.global_position) < 0.025, "guard follows hub")
-	_check(rotor != null and not rotor.basis.is_equal_approx(initial), "propeller spins")
+	if not no_model.has("fender_blender"):
+		_check(rotor != null and not rotor.basis.is_equal_approx(initial), "propeller spins")
 	cmd.reset()
 	for tick in 24:
 		lime.apply_pawn_input(cmd, 1.0 / 60)
@@ -142,7 +150,8 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	if SettingsManager.graphics_quality == "medium":
 		for id: String in IDS:
-			await _audit_model(id, "car")
+			if not no_model.has(id):
+				await _audit_model(id, "car")
 	print("PASS art_fleet_audit: %d checks" % _checks if _failures == 0 else "FAIL art_fleet_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures else 0)
 

@@ -1,5 +1,6 @@
 extends Node
 ## Check what the player actually loads, including LODs after material merging.
+const NeedArt := preload("res://tests/need_art.gd")
 const BODY_MAX := 61000
 const WHEELS_MAX := 24000
 const SURFACES_MAX := 96
@@ -13,6 +14,10 @@ func _ready() -> void:
 
 func _run() -> void:
 	var count := 0
+	# Only a copy without any car model skips. One missing model is an issue, as before.
+	var bodies := VehicleVisuals.list_all_vehicles().filter(func(e: Dictionary) -> bool: return e.get("vehicle_class", "car") == "car").map(func(e: Dictionary) -> String: return str(e.get("body_glb", "")))
+	if not bodies.is_empty() and not bodies.any(NeedArt.here) and NeedArt.skip(self, "vehicle_budget_audit", bodies[0]):
+		return
 	for preset: String in ["medium", "low"]:
 		SettingsManager.graphics_quality = preset
 		for entry in VehicleVisuals.list_all_vehicles():

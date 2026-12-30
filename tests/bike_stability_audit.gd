@@ -1,6 +1,7 @@
 extends Node3D
 ## Parallel lanes keep the two steering directions independent at 60 Hz.
 const Fleet = preload("res://tests/demo/vehicles.gd")
+const NeedArt := preload("res://tests/need_art.gd")
 const MODELS := ["motorcycle_sport", "spy_hypersport", "jawa_custom_bike", "motorcycle_street", "scooter"]
 var _failures := 0
 var _checks := 0
@@ -25,6 +26,10 @@ func _box(size: Vector3, pos: Vector3, yaw := 0.0) -> StaticBody3D:
 	b.global_position = pos
 	b.rotation.y = yaw
 	return b
+
+
+func _fresh_row(tires: Array, span: float) -> Dictionary:
+	return {"tires": tires, "miss": 0, "low": INF, "span": span, "rotation": 0.0, "yaw": 0.0, "up": 1.0, "demand": 0.0, "peak": 0.0}
 
 
 func _ready() -> void:
@@ -57,8 +62,19 @@ func _ready() -> void:
 		var span := absf(wheels[0].position.z - wheels[1].position.z)
 		_check(wheels.size() == 2 and wheels[0].is_in_contact() and wheels[1].is_in_contact(), bike.model_id + " both wheels grounded")
 		_check(is_zero_approx(wheels[0].position.x) and is_zero_approx(wheels[1].position.x), bike.model_id + " centred physics")
-		var sockets: Dictionary = VehicleVisuals.load_vehicle_entry(bike.model_id).wheel_sockets
+		var entry := VehicleVisuals.load_vehicle_entry(bike.model_id)
+		var sockets: Dictionary = entry.wheel_sockets
 		var tires := []
+		if NeedArt.skip_part("bike_stability_audit", "4 checks of tyre fit and forks on " + bike.model_id, str(entry.body_glb)):
+			# The rest is about driving: the physics wheel stands in for its tyre.
+			for wheel in wheels:
+				tires.append({"wheel": wheel, "center": Vector3.ZERO, "radius": wheel.wheel_radius, "miss": 0})
+			data.append(_fresh_row(tires, span))
+			continue
+		if bike._visual == null:
+			print("FAIL bike_stability_audit: %s has no model, though its file is here" % bike.model_id)
+			AuditRun.finish(get_tree(), 1)
+			return
 		for wheel in wheels:
 			var box := Fleet._bounds(Fleet.tire_visual(wheel), wheel)
 			var radius := (box.size.y + box.size.z) * 0.25
@@ -69,7 +85,7 @@ func _ready() -> void:
 			if bike.has_meta(&"embedded_bike_wheels"):
 				mount = authored_hubs.get(wheel, Vector3.INF)
 			_check(absf(mount.x) < 0.01 and absf(mount.z - wheel.position.z) < 0.01, bike.model_id + " forks over wheels")
-		data.append({"tires": tires, "miss": 0, "low": INF, "span": span, "rotation": 0.0, "yaw": 0.0, "up": 1.0, "demand": 0.0, "peak": 0.0})
+		data.append(_fresh_row(tires, span))
 	var cmd := PawnInput.new()
 	for tick in 690:
 		for i in bikes.size():

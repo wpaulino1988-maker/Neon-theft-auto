@@ -4,6 +4,7 @@ extends Node3D
 ## runs without art on a small stand-in; with the art every model in the table is looked at.
 ## Failures print "Assertion failed: ...".
 
+const NeedArt := preload("res://tests/need_art.gd")
 const EXPECTED_CHECKS := 51
 const TABLE_PATH := "res://assets/vehicles/badges/vehicle_badges.json"
 const REAL_CAR := "res://assets/vehicles/cars/audi_r8_v10/body.glb"
@@ -173,12 +174,20 @@ func _check_table() -> void:
 			known[str(s.get("stock_glb", "")).get_base_dir().trim_prefix("res://assets/vehicles/")] = true
 	# Art replacements live in a studio subfolder. Original models are retained
 	# as fallback assets and still need their own badge definitions.
+	var no_art := {}
 	for folder: String in known.keys():
 		if folder.ends_with("/studio"):
 			var original := folder.get_base_dir()
-			if Array(DirAccess.get_files_at("res://assets/vehicles/" + original)).any(func(file: String) -> bool: return file.ends_with(".glb")):
+			var files := Array(DirAccess.get_files_at("res://assets/vehicles/" + original))
+			if files.any(func(file: String) -> bool: return file.ends_with(".glb")):
 				known[original] = true
+			elif files.any(func(file: String) -> bool: return file.ends_with(".glb.import")):
+				no_art[original] = true # its settings are in Git, its model isn't in this copy
 	var strange: Array = table.keys().filter(func(k: String) -> bool: return not known.has(k))
+	var unseen := strange.filter(func(k: String) -> bool: return no_art.has(k))
+	if not unseen.is_empty():
+		NeedArt.skip_part("vehicle_badges_audit", "%d of %d rows of the table" % [unseen.size(), table.size()], "res://assets/vehicles/%s" % unseen[0])
+		strange = strange.filter(func(k: String) -> bool: return not no_art.has(k))
 	_check(strange.is_empty(), "every model in the table is a vehicle of the game: %s" % [strange])
 	var must: Array[String] = ["cars/audi_r8_v10", "cars/lamborghini_countach", "cars/mclaren_f1_1993", "cars/porsche_911_carrera_4s", "cars/porsche_911_930",
 		"cars/bmw_e34", "cars/bmw_e36_m3", "cars/toyota_celica", "cars/toyota_ae86", "cars/oldsmobile_cutlass_71", "cars/gmc_motorhome",
@@ -206,7 +215,7 @@ func _check_table() -> void:
 func _check_models() -> void:
 	var car := FileAccess.open(REAL_CAR, FileAccess.READ)
 	_check(car == null or car.get_length() < 1000000 or FileAccess.file_exists(VehicleBadges.DIR + "vehicle_badges.png"), "the car models are here, so their badge pictures have to be here too")
-	if not FileAccess.file_exists(VehicleBadges.DIR + "vehicle_badges.png"):
+	if NeedArt.skip_part("vehicle_badges_audit", "10 checks of the badges on the models", VehicleBadges.DIR + "vehicle_badges.png"):
 		_checks += 10
 		return
 	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE_PATH))

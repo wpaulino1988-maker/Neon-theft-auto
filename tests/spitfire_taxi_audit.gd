@@ -1,6 +1,8 @@
 extends Node3D
 ## Live Drive 164-166. Isolate the level apron, runway departure and the
 ## final turn back from the sand. Recorded positions, inferred controls.
+const NeedArt := preload("res://tests/need_art.gd")
+const SPITFIRE := "res://assets/vehicles/aircraft/supermarine_spitfire/body.glb"
 var failures := 0
 var checks := 0
 const DT := 1.0 / 60.0
@@ -120,7 +122,9 @@ func _spitfire_runway_landing() -> void:
 	plane.enter_seat(pilot)
 	GameSession.set_active_pawn(plane)
 	var blades := plane._propeller
-	_check(blades != null and blades.mesh.get_faces().size() == 208 * 3, "four original propeller blades mounted")
+	var with_blades := not NeedArt.skip_part("spitfire_taxi_audit", "2 checks of the propeller", SPITFIRE)
+	if with_blades:
+		_check(blades != null and blades.mesh.get_faces().size() == 208 * 3, "four original propeller blades mounted")
 	var initial_rotation := blades.rotation.x if blades != null else 0.0
 	var cmd := PawnInput.new()
 	var touchdown := Vector3.INF
@@ -137,7 +141,8 @@ func _spitfire_runway_landing() -> void:
 			break
 		await get_tree().physics_frame
 	print("AIR001 landing touchdown=", touchdown, " stop=", plane.position, " gear=", gear_frames, " speed=", plane.flight.velocity.length(), " pulses=", Gamepad._pulses.size())
-	_check(blades != null and not is_equal_approx(initial_rotation, blades.rotation.x), "propeller rotates while piloted")
+	if with_blades:
+		_check(blades != null and not is_equal_approx(initial_rotation, blades.rotation.x), "propeller rotates while piloted")
 	_check(touchdown.is_finite() and touchdown.x > -750.0 and touchdown.x < -370.0 and absf(touchdown.z - 508.0) < 2.0,
 		"Spitfire touches down on the real runway centerline")
 	_check(plane.hp == plane.max_hp and not plane.wrecked and gear_frames > 60 and plane.flight.velocity.length() < 1.0,
@@ -161,6 +166,9 @@ func _eastbound_spitfire() -> void:
 	var plane := VehicleSpawner.spawn(self, "supermarine_spitfire", Vector3(-675.178, 2.13, 508.0), PI * 0.5) as PlaneVehicle
 	_check(plane != null, "eastbound Spitfire spawned")
 	if plane == null:
+		return
+	if NeedArt.skip_part("spitfire_taxi_audit", "6 checks of its nose and wings on the eastbound taxi", SPITFIRE):
+		plane.queue_free()
 		return
 	for i in 8:
 		await get_tree().physics_frame

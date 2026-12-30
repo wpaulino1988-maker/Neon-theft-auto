@@ -1,10 +1,12 @@
 extends Node3D
 ## Compare each occupied seat reference with the wave at its XZ, even when
 ## the reference itself is above the water volume's containment limit.
+const NeedArt := preload("res://tests/need_art.gd")
 const HELM_HEIGHT := {"boat_fishing": 0.68, "boat_old_rowboat": 0.85, "jetski": 0.80}
 const DRAFT := 0.25
 var checks := 0
 var failures := 0
+var left_out := 0
 
 func _check(ok: bool, msg: String) -> void:
 	checks += 1
@@ -27,7 +29,7 @@ func _ready() -> void:
 		await _test_idle(key)
 	GameSession.started = started
 	GameSession.paused = paused
-	_check(checks == 18, "six assertions per craft")
+	_check(checks + left_out == 18, "six assertions per craft")
 	if failures == 0:
 		print("PASS surface_fleet_audit: %d checks" % checks)
 	else:
@@ -39,12 +41,19 @@ func _test_idle(key: String) -> void:
 	# above the sea before testing the settled draft for a full wave cycle.
 	var spawn := Vector3(12, 0.5, 30)
 	var boat := VehicleSpawner.spawn(self, key, spawn, 0.0) as WatercraftVehicle
-	_check(boat != null and not boat._block_hull and (boat.craft_kind if boat.model_id.is_empty() else boat.model_id) == key, key + " correct hull")
+	# Without its file a boat rides on the block hull, which has a helm of its own.
+	var body := str(VehicleVisuals.load_vehicle_entry(key).get("body_glb", ""))
+	var with_hull := body.is_empty() or not NeedArt.skip_part("surface_fleet_audit", "2 checks of the hull and helm of " + key, body)
+	if with_hull:
+		_check(boat != null and not boat._block_hull and (boat.craft_kind if boat.model_id.is_empty() else boat.model_id) == key, key + " correct hull")
+	else:
+		left_out += 2
 	if boat == null:
 		return
 	var helm := boat._helm_pelvis()
 	var expected := float(HELM_HEIGHT[key])
-	_check(is_equal_approx(helm.y, expected), key + " helm height")
+	if with_hull:
+		_check(is_equal_approx(helm.y, expected), key + " helm height")
 	var lowest := INF
 	var draft_error := 0.0
 	var drift := 0.0

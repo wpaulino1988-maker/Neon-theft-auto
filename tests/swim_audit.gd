@@ -7,6 +7,7 @@ extends Node3D
 const DT := 1.0 / 60.0
 const DEEP := Vector3(0.0, -1.25, 0.0)
 
+const NeedArt := preload("res://tests/need_art.gd")
 var _checks := 0
 var _fails := 0
 var _player: PlayerController
@@ -157,6 +158,8 @@ func _audit_treading() -> void:
 
 func _audit_strokes() -> void:
 	var beats := {}
+	# How deep his hands reach depends on the length of Kit's real arms.
+	var real_arms := not NeedArt.skip_part("swim_audit", "2 checks of how deep Kit's hands pull in the crawl", "res://assets/characters/story/Kit47/play.glb")
 	for gait: Array in [["crawl", 1.0, false, 4.8, &"swim_crawl"], ["fast crawl", 1.0, true, 7.2, &"swim_crawl"], ["breaststroke", 0.6, false, 2.88, &"swim_breast"]]:
 		var what := String(gait[0])
 		await _place(DEEP)
@@ -175,7 +178,8 @@ func _audit_strokes() -> void:
 		_check((_at("head") - _at("pelvis")).dot(ahead) > 0.2 and (_at("foot_l") - _at("pelvis")).dot(ahead) < 0.0, "in the %s the head doesn't lead the way he swims" % what)
 		if gait[4] == &"swim_crawl":
 			_check((r["hand_high"] as Vector2).x > 0.05 and (r["hand_high"] as Vector2).y > 0.05, "in the %s an arm never comes over the water" % what)
-			_check((r["hand_low"] as Vector2).x < -0.22 and (r["hand_low"] as Vector2).y < -0.22, "in the %s an arm never pulls through the water" % what)
+			if real_arms:
+				_check((r["hand_low"] as Vector2).x < -0.22 and (r["hand_low"] as Vector2).y < -0.22, "in the %s an arm never pulls through the water" % what)
 			_check(float(r["apart"]) > 0.4, "in the %s both arms do the same: no crawl" % what)
 		else:
 			_check(maxf((r["hand_high"] as Vector2).x, (r["hand_high"] as Vector2).y) < 0.30, "in the breaststroke the arms leave the water")

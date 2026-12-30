@@ -7,10 +7,12 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 
+const NeedArt := preload("res://tests/need_art.gd")
 const EXPECTED_CHECKS := 47
 
 var _failures := 0
 var _checks := 0
+var _left_out := 0
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -38,7 +40,7 @@ func _ready() -> void:
 	await _audit_steer_away()
 	_audit_roadgraph_intercepts()
 
-	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
+	_check(_checks + _left_out == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks + _left_out, EXPECTED_CHECKS])
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 	GameSession.active_pawn = prev_pawn
@@ -217,6 +219,10 @@ func _audit_theft() -> void:
 		var alignment := 1.0
 		var straight_chassis := 1.0
 		var body := stolen.get_node_or_null("BodyVisual") as Node3D
+		var with_body := not NeedArt.skip_part("police_pursuit_audit", "3 checks of the stolen car's body model",
+			str(VehicleVisuals.load_vehicle_entry("police_crown_vic")["body_glb"]))
+		if not with_body:
+			_left_out = 3
 		var start := stolen.global_position
 		for tick in 180:
 			cmd.reset()
@@ -227,8 +233,9 @@ func _audit_theft() -> void:
 				straight_chassis = minf(straight_chassis, body.global_basis.z.normalized().dot(-stolen.global_basis.z))
 				alignment = minf(alignment, body.global_basis.z.normalized().dot(stolen.linear_velocity.normalized()))
 		_check((stolen.global_position - start).dot(heading) > 5.0, "stolen car drives straight ahead")
-		_check(body != null and alignment > 0.95 and straight_chassis > 0.99,
-			"stolen body follows travel and chassis on straight (minimum dots %.3f, %.3f)" % [alignment, straight_chassis])
+		if with_body:
+			_check(body != null and alignment > 0.95 and straight_chassis > 0.99,
+				"stolen body follows travel and chassis on straight (minimum dots %.3f, %.3f)" % [alignment, straight_chassis])
 		var bend_heading := -stolen.global_basis.z
 		var bend_alignment := 1.0
 		var chassis_alignment := 1.0
@@ -242,8 +249,9 @@ func _audit_theft() -> void:
 				bend_alignment = minf(bend_alignment, body.global_basis.z.normalized().dot(stolen.linear_velocity.normalized()))
 				chassis_alignment = minf(chassis_alignment, body.global_basis.z.normalized().dot(-stolen.global_basis.z))
 		_check(bend_heading.dot(-stolen.global_basis.z) < 0.99, "stolen cruiser actually turns on the bend")
-		_check(body != null and bend_alignment > 0.90 and chassis_alignment > 0.99,
-			"stolen body follows travel and chassis on bend (minimum dots %.3f, %.3f)" % [bend_alignment, chassis_alignment])
+		if with_body:
+			_check(body != null and bend_alignment > 0.90 and chassis_alignment > 0.99,
+				"stolen body follows travel and chassis on bend (minimum dots %.3f, %.3f)" % [bend_alignment, chassis_alignment])
 
 		# Hard turn + braking parity against a freshly spawned control police_crown_vic.
 		var stolen_yaw_peak := 0.0
@@ -258,8 +266,9 @@ func _audit_theft() -> void:
 			stolen_yaw_peak = maxf(stolen_yaw_peak, absf(stolen.angular_velocity.y))
 			if body != null:
 				stolen_hard_body = minf(stolen_hard_body, body.global_basis.z.normalized().dot(-stolen.global_basis.z))
-		_check(body != null and stolen_hard_body > 0.99,
-			"stolen body tracks chassis through hard turn and braking (min dot %.3f)" % stolen_hard_body)
+		if with_body:
+			_check(body != null and stolen_hard_body > 0.99,
+				"stolen body tracks chassis through hard turn and braking (min dot %.3f)" % stolen_hard_body)
 
 		var stolen_end_speed := stolen.linear_velocity.length()
 		player.exit_current_vehicle()

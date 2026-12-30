@@ -9,10 +9,13 @@ extends Node3D
 ##     and SettingsManager quality far-clip sync.
 ## Failures print "Assertion failed: ...".
 
+const NeedArt := preload("res://tests/need_art.gd")
 const EXPECTED_CHECKS := 29
+const CAR := "mercedes_maybach_2022"
 
 var _failures: int = 0
 var _checks: int = 0
+var _left_out: int = 0
 
 
 class FakeVehicle extends Node3D:
@@ -55,7 +58,7 @@ func _ready() -> void:
 	GameSession.started = prev_started
 	GameSession.paused = prev_paused
 
-	_check(_checks == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks, EXPECTED_CHECKS])
+	_check(_checks + _left_out == EXPECTED_CHECKS, "only %d of %d checks ran (a script error stopped one part)" % [_checks + _left_out, EXPECTED_CHECKS])
 	if _failures == 0:
 		print("PASS camera_rig_audit: %d checks" % _checks)
 	else:
@@ -197,7 +200,11 @@ func _audit_live_camera_rig() -> void:
 
 
 func _audit_car_pose(rig: CameraRig, next: Node3D) -> void:
-	var car := VehicleSpawner.spawn(self, "mercedes_maybach_2022", Vector3(8, 2, 4), 0.3) as CarVehicle
+	if NeedArt.skip_part("camera_rig_audit", "5 checks of the body and wheel meshes", str(VehicleVisuals.load_vehicle_entry(CAR)["body_glb"])):
+		_left_out = 5
+		rig._on_pawn_changed(next)
+		return
+	var car := VehicleSpawner.spawn(self, CAR, Vector3(8, 2, 4), 0.3) as CarVehicle
 	rig._on_pawn_changed(car)
 	var chassis := car.global_transform
 	var original: Dictionary[Node3D, Transform3D] = {car._visual: car._visual.global_transform}

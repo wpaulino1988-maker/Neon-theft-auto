@@ -4,11 +4,13 @@ extends Node3D
 ## road plane (y = 0) across light settling, modal pause (GameSession.paused = true),
 ## resume, premature Jolt sleep, wear_full_model() swap, and full control spawn.
 
+const NeedArt := preload("res://tests/need_art.gd")
 const EXPECTED_CHECKS := 15
 const MODELS := ["passenger_sedan", "audi_r8_v10"]
 
 var _checks := 0
 var _failures := 0
+var _with_wheels := true # without the models the physics tyre is measured
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -85,7 +87,7 @@ func _avg_wheel_min_y(car: CarVehicle) -> float:
 	var count := 0
 	for w in car.wheel_array:
 		if is_instance_valid(w) and is_instance_valid(w.wheel_node):
-			var wy := _world_min_y(w.wheel_node)
+			var wy := _world_min_y(w.wheel_node) if _with_wheels else (w.wheel_node as Node3D).global_position.y - w.tire_radius
 			if is_finite(wy):
 				total += wy
 				count += 1
@@ -93,6 +95,8 @@ func _avg_wheel_min_y(car: CarVehicle) -> float:
 
 
 func _audit_model(model: String, pos: Vector3) -> void:
+	var sockets: Dictionary = VehicleVisuals.load_vehicle_entry(model)["wheel_sockets"]
+	_with_wheels = not NeedArt.skip_part("parked_contact_audit", "the wheel models of %s, its physics tyres are measured instead" % model, str(sockets["FL"]["stock_glb"]))
 	var car := VehicleSpawner.spawn_parked(self, model, pos, 0.0, -1)
 	_check(car != null, "%s spawn_parked succeeds" % model)
 	if car == null:

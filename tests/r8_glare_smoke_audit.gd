@@ -10,6 +10,7 @@ extends Node3D
 ##
 ## Strictly separate from GFX-006 historical null-material renderer errors.
 
+const NeedArt := preload("res://tests/need_art.gd")
 const MIN_PROXIMITY_FADE_M := 0.4
 const MAX_PROXIMITY_FADE_M := 2.0
 
@@ -132,7 +133,15 @@ func _collect_materials(root: Node) -> Dictionary:
 	return found
 
 
+## Regression guard: other vehicles are not in MATERIAL_FIXES
+func _audit_others() -> void:
+	_check(not VehicleVisuals.MATERIAL_FIXES.has("res://assets/vehicles/cars/mclaren_f1_1993/body.glb"), "mclaren_f1_1993 unaffected by MATERIAL_FIXES")
+	_check(not VehicleVisuals.MATERIAL_FIXES.has("res://assets/vehicles/cars/bmw_m3_e30/body.glb"), "bmw_m3_e30 unaffected by MATERIAL_FIXES")
+
+
 func _audit_r8_materials() -> void:
+	if NeedArt.skip_part("r8_glare_smoke_audit", "28 checks of the R8's glass, chrome, paint and badges", str(VehicleVisuals.load_vehicle_entry("audi_r8_v10")["body_glb"])):
+		return
 	var car := VehicleSpawner.spawn(self, "audi_r8_v10", Vector3(0.0, 1.0, 0.0), 0.0) as CarVehicle
 	_check(car != null, "audi_r8_v10 spawns")
 	if car == null:
@@ -210,10 +219,6 @@ func _audit_r8_materials() -> void:
 		var np := mats.get("Number Plate") as BaseMaterial3D
 		_check(np != null and np.albedo_color.get_luminance() <= 0.65 and np.roughness >= 0.60, "Number Plate fallback toned")
 
-	# 7. Regression guard: other vehicles are not in MATERIAL_FIXES
-	_check(not VehicleVisuals.MATERIAL_FIXES.has("res://assets/vehicles/cars/mclaren_f1_1993/body.glb"), "mclaren_f1_1993 unaffected by MATERIAL_FIXES")
-	_check(not VehicleVisuals.MATERIAL_FIXES.has("res://assets/vehicles/cars/bmw_m3_e30/body.glb"), "bmw_m3_e30 unaffected by MATERIAL_FIXES")
-
 	print("[GFX007] audi_r8_v10 mats=%d clear_glass_a=%.2f car_paint_metal=%.2f" % [
 		mats.size(),
 		cg.albedo_color.a if cg != null else -1.0,
@@ -227,6 +232,7 @@ func _audit_r8_materials() -> void:
 func _ready() -> void:
 	_audit_wheel_and_world_smoke_vfx()
 	await _audit_r8_materials()
+	_audit_others()
 
 	_check(_checks > 0, "audit executed at least one assertion")
 	print(

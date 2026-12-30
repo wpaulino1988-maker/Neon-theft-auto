@@ -3,6 +3,7 @@
 ## between separate Step child groups, and against VegetationBiomes Highlands clearings.
 
 const STEP_NAMES: Array[String] = ["Step3_Highlands", "Step3_AirfieldRural", "Step4_HarborIndustrial", "Step5_NpcActivities", "Step10_HiddenLocations"]
+const NeedArt := preload("res://tests/need_art.gd")
 const MAX_PEN := 0.3
 
 var _failures := 0
@@ -35,7 +36,7 @@ func _ready() -> void:
 	_check(solids.size() > 0, "no Step 3/4 StaticBody3D box colliders found")
 	for req_grp: String in ["Step4_HarborIndustrial/FuelStorageYard", "Step4_HarborIndustrial/WarehouseStep4"]:
 		_check(groups_seen.has(req_grp), req_grp + " collider group missing")
-	if ResourceLoader.exists("res://assets/props_world/step4/cargo_tarp_stack_2.glb"):
+	if not NeedArt.skip_part("step_overlap_audit", "1 check of the container yard's cargo", "res://assets/props_world/step4/cargo_tarp_stack_2.glb"):
 		_check(groups_seen.has("Step4_HarborIndustrial/ContainerYardStep4"), "Step4_HarborIndustrial/ContainerYardStep4 collider group missing")
 	for s10_grp: String in [
 		"Step10_HiddenLocations/AbandonedTunnel",

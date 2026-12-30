@@ -3,6 +3,7 @@ extends Node3D
 ## original deck physics. Headless rendering discards MultiMesh transforms,
 ## so inspect the same placement records passed to the batch builder.
 const Kit := preload("res://core/world/bridge_fascia.gd")
+const NeedArt := preload("res://tests/need_art.gd")
 const EPS := 0.003
 var checks := 0
 var failures := 0
@@ -93,12 +94,16 @@ func _bridge(road: RoadSpline3D) -> void:
 		if shape != null and shape.shape is ConcavePolygonShape3D:
 			print("BRIDGE NATIVE ", label, " grade=", hash(road._rail_pts), " rails=", hash(road._rail_rights), " deck=", hash((shape.shape as ConcavePolygonShape3D).get_faces()))
 	var root := road.get_node_or_null("BridgeFascia")
-	check(root != null,label + " installed visual kit")
-	if root == null:
-		return
-	check(root.find_children("*","CollisionShape3D",true,false).is_empty(),label + " no extra shapes")
+	var with_kit := not NeedArt.skip_part("bridge_fit_audit","4 checks of the visual kit on " + label,Kit.MODULES + "Cap_1m_L.glb")
+	if with_kit:
+		check(root != null,label + " installed visual kit")
+		if root == null:
+			return
+		check(root.find_children("*","CollisionShape3D",true,false).is_empty(),label + " no extra shapes")
 	for side: float in [-1.0,1.0]:
 		var count := _fit(label + " %s" % side,pts,rights,side)
+		if not with_kit:
+			continue
 		var drawn := 0
 		var caps := 0
 		var bad := 0

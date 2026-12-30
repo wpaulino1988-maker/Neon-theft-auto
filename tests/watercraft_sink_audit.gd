@@ -1,5 +1,7 @@
 extends Node3D
 
+const NeedArt := preload("res://tests/need_art.gd")
+
 var failures := 0
 var checks := 0
 
@@ -25,6 +27,8 @@ func _ready() -> void:
 	player.set_physics_process(false)
 	await get_tree().physics_frame
 	for model: String in ["boat_fishing_ship", "speedboat"]:
+		if model == "boat_fishing_ship" and NeedArt.skip_part("watercraft_sink_audit", "37 checks of the trawler", str(VehicleVisuals.load_vehicle_entry(model)["body_glb"])):
+			continue
 		await _audit(model, player)
 	if failures == 0:
 		print("PASS watercraft_sink_audit: %d checks" % checks)
