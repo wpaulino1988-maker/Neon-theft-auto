@@ -126,6 +126,21 @@ static func nearest_kerb(from: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+## Nearest pavement this walker can go straight to: no wall in between and no road (INF when none).
+static func nearest_open_pavement(p: PedestrianAgent) -> Vector3:
+	var from := p.global_position
+	if WorldRegistry.nearest_sidewalk(from, KERB_FAR_SEARCH_M).is_empty():
+		return Vector3.INF
+	for r: float in [2.0, 4.0, 6.0, 9.0, 12.0, 16.0, 20.0]:
+		for k in 12:
+			var q := from + Vector3(cos(TAU * k / 12.0), 0.0, sin(TAU * k / 12.0)) * r
+			var f := WorldRegistry.walk_floor(q + Vector3.UP * 0.4)
+			if f.is_finite() and not WorldRegistry.is_segment_crossing_road(from, f, 0.2, maxi(4, ceili(r / 1.5))) \
+					and PedestrianAgent.has_patrol_clearance(p.get_world_3d(), from, f, 0.30):
+				return f
+	return Vector3.INF
+
+
 ## A flee direction that does not lead into water or off a quay: dir itself, or turned up
 ## to 135 degrees towards dry ground.
 static func dry_flee_dir(p: PedestrianAgent, dir: Vector3) -> Vector3:

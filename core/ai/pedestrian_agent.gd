@@ -759,6 +759,18 @@ func _back_to_kerb() -> bool:
 	return true
 
 
+## Behind the pavement (stopped on the way to a bench) no way counts as walkable, so he goes back to it.
+func _back_to_pavement() -> bool:
+	if not is_civilian or WorldRegistry.is_paved_walk_spot(global_position):
+		return false
+	var way := PedUpkeep.nearest_open_pavement(self)
+	if not way.is_finite():
+		return false
+	_kerb_return = true
+	_target = way
+	return true
+
+
 ## Direction and speed for this tick, written to _m_dir and _m_spd (no allocation).
 ## Both LOD tiers call it; near-only states (dodging, filming, crosswalk waits) are
 ## skipped at the far tier. Returns false when the walker should not move this tick.
@@ -821,7 +833,7 @@ func _decide_motion(dt: float, near: bool) -> bool:
 		_state = PedState.PATROL
 		_m_dir = Vector3(_target.x - global_position.x, 0.0, _target.z - global_position.z)
 		var kerb_d2 := _m_dir.length_squared()
-		if kerb_d2 < 0.64 or (kerb_d2 < 9.0 and not WorldRegistry.is_point_on_road(global_position, 0.0)):
+		if kerb_d2 < 0.64 or (kerb_d2 < 9.0 and WorldRegistry.is_paved_walk_spot(global_position) and not WorldRegistry.is_point_on_road(global_position, 0.0)):
 			_kerb_return = false
 			_pick_next_target()
 	elif _cross_phase != PedCrossing.Phase.NONE:
@@ -859,7 +871,9 @@ func _decide_motion(dt: float, near: bool) -> bool:
 				# Nothing walkable nearby: idle a moment instead of searching every frame.
 				_retarget_wait = 1.5 if _target.distance_squared_to(global_position) < 4.0 else 0.0
 				if _retarget_wait > 0.0 and _walk_trip == null:
-					_back_to_kerb() # out in the road every way counts as crossing it, and he would stay there
+					# Out in the road every way counts as crossing it, and he would stay there.
+					if not _back_to_kerb():
+						_back_to_pavement()
 			return near
 		elif near:
 			_check_crosswalk_ahead(dt)

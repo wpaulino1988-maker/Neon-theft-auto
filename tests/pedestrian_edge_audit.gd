@@ -10,7 +10,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 19
+const EXPECTED_CHECKS := 20
 
 var _failures := 0
 var _checks := 0
@@ -433,6 +433,7 @@ func _world_part() -> void:
 
 	await _check_downtown_sidestep(graph)
 	await _off_the_road_edge(graph)
+	await _off_the_grass(graph)
 	_shelter_this_side(graph)
 	await _leave_the_wall(graph)
 	await _local_goes_on(graph)
@@ -544,6 +545,26 @@ func _off_the_road_edge(graph: RoadGraph) -> void:
 			left += 1
 		_clear()
 	_check(left == 3, "a walker who ended up in the road without a goal gets off it within 8 s (%d of 3)" % left)
+
+
+## Behind the pavement (on the way to a bench) no way counts as walkable: he goes back to the pavement.
+func _off_the_grass(graph: RoadGraph) -> void:
+	var site := _find_sidestep_kerb(graph)
+	var at := site[0] if not site.is_empty() else Vector3.INF
+	var inland := -site[1].cross(Vector3.UP) if not site.is_empty() else Vector3.ZERO
+	for _i in 40:
+		if at.is_finite() and WorldRegistry.is_paved_walk_spot(at):
+			at += inland * 0.25
+	at += inland * 2.0
+	var free := at.is_finite() and not WorldRegistry.is_paved_walk_spot(at) and PedestrianAgent.has_patrol_clearance(get_world_3d(), at, at)
+	var back := 0
+	for i in 3 if free else 0:
+		var walker := _ped(at + Vector3.UP * 0.05, 57 + i)
+		await _run(8.0)
+		if WorldRegistry.is_paved_walk_spot(walker.global_position):
+			back += 1
+		_clear()
+	_check(back == 3, "a walker who ended up behind the pavement without a goal is back on it within 8 s (%d of 3)" % back)
 
 
 ## In a storm nobody runs through the traffic to a shelter across the street.
