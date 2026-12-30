@@ -165,3 +165,6 @@ hover_release_audit	area	planes	Release power to hover without accelerating	ligh
 hud_text_fit_audit	area	menus	HUD labels and prompts fit both viewport sizes	light
 bridge_fit_audit	area	city	Modular bridge fit and original deck clearance	heavy
 r8_glare_smoke_audit	area	cars graphics	R8 rear glass, plate, lights and vehicle/world smoke quad soft fade (GFX-007)	light
+save_recovery_audit	always	*	A save survives a failed write, a crash in the middle of saving and a cleared slot	light
+car_pause_audit	area	cars boats	Pausing while driving: still during the pause, the same speed after it, still after map travel	light
+spawn_shove_audit	area	police cars	A new police car doesn't throw the car at the middle of Downtown	light
