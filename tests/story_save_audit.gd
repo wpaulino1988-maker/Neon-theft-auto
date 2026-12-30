@@ -3,6 +3,7 @@ extends Node
 ## - Verifies 3 existing Free Roam slots remain untouched while saving/loading/deleting Story slots
 ## - Verifies Story checkpoint save/load/clear isolation from both main Story slot and Free Roam slots
 ## - Verifies cross-mode payload guard and legacy Free Roam migration
+## - Verifies that switching modes keeps the game on screen and never saves it under the other mode
 
 const DIR := "user://__story_save_audit"
 
@@ -52,6 +53,7 @@ func _ready() -> void:
 		free_roam_contents.append(FileAccess.get_file_as_string(path))
 	_check(not SaveSystem.save_story_checkpoint("free_roam_probe", {}, 3) and not SaveSystem.has_story_checkpoint(3),
 		"Free Roam cannot create a Story checkpoint")
+	SaveSystem._slot_bound = false # files from earlier days, none of them loaded yet
 
 	# 2. Switch to Story mode: must start empty and never touch Free Roam slots.
 	SaveSystem.set_mode(SaveSystem.MODE_STORY)
@@ -95,6 +97,8 @@ func _ready() -> void:
 	f.close()
 	_check(not SaveSystem.load_slot(2), "Story mode rejects a Free Roam payload copied into a Story slot")
 
+	_audit_switch()
+
 	_wipe_all()
 	DirAccess.remove_absolute(DIR)
 	SaveSystem.save_dir = prev_dir
@@ -104,3 +108,53 @@ func _ready() -> void:
 
 	print("PASS story_save_audit: %d checks" % _checks if _failures == 0 else "FAIL story_save_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+
+
+## Going from one mode to the other: the game on screen is kept first, and never ends up in a slot of
+## the mode it doesn't belong to.
+func _audit_switch() -> void:
+	_wipe_all()
+	var economy := PlayerEconomy.new()
+	economy.save_path = DIR + "/profile.json"
+	add_child(economy)
+	SaveSystem.remember_fresh_start()
+	GameSession.cash = 40_000
+	economy.grant_upgrade("ecu_stage_1")
+	SaveSystem.save_slot(2)
+	var older := JSON.parse_string(FileAccess.get_file_as_string(SaveSystem._slot_path(2))) as Dictionary
+	older.erase("profile") # from before upgrades were kept in the save
+	var f := FileAccess.open(SaveSystem._slot_path(3), FileAccess.WRITE)
+	f.store_string(JSON.stringify(older))
+	f.close()
+
+	GameSession.cash = 41_000 # earned since the last autosave
+	SaveSystem.set_mode(SaveSystem.MODE_STORY)
+	_autosave_now()
+	SaveSystem.save_on_exit()
+	_check(SaveSystem.latest_slot() == 0, "autosave put the Free Roam game into Story slot %d" % SaveSystem.latest_slot())
+	_check(SaveSystem.new_game() and SaveSystem.active_slot == 1 and GameSession.cash == GameSession.STARTING_CASH and not economy.has_upgrade("ecu_stage_1"), "a Story game doesn't start from nothing in its own slot 1")
+	GameSession.cash = 700
+	_autosave_now()
+	_check(SaveSystem.get_slot_summary(1).contains("$700"), "autosave doesn't go on in the Story game (%s)" % SaveSystem.get_slot_summary(1))
+
+	GameSession.cash = 750
+	SaveSystem.set_mode(SaveSystem.MODE_FREE_ROAM)
+	_autosave_now()
+	_check(SaveSystem.load_slot(3) and economy.has_upgrade("ecu_stage_1"), "an older Free Roam save lost its upgrades to the Story game")
+	_check(SaveSystem.load_slot(2) and GameSession.cash == 41_000, "the Free Roam game came back with $%d, not $41,000" % GameSession.cash)
+	SaveSystem.set_mode(SaveSystem.MODE_STORY)
+	_check(SaveSystem.load_slot(1) and GameSession.cash == 750, "the Story game came back with $%d, not $750" % GameSession.cash)
+
+	# The game can't be written: stay with it.
+	DirAccess.make_dir_absolute(SaveSystem._slot_path(1) + ".tmp")
+	SaveSystem.set_mode(SaveSystem.MODE_FREE_ROAM)
+	_check(SaveSystem.is_story_mode(), "the mode changed though the game on screen could not be saved")
+	DirAccess.remove_absolute(SaveSystem._slot_path(1) + ".tmp")
+	economy.free()
+	DirAccess.remove_absolute(DIR + "/profile.json")
+
+
+## What _process does when the 30 seconds are up and the player stands safely.
+func _autosave_now() -> void:
+	if SaveSystem._may_write_active_slot():
+		SaveSystem.save_slot(SaveSystem.active_slot)

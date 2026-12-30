@@ -20,7 +20,8 @@ var _autosave_t: float = 0.0
 ## True once this session has loaded or written active_slot. Until then autosave leaves an
 ## existing save alone, so a fresh start can never replace it.
 var _slot_bound := false
-## The slot in use was cleared: nothing is written until the player saves or loads by hand.
+## The slot in use was cleared, or the mode changed: nothing is written until the player saves or loads
+## by hand.
 var _cleared := false
 ## How the game stands at launch, before any save is loaded: what New Game goes back to.
 var _fresh_start: Dictionary = {}
@@ -37,15 +38,26 @@ func _ready() -> void:
 		for path: String in [_slot_path(s, MODE_FREE_ROAM), _slot_path(s, MODE_STORY), _checkpoint_path(s)]:
 			_finish_interrupted_save(path)
 
-func set_mode(mode: String) -> void:
+## Keeps the game on screen in its own mode first. After that nothing is saved by itself until a game of
+## the new mode is loaded or started, or the player saves by hand: the game on screen still belongs to
+## the other mode. Returns false, and stays, when that game could not be saved.
+func set_mode(mode: String) -> bool:
 	var target := MODE_STORY if mode == MODE_STORY else MODE_FREE_ROAM
 	if target == active_mode:
-		return
+		return true
+	if GameSession.started:
+		# A new game in the other mode empties the shared profile, which older saves still lean on.
+		if not demo_active and not _keep_upgrades_in_old_saves():
+			return false
+		if _may_write_active_slot() and not save_slot(active_slot):
+			push_warning("SaveSystem: slot %d could not be saved, staying in this mode" % active_slot)
+			return false
 	_mode_slots[active_mode] = active_slot
 	active_mode = target
 	active_slot = clampi(int(_mode_slots.get(active_mode, 1)), 1, MAX_SLOTS)
 	_slot_bound = false
-	_cleared = false
+	_cleared = GameSession.started
+	return true
 
 func is_story_mode() -> bool:
 	return active_mode == MODE_STORY
@@ -301,8 +313,8 @@ func load_story_checkpoint(slot: int = active_slot) -> Dictionary:
 	var migrated := _migrate_to_current(parsed as Dictionary)
 	if str(migrated.get("mode", MODE_FREE_ROAM)) != MODE_STORY:
 		return {}
-	if active_mode != MODE_STORY:
-		set_mode(MODE_STORY)
+	if not set_mode(MODE_STORY):
+		return {}
 	active_slot = clamped
 	_slot_bound = true
 	_cleared = false
