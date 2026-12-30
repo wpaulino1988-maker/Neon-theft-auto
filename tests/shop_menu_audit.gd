@@ -1,6 +1,7 @@
 extends Node3D
-## The button names in every menu:
-## - a pad switched on, swapped or unplugged after a menu was made changes the names it shows.
+## The shops and the button names in every menu:
+## - a pad switched on, swapped or unplugged after a menu was made changes the names it shows;
+## - Circle leaves a shop when it is let go, so the press can't make the player crouch.
 
 var _checks := 0
 var _failures := 0
@@ -48,6 +49,8 @@ func _ready() -> void:
 	get_tree().root.size = Vector2i(1600, 900)
 	await _test_names()
 	await _test_drive_lines()
+	await _test_leaving()
+	await _test_garage_leaving()
 	_plug(-1)
 	print("PASS shop_menu_audit: %d checks" % _checks if _failures == 0 else "FAIL shop_menu_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
@@ -113,4 +116,58 @@ func _test_drive_lines() -> void:
 		InputMap.action_add_event(id, ev)
 	menu.toggle(false)
 	menu.queue_free()
+	await _frames(1)
+
+
+# --- Leaving and paying ------------------------------------------------------------------------
+
+func _test_leaving() -> void:
+	var combat := CombatModule.new()
+	add_child(combat)
+	var guns := GunStoreMenu.new()
+	add_child(guns)
+	var service := BoatShopModule.new()
+	add_child(service)
+	await _frames(2)
+	var boats := service.get_node("BoatShopMenu") as BoatShopMenu
+	for shop: Array in [["gun store", guns, func() -> void: guns.open_store(combat)], ["boat shop", boats, service.open_shop]]:
+		var menu := shop[1] as CanvasLayer
+		(shop[2] as Callable).call()
+		_check(menu.visible and GameSession.paused, "%s opens and holds the game" % shop[0])
+		_send_pad(JOY_BUTTON_B, true)
+		_check(menu.visible and GameSession.paused, "%s: holding Circle can't reach the player as crouch" % shop[0])
+		_send_pad(JOY_BUTTON_B, false, 1)
+		_check(menu.visible, "%s: another pad can't let go of Circle" % shop[0])
+		_send_pad(JOY_BUTTON_B, false)
+		_check(not menu.visible and not GameSession.paused and not GameSession.has_open_modal(), "%s: letting go of Circle leaves and the game goes on" % shop[0])
+		(shop[2] as Callable).call()
+		var esc := InputEventKey.new()
+		esc.keycode = KEY_ESCAPE
+		esc.physical_keycode = KEY_ESCAPE
+		esc.pressed = true
+		get_viewport().push_input(esc)
+		_check(not menu.visible and not GameSession.paused, "%s: Escape leaves" % shop[0])
+	for n: Node in [guns, service, combat]:
+		n.queue_free()
+	await _frames(1)
+
+
+func _test_garage_leaving() -> void:
+	var garage := GarageModule.new()
+	add_child(garage)
+	var car := VehicleSpawner.spawn(self, "toyota_ae86", Vector3.ZERO, 0.0) as CarVehicle
+	car.freeze = true
+	var shop := SpeedShopMenu.new()
+	add_child(shop)
+	await _frames(2)
+	shop.open_for_vehicle("speed_shop_kurogane", car, garage)
+	shop._screen.enter_page()
+	for step: Array in [["page to the wall", true], ["wall to the game", false]]:
+		_check(shop.visible and shop._screen.in_page() == bool(step[1]), "speed shop: Circle hasn't gone from the %s yet" % step[0])
+		_send_pad(JOY_BUTTON_B, true)
+		_check(shop.visible and shop._screen.in_page() == bool(step[1]), "speed shop: Circle waits to be let go")
+		_send_pad(JOY_BUTTON_B, false)
+	_check(not shop.visible and not GameSession.paused, "speed shop: Circle goes from the page to the wall and out")
+	shop.queue_free()
+	garage.queue_free()
 	await _frames(1)

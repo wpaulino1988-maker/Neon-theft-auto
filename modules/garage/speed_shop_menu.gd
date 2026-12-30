@@ -8,7 +8,6 @@ const PERF_PARTS := ["engine", "ecu", "handling", "brakes", "armor"]
 var _panel: Control
 var _screen: NeonScreen
 var _entries: Dictionary[String, Button] = {}
-var _cancel_pad_device := -1
 var _drift_entry: Button
 var _drift_box: VBoxContainer
 var _crew_lbl: Label
@@ -48,6 +47,7 @@ func _ready() -> void:
 	visible = false
 	_screen = NeonScreen.new("SPEED SHOP", 60, 0.275, Vector2(0.625, 0.975), 7)
 	add_child(_screen)
+	add_child(PadBack.new())
 	_panel = _screen
 
 	# Repair & Personal Ride
@@ -129,22 +129,11 @@ func open_for_vehicle(shop_id: String, vehicle: Node3D, garage: GarageModule) ->
 	_screen.start()
 
 func close_menu() -> void:
-	_cancel_pad_device = -1
 	visible = false
 	GameSession.close_modal("speed_shop")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not event.is_action("ui_cancel"):
-		return
-	if event is InputEventJoypadButton:
-		if event.pressed:
-			_cancel_pad_device = event.device
-			get_viewport().set_input_as_handled()
-			return
-		if _cancel_pad_device != event.device:
-			return
-		_cancel_pad_device = -1
-	elif not event.is_action_pressed("ui_cancel"):
+	if not visible or not event.is_action_pressed("ui_cancel"):
 		return
 	if not _screen.back():
 		close_menu()

@@ -28,6 +28,7 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = load("res://core/ui/theme/base_theme.tres") as Theme
 	add_child(root)
+	add_child(PadBack.new())
 	_panel = root
 	var dim := TextureRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -22,6 +22,7 @@ func _ready() -> void:
 	if theme_res != null:
 		root.theme = theme_res
 	add_child(root)
+	add_child(PadBack.new())
 	_panel = PanelContainer.new()
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.offset_left = -380
