@@ -10,7 +10,7 @@ For **Codex** and **Neon** (the Gemini agent in Antigravity). From Duet, the lea
 - **One Godot at a time for both of you together,** the editor and MCP included. A second start fails at once. Post "engine taken" and "engine free" in Shazam, and wait for "free".
 - For this list Neon may run the engine on the PC, but only with `check.cmd`, `check.cmd -Scene`, `fps_gate.cmd`, `look_review.cmd` and the guide's own launcher. Never `-Area`, `-Fast`, `-Audit`, `rebuild_indexes.cmd` or `demo_audit.cmd`: those write in the folder or repeat tests that already passed.
 - Throwaway profiles only, never Will's saves. Microphone off. If `$env:GODOT` is set, it must be the Godot 4.8 console program. Empty is fine.
-- **Each test runs once.** 162 of 172 tests passed in the cloud and are not repeated, apart from the ones named in job 2. A failure is not run again until something has changed.
+- **Each test runs once.** 163 of 173 tests passed in the cloud and are not repeated, apart from the ones named in job 2. A failure is not run again until something has changed.
 - No commit, push, stash, reset, clean, delete, move, install or upload. No change to handling, looks, sounds, prices or saves. The new Downtown stays switched off (`ENABLED := false`).
 - Results go in the team's private review folder beside the game folder, never in it: `Reviews/DEMO-20261230`. Set it once in each PowerShell window, with the real path: `$rev = '...\Reviews\DEMO-20261230'; New-Item -ItemType Directory -Force $rev | Out-Null`. One short file per job, and one plain Shazam message per job: job number, pass or fail, what is wrong, where the file is. Never a Shazam call to Claude, Crew or Duet, because it can spend Will's own plan.
 - Codex stops at 20% usage left. Neon stops when Antigravity warns of its limit. Post the job number and the last finished step first.
@@ -77,7 +77,7 @@ git status -sb                     # only your local work
 .\tools\check.cmd
 ```
 
-Compile passes with `PASS [check-only]` and `PASS compile_audit: ... 0 failed` (545 scripts and 221 scenes on `main`, plus your own new ones). If the merge refuses, stop and post why.
+Compile passes with `PASS [check-only]` and `PASS compile_audit: ... 0 failed` (546 scripts and 222 scenes on `main`, plus your own new ones). If the merge refuses, stop and post why.
 
 ### 2. The 28 tests that need the real art (Neon)
 
@@ -125,7 +125,7 @@ In the private guide folder, not in the game folder. Keep the old guide, its mar
 
 1. Renew it for the new `main`: its list of game files, then its own check (`verify.ps1`). It was last made for 40d8cbd.
 2. Stops: the 12 of [the test drive](testing/duet-set-drive.md), in that order, about 20 minutes. Behind them, as an optional last part, the four open retests: voice replies, the trawler, the underside of the Coastal Ring bridge, the Spitfire.
-3. Two notes for the text of the stops. An hour in the game is two minutes and the speed shop closes at 8 PM, so set "Noon, clear" again before stops 6 and 8. At stop 2 a light for the next pickup may come up a few seconds after "Delivery failed", and that is right.
+3. Take the wording of the stops from that page. It already says when to set "Noon, clear" again and what may come up after "Delivery failed".
 4. If "Play Demo" is offered as an extra, put this warning beside it: **don't press Save while it runs, because it replaces the real game in that slot.**
 5. Run the guide once headless so that every stop is reached. Write no marks for Will.
 
@@ -138,7 +138,7 @@ In the private guide folder, not in the game folder. Keep the old guide, its mar
 ### 8 and 9. Efficient files, after the demo (Neon)
 
 - **8:** the cloud found 210 textures on 3D models (64 car, 68 wheel, 60 bike, 10 story, 8 bridge) that are set to load uncompressed, and 748 stock wheel pictures with only 198 different names. On the PC, list for each group how many files there really are, their size, and how many are the same by checksum. Change no import setting and don't start `tools/compress_3d_imports.py`, which rewrites them: the look has to be judged first.
-- **9:** list art files that nothing names, files the catalogs name that aren't there, and doubles. Biggest first, with size and evidence. A name can be put together by the code, so say how you checked. The cloud's candidates: 12 models in `props_env`, 7 in `buildings`, 3 in `wildlife`, 119 weapon extras. Some are sources for building others. Nothing is deleted or moved.
+- **9:** run `python tools\find_unused.py --out "$rev\files.tsv"`. It only reads. It lists art files that nothing names, files the catalogs name that aren't there, and doubles. Biggest first, with size and evidence. A name can be put together by the code, so say how you checked. The cloud's candidates: 12 models in `props_env`, 7 in `buildings`, 3 in `wildlife`, 119 weapon extras. Some are sources for building others. Nothing is deleted or moved.
 
 ### 10. List 3 (Codex)
 
