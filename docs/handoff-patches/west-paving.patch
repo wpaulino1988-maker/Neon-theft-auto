@@ -1,0 +1,51 @@
+diff --git a/core/world/district_street_builder.gd b/core/world/district_street_builder.gd
+index 97f9087..b5b9960 100644
+--- a/core/world/district_street_builder.gd
++++ b/core/world/district_street_builder.gd
+@@ -595,10 +595,46 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
+ 			t_pos += d_step
+ 			t_idx += 1
+ 
++		if WorldRegistry.Waterfront.active:
++			_west_corner_aprons(chunk, strip)
+ 		strip.commit(chunk._sidewalks_root, "Sidewalks")
+ 		build_pilot_block(chunk)
+ 
+ 
++## Bridge the narrow terrain gap from W90 to the existing plaza on both north corners.
++## The inner edge tucks under the road. The outer edge finishes under the first full slab.
++static func _west_corner_aprons(chunk: DistrictChunk3D, strip: SidewalkStrip) -> void:
++	const W90_X := -90.0
++	var streets := _crossing_streets(chunk, Vector3.RIGHT, Vector3.FORWARD)
++	for side: float in [-1.0, 1.0]:
++		var rows: Array[PackedVector3Array] = []
++		for i in 8:
++			var z: float = -(WALK_BACK_EDGE - 0.5 + float(i))
++			var axis := Vector3(W90_X, 0.0, z)
++			if not _on_street(chunk, streets, axis):
++				break
++			var x: float = W90_X
++			while absf(x - W90_X) < 12.0 and _on_street(chunk, streets, Vector3(x, 0.0, z)):
++				x += side * 0.125
++			var lip := Vector3(x - side * 0.18, 0.0, z)
++			lip.y = _street_top(chunk, Vector3.FORWARD, lip, streets) - 0.018
++			# The plaza can start different distances back on adjacent rows.
++			var outer := Vector3(x + side * 0.25, 0.0, z)
++			var plaza_y: float = DistrictPaving.top_over(chunk, Vector2(outer.x, z))
++			while not is_finite(plaza_y) and absf(outer.x - x) < 6.0:
++				outer.x += side * 0.25
++				plaza_y = DistrictPaving.top_over(chunk, Vector2(outer.x, z))
++			if not is_finite(plaza_y):
++				if rows.size() >= 2:
++					strip.add(rows, Vector3.RIGHT * side)
++				rows.clear()
++				continue
++			outer.y = plaza_y - 0.012
++			rows.append(PackedVector3Array([lip, outer]))
++		if rows.size() >= 2:
++			strip.add(rows, Vector3.RIGHT * side)
++
++
+ # Downtown sidewalk cross sections, in metres from a boulevard centreline (lateral).
+ # Curb face 7.46-7.70, kerb strip 7.70-8.55, walking lane 8.55-10.05 (pedestrians follow 9.3),
+ # back strip 10.05-11.10, then open ground. Keep upright props out of the walking lane.

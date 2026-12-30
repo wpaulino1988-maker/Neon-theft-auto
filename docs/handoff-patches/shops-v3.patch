@@ -1,0 +1,154 @@
+diff --git a/core/world/downtown_frontages.gd b/core/world/downtown_frontages.gd
+--- a/core/world/downtown_frontages.gd
++++ b/core/world/downtown_frontages.gd
+@@ -11,6 +11,7 @@
+ ##   with Color.WHITE, and unscaled orthonormal physical collider/occluder boxes of size sz.
+ ## - Zero hardcoded OS drive paths; uses class_name references only.
+ 
++const Waterfront := preload("res://core/world/downtown_waterfront.gd")
+ const MIN_BAY_W := 6.5
+ const MAX_BAY_W := 11.5
+ const BAY_GAP_M := 0.35
+@@ -33,6 +34,17 @@
+ 	{"block": 3, "side": &"n1_west", "x0": -78.0, "x1": -52.0, "z_front": -16.0, "depth": 14.0, "facing_z": 1.0, "profile": &"avenue_shops"},
+ 	{"block": 4, "side": &"n4_yard", "x0": -150.0, "x1": -104.0, "z_front": -56.0, "depth": 13.0, "facing_z": 1.0, "profile": &"workshops"},
+ 	{"block": 5, "side": &"n90_north", "x0": -146.0, "x1": -104.0, "z_front": -107.0, "depth": 12.0, "facing_z": 1.0, "profile": &"factory_approach"},
++]
++
++# One-address strips at W90. Append after the district's five generated strips
++# so these candidates cannot move an earlier address. Front faces use the nominal wall line.
++const W90_STRIPS: Array[Dictionary] = [
++	{"block": 3, "side": &"w90_white", "x0": -124.00, "x1": -113.50, "z_front": 16.90, "depth": 10.0, "facing_z": -1.0,
++		"profile": &"avenue_shops", "address": &"ave_white_shop", "variant": &"w90_tenbucks_coffee", "height": 15.0},
++	{"block": 3, "side": &"w90_cobalt", "x0": -134.85, "x1": -124.35, "z_front": 16.90, "depth": 10.0, "facing_z": -1.0,
++		"profile": &"avenue_shops", "address": &"ave_cobalt_shop", "height": 15.5},
++	{"block": 4, "side": &"w90_sash", "x0": -128.75, "x1": -119.75, "z_front": -16.25, "depth": 9.0, "facing_z": 1.0,
++		"profile": &"workshops", "address": &"workshop_sash", "variant": &"w90_east_sash", "height": 8.5},
+ ]
+ 
+ # All 13 Coder1 infill.glb child mesh names (direct children, normalized +/-0.5 XZ, 0..1 Y, +Z front).
+@@ -123,7 +135,7 @@
+ 
+ ## Pure deterministic infill bay planner for Blocks 01-05 (zero chunk mutations, zero global RNG).
+ ## Guarantees every emitted bay width obeys MIN_BAY_W <= w <= MAX_BAY_W (6.5 m..11.5 m).
+-static func plan_infill(chunk: DistrictChunk3D, blocks: Array[Dictionary]) -> Array[Dictionary]:
++static func plan_infill(chunk: DistrictChunk3D, blocks: Array[Dictionary], exclusions: Array[Vector3] = []) -> Array[Dictionary]:
+ 	last_error = ""
+ 	if chunk == null or blocks.size() != 10:
+ 		last_error = "plan_infill requires valid chunk and 10 planned blocks"
+@@ -140,11 +152,16 @@
+ 			_reserve_access(reserved, lot)
+ 
+ 	var out: Array[Dictionary] = []
+-	for strip: Dictionary in INFILL_STRIPS:
++	var strips: Array[Dictionary] = INFILL_STRIPS.duplicate()
++	if Waterfront.active and chunk.district_id == "downtown":
++		strips.append_array(W90_STRIPS)
++	for strip: Dictionary in strips:
+ 		var bid := int(strip["block"])
+ 		var side := StringName(strip["side"])
+ 		var profile := StringName(strip["profile"])
+ 		var palette: Array = PROFILE_PALETTE.get(profile, []) as Array
++		if strip.has("address"):
++			palette = palette.filter(func(option: Dictionary) -> bool: return option["kind"] == strip["address"])
+ 		if palette.is_empty():
+ 			continue
+ 		var rng := RandomNumberGenerator.new()
+@@ -177,18 +194,27 @@
+ 
+ 			if clear:
+ 				var pick: Dictionary = palette[bay_idx % palette.size()] as Dictionary
+-				var h := snappedf(rng.randf_range(float(pick["h_min"]), float(pick["h_max"])), 0.5)
++				var h: float = float(strip["height"]) if strip.has("height") else snappedf(rng.randf_range(float(pick["h_min"]), float(pick["h_max"])), 0.5)
+ 				var base_y := chunk.sample_local_terrain_y(cx, cz)
+ 				var bounds := AABB(Vector3(rect.position.x, base_y, rect.position.y), Vector3(w, h, depth))
+ 				var river_hit := bounds.intersects_segment(Vector3(-125.0, DowntownLayout.DRIVER_EYE_Y, -90.0), Vector3(-255.0, DowntownLayout.DRIVER_EYE_Y, -90.0)) != null
+ 				var stack_hit := bounds.intersects_segment(Vector3(-125.0, DowntownLayout.DRIVER_EYE_Y, -90.0), Vector3(-196.0, 44.725, -56.5)) != null
+-				if not river_hit and not stack_hit:
++				var blocked: bool = river_hit or stack_hit
++				if strip.has("address"):
++					# Apply landmark checks to the trimmed facade and the route outside its door.
++					var outer := AABB(Vector3(envelope.position.x, base_y, envelope.position.y), Vector3(envelope.size.x, h, envelope.size.y))
++					var lot: Dictionary = {"rect": envelope, "bounds": outer}
++					blocked = blocked or not DowntownLayout._validate_unary(chunk, lot, exclusions, [], Rect2(), [], false).is_empty()
++					var rider := Vector3(-76.86, DowntownLayout.DRIVER_EYE_Y, -3.60)
++					var stack := Vector3(-196.0, 44.725, -56.5)
++					blocked = blocked or outer.intersects_segment(rider, stack) != null
++				if not blocked:
+ 					var key := StringName("infill_b%02d_%s_%02d" % [bid, String(side), bay_idx])
+ 					var yaw := 0.0 if facing >= 0.0 else PI
+ 					out.append({
+ 						"block": bid,
+ 						"key": key,
+-						"kind": StringName(pick["kind"]),
++						"kind": StringName(strip.get("variant", pick["kind"])),
+ 						"style": str(pick["style"]),
+ 						"color": pick["color"] as Color,
+ 						"shops": bool(pick["shops"]),
+@@ -224,6 +250,33 @@
+ 		else:
+ 			w = MAX_BAY_W
+ 	return clampf(w, MIN_BAY_W, MAX_BAY_W)
++
++
++## One faded shipping advertisement on the exposed east wall of the W90 end shop.
++## The existing wall_art atlas uses rectangles in 4096ths at both resolutions.
++static func _paint_w90_wall(arch: BuildingArchitect, xf: Transform3D, size: Vector3, quality: String) -> void:
++	var sheet := Build._load_tex(Build.sign_sheet(BuildingArchitect.WALL_ART_PATH, quality))
++	if sheet == null:
++		return
++	var quad := QuadMesh.new()
++	quad.size = Vector2(8.0, 8.0 * 683.0 / 1024.0)
++	var paint := StandardMaterial3D.new()
++	paint.albedo_texture = sheet
++	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
++	paint.albedo_color = Color(1, 1, 1, 0.85)
++	paint.roughness = 0.95
++	# Half-texel inset at the smaller 2048 sheet, away from adjacent artwork.
++	paint.uv1_offset = Vector3(2049.0 / 4096.0, 3073.0 / 4096.0, 0.0)
++	paint.uv1_scale = Vector3(1022.0 / 4096.0, 681.0 / 4096.0, 1.0)
++	quad.material = paint
++	var wall := MeshInstance3D.new()
++	wall.name = "W90ShippingPaint"
++	wall.mesh = quad
++	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	wall.visibility_range_end = 260.0
++	# The white shop faces south-to-north. Its local -X side faces the crossing.
++	wall.transform = xf * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-size.x * 0.5 - 0.035, size.y * 0.55, 0))
++	arch.add_child(wall)
+ 
+ 
+ ## Each named landmark owns one site. Infill can reuse a mesh, never a site key.
+@@ -499,6 +552,8 @@
+ 				last_error = "Failed staging infill asset %s" % String(kind)
+ 				result["reason"] = last_error
+ 				return result
++			if Waterfront.active and bay["key"] == &"infill_b03_w90_white_00" and kind == &"w90_tenbucks_coffee":
++				_paint_w90_wall(arch, xf, sz, quality)
+ 		elif allow_proc_fallback:
+ 			# Opt-in 128/384 m BuildingArchitect facade box fallback (zero per-window nodes).
+ 			var chunk_sz := arch._get_chunk_size()
+diff --git a/core/world/downtown_switch.gd b/core/world/downtown_switch.gd
+--- a/core/world/downtown_switch.gd
++++ b/core/world/downtown_switch.gd
+@@ -311,7 +311,7 @@
+ 		return out
+ 
+ 	# 4) Pure variable-width infill plan (Blocks 01-05, widths <= 11.5 m, bank_ref reserved)
+-	var infill := DowntownFrontages.plan_infill(chunk, blocks)
++	var infill := DowntownFrontages.plan_infill(chunk, blocks, exclusions)
+ 	if not DowntownFrontages.last_error.is_empty():
+ 		out["reason"] = "DowntownFrontages.plan_infill failed: %s" % DowntownFrontages.last_error
+ 		return out
+diff --git a/core/world/downtown_resources.gd b/core/world/downtown_resources.gd
+--- a/core/world/downtown_resources.gd
++++ b/core/world/downtown_resources.gd
+@@ -62,6 +62,8 @@
+ 	&"corner_charcoal": {"file": "infill.glb", "nodes": ["corner_charcoal"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},
+ 	&"corner_brick": {"file": "infill.glb", "nodes": ["corner_brick"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},
+ 	&"ave_white_shop": {"file": "infill.glb", "nodes": ["ave_white_shop"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},
++	&"w90_tenbucks_coffee": {"file": "w90_tenbucks_coffee.glb", "nodes": ["w90_tenbucks_coffee"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},
++	&"w90_east_sash": {"file": "w90_east_sash.glb", "nodes": ["w90_east_sash"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},
+ 	&"ave_cobalt_shop": {"file": "infill.glb", "nodes": ["ave_cobalt_shop"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},
+ 	&"ave_weathered_brick": {"file": "infill.glb", "nodes": ["ave_weathered_brick"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},
+ 	&"workshop_arched": {"file": "infill.glb", "nodes": ["workshop_arched"], "vis_end": 420.0, "lod_split": 0.0, "cast_shadow": GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "normalized_unit_box": true},

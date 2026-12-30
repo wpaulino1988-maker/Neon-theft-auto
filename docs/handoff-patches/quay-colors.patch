@@ -1,0 +1,49 @@
+diff --git a/core/world/downtown_quay.gd b/core/world/downtown_quay.gd
+--- a/core/world/downtown_quay.gd
++++ b/core/world/downtown_quay.gd
+@@ -25,7 +25,8 @@
+ const EDGE := Color("8c502e")
+ const STONE := DowntownWalk.STONE
+ const CLEAR := DowntownWalk.HIDDEN
+-const TURF := Color("819642")
++const TURF := Color("697d44")
++const LAWN_COOL := Color("506d49")
+ const MINT := Color("829d59")
+ 
+ var _kit := DowntownWalk.new()
+@@ -149,10 +150,17 @@
+ 	# entirely open for the view from N90 and the long view toward the bridge.
+ 	_flat(LAWN,LAWN+0.13,lo,hi,EDGE)
+ 	_flat(EAST-0.13,EAST,lo,hi,EDGE)
++	var cell: DowntownWalk.Cell = _kit._cells[0]
++	var first_vertex := cell.points.size()
+ 	for i in 9:
+ 		var x := lerpf(LAWN+0.13,EAST-0.13,float(i)/9.0)
+ 		var end := lerpf(LAWN+0.13,EAST-0.13,float(i+1)/9.0)
+-		_flat(x,end,lo,hi,TURF if i%2 == 0 else TURF.lightened(0.06))
++		_flat(x,end,lo,hi,TURF if i%2 == 0 else TURF.lightened(0.025))
++	# Shade the existing vertices across and along the lawn. Keep the mowing stripes subtle.
++	for vertex: int in range(first_vertex, cell.points.size()):
++		var p := cell.points[vertex]
++		var mix_amount := 0.30 + 0.22 * sin(p.x * 0.36 + p.z * 0.07)
++		cell.colours[vertex] = cell.colours[vertex].lerp(LAWN_COOL, mix_amount)
+ 
+ 
+ func _rail() -> void:
+@@ -210,13 +218,13 @@
+ 	var foot := p*Vector3(1,0,1)
+ 	var fork := foot+Y*2.35
+ 	_kit._beam(foot,p,X*0.105,Z*0.105,Color("694836"),0,_kit._ground)
+-	_crown(p,1.42,1.55,p.z,TURF,0)
++	_crown(p,1.42,1.55,p.z,Color("526f43"),0)
+ 	for s: float in [-1.0,1.0]:
+ 		var tip := p+Vector3(0.76*s,-0.43,0.87*s)
+ 		var across := (tip-fork).cross(Y).normalized()
+ 		_kit._beam(fork,tip,across*0.061,(tip-fork).cross(across).normalized()*0.061,EDGE,1)
+-		_crown(tip,1.13,1.10,p.x*s,Color("628441"),1)
+-	_crown(p+Y*1.03,1.02,0.86,p.x,Color("a4b34a"),1)
++		_crown(tip,1.13,1.10,p.x*s,Color("45633f"),1)
++	_crown(p+Y*1.03,1.02,0.86,p.x,Color("788c50"),1)
+ 
+ 
+ func _crown(p: Vector3, radius: float, height: float, yaw: float, leaf: Color, detail: int) -> void:

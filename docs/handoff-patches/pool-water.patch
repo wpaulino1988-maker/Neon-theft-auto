@@ -1,0 +1,350 @@
+diff --git a/core/world/lido_pool_draft.gd b/core/world/lido_pool_draft.gd
+new file mode 100644
+--- /dev/null
++++ b/core/world/lido_pool_draft.gd
+@@ -0,0 +1,166 @@
++extends RefCounted
++## Only used inside the opt-in Downtown preview.
++enum { PAINT, SPLASH, SWIM }
++const WATER_Y := 0.057
++const DEPTH := 1.40
++const SIZE := Vector2(24, 18)
++const CUT := &"lido_basin_rect"
++const OWNER := &"lido_basin_generation"
++
++static func mode() -> int:
++	var args := OS.get_cmdline_user_args()
++	if "--lido-swim-draft" in args:
++		return SWIM
++	if "--lido-splash-draft" in args:
++		return SPLASH
++	return PAINT
++
++static func prepare(generation: Node3D, blocks: Array[Dictionary]) -> void:
++	if mode() != SWIM:
++		return
++	for block: Dictionary in blocks:
++		for lot: Dictionary in block["lots"]:
++			if lot["kind"] == &"pool_deck":
++				var xf: Transform3D = lot["transform"]
++				var middle := generation.to_global(xf * Vector3(0, 0, -12))
++				generation.set_meta(CUT, Rect2(Vector2(middle.x, middle.z) - SIZE * 0.5, SIZE))
++				return
++
++## Non-overlapping pieces of 'r' outside the hole, also used to trim plaza paving.
++static func outside(r: Rect2, hole: Rect2) -> Array[Rect2]:
++	var pieces: Array[Rect2] = []
++	var hit := r.intersection(hole)
++	if not hit.has_area():
++		pieces.append(r)
++		return pieces
++	for part: Rect2 in [
++		Rect2(r.position, Vector2(hit.position.x - r.position.x, r.size.y)),
++		Rect2(hit.end.x, r.position.y, r.end.x - hit.end.x, r.size.y),
++		Rect2(hit.position.x, r.position.y, hit.size.x, hit.position.y - r.position.y),
++		Rect2(hit.position.x, hit.end.y, hit.size.x, r.end.y - hit.end.y)]:
++		if part.has_area():
++			pieces.append(part)
++	return pieces
++
++## Only the V04 surface sheet, low painted glints and the two floating lane ropes.
++## All dimensions are measured in authored PoolDeck pivot metres.
++static func skip_paint(parts: Array[Dictionary]) -> void:
++	for part: Dictionary in parts:
++		var original := part["mesh"] as Mesh
++		var clean := ArrayMesh.new()
++		for surface: int in original.get_surface_count():
++			var a := original.surface_get_arrays(surface)
++			var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
++			var ids: PackedInt32Array = a[Mesh.ARRAY_INDEX]
++			var kept := PackedInt32Array()
++			var count := ids.size() if not ids.is_empty() else points.size()
++			for i: int in range(0, count, 3):
++				var omit := true
++				var triangle := PackedInt32Array()
++				for j: int in 3:
++					var k := ids[i+j] if not ids.is_empty() else i+j
++					triangle.append(k)
++					var p: Vector3 = part["local_tf"] * points[k]
++					var sheet := absf(p.y - WATER_Y) < 0.0002 or absf(p.y - 0.059) < 0.0002
++					var lane := absf(absf(p.x) - 3.024) < 0.065 and p.y > 0 and p.y < 0.14
++					if absf(p.x) > 12.001 or p.z > -2.999 or p.z < -21.001 or not (sheet or lane):
++						omit = false
++				if not omit:
++					kept.append_array(triangle)
++			a[Mesh.ARRAY_INDEX] = kept
++			clean.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
++			clean.surface_set_material(surface, original.surface_get_material(surface))
++		part["mesh"] = clean
++
++static func furnish(arch: Node3D, xf: Transform3D) -> void:
++	var middle := Vector3(0, WATER_Y, -12)
++	var deep := mode() == SWIM
++	var depth := DEPTH if deep else 0.04
++	var surface := middle if deep else middle + Vector3.UP * depth
++	var floor_at := surface - Vector3.UP * depth
++	var tiles := StandardMaterial3D.new()
++	tiles.albedo_color = Color("#729d9a")
++	tiles.roughness = 0.76
++	_solid(arch, xf, floor_at - Vector3.UP * 0.10, Vector3(24, 0.20, 18), tiles, deep)
++	if deep:
++		# 20 cm thick closed walls meet the deck from underneath; mantle sees a vertical face.
++		for sign_: float in [-1.0, 1.0]:
++			_solid(arch, xf, middle + Vector3(sign_*12.10, -depth*0.5, 0), Vector3(0.20, depth, 18.4), tiles, true)
++			_solid(arch, xf, middle + Vector3(0, -depth*0.5, sign_*9.10), Vector3(24, depth, 0.20), tiles, true)
++	var water := MeshInstance3D.new()
++	water.name = "LidoWaterSurface"
++	var plane := PlaneMesh.new()
++	plane.size = SIZE
++	var mat := StandardMaterial3D.new()
++	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
++	mat.albedo_color = Color(0.18, 0.55, 0.60, 0.48)
++	mat.roughness = 0.36
++	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
++	plane.material = mat
++	water.mesh = plane
++	water.transform = xf.translated_local(surface)
++	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	arch.add_child(water)
++
++static func _solid(arch: Node3D, xf: Transform3D, center: Vector3, size: Vector3, mat: Material, collide: bool) -> void:
++	var visual := MeshInstance3D.new()
++	var box := BoxMesh.new()
++	box.size = size
++	box.material = mat
++	visual.mesh = box
++	visual.transform = xf.translated_local(center)
++	arch.add_child(visual)
++	if collide:
++		var body := Build.static_box_body(size, Vector3.ZERO, PhysicsLayers.STATIC)
++		visual.add_child(body)
++
++static func publish(generation: Node3D, terrain: IslandTerrain3D) -> void:
++	if not generation.has_meta(CUT) or not is_instance_valid(terrain):
++		return
++	var rect: Rect2 = generation.get_meta(CUT)
++	var id := generation.get_instance_id()
++	var old: Rect2 = terrain.get_meta(CUT, Rect2())
++	terrain.set_meta(CUT, rect)
++	terrain.set_meta(&"lido_cut_parts", outside)
++	terrain.set_meta(OWNER, id)
++	if old != rect:
++		_refresh(terrain, old, rect)
++	generation.tree_exiting.connect(_release.bind(terrain, id), CONNECT_ONE_SHOT)
++	var visual := generation.find_child("LidoWaterSurface", true, false) as Node3D
++	if visual == null:
++		return
++	var volume := WaterVolume3D.new()
++	volume.name = "LidoSwimVolume"
++	volume.render_surface = false
++	volume.volume_size = Vector3(SIZE.x, DEPTH + 0.05, SIZE.y)
++	volume.surface_y = visual.global_position.y
++	volume.position = generation.to_local(visual.global_position)
++	generation.add_child(volume)
++	# The ocean spans the island. The local pool wins throughout its vertical interval.
++	WorldRegistry.water_volumes.erase(volume)
++	WorldRegistry.water_volumes.push_front(volume)
++
++static func _release(terrain: IslandTerrain3D, id: int) -> void:
++	if not is_instance_valid(terrain) or terrain.get_meta(OWNER, 0) != id:
++		return
++	var old: Rect2 = terrain.get_meta(CUT)
++	terrain.remove_meta(OWNER)
++	terrain.remove_meta(CUT)
++	terrain.remove_meta(&"lido_cut_parts")
++	if terrain.is_inside_tree() and not terrain.is_queued_for_deletion():
++		_refresh(terrain, old, Rect2())
++
++static func _refresh(terrain: IslandTerrain3D, old: Rect2, rect: Rect2) -> void:
++	for root: Node in terrain.get_children():
++		var chunk := root as Node3D
++		if chunk == null or chunk.is_queued_for_deletion() or not String(chunk.name).begins_with("TerrainChunk_"):
++			continue
++		var pos := Vector2(chunk.position.x, chunk.position.z)
++		var bounds := Rect2(pos, Vector2.ONE * IslandTerrain3D.CHUNK_WORLD_SIZE)
++		if not ((old.has_area() and old.intersects(bounds)) or (rect.has_area() and rect.intersects(bounds))):
++			continue
++		var cx := roundi((pos.x + IslandTerrain3D.HALF_SIZE) / IslandTerrain3D.CHUNK_WORLD_SIZE)
++		var cz := roundi((pos.y + IslandTerrain3D.HALF_SIZE) / IslandTerrain3D.CHUNK_WORLD_SIZE)
++		terrain.remove_child(chunk)
++		chunk.queue_free()
++		terrain._build_chunk(cx, cz, pos.x, pos.y, terrain._get_chunk_subdiv(cx, cz), Build.terrain_mat())
+diff --git a/core/world/downtown_switch.gd b/core/world/downtown_switch.gd
+--- a/core/world/downtown_switch.gd
++++ b/core/world/downtown_switch.gd
+@@ -13,6 +13,7 @@
+ 
+ const Waterfront := preload("res://core/world/downtown_waterfront.gd")
+ const Walk := preload("res://core/world/downtown_walk.gd")
++const PoolDraft := preload("res://core/world/lido_pool_draft.gd")
+ const LidoGate := preload("res://core/world/lido_gate.gd")
+ 
+ const FITTED_KINDS: Array[StringName] = [
+@@ -447,6 +448,8 @@
+ 	StreetLampRegistry.clear(chunk)
+ 	chunk.add_child(next_gen)
+ 
++	PoolDraft.prepare(next_gen, blocks)
++
+ 	# 1) District streets
+ 	chunk._build_district_streets()
+ 
+@@ -535,6 +538,7 @@
+ 	# 7) Point of no return (all fallible steps succeeded): publish trip once & retire old gen.
+ 	DowntownTrip.publish(chunk, next_walk)
+ 	LidoGate.new().install(next_gen, blocks)
++	PoolDraft.publish(next_gen, _resolve_terrain(chunk, cfg))
+ 
+ 	var old_gen: Node3D = snap["gen_root"] as Node3D
+ 	if old_gen != null and is_instance_valid(old_gen) and old_gen != next_gen:
+diff --git a/core/world/downtown_parks.gd b/core/world/downtown_parks.gd
+--- a/core/world/downtown_parks.gd
++++ b/core/world/downtown_parks.gd
+@@ -3,6 +3,7 @@
+ ## ART-010. Local dimensions from park/build.py. Staging owns no global state.
+ ## The frontages caller flushes meshes once and discards the staged generation on failure.
+ const Batches := preload("res://core/world/downtown_batches.gd")
++const PoolDraft := preload("res://core/world/lido_pool_draft.gd")
+ const Mill := preload("res://core/world/downtown_mill.gd")
+ const PARK := [&"lido_bathhouse", &"field_pavilion", &"pool_deck", &"running_track", &"hard_court"]
+ 
+@@ -127,7 +128,10 @@
+ 				var j := (i + 1) % 4
+ 				_quad(faces, prev[i], prev[j], edge[j], edge[i])
+ 		prev = edge
+-	_quad(faces, prev[0], prev[1], prev[2], prev[3])
++	if PoolDraft.mode() != PoolDraft.SWIM:
++		_quad(faces, prev[0], prev[1], prev[2], prev[3])
++	if PoolDraft.mode() != PoolDraft.PAINT:
++		PoolDraft.furnish(arch, xf)
+ 	_shell(arch, xf, faces, &"LidoDeck")
+ 
+ 
+diff --git a/core/world/downtown_resources.gd b/core/world/downtown_resources.gd
+--- a/core/world/downtown_resources.gd
++++ b/core/world/downtown_resources.gd
+@@ -1,5 +1,6 @@
+ class_name DowntownResources
+ extends RefCounted
++const PoolDraft := preload("res://core/world/lido_pool_draft.gd")
+ ## ART-010 Task 7 injectable resource binding for Downtown landmarks, park, mill, and infill.
+ ## - Zero hardcoded OS drive paths and zero asset imports.
+ ## - Default injectable art root: "res://assets/downtown/".
+@@ -250,6 +251,9 @@
+ 	if parts.is_empty():
+ 		return false
+ 
++	if kind == &"pool_deck" and PoolDraft.mode() != PoolDraft.PAINT:
++		PoolDraft.skip_paint(parts)
++
+ 	# Share one running-bond material across Home and Lido Park when extracted from GLBs.
+ 	var mat_group: StringName = spec.get("shared_mat_group", &"") as StringName
+ 	if mat_group != &"":
+diff --git a/core/world/district_paving.gd b/core/world/district_paving.gd
+--- a/core/world/district_paving.gd
++++ b/core/world/district_paving.gd
+@@ -4,6 +4,7 @@
+ ## whole where one corner came near a road, so shops stood in a lawn. Now such a tile is cut into four,
+ ## and again, down to 2.25 m, and only the pieces that really touch a road, water or a slope stay open.
+ 
++const PoolDraft := preload("res://core/world/lido_pool_draft.gd")
+ const SMALLEST := 2.25
+ const LOW_SMALLEST := 4.5
+ const ROAD_GAP := 1.2 # metres from a road's edge Downtown: a little way in under the raised pavement
+@@ -178,6 +179,12 @@
+ 	var zero := Vector2(chunk.global_position.x, chunk.global_position.z)
+ 	var ground := func(at: Vector2) -> float: return chunk.sample_world_terrain_y(at.x, at.y)
+ 	var slabs := plan(Rect2(tile.position + zero, tile.size), chunk._road_segments, ground, min_y, LOW_SMALLEST if chunk._low_quality else SMALLEST, ROAD_GAP if chunk.district_id == "downtown" else STREET_GAP)
++	var cut: Rect2 = chunk._gen_root.get_meta(PoolDraft.CUT, Rect2()) if is_instance_valid(chunk._gen_root) else Rect2()
++	if cut.has_area():
++		var remaining: Array[Rect2] = []
++		for slab: Rect2 in slabs:
++			remaining.append_array(PoolDraft.outside(slab, cut))
++		slabs = remaining
+ 	var laid: Array[Rect2] = []
+ 	var done := chunk.paved.filter(func(r: Rect2) -> bool: return r.intersects(tile))
+ 	for s: Rect2 in slabs:
+@@ -367,7 +374,13 @@
+ 						if open.call(at) and lower.call(at, front.y - TOP):
+ 							pieces.append(_skirt(front, t.basis.x, way, SKIRT))
+ 							break
++	var cut: Rect2 = chunk._gen_root.get_meta(PoolDraft.CUT, Rect2()) if is_instance_valid(chunk._gen_root) else Rect2()
+ 	for t: Transform3D in pieces:
++		if cut.has_area():
++			var extent := (t.basis.x.abs() + t.basis.y.abs() + t.basis.z.abs()) * 0.5
++			var bounds := Rect2(t.origin.x - extent.x, t.origin.z - extent.z, 2.0 * extent.x, 2.0 * extent.z)
++			if bounds.intersects(cut):
++				continue
+ 		_lay(chunk, t, mat)
+ 		_floor(chunk, t)
+ 
+diff --git a/core/world/island_terrain_3d.gd b/core/world/island_terrain_3d.gd
+--- a/core/world/island_terrain_3d.gd
++++ b/core/world/island_terrain_3d.gd
+@@ -712,9 +712,29 @@
+ 			st.set_uv(Vector2(float(ix) / float(subdiv), float(iz) / float(subdiv)))
+ 			st.add_vertex(Vector3(float(ix) * step, wy, float(iz) * step))
+ 
++	# The Lido creates an exact hole in this chunk's mesh and matching collision.
++	# Grade samples stay immutable so a replacement layout finds the original dock height.
++	var cut: Rect2 = get_meta(&"lido_basin_rect", Rect2())
++	var has_basin := cut.has_area() and cut.intersects(Rect2(x0, z0, CHUNK_WORLD_SIZE, CHUNK_WORLD_SIZE))
++	var next_vertex := verts_per_side * verts_per_side
+ 	# Indexed triangles
+ 	for iz in subdiv:
+ 		for ix in subdiv:
++			if has_basin:
++				var cell := Rect2(x0 + ix * step, z0 + iz * step, step, step)
++				if cell.intersects(cut):
++					var subtract: Callable = get_meta(&"lido_cut_parts")
++					for r: Rect2 in subtract.call(cell, cut):
++						for at: Vector2 in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
++							var y := drawn_height(at.x, at.y)
++							st.set_normal(Vector3.UP)
++							st.set_color(_vertex_color(at.x, y, at.y))
++							st.set_uv((at - Vector2(x0, z0)) / CHUNK_WORLD_SIZE)
++							st.add_vertex(Vector3(at.x - x0, y, at.y - z0))
++						for offset: int in [0, 1, 2, 1, 3, 2]:
++							st.add_index(next_vertex + offset)
++						next_vertex += 4
++					continue
+ 			var i0 := iz * verts_per_side + ix
+ 			var i1 := i0 + 1
+ 			var i2 := (iz + 1) * verts_per_side + ix
+@@ -729,7 +749,7 @@
+ 	# Seal T-junction seams with compact downward skirts only on edges facing coarser neighbors.
+ 	if max_h >= -2.2:
+ 		var skirt_drop := 2.0
+-		var base_idx := verts_per_side * verts_per_side
++		var base_idx := next_vertex
+ 		var edges := [
+ 			{"ok": cz > 0 and _get_chunk_subdiv(cx, cz - 1) < subdiv, "dir": Vector2i(1, 0), "start": Vector2i(0, 0), "nrm": Vector3(0.0, 0.25, -1.0).normalized()},
+ 			{"ok": cz < CHUNKS_PER_AXIS - 1 and _get_chunk_subdiv(cx, cz + 1) < subdiv, "dir": Vector2i(-1, 0), "start": Vector2i(subdiv, subdiv), "nrm": Vector3(0.0, 0.25, 1.0).normalized()},
+@@ -798,6 +818,11 @@
+ 	body.collision_layer = PhysicsLayers.TERRAIN
+ 	body.collision_mask = 0
+ 	var cs := CollisionShape3D.new()
++	if has_basin:
++		cs.shape = mesh.create_trimesh_shape()
++		body.add_child(cs)
++		chunk_root.add_child(body)
++		return
+ 	var hm := HeightMapShape3D.new()
+ 	hm.map_width = verts_per_side
+ 	hm.map_depth = verts_per_side
+diff --git a/core/player/player_exit_helper.gd b/core/player/player_exit_helper.gd
+--- a/core/player/player_exit_helper.gd
++++ b/core/player/player_exit_helper.gd
+@@ -74,6 +74,12 @@
+ 	# Vehicles aren't saved, so a save made while seated stores where the player would stand
+ 	# (Task 1.9): beside the vehicle, under a flying plane, or the nearest shore from a boat.
+ 	var at := SeatedSaveSpot.find(player, player.current_vehicle) if player.is_in_vehicle and player.current_vehicle != null else player.global_position
++	# A visit is session-local. Store the dry public landing for a manual pool save.
++	if WorldRegistry.in_lido(at) and is_instance_valid(WorldRegistry.lido_gate):
++		var g := WorldRegistry.lido_gate
++		var cut: Rect2 = g.get_parent().get_meta(&"lido_basin_rect", Rect2())
++		if cut.has_point(Vector2(at.x, at.z)) and is_finite(WorldRegistry.get_water_level_at(at)):
++			at = g.to_global(Vector3(0, 0.10, 2.15))
+ 	# Past the island there is only sea and the bait shop, and a load would leave you there without a boat.
+ 	if EdgeModule.is_falling() or maxf(absf(at.x), absf(at.z)) > WorldRegistry.MAP_HALF_SIZE:
+ 		at = EdgeModule.DOCK_STAND

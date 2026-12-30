@@ -1,0 +1,76 @@
+--- a/core/world/downtown_batches.gd
++++ b/core/world/downtown_batches.gd
+@@ -130,7 +130,7 @@ static func snapshot_kinds(kinds: Array[StringName]) -> Dictionary:
+ 	var out: Dictionary = {}
+ 	for k: StringName in kinds:
+ 		if _registry.has(k):
+-			out[k] = {"present": true, "entry": (_registry[k] as Dictionary).duplicate(true)}
++			out[k] = {"present": true, "entry": _registry[k]}
+ 		else:
+ 			out[k] = {"present": false}
+ 	return out
+@@ -156,7 +156,7 @@ static func rollback_owned_kinds(prior_by_kind: Dictionary, expected_entries: Di
+ 			continue
+ 		var rec: Dictionary = prior_by_kind[k] as Dictionary
+ 		if bool(rec.get("present", false)):
+-			_registry[k] = (rec["entry"] as Dictionary).duplicate(true)
++			_registry[k] = rec["entry"]
+ 		else:
+ 			_registry.erase(k)
+ 
+--- a/core/world/downtown_resources.gd
++++ b/core/world/downtown_resources.gd
+@@ -167,8 +167,21 @@ static func bind(
+ 	var mandatory := DowntownFrontages.derive_required_kinds(blocks, infill, require_infill)
+ 	result["mandatory_kinds"] = mandatory
+ 
+-	var prev_registry := DowntownBatches.snapshot_registry()
++	var owned: Array[StringName] = mandatory.duplicate()
++	for kind: StringName in CIVIC_KINDS:
++		if not EXTERNAL_OWNERS.has(kind) and not owned.has(kind):
++			owned.append(kind)
++	var prior := DowntownBatches.snapshot_kinds(owned)
++	var cleared: Dictionary = {}
++	var missing_before_restore: Dictionary = {}
+ 	if bool(opts.get("clear_registry_before_bind", false)):
++		# Test override empties the registry, including unrelated entries. Restore those
++		# on rejection only while their slots are still empty.
++		cleared = DowntownBatches.snapshot_kinds(DowntownBatches.registered_kinds())
++		for kind: StringName in owned:
++			cleared.erase(kind)
++		for kind: StringName in cleared:
++			missing_before_restore[kind] = null
+ 		DowntownBatches.clear_registry()
+ 
+ 	var civic_res := resolve_civic_resources(opts, civic_handler)
+@@ -178,7 +191,8 @@ static func bind(
+ 	if civic_handler != null and civic_handler.has_method("prepare"):
+ 		var civic_err := str(civic_handler.call("prepare", blocks, civic_res, chunk))
+ 		if not civic_err.is_empty():
+-			DowntownBatches.restore_registry(prev_registry)
++			DowntownBatches.rollback_owned_kinds(prior)
++			DowntownBatches.rollback_owned_kinds(cleared, missing_before_restore)
+ 			result["reason"] = "DowntownCivic.prepare failed: %s" % civic_err
+ 			return result
+ 
+@@ -209,7 +223,8 @@ static func bind(
+ 	# 3) Final verification: every mandatory kind MUST be registered in DowntownBatches.
+ 	var verify_err := DowntownBatches.validate_kinds(mandatory)
+ 	if not missing.is_empty() or not verify_err.is_empty():
+-		DowntownBatches.restore_registry(prev_registry)
++		DowntownBatches.rollback_owned_kinds(prior)
++		DowntownBatches.rollback_owned_kinds(cleared, missing_before_restore)
+ 		result["missing"] = missing
+ 		result["reason"] = verify_err if not verify_err.is_empty() else ("Missing mandatory assets: %s" % str(missing))
+ 		return result
+--- a/core/world/downtown_switch.gd
++++ b/core/world/downtown_switch.gd
+@@ -330,7 +330,7 @@ static func preflight(chunk: DistrictChunk3D, exclusions: Array[Vector3], opts:
+ 	var owned_prior := DowntownBatches.snapshot_kinds(owned_kinds)
+ 	var bind_res := DowntownResources.bind(chunk, blocks, infill, civic, cfg)
+ 	if not bool(bind_res["ok"]):
+-		DowntownBatches.rollback_owned_kinds(owned_prior)
++		# bind() has already restored precisely the entries it was responsible for.
+ 		out["reason"] = str(bind_res["reason"])
+ 		return out
+ 

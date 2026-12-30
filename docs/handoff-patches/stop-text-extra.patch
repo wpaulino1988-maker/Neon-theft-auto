@@ -1,0 +1,12 @@
+diff --git a/core/world/step6_road_dressing.gd b/core/world/step6_road_dressing.gd
+--- a/core/world/step6_road_dressing.gd
++++ b/core/world/step6_road_dressing.gd
+@@ -129,7 +129,7 @@ static func build_world(world: Node3D, ground: Callable) -> Node3D:
+ 							var dy := _nearest_centerline_y(edge.centerline, d_xz) + DECAL_Y_BIAS
+ 							var d_yaw := atan2(-in_dir.x, -in_dir.z)
+ 							var d_scale := Vector3(minf(2.4, edge.lane_width * 0.72), 1.0, 2.15)
+-							var d_xf := Transform3D(Basis(Vector3.UP, d_yaw).scaled(d_scale), Vector3(d_xz.x, dy, d_xz.z))
++							var d_xf := Transform3D(Basis(Vector3.UP, d_yaw) * Basis.from_scale(d_scale), Vector3(d_xz.x, dy, d_xz.z))
+ 							_append_bucket(decal_buckets, "stop_text", d_xf)
+ 							decal_count += 1
+ 

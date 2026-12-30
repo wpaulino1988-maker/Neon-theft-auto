@@ -1,0 +1,15 @@
+diff --git a/core/world/district_street_builder.gd b/core/world/district_street_builder.gd
+--- a/core/world/district_street_builder.gd
++++ b/core/world/district_street_builder.gd
+@@ -540,8 +540,9 @@ static func build_district_streets(chunk: DistrictChunk3D) -> void:
+ 							var sc_t := lamp_rng.randf_range(0.88, 1.18)
+ 							# Planter keeps its 0.55 top but reaches 0.45 m down: the deferred road carve
+ 							# lowers this verge by up to 0.31 m after the build, so a shallow box floated.
+-							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.05, 0.0)).scaled_local(Vector3(2.0, 1.0, 2.0)), empty_mats, planter_mat, 115.0 if chunk._low_quality else 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+-							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 80.0 if chunk._low_quality else 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
++							# Low draws every planter in one batch and measures from its middle, so it needs the longer reach.
++							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.05, 0.0)).scaled_local(Vector3(2.0, 1.0, 2.0)), empty_mats, planter_mat, 190.0 if chunk._low_quality else 180.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
++							chunk._push_batch_mesh(unit_box, Transform3D(Basis.IDENTITY, p_tree + Vector3(0.0, 0.56, 0.0)).scaled_local(Vector3(1.62, 0.05, 1.62)), empty_mats, soil_mat, 190.0 if chunk._low_quality else 120.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+ 							# 2026-12-23: leafy trees, as Manhattan has them. The palms belong to South Beach and the Estates.
+ 							if planter_num == 3 or planter_num == 10:
+ 								chunk.downtown_veg_tree_spots.append(Vector3(p_tree.x, yaw_t, p_tree.z))

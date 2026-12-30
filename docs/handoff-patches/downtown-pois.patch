@@ -1,0 +1,84 @@
+--- a/core/ai/ped_poi.gd
++++ b/core/ai/ped_poi.gd
+@@ -94,14 +94,18 @@ static func record(chunk: Node3D, asset_name: String, local_tf: Transform3D) ->
+ 	var info: Array = TRACKED[asset_name]
+ 	var front: Vector3 = (local_tf.basis * (info[1] as Vector3)).normalized()
+ 	var spot := local_tf.origin + front * float(info[2])
++	record_local(chunk, StringName(info[0]), spot, front)
++
++
++static func record_local(chunk: Node3D, kind: StringName, spot: Vector3, front: Vector3) -> void:
+ 	var spots: Dictionary = chunk.get_meta(META, {})
+-	var list: Array = spots.get(info[0], [])
++	var list: Array = spots.get(kind, [])
+ 	var key := spot.snapped(Vector3.ONE * 0.5)
+ 	for e: Array in list:
+ 		if (e[0] as Vector3).snapped(Vector3.ONE * 0.5) == key:
+ 			return
+ 	list.append([spot, front])
+-	spots[info[0]] = list
++	spots[kind] = list
+ 	chunk.set_meta(META, spots)
+ 
+ 
+@@ -132,7 +136,7 @@ static func spots_near(type: StringName, center: Vector3, radius: float) -> Arra
+ 		return out
+ 	for d: Dictionary in WorldRegistry.districts:
+ 		var chunk := d.get("node") as Node3D
+-		if chunk == null or not is_instance_valid(chunk) or not chunk.has_meta(META):
++		if chunk == null or not is_instance_valid(chunk) or not chunk.is_inside_tree() or chunk.is_queued_for_deletion() or not chunk.has_meta(META):
+ 			continue
+ 		var c: Vector3 = chunk.global_position
+ 		var dr: float = float(d.get("radius", 260.0))
+--- a/core/world/step5_npc_dressing.gd
++++ b/core/world/step5_npc_dressing.gd
+@@ -85,10 +85,9 @@ static func _dress_downtown(root: Node3D, chunk: DistrictChunk3D, exclusions: Ar
+ 			Vector3.ONE, Vector3(4.0, 0.8, 4.0), _get_pbr("fountain_stone_wet", 0.52, 0.0))
+ 		_add_sign_post(fg, "plaza_fountain", Vector3(0.0, 0.0, 3.45), 0.0, 1.05, 0.66, 1.18, false)
+ 		_add_quad(fg, 1.35, 1.35, Vector3(1.55, 0.04, 3.15), Vector3(-PI * 0.5, 0.25, 0.0), _get_decal_mat("liquid_splash"))
+-		var fw := chunk.to_global(f_pos)
+-		PedPoi.register_world_spot(&"fountain", fw + Vector3(0.0, 0.0, 4.1), Vector3(0.0, 0.0, -1.0))
+-		PedPoi.register_world_spot(&"tourist_spot", fw + Vector3(3.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0))
+-		PedPoi.register_world_spot(&"performer", fw + Vector3(-3.3, 0.0, -1.8), Vector3(0.75, 0.0, 0.66).normalized())
++		PedPoi.record_local(chunk, &"fountain", f_pos + Vector3(0.0, 0.0, 4.1), Vector3(0.0, 0.0, -1.0))
++		PedPoi.record_local(chunk, &"tourist_spot", f_pos + Vector3(3.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0))
++		PedPoi.record_local(chunk, &"performer", f_pos + Vector3(-3.3, 0.0, -1.8), Vector3(0.75, 0.0, 0.66).normalized())
+ 		# Flanking park benches facing the fountain (wood slats PBR + bench POI)
+ 		for side: float in [-1.0, 1.0]:
+ 			var b_local := f_pos + Vector3(side * 3.5, 0.0, 1.1)
+@@ -96,9 +95,8 @@ static func _dress_downtown(root: Node3D, chunk: DistrictChunk3D, exclusions: Ar
+ 			if _is_spot_clear(chunk, b_local, 1.1, exclusions, [], 3.0):
+ 				var b_yaw := -PI * 0.5 if side > 0.0 else PI * 0.5
+ 				_add_park_bench(fg, b_local - f_pos, b_yaw)
+-				var b_world := chunk.to_global(b_local)
+ 				var b_front := Vector3(-side, 0.0, 0.0)
+-				PedPoi.register_world_spot(&"bench", b_world + b_front * 0.85, b_front)
++				PedPoi.record_local(chunk, &"bench", b_local + b_front * 0.85, b_front)
+ 
+ 	# 2. Downtown Vending Machine (clear of Worksite 1 & 2)
+ 	_place_vending(root, chunk, exclusions, placed, "Vending_Downtown", [
+@@ -234,8 +232,11 @@ static func _place_vending(root: Node3D, chunk: DistrictChunk3D, exclusions: Arr
+ 	# Neon Fizz front fascia plate & Wait Line floor marker
+ 	_add_quad(vg, 0.86, 1.24, Vector3(0.0, 1.05, 0.39), Vector3.ZERO, _get_sign_mat("neon_fizz"))
+ 	_add_quad(vg, 0.92, 0.55, Vector3(0.0, 0.035, 1.15), Vector3(-PI * 0.5, 0.0, 0.0), _get_sign_mat("wait_line"))
+-	var world_p := chunk.to_global(pos)
+-	PedPoi.register_world_spot(&"vending", world_p + Vector3(0.0, 0.0, 1.15), Vector3(0.0, 0.0, -1.0))
++	if chunk.district_id == "downtown":
++		PedPoi.record_local(chunk, &"vending", pos + Vector3(0, 0, 1.15), Vector3.FORWARD)
++	else:
++		var world_p := chunk.to_global(pos)
++		PedPoi.register_world_spot(&"vending", world_p + Vector3(0.0, 0.0, 1.15), Vector3(0.0, 0.0, -1.0))
+ 
+ 
+ static func _place_mowers(root: Node3D, chunk: DistrictChunk3D, exclusions: Array[Vector3], placed: Array[Dictionary], candidates: Array[Vector3], want: int) -> void:
+--- a/core/world/district_chunk_3d.gd
++++ b/core/world/district_chunk_3d.gd
+@@ -171,6 +171,8 @@ func rebuild() -> void:
+ 	if DowntownSwitch.handle_rebuild(self, exclusions):
+ 		return
+ 	var deferred_downtown := (DowntownSwitch.last_status == &"deferred_unsettled")
++	if district_id == "downtown" and has_meta(PedPoi.META):
++		remove_meta(PedPoi.META)
+ 
+ 	if _gen_root != null and is_instance_valid(_gen_root):
+ 		_gen_root.queue_free()

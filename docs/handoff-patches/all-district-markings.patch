@@ -1,0 +1,57 @@
+diff --git a/core/world/step6_road_dressing.gd b/core/world/step6_road_dressing.gd
+index 0c1aee3..155f101 100644
+--- a/core/world/step6_road_dressing.gd
++++ b/core/world/step6_road_dressing.gd
+@@ -164,7 +164,6 @@ static func build_world(world: Node3D, ground: Callable) -> Node3D:
+ 					# Place up to 2 pedestrian-crossing warning signs on opposite approaches,
+ 					# plus 1 Palm Ave street blade near central intersections.
+ 					var ped_placed := 0
+-					var preview_downtown: bool = WorldRegistry.Waterfront.active and WorldRegistry.district_info_at(node.position).get("id") == "downtown"
+ 					for eid_str: String in node.connected_edge_ids:
+ 						if sign_count >= MAX_SIGNS_TOTAL:
+ 							break
+@@ -196,7 +195,7 @@ static func build_world(world: Node3D, ground: Callable) -> Node3D:
+ 								var a_xz := node.position + out_dir * (setback + TURN_ARROW_BACK_M) + right_v * lane_off
+ 								var a_yaw := atan2(-in_dir.x, -in_dir.z)
+ 								var a_scale := Vector3(minf(2.2, edge.lane_width * 0.65), 1.0, 3.6)
+-								var marking: Transform3D = _marking_transform(edge.centerline, a_xz, a_yaw, a_scale, preview_downtown)
++								var marking: Transform3D = _marking_transform(edge.centerline, a_xz, a_yaw, a_scale)
+ 								_append_bucket(decal_buckets, "turn_arrow", marking)
+ 								decal_count += 1
+ 
+@@ -205,7 +204,7 @@ static func build_world(world: Node3D, ground: Callable) -> Node3D:
+ 								var cw_xz := node.position + out_dir * maxf(2.0, setback - 1.1)
+ 								var cw_yaw := atan2(-in_dir.x, -in_dir.z)
+ 								var cw_scale := Vector3(edge.total_width - 0.8, 1.0, 2.35)
+-								var marking: Transform3D = _marking_transform(edge.centerline, cw_xz, cw_yaw, cw_scale, preview_downtown)
++								var marking: Transform3D = _marking_transform(edge.centerline, cw_xz, cw_yaw, cw_scale)
+ 								_append_bucket(decal_buckets, "crosswalk_bars", marking)
+ 								decal_count += 1
+ 
+@@ -604,11 +603,8 @@ static func _chunk_service_candidates(district_id: String) -> Array[Vector3]:
+ 			return []
+ 
+ 
+-static func _marking_transform(centerline: PackedVector3Array, at: Vector3, yaw: float, dimensions: Vector3, preview_downtown: bool) -> Transform3D:
++static func _marking_transform(centerline: PackedVector3Array, at: Vector3, yaw: float, dimensions: Vector3) -> Transform3D:
+ 	var rotation := Basis(Vector3.UP, yaw)
+-	if not preview_downtown:
+-		at.y = _nearest_centerline_y(centerline, at) + DECAL_Y_BIAS
+-		return Transform3D(rotation.scaled(dimensions), at)
+ 	var basis: Basis = rotation * Basis.from_scale(dimensions)
+ 	var half_length: Vector3 = basis.z * 0.5
+ 	var start_y: float = _nearest_centerline_y(centerline, at - half_length)
+@@ -616,7 +612,12 @@ static func _marking_transform(centerline: PackedVector3Array, at: Vector3, yaw:
+ 	# Preserve the footprint in XZ and put both ends of the unit plane above the road.
+ 	basis.z.y = end_y - start_y
+ 	basis.y = basis.z.cross(basis.x).normalized()
+-	at.y = (start_y + end_y) * 0.5 + DECAL_Y_BIAS
++	var ends_mid: float = (start_y + end_y) * 0.5
++	var road_mid: float = _nearest_centerline_y(centerline, at)
++	# Shift a mark on a mild crest or dip without changing its grade.
++	var mid_gap: float = ends_mid + DECAL_Y_BIAS - road_mid
++	var correction: float = clampf(mid_gap, 0.012, 0.038) - mid_gap
++	at.y = ends_mid + clampf(DECAL_Y_BIAS + correction, 0.012, 0.038)
+ 	return Transform3D(basis, at)
+ 
+ 
