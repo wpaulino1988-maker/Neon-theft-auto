@@ -312,6 +312,7 @@ func _audit_gate1_ai_traffic_brakes_and_close_dive(p_ctrl: PlayerController) -> 
 
 	var agent := TrafficAgentScript.new() as TrafficAgent3D
 	agent.model_id = "bmw_e34"
+	agent.position = Vector3(-24.0, 0.1, 40.0) # not on the sedan at the middle: that threw it at the pedestrian
 	add_child(agent)
 	var lane := PackedVector3Array([Vector3(-24.0, 0.1, 40.0), Vector3(-24.0, 0.1, 80.0)])
 	agent.reset_for_lane(lane, false, 15.0, 1, Vector3(-24.0, 0.1, 40.0))

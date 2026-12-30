@@ -244,6 +244,8 @@ func _create_cruiser(model_id: String) -> PoliceCruiserAgent:
 	var cruiser := PoliceCruiserAgent.new()
 	cruiser.model_id = model_id
 	cruiser._pooled = true
+	# Not at the world's middle: moved from there to its road it threw whatever stood there.
+	cruiser.position = NodePool.PARK_POS
 	if cruiser.officer_requested.connect(_on_cruiser_officer_requested) != OK:
 		push_warning("PoliceModule: failed to connect officer_requested")
 	if cruiser.pool_return_requested.connect(_on_cruiser_return_requested) != OK:
