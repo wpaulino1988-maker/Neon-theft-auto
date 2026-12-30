@@ -140,6 +140,8 @@ func _create_node() -> Node:
 	if not (raw is Node):
 		return null
 	var n: Node = raw as Node
+	if n is Node3D:
+		(n as Node3D).position = PARK_POS # built at 0, 0, 0 its body could throw what stands there
 	_parent.add_child(n)
 	_cache_colliders(n)
 	return n
