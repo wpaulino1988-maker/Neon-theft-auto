@@ -39,6 +39,7 @@ func _ready() -> void:
 	GameSession.set_active_pawn(_player)
 	GameSession.crime_committed.connect(func(_t: StringName, _p: Vector3, _s: int) -> void: _crimes += 1)
 	await _steps(5)
+	await _audit_combat(cam)
 	await _audit_delivery()
 	GameSession.paused = false
 	GameSession.started = was[0]
@@ -47,6 +48,39 @@ func _ready() -> void:
 	SettingsManager.module_flight_suit = was[3]
 	print("PASS loose_ends_audit: %d checks" % _checks if _failures == 0 else "FAIL loose_ends_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
+
+
+func _audit_combat(cam: Camera3D) -> void:
+	var combat := CombatModule.new()
+	add_child(combat)
+	await _steps(5) # past the shader warm-up
+	var rocket := {"id": "test_rocket", "blast_radius": 9.0, "damage": 155.0}
+	combat._spawn_ordnance_projectile(rocket, cam, _player)
+	var flying := combat._projectiles[0]["node"] as Node3D
+	await _steps(5)
+	GameSession.paused = true
+	await get_tree().process_frame
+	var at := flying.global_position
+	_crimes = 0
+	await _steps(240)
+	_check(combat._projectiles.size() == 1 and flying.global_position.distance_to(at) < 0.01, "a rocket flew on behind the open menu")
+	_check(_crimes == 0, "a rocket went off behind the open menu")
+	GameSession.paused = false
+	if combat._projectiles.is_empty():
+		combat._spawn_ordnance_projectile(rocket, cam, _player)
+	combat.deserialize_state({})
+	_crimes = 0
+	await _steps(240)
+	_check(_crimes == 0 and combat.get_pool_stats()["active"] == 0, "a rocket from the old game went off in the loaded one")
+
+	combat._muzzle_flash.visible = true # as a shot leaves it, the moment before the player is gone
+	combat._flash_timer = 0.055
+	_player.flight_override = true # like a seat: the module does nothing more for the shooter
+	await _steps(30)
+	_check(not combat._muzzle_flash.visible, "the muzzle flash burns on after the shooter got in or took off")
+	_player.flight_override = false
+	GameSession.modules.erase("combat")
+	combat.queue_free()
 
 
 ## Walks up to the pickup from every side of a tick. It starts the delivery and no more.

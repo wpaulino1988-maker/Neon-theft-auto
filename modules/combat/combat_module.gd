@@ -403,7 +403,12 @@ func _reset_aim() -> void:
 func _process(delta: float) -> void:
 	if _warmup_frames > 0 and GameSession.started:
 		_step_shader_warmup()
-	_step_projectiles(delta)
+	if not GameSession.paused:
+		_step_projectiles(delta)
+	if _flash_timer > 0.0: # also for a shooter who gets into a car: nothing below runs there
+		_flash_timer -= delta
+		if _flash_timer <= 0.0 and _muzzle_flash != null and is_instance_valid(_muzzle_flash):
+			_muzzle_flash.visible = false
 	var fire_held := Input.is_action_pressed("fire")
 	if not enabled:
 		_fire_needs_release = fire_held
@@ -431,10 +436,6 @@ func _process(delta: float) -> void:
 		_orient_mount_for_aim()
 
 	_fire_cd = maxf(0.0, _fire_cd - delta)
-	if _flash_timer > 0.0:
-		_flash_timer -= delta
-		if _flash_timer <= 0.0 and _muzzle_flash != null and is_instance_valid(_muzzle_flash):
-			_muzzle_flash.visible = false
 
 	var w := get_current_weapon()
 	if _reload_timer > 0.0:
@@ -698,6 +699,9 @@ func serialize_state() -> Dictionary:
 func deserialize_state(data: Variant) -> void:
 	if not (data is Dictionary):
 		return
+	for shot in _projectiles: # they belong to the game on screen, not to the one being loaded
+		_release_projectile(shot)
+	_projectiles.clear()
 	var d: Dictionary = data as Dictionary
 	var ow: Variant = d.get("owned_weapons", ["fists"])
 	if ow is Array and not (ow as Array).is_empty():
