@@ -93,6 +93,11 @@ func _rebuild_teleports() -> void:
 			if GameSession.active_pawn != null and not EdgeModule.blocks_travel():
 				var safe_pos: Vector3 = WorldRegistry.find_safe_ground_point(Vector2(raw_pos.x, raw_pos.z))
 				GameSession.active_pawn.global_position = safe_pos
+				if GameSession.active_pawn is RigidBody3D: # as the map's travel does
+					(GameSession.active_pawn as RigidBody3D).linear_velocity = Vector3.ZERO
+					(GameSession.active_pawn as RigidBody3D).angular_velocity = Vector3.ZERO
+				if GameSession.active_pawn.has_method("sync_physics_origin"):
+					GameSession.active_pawn.call("sync_physics_origin")
 				toggle(false)
 		)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT

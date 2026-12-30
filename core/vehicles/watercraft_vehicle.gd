@@ -55,6 +55,8 @@ var _pause_held := false
 var _pause_mode := RigidBody3D.FREEZE_MODE_STATIC
 var _pause_linear := Vector3.ZERO
 var _pause_angular := Vector3.ZERO
+var _pause_at := Transform3D.IDENTITY # where a boat moved during a pause goes on
+var _pause_moved := false
 var falling := false # off the edge of the world
 var _dock_offer: Dictionary = {}
 var _dock_plan: Dictionary = {}
@@ -365,6 +367,7 @@ func _hold_paused() -> void:
 	_pause_linear = linear_velocity
 	_pause_angular = angular_velocity
 	_pause_held = true
+	_pause_moved = false
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true
 	linear_velocity = Vector3.ZERO
@@ -376,6 +379,8 @@ func _release_paused() -> void:
 	_pause_held = false
 	freeze_mode = _pause_mode
 	freeze = false
+	if _pause_moved:
+		global_transform = _pause_at # a held body only moves with the next physics step, too late here
 	linear_velocity = _pause_linear
 	angular_velocity = _pause_angular
 	sleeping = false
@@ -384,6 +389,8 @@ func _release_paused() -> void:
 func sync_physics_origin() -> void:
 	_pause_linear = linear_velocity
 	_pause_angular = angular_velocity
+	_pause_at = global_transform
+	_pause_moved = _pause_held
 	_prev_hspeed = Vector2(linear_velocity.x, linear_velocity.z).length()
 
 func _draft_m() -> float:

@@ -81,8 +81,10 @@ func _ready() -> void:
 	other.queue_free()
 	await _steps(2)
 
-	# What the world map and the race menu do while the game stands still.
+	# What the world map and the race menu do while the game stands still, at the moment a key or a
+	# button does it: between two frames, not in a physics step.
 	await _drive_and_pause(30.0)
+	await get_tree().process_frame
 	var spot := Vector3(300.0, 0.6, 300.0)
 	car.global_position = spot
 	car.linear_velocity = Vector3.ZERO
@@ -90,7 +92,7 @@ func _ready() -> void:
 	car.sync_physics_origin()
 	GameSession.paused = false
 	await _steps(30)
-	_check(car.global_position.distance_to(spot) < 1.0, "a car moved during a pause ran on %.1f m" % car.global_position.distance_to(spot))
+	_check(car.global_position.distance_to(spot) < 1.0, "a car moved during a pause stands %.1f m from there" % car.global_position.distance_to(spot))
 	car.queue_free()
 
 	var bike := VehicleSpawner.spawn(self, "bike", Vector3(-100.0, 0.6, 0.0), 0.0) as BikeVehicle
@@ -106,6 +108,16 @@ func _ready() -> void:
 	GameSession.paused = false
 	await _steps(2)
 	_check(absf(_seen.length() - 15.0) < 1.5, "a paused bike went on at %.1f m/s instead of 15" % _seen.length())
+	await _drive_and_pause(15.0)
+	await get_tree().process_frame
+	spot = Vector3(-100.0, 0.6, 300.0)
+	bike.global_position = spot
+	bike.linear_velocity = Vector3.ZERO
+	bike.angular_velocity = Vector3.ZERO
+	bike.sync_physics_origin()
+	GameSession.paused = false
+	await _steps(30)
+	_check(bike.global_position.distance_to(spot) < 1.0, "a bike moved during a pause stands %.1f m from there" % bike.global_position.distance_to(spot))
 	bike.queue_free()
 
 	var boat := VehicleSpawner.spawn(self, "speedboat", Vector3(-300.0, 0.6, 0.0), 0.0) as WatercraftVehicle
@@ -114,6 +126,7 @@ func _ready() -> void:
 	_body = boat
 	await _steps(10)
 	await _drive_and_pause(20.0)
+	await get_tree().process_frame
 	spot = Vector3(-300.0, 0.6, 300.0)
 	boat.global_position = spot
 	boat.linear_velocity = Vector3.ZERO
@@ -122,7 +135,7 @@ func _ready() -> void:
 		boat.call("sync_physics_origin")
 	GameSession.paused = false
 	await _steps(30)
-	_check(boat.global_position.distance_to(spot) < 1.0, "a boat moved during a pause ran on %.1f m" % boat.global_position.distance_to(spot))
+	_check(boat.global_position.distance_to(spot) < 1.0, "a boat moved during a pause stands %.1f m from there" % boat.global_position.distance_to(spot))
 	boat.queue_free()
 	await _steps(2)
 

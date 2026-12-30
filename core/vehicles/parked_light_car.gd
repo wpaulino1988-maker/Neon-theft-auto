@@ -75,6 +75,8 @@ static func release_paused(car: RigidBody3D) -> bool:
 		return false
 	car.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC if int(st.get("freeze_mode", 0)) == RigidBody3D.FREEZE_MODE_KINEMATIC else RigidBody3D.FREEZE_MODE_STATIC
 	car.freeze = false
+	if st.has("at"):
+		car.global_transform = st["at"] as Transform3D
 	car.linear_velocity = st.get("lin", Vector3.ZERO) as Vector3
 	car.angular_velocity = st.get("ang", Vector3.ZERO) as Vector3
 	car.sleeping = false
@@ -82,13 +84,15 @@ static func release_paused(car: RigidBody3D) -> bool:
 
 
 ## Put somewhere else during a pause (map travel, the race grid): it goes on with the speed it was
-## given there, not with the one it was paused at.
+## given there, not with the one it was paused at. The place is kept too: the physics server only moves a
+## held car with its next step, and by then the hold is over and puts it back where it was.
 static func take_new_speed(car: RigidBody3D) -> void:
 	if not car.has_meta(META_PAUSE_STATE):
 		return
 	var st: Dictionary = car.get_meta(META_PAUSE_STATE) as Dictionary
 	st["lin"] = car.linear_velocity
 	st["ang"] = car.angular_velocity
+	st["at"] = car.global_transform
 
 
 static func _set_wheels(car: CarVehicle, on: bool) -> void:
