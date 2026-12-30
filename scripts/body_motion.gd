@@ -28,7 +28,11 @@ static func data() -> Dictionary:
 	if _data.is_empty():
 		var text := FileAccess.get_file_as_string(FILE)
 		var parsed: Variant = JSON.parse_string(text) if text != "" else null
-		_data = parsed if parsed is Dictionary else {"clips": {}, "segments": [], "fps": 20.0, "rest": {}}
+		var d: Dictionary = parsed if parsed is Dictionary else {"clips": {}, "segments": [], "fps": 20.0, "rest": {}}
+		for c: Dictionary in (d["clips"] as Dictionary).values(): # as bytes: text takes five times the memory
+			for part: String in ["turns", "hips"]:
+				c[part] = Marshalls.base64_to_raw(String(c.get(part, "")))
+		_data = d
 	return _data
 
 
@@ -49,7 +53,7 @@ static func length(clip: StringName) -> float:
 static func clip_hip(clip: StringName) -> float:
 	var c: Dictionary = (data()["clips"] as Dictionary).get(String(clip), {})
 	if not c.has("hip_mean"):
-		var raw := Marshalls.base64_to_raw(String(c.get("hips", "")))
+		var raw: PackedByteArray = c.get("hips", PackedByteArray())
 		var sum := 0.0
 		for i in raw.size() / 6:
 			sum += raw.decode_s16(i * 6 + 2) / 4095.0
@@ -98,8 +102,8 @@ static func _clip_edge(clip: StringName, key: int) -> Vector3:
 		return Vector3.ZERO
 	var tag := "edge%d" % key
 	if not c.has(tag):
-		var hips := Marshalls.base64_to_raw(String(c["hips"]))
-		var turns := Marshalls.base64_to_raw(String(c["turns"]))
+		var hips: PackedByteArray = c["hips"]
+		var turns: PackedByteArray = c["turns"]
 		var o: int = key * (data()["segments"] as Array).size() * 8
 		var f := Quaternion(turns.decode_s16(o), turns.decode_s16(o + 2), turns.decode_s16(o + 4), turns.decode_s16(o + 6)).normalized() * Vector3.BACK
 		c[tag] = Vector3(hips.decode_s16(key * 6) / 4095.0, hips.decode_s16(key * 6 + 4) / 4095.0, atan2(f.x, f.z))
@@ -418,8 +422,8 @@ static func _make(rig: Dictionary, clip: StringName) -> void:
 	var segs: Array = data()["segments"]
 	var fps := float(data()["fps"])
 	var keys := int(src["keys"])
-	var turns := Marshalls.base64_to_raw(String(src["turns"]))
-	var hips := Marshalls.base64_to_raw(String(src["hips"]))
+	var turns: PackedByteArray = src["turns"]
+	var hips: PackedByteArray = src["hips"]
 	var sk: Skeleton3D = rig["sk"]
 	var bones: PackedInt32Array = rig["bones"]
 	var fits: Array[Quaternion] = rig["fits"]
