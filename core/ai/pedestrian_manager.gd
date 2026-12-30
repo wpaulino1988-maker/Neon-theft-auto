@@ -474,11 +474,13 @@ func local_target(ped: PedestrianAgent) -> Vector3:
 	if id == &"":
 		return Vector3.INF
 	var rec := LocalSchedules.record(id)
-	if rec.is_empty():
+	if rec.is_empty() or rec["walked"]:
 		return Vector3.INF
 	var goal := LocalSchedules.next_endpoint(id, GameSession.time_hours)
+	# There already: on with an ordinary day. Turning round at each end paced him over the same 2 m.
 	if ped.global_position.distance_to(goal) < 2.5:
-		goal = rec["home"] if goal == rec["end"] else rec["end"]
+		LocalSchedules.records[id]["walked"] = true
+		return Vector3.INF
 	return goal if _local_leg(ped.global_position, goal) else Vector3.INF
 
 func _on_ped_release(n: Node) -> void:

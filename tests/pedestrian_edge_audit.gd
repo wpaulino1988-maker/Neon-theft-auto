@@ -10,7 +10,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 17
+const EXPECTED_CHECKS := 18
 
 var _failures := 0
 var _checks := 0
@@ -434,6 +434,7 @@ func _world_part() -> void:
 	await _check_downtown_sidestep(graph)
 	await _off_the_road_edge(graph)
 	await _leave_the_wall(graph)
+	await _local_goes_on(graph)
 
 	# Fleeing on a Harbor quay: never into the water.
 	var staff := get_tree().get_first_node_in_group(&"staff_manager") as StaffManager
@@ -570,4 +571,30 @@ func _leave_the_wall(graph: RoadGraph) -> void:
 	_check(clear_before and along, "a walker touching a wall can set off along it (without the wall %s, with it %s)" % [clear_before, along])
 	_check(not walker._clear_patrol_path(start + inland * 4.0), "but not through it")
 	wall.free()
+	_clear()
+
+
+## A recurring local walks his short leg, then gets on with an ordinary day: no pacing on the spot.
+func _local_goes_on(graph: RoadGraph) -> void:
+	const Locals := preload("res://core/ai/city_local_schedules.gd")
+	var site := _find_sidestep_kerb(graph)
+	if site.is_empty():
+		_check(false, "a clear Downtown kerb site for the local")
+		return
+	var home := site[0] + Vector3.UP * 0.03
+	var goal := home + site[1] * 6.0
+	if not _mgr._local_leg(home, goal):
+		goal = home - site[1] * 6.0
+	var walker := _ped(home, 53)
+	var claim := Locals.claim(&"walker", "edge_audit", walker, home, goal, GameSession.time_hours, &"commuter")
+	walker._pick_next_target()
+	var st := {"turns": 0, "way": Vector3.ZERO}
+	await _run(20.0, func() -> void:
+		var v := Vector3(walker.velocity.x, 0.0, walker.velocity.z)
+		if v.length() > 0.8:
+			if v.normalized().dot(st["way"]) < -0.7:
+				st["turns"] = int(st["turns"]) + 1
+			st["way"] = v.normalized())
+	_check(not claim.is_empty() and _mgr._local_leg(home, goal) and int(st["turns"]) <= 5, "a recurring local does not pace up and down (%d about-turns in 20 s)" % st["turns"])
+	Locals.release(walker, walker.global_position, GameSession.time_hours)
 	_clear()

@@ -72,6 +72,7 @@ static func claim(kind: StringName, key: String, owner: Object, home: Vector3,
 			"stamp": sync(hour), "position": home}
 	var rec: Dictionary = records[id]
 	rec["stamp"] = sync(hour)
+	rec["walked"] = false # his leg, this time round
 	records[id] = rec
 	owners[oid] = id
 	active[id] = oid
