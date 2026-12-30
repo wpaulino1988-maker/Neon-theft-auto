@@ -222,6 +222,11 @@ func _write_json_atomic(final_path: String, payload: Dictionary) -> bool:
 	if not _is_usable(JSON.parse_string(text)):
 		push_warning("SaveSystem: %s not saved, the game holds a value that can't be loaded back" % final_path)
 		return false
+	return replace_file(final_path, text)
+
+## Writes the text beside the file and moves it over the file only once all of it is on the disk.
+## PlayerEconomy keeps its profile the same way.
+static func replace_file(final_path: String, text: String) -> bool:
 	var tmp_path: String = final_path + ".tmp"
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
@@ -252,7 +257,7 @@ func _finish_interrupted_save(final_path: String) -> void:
 	if DirAccess.rename_absolute(tmp_path, final_path) != OK:
 		push_warning("SaveSystem: could not finish the interrupted save of %s" % final_path)
 
-func _remove_leftover(final_path: String) -> void:
+static func _remove_leftover(final_path: String) -> void:
 	if FileAccess.file_exists(final_path + ".tmp") and DirAccess.remove_absolute(final_path + ".tmp") != OK:
 		push_warning("SaveSystem: failed to remove %s.tmp" % final_path)
 

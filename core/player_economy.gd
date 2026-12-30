@@ -86,8 +86,7 @@ func _flush_save() -> void:
 func _may_write() -> bool:
 	return save_path != SAVE_PATH or DisplayServer.get_name() != "headless"
 
-## Writes a temp file and renames it over the profile, so a crash half way never leaves a
-## cut-off profile (same as SaveSystem.save_slot).
+## A crash half way or a full disk leaves the old profile whole (SaveSystem.replace_file).
 func save_profile() -> void:
 	if not _may_write() or _profile_locked:
 		return
@@ -99,21 +98,8 @@ func save_profile() -> void:
 		"completed_jobs": completed_jobs,
 		"owned_upgrades": owned_upgrades,
 	}
-	var tmp_path: String = save_path + ".tmp"
-	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
-	if f == null:
-		push_warning("PlayerEconomy: failed to open %s for writing" % tmp_path)
-		return
-	var stored: bool = f.store_string(JSON.stringify(payload, "\t"))
-	f.flush()
-	stored = stored and f.get_error() == OK
-	f.close()
-	if not stored:
-		push_warning("PlayerEconomy: failed to write %s; the old profile is kept" % tmp_path)
-		return
-	var err: Error = DirAccess.rename_absolute(tmp_path, save_path)
-	if err != OK:
-		push_warning("PlayerEconomy: failed to replace %s (err %d)" % [save_path, err])
+	if not SaveSystem.replace_file(save_path, JSON.stringify(payload, "\t")):
+		push_warning("PlayerEconomy: failed to write %s; the old profile is kept" % save_path)
 
 func load_profile() -> void:
 	completed_jobs = 0
