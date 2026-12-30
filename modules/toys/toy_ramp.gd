@@ -10,11 +10,13 @@ const WIDE := 7.0
 const HIGH := 2.5 # the lip, above the water
 const SUNK := 0.55 # how far the foot is under it: a hull slides on, it doesn't hit
 const MIN_JUMP := 4.0
+const MOVED_M := 10.0 # further in one tick than any boat goes: put somewhere else, by the map
 const SEEN_M := 420.0
 
 var _boat: WatercraftVehicle = null
 var _from := Vector3.INF
 var _air_t := 0.0
+var _at := Vector3.ZERO # last tick
 var _look := 0.0
 
 
@@ -74,6 +76,8 @@ static func _box(root: Node3D, size: Vector3, at: Vector3, mat: Material, turn :
 
 
 func _physics_process(delta: float) -> void:
+	if GameSession.paused:
+		return
 	if _boat == null:
 		_look -= delta
 		if _look > 0.0:
@@ -88,10 +92,15 @@ func _physics_process(delta: float) -> void:
 			_from = global_transform * Vector3(at.x, HIGH, LONG)
 			MapToys.hear(pawn, "hull_bump", -4.0)
 			_air_t = 0.0
+			_at = pawn.global_position
 		return
 	if not is_instance_valid(_boat) or _boat != GameSession.active_pawn:
 		_boat = null
 		return
+	if _boat.global_position.distance_to(_at) > MOVED_M:
+		_boat = null
+		return
+	_at = _boat.global_position
 	_air_t += delta
 	var here := to_local(_boat.global_position)
 	var wet := _boat.global_position.y - WorldRegistry.get_water_level_at(_boat.global_position - Vector3.UP) < 0.75

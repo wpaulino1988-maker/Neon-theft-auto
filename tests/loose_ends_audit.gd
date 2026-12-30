@@ -42,6 +42,7 @@ func _ready() -> void:
 	await _audit_combat(cam)
 	await _audit_flight()
 	await _audit_delivery()
+	await _audit_long_jump()
 	GameSession.paused = false
 	GameSession.started = was[0]
 	GameSession.cash = was[1]
@@ -136,4 +137,46 @@ func _audit_delivery() -> void:
 	_check(paid_at_pickup == 0, "%d of %d deliveries were paid at the pickup" % [paid_at_pickup, APPROACHES])
 	_player.set_physics_process(true)
 	jobs.queue_free()
+	await _steps(2)
+
+
+func _audit_long_jump() -> void:
+	var sea := WaterVolume3D.new()
+	sea.volume_size = Vector3(600.0, 20.0, 600.0)
+	add_child(sea)
+	var ramp := ToyRamp.new()
+	add_child(ramp)
+	var jumps: Array[float] = []
+	ramp.jumped.connect(func(m: float) -> void: jumps.append(m))
+	var boat := VehicleSpawner.spawn(self, "speedboat", Vector3(0.0, 40.0, 60.0), 0.0) as WatercraftVehicle
+	boat.set_physics_process(false)
+	boat.freeze = true
+	GameSession.set_active_pawn(boat)
+	# Over the lip, then the map: the boat lands at a dock 180 m away.
+	ramp._boat = boat
+	ramp._from = Vector3(0.0, ToyRamp.HIGH, ToyRamp.LONG)
+	ramp._air_t = 0.0
+	boat.global_position = Vector3(0.0, 5.0, ToyRamp.LONG + 4.0)
+	ramp.set("_at", boat.global_position)
+	await _steps(3)
+	boat.global_position = Vector3(0.0, -0.2, ToyRamp.LONG + 184.0)
+	await _steps(20)
+	_check(jumps.is_empty(), "a trip on the map counts as a jump of %s m" % [jumps])
+	# A real jump, with the menu opened in the middle of it, still counts.
+	jumps.clear()
+	boat.global_position = Vector3(0.0, 5.0, ToyRamp.LONG + 4.0)
+	ramp._boat = boat
+	ramp._air_t = 0.0
+	ramp.set("_at", boat.global_position)
+	GameSession.paused = true
+	await _steps(800)
+	GameSession.paused = false
+	for i in 40:
+		boat.global_position += Vector3(0.0, -0.13, 0.5)
+		await get_tree().physics_frame
+	_check(jumps.size() == 1 and absf(jumps[0] - 20.5) < 1.0, "a jump of 20 m with the menu opened in the air counts as %s" % [jumps])
+	GameSession.set_active_pawn(_player)
+	boat.queue_free()
+	ramp.queue_free()
+	sea.queue_free()
 	await _steps(2)
