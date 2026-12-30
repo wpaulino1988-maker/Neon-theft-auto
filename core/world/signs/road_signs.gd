@@ -47,7 +47,7 @@ const BOARDS := [
 	[Billboards.Kind.OLD, -719.6, 218.6, -0.138, 7, 3], # coastal_ring_highway
 	[Billboards.Kind.OLD, 592.6, -450.3, -1.111, 1, 6], # spur_twin_falls
 	[Billboards.Kind.OLD, -34.1, -732.4, 1.463, 6, 7], # coastal_ring_highway
-	[Billboards.Kind.OLD, -400.5, 376.5, -1.729, 7, 1], # south_haul_west
+	[Billboards.Kind.OLD, -400.5, 376.5, -0.613, 7, 1], # south_haul_west, inside the bend to the bridge
 	[Billboards.Kind.PAPER, 17.0, 163.9, -0.145, 0, 1], # central_ns_boulevard
 	[Billboards.Kind.PAPER, 169.9, 595.8, -2.154, 2, 0], # harbor_bayfront_rd
 	[Billboards.Kind.PAPER, 704.3, 347.6, -0.87, 1, 3], # coastal_ring_highway
