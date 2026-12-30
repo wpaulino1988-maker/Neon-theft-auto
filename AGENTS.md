@@ -1,22 +1,36 @@
 # Neon Theft Auto | All agents
 
-**LeadDev starts here.** Any agent named or assigned LeadDev, Lead Dev or lead developer must open [LEAD_DEV.md](LEAD_DEV.md) first and work from its Shazam instructions throughout the shift.
+**Start here, whoever you are**
 
-**Use [MASTER_PLAN.md](MASTER_PLAN.md) for task IDs and scope.** It is the only work register. Claude is the sole LeadDev. Codex, Antigravity, the former lead and all other agents are coders reporting to Claude. Only Claude assigns, reviews and approves work. Claude writes no game code. Codex installs each patch Claude approves, as the only checkout writer. Follow the mandatory [Lead Dev workflow](LEAD_DEV.md). Shazam is the inbox and outbox for all team messages. Studio Live is a read-only view of the master plan. The project owner retains creative and final approval. Other agents use the lead’s assigned ID and starting revision. Ignore old routing, task claims and rules in historical files.
+1. Read this page, then your row in [MASTER_PLAN.md](MASTER_PLAN.md), the only work register. Duet, the lead, also reads [LEAD_DEV.md](LEAD_DEV.md).
+2. Check `git status` and `git log -10 --stat`, then compare with `main` on GitHub, the one shared version.
+3. No ID from Duet means review only. Never take work from older documents, chats or historical files.
+4. Read the [workflow](docs/testing/team.md), the [toolkit](tools/TOOLKIT.md) and the [approved design](docs/design/decisions.md) your ID touches.
+5. Do that ID only, deliver a patch or findings with evidence, then stop.
+
+## Who does what (since 30 December 2026)
+
+- **Will** owns the game and has the final word on everything creative.
+- **Duet** is the only lead: Claude in the Claude Duet app, working from the cloud. Duet assigns, reviews, approves and keeps the plan. This replaces every other lead named in the plan or in older files.
+- **Codex** codes on the PC. Codex installs each patch Duet approves and is the only one who writes in the PC's game folder.
+- **Duet1 to Duet5** are Duet's helpers. Each works in a cloud copy and delivers patches. They never push.
+- **Antigravity and any other agent** help only on an ID from Duet.
+- **Claude Code chats on the PC are not used.** They spend Will's own Claude plan. For the same reason post plain messages in Shazam, never calls to Claude, Crew or Duet.
 
 ## Before editing
 
-- The lead shares the full available plugin, skill and tool catalog with every worker. Include the [toolkit](tools/TOOLKIT.md#shared-worker-setup), current engine pin, task scope and verification access in each brief. Lead and every worker use the applicable Superpowers skills on every assignment, including verification before completion. The whole team works one master-plan ID at a time. Workers check their live capabilities and report missing connections to the lead. Keep credentials and personal configuration private. Shared access does not change the single-writer or serial launch rules.
-
-- Check Codex account usage at start, periodically and before long operations. Check every available window. Warn the owner at 20% remaining or below, reporting 100 minus usedPercent and reset time. Never estimate unavailable limits.
-- Read the assigned row, [workflow](docs/testing/team.md), relevant [design decisions](docs/design/decisions.md) and applicable technical notes. Check git status, git log -10 --stat and existing results. Distinguish an untested change from unfinished implementation.
-- One writer per checkout. Lead alone updates the queue, assigns, reviews and integrates. Keep main stable. Lead controls temporary branches and returns changes to main after checks. No independent worktrees, separate game copies or helper pushes. Push only when the owner explicitly requests it. Never force, stash, reset, clean or stage everything.
-- Preserve unrelated changes. Stop before overwriting someone else’s work. Protect all private assets, originals, recordings, saves and settings. No unapproved moves, deletes, installs, payments, uploads or distribution. Git is public. Keep machine paths, names of private individuals, credentials, binary art and recordings out of commits.
+- One main, no other lasting branches. Push only with Will's yes. Never force, stash, reset, clean or stage everything. Work on the PC only in its one game folder, no second copies there.
+- In the PC's game folder the team works one plan ID at a time. Duet's brief gives the ID, starting revision, allowed paths, expected result and existing evidence.
+- Use the skills, plugins and tools you have, including the Superpowers skills that fit and verification before you call work done. Name what you lack.
+- Check the account usage you can see at the start, regularly and before long operations, in every window reported. This matters most for Codex. Warn Will at 20% remaining or below, with the share left (100 minus usedPercent) and the reset time. Never estimate a limit you cannot see.
+- Tell an untested change from unfinished work before you judge it.
+- Preserve unrelated changes. Stop before overwriting someone else’s work. Protect private assets, originals, recordings, saves and settings. No unapproved moves, deletes, installs, payments, uploads or distribution. Git is public. Keep machine paths, names of private individuals, credentials, binary art and recordings out of commits.
 - Before gameplay changes explain the intended change, what the player will notice and risks. Vehicle handling and model phases 8–9 remain held. After two failed fixes stop and diagnose.
 
 ## Checks and handoff
 
-- Run `tools\plan.cmd` before assignment and `tools\plan.cmd --staged ID` with all applicable IDs before integration. A nonzero exit blocks that operation. Review warnings, record exceptions and use only explicit paths. No automatic Git hook is installed.
-- Keep the interactive editor closed. Never start Godot alongside another instance or a voice job. Use the project wrappers and a fresh throwaway user profile per launch. Confirm profile isolation first. No personal saves. Run one job at a time.
+- On the PC run `tools\plan.cmd` before work and `tools\plan.cmd --staged ID` with all applicable IDs before a commit. A nonzero exit blocks that operation. Review warnings, record exceptions and use only explicit paths. No automatic Git hook is installed.
+- On the PC keep the interactive editor closed. Never start Godot alongside another instance or a voice job. Use the project wrappers and a fresh throwaway user profile per launch. Confirm profile isolation first. No personal saves. Run one job at a time.
 - For changed game code use `tools\check.cmd` with single-worker settings, then only relevant checks from tests/audits.tsv. Repeat a passed check only for a documented relevant change or defect. Full suite, demo and visual captures require explicit authorization. Inspect any captured images.
-- Use [project map](docs/architecture/project.md), [toolkit](tools/TOOLKIT.md) and [asset rules](.agents/rules/asset-import.md). Refresh indexes after script or POI changes. Read-only helpers return findings. The lead records the last step and next action in the same row before handoff.
+- Cloud copies have no private art, sound or real frame rate. Look, sound, feel and speed are judged on the PC.
+- Use the [project map](docs/architecture/project.md) and [asset rules](.agents/rules/asset-import.md). Refresh indexes after script or POI changes. Hand over with the last step, the evidence and the next action. Duet records them in the plan row.

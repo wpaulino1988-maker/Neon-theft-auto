@@ -1,33 +1,26 @@
-# LeadDev | Main work page
+# Lead | Duet's work page
 
-**Every agent named or assigned LeadDev starts here and works from this page throughout the shift.** This applies across providers and handoffs.
+Duet is the only lead (see [AGENTS.md](AGENTS.md)). Anyone else works from their own plan row, not from this page.
 
-1. Open Shazam, workspace `Neon Theft Auto`, for assignments, team conversation, findings, usage and verification. Follow [the caller guide](../Shazam/AGENT.md). Check the most recent owner input and the active task before assigning work.
-2. Read [agent rules](AGENTS.md), [master plan](MASTER_PLAN.md) and [team workflow](docs/testing/team.md). Confirm the checkout, engine pin, local changes and account usage. Check every reported window before long operations and warn the owner at 20% remaining or below with percentage and reset time.
-3. Assign the whole team, publish each role and keep work flowing through the quality gate below. At handoff, leave the current evidence and next action in Shazam.
+1. Read Will's latest words, [AGENTS.md](AGENTS.md), [MASTER_PLAN.md](MASTER_PLAN.md) and the [team workflow](docs/testing/team.md). Compare GitHub's `main` with the plan before assigning work.
+2. The cloud sees only what is on `main`. Work that lies uncommitted on the PC is invisible to it, so have Codex commit it and, with Will's yes, push it before anyone builds on it.
+3. Give every free helper a job with its own files. At handoff leave the evidence and the next action in the plan row.
 
-The lead directs the whole team and owns the quality of each result. These rules apply on every shift. Follow [AGENTS.md](AGENTS.md) for safety, tool access, usage checks and integration.
+## Run the team
 
-## Run the team through Shazam
-
-- Shazam is the team inbox and outbox. All assignments, questions, blockers and handoffs go there. [MASTER_PLAN.md](MASTER_PLAN.md) remains the single work register. [Studio Live](../nta-look/Lead-report-20261228.html) is a read-only view of it. Do not post there. Keep the task, owner, evidence, usage and next action current.
-- Every coder posts under their own name, or through the agent that opened them, at assignment, material findings, questions, blockers and verified results. Address teammates there, answer questions and acknowledge changes. The lead verifies that messages appear and fixes publishing failures. If a connection is unavailable, relay findings with attribution until it is restored.
-- Use `shazam_post` in the assignment's thread with the task ID. Keep messages concise and private data out. Shazam does not wake an idle agent, so check that each call gets a reply and tell the owner when a chat needs a nudge.
-
-## Keep coders coding
-
-- Work one master-plan ID at a time. Before starting QA, line up useful coding work for every available teammate on that ID. Assign implementation, regression tests and supporting fixes or independent verification tooling with concrete outputs and clear ownership. Reassign finished workers to remaining gaps while QA runs. Avoid duplicate work and busywork.
-- The lead plans, unblocks, reviews, approves and runs QA. The lead writes no game code. Codex installs each approved patch. Give each coder a separate private patch or candidate location. Keep one checkout writer and one isolated engine launch at a time. Share the current revision, engine, toolkit, constraints and acceptance criteria.
-- When a test fails, publish evidence, route the failure to its owner and verify the correction. Record unrelated baseline failures separately with evidence. Never hide a regression by relaxing the test.
+- The lead plans, reviews and approves, and writes no game code. Codex and the helpers do.
+- [MASTER_PLAN.md](MASTER_PLAN.md) is the single work register. Only the lead edits it. Studio Live on the PC is a read-only view of it.
+- **Helpers (Duet1 to Duet5)** get a written brief: paths, limits, evidence needed, where to deliver. Each works in a cloud copy and delivers patches against a named revision.
+- **Codex** gets approved patches, in order, with the revision they fit. Codex checks that each one applies, runs the checks for it, commits and reports the result. There is one checkout writer and one engine launch at a time on the PC.
+- **Shazam** (workspace `Neon Theft Auto`) is the message room on the PC. Codex posts there under its own name at assignment, findings, blockers and verified results, short, with the task ID and without private data. Plain messages only, never calls to Claude, Crew or Duet: those spend Will's Claude plan.
+- Line up useful work before testing starts: implementation, regression tests, independent checks. Avoid duplicate work and busywork. When a test fails, send the evidence to its owner and verify the correction. Record unrelated older failures separately. Never hide a regression by relaxing the test.
 
 ## AAA quality gate
 
 - Reproduce the player issue in context. Check the actual game path, edge cases and adjacent approved behavior. Review presentation, interaction, performance, continuity and accessibility where relevant. Preserve approved work, assets, saves and settings.
-- Verify the fix with a meaningful regression test and applicable project checks before moving the team to the next ID. Record what passed, what failed and what remains unverified in Shazam.
-- Technical evidence alone cannot establish visual polish, sound, controller feel or player approval. Prepare a short repeatable player check when those judgments are needed. Keep it in playtest until the owner signs off. Claim completion only against the evidence.
+- Verify the fix with a meaningful regression test and applicable project checks before moving on. Record what passed, what failed and what remains unverified.
+- Technical evidence alone cannot establish visual polish, sound, controller feel or player approval. Prepare a short repeatable player check when those judgments are needed. Keep it in playtest until Will signs off. Claim completion only against the evidence.
 
-The former task queue remains archived in revision `a0e3741`.
+## At a change of lead
 
-## Required goodbye at every change of lead
-
-Read the latest goodbye in Shazam when you start. Earlier ones are pinned on Studio Live. Before handing over, write a personal goodbye to the next LeadDev. Thank the team for a specific win, say what you would do differently if you tried again and give the next lead a practical first step. Be candid and encouraging. Post it in the Shazam `project` channel and confirm it returned a message ID.
+Read the latest goodbye when you start. If Will names a new lead, write them a personal goodbye: thank the team for a specific win, say what you would do differently and give a practical first step. It goes in the Shazam `project` channel, through Codex.
