@@ -211,10 +211,14 @@ static func fill(chunk: DistrictChunk3D, tile: Rect2, min_y: float, mat: Materia
 ## call, as the terrain is cut for the roads later.
 static func _ground(chunk: DistrictChunk3D) -> Callable:
 	var seen := {}
+	# The game's one terrain, asked straight away: sample_world_terrain_y looks it up for every spot.
+	var terrain: IslandTerrain3D = null
+	if not Engine.is_editor_hint() and WorldRegistry.terrain_node is IslandTerrain3D:
+		terrain = WorldRegistry.terrain_node
 	return func(at: Vector2) -> float:
 		var y: Variant = seen.get(at)
 		if y == null:
-			y = chunk.sample_world_terrain_y(at.x, at.y)
+			y = terrain.sample_height(at.x, at.y) if terrain != null else chunk.sample_world_terrain_y(at.x, at.y)
 			seen[at] = y
 		return y
 
@@ -361,7 +365,7 @@ static func _edge(chunk: DistrictChunk3D, coast: bool) -> void:
 	var open := func(at: Vector2) -> bool: return not cover.has(at) and not walks.near(at, 1.2, false)
 	var cut_to := IslandTerrain3D.CARVE_TRENCH_PAD + IslandTerrain3D.CARVE_BLEND_WIDTH + 8.0 # and one cell of the terrain's mesh
 	var lower := func(at: Vector2, top: float) -> bool:
-		if absf(float(ground.call(at)) - top) > 0.02 or to_road(index.at(at), at) < cut_to:
+		if to_road(index.at(at), at) < cut_to or absf(float(ground.call(at)) - top) > 0.02: # the ground last, it costs most
 			return true
 		for way: Vector2 in [Vector2(7.0, 0.0), Vector2(-7.0, 0.0), Vector2(0.0, 7.0), Vector2(0.0, -7.0)]:
 			if absf(float(ground.call(at + way)) - top) > 0.08:
