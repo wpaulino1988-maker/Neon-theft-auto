@@ -25,6 +25,7 @@ const ART := {
 	"bubble": Rect2(0, 512, 512, 512), "bass": Rect2(512, 512, 512, 256), "plane": Rect2(1024, 512, 512, 256), "yard": Rect2(1536, 512, 512, 256),
 	"prices": Rect2(768, 256, 256, 256), "bag": Rect2(1024, 256, 256, 256), "bottle": Rect2(1280, 256, 256, 256),
 }
+const NO_UV: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF]
 const CAP_SAMPLE := "H"
 
 static var _fonts: Dictionary = {}
@@ -37,6 +38,7 @@ var _c := PackedColorArray()
 var _uv := PackedVector2Array()
 var _uv2 := PackedVector2Array()
 var _buzz := 0.0
+var same_behind := false ## the side seen from behind is the front once more, so nobody works it out twice
 
 
 func mesh() -> ArrayMesh:
@@ -114,15 +116,44 @@ func letters(text: String, face: String, cap: float, at: Vector2, z: float, dept
 	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var base := _baseline(face)
 	var mid := Vector3(box.get_center().x, base + _cap(face) * 0.5, 0.0)
+	# One letter is hundreds of corners, so this is _push with all that stays the same outside the loop.
+	var wear := _wear_patch()
+	var z_front := z + depth
+	var z_back := z + (0.012 if depth <= 0.0 else 0.0)
+	var from := _v.size()
+	var row := 0 # corners in a row with the same colour
+	var row_front := true
 	for i in range(0, idx.size(), 3):
 		var nz := n[idx[i]].z
 		if nz < -0.5: # nobody sees the back
 			continue
-		var is_front := nz > 0.5
+		if (nz > 0.5) != row_front:
+			_paint(row, front if row_front else side, glow if row_front else 0.0)
+			row_front = not row_front
+			row = 0
+		row += 3
 		for j in 3:
-			var p := v[idx[i + j]] - mid
-			_push(Vector3(p.x * k + at.x, p.y * k + at.y, z + (depth if p.z > 0.0 else (0.012 if depth <= 0.0 else 0.0))), n[idx[i + j]], front if is_front else side, glow if is_front else 0.0)
+			var c := idx[i + j]
+			var o := v[c] - mid
+			var p := Vector3(o.x * k + at.x, o.y * k + at.y, z_front if o.z > 0.0 else z_back)
+			_v.append(p)
+			_n.append(n[c])
+			_uv.append((wear.position + wear.size * Vector2(clampf(p.x / 15.0 + 0.5, 0.0, 1.0), clampf(0.5 - (p.y + p.z * 0.3) / 15.0, 0.0, 1.0))) / SHEET)
+	_paint(row, front if row_front else side, glow if row_front else 0.0)
+	var plain := PackedVector2Array()
+	plain.resize(_v.size() - from)
+	plain.fill(Vector2(_buzz, 0.0))
+	_uv2.append_array(plain)
 	return box.size.x * k
+
+
+## The next `count` corners take one colour.
+func _paint(count: int, color: Color, glow: float) -> void:
+	var lin := color.srgb_to_linear()
+	var row := PackedColorArray()
+	row.resize(count)
+	row.fill(Color(lin.r, lin.g, lin.b, glow))
+	_c.append_array(row)
 
 
 static func width_of(text: String, face: String, cap: float) -> float:
@@ -344,8 +375,15 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, color: Color, glow: fl
 			var u := uv[1]
 			uv[1] = uv[2]
 			uv[2] = u
-	for i in 3:
-		_push([a, b, c][i], n, color, glow, Vector2.INF if uv.is_empty() else uv[i])
+	if uv.is_empty():
+		uv = NO_UV
+	_push(a, n, color, glow, uv[0])
+	_push(b, n, color, glow, uv[1])
+	_push(c, n, color, glow, uv[2])
+
+
+static func _wear_patch() -> Rect2:
+	return (ART["plain"] as Rect2).grow(-6.0)
 
 
 func _push(p: Vector3, n: Vector3, color: Color, glow: float, uv := Vector2.INF) -> void:
@@ -354,7 +392,7 @@ func _push(p: Vector3, n: Vector3, color: Color, glow: float, uv := Vector2.INF)
 	var lin := color.srgb_to_linear()
 	_c.append(Color(lin.r, lin.g, lin.b, glow))
 	if uv == Vector2.INF: # the weathered patch, laid over the whole sign once
-		var r: Rect2 = (ART["plain"] as Rect2).grow(-6.0)
+		var r := _wear_patch()
 		uv = (r.position + r.size * Vector2(clampf(p.x / 15.0 + 0.5, 0.0, 1.0), clampf(0.5 - (p.y + p.z * 0.3) / 15.0, 0.0, 1.0))) / SHEET
 	_uv.append(uv)
 	_uv2.append(Vector2(_buzz, 0.0))

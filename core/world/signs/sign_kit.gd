@@ -90,8 +90,10 @@ static func mesh_for(id: String) -> ArrayMesh:
 		var b := SignBuilder.new()
 		_design(id, b)
 		if id.begins_with("road_") or id.begins_with("blade_"): # read from both directions
-			var back := SignBuilder.new()
-			_design(id, back, true)
+			var back := b
+			if not b.same_behind:
+				back = SignBuilder.new()
+				_design(id, back, true)
 			b.add_back(back)
 			if id.begins_with("road_"):
 				b.post(Vector2.ZERO, -1.4, ROAD_Y + 0.4, 0.16, POSTS.get(id, STEEL))
@@ -128,6 +130,7 @@ static func _neon(b: SignBuilder, size: Vector2, words: String, font: String, ca
 static func _roadside(b: SignBuilder, face: Color, lip: Color, pic: String, words: String, font: String, cap: float, ink: Color, lit: float, line_a: String, line_b: String, neon := Color.BLACK) -> void:
 	const W := 4.6
 	var y := ROAD_Y + 0.5
+	b.same_behind = true
 	b.cabinet(Vector2(W, 1.86), 0.28, face, lip, Vector2(0.0, y), 0.0, lit, 0.16)
 	var mid := 0.0
 	var room := W - 0.5
