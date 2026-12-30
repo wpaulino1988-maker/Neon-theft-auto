@@ -858,6 +858,8 @@ func _decide_motion(dt: float, near: bool) -> bool:
 				_pick_next_target()
 				# Nothing walkable nearby: idle a moment instead of searching every frame.
 				_retarget_wait = 1.5 if _target.distance_squared_to(global_position) < 4.0 else 0.0
+				if _retarget_wait > 0.0 and _walk_trip == null:
+					_back_to_kerb() # out in the road every way counts as crossing it, and he would stay there
 			return near
 		elif near:
 			_check_crosswalk_ahead(dt)

@@ -10,7 +10,7 @@ extends Node3D
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 16
+const EXPECTED_CHECKS := 17
 
 var _failures := 0
 var _checks := 0
@@ -432,6 +432,7 @@ func _world_part() -> void:
 	_check(back, "a walker knocked onto a Downtown road is back off the road within 10 s of getting up")
 
 	await _check_downtown_sidestep(graph)
+	await _off_the_road_edge(graph)
 	await _leave_the_wall(graph)
 
 	# Fleeing on a Harbor quay: never into the water.
@@ -523,6 +524,24 @@ func _check_downtown_sidestep(graph: RoadGraph) -> void:
 		"a Downtown walker makes room and stays on the sidewalk (moved %.2f m, start %s, road sample %s)" % [movement_m, start, watch["road_sample"]])
 	pawn.queue_free()
 	_clear()
+
+
+## Half a metre into the road with no goal left, every way counts as crossing it: he goes back to the kerb.
+func _off_the_road_edge(graph: RoadGraph) -> void:
+	var site := _find_sidestep_kerb(graph)
+	var at := site[0] if not site.is_empty() else Vector3.INF
+	for _i in 60:
+		if at.is_finite() and not WorldRegistry.is_point_on_road(at, -0.5):
+			at += site[1].cross(Vector3.UP) * 0.1
+	var stranded := at.is_finite() and WorldRegistry.is_point_on_road(at, -0.5)
+	var left := 0
+	for i in 3 if stranded else 0:
+		var walker := _ped(at + Vector3.UP * 0.05, 54 + i)
+		await _run(8.0)
+		if not WorldRegistry.is_point_on_road(walker.global_position, 0.0):
+			left += 1
+		_clear()
+	_check(left == 3, "a walker who ended up in the road without a goal gets off it within 8 s (%d of 3)" % left)
 
 
 ## A walker whose shoulder touches a wall can still choose a way along it, never through it.
