@@ -168,3 +168,7 @@ r8_glare_smoke_audit	area	cars graphics	R8 rear glass, plate, lights and vehicle
 save_recovery_audit	always	*	A save survives a failed write, a crash in the middle of saving and a cleared slot	light
 car_pause_audit	area	cars boats	Pausing while driving: still during the pause, the same speed after it, still after map travel	light
 spawn_shove_audit	area	police cars	A new police car doesn't throw the car at the middle of Downtown	light
+shop_menu_audit	area	menus cars	Every menu names the buttons of the pad that is on, Circle leaves every shop, and nothing is paid twice	light
+loose_ends_audit	area	jobs combat saves	Nothing is paid early or goes on behind a menu, after a death or in the next game	light
+wildlife_life_audit	area	animals	Animals come, move, fly off, go back and stand on the ground	light
+city_locals_audit	area	people city	Recurring locals: claim, walk, leave, come back (CITY-006)	light
