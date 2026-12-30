@@ -1,8 +1,9 @@
 class_name DemoDirector
 extends Node
 ## The 15-minute demo slice (docs/superpowers/plans/2026-12-22-demo-slice.md, Will's six picks,
-## 2026-12-22): Downtown Plaza at dusk, dry, 60% people, three goals on screen (find a ride,
-## lose the police, reach the water) and a card at the end, then you keep playing.
+## 2026-12-22): Downtown Plaza at dusk, dry, full streets (100% people since
+## CITY-007), three goals on screen (find a ride, lose the police, reach the water) and a card at the
+## end, then you keep playing.
 ## Idle until start() is called from the pause menu's "Play Demo". The demo session is never
 ## saved (SaveSystem.demo_active) and loading a slot or starting a new game ends it, putting the
 ## clock speed and people density back. Normal play and New Game never touch any of this.
@@ -22,6 +23,7 @@ const CAR_KEY := "sports"           # a model that looks right (the Hilux and E3
 const CAR_SPOT := Vector3(6.2, 1.75, 16.0) # the avenue kerb outside the plaza (main.gd's starter car)
 const CAR_SPOT_YAW := PI
 const CAR_REACH_M := 40.0
+const CAR_CLEAR_M := 7.0
 const JETTY := Vector3(475.0, 0.5, 720.0)
 ## Out on the pier or the floating dock counts as at the water, as does being in a boat or
 ## swimming. The ring of 80 m round the pier's middle reached back onto the beach and the road,
@@ -137,16 +139,22 @@ func _swap_off_models() -> void:
 			fresh.global_transform = xf
 
 
-## A free car to take near the start, unless one already stands there.
+## A free car to take near the start, unless one already stands there. A burnt-out one is no ride: it
+## is towed when it lies where the car goes.
 func _ensure_car() -> void:
 	var vehicles := get_parent().get_node_or_null("Vehicles") as Node3D if get_parent() != null else null
 	if vehicles == null:
 		return
 	for v in vehicles.get_children():
 		var n := v as Node3D
-		if n != null and n.get("driver") == null and n.global_position.distance_to(CAR_SPOT) < CAR_REACH_M \
+		if n != null and n.get("driver") == null and n.get("wrecked") != true and n.global_position.distance_to(CAR_SPOT) < CAR_REACH_M \
 				and not (n is WatercraftVehicle) and not (n is HelicopterVehicle):
 			return
+	for v in vehicles.get_children():
+		var n := v as Node3D
+		if n != null and n.get("wrecked") == true and n.global_position.distance_to(CAR_SPOT) < CAR_CLEAR_M:
+			WorldRegistry.unregister_vehicle(n)
+			n.queue_free()
 	VehicleSpawner.spawn(vehicles, CAR_KEY, CAR_SPOT, CAR_SPOT_YAW)
 
 
