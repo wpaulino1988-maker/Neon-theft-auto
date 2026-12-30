@@ -1,6 +1,7 @@
 extends Node3D
 ## A player with a pad and nothing else, on the screens where a button did nothing or too much:
-## - in a menu page up and down stay on the page, and words below its last control scroll into view.
+## - in a menu page up and down stay on the page, and words below its last control scroll into view;
+## - Circle leaves a drop-down list, the voice question and the graphics tour.
 
 var _checks := 0
 var _failures := 0
@@ -41,6 +42,8 @@ func _ready() -> void:
 	get_tree().root.size = Vector2i(1600, 900)
 	await _test_pause()
 	await _test_sandbox()
+	await _test_leaving()
+	await _test_question()
 	print("PASS pad_screens_audit: %d checks" % _checks if _failures == 0 else "FAIL pad_screens_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
@@ -103,6 +106,38 @@ func _test_pause() -> void:
 	await _frames(2)
 
 
+func _test_leaving() -> void:
+	var menu := PauseSettingsMenu.new()
+	add_child(menu)
+	menu.toggle(true)
+	var screen := menu._screen
+	_light(screen, "Display & Camera")
+	await _frames(2)
+	var drop := screen.focusable("display")[0] as OptionButton
+	var mode := SettingsManager.window_mode
+	drop.grab_focus()
+	await _press(JOY_BUTTON_A)
+	_check(drop.get_popup().visible, "Cross opens the drop-down list")
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	await _press(JOY_BUTTON_B)
+	_check(not drop.get_popup().visible and menu.is_open and _focus() == drop and SettingsManager.window_mode == mode,
+		"Circle closes the list, changes nothing and leaves the menu open")
+
+	for button: JoyButton in [JOY_BUTTON_B, JOY_BUTTON_START]:
+		menu._benchmark_running = true
+		var asked := [0]
+		var count := func() -> void: asked[0] += 1
+		menu.benchmark_cancel_requested.connect(count)
+		await _press(button)
+		_check(asked[0] == 1 and menu.is_open, "%s cancels the graphics tour once" % InputManager._pad_label(button))
+		menu.benchmark_cancel_requested.disconnect(count)
+		menu._benchmark_running = false
+		menu._benchmark_cancel_sent = false
+	menu.toggle(false)
+	menu.queue_free()
+	await _frames(2)
+
+
 func _test_sandbox() -> void:
 	var menu := SandboxQuickMenu.new()
 	add_child(menu)
@@ -114,4 +149,18 @@ func _test_sandbox() -> void:
 	_check(menu.is_open and menu._screen.in_page(), "D-pad up at the top of a page doesn't throw the player out")
 	menu.toggle(false)
 	menu.queue_free()
+	await _frames(2)
+
+
+func _test_question() -> void:
+	var voice := VoiceNpcModule.new()
+	add_child(voice)
+	await _frames(2)
+	VoiceRuntimeManager.show_download_confirm(voice)
+	await _frames(2)
+	await _press(JOY_BUTTON_B)
+	_check(not voice.is_download_confirm_open() and not voice._confirm_dialog.visible and not SettingsManager.voice_models_download_accepted,
+		"Circle means Not now for the voice download")
+	GameSession.modules.erase("voice_npc")
+	voice.queue_free()
 	await _frames(2)

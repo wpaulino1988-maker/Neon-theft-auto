@@ -97,6 +97,7 @@ func _ready() -> void:
 		_rim_opt.add_item("%s ($400)" % rim_label(str(wp["id"])))
 		_rim_opt.set_item_metadata(_rim_opt.item_count - 1, str(wp["glb"]))
 	rims.add_child(_rim_opt)
+	PadBack.let_leave(_rim_opt.get_popup())
 	NeonUi.tile(rims, "Fit selected rims", _on_fit_rims, 60.0)
 
 	_stage_box = _screen.page("stages", "Upgrades", "Stage 3 is for the crew that knows the part.")

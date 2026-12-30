@@ -43,6 +43,7 @@ func _ready() -> void:
 		fleet_opt.add_item("%s  ·  %s%s" % [vname, str(entry.get("vehicle_class", "car")).capitalize(), tag])
 		fleet_opt.set_item_metadata(fleet_opt.item_count - 1, vid)
 	fleet_row.add_child(fleet_opt)
+	PadBack.let_leave(fleet_opt.get_popup())
 	var spawn_sel_btn := Button.new()
 	spawn_sel_btn.text = "Bring it here"
 	if spawn_sel_btn.pressed.connect(func() -> void:

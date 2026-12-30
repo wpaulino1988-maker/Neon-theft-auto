@@ -136,6 +136,7 @@ static func show_download_confirm(mod: VoiceNpcModule) -> void:
 		mod._confirm_dialog.dialog_autowrap = true
 		mod._confirm_dialog.min_size = Vector2i(520, 0)
 		mod._confirm_layer.add_child(mod._confirm_dialog)
+		PadBack.let_leave(mod._confirm_dialog)
 		if mod._confirm_dialog.confirmed.connect(mod._on_download_accepted) != OK:
 			push_warning("VoiceNpcModule: failed to connect confirm dialog")
 		if mod._confirm_dialog.canceled.connect(mod._on_download_declined) != OK:

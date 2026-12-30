@@ -25,3 +25,15 @@ func _input(event: InputEvent) -> void:
 		back.pressed = true
 		get_viewport().push_input(back)
 	get_viewport().set_input_as_handled()
+
+
+## The same for a drop-down list or a question box: it is a window of its own and gets the buttons first.
+static func let_leave(window: Window) -> void:
+	if window.window_input.connect(func(event: InputEvent) -> void:
+		var pad := event as InputEventJoypadButton
+		if pad == null or pad.pressed or pad.button_index != JOY_BUTTON_B or not window.visible:
+			return
+		window.hide.call_deferred()
+		if window is AcceptDialog:
+			(window as AcceptDialog).canceled.emit()) != OK:
+		push_warning("PadBack: failed to connect a window")

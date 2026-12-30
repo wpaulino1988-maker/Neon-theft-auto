@@ -189,6 +189,7 @@ func _build_display_page(box: VBoxContainer) -> void:
 		SettingsManager.window_mode = modes[index]
 		_commit_settings.call_deferred())
 	NeonUi.setting(box, "Window").add_child(window)
+	PadBack.let_leave(window.get_popup())
 	# Never apply Ultra High just to cycle from High back to Auto.
 	var quality_button := OptionButton.new()
 	quality_button.name = "GraphicsQuality"
@@ -203,6 +204,7 @@ func _build_display_page(box: VBoxContainer) -> void:
 		_status_lbl.text = "Quality changed. Restart the game for full world detail."
 	)
 	NeonUi.setting(box, "Graphics quality").add_child(quality_button)
+	PadBack.let_leave(quality_button.get_popup())
 	_benchmark_btn = _btn(box, "Run graphics benchmark", _request_benchmark)
 	_benchmark_result = NeonUi.para(box, "36-second graphics tour. Simulation paused, current scenery loaded. Results stay on this PC.")
 	_toggle(box, "VSync", SettingsManager.vsync_enabled, func(on: bool) -> void: SettingsManager.vsync_enabled = on; _commit_settings())
@@ -572,7 +574,8 @@ func _benchmark_number(report: Dictionary, key: String, format: String, multipli
 
 func _input(event: InputEvent) -> void:
 	if _benchmark_running:
-		if not _benchmark_cancel_sent and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
+		if not _benchmark_cancel_sent and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") \
+				or event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
 			_benchmark_cancel_sent = true
 			benchmark_cancel_requested.emit()
 		get_viewport().set_input_as_handled()
