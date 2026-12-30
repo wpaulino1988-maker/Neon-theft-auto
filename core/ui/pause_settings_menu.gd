@@ -23,6 +23,7 @@ var _keybinds_box: VBoxContainer
 var _keybinds_toggle_btn: Button
 var _keybinds_reset_btn: Button
 var _keybinds_built := false
+var _drive_lines: Dictionary[StringName, Label] = {}
 var _rebind_buttons: Dictionary = {} # "action:device" -> Button
 var _rebinding_action := ""
 var _rebinding_device := ""
@@ -88,8 +89,8 @@ func _ready() -> void:
 	_screen.entry("Quit to Desktop", "quit", func() -> void:
 		SaveSystem.save_on_exit() # quit() does not send the window close request
 		get_tree().quit())
-	if InputManager.changed.connect(_refresh_rebind_labels) != OK:
-		push_warning("PauseSettingsMenu: failed to connect InputManager.changed")
+	if InputManager.changed.connect(_refresh_button_names) != OK or Gamepad.pad_changed.connect(_refresh_button_names.unbind(1)) != OK:
+		push_warning("PauseSettingsMenu: failed to connect the button names")
 	if Input.joy_connection_changed.connect(_rebind_connection_changed) != OK:
 		push_warning("PauseSettingsMenu: failed to connect controller disconnect")
 
@@ -235,7 +236,7 @@ func _build_gameplay_page(box: VBoxContainer) -> void:
 
 func _build_controls_page(box: VBoxContainer) -> void:
 	_cycle(NeonUi.setting(box, "Button pictures"), "Pad Icons", ["auto", "xbox", "playstation"], SettingsManager.pad_glyph_style, func(v: String) -> void:
-		SettingsManager.pad_glyph_style = v; _commit_settings(); _refresh_rebind_labels(); _screen.refresh_hints())
+		SettingsManager.pad_glyph_style = v; _commit_settings(); _refresh_button_names(); _screen.refresh_hints())
 	_toggle(box, "Rumble", SettingsManager.haptics_enabled, func(on: bool) -> void: SettingsManager.haptics_enabled = on; _commit_settings())
 	_toggle(box, "Show control hints", SettingsManager.show_control_hints, func(on: bool) -> void: SettingsManager.show_control_hints = on; _commit_settings())
 	_keybinds_toggle_btn = _btn(box, "Change keys and buttons ▾", _toggle_keybinds_section)
@@ -246,7 +247,12 @@ func _build_controls_page(box: VBoxContainer) -> void:
 	_section(box, "Driving, by vehicle")
 	for kind: StringName in VehicleControlMap.KIND_NAMES:
 		box.add_child(NeonUi.label(str(VehicleControlMap.KIND_NAMES[kind]), NeonUi.FACE_SHOUT, 21, NeonUi.SODIUM))
-		NeonUi.para(box, "  ·  ".join(VehicleControlMap.describe(kind)))
+		_drive_lines[kind] = NeonUi.para(box, "")
+
+
+func _refresh_drive_lines() -> void:
+	for kind: StringName in _drive_lines:
+		_drive_lines[kind].text = "  ·  ".join(VehicleControlMap.describe(kind))
 
 
 ## Asks once more on the same button (works the same with a mouse or a gamepad).
@@ -461,6 +467,11 @@ func _cancel_rebind() -> void:
 	_rebinding_device = ""
 	_refresh_rebind_labels()
 
+func _refresh_button_names() -> void:
+	_refresh_rebind_labels()
+	_refresh_drive_lines()
+
+
 func _refresh_rebind_labels() -> void:
 	if not _keybinds_built:
 		return
@@ -498,8 +509,7 @@ func toggle(force_state: Variant = null) -> void:
 		_refresh_city()
 		_refresh_slot_summaries()
 		_refresh_radio_slider()
-		if _keybinds_built and _keybinds_box.visible:
-			_refresh_rebind_labels()
+		_refresh_button_names()
 		GameSession.open_modal("pause")
 		_screen.start()
 	else:

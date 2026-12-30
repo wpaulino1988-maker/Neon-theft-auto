@@ -191,6 +191,10 @@ func _set_pad_controls(active: bool) -> void:
 func _on_pad_changed(device: int, connected: bool) -> void:
 	if not connected and _cancel_pad == device:
 		_cancel_pad = -1
+	if is_open:
+		var with_pad := _pad_cursor.visible and Gamepad.connected()
+		_build_pad_hints()
+		_set_pad_controls(with_pad)
 
 
 func _exit_tree() -> void:

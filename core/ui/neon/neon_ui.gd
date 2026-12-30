@@ -210,11 +210,35 @@ static func hints(pairs: Array) -> HBoxContainer:
 	return hb
 
 
-## The two keys every menu has, for the pad or the keyboard, whichever was used last.
-static func select_back_hints(back_word := "Back") -> HBoxContainer:
-	var pad: bool = InputManager.preferred_device() == "pad" or Gamepad.connected()
-	var ps: bool = Gamepad.active_glyph_style() == "playstation"
-	return hints([["✕" if ps else "A", "Select"], ["○" if ps else "B", back_word]] if pad else [["ENTER", "Select"], ["ESC", back_word]])
+## The two keys every menu has: the pad's while one is on, else the keyboard's.
+static func select_back_hints(back_word := "Back") -> Control:
+	return SelectBackHints.new(back_word)
+
+
+## Written again whenever its menu opens and whenever a pad comes or goes: a shop is made once, long
+## before a pad is switched on.
+class SelectBackHints extends MarginContainer:
+	var _back_word: String
+	var _shown: Array = []
+
+	func _init(back_word: String) -> void:
+		_back_word = back_word
+		_write()
+
+	func _ready() -> void:
+		if visibility_changed.connect(_write) != OK or Gamepad.pad_changed.connect(_write.unbind(1)) != OK:
+			push_warning("NeonUi: failed to connect the button hints")
+
+	func _write() -> void:
+		var ps: bool = Gamepad.active_glyph_style() == "playstation"
+		var pairs := [["✕" if ps else "A", "Select"], ["○" if ps else "B", _back_word]] if Gamepad.connected() else [["ENTER", "Select"], ["ESC", _back_word]]
+		if pairs == _shown:
+			return
+		_shown = pairs
+		for old in get_children():
+			remove_child(old)
+			old.queue_free()
+		add_child(NeonUi.hints(pairs))
 
 
 # --- Pieces the screens share -----------------------------------------------------------------

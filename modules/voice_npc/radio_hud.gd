@@ -76,6 +76,8 @@ func _request_close() -> void:
 
 
 func _on_pad_connection_changed(device: int, connected: bool) -> void:
+	if _menu != null:
+		_menu.queue_redraw() # its line of buttons
 	if connected:
 		return
 	for button: Vector2i in _held_pad_buttons.keys():
