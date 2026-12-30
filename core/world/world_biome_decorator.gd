@@ -247,9 +247,9 @@ func _get_umbrella_mat() -> StandardMaterial3D:
 	_umbrella_mat = m
 	return m
 
-# A pine rooted below a raised deck can pierce it even when the road graph
+# A tree rooted below a raised deck can pierce it even when the road graph
 # correctly treats the ground and the road as separate traffic levels.
-func _pine_under_road(p: Vector3) -> bool:
+func _tree_under_road(p: Vector3) -> bool:
 	if Engine.is_editor_hint() or not has_node("/root/WorldRegistry"):
 		return false
 	var graph := WorldRegistry.road_graph as RoadGraph
@@ -273,7 +273,7 @@ func _push_asset(asset_name: String, world_tf: Transform3D, cull_dist: float, ti
 	# Dropped here, not where spots are picked, so every other plant keeps its place.
 	if _on_roadside_lot(world_tf.origin.x, world_tf.origin.z, 2.0) or RoadSigns.near_post(world_tf.origin.x, world_tf.origin.z):
 		return
-	if asset_name == "alpine_pine_tree" and _pine_under_road(world_tf.origin):
+	if SolidScenery.TRUNKS.has(asset_name) and _tree_under_road(world_tf.origin):
 		return
 	if SolidScenery.TRUNKS.has(asset_name) and VegetationPlacement.tree_prop_blocks_demo_bridge(asset_name, world_tf):
 		return
