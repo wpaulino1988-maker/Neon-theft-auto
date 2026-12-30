@@ -10,7 +10,7 @@ About 20 minutes, 12 stops, PS4 pad connected before the start. Most of the chan
 |---|---|---|---|
 | 1 | Start the game and count the seconds from the window opening until you can walk. | A few seconds shorter than you are used to. It wasn't timed on your PC yet, so your number helps. | 1 |
 | 2 | Options, Save & Load, save in an **empty** slot. Press J on the keyboard to start a delivery (the pad has no button for it), then load that slot. | "Delivery failed" shows, its card and the light at the drop-off are gone. You stand where you saved, or where the game last saved by itself: it does that every 30 seconds, in the same slot. A light for the next pickup may come up a few seconds later, that is right. | 2 |
-| 3 | Walk along a busy Downtown pavement, then stand still for half a minute. | People close by walk round you, each other and parked cars. Nobody pushes against somebody else or paces up and down on one spot. Pigeons on the pavement. | 2 |
+| 3 | Walk along a busy Downtown pavement, then stand still for half a minute. | People close by walk round you, each other and parked cars. Nobody pushes against somebody else or paces up and down on one spot. A few animals about: mostly crows and rats, now and then a pigeon. | 2 |
 | 4 | Take the sedan and press Triangle at about 50 km/h, twice. | The car rolls on without hitting you, and getting out costs no health. | 2 |
 | 5 | Take the bike, ride straight ahead, press Options, wait five seconds, resume. | The bike stands still behind the menu and goes on at the same speed. | 2 |
 | 6 | Drive a car to Apex-ish Speed Shop. Open "For every car" and read the nitrous line, then press Circle until you are out. | The line says Hold [L3], not Shift. Circle goes back one step, then leaves. | 2 |
