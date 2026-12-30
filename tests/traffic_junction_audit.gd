@@ -6,7 +6,7 @@ extends Node3D
 
 const TrafficAgentScript := preload("res://modules/traffic/traffic_agent_3d.gd")
 const IntersectionScript := preload("res://modules/traffic/intersection_controller.gd")
-const EXPECTED_CHECKS := 5
+const EXPECTED_CHECKS := 6
 const HEAD_STARTS_M: Array[float] = [0.0, 3.0, 6.0, 9.0, 12.0, 15.0] # the second car comes this much later
 const TOUCH_M := 0.1
 
@@ -46,6 +46,7 @@ func _ready() -> void:
 	_cross(4)
 	await _meet("a left turn and a car coming straight on, far off", 300.0, _way(0), Vector3.LEFT, _way(1), Vector3.FORWARD)
 	await _meet("the same close by", 30.0, _way(0), Vector3.LEFT, _way(1), Vector3.FORWARD)
+	await _people_on_the_exit()
 	_cross(3)
 	await _meet("two at an all-way stop", 300.0, _edge_from(Vector3.RIGHT), Vector3.LEFT, _edge_from(Vector3.BACK), Vector3.LEFT)
 
@@ -142,6 +143,30 @@ func _meet(what: String, player_at_m: float, edge_a: StringName, out_a: Vector3,
 	if player_at_m > 100.0:
 		_check(deepest <= TOUCH_M, "%s: the cars were %.2f m into each other" % [what, deepest])
 	_check(through == HEAD_STARTS_M.size() * 2, "%s: everybody gets through within 25 s (%d)" % [what, through])
+
+
+## People stream over the road a car wants to turn into for as long as it has green (Downtown Plaza in the
+## demo). It used to stand there for good with everybody behind it; now it drives on another way.
+func _people_on_the_exit() -> void:
+	var edge := _way(0)
+	var car := _car(edge, Vector3.LEFT, 30.0)
+	var walker := Node.new()
+	add_child(walker)
+	var cw := PedCrossing.crosswalk_index_for_edge(_node, _edge_from(Vector3.LEFT))
+	PedCrossing.claim(walker, _node.node_id, cw)
+	var t := 0.0
+	while t < 40.0 and car.junctions_crossed == 0:
+		var d: Dictionary = _ctrl._controllers[_node.node_id]
+		d["cycle_time"] = (0.0 if _node.phase_groups[0].has(String(edge)) else IntersectionController.PHASE_LEN_SEC) + 2.0
+		_ctrl._evaluate_node(d, 0.0, false)
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	print("[JUNCTION] a turn with people on it all the time: through %d after %.1f s" % [car.junctions_crossed, t])
+	_check(car.junctions_crossed == 1 and car._edge_id != _edge_from(Vector3.LEFT), "a car whose turn never gets free of people goes another way (%d, %s)" % [car.junctions_crossed, car._edge_id])
+	PedCrossing.release(walker, _node.node_id, cw)
+	walker.queue_free()
+	car.free()
+	await get_tree().physics_frame
 
 
 ## How far the two hulls stand in each other seen from above, below 0 when they are apart.

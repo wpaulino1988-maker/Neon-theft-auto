@@ -17,16 +17,35 @@ const CROSS_CHECK_S := 0.1
 const CROSS_ROOM_M := 0.3
 ## Waited this long: from now on only for a car that stands in the way itself, not for where it is going.
 const CROSS_GIVE_UP_S := 12.0
+## On green this long behind people on the road it wants to turn into: it goes another way.
+const TURN_GIVE_UP_S := 8.0
+
+
+## People on a crosswalk, or stepping onto it. One held up by the crowd on the far pavement is over.
+static func _people_on(node: RoadGraph.RoadNode, idx: int) -> bool:
+	if idx < 0 or not PedCrossing.is_claimed(node.node_id, idx):
+		return false
+	var cw: Dictionary = node.crosswalk_segments[idx]
+	var far := (cw["a"] as Vector3).distance_to(cw["b"] as Vector3) - RoadGraph.SIDEWALK_MARGIN_M
+	for id: int in PedCrossing._claims[PedCrossing.key(node.node_id, idx)]:
+		var ped := instance_from_id(id) as PedestrianAgent
+		if ped == null or ped._cross_leg == 0 or not ped._cross.has("a"):
+			return true
+		var from: Vector3 = ped._cross["a"]
+		var way := ((ped._cross["b"] as Vector3) - from).slide(Vector3.UP).normalized()
+		if (ped.global_position - from).dot(way) < far:
+			return true
+	return false
 
 
 static func _crosswalk_claimed_on_path(node: RoadGraph.RoadNode, in_edge: StringName, out_edge: StringName) -> bool:
 	var i_in := PedCrossing.crosswalk_index_for_edge(node, in_edge)
-	if i_in >= 0 and PedCrossing.is_claimed(node.node_id, i_in):
+	if _people_on(node, i_in):
 		return true
 	if out_edge == &"":
 		return false
 	var i_out := PedCrossing.crosswalk_index_for_edge(node, out_edge)
-	return i_out >= 0 and PedCrossing.is_claimed(node.node_id, i_out)
+	return _people_on(node, i_out)
 
 
 ## Speed cap for a car inside a junction whose exit crosswalk has people on it, or -1.
@@ -37,7 +56,7 @@ static func exit_crosswalk_hold(a: TrafficAgent3D) -> float:
 	if node == null:
 		return -1.0
 	var idx := PedCrossing.crosswalk_index_for_edge(node, a._next_edge_id)
-	if idx < 0 or not PedCrossing.is_claimed(node.node_id, idx):
+	if not _people_on(node, idx):
 		return -1.0
 	var cw: Dictionary = node.crosswalk_segments[idx]
 	var fwd := Vector3(sin(a.rotation.y), 0.0, cos(a.rotation.y))
@@ -86,6 +105,14 @@ static func evaluate_approach(a: TrafficAgent3D, dt: float, desired_in: float) -
 		a.red_queue_rank = 1
 		out["signal_brake"] = true
 		desired_spd = 0.0 if dist_to_stop <= YIELD_STOP_M else minf(desired_spd, clampf((dist_to_stop - YIELD_STOP_M) * 0.9, 0.0, a.speed_limit))
+		if a._speed < 0.5 and _only_the_way_out(a, target_node):
+			a._people_wait_t += dt
+			if a._people_wait_t > TURN_GIVE_UP_S:
+				a._people_wait_t = 0.0
+				var other := pick_turn(a, target_node, true)
+				if not other.is_empty():
+					other["node_id"] = target_node.node_id
+					a._planned_turn = other
 	if not can_enter:
 		pass # people on the crosswalk: waits even when fleeing
 	elif a.flee_t > 0.0:
@@ -172,9 +199,18 @@ static func _ways_meet(way: PackedVector3Array, b: TrafficAgent3D, room: float, 
 	return false
 
 
+## It may drive and nobody crosses in front of it: only people on the road it wants to turn into hold it.
+static func _only_the_way_out(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> bool:
+	if _people_on(node, PedCrossing.crosswalk_index_for_edge(node, a._edge_id)):
+		return false
+	var ctrl: Node = WorldRegistry.intersection_controller
+	return ctrl == null or not ctrl.has_method(&"get_signal_state") or int((ctrl.call(&"get_signal_state", node.node_id, a._edge_id) as Dictionary).get("state", 0)) == 0
+
+
 ## Weighted pick of the next edge out of node (straight on favoured, narrow roads avoided
 ## by heavy vehicles, U-turn only at a dead end). {} when there is no way on.
-static func pick_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> Dictionary:
+## With `free_only`, only roads nobody is crossing now.
+static func pick_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode, free_only := false) -> Dictionary:
 	var in_dir: Vector3 = (node.incoming_dirs.get(a._edge_id, a.global_transform.basis.z) as Vector3).normalized()
 	var choices: Array[Dictionary] = []
 	var total_weight := 0.0
@@ -187,6 +223,8 @@ static func pick_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> Dictionary
 			continue
 		var cand_dir: int = 1 if cand_edge.start_node_id == node.node_id else -1
 		if cand_edge.one_way and cand_dir < 0:
+			continue
+		if free_only and _people_on(node, PedCrossing.crosswalk_index_for_edge(node, cand_id)):
 			continue
 		var cand_pts: PackedVector3Array = TrafficDirector.get_edge_lane(cand_edge, cand_dir)
 		if cand_pts.size() < 2:
@@ -201,6 +239,8 @@ static func pick_turn(a: TrafficAgent3D, node: RoadGraph.RoadNode) -> Dictionary
 
 	# Dead-end U-turn fallback if bidirectional
 	if choices.is_empty():
+		if free_only:
+			return {}
 		var cur_edge: RoadGraph.RoadEdge = a._graph.edges.get(a._edge_id, null) as RoadGraph.RoadEdge
 		if cur_edge == null or cur_edge.one_way:
 			return {}

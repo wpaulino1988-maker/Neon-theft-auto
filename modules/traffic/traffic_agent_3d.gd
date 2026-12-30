@@ -59,6 +59,7 @@ var _stop_wait_t: float = 0.0
 ## Waiting for a car that crosses this one's way through the junction (TrafficJunctionLogic).
 var _cross_wait_t := 0.0
 var _cross_check_t := 0.0
+var _people_wait_t := 0.0 # on green, held only by people on the road it turns into
 var _blocked_t: float = 0.0
 var _honked: bool = false
 var _rng := RandomNumberGenerator.new()
@@ -103,6 +104,7 @@ func reset_for_lane(pts: PackedVector3Array, closed: bool, spd_limit: float, wp_
 	_stop_wait_t = 0.0
 	_cross_wait_t = 0.0
 	_cross_check_t = 0.0
+	_people_wait_t = 0.0
 	_blocked_t = 0.0
 	_honked = false
 	if _flash_timer > 0.0:
