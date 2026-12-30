@@ -2,7 +2,8 @@ extends Node3D
 ## A player with a pad and nothing else, on the screens where a button did nothing or too much:
 ## - in a menu page up and down stay on the page, and words below its last control scroll into view;
 ## - Circle leaves a drop-down list, the voice question and the graphics tour;
-## - Square on the map travels when it is let go, so the press can't open the shop the player lands at.
+## - Square on the map travels when it is let go, so the press can't open the shop the player lands at;
+## - Cross in the gun store goes on to the rack and the till, and buys only there.
 
 var _checks := 0
 var _failures := 0
@@ -46,6 +47,7 @@ func _ready() -> void:
 	await _test_leaving()
 	await _test_question()
 	await _test_map()
+	await _test_guns()
 	print("PASS pad_screens_audit: %d checks" % _checks if _failures == 0 else "FAIL pad_screens_audit: %d of %d" % [_failures, _checks])
 	AuditRun.finish(get_tree(), 1 if _failures > 0 else 0)
 
@@ -190,4 +192,23 @@ func _test_map() -> void:
 	GameSession.active_pawn = before
 	map.queue_free()
 	pawn.queue_free()
+	await _frames(2)
+
+
+func _test_guns() -> void:
+	var combat := CombatModule.new()
+	add_child(combat)
+	var guns := GunStoreMenu.new()
+	add_child(guns)
+	guns.open_store(combat)
+	GameSession.cash = 1000000
+	await _press(JOY_BUTTON_A)
+	_check(_focus() == guns._gun_list, "Cross on a kind of gun goes to the rack")
+	await _press(JOY_BUTTON_A)
+	_check(_focus() == guns._buy_btn and GameSession.cash == 1000000, "Cross on a gun goes to the till and buys nothing")
+	await _press(JOY_BUTTON_A)
+	_check(combat.is_owned(str(guns._sel_weapon["id"])) and GameSession.cash < 1000000, "Cross at the till buys it")
+	guns.close_menu()
+	guns.queue_free()
+	combat.queue_free()
 	await _frames(2)

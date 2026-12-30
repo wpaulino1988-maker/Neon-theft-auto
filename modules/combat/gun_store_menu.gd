@@ -114,6 +114,10 @@ func _ready() -> void:
 	right_vb.add_child(buys)
 	_buy_btn = NeonUi.tile(buys, "", _on_buy_or_equip, 60.0)
 	_ammo_btn = NeonUi.tile(buys, "", _on_buy_ammo, 60.0)
+	# Cross goes on from the kind to the rack and from the gun to the till. It buys nothing by itself.
+	if _cat_list.item_activated.connect(_gun_list.grab_focus.unbind(1)) != OK \
+			or _gun_list.item_activated.connect(_buy_btn.grab_focus.unbind(1)) != OK:
+		push_warning("GunStoreMenu: failed to connect the lists")
 	# The pad walks wall, rack, till: right goes on, left goes back.
 	_cat_list.focus_neighbor_right = _cat_list.get_path_to(_gun_list)
 	_cat_list.focus_neighbor_bottom = _cat_list.get_path_to(close_btn)
