@@ -690,6 +690,11 @@ func _release_animal(a: Node3D) -> void:
 		a.queue_free()
 
 
+## Kinds that stay away now: birds in a storm, day birds at night, owls, bats and frogs by day.
+func _hides(kind: String) -> bool:
+	return (_storm and kind in SHY_BIRDS) or (_night and kind in ["gull", "pelican", "bee", "pigeon", "bird"]) or (not _night and kind in ["owl", "bat", "frog"])
+
+
 func _sync_wildlife() -> void:
 	var pawn: Node3D = GameSession.active_pawn if is_instance_valid(GameSession.active_pawn) else null
 	var focus: Vector3 = pawn.global_position if pawn != null else Vector3.ZERO
@@ -707,8 +712,7 @@ func _sync_wildlife() -> void:
 			continue
 		var d2: float = a.global_position.distance_squared_to(focus)
 		var kind := str(a.get_meta("_species"))
-		var hiding := (_storm and kind in SHY_BIRDS) or (_night and kind in ["gull", "pelican", "bee", "pigeon", "bird"]) or (not _night and kind in ["owl", "bat", "frog"])
-		if d2 > cull_sq or hiding or (a.has_meta("escape") and not (a.get_meta("escape") as Tween).is_running()):
+		if d2 > cull_sq or _hides(kind) or (a.has_meta("escape") and not (a.get_meta("escape") as Tween).is_running()):
 			_animals.remove_at(i)
 			_release_animal(a)
 		else:
@@ -745,6 +749,8 @@ func _sync_wildlife() -> void:
 		var spot := Vector3(sx, sy, sz)
 		if _attempt % 2 == 0:
 			species = _local_species(spot, species)
+		if _hides(species):
+			continue # it would be gone again at the next look
 		var is_croc: bool = species == "wildlife_nile_crocodile"
 		var is_aquatic: bool = species in ["wildlife_school_of_fish", "wildlife_bream_fish", "wildlife_duck_animated", "pelican", "gull"]
 		if is_croc:
