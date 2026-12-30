@@ -4,7 +4,7 @@ extends Node3D
 ## Built from boxes and a hand-made road graph. Failures print "Assertion failed: ...".
 
 const PoliceModuleScript := preload("res://modules/police/police_module.gd")
-const EXPECTED_CHECKS := 90
+const EXPECTED_CHECKS := 93
 
 var _failures := 0
 var _checks := 0
@@ -571,4 +571,12 @@ func _audit_hidden_arrivals() -> void:
 	_police._response_left = 0.0
 	_police.last_known_pos = Vector3(0.0, 0.0, 900.0)
 	_check(_police._cruiser_arrival_centre(car.global_position) == Vector3.INF, "none arrive at a search too far off to be kept loaded")
+	# The same on foot: a new officer 44 m in front of somebody hidden gave the hiding place away.
+	var hidden := Vector3(0.0, 0.0, 150.0)
+	_police.last_known_pos = Vector3(0.0, 0.0, 30.0)
+	_check(_police._officer_arrival_centre(hidden).is_equal_approx(_police.last_known_pos), "hidden on foot, officers arrive where the player was last seen")
+	_police.last_known_pos = Vector3(0.0, 0.0, -300.0)
+	_check(_police._officer_arrival_centre(hidden) == Vector3.INF, "and none at a place too far off to be kept loaded")
+	_police.has_los = true
+	_check(_police._officer_arrival_centre(hidden).is_equal_approx(hidden), "in sight, officers arrive round the player")
 	await _end_scene(car)

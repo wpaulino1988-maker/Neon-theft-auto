@@ -554,7 +554,9 @@ func _process(delta: float) -> void:
 		var target_cops: int = 0 if in_vehicle else _rules.target_officer_count()
 		if _officers.size() < target_cops:
 			var prev_officer_total := _total_pooled_and_active(_officer_pools)
-			_spawn_officer(pawn_pos)
+			var post := _officer_arrival_centre(pawn_pos)
+			if post != Vector3.INF:
+				_spawn_officer(post)
 			fresh_spawned = _total_pooled_and_active(_officer_pools) > prev_officer_total
 		var target_cruisers: int = _rules.target_cruiser_count()
 		if in_vehicle:
@@ -709,6 +711,7 @@ func _officer_alive(o: PedestrianAgent) -> bool:
 ## drove on to the old last known spot and let 3 stars fall to 1 (demo play, 2026-12-22).
 const OFFICER_SIGHT_M := 65.0
 const CRUISER_SIGHT_M := 115.0
+const OFFICER_SPAWN_M := 44.0
 const CRUISER_SPAWN_MIN_M := 65.0
 const CRUISER_SPAWN_MAX_M := 95.0
 
@@ -769,9 +772,9 @@ func _spawn_officer(near_pos: Vector3, exact_pos := Vector3.INF) -> void:
 	var sz := exact_pos.z
 	var sy := exact_pos.y
 	if exact_pos == Vector3.INF:
-		var ang := _biased_spawn_angle()
-		sx = near_pos.x + cos(ang) * 44.0
-		sz = near_pos.z + sin(ang) * 44.0
+		var ang := _biased_spawn_angle() if has_los else randf_range(0.0, TAU) # nobody knows which way they ran
+		sx = near_pos.x + cos(ang) * OFFICER_SPAWN_M
+		sz = near_pos.z + sin(ang) * OFFICER_SPAWN_M
 		sy = WorldRegistry.get_terrain_height(sx, sz)
 	if sy < 0.6:
 		return
@@ -811,6 +814,14 @@ func _cruiser_arrival_centre(pawn_pos: Vector3) -> Vector3:
 		return pawn_pos
 	var cull_sq: float = CRUISER_CULL_DIST_LOW_SQ if SettingsManager.get_effective_quality() == "low" else CRUISER_CULL_DIST_SQ
 	var reach := sqrt(cull_sq) - CRUISER_SPAWN_MAX_M
+	return last_known_pos if last_known_pos.distance_squared_to(pawn_pos) <= reach * reach else Vector3.INF
+
+## The same for officers on foot. A new one 44 m in front of somebody hidden gave the hiding place away.
+func _officer_arrival_centre(pawn_pos: Vector3) -> Vector3:
+	if has_los or last_known_pos == Vector3.ZERO or player_on_water():
+		return pawn_pos
+	var cull_sq: float = OFFICER_CULL_DIST_LOW_SQ if SettingsManager.get_effective_quality() == "low" else OFFICER_CULL_DIST_SQ
+	var reach := sqrt(cull_sq) - OFFICER_SPAWN_M
 	return last_known_pos if last_known_pos.distance_squared_to(pawn_pos) <= reach * reach else Vector3.INF
 
 ## Cruisers arrive from behind the player, on the nearest road, in a spot clear of
