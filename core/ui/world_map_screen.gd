@@ -96,12 +96,19 @@ func _ready() -> void:
 	_hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mouse_hints = NeonUi.hints([["LEFT CLICK", "Waypoint"], ["RIGHT CLICK", "Go there"], ["WHEEL", "Zoom"], ["ESC", "Close"]])
 	_hints.add_child(_mouse_hints)
+	_build_pad_hints()
+	_root.add_child(_hints)
+
+## Again at every opening: the pad may have been switched on, or its pictures changed, since.
+func _build_pad_hints() -> void:
+	if _pad_hints != null:
+		_hints.remove_child(_pad_hints)
+		_pad_hints.queue_free()
 	var ps := Gamepad.active_glyph_style() == "playstation"
 	_pad_hints = NeonUi.hints([["D-PAD", "Pan"], ["L1 / R1" if ps else "LB / RB", "Zoom"],
 		["✕" if ps else "A", "Waypoint"], ["□" if ps else "X", "Go there"], ["○" if ps else "B", "Close"]])
 	_hints.add_child(_pad_hints)
 	_pad_hints.hide()
-	_root.add_child(_hints)
 
 static func place_icon(pic: int) -> AtlasTexture:
 	var a := AtlasTexture.new()
@@ -115,6 +122,7 @@ func toggle(force_state: Variant = null) -> void:
 	is_open = next
 	visible = is_open
 	if is_open:
+		_build_pad_hints()
 		_set_pad_controls(false)
 		GameSession.open_modal("world_map")
 	else:

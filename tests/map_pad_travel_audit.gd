@@ -85,6 +85,19 @@ func _ready() -> void:
 	_check(not map.is_open and not GameSession.is_modal_open("world_map") and moved_dist > 50.0 and err_to_cursor < 10.0,
 		"Square/X fast-travels pawn to cursor (moved=%.1fm, err=%.1fm) and closes map" % [moved_dist, err_to_cursor])
 
+	# 5. The button pictures follow a setting changed, or a pad switched on, after the map was made.
+	var prev_glyphs: String = SettingsManager.pad_glyph_style
+	for style: Array in [["playstation", "L1 / R1"], ["xbox", "LB / RB"]]:
+		SettingsManager.pad_glyph_style = style[0]
+		map.toggle(true)
+		map._set_pad_controls(true)
+		var words := PackedStringArray()
+		for lbl in map._pad_hints.find_children("*", "Label", true, false):
+			words.append((lbl as Label).text)
+		_check(style[1] in words and map._pad_hints.visible and map._hints.get_child_count() == 2, "%s buttons on the map (%s)" % [style[0], " ".join(words)])
+		map.toggle(false)
+	SettingsManager.pad_glyph_style = prev_glyphs
+
 	map.queue_free()
 	pawn.queue_free()
 	edge_stub.free()
