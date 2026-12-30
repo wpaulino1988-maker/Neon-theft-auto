@@ -249,6 +249,8 @@ static func _populate_highlands(
 	# 3) Undergrowth & grass clumps in lush natural drifts and around tree bases.
 	var plants_placed := 0
 	for _i in plant_attempts:
+		if plants_placed >= plant_target: # nothing after this loop draws from rng
+			break
 		var u1 := rng.randf()
 		var u2 := rng.randf()
 		var yaw := rng.randf_range(0.0, TAU)
@@ -256,8 +258,6 @@ static func _populate_highlands(
 		var sy := sc * rng.randf_range(0.88, 1.15)
 		var species_roll := rng.randf()
 		var tint := rng.randf()
-		if plants_placed >= plant_target:
-			continue
 		var x := 0.0
 		var z := 0.0
 		if use_disc:

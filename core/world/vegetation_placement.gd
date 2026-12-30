@@ -225,21 +225,28 @@ static func _is_clear_of_roads(ctx: Dictionary, x: float, y: float, z: float, ma
 			var req := edge.total_width * 0.5 + margin
 			var req_sq := req * req
 			var pts: PackedVector3Array = edge.centerline
-			for i in range(pts.size() - 1):
-				var p0 := pts[i]
-				var p1 := pts[i + 1]
-				var abx := p1.x - p0.x
-				var abz := p1.z - p0.z
-				var len_sq := abx * abx + abz * abz
-				var t := 0.0
-				if len_sq > 0.00001:
-					t = clampf(((x - p0.x) * abx + (z - p0.z) * abz) / len_sq, 0.0, 1.0)
-				var cx := p0.x + abx * t
-				var cz := p0.z + abz * t
-				var dx := x - cx
-				var dz := z - cz
-				if dx * dx + dz * dz < req_sq:
-					return false
+			# The graph keeps a box round every few pieces: leave out those that lie too far off.
+			var whole := edge.chunk_bounds.size() != ceili(float(pts.size() - 1) / RoadGraph.SEGMENTS_PER_CHUNK)
+			for first in range(0, pts.size() - 1, RoadGraph.SEGMENTS_PER_CHUNK):
+				if not whole:
+					var box := edge.chunk_bounds[first / RoadGraph.SEGMENTS_PER_CHUNK].grow(req + 0.01) # 0.01 for rounding
+					if x < box.position.x or x > box.end.x or z < box.position.y or z > box.end.y:
+						continue
+				for i in range(first, mini(first + RoadGraph.SEGMENTS_PER_CHUNK, pts.size() - 1)):
+					var p0 := pts[i]
+					var p1 := pts[i + 1]
+					var abx := p1.x - p0.x
+					var abz := p1.z - p0.z
+					var len_sq := abx * abx + abz * abz
+					var t := 0.0
+					if len_sq > 0.00001:
+						t = clampf(((x - p0.x) * abx + (z - p0.z) * abz) / len_sq, 0.0, 1.0)
+					var cx := p0.x + abx * t
+					var cz := p0.z + abz * t
+					var dx := x - cx
+					var dz := z - cz
+					if dx * dx + dz * dz < req_sq:
+						return false
 		for node: RoadGraph.RoadNode in near_nodes:
 			var nreq := node.radius + margin
 			var dx := x - node.position.x
