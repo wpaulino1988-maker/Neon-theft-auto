@@ -99,6 +99,7 @@ func _init(words: String, title_px := 98, share := 0.375, card_x := Vector2(0.41
 	add_child(_hints)
 
 
+const SCROLL_PX := 90 ## one press past a page's last control
 const HEAD_PX := 122.0 ## the page's title, its line and the card's own edges
 
 
@@ -170,6 +171,35 @@ func enter_page() -> void:
 func in_page() -> bool:
 	var f := get_viewport().gui_get_focus_owner()
 	return f != null and _scroll.is_ancestor_of(f)
+
+
+## The engine looks for the next control on the whole screen: down from a page's last row went to
+## some entry on the wall, and that opened another page. Here up and down stay on their side, left goes
+## back to the page's own entry, and words above or below the last control scroll into view.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or event is InputEventMouse:
+		return
+	for step: Array in [[&"ui_up", SIDE_TOP], [&"ui_down", SIDE_BOTTOM], [&"ui_left", SIDE_LEFT]]:
+		if not event.is_action_pressed(StringName(step[0]), true):
+			continue
+		var side := int(step[1]) as Side
+		var f := get_viewport().gui_get_focus_owner()
+		if f == null or side == SIDE_LEFT and f is Slider:
+			return
+		var next := f.find_valid_focus_neighbor(side)
+		if nav.is_ancestor_of(f):
+			if next == null or nav.is_ancestor_of(next) or side == SIDE_LEFT:
+				return
+		elif not _scroll.is_ancestor_of(f) or next != null and _scroll.is_ancestor_of(next):
+			return
+		elif side == SIDE_LEFT:
+			if back():
+				get_viewport().set_input_as_handled()
+			return
+		elif not event is InputEventJoypadMotion or Input.is_action_just_pressed(StringName(step[0])):
+			_scroll.scroll_vertical += SCROLL_PX if side == SIDE_BOTTOM else -SCROLL_PX
+		get_viewport().set_input_as_handled()
+		return
 
 
 ## One step back: from the page to its entry. False when there was nothing to step back from.

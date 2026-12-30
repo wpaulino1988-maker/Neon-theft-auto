@@ -441,6 +441,7 @@ func _begin_rebind(action_name: String, device: String) -> void:
 	_pad_back_press = null
 	_rebinding_action = action_name
 	_rebinding_device = device
+	_screen.set_process_input(false) # every button is the new binding, none moves the focus
 	_refresh_rebind_labels()
 	if device == "pad":
 		var back := "Circle" if Gamepad.active_glyph_style() == "playstation" else "B"
@@ -470,6 +471,7 @@ func _cancel_rebind() -> void:
 	if _rebinding_action == "":
 		return
 	_rebinding_action = ""
+	_screen.set_process_input(true)
 	_rebinding_device = ""
 	_refresh_rebind_labels()
 
@@ -495,6 +497,7 @@ func _finish_rebind(dev: String, ev: InputEvent) -> void:
 	_clear_circle()
 	var act := _rebinding_action
 	_rebinding_action = ""
+	_screen.set_process_input(true)
 	_rebinding_device = ""
 	if InputManager.rebind(act, dev, ev):
 		_status_lbl.text = "Bound %s -> %s" % [InputManager.label_for(act), InputManager.binding_text(act, dev)]
