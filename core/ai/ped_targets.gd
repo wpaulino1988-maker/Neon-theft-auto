@@ -1,6 +1,9 @@
 extends RefCounted
 ## Choose a patrol, crossing, activity or sidewalk destination. The agent owns the plan.
 
+const SHORT_BEAT_M := 7.0
+const STAND_GUARD_SHARE := 0.75
+
 
 static func pick_next_target(a: PedestrianAgent) -> void:
 	a._end_crossing()
@@ -22,6 +25,11 @@ static func pick_next_target(a: PedestrianAgent) -> void:
 			var goal := WorldRegistry.walk_floor(post)
 			if goal.is_finite() and not WorldRegistry.crosses_restricted_airfield(a.global_position, goal) and a._clear_patrol_path(goal):
 				a._target = goal
+				# By the gate the line is only a few metres long: he mostly stands there and
+				# watches the road, or he would pace up and down on the spot.
+				if a.global_position.distance_to(goal) < SHORT_BEAT_M and a.rng.randf() < STAND_GUARD_SHARE:
+					a._target = a.global_position
+					a._activity = PedActivity.make(&"stand_guard", a.global_position, Vector3.FORWARD, a.rng.randf_range(12.0, 25.0))
 				return
 		a._target = a.global_position
 		return
