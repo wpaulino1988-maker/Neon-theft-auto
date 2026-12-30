@@ -142,4 +142,4 @@ In the private guide folder, not in the game folder. Keep the old guide, its mar
 
 ### 10. List 3 (Codex)
 
-The two-hour run and the speed tests were waiting for this `main`, so that they count the animals and run only once. Reuse the Low run from job 3. Faults in people, vehicle, police and save code go to Duet as in job 5.
+The two-hour run and the speed tests were waiting for this `main`, so that they count the animals and run only once. Reuse the Low run from job 3. Done in the cloud on 30 December, so leave them out: SAVE-001, CITY-010, and the journeys of CITY-009. Of CITY-009 only the look at the real faces is left, of POLICE-003 only the frame time in one chase, see [the plan](../MASTER_PLAN.md). Faults in people, vehicle, police and save code go to Duet as in job 5.
