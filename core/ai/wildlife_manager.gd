@@ -788,6 +788,10 @@ func _sync_wildlife() -> void:
 				ay = clampf(sy + 0.35, -2.5, -0.85)
 		if not is_aquatic and not is_croc and WorldRegistry.is_point_on_road(spot, 1.0):
 			continue
+		if not is_aquatic and not is_croc:
+			ay = _stand_y(spot)
+			if not is_finite(ay):
+				continue
 		if species == "bee":
 			ay += 1.0
 		if species == "pigeon":
@@ -797,6 +801,23 @@ func _sync_wildlife() -> void:
 			spawned += 1
 		elif _place_animal(species, Vector3(sx, ay, sz), dist * dist, anim_speed):
 			spawned += 1
+
+
+## Height of the ground or pavement an animal can stand on here, or INF in a wall or under a floor.
+func _stand_y(spot: Vector3) -> float:
+	var space := get_world_3d().direct_space_state
+	var down := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 2.0, spot - Vector3.UP * 0.5, PhysicsLayers.WORLD_SOLID)
+	var hit := space.intersect_ray(down)
+	var y: float = (hit["position"] as Vector3).y if not hit.is_empty() else spot.y
+	if y - spot.y > 0.6:
+		return INF
+	var room := PhysicsShapeQueryParameters3D.new()
+	var body := SphereShape3D.new()
+	body.radius = 0.3
+	room.shape = body
+	room.transform.origin = Vector3(spot.x, y + 0.5, spot.z)
+	room.collision_mask = PhysicsLayers.STATIC | PhysicsLayers.PROP
+	return y if space.intersect_shape(room, 1).is_empty() else INF
 
 
 func _count() -> int:
