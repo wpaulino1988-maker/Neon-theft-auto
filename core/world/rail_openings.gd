@@ -48,9 +48,35 @@ static func is_open(edge: Vector3, out_dir: Vector3, areas: Dictionary, skip_roa
 ## branch off it, so it never opens the rail.
 const CONTINUE_DOT := 0.7 # cos 45 degrees
 
+## Pieces of road by square, so a spot asks only those that can reach it. In each square a flat
+## [road, first point, ...] list. Leaves out no piece whose box, grown by its half width, holds the spot.
+const CELL := 32.0
+const CELL_SLACK := 1.0 # more than any negative `inset` widens a road, plus rounding
+
+static func index_roads(areas: Dictionary) -> void:
+	var cells := {}
+	for r: Dictionary in areas.get("roads", []) as Array:
+		var pts: PackedVector3Array = r["pts"]
+		var reach := float(r["hw"]) + CELL_SLACK
+		for i in range(pts.size() - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			for x in range(floori((minf(a.x, b.x) - reach) / CELL), floori((maxf(a.x, b.x) + reach) / CELL) + 1):
+				for z in range(floori((minf(a.z, b.z) - reach) / CELL), floori((maxf(a.z, b.z) + reach) / CELL) + 1):
+					(cells.get_or_add(Vector2i(x, z), []) as Array).append_array([r, i])
+	areas["road_cells"] = cells
+
+
 ## True when p is on the asphalt of a road other than `skip_road`, at about `level_y`, and that
 ## road crosses the edge direction `along` (when given) rather than running with it.
 static func on_other_road(p: Vector3, level_y: float, areas: Dictionary, skip_road: Node, along := Vector3.ZERO, inset := 0.0) -> bool:
+	if areas.has("road_cells") and inset > -CELL_SLACK * 0.5:
+		var near: Array = (areas["road_cells"] as Dictionary).get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), [])
+		for k in range(0, near.size(), 2):
+			var r: Dictionary = near[k]
+			if r["node"] != skip_road and _on_piece(p, level_y, r["pts"], near[k + 1], float(r["hw"]) - inset, along):
+				return true
+		return false
 	for r: Dictionary in areas.get("roads", []) as Array:
 		if r["node"] == skip_road:
 			continue
@@ -61,28 +87,32 @@ static func on_other_road(p: Vector3, level_y: float, areas: Dictionary, skip_ro
 		if p.x < lo.x - reach or p.x > hi.x + reach or p.z < lo.y - reach or p.z > hi.y + reach:
 			continue
 		for i in range(pts.size() - 1):
-			var a := pts[i]
-			var b := pts[i + 1]
-			# Cheap reject on the segment's box before the distance.
-			if p.x < minf(a.x, b.x) - reach or p.x > maxf(a.x, b.x) + reach \
-					or p.z < minf(a.z, b.z) - reach or p.z > maxf(a.z, b.z) + reach:
-				continue
-			var ab := Vector2(b.x - a.x, b.z - a.z)
-			var t := 0.0
-			if ab.length_squared() > 0.0001:
-				t = Vector2(p.x - a.x, p.z - a.z).dot(ab) / ab.length_squared()
-			# Past a road's very ends its rounded cap is not asphalt: a road that continues
-			# this one end to end must not open the rail beside the joint.
-			if (i == 0 and t < 0.0) or (i == pts.size() - 2 and t > 1.0):
-				continue
-			t = clampf(t, 0.0, 1.0)
-			if along != Vector3.ZERO and ab.length_squared() > 0.0001 \
-					and absf(ab.normalized().dot(Vector2(along.x, along.z).normalized())) > CONTINUE_DOT:
-				continue
-			var q := a.lerp(b, t)
-			if Vector2(p.x - q.x, p.z - q.z).length() <= reach and absf(q.y - level_y) <= SAME_LEVEL_M:
+			if _on_piece(p, level_y, pts, i, reach, along):
 				return true
 	return false
+
+
+static func _on_piece(p: Vector3, level_y: float, pts: PackedVector3Array, i: int, reach: float, along: Vector3) -> bool:
+	var a := pts[i]
+	var b := pts[i + 1]
+	# Cheap reject on the segment's box before the distance.
+	if p.x < minf(a.x, b.x) - reach or p.x > maxf(a.x, b.x) + reach \
+			or p.z < minf(a.z, b.z) - reach or p.z > maxf(a.z, b.z) + reach:
+		return false
+	var ab := Vector2(b.x - a.x, b.z - a.z)
+	var t := 0.0
+	if ab.length_squared() > 0.0001:
+		t = Vector2(p.x - a.x, p.z - a.z).dot(ab) / ab.length_squared()
+	# Past a road's very ends its rounded cap is not asphalt: a road that continues
+	# this one end to end must not open the rail beside the joint.
+	if (i == 0 and t < 0.0) or (i == pts.size() - 2 and t > 1.0):
+		return false
+	t = clampf(t, 0.0, 1.0)
+	if along != Vector3.ZERO and ab.length_squared() > 0.0001 \
+			and absf(ab.normalized().dot(Vector2(along.x, along.z).normalized())) > CONTINUE_DOT:
+		return false
+	var q := a.lerp(b, t)
+	return Vector2(p.x - q.x, p.z - q.z).length() <= reach and absf(q.y - level_y) <= SAME_LEVEL_M
 
 
 ## True when p lies inside one of the closed outlines, or within MOUTH_PAD_M of it, at about

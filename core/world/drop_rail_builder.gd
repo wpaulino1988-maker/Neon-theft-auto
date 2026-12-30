@@ -39,6 +39,7 @@ static func build(world: BaseIslandWorld, roads_root: Node3D) -> void:
 				var m: PackedVector3Array = d.get_meta(&"drive_mouth")
 				var l: PackedVector3Array = d.get_meta(&"drive_lot")
 				(areas["drives"] as Array).append(PackedVector3Array([m[0], m[1], l[1], l[0]]))
+	RailOpenings.index_roads(areas)
 	var terrain := world.get_node_or_null("IslandTerrain3D") as IslandTerrain3D
 	var probes := RailProbeCache.new(terrain, roads_root)
 	for ch in roads_root.get_children():
