@@ -609,10 +609,11 @@ func set_boat_engine(profile: String, wanted: float, speed: float, top: float, p
 	if not _muted:
 		boat_audio.update(profile, wanted, speed, prop_out, dt)
 
+## A loop held by a pause says it isn't playing, but would go on after it: stop both, whatever they say.
 func _stop_engine_loops() -> void:
-	if _engine_player != null and _engine_player.playing:
+	if _engine_player != null:
 		_engine_player.stop()
-	if _turbo_player != null and _turbo_player.playing:
+	if _turbo_player != null:
 		_turbo_player.stop()
 	_engine_profile = ""
 

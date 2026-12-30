@@ -46,8 +46,9 @@ func _ready() -> void:
 	_check_turbo_rules()
 	await get_tree().process_frame
 	_check_audio_manager()
+	_check_left_while_paused()
 	var installed := _check_recordings()
-	_check(_checks == 76 + installed, "expected 76 checks (+%d for installed recordings), ran %d" % [installed, _checks])
+	_check(_checks == 78 + installed, "expected 78 checks (+%d for installed recordings), ran %d" % [installed, _checks])
 	if _failures == 0:
 		print("PASS vehicle_audio_audit: %d checks, recordings installed: %s" % [_checks, "yes" if installed > 0 else "no (not in Git)"])
 	else:
@@ -145,6 +146,22 @@ func _check_audio_manager() -> void:
 	am.set_vehicle_engine(false)
 	_check(str(am.get("_engine_profile")) == "", "turning the engine off should clear its profile")
 	am.set("_muted", was_muted)
+
+
+## A save loaded from the pause menu takes you out of the car while its engine is held.
+func _check_left_while_paused() -> void:
+	var was_muted: bool = AudioManager._muted
+	AudioManager._muted = false
+	var loops: Array[AudioStreamPlayer] = [AudioManager._engine_player, AudioManager._turbo_player]
+	AudioManager.set_vehicle_engine(true, "car_v8_muscle", 0.5, 0.9)
+	GameSession.set_paused(true)
+	AudioManager.set_vehicle_engine(false)
+	GameSession.set_paused(false)
+	_check(not loops[0].playing and not loops[1].playing, "a car left while the game was paused should stay silent after it")
+	AudioManager.set_vehicle_engine(true, "car_v8_muscle", 0.5, 0.9)
+	_check(loops[0].playing and loops[1].playing, "and the next car should be heard")
+	AudioManager.set_vehicle_engine(false)
+	AudioManager._muted = was_muted
 
 
 # 19 checks when any recording is installed, none otherwise. Returns the count.
