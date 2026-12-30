@@ -11,7 +11,7 @@ npc.add_to_group(&"voice_npc")
 npc.set_meta(&"voice_role", "mechanic")        # Any role ID in VoiceRoleCatalog.ROLES
 npc.set_meta(&"display_name", "Voltwerks Mechanic") # Optional override
 npc.set_meta(&"shop_name", "Voltwerks Speed Shop")  # Optional override
-npc.set_meta(&"shop_id", shop_id)                   # Optional (enables 15% SpeedShopMenu haggle discount)
+npc.set_meta(&"shop_id", shop_id)                   # Optional (a speed shop, gun store or the boat shop can haggle 15% off)
 ```
 
 Or call the one-liner helper on `VoiceNpcModule`:
@@ -26,16 +26,18 @@ if vmod != null and vmod.has_method("register_voice_npc"):
 
 ## 2. Role IDs (Mapped to `docs/NPC_LIST.md`)
 
-| Archetype | Role IDs in `VoiceRoleCatalog.ROLES` | Default Kokoro Voice | Gameplay Intents |
-|---|---|---|---|
-| `cop` | `cop`, `precinct_officer`, `patrol_crew` | `am_adam` | `bribe_ok`, `let_go`, `escalate` |
-| `desk_sergeant` | `desk_sergeant`, `precinct_desk` | `am_adam` | `bribe_ok`, `let_go`, `escalate` |
-| `cargo_contact` | `cargo_contact`, `dispatcher`, `cargo_receiver`, `cargo_pilot`, `package_receiver`, `marina_contact`, `parts_receiver` | `am_liam` / `am_michael` / `af_bella` | `job_tip`, `warn`, `kick_out` |
-| `mechanic` | `mechanic`, `tuner`, `pit_mechanic`, `aircraft_mechanic`, `shop_owner` | `am_michael` / `am_liam` / `am_eric` | `discount` (15% off), `warn`, `kick_out`, `alarm` |
-| `store_clerk` | `store_clerk`, `night_clerk`, `cashier`, `gun_dealer`, `pawn_broker`, `diner_server`, `vendor`, `stall_vendor`, `snack_vendor`, `bank_teller`, `sales_host` | `am_liam` / `af_sarah` / `am_eric` / `af_nova` | `discount`, `warn`, `kick_out`, `alarm` (emits `store_robbery` → Sprint 08 2.5s alarm) |
-| `armed_guard` | `security_guard`, `store_security`, `bouncer`, `smuggler_guard` | `am_fenrir` | `let_go`, `warn`, `escalate` |
-| `nightlife_host` | `dj`, `bartender`, `club_goer` | `af_nova` / `am_eric` | `none`, `warn`, `kick_out`, `alarm` |
-| `ops_staff` | `warehouse_foreman`, `dock_worker`, `forklift_driver`, `dockmaster`, `flight_ops`, `ground_crew`, `booth_attendant`, `pump_attendant`, `wash_attendant`, `cook`, `bank_manager`, `tourist`, `fisherman`, `diner_customer` | `am_michael` / `af_bella` / `am_eric` / `am_liam` | `none`, `warn`, `kick_out`, `alarm` |
+| Archetype | Role IDs in `VoiceRoleCatalog.ROLES` | Gameplay Intents |
+|---|---|---|
+| `cop` | `cop`, `precinct_officer`, `patrol_crew` | `bribe_ok`, `let_go`, `escalate` |
+| `desk_sergeant` | `desk_sergeant`, `precinct_desk` | `bribe_ok`, `let_go`, `escalate` |
+| `cargo_contact` | `cargo_contact`, `dispatcher`, `cargo_receiver`, `cargo_pilot`, `package_receiver`, `marina_contact`, `parts_receiver` | `job_tip`, `warn`, `kick_out` |
+| `mechanic` | `mechanic`, `tuner`, `pit_mechanic`, `aircraft_mechanic`, `shop_owner` | `discount` (15% off), `warn`, `kick_out`, `alarm` |
+| `store_clerk` | `store_clerk`, `night_clerk`, `cashier`, `gun_dealer`, `gun_clerk`, `pawn_broker`, `diner_server`, `vendor`, `stall_vendor`, `snack_vendor`, `bank_teller`, `sales_host` | `discount`, `warn`, `kick_out`, `alarm` (emits `store_robbery` → Sprint 08 2.5s alarm) |
+| `armed_guard` | `security_guard`, `store_security`, `bouncer`, `smuggler_guard` | `let_go`, `warn`, `escalate` |
+| `nightlife_host` | `dj`, `bartender`, `club_goer` | `none`, `warn`, `kick_out`, `alarm` |
+| `ops_staff` | `warehouse_foreman`, `dock_worker`, `forklift_driver`, `dockmaster`, `flight_ops`, `ground_crew`, `booth_attendant`, `pump_attendant`, `wash_attendant`, `cook`, `bank_manager`, `tourist`, `fisherman`, `diner_customer` | `none`, `warn`, `kick_out`, `alarm` |
+
+`fish_broker` (T-Whisk) is an archetype of its own. Each role's Kokoro voice is its `voice_id` in the catalog.
 
 ## 3. Triggering One-Line Action Barks
 

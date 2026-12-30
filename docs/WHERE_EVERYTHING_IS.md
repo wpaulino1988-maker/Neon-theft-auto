@@ -1,16 +1,13 @@
-> **Historical draft at a0e3741.** Use [MASTER_PLAN.md](../MASTER_PLAN.md) for current scope, sequence and assignments. Instructions below are superseded.
+> **A record of late December 2026**, not a work list. Open work: [MASTER_PLAN.md](../MASTER_PLAN.md). Rules and roles: [AGENTS.md](../AGENTS.md).
 
 # Where everything is
-
-25 December 2026. Made on the 24th so that nothing gets lost between teams, brought up to date the day after. What is left to do: [LATER.md](LATER.md).
 
 **Nothing on this page may be deleted, moved, cleaned or "tidied" without Will's yes.** The last section lists what could go one day.
 
 ## In short
 
-- **All finished code is on `main`.** On 24 December every saved patch (about 80) and every working copy in the cloud was compared with `main` line by line: no approved work was missing. Everything after that was pushed by Antigravity, up to `b018ccd`.
-- GitHub has one branch, `main`. No pull requests, no stashes and no unpushed commits on Claude's side.
-- **The finished art is not in Git.** The set of 24 December is in his Drive (`Neon-theft-auto-backups\art-2026-12-24`, 4,930 files by the notes). **The art of model steps 2 to 4 was not found there on 25 December:** it may be on his laptop only. [PC_JOBS.md](PC_JOBS.md), P1.
+- **All finished code is on `main`** on GitHub, the one shared version.
+- **The finished art is not in Git.** Copies are in his Drive, `Neon-theft-auto-backups`: `art-2026-12-24`, `-25` and `-26` (table below). The art of the new Downtown came later: [HANDOFF_DUET.md](HANDOFF_DUET.md) lists its files.
 
 ## The table
 
@@ -44,8 +41,8 @@ Claude can't see these folders. The check below shows how they really are.
 
 | Folder | What is in it | Only there? |
 |---|---|---|
-| `C:\Dev\Neon-theft-auto` | The game he plays, on `b018ccd` by the notes: complete art, voices, 19 vehicle recordings, `build\` | **Yes: the art of steps 2 to 4**, and any edits of his own |
-| `C:\Dev\nta-before-1cc1280` | The throwaway copy where jobs run, with art of 24 December or newer | Perhaps small local commits |
+| `C:\Dev\Neon-theft-auto` | The game he plays and the only place Codex works: complete art, voices, 19 vehicle recordings, `build\` | **Yes: art newer than the Drive copies**, and any edits of his own |
+| `C:\Dev\nta-before-1cc1280` | A throwaway copy with art of 24 December or newer. No longer used: jobs run in the game folder | Perhaps small local commits |
 | `%APPDATA%\Godot\app_userdata\FreeRoam Base World` | His saves and settings | **Yes** (older copies in `nta-look\originals`) |
 | `C:\Dev\nta-look` | Results of all jobs: voice takes, downloads, sounds, `originals`, `kept`, `patches`, `practice`, `HANDOVER.md` | **Partly**: `originals` and `kept` hold his files from before each change |
 | `C:\Dev\nta-voice-lab` | The voice program with its own Python and voice model | Can be made again, a big download |
@@ -92,6 +89,6 @@ Nothing has to, and nobody deletes any of it before he says so, line by line. Ea
 | Art for F1 in 52 pieces | Drive, `Neon-theft-auto-art-D9` | It's in the game since 23 December |
 | Old patches, 139 MB | `docs/superpowers/patches/` | **Removed 2026-12-25** (kept `practice/`; still in Git history: `git show a07b3fb:<path>`) |
 | Used prompts | `docs/prompts/` | **Removed 2026-12-25** (still in Git history: `git show a07b3fb:<path>`) |
-| Eight prepared models that stand nowhere | `assets\buildings\step3`, `assets\props_world\step4`: names in [LATER.md](LATER.md) | Only if he doesn't want them placed |
+| Eight prepared models that stand nowhere | `assets\buildings\step3`, `assets\props_world\step4`: names in [the old LATER.md](https://github.com/wpaulino1988-maker/Neon-theft-auto/blob/a0e3741/docs/LATER.md) | Only if he doesn't want them placed |
 
 **No `sync_assets.cmd Pull`.** The Drive folder `Neon-theft-auto-assets` is older than his game, and P1 didn't change that: it went into a folder of its own.
