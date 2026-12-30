@@ -11,6 +11,7 @@ const ORDNANCE_PREWARM := 4
 const VALID_AMMO_CATS: Array[String] = ["sidearms", "smgs", "shotguns", "rifles", "snipers", "heavy", "ordnance"]
 
 var enabled := true
+var _hands_full := false
 var owned_weapons: Array[String] = ["fists"]
 var current_index := 0
 var ammo_reserve: Dictionary = {"sidearms": 0, "smgs": 0, "shotguns": 0, "rifles": 0, "snipers": 0, "heavy": 0, "ordnance": 0}
@@ -43,8 +44,8 @@ func _ready() -> void:
 	GameSession.register_module("combat", self)
 	if GameSession.interaction_triggered.connect(_on_interaction_triggered) != OK:
 		push_warning("CombatModule: failed to connect interaction_triggered")
-	enabled = SettingsManager.module_combat
-	if SettingsManager.changed.connect(func() -> void: enabled = SettingsManager.module_combat) != OK:
+	_sync_enabled()
+	if SettingsManager.changed.connect(_sync_enabled) != OK:
 		push_warning("CombatModule: failed to connect SettingsManager.changed")
 	InputManager.register_action_group("On Foot", [
 		{"name": "reload", "label": "Reload Weapon", "key": KEY_R, "mouse": 0, "pad": JOY_BUTTON_DPAD_LEFT},
@@ -66,6 +67,14 @@ func _ready() -> void:
 
 	_hitscan_query = PhysicsRayQueryParameters3D.new()
 	_hitscan_query.collision_mask = PhysicsLayers.HITSCAN_MASK
+
+func _sync_enabled() -> void:
+	enabled = SettingsManager.module_combat and not _hands_full
+
+## Fishing holds the rod in both hands: no guns until it's put away, whatever changes in the settings.
+func set_hands_full(full: bool) -> void:
+	_hands_full = full
+	_sync_enabled()
 
 func _on_interaction_triggered(actor: Node3D, interactable: Node3D, action_id: StringName) -> void:
 	if action_id == &"gun_store" and enabled:

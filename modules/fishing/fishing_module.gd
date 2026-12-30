@@ -131,11 +131,11 @@ func _hold_still(on: bool) -> void:
 		if combat != null:
 			_weapon = str(combat.get_current_weapon().get("id", "fists"))
 			combat.equip_weapon("fists")
-			combat.enabled = false
+			combat.set_hands_full(true)
 	else:
 		_player.set_physics_process(true)
 		if combat != null:
-			combat.enabled = SettingsManager.module_combat
+			combat.set_hands_full(false)
 			combat.equip_weapon(_weapon)
 
 
@@ -158,6 +158,7 @@ func _bait_on() -> String:
 
 
 func _process(delta: float) -> void:
+	_rig.hold_sound(GameSession.paused)
 	if GameSession.paused:
 		return
 	if not is_instance_valid(_player) or _player.hp < _hp - 0.5 or _player.is_in_vehicle \

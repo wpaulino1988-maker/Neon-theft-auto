@@ -5,7 +5,7 @@ extends Node3D
 ## bag fills, Steve pays what the card said; a punch ends it; the big thump reaches the pad; it's all
 ## saved. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 32
+const EXPECTED_CHECKS := 35
 const DT := 1.0 / 60.0
 
 var _failures := 0
@@ -147,6 +147,8 @@ func _audit_a_whole_fish(combat: CombatModule) -> void:
 	_check(_fishing.begin(_player, s), "with a rod you still can't fish")
 	_fishing.set_process(false) # the test's hands, not the pad's
 	_check(_player.global_position.distance_to(s.stand()) < 0.1 and not _player.is_physics_processing() and not combat.enabled, "the player can walk or shoot with the line out")
+	SettingsManager.changed.emit() # any setting, in the pause menu
+	_check(not combat.enabled, "changing a setting gives the guns back with the line out")
 	_check(_fishing._hud.visible and _fishing._hud.said.contains("swing back"), "nothing on screen says how to throw")
 	Gamepad._pulses.clear()
 	FishingRun.test_strength = -1.0
@@ -176,6 +178,17 @@ func _audit_a_whole_fish(combat: CombatModule) -> void:
 
 func _audit_punch() -> void:
 	_fishing.begin(_player, _spots()[1])
+	_fishing._rig._reel.stream = AudioStreamGenerator.new() # the recordings aren't on every computer
+	_fishing._rig._reel.play()
+	await get_tree().process_frame
+	GameSession.paused = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(_fishing._rig._reel.stream_paused, "the reel goes on behind the menu")
+	GameSession.paused = false
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(_fishing.active and not _fishing._rig._reel.stream_paused, "the reel stays quiet after the menu")
 	_player.hp -= 5.0
 	await get_tree().process_frame
 	await get_tree().process_frame

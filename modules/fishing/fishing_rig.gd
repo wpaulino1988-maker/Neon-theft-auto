@@ -502,6 +502,11 @@ func _reel_sound(run: FishingRun) -> void:
 			_play_reel("", 1.0)
 
 
+## The reel is quiet behind the menu and goes on after it, like the engines.
+func hold_sound(on: bool) -> void:
+	_reel.stream_paused = on
+
+
 func _play_reel(id: String, pitch: float) -> void:
 	_reel.pitch_scale = pitch
 	if id == _reel_now:
