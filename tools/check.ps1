@@ -65,12 +65,9 @@ function Start-GodotHeadless([string[]]$ArgsList, [string]$Label, [int]$LimitOve
     $graphAudit = ($ArgsList.Count -gt 0 -and $ArgsList[-1] -eq "res://tests/road_graph_audit.tscn")
     $limitSec = if ($LimitOverride -gt 0) { $LimitOverride } else { $TimeoutSec }
     $markerName = ""
+    # Every audit ends with a "PASS <name>" line. Without it --quit-after cut the test off, with exit code 0.
     if ($BatchExpected.Count -eq 0 -and $ArgsList[-1] -match '^res://tests/(\w+_audit)\.tscn$') {
-        $auditName = $Matches[1]
-        $auditGd = Join-Path $script:RepoRoot "tests\$auditName.gd"
-        if ((Test-Path -LiteralPath $auditGd) -and (Select-String -LiteralPath $auditGd -SimpleMatch -Pattern "PASS $auditName" -Quiet)) {
-            $markerName = $auditName
-        }
+        $markerName = $Matches[1]
     }
     if ($BatchExpected.Count -gt 0) {
         $limitSec = [math]::Max($limitSec, 360)

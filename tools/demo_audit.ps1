@@ -184,7 +184,7 @@ function Invoke-AuditStage {
             if (Test-Path -LiteralPath $engineLog) {
                 $log += [Environment]::NewLine + [IO.File]::ReadAllText($engineLog)
             }
-            if ($marker -and $log -notmatch ("(?m)^PASS " + [regex]::Escape($marker) + ":")) {
+            if ($marker -and $log -notmatch ("(?m)^PASS " + [regex]::Escape($marker) + "\b")) {
                 $result.errors += "No completion marker for $marker"
             }
             $pattern = '(?i)(^\s*FAIL\b|(?:^|\s)(?:ERROR:|SCRIPT ERROR:|PARSE ERROR:|COMPILE ERROR:|FATAL:|Assertion failed|Failed to load|Failed loading resource|Invalid call|Invalid assignment|Invalid get index|Invalid set index|VkResult|ERR_FILE_CORRUPT|Embedded window only supports Windowed mode)|\[QA FAIL\]|VISUAL_TEST_FAIL|glTF: Couldn.t load image|Program crashed|CrashHandlerException)'
