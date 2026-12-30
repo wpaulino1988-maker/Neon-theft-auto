@@ -32,12 +32,12 @@ static func nearest_vehicle(from: Vector3, enter_m: float, board_gap_m: float) -
 			continue
 		var vpos := v.global_position
 		var d_sq := from.distance_squared_to(vpos)
-		if d_sq > ENTER_PRE_SQ:
+		if d_sq > ENTER_PRE_SQ or v.get("wrecked") == true: # enter_vehicle refuses a wreck
 			continue
 		var d := sqrt(d_sq)
 		if v is PlaneVehicle:
 			var plane := v as PlaneVehicle
-			if plane.wrecked or plane.driver != null or absf(from.y - vpos.y) > board_gap_m:
+			if plane.driver != null or absf(from.y - vpos.y) > board_gap_m:
 				continue
 			var local := plane.to_local(from)
 			var half := plane._size_m * 0.5

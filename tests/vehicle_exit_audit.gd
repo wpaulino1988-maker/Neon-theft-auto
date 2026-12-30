@@ -3,7 +3,7 @@ extends Node3D
 ## next to the vehicle, never inside a wall and never off the edge of a pier or deck over a
 ## drop. The vehicle's own exit side is kept when it is safe. Failures print "Assertion failed: ...".
 
-const EXPECTED_CHECKS := 19
+const EXPECTED_CHECKS := 21
 const DECK_EDGE_X := 20.0
 
 var _failures := 0
@@ -116,6 +116,7 @@ func _ready() -> void:
 	a2.free()
 
 	await _audit_moving_alley()
+	await _audit_wreck_offer()
 	await _audit_moving_vehicles()
 	await _audit_maybach()
 
@@ -150,6 +151,20 @@ func _audit_moving_alley() -> void:
 		car.free()
 		for w in walls:
 			w.free()
+
+
+## A wreck cannot be entered, so it is not offered either, and it does not hide the good car next to it.
+func _audit_wreck_offer() -> void:
+	var wreck := VehicleSpawner.spawn(self, "sedan", Vector3(0.0, 0.4, 0.0), 0.0) as CarVehicle
+	var good := VehicleSpawner.spawn(self, "sedan", Vector3(5.4, 0.4, 0.0), 0.0) as CarVehicle
+	for _i in 10:
+		await get_tree().physics_frame
+	var from := Vector3(2.4, 0.4, 0.0) # nearer the wreck
+	wreck.take_damage(wreck.hp)
+	_check(wreck.wrecked and PlayerController.nearest_vehicle(from) == good, "beside a wreck the good car next to it is offered")
+	good.free()
+	_check(PlayerController.nearest_vehicle(from) == null, "a wreck alone is not offered")
+	wreck.free()
 
 
 ## Getting out while it rolls: your own vehicle does not run you over. The player acts before the
